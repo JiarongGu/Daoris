@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "paths": {
+      "@daoris/documents": [
+        "../Packages/Daoris.Documents/dist/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "src/index.ts"
+  ],
+  "include": []
+}

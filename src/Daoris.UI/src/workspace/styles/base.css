@@ -1,0 +1,462 @@
+/* 协作组件的公共底子：根、浮层、菜单、提示。颜色、距离、字号都来自 foundation。 */
+
+.du-workspace-root {
+  /* 协作的卡片与面板都浮在 surface 上，头像和红点的缺口用这个颜色 */
+  --du-behind: var(--du-surface);
+
+  box-sizing: border-box;
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  line-height: var(--du-leading);
+  text-align: start;
+}
+
+.du-workspace-root *,
+.du-workspace-root *::before,
+.du-workspace-root *::after {
+  box-sizing: border-box;
+}
+
+.du-workspace-root :where(h3, h4, p, ul, ol, dl, dd, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.du-workspace-root :where(ul, ol) {
+  list-style: none;
+}
+
+.du-workspace-root :where(h3) {
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-strong);
+  line-height: var(--du-leading-tight);
+}
+
+.du-workspace-root :where(h4) {
+  font-size: var(--du-text-sm);
+  font-weight: var(--du-weight-strong);
+  line-height: var(--du-leading-tight);
+}
+
+.du-workspace-root :where(button, input, textarea) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.du-workspace-root :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.du-workspace-root :where(button, input):disabled {
+  cursor: not-allowed;
+}
+
+.du-workspace-root :where(small, time) {
+  font-size: var(--du-text-xs);
+}
+
+.du-workspace-root :where(b) {
+  font-weight: var(--du-weight-strong);
+}
+
+.du-workspace-root svg {
+  flex: none;
+}
+
+.du-workspace-root :where(button, a, summary, [tabindex], input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: none;
+  box-shadow: var(--du-focus);
+}
+
+@media (forced-colors: active) {
+  .du-workspace-root :where(button, a, summary, [tabindex], input):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.du-workspace-clip {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-workspace-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-1h);
+}
+
+.du-workspace-end {
+  justify-content: flex-end;
+}
+
+.du-workspace-push {
+  margin-inline-start: auto;
+}
+
+.du-workspace-start {
+  align-self: flex-start;
+}
+
+.du-workspace-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-1);
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-workspace-placeholder {
+  color: var(--du-subtle);
+}
+
+.du-workspace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-2);
+  min-block-size: var(--du-control-sm);
+}
+
+.du-workspace-count {
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-workspace-count[data-tone="success"] {
+  color: var(--du-success-ink);
+}
+
+.du-workspace-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--du-space-3);
+  padding: var(--du-space-4);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg);
+  background: var(--du-surface);
+}
+
+.du-workspace-panel :where(h3) {
+  font-size: var(--du-text-lg);
+}
+
+/* 一行小事实，用间隔点分开 */
+.du-workspace-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--du-space-3);
+  row-gap: var(--du-space-half);
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-workspace-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-1);
+}
+
+.du-workspace-facts [data-strong] {
+  color: var(--du-ink);
+}
+
+.du-workspace-facts > [data-due="overdue"] {
+  color: var(--du-danger-ink);
+}
+
+.du-workspace-facts > [data-due="today"] {
+  color: var(--du-warning-ink);
+}
+
+/* 平时收着，悬停、聚焦或菜单打开时露出。只用透明度，位置不跳 */
+.du-workspace-reveal {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+:is(li, article):is(:hover, :focus-within, :focus) > .du-workspace-reveal,
+:is(li, article):is(:hover, :focus-within, :focus) > * > .du-workspace-reveal,
+:is(li, article):is(:hover, :focus-within, :focus) > * > * > .du-workspace-reveal,
+.du-workspace-reveal:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .du-workspace-reveal {
+    opacity: 1;
+  }
+}
+
+/* ---------- 输入 ---------- */
+.du-workspace-input {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--du-control-md);
+  padding: var(--du-space-1h) var(--du-space-2);
+  border: 1px solid var(--du-line-strong);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-surface);
+  outline: none;
+  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
+}
+
+textarea.du-workspace-input {
+  max-block-size: 240px;
+  resize: none;
+}
+
+.du-workspace-row > .du-workspace-input {
+  flex: 1 1 160px;
+  inline-size: auto;
+}
+
+.du-workspace-input:focus {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field);
+}
+
+.du-workspace-input[aria-invalid="true"] {
+  border-color: var(--du-danger);
+}
+
+.du-workspace-root ::placeholder {
+  color: var(--du-faint);
+  opacity: 1;
+}
+
+.du-workspace-field {
+  display: grid;
+  gap: var(--du-space-1);
+}
+
+.du-workspace-field > span {
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-field-error {
+  color: var(--du-danger-ink);
+  font-size: var(--du-text-xs);
+}
+
+/* 复选框：真正的 input 铺满方格，勾画在上面 */
+.du-workspace-check {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.du-workspace-check input {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 1.5px solid var(--du-line-strong);
+  border-radius: 5px;
+  appearance: none;
+  background: var(--du-surface);
+  cursor: pointer;
+  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
+}
+
+.du-workspace-check input:hover:not(:disabled) {
+  border-color: var(--du-accent);
+}
+
+.du-workspace-check input:checked {
+  border-color: var(--du-accent);
+  background: var(--du-accent);
+}
+
+.du-workspace-check input:disabled {
+  background: var(--du-muted);
+}
+
+.du-workspace-check input:checked:disabled {
+  border-color: var(--du-disabled);
+  background: var(--du-disabled);
+}
+
+.du-workspace-check svg {
+  grid-area: 1 / 1;
+  z-index: 1;
+  color: var(--du-on-accent);
+  stroke-width: 2.2;
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+  transition: opacity var(--du-fast) var(--du-ease), scale var(--du-normal) var(--du-ease-spring);
+}
+
+.du-workspace-check input:checked + svg {
+  opacity: 1;
+  scale: 1;
+}
+
+.du-workspace-outcome {
+  padding: var(--du-space-2) var(--du-space-3);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-success-soft);
+  color: var(--du-success-ink);
+  overflow-wrap: anywhere;
+}
+
+.du-workspace-outcome[data-tone="warning"] {
+  background: var(--du-warning-soft);
+  color: var(--du-warning-ink);
+}
+
+/* ---------- 提示 ---------- */
+.du-workspace-notice,
+.du-workspace-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3);
+  border-radius: var(--du-radius-sm);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-notice {
+  background: var(--du-danger-soft);
+  color: var(--du-danger-ink);
+}
+
+.du-workspace-notice .du-foundation-button {
+  --_ink: currentColor;
+}
+
+.du-workspace-undo {
+  border: 1px solid var(--du-line);
+  background: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
+}
+
+.du-workspace-notice-text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.du-workspace-skeleton {
+  padding-block: var(--du-space-2);
+}
+
+/* ---------- 浮层与菜单 ---------- */
+.du-workspace-floating {
+  position: fixed;
+  inset: auto;
+  max-inline-size: calc(100vw - 16px);
+  margin: 0;
+  padding: var(--du-space-1);
+  overflow: auto;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background: var(--du-raised);
+  box-shadow: var(--du-shadow-3);
+  overscroll-behavior: contain;
+  /* 浮层留在原来的 DOM 位置，会继承外层的可继承属性，这里改回来 */
+  cursor: default;
+  font-weight: var(--du-weight-normal);
+  pointer-events: auto;
+  user-select: text;
+  white-space: normal;
+  animation: du-workspace-appear var(--du-fast) var(--du-ease);
+}
+
+@keyframes du-workspace-appear {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+.du-workspace-menu {
+  inline-size: max-content;
+  min-inline-size: 168px;
+  max-inline-size: 300px;
+  max-block-size: 360px;
+}
+
+.du-workspace-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  inline-size: 100%;
+  min-block-size: var(--du-control-sm);
+  padding: var(--du-space-1) var(--du-space-2);
+  border-radius: var(--du-radius-sm);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-root .du-workspace-menu-item:focus {
+  outline: none;
+  background: var(--du-active);
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .du-workspace-root .du-workspace-menu-item:focus {
+    outline: 2px solid Highlight;
+  }
+}
+
+.du-workspace-menu-item[data-danger] {
+  color: var(--du-danger-ink);
+}
+
+.du-workspace-menu-item[aria-disabled="true"] {
+  color: var(--du-disabled);
+  cursor: not-allowed;
+}
+
+.du-workspace-menu-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 16px;
+}
+
+.du-workspace-menu-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.du-workspace-menu-text small {
+  color: var(--du-subtle);
+}
+
+.du-workspace-menu-check {
+  color: var(--du-accent);
+}
+
+.du-workspace-menu-divider {
+  block-size: 1px;
+  margin: var(--du-space-1) var(--du-space-2);
+  background: var(--du-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-workspace-floating {
+    animation: none;
+  }
+}

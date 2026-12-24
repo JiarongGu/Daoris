@@ -10,6 +10,11 @@ public record ScopeReading(ScopeChoice Selected, string? Workspace, IReadOnlyLis
     GeneralSettings General, IReadOnlyList<ResolvedSetting> Settings, IReadOnlyList<RoleCast> Casts, string Revision,
     RolePermissions? Permissions)
 {
+    /// <summary>Whom a conversation or a task can be given to, in whatever scope the window reads.</summary>
+    public IReadOnlyList<Companion> Companions { get; init; } = [];
+    /// <summary>Whom the person usually works with at each project that says so, in whatever scope the window reads.</summary>
+    public IReadOnlyList<RegularPlace> Regulars { get; init; } = [];
+
     public static ScopeReading FromBody(string body) => JsonSerializer.Deserialize<ScopeReading>(body, Given.Wire)!;
 }
 
@@ -42,7 +47,7 @@ public sealed record ResolvedSetting(string Key, IReadOnlyList<string>? Path, Se
 
 /// <summary>Collect declarations only during an editor read. The profile resolver records applied,
 /// removed and ignored cells as it encounters them, including those absent from the final profile.</summary>
-sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement> sources, string? role, StringComparer? variables)
+sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement> sources, string? role, StringComparer variables)
 {
     sealed record Entry(Origin Origin, JsonElement Value, Contribution Effect, bool Local = false)
     {
@@ -98,24 +103,29 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
             file.Name == selected.File && (role is null || at != "defaults")));
     }
 
-    // A door declaration replaces its predecessor. Queue declarations agree on the kind and
-    // plugins contribute distinct tools. Outside files each enforce their own constraints.
+    void Add(string source, string[] path, JsonElement value, Contribution effect)
+    {
+        var key = string.Join('.', path);
+        var entries = declarations.TryGetValue(key, out var prior) ? prior.Entries : [];
+        entries.Add(new(new(source, key), value, effect, source == selected.File));
+        declarations[key] = (path, entries);
+    }
+
+    // Each installed plugin starts on or off. Every scope can then change it, even where it is off now.
+    void Installed(Plugin plugin) =>
+        Add(Scope.Plugin(plugin.Id).File(false), ["plugins", plugin.Id], JsonSerializer.SerializeToElement(plugin.Enabled), Contribution.Sets);
+
+    // A door declaration replaces its predecessor. Queue declarations agree on the kind.
+    // Outside files each enforce their own constraints. A plugin's own file is not edited here.
     public void Declarations(SettingsFile file)
     {
-        if (!sources.TryGetValue(file.Name, out var root)) return;
-        void Add(string source, string[] path, JsonElement value, Contribution effect)
-        {
-            var key = string.Join('.', path);
-            var entries = declarations.TryGetValue(key, out var prior) ? prior.Entries : [];
-            entries.Add(new(new(source, key), value, effect, source == selected.File));
-            declarations[key] = (path, entries);
-        }
+        if (file.Plugin is not null || !sources.TryGetValue(file.Name, out var root)) return;
         foreach (var field in root.EnumerateObject())
         {
             if (field.Name is "version" or "general" or "defaults" or "roles" or "outsideRules") continue;
             if (field.Value.ValueKind == JsonValueKind.Object)
                 foreach (var entry in field.Value.EnumerateObject())
-                    Add(file.Name, [field.Name, entry.Name], entry.Value, field.Name is "queues" or "plugins" ? Contribution.Adds : Contribution.Sets);
+                    Add(file.Name, [field.Name, entry.Name], entry.Value, field.Name == "queues" ? Contribution.Adds : Contribution.Sets);
             else Add(file.Name, [field.Name], field.Value, Contribution.Sets);
         }
         foreach (var list in file.Outside)
@@ -127,16 +137,14 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     {
         foreach (var (path, entries) in declarations.Values)
         {
-            var writable = !selected.Grants && (path[0] != "accounts" || Personal)
-                && path[0] != "outsideRules"
-                && !(path[0] == "plugins" && entries.Any(e => e.Value.TryGetProperty("rules", out _)));
+            var writable = !selected.Grants && (path[0] is not ("accounts" or "companions") || Personal) && path[0] != "outsideRules";
             yield return path[0] switch
             {
                 "outsideRules" => Resolve(entries, path, writable,
                     JsonSerializer.SerializeToElement(entries.SelectMany(e => e.Value.EnumerateArray())), initial: "[]"),
-                "plugins" when entries.Count > 1 => Resolve(entries, path, writable,
-                    JsonSerializer.SerializeToElement(entries.Select(e => e.Value)), initial: "{}"),
-                "plugins" or "queues" => Resolve(entries, path, writable, entries[0].Value),
+                "queues" => Resolve(entries, path, writable, entries[0].Value),
+                "plugins" => Resolve(entries, path, writable, choices: ["true", "false"]),
+                "companions" => Companion.Told(Resolve(entries, path, writable)),
                 _ => Resolve(entries, path, writable),
             };
         }
@@ -173,18 +181,19 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
                 continue;
             }
             var parts = key.Split('.', 2);
-            var writable = !external && origin?.Path.StartsWith("plugins.", StringComparison.Ordinal) != true
-                && (!selected.Grants || role is not null && parts[0] == "doors");
+            var writable = !external && (!selected.Grants || role is not null && parts[0] == "doors");
             var grant = selected.Grants && writable && profile.Doors.TryGetValue(parts[1], out var door)
                 ? JsonSerializer.Serialize(door.Permission, Given.Wire) : null;
-            yield return Resolve(Cell(key), [.. prefix, .. parts], writable, value, origin, initial: grant);
+            yield return Resolve(Cell(key), [.. prefix, .. parts], writable, value, origin, selected.Grants ? null : SettingsFile.Choices(parts[0]), grant);
         }
     }
 
     public static IReadOnlyList<ResolvedSetting> Read(ScopeChoice selected, Dictionary<string, JsonElement> sources,
-        List<SettingsFile> chain, Place place, string? extraRole, Action<string?, Profile> include, StringComparer? variables = null)
+        List<SettingsFile> chain, IEnumerable<Plugin> installed, Place place, string? extraRole, Action<string?, Profile> include,
+        StringComparer variables)
     {
         var defaults = new SettingHistory(selected, sources, null, variables);
+        foreach (var plugin in installed) defaults.Installed(plugin);
         var rows = new List<ResolvedSetting>();
         if (defaults.Personal) rows.AddRange(defaults.General());
         void Include(SettingHistory history, string? role)

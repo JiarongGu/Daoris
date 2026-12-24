@@ -20,7 +20,7 @@
   "checks": [
     {
       "name": "checks",
-      "run": "node tools/rebuild-checks.ts --recheck"
+      "run": "node tools/rebuild-checks.ts"
     },
     {
       "name": "reader",

@@ -1,0 +1,192 @@
+.du-media-album {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.du-media-album[data-scrolls] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.du-media-album-room {
+  position: relative;
+}
+
+.du-media-album-cell {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  border-radius: var(--du-radius-sm);
+  background-color: var(--du-muted);
+}
+
+.du-media-tile {
+  appearance: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.du-media-tile[role="img"] {
+  cursor: default;
+}
+
+.du-media-tile > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--du-normal) var(--du-ease), border-radius var(--du-normal) var(--du-ease);
+}
+
+.du-media-tile:focus-visible {
+  outline: 3px solid var(--du-accent);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--du-bg);
+}
+
+.du-media-tile-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--du-space-6) var(--du-space-2) var(--du-space-1h);
+  overflow: hidden;
+  background: linear-gradient(to top, rgb(24 21 17 / 0.72), transparent);
+  color: #faf7f1;
+  font-size: var(--du-text-xs);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+.du-media-tile:hover > .du-media-tile-name,
+.du-media-tile:focus-visible > .du-media-tile-name {
+  opacity: 1;
+}
+
+.du-media-tile > .du-media-badge {
+  z-index: 1;
+}
+
+/* 勾选：平时只在指针经过时出现，开始选了就都留着 */
+.du-media-tile-mark {
+  position: absolute;
+  top: var(--du-space-1h);
+  left: var(--du-space-1h);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #faf7f1;
+  border-radius: 50%;
+  background: rgb(24 21 17 / 0.36);
+  color: transparent;
+  opacity: 0;
+  transition: opacity var(--du-fast) var(--du-ease), background-color var(--du-fast) var(--du-ease);
+}
+
+/* 看着是个小圆，点起来是一整角 */
+.du-media-tile-mark::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.du-media-tile:hover > .du-media-tile-mark,
+.du-media-tile:focus-visible > .du-media-tile-mark,
+.du-media-album[data-selecting] .du-media-tile-mark {
+  opacity: 1;
+}
+
+.du-media-tile[aria-selected="true"] > .du-media-tile-mark {
+  border-color: var(--du-accent);
+  background: var(--du-accent);
+  color: var(--du-on-accent);
+  opacity: 1;
+}
+
+.du-media-album-cell:has(> [aria-selected="true"]) {
+  background-color: var(--du-accent-soft) !important;
+}
+
+.du-media-tile[aria-selected="true"] > img {
+  transform: scale(0.88);
+  border-radius: var(--du-radius-sm);
+}
+
+@media (hover: none) {
+  .du-media-tile-mark {
+    opacity: 1;
+  }
+}
+
+/* ---------- 胶片条 ---------- */
+
+.du-media-strip {
+  position: relative;
+  display: flex;
+  gap: var(--du-space-1h);
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.du-media-strip > button {
+  appearance: none;
+  flex: none;
+  height: var(--du-media-strip);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  background-color: var(--du-muted);
+  opacity: 0.58;
+  cursor: pointer;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+.du-media-strip > button:first-child {
+  margin-inline-start: auto;
+}
+
+.du-media-strip > button:last-child {
+  margin-inline-end: auto;
+}
+
+.du-media-strip > button:hover {
+  opacity: 0.88;
+}
+
+.du-media-strip > button[aria-current] {
+  opacity: 1;
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+.du-media-strip > button:focus-visible {
+  outline: 2px solid var(--du-ink);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.du-media-strip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

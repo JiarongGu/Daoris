@@ -3,12 +3,15 @@
   position: relative; margin-inline-start: var(--space-1); padding: 0 0 var(--space-3) var(--space-4);
   border-inline-start: 1px solid var(--line);
 }
+.timeline > li:last-child { border-color: transparent; padding-bottom: 0; }
 .timeline > li::before {
-  content: ""; position: absolute; inset-inline-start: calc(-1 * var(--space-1) - 1px); top: var(--space-1);
-  width: var(--space-2); height: var(--space-2); background: var(--accent); border-radius: var(--radius-pill);
+  content: ""; position: absolute; inset-inline-start: calc(-1 * var(--space-1) + 1px); top: calc((var(--leading-body) - var(--space-0) * 3) / 2);
+  width: calc(var(--space-0) * 3); height: calc(var(--space-0) * 3); background: var(--ink-faint); border-radius: var(--radius-pill);
 }
-.output {
-  white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(14 * var(--leading-body)); overflow: auto;
-  background: var(--sunken); border-radius: var(--radius-control); padding: var(--space-3); margin: 0;
-  font-family: var(--font-code); font-size: var(--text-small); user-select: text;
+.timeline > li.marked { margin-inline-start: calc(var(--size-mark) / 2); padding-bottom: var(--space-4); }
+.timeline > li.marked:last-child { padding-bottom: 0; }
+.timeline > li.marked::before {
+  inset-inline-start: calc(var(--size-mark) / -2 - var(--space-0) - 1px); top: 0; background: var(--raised); border-radius: 0;
+  width: calc(var(--size-mark) + 2 * var(--space-0)); height: calc(var(--size-mark) + 3 * var(--space-1));
 }
+.timeline > li.marked > .signal { position: absolute; inset-inline-start: calc(var(--size-mark) / -2 - 1px); top: var(--space-1); }

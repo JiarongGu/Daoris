@@ -21,6 +21,7 @@ deadline is a take-by time, one small clock, what nobody answers seen by reading
   cursor or replays them from the start at each declaration. It never takes, answers or interrupts, and is never
   counted as a possible reader of a live object. (Hal's process groups, its `group.*` kinds, are the platform's and
   another thing.)
+  An intercepting group's members settle requests and calls before those are on the bus ([note 100](100-plugin-services.md)).
 - **Take**: a read of what is about the reader, or by a member of a taking group. The kernel gives a consumer the next
   message it may read and marks it taken by it, with a receipt. A watching group's read is no take.
 - **Lease**: the time-limited lock a take from a group holds, until a time its group's lease length sets. The taker
@@ -43,7 +44,7 @@ after a restart gets the first send's sequence and verdict when the gate permits
   A new message about an ended consumer is refused `unread`. A reply to an open request still
   settles it when its maker is gone. The maker's successor can recover the reply by key.
 - **A broadcast** carries no id. Every group that reads its kind reads it: each taking group, one member of it takes it;
-  each watching group reads it past its cursor. A request no taking group reads ends `unread` at once. Any other
+  each watching group reads it past its cursor. A request no taking group reads, or only one whose reader is away, ends `unread` at once. Any other
   broadcast nobody reads stays in the record: an act carried out where it was caught is one, its verdict its permit.
 - **No message names a group.** A group names the kinds it reads as a rule names them: a kind, or a glob (`file.*`).
   Work for a role is a kind (`work.reviewer@1`), which the role's taking group reads. A watching group, a patroller's or
@@ -55,15 +56,19 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   a call's answer where it went through an ask, by which Daoris's own wiring attaches its handle (`Microkernel.Attach`,
   D25's note), one at a time. The kernel updates the live consumers before the caller receives
   the id, including after permission is granted. Configuration opens a top-level session's consumer. A parent opens its helper's
-  consumer on each attempt (note 41).
+  consumer on each attempt (note 41). A holder of a handle opens and attaches one in a single step with `Handle.OpenAsync`, and
+  that consumer ends with its handle.
 - `kernel.consumer.attrs {consumer, attrs}`: its attributes, replaced whole (configuration's one switch of a profile).
 - `kernel.consumer.end {consumer}`: it ends, and the consumers it opened and the rules it set with it (a stored rule
   ends with its setter). The kernel then appends `kernel.consumer.ended {consumer}` with no id; a service that holds
   programs, leases or watches for consumers reads that kind and lets them go. Each open ends every consumer of the last
   run at once, and every rule they set, which `kernel.opened` marks.
-- `kernel.group.create {name, kinds, watches, fromStart, limit, lease, startAtCommit}` makes a watching group with `watches`, else
-  a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
-  later declaration changes only the limit and lease length. The kinds, `watches`, `fromStart` and `startAtCommit` are fixed under
+- `kernel.consumer.away {consumer, reason}`: it reads nothing for now, nor do those it opened. An untaken request nobody
+  else can take is refused with the reason, as is each that comes, until one of them sends or reads again. Its groups keep
+  their cursors and plain messages. The consumer may be of an earlier run, whose groups nobody has declared since.
+- `kernel.group.create {name, kinds, watches, intercepts, fromStart, limit, lease, startAtCommit}` makes a watching group with
+  `watches`, an intercepting group with `intercepts`, else a taking group under its limit and its lease length. By default the cursor starts at the record's end and a
+  later declaration changes only the limit and lease length. The kinds, `watches`, `intercepts`, `fromStart` and `startAtCommit` are fixed under
   the name. A new subscription needs a new group.
   - Taking groups start at take by default, as Hal's do. `DeclareAndJoinAsync` omits `startAtCommit` in
     that case so the gate sees the same fields. Only a taking group may set `startAtCommit` to true
@@ -118,7 +123,8 @@ acknowledgement to the right consumer, and nothing else is needed. The person: "
 
 An append is judged once, before a read position exists. In one step the kernel stamps `from`, writes the message,
 judges it, and then:
-- **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
+- **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now). A request or a call
+  that an [interceptor](100-plugin-services.md) stands before goes there first;
 - **refused** messages receive no read position. A call hears `kernel.refused`.
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
@@ -127,7 +133,7 @@ judges it, and then:
 
 **The bus promises all three acknowledgements.** `refuse` ends the held act. `once` and `always`
 rejudge it under current rules, asking only about newly reached rules or levels. Keep the
-[kernel grant path](../../src/Daoris.Kernel/Core.cs) for `always`. A carried rule must allow
+[kernel grant path](../../src/Core/Daoris.Kernel/Core.cs) for `always`. A carried rule must allow
 and can answer only a rule reached by this ask. Without one the kernel grants this sender the
 specific act at each asked or uncovered level. Both forms are bounded by the answerer's authority.
 [Configuration's Always](39-configuration.md#asks-and-always) persists a scoped setting and uses
@@ -150,6 +156,7 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. The ending records the answer's sequence.
+  `Read.IsAnswer` marks that one answer, whoever gave it.
   An answer to a request already ended is refused `late`, and what it carried beside it is disposed.
 - **Watched endings.** A gate ask or a request carrying `watchEnd=true` publishes
   `kernel.request.closed` in the ending's commit. Its `re` names the request. It carries the reply's

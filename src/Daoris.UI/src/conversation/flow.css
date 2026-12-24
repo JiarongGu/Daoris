@@ -1,0 +1,97 @@
+.du-conversation-flow { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+/* What needs room of its own above the lines, and below it everything that lies over them. */
+.du-conversation-flow-head { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 60%; }
+.du-conversation-flow-stage { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.du-conversation-flow-room { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--du-ink) 20%, transparent) transparent; outline: none; }
+.du-conversation-flow-column { container: du-conversation / inline-size; width: 100%; max-width: calc(var(--du-conversation-measure) + 2.5rem); min-height: 100%; margin-inline: auto; padding: 1rem 1.25rem 2rem; display: flex; flex-direction: column; }
+.du-conversation-flow-top { display: flex; justify-content: center; min-height: .25rem; font-size: var(--du-conversation-small); color: var(--du-subtle); }
+.du-conversation-flow-top > span { display: inline-flex; align-items: center; gap: .4375rem; min-height: 1.625rem; }
+/* The height of each row is known before the many of them are skipped while out of sight, so nothing shrinks to a guess at that moment. */
+.du-conversation-flow-row { position: relative; contain-intrinsic-size: auto 9rem; }
+.du-conversation-flow-row[data-gap="near"] { padding-top: .5rem; }
+.du-conversation-flow-row[data-gap="far"] { padding-top: var(--du-conversation-gap); }
+.du-conversation-flow-row[data-gap="near"]:is([data-joined="above"], [data-joined="both"]) { padding-top: .1875rem; }
+/* Parts that went out together, and the work they went out of, are read together. */
+:where(.du-conversation-flow-row:is([data-kind="handoff"], [data-kind="work"], [data-kind="reasoning"])) + .du-conversation-flow-row[data-kind="handoff"][data-gap="far"] { padding-top: .25rem; }
+/* What is asked next begins a new turn, and the space above it says so before a word is read. */
+.du-conversation-flow-row[data-gap="far"][data-kind="message"]:has(> .du-conversation-flow-fold > article > :is([data-kind="person"], [data-asks])) { padding-top: calc(var(--du-conversation-gap) * 1.8); }
+.du-conversation-flow-row:is([data-kind="permission"], [data-kind="question"])[data-gap="near"], .du-conversation-flow-row:is([data-kind="permission"], [data-kind="question"]) + .du-conversation-flow-row[data-gap="near"] { padding-top: .75rem; }
+/* As far as the acts of an answer stand below it, so they do not move when its turn ends and takes them over. */
+.du-conversation-flow-row[data-kind="turn"][data-gap="near"] { padding-top: .375rem; }
+.du-conversation-flow-row article { position: relative; min-width: 0; outline: none; border-radius: var(--du-radius); scroll-margin-top: 3.75rem; }
+/* Keep the brief highlight behind the destination's words, including during the fade. */
+.du-conversation-flow-row article[data-anchor] { isolation: isolate; }
+.du-conversation-flow-row article[data-anchor]::before { content: ""; position: absolute; z-index: -1; inset: -.375rem -.75rem; border-radius: calc(var(--du-radius) * 1.3); pointer-events: none; transition: background .5s; }
+.du-conversation-flow-row article[data-anchor]:focus-visible::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--du-accent) 62%, transparent); }
+.du-conversation-flow-row article[data-marked]::before { background: var(--du-accent-soft); transition-duration: .12s; }
+[data-many] > .du-conversation-flow-row:not([data-trail]) { content-visibility: auto; margin-inline: -1rem; padding-inline: 1rem; }
+.du-conversation-flow-day, .du-conversation-flow-unread, .du-conversation-flow-step > :is(span, button) { font-size: var(--du-conversation-small); color: var(--du-subtle); }
+.du-conversation-flow-day { padding: calc(var(--du-conversation-gap) * 1.1) 0 var(--du-conversation-gap); text-align: center; font-variant-numeric: tabular-nums; }
+.du-conversation-flow-row:first-child > .du-conversation-flow-day { padding-top: .25rem; }
+.du-conversation-flow-unread { display: flex; align-items: center; gap: .75rem; padding: var(--du-conversation-gap) 0; color: var(--du-accent-ink); }
+.du-conversation-flow-unread::before, .du-conversation-flow-unread::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--du-accent) 34%, transparent); }
+.du-conversation-flow-step { display: flex; align-items: center; gap: .75rem; }
+.du-conversation-flow-step::before, .du-conversation-flow-step::after { content: ""; flex: 1; height: 1px; background: var(--du-conversation-line-soft); }
+.du-conversation-flow-step > :is(span, button) { display: inline-flex; align-items: center; gap: .375rem; max-width: 80%; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.du-conversation-flow-step > button { min-height: 1.625rem; padding-inline: .3125rem; border-radius: calc(var(--du-radius) * .5); }
+.du-conversation-flow-step > button:hover { color: var(--du-ink); }
+
+/* The way to an answer. Each step folds by itself, so none of them is drawn anew and what was open in them stays open. */
+[data-many] > .du-conversation-flow-row[data-trail] { margin-inline: -1rem; padding-inline: 1rem; }
+.du-conversation-flow-row[data-trail] > .du-conversation-flow-fold { display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr); position: relative; }
+.du-conversation-flow-row[data-trail] > .du-conversation-flow-fold > article { min-height: 0; margin-left: .9375rem; overflow: clip; overflow-clip-margin: .75rem; }
+/* The ring of the one that has the focus stays inside what is cut off here. */
+.du-conversation-flow-row[data-trail] > .du-conversation-flow-fold > article[data-anchor]::before { inset-inline: -.5rem; }
+.du-conversation-flow-row[data-trail="open"] > .du-conversation-flow-fold::before { content: ""; position: absolute; left: .1875rem; top: -.5rem; bottom: 0; width: 1px; background: var(--du-line); }
+.du-conversation-flow-row[data-trail="open"][data-starts] > .du-conversation-flow-fold { padding-top: .25rem; }
+.du-conversation-flow-row[data-trail="open"][data-starts] > .du-conversation-flow-fold::before { top: .125rem; }
+.du-conversation-flow-row.du-conversation-flow-row[data-trail="shut"]:not([data-starts]) { padding-top: 0; }
+.du-conversation-flow-row[data-trail="shut"] > .du-conversation-flow-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.du-conversation-flow-row[data-trail="shut"] > .du-conversation-flow-fold > article { overflow: hidden; }
+.du-conversation-flow-row[data-trail][data-moves] { transition: padding-top .2s var(--du-ease); }
+.du-conversation-flow-row[data-trail][data-moves] > .du-conversation-flow-fold { transition: grid-template-rows .2s var(--du-ease), opacity .16s, visibility .2s; }
+
+/* The ways to somewhere else in the conversation, together at the lower edge. */
+.du-conversation-flow-ways { position: absolute; z-index: 1; inset: auto .75rem .75rem; display: flex; justify-content: center; gap: .5rem; pointer-events: none; }
+.du-conversation-flow-way {
+  display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-width: 2.125rem; height: 2.125rem; padding: 0 .75rem; border-radius: 99px; white-space: nowrap;
+  background: var(--du-surface); box-shadow: var(--du-conversation-shadow); color: var(--du-ink); font-size: var(--du-conversation-text); font-variant-numeric: tabular-nums; animation: du-conversation-in .16s var(--du-ease);
+}
+.du-conversation-flow-way > svg { color: var(--du-subtle); }
+.du-conversation-flow-way[data-shown] { pointer-events: auto; }
+.du-conversation-flow-way:not([data-shown]) { display: none; }
+.du-conversation-flow-way:hover { background: color-mix(in srgb, var(--du-ink) 5%, var(--du-surface)); }
+.du-conversation-flow-way[data-waits] { font-weight: 500; color: var(--du-warning-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--du-warning-ink) 38%, transparent), var(--du-shadow-3); }
+.du-conversation-flow-way[data-waits] > svg { color: inherit; }
+.du-conversation-flow-latest { padding: 0 .5625rem; }
+/* As at the top, the lines fade out before they reach these. */
+@container du-conversation-whole (min-width: 0) {
+  .du-conversation-flow-ways { inset: auto .75rem 0; padding-block: 1.25rem .75rem; }
+  .du-conversation-flow-ways:has(> [data-shown]) { background: linear-gradient(transparent, var(--du-bg) 65%); }
+}
+@media (pointer: coarse) { .du-conversation-flow-way { height: 2.75rem; min-width: 2.75rem; padding-inline: 1rem; } }
+.du-conversation-selection { display: flex; min-width: 0; padding: .1875rem; }
+.du-conversation-selection > button { width: auto; gap: .375rem; white-space: nowrap; }
+.du-conversation-selection > button:hover { background: var(--du-active); }
+
+.du-conversation-empty { margin: auto; display: grid; justify-items: center; gap: .375rem; width: 100%; padding: 2rem 0; text-align: center; }
+.du-conversation-empty > svg { color: var(--du-accent-ink); margin-bottom: .375rem; }
+.du-conversation-empty > h3 { font-size: calc(var(--du-conversation-read) * 1.25); font-weight: 600; line-height: 1.4; }
+.du-conversation-empty > p { color: var(--du-subtle); max-width: 26rem; line-height: 1.6; text-wrap: balance; }
+.du-conversation-empty > button { margin-top: .625rem; }
+.du-conversation-empty > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .5rem; width: 100%; max-width: 34rem; margin-top: 1.25rem; }
+.du-conversation-empty > ul button { display: grid; gap: .125rem; width: 100%; height: 100%; align-content: start; padding: .75rem .875rem; border-radius: calc(var(--du-radius) * 1.2); box-shadow: inset 0 0 0 1px var(--du-line); transition: background .12s; }
+.du-conversation-empty > ul button:hover { background: var(--du-hover); }
+.du-conversation-empty b { font-weight: 500; }
+.du-conversation-empty small { color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: 1.5; }
+.du-conversation-skeleton { display: grid; gap: 1.75rem; padding-top: 1rem; animation: du-conversation-in .3s .15s backwards; }
+.du-conversation-skeleton > div { display: grid; gap: .5625rem; }
+.du-conversation-skeleton i { display: block; height: .75rem; border-radius: 99px; background: var(--du-muted); width: 94%; animation: du-conversation-wait 1.5s ease-in-out infinite; }
+.du-conversation-skeleton i:nth-child(2) { width: 100%; animation-delay: .1s; }
+.du-conversation-skeleton i:nth-child(3) { width: 61%; animation-delay: .2s; }
+.du-conversation-skeleton > [data-side="far"] { justify-items: end; }
+.du-conversation-skeleton > [data-side="far"] > i { width: 46%; height: 2.25rem; border-radius: calc(var(--du-radius) * 1.8); }
+.du-conversation-skeleton > [data-side="far"] > i:not(:first-child) { display: none; }
+.du-conversation-flow-tail { flex: none; }
+@container du-conversation (max-width: 34rem) { .du-conversation-message[data-kind="person"] > * { max-width: 92%; } }
+@media (max-width: 30rem) { .du-conversation-flow-column { padding-inline: .875rem; } }

@@ -1,0 +1,638 @@
+/* 路径、工具条、目录树、骨架。 */
+
+/* ---------- 路径 ---------- */
+
+.du-files-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.du-files-path-travel {
+  display: flex;
+  flex: none;
+  gap: 1px;
+}
+
+.du-files-path-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: var(--du-control-md, 34px);
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--du-radius-sm, 6px);
+  background: var(--du-muted);
+  transition: border-color var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+}
+
+.du-files-path-field[data-editing] {
+  border-color: var(--du-accent);
+  background: var(--du-surface);
+  box-shadow: var(--du-focus-field, none);
+}
+
+.du-files-path-nav {
+  min-width: 0;
+}
+
+.du-files-path-steps {
+  display: flex;
+  min-width: 0;
+}
+
+.du-files-path-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+}
+
+.du-files-path-step[data-last] {
+  flex: 0 1 auto;
+}
+
+.du-files-path-gap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 24px;
+  padding: 0;
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-path-fork.du-foundation-button {
+  width: 16px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-path-fork .du-foundation-icon {
+  transition: transform var(--du-fast, 110ms);
+}
+
+.du-files-path-fork[aria-expanded="true"] .du-foundation-icon {
+  transform: rotate(90deg);
+}
+
+.du-files-path-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--du-subtle);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.du-files-path-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.du-files-path-name:hover {
+  background: var(--du-hover, var(--du-muted));
+  color: var(--du-ink);
+}
+
+.du-files-path-name[aria-current] {
+  color: var(--du-ink);
+  font-weight: 600;
+}
+
+.du-files-path-name:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -1px;
+}
+
+.du-files-path-name[data-over="yes"] {
+  background: var(--du-accent-soft, var(--du-muted));
+  color: var(--du-accent-ink, var(--du-accent));
+  box-shadow: inset 0 0 0 1.5px var(--du-accent);
+}
+
+.du-files-path-name[data-over="no"] {
+  opacity: 0.5;
+}
+
+.du-files-path-blank {
+  flex: 1;
+  align-self: stretch;
+  min-width: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: text;
+}
+
+.du-files-path-blank:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}
+
+.du-files-path-nav:only-child {
+  flex: 1;
+}
+
+.du-files-path-busy {
+  margin: 0 6px;
+  color: var(--du-subtle);
+}
+
+.du-files-path-copy {
+  opacity: 0;
+}
+
+.du-files-path-field:is(:hover, :focus-within) .du-files-path-copy,
+.du-files-path-copy[data-state] {
+  opacity: 1;
+}
+
+.du-files-path-copy[data-state="done"] {
+  color: var(--du-success, var(--du-accent));
+}
+
+.du-files-path-ruler {
+  position: absolute;
+  display: flex;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.du-files-path-ruler .du-files-path-name > span {
+  flex: none;
+  overflow: visible;
+}
+
+.du-files-path-edit {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+}
+
+.du-files-path-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.du-files-path-problem,
+.du-files-path-list {
+  position: absolute;
+  z-index: var(--du-z-popover, 300);
+  top: calc(100% + 6px);
+  right: -4px;
+  left: -4px;
+  border: 0.5px solid var(--du-line-strong, var(--du-line));
+  border-radius: var(--du-radius, 10px);
+  background: var(--du-raised, var(--du-surface));
+  box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.2));
+}
+
+:where(.du-files-root) .du-files-path-problem {
+  padding: 9px 12px;
+  color: var(--du-danger);
+}
+
+:where(.du-files-root) .du-files-path-list {
+  max-height: 280px;
+  padding: 5px;
+  overflow: auto;
+}
+
+.du-files-path-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.du-files-path-option .du-foundation-icon {
+  color: var(--du-subtle);
+}
+
+.du-files-path-option > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-path-option small {
+  color: var(--du-faint, var(--du-subtle));
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-path-option:hover,
+.du-files-path-option[aria-selected="true"] {
+  background: var(--du-hover, var(--du-muted));
+}
+
+/* ---------- 工具条 ---------- */
+
+.du-files-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.du-files-tools-space {
+  flex: 1;
+}
+
+.du-files-tools-button.du-foundation-button {
+  padding-inline: 9px;
+}
+
+.du-files-tools-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--du-subtle);
+}
+
+.du-files-tools-size input {
+  width: 64px;
+  height: 16px;
+  accent-color: var(--du-accent);
+}
+
+.du-files-search {
+  display: flex;
+  flex: 0 1 260px;
+  align-items: center;
+  gap: 7px;
+  min-width: 110px;
+  height: var(--du-control-md, 34px);
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-sm, 6px);
+  background: var(--du-surface);
+  color: var(--du-subtle);
+  transition: border-color var(--du-fast, 110ms), box-shadow var(--du-fast, 110ms);
+}
+
+.du-files-search:hover {
+  border-color: var(--du-line-strong, var(--du-line));
+}
+
+.du-files-search:focus-within {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field, none);
+}
+
+.du-files-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--du-ink);
+}
+
+.du-files-search input::placeholder {
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-search-found {
+  flex: none;
+  font-size: var(--du-text-xs, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 560px) {
+  /* 只剩图标，字留给读屏 */
+  .du-files-tools-button > .du-foundation-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .du-files-tools-size {
+    display: none;
+  }
+}
+
+.du-files-picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 8px;
+  border-radius: var(--du-radius, 10px);
+  background: var(--du-accent-soft, var(--du-muted));
+  animation: du-files-rise var(--du-normal, 180ms) var(--du-ease, ease);
+}
+
+.du-files-picked-text {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-picked .du-foundation-text-button {
+  flex: none;
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-picked-actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 40px;
+}
+
+/* ---------- 目录树 ---------- */
+
+.du-files-tree {
+  min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.du-files-tree-lines {
+  padding: 4px;
+}
+
+.du-files-tree-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 calc(4px + var(--du-files-depth, 0) * 16px);
+  border-radius: var(--du-radius-sm, 6px);
+  outline: none;
+  cursor: default;
+}
+
+/* 每一级一根细线，看得出谁在谁里面。 */
+.du-files-tree-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: calc(var(--du-files-depth, 0) * 16px);
+  background: repeating-linear-gradient(to right, var(--du-line) 0 1px, transparent 1px 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--du-normal, 180ms);
+}
+
+.du-files-tree:is(:hover, :focus-within) .du-files-tree-line::before {
+  opacity: 1;
+}
+
+.du-files-tree-twist {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-tree-twist[data-twist]:hover {
+  background: var(--du-active, var(--du-muted));
+  color: var(--du-ink);
+}
+
+.du-files-tree-twist .du-foundation-icon {
+  transition: transform var(--du-fast, 110ms) var(--du-ease, ease);
+}
+
+.du-files-tree-line[aria-expanded="true"] .du-files-tree-twist .du-foundation-icon {
+  transform: rotate(90deg);
+}
+
+.du-files-tree-twist .du-foundation-spinner {
+  width: 11px;
+  height: 11px;
+}
+
+.du-files-tree-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  color: var(--du-subtle);
+}
+
+.du-files-tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-tree-lock,
+.du-files-tree-count {
+  flex: none;
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-tree-count {
+  font-size: var(--du-text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-files-tree-line[role="treeitem"]:hover {
+  background: var(--du-hover, var(--du-muted));
+}
+
+.du-files-tree-line[aria-selected="true"],
+.du-files-tree-line[aria-selected="true"]:hover {
+  background: var(--du-selected, var(--du-muted));
+  font-weight: 600;
+}
+
+.du-files-tree-line:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--du-accent);
+}
+
+.du-files-tree-line[data-drop="yes"] {
+  background: var(--du-accent-soft, var(--du-muted));
+  box-shadow: inset 0 0 0 1.5px var(--du-accent);
+}
+
+.du-files-tree-line[data-drop="no"] {
+  opacity: 0.5;
+}
+
+.du-files-tree-note {
+  height: 26px;
+  padding-left: calc(28px + var(--du-files-depth, 0) * 16px);
+  color: var(--du-faint, var(--du-subtle));
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-tree-note[data-tone="danger"] {
+  color: var(--du-danger);
+}
+
+/* ---------- 骨架 ---------- */
+
+.du-files-shell {
+  container: du-files-shell / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--du-surface);
+}
+
+.du-files-shell-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.du-files-shell-side {
+  position: relative;
+  flex: none;
+  width: var(--du-files-left);
+  min-height: 0;
+  background: var(--du-bg);
+}
+
+.du-files-shell-scroll {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--du-line-strong, var(--du-line)) transparent;
+}
+
+.du-files-shell-side[data-side="left"] {
+  border-right: 1px solid var(--du-line);
+}
+
+.du-files-shell-side[data-side="right"] {
+  width: var(--du-files-right);
+  border-left: 1px solid var(--du-line);
+}
+
+.du-files-shell-edge {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.du-files-shell-side[data-side="left"] .du-files-shell-edge {
+  right: 0;
+}
+
+.du-files-shell-side[data-side="right"] .du-files-shell-edge {
+  left: 0;
+}
+
+.du-files-shell-edge:is(:hover, :focus-visible, [data-active]) {
+  background: linear-gradient(to right, transparent 5px, var(--du-accent) 5px);
+}
+
+.du-files-shell-side[data-side="right"] .du-files-shell-edge:is(:hover, :focus-visible, [data-active]) {
+  background: linear-gradient(to left, transparent 5px, var(--du-accent) 5px);
+}
+
+.du-files-shell-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.du-files-shell-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--du-line);
+}
+
+.du-files-shell-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.du-files-shell-footer {
+  border-top: 1px solid var(--du-line);
+}
+
+.du-files-shell-scrim {
+  display: none;
+}
+
+@container du-files-shell (max-width: 720px) {
+  .du-files-shell-side {
+    position: absolute;
+    z-index: 20;
+    top: 0;
+    bottom: 0;
+    max-width: 84%;
+    box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.2));
+  }
+
+  .du-files-shell-side[data-side="right"] {
+    right: 0;
+  }
+
+  .du-files-shell-scrim {
+    position: absolute;
+    z-index: 19;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: var(--du-scrim, rgb(0 0 0 / 0.3));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-files-picked {
+    animation: none;
+  }
+}

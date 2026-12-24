@@ -1,0 +1,14 @@
+.sheet-view tbody th { position: sticky; inset-inline-start: 0; color: var(--ink-faint); font-weight: var(--weight-regular); text-align: end; }
+.sheet-view :is(th, td) { padding-inline: var(--space-2); border-inline-end: 1px solid var(--line-subtle); }
+.sheet-view td.strong { font-weight: var(--weight-strong); }
+.leaf { margin: 0 0 var(--space-4); overflow: auto; content-visibility: auto; contain-intrinsic-size: auto 70vh; }
+.leaf svg { display: block; border: 1px solid var(--line); font-family: var(--font-ui); user-select: text; }
+.leaf text { white-space: pre; }
+.leaf .fixed { font-family: var(--font-code); }
+.leaf figcaption { padding-block: var(--space-1); color: var(--ink-faint); font-size: var(--text-caption); white-space: pre-line; }
+.leaf-box { display: flex; flex-direction: column; height: 100%; padding: 1%; box-sizing: border-box; line-height: normal; overflow-wrap: anywhere; white-space: pre-wrap; }
+.leaf-box[data-stand="middle"] { justify-content: center; }
+.leaf-box[data-stand="bottom"] { justify-content: flex-end; }
+.leaf-box p { margin: 0; }
+.leaf-box [data-side="center"] { text-align: center; }
+.leaf-box [data-side="right"] { text-align: end; }

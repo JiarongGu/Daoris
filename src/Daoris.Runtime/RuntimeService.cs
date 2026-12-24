@@ -16,31 +16,45 @@ public sealed record TakeLeases(TimeSpan Runtime, TimeSpan Queue, TimeSpan Direc
 public sealed record Policy(TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
-    public int Reserve { get; init; } = 4096;
-    public int Threshold { get; init; } = 80;
-    public int Retain { get; init; } = 2;
-    public int Head { get; init; } = 256;
+    public int Reserve { get; init; } = WindowRules.Default.Reserve;
+    public int Threshold { get; init; } = WindowRules.Default.Threshold;
+    public int Retain { get; init; } = WindowRules.Default.Retain;
+    public int Head { get; init; } = WindowRules.Default.Head;
+    /// <summary>How its windows are kept, by what the role says ahead of what holds for all.</summary>
+    internal WindowRules Rules(CompactionSettings? role) => new(Reserve, role?.Threshold ?? Threshold, role?.Retain ?? Retain, Head);
     public Cast? CompactionCast { get; init; }
     public TimeSpan SummaryTimeout { get; init; } = TimeSpan.FromMinutes(5);
     public TimeSpan Backoff { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>How long a run first sits out a passing outage no other cast can take over, and how often. Each pause is twice the one before. The
+    /// provider's program has made its own quick retries by then.</summary>
+    public TimeSpan Outage { get; init; } = TimeSpan.FromMinutes(1);
+    public int Outages { get; init; } = 4;
     public TimeSpan Park { get; init; } = TimeSpan.FromMinutes(5);
+    /// <summary>How long a question waits for someone to take it where the asker does not say.</summary>
+    public TimeSpan Answering { get; init; } = TimeSpan.FromMinutes(10);
+    /// <summary>When a question comes back to a session that still has another in hand.</summary>
+    public TimeSpan Reoffer { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>How long a session may owe a sign of life before its silence goes on record (note 77), and how long while its programs
+    /// use the processor, as a build does. Look is the time between the two readings that tell.</summary>
+    public TimeSpan Silence { get; init; } = TimeSpan.FromMinutes(10);
+    public TimeSpan SilenceAtWork { get; init; } = TimeSpan.FromHours(1);
+    public TimeSpan Look { get; init; } = TimeSpan.FromMinutes(1);
 }
 
 /// <summary>The bus service for sessions (note 41). Each session has its own life and inbox.</summary>
 public sealed partial class RuntimeService
 {
-    /// <summary>The message a session's consumer publishes for an act of the provider's own, by its class, which nobody takes: being allowed to publish it is
-    /// the permission.</summary>
-    public static string Own(ActClass of) => $"act.own.{of.ToString().ToLowerInvariant()}@1";
-
     readonly Handle handle;
     readonly RecordWrites writes;
     readonly string home;
     Func<string, string> canonicalFolder = null!;
+    FolderVariables? forFolder;
+    Func<HalClient, string, DateTimeOffset, CancellationToken, Task<string?>>? otherCopies;
+    /// <summary>The folder under Daoris's home for conversations that name none, each in one of its own by its id. Nothing here clears them: what an
+    /// agent made there is the person's.</summary>
+    public const string Conversations = "conversations";
     Func<string, string, string> reportedFile = null!;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
-    public delegate Task<string> ResultBlob(byte[] bytes, DateTimeOffset by, CancellationToken until);
-    ResultBlob resultBlob = null!;
     readonly Func<long, CancellationToken, ValueTask<Handle>> attach;
     readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
     readonly Policy policy;
@@ -50,8 +64,9 @@ public sealed partial class RuntimeService
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
     readonly Admission.ProgramRunner programs;
+    readonly SiteEnvironments sites;
     // How the system tells two variables apart, which a role's launch variables are looked up by.
-    StringComparer variables = StringComparer.Ordinal;
+    readonly StringComparer variables;
     ProviderAccounts? logins;
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
@@ -63,23 +78,27 @@ public sealed partial class RuntimeService
         get { lock (gate) return table.Accounts; }
     }
 
-    RuntimeService(RecordWrites writes, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, Policy policy, TakeLeases leases)
+    RuntimeService(RecordWrites writes, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, Policy policy, TakeLeases leases,
+        StringComparer variables)
     {
         this.writes = writes;
+        this.variables = variables;
         programs = new(writes, stop, acknowledgeExitFirst: false);
+        sites = new(writes, stop.Token);
         handle = writes.Handle;
         this.home = home;
         this.attach = attach;
         this.policy = policy;
         this.leases = leases;
         clock = writes.Clock;
+        sources = new(clock);
     }
 
     /// <summary>Claim the runtime group's committed requests before any service reads history or opens files.
     /// The caller holds the claim while starting the other services, then opens the runtime through it. The wiring gives the system's rule for
-    /// variable names (names as written where it gives none).</summary>
+    /// variable names.</summary>
     public static async Task<Claim> ClaimAsync(Handle handle, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock, CancellationToken quit = default, StringComparer? variables = null)
+        TakeLeases leases, TimeProvider clock, StringComparer variables, CancellationToken quit = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -90,12 +109,17 @@ public sealed partial class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.SummaryTimeout, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Outage, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfNegative(policy.Outages);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Look, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(policy.Silence, policy.Look);
+        ArgumentOutOfRangeException.ThrowIfLessThan(policy.SilenceAtWork, policy.Silence);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Runtime, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Queue, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
         var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
-        var service = new RuntimeService(writes, home.TrimEnd('/'), attach, policy, leases) { variables = variables ?? StringComparer.Ordinal };
+        var service = new RuntimeService(writes, home.TrimEnd('/'), attach, policy, leases, variables);
         var (boot, held) = handle.AtOpen(new(Requests));
         var claim = new Claim(service, boot, quit);
         try
@@ -135,10 +159,10 @@ public sealed partial class RuntimeService
         }
 
         public CancellationToken Starting { get; }
-        public LaunchCheck? CheckLaunch(Given given) => service.CheckLaunch(given);
+        public LaunchCheck CheckLaunch(Given given) => service.CheckLaunch(given);
 
         public ProviderAccounts ConnectAccounts(Action<IReadOnlyList<ProviderReading>> publish, CancellationToken closing) =>
-            service.logins = new(service.drivers, service.programs, service.clock, service.home, publish, closing);
+            service.logins = new(service.drivers, new AccountPrograms(service.programs, service.sites, service.home, service.variables), service.clock, publish, closing);
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {
@@ -173,14 +197,17 @@ public sealed partial class RuntimeService
 
         /// <summary>The wiring supplies Hal's printed path form for starts and folder comparison for both replay and live requests.
         /// After the other services have started, acquire the results lease and replay.
-        /// Both the blob service and the runtime can replay a history spanning many renewals.
-        /// Recovery writes have their own deadline.</summary>
+        /// The runtime can replay a history spanning many renewals. Recovery writes have their own deadline.
+        /// <paramref name="forFolder"/> has the last word on the variables of what a session starts.</summary>
         public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders, Func<string, string, string> reportedFile,
-            Func<CancellationToken, Task<ResultBlob>> openBlobs)
+            FolderVariables? forFolder = null,
+            Func<HalClient, string, DateTimeOffset, CancellationToken, Task<string?>>? otherCopies = null)
         {
             Starting.ThrowIfCancellationRequested();
             service.canonicalFolder = canonicalFolder;
             service.reportedFile = reportedFile;
+            service.forFolder = forFolder;
+            service.otherCopies = otherCopies;
             service.table = new(folders);
             var writes = service.writes;
             var folder = $"{service.home}/{Results}";
@@ -199,7 +226,6 @@ public sealed partial class RuntimeService
             try
             {
                 Starting.ThrowIfCancellationRequested();
-                service.resultBlob = await openBlobs(Starting).ConfigureAwait(false);
                 await service.ReplayAsync(boot, verbs, Starting).ConfigureAwait(false);
                 return service;
             }
@@ -233,6 +259,7 @@ public sealed partial class RuntimeService
     /// A failed or exhausted recovery faults the service with <see cref="RestartRequired"/>.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
+        var watching = Task.CompletedTask;
         try
         {
             // Detachment can end the loop before the host stops. Retire its callback before cleanup disposes stop.
@@ -240,8 +267,19 @@ public sealed partial class RuntimeService
             stopping = stop.Token;
             lock (gate)
                 foreach (var (id, life) in living) Begin(id, life);
+            watching = WatchAsync(stopping);
             while (await handle.ReadAsync(stopping).ConfigureAwait(false) is { } read)
             {
+                if (read.Group == CardsWatch)
+                {
+                    lock (gate) cards.Fold(read.Message);
+                    continue;
+                }
+                if (read.Group == GuidanceWatch)
+                {
+                    lock (gate) guidance.Fold(read.Message.Message);
+                    continue;
+                }
                 var m = read.Message.Message;
                 try
                 {
@@ -251,31 +289,43 @@ public sealed partial class RuntimeService
                         if ((long)consumer.V == handle.Consumer) programs.Ended(m);
                         else exits.Ended((long)consumer.V, tree.V, (int)code.V);
                     }
-                    await (!read.Request ? AnswerAsync(read)
-                        : stopping.IsCancellationRequested ? ReturnAsync(read)
-                        : m.Kind switch
-                        {
-                            Start when m.Attrs["onLimit"] is null => StartAsync(read, null),
-                            Start or ChangeLimit when ReadSteps(m) is { } steps =>
-                                m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
-                            Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
-                            Context => AnswerAsync(read, ContextOf(m)),
-                            Say => AskAsync(read, new Verb.Say(m.Body, Services.From(read.Sender!), m.Key)
-                                { Seat = Services.Seat(read), NextTurn = m.Attrs["delivery"] is Value.Text { V: "next" } }),
-                            Stop => AskAsync(read, new Verb.Stop()),
-                            Interrupt => AskAsync(read, new Verb.Interrupt()),
-                            Move => AskAsync(read, new Verb.Move()),
-                            Resume => AskAsync(read, new Verb.Resume()),
-                            _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart || m.Kind == HandOver => DoorAsync(read),
-                            _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
-                        }).ConfigureAwait(false);
+                    try
+                    {
+                        await (!read.Request ? AnswerAsync(read)
+                            : stopping.IsCancellationRequested ? ReturnAsync(read)
+                            : m.Kind switch
+                            {
+                                Start when m.Attrs["onLimit"] is null => StartAsync(read, null),
+                                Start or ChangeLimit when ReadSteps(m) is { } steps =>
+                                    m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
+                                Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
+                                Context => AnswerAsync(read, ContextOf(m)),
+                                Keep => KeepAsync(read),
+                                Say when m.Attrs[ToAttr] is not null || m.Attrs[BringAttr] is not null => ConveneAsync(read),
+                                Say => AskAsync(read, Said(read)),
+                                Revise or Unsay or Advance => ChangeQueueAsync(read),
+                                Stop => AskAsync(read, new Verb.Stop()),
+                                Interrupt => AskAsync(read, new Verb.Interrupt()),
+                                Move when ConfigurationService.RequestedCast(m) is var to => to is { Provider: null }
+                                    ? AnswerAsync(read, Refusal(m, "a cast to go on with names its provider")) : AskAsync(read, new Verb.Move(to)),
+                                RuntimeProtocol.Compact => AskAsync(read, new Verb.Compact()),
+                                Resume => AskAsync(read, new Verb.Resume()),
+                                _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart || m.Kind == HandOver || m.Kind == ReadSource => DoorAsync(read),
+                                _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
+                            }).ConfigureAwait(false);
+                    }
+                    // Whoever sent it wrote it badly, and an extension's service may send these too. It costs that request, and no session.
+                    catch (JsonException error) when (read.Request) { await AnswerAsync(read, Refusal(m, error.Message)).ConfigureAwait(false); }
                 }
                 catch (OperationCanceledException) when (stopping.IsCancellationRequested)
                 {
                     if (read.Request) await ReturnAsync(read).ConfigureAwait(false);
                 }
             }
-            if (stopping.IsCancellationRequested) await LeaveAsync(Requests).ConfigureAwait(false);
+            // The next start takes over whatever a group that could not be left in time still holds.
+            if (stopping.IsCancellationRequested)
+                try { await LeaveAsync(Requests).ConfigureAwait(false); }
+                catch (RecordWrites.Expired) { }
             if (restart is not null) throw restart;
         }
         catch (ObjectDisposedException) { }
@@ -283,18 +333,65 @@ public sealed partial class RuntimeService
         {
             await stop.CancelAsync().ConfigureAwait(false);
             Task[] tasks;
-            lock (gate) tasks = [.. living.Values.Select(l => l.Ended)];
-            await Task.WhenAll(tasks).ConfigureAwait(false);
-            stop.Dispose();
-            results.Dispose();
+            lock (gate) tasks = [.. living.Values.Select(l => l.Ended), .. keeping];
+            try { await Task.WhenAll(tasks).ConfigureAwait(false); }
+            finally
+            {
+                await watching.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                stop.Dispose();
+                results.Dispose();
+            }
         }
     }
 
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));
 
+    // A service says whose words it passes on. From anyone else the name would only be the sender's claim.
+    Verb.Say Said(Read read)
+    {
+        var (m, from) = (read.Message.Message, Services.From(read.Sender!));
+        // Words that bring what others said have a turn of their own, so an answer still being written stays its author's alone.
+        if (Passed(read))
+        {
+            var told = Carried<Heard>(m, HeardAttr);
+            return new(m.Body, Person, Text(m, OperationAttr))
+            {
+                Lessons = Changed(m.Subject), Seat = Text(m, ThroughAttr) is { Length: > 0 } seat ? seat : null, NextTurn = told is { Lines.IsEmpty: false },
+                Files = FilesOf(m), Round = RoundOf(m), Heard = told,
+            };
+        }
+        if (from == Person && Missed(m.Subject) is { } missed)
+            return new(m.Body, from, m.Key) { Lessons = Changed(m.Subject), Seat = Services.Seat(read), NextTurn = true, Files = FilesOf(m), Heard = missed };
+        return new(m.Body, from, m.Key)
+        {
+            Lessons = from == Person ? Changed(m.Subject) : null,
+            Seat = Services.Seat(read), NextTurn = Text(m, "delivery") == "next", Files = FilesOf(m),
+            Author = from.StartsWith(ServicePrefix, StringComparison.Ordinal) ? Text(m, "author") : null,
+        };
+    }
+
+    // A conversation the person opened directly can go on for months, and what holds at its place can be decided elsewhere meanwhile. The person's
+    // next words there bring it, once. A task's writer keeps what it was assigned with, since its reader is given what holds then.
+    IReadOnlyList<Lesson>? Changed(string id)
+    {
+        lock (gate)
+        {
+            if (!table.Sessions.TryGetValue(id, out var s) || s.Leased || s.Parent is not null) return null;
+            var now = guidance.At(s.Place.Workspace, s.Place.Repository, s.Role, s.Companion);
+            return now.Select(l => l.Id).SequenceEqual(s.Told.Select(l => l.Id)) ? null : now;
+        }
+    }
+
     Message ContextOf(Message request) => Table().TryGetValue(request.Subject, out var session)
-        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session, policy.Reserve, Describe) }
+        ? new Message(ContextShown, session.Id) { Body = SessionContext.Of(session, LifeOf(session.Id)?.Given, policy, Describe, ModelsAt(session)).Write() }
         : Refusal(request, "it names no session of the runtime's");
+
+    WindowBudget? BudgetFor(Session session, Life life, bool asked = false) =>
+        // A resting session may hold no attempt. Its last cast is enough to tell whether anything in its context could be shorter.
+        life.Given is { } given ? Compaction.Budget(session, life.Provider.Card, given.Cast, policy.Rules(given.Compaction), asked || session.MakesRoom, given,
+                ModelsAt(session)(given.Cast, given.AccountId))
+            : asked && session.LastWork is { } last ? Compaction.Budget(session, Describe(last.Cast), last.Cast, policy.Rules(null), asked,
+                account: ModelsAt(session)(last.Cast, last.AccountId)) : null;
 
     internal Life? LifeOf(string id) => living.GetValueOrDefault(id);
 
@@ -321,10 +418,27 @@ public sealed partial class RuntimeService
         return Post(read.Message.Message.Subject, asked) ? Task.CompletedTask : Refuse(asked);
     }
 
+    // Only the person changes what the person said. The number names the message in its own session, so another one can never be meant.
+    Task ChangeQueueAsync(Read read)
+    {
+        var m = read.Message.Message;
+        if (Services.From(read.Sender!) != Person) return AnswerAsync(read, Refusal(m, "only the person changes what they sent"));
+        if (m.Attrs[EntryAttr] is not Value.Number { V: > 0 and <= int.MaxValue } number) return AnswerAsync(read, Refusal(m, "it names no message"));
+        var entry = (int)number.V;
+        return AskAsync(read, m.Kind switch
+        {
+            Revise => new Verb.Revise(entry, m.Body),
+            Unsay => new Verb.Unsay(entry),
+            _ => new Verb.Advance(entry),
+        });
+    }
+
     /// <summary>A verb no life will carry out, refused as the machine says its session's state gives.</summary>
     async Task Refuse(Asked asked, bool shutdown = false)
     {
         using var renewal = asked.Renewal;
+        // The person was told that these words are on their way. The next start delivers them.
+        if (shutdown && Passed(asked.Read)) { await ReturnAsync(asked.Read).ConfigureAwait(false); return; }
         using var retry = CancellationTokenSource.CreateLinkedTokenSource(asked.Read.Ended, shutdown ? default : stop.Token);
         var m = asked.Read.Message.Message;
         var why = shutdown ? "the runtime is stopping" : Machine.On(Table().GetValueOrDefault(m.Subject), asked.Verb, asked.Verb)
@@ -341,19 +455,39 @@ public sealed partial class RuntimeService
                 && ActKey(a.Intent) == m.Key && a.Intent.Input == m.Body));
         if (!known) return AnswerAsync(read, Refusal(m,
             m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session"));
-        try
+        if (m.Kind == Ask) RunDoor.Ask.ReadInput(JsonElement.Parse(m.Body));
+        if (m.Kind == HelperStart) RunDoor.HelperStart.ReadInput(JsonElement.Parse(m.Body));
+        if (m.Kind == HandOver) RunDoor.HandOver.ReadInput(JsonElement.Parse(m.Body));
+        if (m.Kind == ReadSource)
         {
-            if (m.Kind == Ask) RunDoor.Ask.ReadInput(JsonElement.Parse(m.Body));
-            if (m.Kind == HelperStart) RunDoor.HelperStart.ReadInput(JsonElement.Parse(m.Body));
-            if (m.Kind == HandOver) RunDoor.HandOver.ReadInput(JsonElement.Parse(m.Body));
+            RunDoor.ReadSource.ReadInput(JsonElement.Parse(m.Body));
+            Copying(read, "read", (_, ct) => SourceAsync(read.Message, session!, ct));
+            return Task.CompletedTask;
         }
-        catch (JsonException error) { return AnswerAsync(read, Refusal(m, error.Message)); }
         // A hand-over is taken only while a cast is left to take the work; refused once otherwise, saying to finish.
         if (m.Kind == HandOver && (!living.TryGetValue(m.Subject, out var life) || life.Given is not { } given
             || !HandOffs.CanOffer(session!, given, session!.Runs.LastOrDefault()?.Cast ?? given.Cast, Describe)))
             return AnswerAsync(read, Refusal(m, HandOffs.None(session!.Role)));
-        var result = m.Kind == HandBack ? "handed back" : m.Kind == HandOver ? HandOffs.Taken : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
-        return AnswerAsync(read, new Message(Done, m.Subject) { Text = result });
+        if (m.Kind == HandBack && m.Attrs["files"] is Value.Texts { V.Length: > 0 } files)
+        {
+            Copying(read, "handed back", async (held, ct) =>
+                KeptReply(m, await CopyAsync(read.Message, session!, [.. files.V], folders: true, held, ct).ConfigureAwait(false)));
+            return Task.CompletedTask;
+        }
+        var result = m.Kind == HandBack ? HandedBackText : m.Kind == HandOver ? HandOffs.Taken : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        var done = new Message(Done, m.Subject) { Text = result };
+        if (m.Kind != Ask) return AnswerAsync(read, done);
+        var question = Question.Read(m.Body);
+        var (colleague, nobody) = Taker(session!, question, read.Sender);
+        if (nobody is not null) return AnswerAsync(read, Refusal(m, nobody));
+        if (colleague is not null) done = done with { Body = JsonSerializer.Serialize(colleague, SessionFact.Wire) };
+        if (question.Materials is not { Count: > 0 } names) return AnswerAsync(read, done);
+        var to = colleague is null ? question.Session : colleague.From?.Session;
+        Copying(read, "asked", async (held, ct) => done with
+        {
+            Attrs = Handing.Write(Number(m, to, colleague is null && to is not null, await NamedAsync(read.Message, session!, names, held, ct).ConfigureAwait(false))),
+        });
+        return Task.CompletedTask;
     }
 
     async Task SuperviseAsync(string id, Life life)
@@ -477,7 +611,7 @@ public sealed partial class RuntimeService
                 StartRun(life, seed, life.Provider.Driver!, run.Card);
                 return;
             }
-            item = new Input.Settled(run.Opened.Run, run.Request, run.End, policy.Retries, run.Machine.Usage);
+            item = new Input.Settled(run.Opened.Run, run.Request, run.End, policy.Retries, run.Machine.Took);
         }
         if (item is Life.Lookup ready)
         {
@@ -497,10 +631,14 @@ public sealed partial class RuntimeService
             _ => item,
         };
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);
-        var step = transition is null ? Machine.Nothing :
-            Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null,
-                WindowBudget.For(before, life.Provider.Card, life.Given, policy), life.Current?.Closing is not null, life.Take, life.Current is not null);
-        if (input is Verb.Resume && before.Parent is null && step.Then is [Do.Prepare])
+        Machine.Step On(object at) =>
+            Machine.On(before, life.InHand?.Verb, at, life.Provider.Card?.MidTurn ?? false, life.Agent is not null,
+                // Live text and readings plan nothing, and a turn can bring thousands of them.
+                at is Input.FromRun { What: SessionFact live } && !Session.MovesStatus(live) ? null : BudgetFor(before, life, asked: at is Verb.Compact), life.Current?.Closing is not null, life.Take, life.Current is not null);
+        var step = transition is null ? Machine.Nothing : On(transition);
+        if (step.Stranded is { } stranded)
+            step = On(await PassOnAsync(stranded, life, transition!, item is Input.Settled ? proof!.From.Opened.Cast : null).ConfigureAwait(false));
+        if (input is Verb.Resume or Verb.Move && before is { Parent: null, State: SessionState.Stopped } && step.Then is [.., Do.Prepare])
             await WithFolderAsync(before.Folder, id, denied =>
                 ApplyAsync(before, life, denied is null ? step : new([], [denied]), input, null, null)).ConfigureAwait(false);
         else await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
@@ -532,5 +670,7 @@ public sealed partial class RuntimeService
     static Message Refusal(Message request, Do.Refuse denied) => denied.Holder is { } holder
         ? new(Refused, request.Subject) { Text = denied.Why, Attrs = Attrs.None.With(denied.Settling ? "settling" : "holder", holder) }
         : denied.Move is { } move ? Refusal(request, denied.Why) with { Attrs = Attrs.None.With("move", move) }
+        : denied.Compact is { } left ? Refusal(request, denied.Why) with { Attrs = Attrs.None.With("compact", left) }
+        : denied.Unfit is { } unfit ? Refusal(request, denied.Why) with { Attrs = Attrs.None.With("unfit", JsonSerializer.Serialize(unfit, SessionFact.Wire)) }
         : Refusal(request, denied.Why);
 }

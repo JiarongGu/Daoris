@@ -9,7 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
+    <Compile Include="..\Core\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <ProjectReference Include="..\..\src\Daoris.Admission\Daoris.Admission.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />

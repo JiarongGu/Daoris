@@ -1,8 +1,10 @@
+// reads: Directory.* src/*.props src/BannedSymbols.txt
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { buildOptions } from "../rebuild-checks.ts";
 import { fixture } from "./fixture.ts";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -27,7 +29,7 @@ test("a project under the bans that starts a process or loads a native library d
     "    static IntPtr Loaded() => NativeLibrary.GetExport(NativeLibrary.Load(\"kernel32.dll\"), \"CreateProcessW\");",
     "}",
   ].join("\n"));
-  const r = spawnSync("dotnet", ["build", dir, "-nologo"], { encoding: "utf8", timeout: 300_000 });
+  const r = spawnSync("dotnet", ["build", dir, "-nologo", ...buildOptions()], { encoding: "utf8", timeout: 300_000 });
   const out = (r.stdout ?? "") + (r.stderr ?? "");
   assert.notEqual(r.status, 0, out);
   for (const line of [5, 6, 7, 8]) assert.match(out, new RegExp(`Planted\\.cs\\(${line},\\d+\\): error RS0030`), `line ${line} is not refused:\n${out}`);

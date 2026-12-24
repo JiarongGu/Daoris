@@ -1,0 +1,40 @@
+.du-canvas-demo { display: flex; flex-direction: column; gap: 14px; min-width: 0; color: var(--du-ink); font-size: 14px; }
+.du-canvas-demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+
+.du-canvas-demo-choice { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: 11px; background-color: var(--du-muted); }
+
+.du-canvas-demo-choice > button {
+  height: 30px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.du-canvas-demo-choice > button:hover { color: var(--du-ink); }
+.du-canvas-demo-choice > button[aria-pressed="true"],
+.du-canvas-demo-choice > button[aria-selected="true"] { background-color: var(--du-surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--du-ink) 12%, transparent); color: var(--du-ink); font-weight: 500; }
+.du-canvas-demo-choice > button:focus-visible { box-shadow: 0 0 0 2px var(--du-accent); }
+
+.du-canvas-demo-stage { width: 100%; height: clamp(420px, 68vh, 720px); overflow: hidden; border: 1px solid var(--du-line); border-radius: 16px; transition: width 200ms; }
+.du-canvas-demo-stage[data-width="middle"] { width: min(100%, 720px); }
+.du-canvas-demo-stage[data-width="narrow"] { width: min(100%, 400px); }
+
+.du-canvas-demo-about { margin: 0; max-width: 72ch; color: var(--du-subtle); line-height: 1.7; }
+.du-canvas-demo-log { margin: 0; padding: 0; color: var(--du-subtle); font-size: 13px; list-style: none; }
+.du-canvas-demo-log > li:first-child { color: var(--du-ink); }
+.du-canvas-demo-outline { max-height: 220px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 11px; background-color: var(--du-muted); font: 13px/1.6 var(--du-font-mono, monospace); white-space: pre-wrap; }
+.du-canvas-demo-empty { display: grid; justify-items: center; gap: 10px; }
+.du-canvas-demo-empty strong { color: var(--du-ink); font-size: 16px; font-weight: 600; }
+
+.du-canvas-demo-person { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border: 1px solid var(--du-line); border-radius: 26px; background-color: var(--du-surface); }
+.du-canvas-demo-person > b { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background-color: var(--du-canvas-wash); color: var(--du-canvas-tone); font-weight: 600; }
+.du-canvas-demo-person > span { display: grid; line-height: 1.4; white-space: nowrap; }
+.du-canvas-demo-person small { color: var(--du-subtle); font-size: 12px; }
+.du-canvas-node[data-kind="person"] { --du-canvas-corner: 27px; }

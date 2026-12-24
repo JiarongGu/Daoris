@@ -1,0 +1,188 @@
+.du-conversation-list { container: du-conversation-list / inline-size; display: flex; flex-direction: column; height: 100%; min-height: 0; line-height: 1.4; user-select: none; font-size: var(--du-text-md); --du-conversation-ground: var(--du-nav-ground, var(--du-bg)); --du-behind: var(--du-conversation-ground); }
+/* A heading that stays on top must have the colour of what the list stands on. */
+:where(.du-navigation-workspace-sidebar) .du-conversation-list { --du-conversation-ground: var(--du-sunken); }
+/* One line over the list: the word for what comes first and what can be done with the whole. The field takes the place of the word, so nothing under it moves. */
+.du-conversation-list-top { flex: none; display: flex; align-items: center; gap: .125rem; min-height: 2.25rem; padding: .25rem .8125rem 0 .625rem; }
+.du-conversation-list-top > h3 { flex: 1; min-width: 0; margin-left: .5rem; font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); color: var(--du-faint); }
+.du-conversation-list-top .du-foundation-button-sole:not(:hover, [aria-expanded="true"]) { color: var(--du-subtle); }
+.du-conversation-list-search { flex: 1; display: flex; align-items: center; gap: .4375rem; min-width: 0; height: var(--du-control-sm); margin-right: .125rem; padding: 0 .125rem 0 .4375rem; border-radius: calc(var(--du-radius) * .85); box-shadow: inset 0 0 0 1px var(--du-line); color: var(--du-subtle); transition: background .12s, box-shadow .12s; }
+.du-conversation-list-search:hover { background: var(--du-hover); }
+.du-conversation-list-search:focus-within { background: var(--du-surface); box-shadow: inset 0 0 0 1.5px var(--du-accent); }
+.du-conversation-list-search > input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: none; color: var(--du-ink); outline: none !important; }
+.du-conversation-list-search > input::placeholder { color: var(--du-subtle); }
+.du-conversation-list-count { font-variant-numeric: tabular-nums; }
+
+/* What the list is narrowed to, and who waits outside of what it shows. Neither takes room while there is nothing to say. */
+.du-conversation-list-strip { display: flex; flex-wrap: wrap; gap: .25rem; padding: 0 .625rem .375rem; animation: du-conversation-in .16s var(--du-ease); }
+.du-conversation-list-glance { display: flex; flex-wrap: wrap; padding: .125rem .625rem .375rem; font-size: var(--du-conversation-small); animation: du-conversation-in .18s var(--du-ease); }
+.du-conversation-list-glance > button { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.625rem; padding: 0 .375rem; border-radius: 99px; color: var(--du-subtle); white-space: nowrap; }
+.du-conversation-list-glance > button:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-conversation-list-glance > button[aria-pressed="true"] { background: var(--du-accent-soft); color: var(--du-accent-ink); }
+.du-conversation-list-glance > button[data-glance="needs-you"] { color: var(--du-warning-ink); }
+.du-conversation-list-glance > button[data-glance="needs-you"]:hover { background: var(--du-warning-soft); }
+.du-conversation-list-glance-mark { display: inline-grid; place-items: center; width: .75rem; }
+.du-conversation-list-glance b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.du-conversation-list-glance i { width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--du-accent); }
+
+.du-conversation-list-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.du-conversation-list-room { flex: 1; min-width: 0; min-height: 0; overflow: hidden auto; padding: 0 .625rem .75rem; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--du-ink) 18%, transparent) transparent; }
+.du-conversation-list-room > section { border-radius: calc(var(--du-radius) * .85); }
+
+/* Headings. One of days or of a state is a few quiet words over its rows. One of a project is a line itself: its folder stands where the rows have their marks, so
+   its name and the titles under it begin on one edge. */
+.du-conversation-list-room > section > h3 { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; min-height: 2rem; padding: .375rem .5rem .125rem; border-radius: calc(var(--du-radius) * .85); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); color: var(--du-faint); background: linear-gradient(var(--du-behind) 82%, transparent); }
+.du-conversation-list-room > section + section > h3 { margin-top: .25rem; }
+.du-conversation-list-room > section[data-group="needs"] > h3 { color: var(--du-warning-ink); }
+.du-conversation-list-heading > button { flex: 1; display: flex; align-items: center; gap: .3125rem; min-width: 0; min-height: 1.5rem; font-weight: inherit; border-radius: calc(var(--du-radius) * .6); }
+.du-conversation-list-heading > button:hover { color: var(--du-ink); }
+.du-conversation-list-heading > button:focus-visible { outline-offset: -2px; }
+.du-conversation-list-heading > button > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-list-heading small { flex: none; font-size: var(--du-conversation-small); font-weight: 400; opacity: .85; font-variant-numeric: tabular-nums; }
+.du-conversation-list-heading .du-conversation-turning { display: inline-flex; opacity: 0; transition: opacity .12s, transform .18s; }
+.du-conversation-list-heading > button[aria-expanded="true"] .du-conversation-turning { transform: rotate(90deg); }
+.du-conversation-list-heading > button:is(:hover, :focus-visible, [aria-expanded="false"]) > .du-conversation-turning { opacity: 1; }
+.du-conversation-list-room > section > h3[data-sign] { min-height: var(--du-conversation-row); padding-block: 0; font-size: var(--du-text-md); color: var(--du-subtle); background: var(--du-behind); }
+.du-conversation-list-room > section > h3[data-sign]:hover { background: linear-gradient(var(--du-hover), var(--du-hover)), var(--du-behind); }
+.du-conversation-list-heading[data-sign] > button { align-self: stretch; gap: .5rem; }
+/* Under the pointer the folder shows which way it turns. */
+.du-conversation-list-heading[data-sign] .du-conversation-row-mark > * { grid-area: 1 / 1; transition: opacity .12s, transform .18s; }
+h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg, h3.du-conversation-list-heading[data-sign] > button:focus-visible .du-conversation-row-mark > svg { opacity: 0; }
+.du-conversation-list-heading[data-sign]:hover .du-conversation-turning, .du-conversation-list-heading[data-sign] > button:focus-visible .du-conversation-turning { opacity: 1; }
+/* A room stands one step in, after its project's own conversations. Two projects can have a room of one name, so while its conversations are read its heading
+   stays on top under its project's. The fold around them cuts off without a scroll of its own, or nothing in it could stay. */
+.du-conversation-list-room > section > h3[data-sign] { z-index: 2; }
+.du-conversation-list-room > section > .du-conversation-fold > .du-conversation-fold-in { overflow: clip; }
+.du-conversation-list-room section section { margin-left: 1rem; }
+.du-conversation-list-room section section > h3 { position: sticky; top: calc(var(--du-conversation-row) - 1px); z-index: 1; background: var(--du-behind); display: flex; align-items: center; min-height: var(--du-conversation-row); padding: 0 .5rem; border-radius: calc(var(--du-radius) * .85); font-size: var(--du-text-md); font-weight: var(--du-weight-medium); color: var(--du-subtle); }
+.du-conversation-list-room section section > h3:hover { background: linear-gradient(var(--du-hover), var(--du-hover)), var(--du-behind); }
+/* One that was looked for is a line among what was found. */
+.du-conversation-list-place { position: relative; display: flex; align-items: center; min-height: var(--du-conversation-row); padding: 0 .5rem; border-radius: calc(var(--du-radius) * .85); }
+.du-conversation-list-place:hover { background: var(--du-hover); }
+.du-conversation-list-place .du-conversation-row-mark, .du-conversation-list-place small { color: var(--du-subtle); }
+/* The word over the projects, and the way to open another. */
+/* A line that does something, among the projects: making the first one, or bringing out those at rest. */
+.du-conversation-list-open { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: var(--du-conversation-row); padding: .25rem .5rem; border-radius: calc(var(--du-radius) * .85); color: var(--du-subtle); }
+.du-conversation-list-open:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-conversation-list-open:focus-visible { outline-offset: -2px; }
+.du-conversation-list-label { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; margin-top: .25rem; padding: .375rem .25rem .125rem .5rem; font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); color: var(--du-faint); }
+.du-conversation-list-signal { flex: none; display: inline-flex; align-items: center; margin-left: .375rem; }
+.du-conversation-list-signal > i, .du-conversation-row-mark > i { width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--du-accent); }
+
+.du-conversation-list-heading:not([data-sign]) > .du-conversation-list-acts { margin-top: .125rem; }
+
+/* What can be done with a line lies over its end. The words make room for it only while it is there. */
+.du-conversation-list-acts { position: absolute; right: .25rem; top: 50%; display: inline-flex; translate: 0 -50%; opacity: 0; pointer-events: none; }
+:is(.du-conversation-row-line, .du-conversation-list-heading):is(:hover, :has(> .du-conversation-list-acts :is(:focus-visible, [aria-expanded="true"]))) > .du-conversation-list-acts { opacity: 1; pointer-events: auto; }
+.du-conversation-list-heading:has(> .du-conversation-list-acts):is(:hover, :has(> .du-conversation-list-acts :is(:focus-visible, [aria-expanded="true"]))) { padding-right: calc(var(--du-control-xs) * 2 + .5rem); }
+.du-conversation-row-line:has(> .du-conversation-list-acts):is(:hover, :has(> .du-conversation-list-acts :is(:focus-visible, [aria-expanded="true"]))) > .du-conversation-row-open { padding-right: calc(var(--du-control-xs) + .5rem); }
+.du-conversation-row-line:has(> .du-conversation-list-acts > button + button):is(:hover, :has(> .du-conversation-list-acts :is(:focus-visible, [aria-expanded="true"]))) > .du-conversation-row-open { padding-right: calc(var(--du-control-xs) * 2 + .5rem); }
+.du-conversation-row-line:has(> .du-conversation-list-acts):is(:hover, :has(> .du-conversation-list-acts :is(:focus-visible, [aria-expanded="true"]))) .du-conversation-row-end { display: none; }
+.du-conversation-list-hollow { margin: 0 !important; padding: .375rem .5rem .375rem 1.75rem !important; border-radius: calc(var(--du-radius) * .85); color: var(--du-subtle); font-size: var(--du-conversation-small); }
+.du-conversation-list-hollow > button { color: var(--du-accent-ink); }
+.du-conversation-list-making { padding: .5rem 0 .25rem; }
+.du-conversation-list-making .du-conversation-input { margin-left: 0; }
+.du-conversation-list-making[data-rooming] { padding: .125rem .375rem .125rem 1.375rem; }
+
+.du-conversation-row { position: relative; border-radius: calc(var(--du-radius) * .85); }
+.du-conversation-row + .du-conversation-row { margin-top: 1px; }
+.du-conversation-row-line { position: relative; border-radius: inherit; }
+.du-conversation-row-open { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: var(--du-conversation-row); padding: .25rem .5rem; border-radius: inherit; min-width: 0; }
+.du-conversation-row-line:hover, .du-conversation-row-line:has(> .du-conversation-list-acts [aria-expanded="true"]) { background: var(--du-hover); }
+.du-conversation-row[data-current] > .du-conversation-row-line { background: color-mix(in srgb, var(--du-ink) 7%, transparent); }
+.du-conversation-row[data-picked] > .du-conversation-row-line { background: var(--du-accent-soft); }
+.du-conversation-row[data-picked] .du-conversation-option-mark { box-shadow: none; background: var(--du-accent); color: var(--du-on-accent); }
+.du-conversation-row-open:focus-visible { outline-offset: -2px; }
+.du-conversation-row-mark { flex: none; display: grid; place-items: center; width: 1rem; margin-inline: -.125rem; }
+.du-conversation-row-mark > .du-conversation-option-mark { margin: 0; }
+.du-conversation-row-words { flex: 1; display: grid; min-width: 0; }
+.du-conversation-row-title { font-size: var(--du-text-md); }
+.du-conversation-row-title, .du-conversation-row-words > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-row[data-unread] .du-conversation-row-title { font-weight: 600; }
+.du-conversation-row-words > small { font-size: var(--du-conversation-small); color: var(--du-subtle); }
+/* What it waits for is said in the colour of its mark. What it is only doing stays quiet. */
+.du-conversation-row-words > small[data-state="needs-you"] { color: var(--du-warning-ink); }
+.du-conversation-row-words > small[data-state="failed"] { color: var(--du-danger-ink); }
+.du-conversation-row-words > small > [data-place] { font-weight: 400; color: var(--du-subtle); }
+/* A long name leaves room for what is said after it. */
+.du-conversation-row-words > small:has(> [data-place] + *) { display: flex; }
+.du-conversation-row-words > small:has(> [data-place] + *) > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.du-conversation-row-words > small > [data-place]:not(:last-child) { flex: none; max-width: 50%; }
+.du-conversation-row-open > .du-conversation-row-mark > svg { color: var(--du-faint); }
+.du-conversation-row-words > small > * + *::before { content: "·"; margin-inline: .3125rem; font-weight: 400; color: var(--du-subtle); }
+.du-conversation-row-words > small > b { font-weight: 500; color: var(--du-accent-ink); }
+.du-conversation-list mark { background: color-mix(in srgb, #e8b04a 36%, transparent); color: inherit; border-radius: 2px; }
+.du-conversation-row-end { flex: none; display: inline-flex; align-items: center; gap: .4375rem; color: var(--du-subtle); font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; }
+.du-conversation-row-end > span:has(> svg), .du-conversation-row-background { display: inline-flex; align-items: center; gap: .125rem; }
+/* A finger has no hover: the menu alone stays in sight, beside the time. */
+@media (hover: none) {
+  .du-conversation-list-acts { opacity: 1 !important; pointer-events: auto !important; }
+  .du-conversation-row-line > .du-conversation-list-acts > button:not([aria-haspopup]) { display: none; }
+  .du-conversation-row-line > .du-conversation-row-open { padding-right: calc(var(--du-control-xs) + .5rem) !important; }
+  .du-conversation-row-line .du-conversation-row-end { display: inline-flex !important; }
+  .du-conversation-list-heading:has(> .du-conversation-list-acts) { padding-right: calc(var(--du-control-xs) * 2 + .5rem) !important; }
+}
+.du-conversation-row[data-naming] { padding: .125rem .375rem; background: none; }
+.du-conversation-row[data-naming] .du-conversation-input { margin-left: 0; }
+.du-conversation-row[data-removing] { display: grid; gap: .4375rem; padding: .5rem; background: var(--du-danger-soft); animation: du-conversation-in .14s; }
+
+/* Where the words were said, hung under the conversation they were said in. */
+.du-conversation-hits { position: relative; padding: 0 0 .25rem 1.375rem !important; }
+.du-conversation-hits::before { content: ""; position: absolute; inset: .125rem auto .5rem .875rem; width: 1px; background: var(--du-line); }
+.du-conversation-hits button { display: block; width: 100%; min-height: calc(var(--du-conversation-row) * .85); padding: .1875rem .5rem .1875rem .375rem; border-radius: calc(var(--du-radius) * .7); color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: 1.5; }
+.du-conversation-hits button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.du-conversation-hits button:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-conversation-hits button:focus-visible { outline-offset: -2px; }
+.du-conversation-hits b { margin-right: .375rem; font-weight: 500; color: var(--du-ink); }
+.du-conversation-hits button[data-more] { color: var(--du-accent-ink); }
+
+@container du-conversation-list (max-width: 21rem) { .du-conversation-row-end > .du-conversation-stack { display: none; } }
+/* In a narrow list the title needs the room more than the hour does, and the groups already stand in order of time. */
+@container du-conversation-list (max-width: 15.5rem) { .du-conversation-row-end > time { display: none; } }
+
+/* Enter in the search opens the first one found, or goes to the place that is called just that. Whichever it is, it is marked while the words are typed. */
+.du-conversation-list:has(.du-conversation-list-search > input:focus) section[data-enter] > ul > li:first-child:is(.du-conversation-list-place, :has(> .du-conversation-row-line)) { background: var(--du-hover); }
+
+/* Carrying. The line is where it lands; a lit part takes it as a whole. */
+.du-conversation-row[data-carried] { opacity: .4; }
+.du-conversation-list[data-carrying] .du-conversation-row-line:hover { background: none; }
+.du-conversation-list[data-carrying] .du-conversation-list-acts { display: none; }
+.du-conversation-row[data-landing]::after { content: ""; position: absolute; z-index: 2; inset-inline: .375rem; height: 2px; border-radius: 2px; background: var(--du-accent); box-shadow: 0 0 0 1.5px var(--du-behind); pointer-events: none; }
+.du-conversation-row[data-landing="before"]::after { top: -1.5px; }
+.du-conversation-row[data-landing="after"]::after { bottom: -1.5px; }
+.du-conversation-list-room > section { transition: background .12s; }
+.du-conversation-list-room > section[data-over] { background: color-mix(in srgb, var(--du-accent) 7%, transparent); --du-behind: color-mix(in srgb, var(--du-accent) 7%, var(--du-conversation-ground)); }
+.du-conversation-list-zone { position: absolute; z-index: 3; inset-inline: .625rem; display: flex; align-items: center; justify-content: center; gap: .4375rem; height: 2.25rem; border: 1.5px dashed var(--du-line-strong); border-radius: calc(var(--du-radius) * .85); background: color-mix(in srgb, var(--du-surface) 94%, transparent); color: var(--du-subtle); font-size: var(--du-conversation-small); animation: du-conversation-in .14s var(--du-ease); }
+.du-conversation-list-zone[data-drop="pinned"] { top: .125rem; }
+.du-conversation-list-zone[data-drop="new"] { bottom: .5rem; }
+.du-conversation-list-zone[data-over] { border-color: var(--du-accent); background: var(--du-accent-soft); color: var(--du-accent-ink); }
+
+.du-conversation-list-locate { position: absolute; z-index: 2; left: 50%; display: inline-flex; align-items: center; gap: .3125rem; max-width: calc(100% - 2rem); padding: .25rem .625rem; border-radius: 99px; background: var(--du-surface); box-shadow: var(--du-conversation-shadow); font-size: var(--du-conversation-small); white-space: nowrap; translate: -50% 0; animation: du-conversation-in .16s var(--du-ease); }
+/* Always at the foot: at the top it would lie on the first title under the heading. The last line can still be scrolled clear of it. */
+.du-conversation-list-locate { bottom: .625rem; }
+.du-conversation-list-room:has(+ .du-conversation-list-locate) { padding-bottom: 2.75rem; }
+.du-conversation-list-locate:hover { background: color-mix(in srgb, var(--du-ink) 5%, var(--du-surface)); }
+.du-conversation-list-locate > svg { color: var(--du-subtle); }
+
+/* Under the titles, not under the marks. */
+.du-conversation-list-rest { display: flex; gap: .25rem; padding-left: 1.3125rem; }
+.du-conversation-list-more { padding: .25rem .4375rem; font-size: var(--du-conversation-small); color: var(--du-subtle); border-radius: calc(var(--du-radius) * .7); }
+.du-conversation-list-more:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-conversation-list-load { width: 100%; margin-top: .5rem; }
+.du-conversation-list-searching { display: flex; align-items: center; gap: .5rem; padding: .625rem .5rem !important; color: var(--du-subtle); font-size: var(--du-conversation-small); }
+.du-conversation-list-none { display: grid; justify-items: center; gap: .25rem; padding: 2.5rem 1rem; text-align: center; overflow-wrap: anywhere; }
+.du-conversation-list-none > b { font-weight: 500; }
+.du-conversation-list-none > p { color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: 1.55; }
+.du-conversation-list-none > button { margin-top: .625rem; }
+.du-conversation-list-wait { display: grid; gap: 1.25rem; padding: 1.5rem .5rem; }
+.du-conversation-list-wait > i { height: .625rem; border-radius: 99px; background: var(--du-muted); animation: du-conversation-wait 1.5s ease-in-out infinite; }
+.du-conversation-list-note { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; margin: .25rem .625rem .5rem; padding: .3125rem .375rem .3125rem .75rem; min-height: 2.375rem; border-radius: var(--du-radius); background: var(--du-surface); box-shadow: var(--du-conversation-shadow); animation: du-conversation-in .18s var(--du-ease); }
+.du-conversation-list-note > span { flex: 1; min-width: 6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-list-note > .du-conversation-acts { gap: .125rem; }
+.du-conversation-list-foot { padding: .375rem .625rem .625rem; }
+
+@media (forced-colors: active) {
+  .du-conversation-row[data-current] > .du-conversation-row-line { outline: 1px solid Highlight; outline-offset: -1px; }
+  .du-conversation-row[data-landing]::after, .du-conversation-row-mark > i, .du-conversation-list-signal > i, .du-conversation-list-glance i { background: Highlight; }
+  .du-conversation-list-glance > button[aria-pressed="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
+  .du-conversation-list-locate { border: 1px solid CanvasText; }
+}

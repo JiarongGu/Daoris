@@ -11,6 +11,6 @@
     <PackageReference Include="xunit.assert" Version="2.9.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\..\src\Core\Daoris.Hal\Daoris.Hal.csproj" />
   </ItemGroup>
 </Project>

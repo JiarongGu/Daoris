@@ -53,7 +53,6 @@ public class CodexServer(CancellationToken deadline) : CodexRows
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, deadline);
         ct = bound.Token;
         io = program;
-        io.TakeStopSignal(() => Task.CompletedTask); // Observe EOF on stdin even when stop arrives first.
         Interlocked.Increment(ref Launches);
         using var reader = input = new StreamReader(io.Input, leaveOpen: true);
         try
@@ -90,12 +89,24 @@ public class CodexServer(CancellationToken deadline) : CodexRows
         await Send(ReplyLine(config, new { config = new { windows = new { sandbox = Sandbox } }, origins = new { },
             layers = new[] { Layer(new { type = "system", file = "/system/config.toml" }) } }));
         if (await input.ReadLineAsync(ct) is not { } line) return; // A rules refusal closes stdin here.
-        var start = JsonElement.Parse(line);
+        var skills = JsonElement.Parse(line);
+        Assert.Equal("skills/list", skills.GetProperty("method").GetString());
+        Check("ClientRequest", skills);
+        await Send(ReplyLine(skills, new { data = Array.Empty<object>() }));
+        var start = await Read();
         Check("ClientRequest", start);
         var settings = start.GetProperty("params");
         var cwd = io.WorkingFolder.Text;
         var reply = ThreadResult("user", null, "readOnly", cwd, cwd, Profile?.Invoke(io), [],
             start.GetProperty("method").GetString() == "thread/resume" ? [.. History.Select(id => WireTurn("completed", id: id))] : []);
+        // The program runs at the effort it is asked for, and at its own where none is.
+        if (settings.TryGetProperty("config", out var asked) && asked.ValueKind == JsonValueKind.Object
+            && asked.TryGetProperty("model_reasoning_effort", out var effort))
+        {
+            var applied = JsonSerializer.SerializeToNode(reply)!;
+            applied["reasoningEffort"] = effort.GetString();
+            reply = applied;
+        }
         if (Profile != null)
         {
             var named = JsonSerializer.SerializeToNode(reply)!;
@@ -107,8 +118,17 @@ public class CodexServer(CancellationToken deadline) : CodexRows
             Resumes++;
             Assert.Equal(threadId, settings.GetProperty("threadId").GetString());
             Assert.False(settings.TryGetProperty("dynamicTools", out _));
-            foreach (var field in ThreadSettings.EnumerateObject().Where(f => f.Name != "dynamicTools"))
-                Assert.True(JsonElement.DeepEquals(field.Value, settings.GetProperty(field.Name)), field.Name);
+            var again = Offer(settings);
+            foreach (var (name, value) in Offer(ThreadSettings)) Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(value, again[name]), name);
+
+            // A thread keeps what it was offered. Its effort is told to it at each opening.
+            static System.Text.Json.Nodes.JsonObject Offer(JsonElement told)
+            {
+                var offer = System.Text.Json.Nodes.JsonObject.Create(told)!.DeepClone().AsObject();
+                offer.Remove("dynamicTools");
+                if (offer["config"] is System.Text.Json.Nodes.JsonObject config && config.Remove("model_reasoning_effort") && config.Count == 0) offer["config"] = null;
+                return offer;
+            }
             if (Exit != null) return;
             if (MissingRollout)
             {
@@ -161,11 +181,13 @@ public class CodexServer(CancellationToken deadline) : CodexRows
         return Send(Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = total, modelContextWindow } }));
     }
 
-    public async Task BeginTurn(string text = "go", Task? beforeReply = null, bool confirm = true)
+    /// <param name="text">The input this turn must bring, or null where the test is about something else.</param>
+    public async Task BeginTurn(string? text = "go", Task? beforeReply = null, bool confirm = true)
     {
         var request = await Request("turn/start");
         var p = request.GetProperty("params");
-        Assert.Equal((threadId, text), (p.GetProperty("threadId").GetString(), p.GetProperty("input")[0].GetProperty("text").GetString()));
+        Assert.Equal(threadId, p.GetProperty("threadId").GetString());
+        if (text != null) Assert.Equal(text, p.GetProperty("input")[0].GetProperty("text").GetString());
         if (beforeReply != null) await beforeReply.WaitAsync(ct);
         await Send(ReplyLine(request, new { turn = WireTurn("inProgress", id: TurnId) }));
         if (confirm) await Complete(new { type = "userMessage", id = "user", clientId = p.GetProperty("clientUserMessageId").GetString(), content = Array.Empty<object>() });
@@ -182,6 +204,20 @@ public class CodexServer(CancellationToken deadline) : CodexRows
         Assert.Equal(3, reply.GetProperty("id").GetInt32());
         Check("DynamicToolCallResponse", reply.GetProperty("result"));
         return reply.GetProperty("result").GetProperty("success").GetBoolean();
+    }
+
+    /// <summary>A patch as Codex does it under a read-only sandbox: it asks, and applies the change only where the answer accepts it. Returns the answer.</summary>
+    public async Task<string> Patch(string id = "p")
+    {
+        object Item(string status) => new { type = "fileChange", id, status, changes = Array.Empty<object>() };
+        await Send(Event("ItemStartedNotification", new { threadId, turnId = TurnId, item = Item("inProgress"), startedAtMs = 1 }));
+        await Send(Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId = id, startedAtMs = 1 }, id));
+        var reply = await Read();
+        Assert.Equal(id, reply.GetProperty("id").GetString());
+        Check("FileChangeRequestApprovalResponse", reply.GetProperty("result"));
+        var decision = reply.GetProperty("result").GetProperty("decision").GetString()!;
+        await Complete(Item(decision == "accept" ? "completed" : "declined"));
+        return decision;
     }
 
     public async Task<JsonElement> Interrupt()

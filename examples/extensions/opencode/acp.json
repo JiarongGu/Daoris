@@ -1,0 +1,10 @@
+{
+  "name": "opencode",
+  "version": "1.0.0",
+  "command": ["opencode", "acp"],
+  "families": { "anthropic/": "Claude", "openai/": "GPT", "xai/": "Grok", "google/": "Gemini" },
+  "eachModel": true,
+  "limits": ["rate limit", "usage limit"],
+  "asks": { "classes": ["write", "run", "fetch"], "mode": "careful" },
+  "readOnly": { "classes": ["read", "fetch"], "mode": "reviewer" }
+}

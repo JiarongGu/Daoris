@@ -1,0 +1,85 @@
+/*
+  基础样式。选择器全部包在 :where() 里，权重为零，任何组件的一个类名都能盖过它。
+  作用范围是带 data-theme 的元素之内，ThemeProvider 会写好这个属性。
+*/
+:where([data-theme]) {
+  background-color: var(--du-bg);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-normal);
+  line-height: var(--du-leading);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-synthesis: weight;
+  accent-color: var(--du-accent);
+}
+
+:where([data-theme]) :where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+
+:where([data-theme]) :where(button, input, textarea, select) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+:where([data-theme]) :where(img, svg, video, canvas) {
+  max-width: 100%;
+}
+
+:where([data-theme]) ::selection {
+  background-color: color-mix(in srgb, var(--du-accent) 26%, transparent);
+}
+
+:where([data-theme], [data-theme] *) {
+  scrollbar-color: var(--du-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+:where(body[data-theme], [data-theme] body) {
+  margin: 0;
+}
+
+/* 日夜切换的一瞬间关掉所有过渡，免得每个控件各自慢慢变色 */
+:where([data-theme-switching]) :where(*, *::before, *::after) {
+  transition: none !important;
+}
+
+.du-foundation-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+/* 跳到正文：平时看不见，键盘走到时出现 */
+.du-foundation-skip:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.du-foundation-skip:focus-visible {
+  position: fixed;
+  z-index: var(--du-z-hint);
+  top: var(--du-space-3);
+  left: var(--du-space-3);
+  padding: var(--du-space-2) var(--du-space-4);
+  border-radius: var(--du-radius);
+  outline: none;
+  background-color: var(--du-raised);
+  box-shadow: var(--du-focus), var(--du-shadow-2);
+  color: var(--du-ink);
+  text-decoration: none;
+}

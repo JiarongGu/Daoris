@@ -44,16 +44,22 @@ public sealed partial class Codec
     {
         var last = ReadCounts(usage.GetProperty("last"));
         var measured = Consistent(last);
-        if (usage.Has("modelContextWindow"))
-        {
-            var window = usage.GetProperty("modelContextWindow").GetInt32();
-            if (window <= 0 || last.Total < 0) throw new JsonException();
-            if (measured && (state.Model ?? state.LastModel) is { } model) reports.Add(new Fill(Current.Number, last.Total, window, model));
-        }
+        int? window = usage.Has("modelContextWindow") ? usage.GetProperty("modelContextWindow").GetInt32() : null;
+        if (window <= 0 || window != null && last.Total < 0) throw new JsonException();
+        if (measured) Filled(last, window);
         // Overflow can overwrite even an earlier good snapshot. Only the end tells us whether to charge or diagnose.
         var total = ReadCounts(usage.GetProperty("total"));
-        var valid = measured && Advances(Current.Latest ?? state.Total, total);
-        Current = Current with { Latest = total, BadCounts = Current.BadCounts ?? (valid ? null : line) };
+        var sound = Advances(Current.Latest ?? state.Total, total);
+        // After compacting, Codex gives its own estimate of what is left, as a total without parts. An overflow writes the same shape, and over the thread's total too.
+        var left = sound && !measured && last == new Counts(0, 0, 0, 0, last.Total);
+        if (left) Filled(last, window);
+        Current = Current with { Latest = total, BadCounts = Current.BadCounts ?? (sound && (measured || left) ? null : line) };
+    }
+
+    // Every request reads at least the instructions, so zero measures nothing.
+    void Filled(Counts last, int? window)
+    {
+        if (window is { } size && last.Total > 0 && (state.Model ?? state.LastModel) is { } model) reports.Add(new Fill(Current.Number, last.Total, size, model));
     }
 
     void Account(bool overflow)
@@ -105,11 +111,15 @@ public sealed partial class Codec
             var window = snapshot.GetProperty(name);
             var percent = window.GetProperty("usedPercent").GetInt32();
             if (percent < 0) throw new JsonException();
-            var duration = window.Has("windowDurationMins") ? $"{window.GetProperty("windowDurationMins").GetInt64()}m" : name;
+            long? minutes = window.Has("windowDurationMins") ? window.GetProperty("windowDurationMins").GetInt64() : null;
+            var duration = minutes is null ? name : $"{minutes}m";
             var blocks = percent >= 100;
             var quota = new Quota(blocks ? "rejected" : "allowed",
                 window.Has("resetsAt") ? DateTimeOffset.FromUnixTimeSeconds(window.GetProperty("resetsAt").GetInt64()) : null,
-                Utilization: percent / 100d, Window: $"{id}/{duration}", Blocks: blocks);
+                Utilization: percent / 100d, Window: $"{id}/{duration}", Blocks: blocks)
+            {
+                Period = minutes is > 0 ? new(minutes.Value, Allowance: id) : null
+            };
             yield return (id, name, quota);
         }
     }

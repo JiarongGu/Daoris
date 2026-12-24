@@ -1,0 +1,55 @@
+.du-navigation-workspace { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--du-bg); }
+.du-navigation-workspace-skip { position: absolute; z-index: 40; inset: 6px auto auto 6px; padding: 6px 12px; border-radius: var(--du-nav-r-md); background: var(--du-surface); color: var(--du-ink); box-shadow: var(--du-nav-float); }
+.du-navigation-workspace-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
+.du-navigation-workspace-banner { flex: none; border-block-end: 1px solid var(--du-line); }
+.du-navigation-workspace-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.du-navigation-workspace-sidebar { background: var(--du-sunken); }
+.du-navigation-workspace-outlet, .du-navigation-workspace-side, .du-navigation-workspace-region, .du-navigation-workspace-main { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.du-navigation-workspace-main { display: block; overflow: hidden; }
+.du-navigation-workspace-region:focus-visible, .du-navigation-workspace-main:focus-visible { outline-offset: -2px; }
+
+/* Title bar */
+.du-navigation-titlebar {
+  container: du-titlebar / inline-size;
+  /* The two sides are as wide as each other for as long as both fit, so the middle is the middle of the window. */
+  display: grid; grid-template-columns: minmax(min-content, 1fr) fit-content(50%) minmax(min-content, 1fr); align-items: stretch; flex: none; height: var(--du-nav-titlebar, 40px); background: var(--du-sunken); border-block-end: 1px solid var(--du-line); user-select: none;
+  -webkit-app-region: drag; app-region: drag;
+}
+.du-navigation-titlebar :is(button, a, input, select, [role="button"], [data-no-drag]) { -webkit-app-region: no-drag; app-region: no-drag; }
+.du-navigation-titlebar[data-platform="mac"] > :first-child { padding-inline-start: 78px; }
+.du-navigation-titlebar-part { display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline: 8px; }
+.du-navigation-titlebar-middle { display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 8px; }
+.du-navigation-titlebar-title { overflow: hidden; color: var(--du-subtle); text-overflow: ellipsis; white-space: nowrap; }
+.du-navigation-titlebar-end { display: flex; justify-content: flex-end; min-width: 0; }
+.du-navigation-titlebar[data-idle] { color: var(--du-subtle); }
+.du-navigation-titlebar[data-idle] > * { opacity: .7; }
+.du-navigation-window-buttons { display: flex; flex: none; }
+.du-navigation-window-button { display: grid; place-items: center; width: 46px; height: 100%; color: var(--du-ink); transition: background-color var(--du-fast); }
+@container du-titlebar (max-width: 440px) {
+  .du-navigation-window-button { width: 32px; }
+  .du-navigation-titlebar-part { gap: 2px; padding-inline: 4px; }
+  .du-navigation-titlebar-middle { padding-inline: 4px; }
+}
+.du-navigation-window-button svg { width: 10px; height: 10px; }
+.du-navigation-window-button:hover { background: var(--du-hover); }
+.du-navigation-window-button:active { background: var(--du-active); }
+.du-navigation-window-button[data-close]:hover { background: #c42b1c; color: #fff; }
+.du-navigation-window-button[data-close]:active { background: #b22a1c; color: #fff; }
+.du-navigation-window-button:focus-visible { outline-offset: -3px; }
+
+/* Status bar */
+.du-navigation-statusbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-height: 26px; padding-inline: 8px; border-block-start: 1px solid var(--du-line); background: var(--du-sunken); color: var(--du-subtle); font-size: var(--du-nav-small); user-select: none; }
+.du-navigation-statusbar-part { display: flex; align-items: center; min-width: 0; }
+.du-navigation-statusbar-item { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 7px; border-radius: 5px; color: inherit; white-space: nowrap; }
+.du-navigation-statusbar-item > span { overflow: hidden; text-overflow: ellipsis; }
+.du-navigation-statusbar-item svg { flex: none; width: 13px; height: 13px; }
+button.du-navigation-statusbar-item:hover, button.du-navigation-statusbar-item[aria-expanded="true"] { background: var(--du-hover); color: var(--du-ink); }
+.du-navigation-statusbar-item[data-tone="accent"] { color: var(--du-accent-ink); }
+.du-navigation-statusbar-item[data-tone="danger"] { color: var(--du-danger); }
+
+/* Toolbar */
+.du-navigation-toolbar { display: flex; align-items: center; gap: 2px; width: 100%; min-width: 0; overflow: clip; overflow-clip-margin: 4px; }
+.du-navigation-toolbar[data-orientation="vertical"] { flex-direction: column; width: auto; height: 100%; }
+.du-navigation-toolbar-item { display: flex; flex: none; }
+.du-navigation-toolbar-line { flex: none; width: 1px; height: 18px; margin-inline: 5px; background: var(--du-line); }
+.du-navigation-toolbar[data-orientation="vertical"] .du-navigation-toolbar-line { width: 18px; height: 1px; margin: 5px 0; }

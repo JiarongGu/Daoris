@@ -1,0 +1,80 @@
+.du-prompt-layer {
+  position: fixed;
+  z-index: var(--du-z-popover);
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  max-height: var(--du-prompt-room);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: 14px;
+  outline: none;
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-3);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-normal);
+  line-height: 1.5;
+  text-align: start;
+  white-space: normal;
+  cursor: default;
+  animation: du-prompt-rise var(--du-normal) var(--du-ease);
+}
+
+.du-prompt-layer *,
+.du-prompt-layer *::before,
+.du-prompt-layer *::after { box-sizing: border-box; }
+
+.du-prompt-layer[data-side="bottom"] { animation-name: du-prompt-drop; }
+
+/* 窄窗口：贴着底边的一张 */
+.du-prompt-layer[data-sheet] {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-width: 1px 0 0;
+  border-radius: 18px 18px 0 0;
+  animation-name: du-prompt-sheet;
+  animation-duration: var(--du-slow);
+}
+
+.du-prompt-layer[data-sheet]::backdrop { background-color: var(--du-scrim); }
+
+@keyframes du-prompt-rise { from { opacity: 0; transform: translateY(5px) scale(0.985); } }
+@keyframes du-prompt-drop { from { opacity: 0; transform: translateY(-5px) scale(0.985); } }
+@keyframes du-prompt-sheet { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .du-prompt-layer, .du-prompt-layer[data-sheet] { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .du-prompt-layer { border-color: CanvasText; }
+}
+
+/* 面板里分段的内容 */
+.du-prompt-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.du-prompt-panel > * { flex: none; }
+.du-prompt-panel-section { padding: 12px 14px; }
+.du-prompt-panel-section + .du-prompt-panel-section { border-top: 1px solid var(--du-line); }
+
+.du-prompt-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-medium);
+}
+
+.du-prompt-panel-note { margin: 6px 0 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.55; }
+.du-prompt-panel-note[data-tone="warning"] { color: var(--du-warning-ink); }

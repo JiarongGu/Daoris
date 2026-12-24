@@ -1,0 +1,47 @@
+// 后台任务单独一处看：放在输入框上面，回复结束了它们还在。
+import { TextButton, IconButton } from "../../foundation/button.tsx";
+import { Pressable } from "../../foundation/pressable.tsx";
+import { Duration } from "../../foundation/time.tsx";
+import { useLastLine } from "../core/facts.ts";
+import { isLive, isTrouble } from "../core/gather.ts";
+import { ActProblem, useOutputActs } from "../parts/acts.tsx";
+import { OutputMark } from "../parts/mark.tsx";
+import { useOutputs } from "../provider.tsx";
+import type { OutputItem } from "../types.ts";
+import { useWords } from "../words.ts";
+
+function Task({ item, active, onOpen }: { item: OutputItem; active: boolean; onOpen: () => void }) {
+  const words = useWords();
+  const line = useLastLine(item);
+  const acting = useOutputActs(item);
+  const { can, run, act } = acting, live = isLive(item);
+  return (
+    <li data-active={active || undefined} data-state={item.state}>
+      <div>
+        <Pressable className="du-outputs-task" aria-label={`${item.title}，${words.states[item.state]}`} aria-current={active || undefined} onPress={onOpen}>
+          <OutputMark item={item} size={14} /><span className="du-outputs-task-title">{item.title}</span>
+          <span className="du-outputs-ellipsis du-outputs-task-line">{live ? line : item.problem ?? words.states[item.state]}</span>
+          {item.startedAt !== undefined && <Duration since={item.startedAt} until={live ? undefined : item.endedAt} />}
+        </Pressable>
+        {can.stop && <IconButton size="xs" icon="stop" label={`${words.stop} ${item.title}`} busy={act.busy === "stop"} onClick={() => void run.stop()} />}
+        {can.retry && <IconButton size="xs" icon="refresh" label={`${words.retry} ${item.title}`} busy={act.busy === "retry"} onClick={() => void run.retry()} />}
+      </div>
+      <ActProblem acting={acting} />
+    </li>
+  );
+}
+
+/** 正在后台跑的，和刚没成、还没看过的。没有就不占地方。 */
+export function OutputTasks({ most = 2 }: { /** 最多列几项，其余到面板里看。 */ most?: number }) {
+  const words = useWords();
+  const { items, unseen, current, shown, open, list } = useOutputs();
+  const tasks = items.filter((item) => item.background && (isLive(item) || isTrouble(item) && unseen.has(item.id)));
+  if (!tasks.length) return null;
+  const rest = tasks.length - most;
+  return (
+    <section className="du-outputs-tasks" aria-label={words.tasks}>
+      <ul>{tasks.slice(-most).map((item) => <Task key={item.id} item={item} active={shown && current?.id === item.id} onOpen={() => open(item.id)} />)}</ul>
+      {rest > 0 && <TextButton tone="neutral" onClick={() => list({ section: "background" })}>{words.moreTasks(rest)}</TextButton>}
+    </section>
+  );
+}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="FindDaoris">
+  <!-- An ordinary class library, whose build output is what a person installs. In this repository the contracts are the source beside it. Anywhere else
+       they are packages: set DaorisVersion, as a property or an environment variable, to the version you took (README.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <Version>1.0.0</Version>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Daoris.Plugins.Connections" Version="$(DaorisVersion)" Condition="'$(DaorisVersion)' != ''" />
+    <ProjectReference Include="..\..\..\src\Daoris.Plugins.Connections\Daoris.Plugins.Connections.csproj" Condition="'$(DaorisVersion)' == ''" />
+  </ItemGroup>
+  <Target Name="FindDaoris" Condition="'$(DaorisVersion)' == '' And !Exists('..\..\..\src\Daoris.Plugins.Connections\Daoris.Plugins.Connections.csproj')">
+    <Error Text="Set DaorisVersion to the version of the Daoris.Plugins.Connections package to build with (README.md)." />
+  </Target>
+</Project>

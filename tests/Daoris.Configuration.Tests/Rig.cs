@@ -54,16 +54,16 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
     public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, Charter? charter = null,
-        IAccountCatalog? accounts = null)
+        IAccountCatalog? accounts = null, Func<string?>? searchPath = null)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store, charter ?? Host.Wiring.Core.Charter);
         var processes = new FakeProcesses(rig.Files);
-        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, processes, new FakeLoad(rig.Files, rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, processes, new FakeLoad(rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         try
         {
             // As the host does, configuration names variables as the system's programs do.
-            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, accounts: accounts,
-                variables: StringComparer.FromComparison(processes.VariableNames));
+            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, StringComparer.Ordinal,
+                StringComparer.FromComparison(processes.VariableNames), accounts: accounts, searchPath: searchPath);
             rig.runs.Add(service.RunAsync());
         }
         catch

@@ -1,0 +1,152 @@
+.du-documents-find {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-half);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--du-space-1h);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg);
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-find-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--du-space-1h);
+  min-width: 0;
+  height: 30px;
+  margin-inline-end: var(--du-space-1);
+  padding-inline: var(--du-space-2) var(--du-space-1);
+  border-radius: var(--du-radius-sm);
+  background-color: var(--du-muted);
+  color: var(--du-faint);
+}
+
+.du-documents-find-field:focus-within {
+  background-color: var(--du-surface);
+  box-shadow: 0 0 0 1px var(--du-accent), var(--du-focus-field);
+}
+
+.du-documents-find-field > input {
+  flex: 1;
+  width: 13em;
+  min-width: 5em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--du-ink);
+  font: inherit;
+}
+
+.du-documents-find-field > input::placeholder { color: var(--du-faint); }
+
+.du-documents-find-count {
+  flex: none;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-find[data-none] .du-documents-find-count { color: var(--du-danger-ink); }
+
+.du-documents-find-option {
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--du-radius-xs);
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-find-option > span {
+  border-inline: 1px solid currentColor;
+  padding-inline: 1px;
+}
+
+.du-documents-find-option:hover { background-color: var(--du-hover); }
+
+.du-documents-find-option[aria-pressed="true"] {
+  background-color: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+}
+
+.du-documents-find-option:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+/* ---------- 结果 ---------- */
+
+.du-documents-find-results,
+.du-documents-find-empty {
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  line-height: 1.55;
+}
+
+.du-documents-find-empty {
+  margin: 0;
+  padding: var(--du-space-3);
+  color: var(--du-faint);
+}
+
+.du-documents-find-section {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  overflow: hidden;
+  padding: var(--du-space-2) var(--du-space-2) var(--du-space-1);
+  background-color: var(--du-bg);
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-documents-find-results button[data-result] {
+  display: -webkit-box;
+  overflow: hidden;
+  width: 100%;
+  margin: 0;
+  padding: var(--du-space-1h) var(--du-space-2);
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.du-documents-find-results button[data-result]:hover { background-color: var(--du-hover); }
+
+.du-documents-find-results button[data-result][aria-current] {
+  background-color: var(--du-selected);
+  color: var(--du-ink);
+}
+
+.du-documents-find-results button[data-result]:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}
+
+.du-documents-find-results mark {
+  border-radius: 2px;
+  background-color: var(--du-found);
+  color: var(--du-on-found);
+}

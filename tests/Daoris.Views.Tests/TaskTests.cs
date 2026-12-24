@@ -1,6 +1,7 @@
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Views.Tests.TaskFacts;
 
@@ -59,7 +60,7 @@ public sealed class TaskTests
         Assert.Equal("Read the tide log", Session("7").Text);
         fold(Open());
         var titled = Session("42");
-        Assert.Equal(("Same (#a)", composed), (titled.Text, titled.Evidence.Request!.Brief));
+        Assert.Equal(("Same", composed), (titled.Text, titled.Evidence.Request!.Brief));
         Assert.Null(titled.Latest);
         fold(new("window.navigation@1", "session/42") { Body = """{"verb":"rename","text":"Mine","position":0}""" });
         Assert.Equal("Mine", Session("42").Text);
@@ -72,17 +73,18 @@ public sealed class TaskTests
     {
         var (views, fold) = SnapshotTests.Watch();
         fold(Open("lead"));
-        fold(Open("station", "lead"));
         fold(new SessionFact.Requested("42", "writer", new(), "/work", "notice", null).ToMessage());
         fold(new("task.claimed@1", "lead") { Body = "42" });
-        fold(new("task.waiting@1", "lead") { Body = """["station"]""" });
+        fold(Open("station", "lead"));
+        fold(new("task.claimed@1", "station") { Body = "43" });
         if (!earlyReply) fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
         var home = views.Open(new("home"));
         var waiting = home.Rows.Single(r => r.Id == "session/42");
         if (!earlyReply) Assert.Equal("views.state.WaitingOnTeam", waiting.Detail?.Key);
 
-        fold(new("task.woken@1", "lead") { Body = "station" });
-        fold(new("task.offered@1", "lead") { Body = "42", Text = "answer", Re = 5 });
+        fold(new("task.returning@1", "station") { Body = "done" });
+        fold(new("task.returned@1", "station"));
+        fold(new("task.offered@1", "lead") { Body = "42", Text = "answer" });
         if (earlyReply)
         {
             fold(new SessionFact.Entered("42", new(1, Entry.Message, "change", From: "service:work") { OperationId = "work/99" }, 1).ToMessage());
@@ -95,7 +97,7 @@ public sealed class TaskTests
         Assert.Equal("views.state.WaitingOnTeam", transit.Detail?.Key);
         var input = earlyReply ? 2 : 1;
         fold(new SessionFact.Entered("42", new(input, Entry.Message, "answer", From: "service:work")
-            { OperationId = earlyReply ? "work/7" : "work/8" }).ToMessage());
+            { OperationId = earlyReply ? "work/8" : "work/9" }).ToMessage());
         fold(new SessionFact.TurnStarted("42", 1, 2, input).ToMessage());
         fold(new SessionFact.Became("42", SessionState.Working).ToMessage());
         fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
@@ -123,12 +125,12 @@ public sealed class TaskTests
     {
         var (views, fold) = SnapshotTests.Watch();
         fold(Open("a"));
-        fold(Open("b", "a"));
-        fold(Open("c", "a", "b"));
+        fold(Open("b", "a", within: true));
+        fold(Open("c", "a", ["b"], within: true));
         fold(new SessionFact.Requested("42", "b", new(), "/work/b", "build", null).ToMessage());
         fold(new("task.claimed@1", "b") { Body = "42" });
         var rows = views.Open(new("home")).Rows;
-        Assert.Contains("claim", rows.Single(r => r.Id == "task/a").Acts);
+        Assert.DoesNotContain("claim", rows.Single(r => r.Id == "task/a").Acts);
         var sibling = rows.Single(r => r.Id == "task/c");
         Assert.DoesNotContain("claim", sibling.Acts);
         Assert.Equal("task/b", Assert.Single(sibling.Task!.Blockers).Target);
@@ -142,6 +144,33 @@ public sealed class TaskTests
         var why = Assert.Single(released.Task!.Blockers);
         Assert.Equal("No eligible account", why.Text);
         Assert.Equal("session/42", why.Target);
+    }
+
+    [Fact]
+    public void A_provider_retry_is_a_wait_on_both_the_session_and_its_task()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("a"));
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new SessionFact.Requested("42", "builder", new(), "/work", "build", null) { Task = "a" });
+        fold(new("task.claimed@1", "a") { Body = "42" });
+        Send(new SessionFact.Entered("42", new(1, Entry.Message, "begin", From: RuntimeProtocol.Person)));
+        Send(new SessionFact.RunOpened("42", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new SessionFact.TurnStarted("42", 1, 1, 1));
+        Send(new SessionFact.TurnEnded("42", 1, 1, null, "providerFailed") { Outage = Outage.Passing });
+        Send(new SessionFact.Entered("42", new(2, Entry.Continue, "continue")));
+        Send(new SessionFact.Became("42", SessionState.Starting));
+        var rows = views.Open(new("home")).Rows;
+        foreach (var id in new[] { "session/42", "task/a" })
+        {
+            var row = rows.Single(r => r.Id == id);
+            Assert.Equal("views.outage", row.Detail?.Key);
+            Assert.Equal(Signal.Rest, row.Signal);
+            Assert.Null(row.Limit);
+        }
+        Send(new SessionFact.TurnStarted("42", 1, 2, 2));
+        Send(new SessionFact.Became("42", SessionState.Working));
+        Assert.Equal(Signal.Live, views.Paint()!.Upsert.Single(r => r.Id == "task/a").Signal);
     }
 
     [Fact]
@@ -196,7 +225,6 @@ public sealed class TaskTests
         Assert.Contains(child.Task!.Blockers, b => b.Words.Key == "tasks.settling");
         Assert.Contains("redirect", child.Acts);
         var parent = rows.Single(r => r.Id == "task/root");
-        Assert.Contains(action, parent.Acts);
         if (paused) Assert.Equal(1, parent.Task!.Steering.Single(s => s.Action == action).Count);
         fold(new SessionFact.Closed("43").ToMessage());
         var updates = views.Paint()!.Upsert;
@@ -251,7 +279,7 @@ public sealed class TaskTests
         var (views, fold) = SnapshotTests.Watch();
         Message[] facts = [
             Open("root"), Open("a", "root"), Open("peer"), Open("leaf", "a"),
-            Open("next", "a", "leaf", waits: ["peer"]),
+            Open("next", "a", ["leaf", "peer"]),
             new("task.noted@1", "leaf") { Body = """{"author":"person","action":"pause","text":""}""" },
             new("task.noted@1", "next") { Body = """{"author":"person","action":"redirect","text":"Later"}""" },
         ];
@@ -275,7 +303,7 @@ public sealed class TaskTests
             replay.Watch.Row(new(new(++pos, null, default, fact), pos, 0, 0, null, false, default, false));
         replay.Watch.CaughtUp(pos);
         foreach (var row in updates) live[row.Id] = row;
-        foreach (var row in replay.Open(new("home")).Rows.Where(r => r.Kind is "task" or "board"))
+        foreach (var row in replay.Open(new("home")).Rows.Where(r => r.Kind is "task" or "list"))
         {
             var current = live[row.Id];
             Assert.Equal(row.Children, current.Children);
@@ -283,17 +311,18 @@ public sealed class TaskTests
             Assert.Equivalent(row.Task, current.Task, strict: true);
         }
     }
+
     [Fact]
-    public void A_delegated_site_change_links_back_to_the_request_before_work_starts_but_a_local_dependency_does_not()
+    public void A_part_links_back_to_the_request_it_answers_before_work_starts()
     {
         var (views, fold) = SnapshotTests.Watch();
         fold(Open("notice", repository: "", workspace: "club"));
-        fold(Open("page", "notice", repository: "site", workspace: "web", part: true));
-        fold(Open("copy", "page", repository: "site", workspace: "web"));
+        fold(Open("page", "notice", repository: "site", workspace: "web"));
+        fold(Open("copy", "page", repository: "site", workspace: "web", within: true));
         var rows = views.Open(new("home")).Rows;
         var page = rows.Single(r => r.Id == "task/page").Task!;
         Assert.Equal(("web", "site", "task/notice"), (page.Workspace, page.Repository, page.Answers));
-        Assert.Null(rows.Single(r => r.Id == "task/copy").Task!.Answers);
+        Assert.Equal("task/page", rows.Single(r => r.Id == "task/copy").Task!.Answers);
     }
 
     // A part's reply goes back to the request that handed it out and is read only there, with the lead's whole result.
@@ -308,9 +337,10 @@ public sealed class TaskTests
             fold(Checking(7, id: id, text: text));
         }
         fold(Open("lead", repository: ""));
-        // The repository form promises ordering and dependencies. A plain request delegates through its role.
-        Assert.DoesNotContain("split", views.Open(new("home")).Rows.Single(r => r.Id == "task/lead").Acts);
-        fold(Open("ash", "lead", repository: "", workspace: "orchard", part: true));
+        var available = views.Open(new("home")).Rows.Single(r => r.Id == "task/lead").Acts;
+        Assert.Contains("split", available);
+        Assert.DoesNotContain("wait", available);
+        fold(Open("ash", "lead", repository: "", workspace: "orchard"));
         Written("ash", "20:05 连廊西口 云雀号");
         fold(new("task.returning@1", "ash") { Body = "done" });
         fold(new("task.returned@1", "ash"));

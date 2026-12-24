@@ -9,7 +9,7 @@ static class Native
     public const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
     public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32,
-        NotSupported = 50, InvalidParameter = 87, NotAFolder = 267;
+        NotSupported = 50, InvalidParameter = 87;
 
     /// <summary>STATUS_DELETE_PENDING: a deleted entry whose name waits for another handle to close; its DOS error is a denial.</summary>
     public const int DeletePending = unchecked((int)0xC0000056);
@@ -52,6 +52,19 @@ static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
 
+    public const int FileBasicInfo = 0, FileStandardInfo = 1;
+
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ByHandleFileInformation
+    {
+        public uint Attributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME Created, Accessed, Written;
+        public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool GetFileInformationByHandle(SafeFileHandle handle, out ByHandleFileInformation info);
 }

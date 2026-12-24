@@ -1,0 +1,111 @@
+.du-media-zoom {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  border-radius: var(--du-radius);
+  background: var(--du-sunken);
+}
+
+.du-media-zoom-frame {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+}
+
+.du-media-zoom-frame:focus-visible::after,
+.du-media-compare-whole:focus-visible::after,
+.du-media-compare-half:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--du-radius);
+  box-shadow: inset 0 0 0 2px var(--du-accent);
+  pointer-events: none;
+}
+
+.du-media-zoom-frame[data-grab],
+.du-media-compare-stage[data-grab] {
+  cursor: grab;
+}
+
+.du-media-zoom-frame[data-grab][data-held],
+.du-media-compare-stage[data-grab][data-held] {
+  cursor: grabbing;
+}
+
+.du-media-zoom-layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.du-media-zoom-layer > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  image-rendering: inherit;
+  opacity: 0;
+  transition: opacity var(--du-normal) var(--du-ease);
+}
+
+.du-media-zoom-layer > img[data-ready] {
+  opacity: 1;
+}
+
+.du-media-zoom-overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.du-media-zoom > .du-media-zoom-tools {
+  position: absolute;
+  bottom: var(--du-space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: var(--du-shadow-2);
+}
+
+.du-media-zoom-percent.du-foundation-button {
+  min-width: 52px;
+}
+
+.du-media-overview {
+  position: absolute;
+  right: var(--du-space-3);
+  bottom: var(--du-space-3);
+  overflow: hidden;
+  border-radius: var(--du-radius-sm);
+  background: var(--du-muted);
+  box-shadow: 0 0 0 1px var(--du-line-strong), var(--du-shadow-2);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.du-media-overview > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  opacity: 0.62;
+}
+
+.du-media-overview > span {
+  position: absolute;
+  border: 2px solid var(--du-accent);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+@container (max-width: 560px) {
+  .du-media-overview {
+    bottom: 60px;
+  }
+}

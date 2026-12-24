@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
 using Daoris.Testing;
 using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -17,6 +18,38 @@ public sealed class VerbTests
         }));
         Assert.Throws<System.Text.Json.JsonException>(() => new Entry(3, Entry.Message, "go"));
         Assert.Throws<System.Text.Json.JsonException>(() => new Verb.Say("go", ""));
+    }
+
+    [Fact]
+    public async Task A_waiting_message_keeps_its_picture_while_the_person_rewords_it_and_puts_another_ahead()
+    {
+        var builder = WaitFixture.Held();
+        await using var rig = await Rig.Open(new Policy(Rig.Ending), builder);
+        var id = await rig.Running();
+        var (folder, picture) = (Hal.FilePath.Parse(Rig.Home) / "attachments/1", (byte[])[0x89, 0x50, 0x4E, 0x47, 1]);
+        await rig.Files.CreateFolderAsync(folder);
+        await rig.Files.WriteWholeAsync(folder / "roof.png", picture);
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse(builder.Starts.Single().Folder));
+        async Task<string> Press(string kind, string body, Attrs attrs) => (await rig.Window.CallAsync(new Message(kind, id)
+            { Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = body, Attrs = attrs }).WaitAsync(Patience.Token)).Reply!.Message.Kind;
+        Attrs Number(string text) => Attrs.None.With(EntryAttr, rig.Record().Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!)
+            .Single(e => e["text"]!.ToString() == text)["n"]!.GetValue<int>());
+
+        await Press(Say, "look here", Attrs.None.With(FilesAttr, """[{"name":"roof.png","path":"attachments/1/roof.png","bytes":5,"type":"image/png"}]"""));
+        await Press(Say, "first this", Attrs.None);
+        Assert.Equal(CarriedOut, await Press(Revise, "look at the roof", Number("look here")));
+        Assert.Equal(CarriedOut, await Press(Advance, "", Number("first this")));
+
+        // A message in the queue starts the next turn at once, so the session never waits for the person between them.
+        builder.Current.Text("one");
+        builder.Current.End("yielded");
+        Assert.Equal("first this", (await rig.Input(id, 2, builder)).Text);
+        Assert.Equal(Refused, await Press(Unsay, "", Number("first this")));
+        builder.Current.Text("two");
+        builder.Current.End("yielded");
+        var last = await rig.Input(id, 3, builder);
+        Assert.StartsWith("look at the roof\n[file roof.png] .daoris/attachments/1/roof.png\n", last.Text);
+        Assert.Equal(picture, Assert.Single(last.Images!).Bytes.ToArray());
     }
 
     [Theory, ClassData(typeof(Both))]
@@ -89,7 +122,7 @@ public sealed class VerbTests
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         using var claim = await RuntimeService.ClaimAsync(kernel.Attach(kernel.Members[2]), Rig.Home, (id, _) => new(kernel.Attach(id)), [new NeedsPath()],
-            new(Rig.Ending), new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, variables: StringComparer.FromComparison(names));
+            new(Rig.Ending), new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, StringComparer.FromComparison(names));
         var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, ImmutableSortedDictionary<string, string>.Empty.Add("Path", "/tools"),
             new(Rig.Provider, "m"), ImmutableSortedDictionary<string, string>.Empty, "", "r");
 
@@ -116,7 +149,7 @@ public sealed class VerbTests
         if (denied) store.Wrote = m => { if (m.Message.Kind == Kinds.TakeResume) clock.Now += FakeClock.Retry; };
         else clock.Now += FakeClock.Retry;
         var lease = FakeClock.Lease / 2;
-        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), [], new(Rig.Ending), new(lease, lease, lease), clock);
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), [], new(Rig.Ending), new(lease, lease, lease), clock, StringComparer.Ordinal);
         if (denied)
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(Patience.Token));
@@ -141,7 +174,7 @@ public sealed class VerbTests
         var reader = next.Attach(next.Members[2]);
         var duplicate = new Scripted(Rig.Provider);
         var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), stalls ? [] : [duplicate, duplicate],
-            new(Rig.Ending), new(lease, lease, lease), clock);
+            new(Rig.Ending), new(lease, lease, lease), clock, StringComparer.Ordinal);
         if (!stalls) await Assert.ThrowsAsync<ArgumentException>(() => start);
         using var claim = stalls ? await start.WaitAsync(Patience.Token) : null;
         for (var i = 0; i < 5; i++)
@@ -253,6 +286,19 @@ public sealed class VerbTests
         rig.Service.LifeOf(second)!.Cancel();
         if (elapsed) await rig.Ran(second, 2).WaitAsync(TimeSpan.FromSeconds(10));
         else Assert.IsAssignableFrom<OperationCanceledException>((await rig.ExpectRestart()).InnerException);
+    }
+
+    [Fact]
+    public async Task A_restart_is_still_told_when_the_runtime_cannot_leave_its_group_in_time()
+    {
+        var policy = new Policy(Rig.Ending);
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [WaitFixture.Held()], runtimeLease: policy.Backoff);
+        var id = await rig.Running();
+        rig.Service.LifeOf(id)!.Cancel();
+        await rig.Ran(id, 2);
+        rig.Store.FailOnce(Kinds.GroupLeave, new Rig.Recorded.Busy());
+        rig.Service.LifeOf(id)!.Cancel();
+        await rig.ExpectRestart();
     }
 
     [Fact]
@@ -428,6 +474,25 @@ public sealed class VerbTests
         Assert.Equal($"[{Entry.Message}]\n{labelled}", Window.Assemble([entry with { N = 1 }], [1]).Plain());
         var context = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
         Assert.Equal(from, context.Single(e => e!["text"]?.ToString() == body)!["author"]?.ToString());
+    }
+
+    // A service brings a session what someone else said about its work. Its agent is told whose words they are and who brought them;
+    // anyone but a service who names another author speaks for itself.
+    [Theory]
+    [InlineData("work", "session:7", "[from session:7, passed on by service:work]\n", "session:7")]
+    [InlineData("work", Person, "[from person, passed on by service:work]\n", Person)]
+    [InlineData("window", "session:7", "", Person)]
+    public async Task Words_a_service_passes_on_carry_their_author(string sender, string author, string label, string named)
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
+        var say = new Message(Say, id) { Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "Only if it rains.", Attrs = Attrs.None.With("author", author) };
+        await (sender == "work" ? rig.Work : rig.Window).CallAsync(say).WaitAsync(Patience.Token);
+        await rig.Ran(id, 2);
+        Assert.Equal(label + say.Body, driver.Turns.Last().Input.Text);
+        var entry = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray().Single(e => e!["text"]?.ToString() == say.Body)!;
+        Assert.Equal((named, label.Length > 0 ? "service:work" : null), (entry["author"]?.ToString(), entry["via"]?.ToString()));
     }
 
     [Fact]

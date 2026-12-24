@@ -1,0 +1,189 @@
+.du-prompt-composer {
+  container: du-prompt / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  line-height: var(--du-leading);
+}
+
+.du-prompt-composer *,
+.du-prompt-composer *::before,
+.du-prompt-composer *::after { box-sizing: border-box; }
+
+/* ---- 外框 ---- */
+.du-prompt-box {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--du-line-strong);
+  border-radius: 20px;
+  background-color: var(--du-surface);
+  box-shadow: var(--du-shadow-1);
+  cursor: text;
+  transition: border-color var(--du-normal) var(--du-ease), box-shadow var(--du-normal) var(--du-ease);
+}
+
+.du-prompt-box:hover { border-color: color-mix(in srgb, var(--du-ink) 26%, var(--du-line-strong)); }
+
+/* 写字的时候光标就是焦点，边框只深一点，不整圈染色 */
+.du-prompt-box:has(.du-prompt-editor:focus) {
+  border-color: color-mix(in srgb, var(--du-ink) 38%, var(--du-line-strong));
+  box-shadow: var(--du-shadow-2);
+}
+
+.du-prompt-box > .du-prompt-editor { --_pad: 14px; padding-inline: 18px; border-radius: 20px; }
+.du-prompt-box > .du-prompt-shelf + .du-prompt-editor { --_pad: 10px; }
+.du-prompt-composer[data-mode] .du-prompt-box { border-color: var(--du-warning); }
+.du-prompt-composer:has(.du-prompt-editor[aria-disabled="true"]) .du-prompt-box { background-color: var(--du-sunken); box-shadow: none; cursor: not-allowed; }
+
+/* 首页的大输入框 */
+.du-prompt-composer[data-variant="hero"] .du-prompt-box { border-radius: 16px; border-color: var(--du-line-strong); box-shadow: 0 4px 20px color-mix(in srgb, var(--du-ink) 6%, transparent); }
+.du-prompt-composer[data-variant="hero"] .du-prompt-box > .du-prompt-editor { --_pad: 11px; padding-inline: 16px; font-size: calc(15px * var(--du-scale, 1)); }
+
+/* 改已经发出的消息、在卡片里回复 */
+.du-prompt-composer[data-variant="inline"] .du-prompt-box { border-radius: 14px; box-shadow: none; }
+.du-prompt-composer[data-variant="inline"] .du-prompt-box > .du-prompt-editor { --_pad: 10px; padding-inline: 14px; font-size: var(--du-text-md); }
+
+/* 一行的小输入条：侧栏、浮窗 */
+.du-prompt-composer[data-variant="compact"] .du-prompt-box { flex-flow: row wrap; align-items: flex-end; border-radius: 22px; }
+.du-prompt-composer[data-variant="compact"] .du-prompt-box > .du-prompt-editor { --_pad: 9px; flex: 1 1 0; width: 0; min-width: 0; padding-inline: 16px 4px; font-size: var(--du-text-md); }
+.du-prompt-composer[data-variant="compact"] .du-prompt-box > .du-prompt-shelf { flex: 1 0 100%; }
+.du-prompt-composer[data-variant="compact"] .du-prompt-bar { flex: none; padding: 4px; }
+
+/* ---- 文字上面 ---- */
+.du-prompt-shelf { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 0; cursor: default; }
+.du-prompt-shelf:empty { display: none; }
+
+/* ---- 文字下面的一排 ---- */
+.du-prompt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 9px 9px; cursor: default; }
+.du-prompt-bar-start { display: flex; align-items: center; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.du-prompt-bar-end { display: flex; align-items: center; flex: 0 1 auto; gap: 4px; min-width: 0; margin-inline-start: auto; }
+.du-prompt-bar-start:empty { display: none; }
+
+/* 在对话里，普通短回复和附件、发送共用一行。窄栏或带额外选项时，工具回到下方。 */
+@container du-prompt (min-width: 22rem) {
+  .du-prompt-box[data-line] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    border-radius: 16px;
+    padding: 5px 7px;
+  }
+  .du-prompt-box[data-line] > .du-prompt-shelf { grid-column: 1 / -1; grid-row: 1; padding: 6px 5px; }
+  .du-prompt-box[data-line] > .du-prompt-editor {
+    --_pad: 6px;
+    grid-area: 2 / 2;
+    min-width: 0;
+    padding-inline: 6px;
+    border-radius: 0;
+  }
+  .du-prompt-box[data-line] > .du-prompt-bar { display: contents; }
+  .du-prompt-box[data-line] .du-prompt-bar-start { grid-area: 2 / 1; }
+  .du-prompt-box[data-line] .du-prompt-bar-end { grid-area: 2 / 3; }
+}
+
+@container du-prompt (max-width: 620px) {
+  .du-prompt-bar .du-prompt-chip-folds { flex: none; justify-content: center; width: 32px; padding: 0; }
+  .du-prompt-bar .du-prompt-chip-folds > :is(.du-prompt-chip-label, .du-prompt-chip-extra, .du-prompt-chip-arrow) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* 下面那一行按左边真正剩下的地方收，它也会单独出现在输入框外面 */
+@container du-prompt-foot (max-width: 270px) {
+  .du-prompt-foot-start > .du-prompt-chip-folds { flex: none; justify-content: center; width: 26px; padding: 0; }
+  .du-prompt-foot-start > .du-prompt-chip-folds > .du-prompt-chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@container du-prompt (max-width: 440px) {
+  .du-prompt-bar .du-prompt-chip-extra { display: none; }
+  .du-prompt-bar .du-prompt-chip-label { max-width: 8em; }
+  .du-prompt-box > .du-prompt-editor { padding-inline: 15px; }
+}
+
+/* ---- 输入方式 ---- */
+.du-prompt-mode {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  align-self: flex-start;
+  gap: 5px;
+  height: 26px;
+  margin: 0;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--du-warning-soft);
+  color: var(--du-warning-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-medium);
+}
+
+.du-prompt-mode:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+
+/* ---- 外框下面的一行 ---- */
+.du-prompt-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; box-sizing: border-box; min-width: 0; min-height: 28px; padding: 5px 14px 0; color: var(--du-faint); font-family: var(--du-font); font-size: var(--du-text-xs); line-height: var(--du-leading); }
+/* 单独放在输入框后面时，去掉外面排版多出来的间距 */
+.du-prompt-composer + .du-prompt-foot { margin-top: -6px; }
+.du-prompt-foot-start, .du-prompt-foot-end { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.du-prompt-foot-start { overflow-wrap: anywhere; }
+.du-prompt-foot-start:has(> .du-prompt-foot-label, > .du-prompt-chip) { container: du-prompt-foot / inline-size; flex: 1 1 6em; gap: 4px; }
+.du-prompt-foot-start > .du-prompt-chip { height: 26px; padding-inline: 5px; font-size: var(--du-text-xs); }
+.du-prompt-foot-start > .du-prompt-chip:first-child { margin-inline-start: -5px; }
+/* 能选的几枚放在这一行时，和说明排在一起。选过的字色深，还没选的浅 */
+.du-prompt-foot:has(> * > .du-prompt-places) { align-items: flex-start; }
+.du-prompt-foot-start:has(> .du-prompt-places) { flex: 1 1 60%; flex-wrap: wrap; gap: 2px; margin-inline-start: -8px; }
+.du-prompt-foot-start:has(> .du-prompt-places) .du-prompt-chip { height: 28px; padding-inline: 8px; font-size: var(--du-text-sm); }
+.du-prompt-foot-start .du-prompt-chip[data-chosen] { color: var(--du-ink); }
+.du-prompt-foot-note { flex: 1 1 18em; min-width: 0; padding: 4px 8px; overflow-wrap: anywhere; }
+.du-prompt-foot-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-prompt-foot-end { flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.du-prompt-foot-problem { display: inline-flex; align-items: center; gap: 6px; color: var(--du-danger-ink); }
+.du-prompt-foot-problem > svg { flex: none; }
+.du-prompt-foot-problem button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: none; color: inherit; cursor: pointer; }
+.du-prompt-foot-problem button:hover { background-color: var(--du-hover); }
+.du-prompt-foot-count { font-variant-numeric: tabular-nums; }
+.du-prompt-foot-count[data-over] { color: var(--du-danger-ink); font-weight: var(--du-weight-medium); }
+
+/* ---- 拖到上面 ---- */
+.du-prompt-curtain {
+  position: absolute;
+  z-index: 3;
+  inset: 3px;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  border: 1.5px dashed var(--du-accent);
+  border-radius: 17px;
+  background-color: color-mix(in srgb, var(--du-accent-soft) 94%, transparent);
+  color: var(--du-accent-ink);
+  pointer-events: none;
+  animation: du-prompt-fade var(--du-fast) var(--du-ease);
+}
+
+.du-prompt-curtain b { font-weight: var(--du-weight-medium); }
+.du-prompt-curtain span { color: var(--du-subtle); font-size: var(--du-text-sm); }
+
+@keyframes du-prompt-fade { from { opacity: 0; } }
+
+@media (forced-colors: active) {
+  .du-prompt-box:has(.du-prompt-editor:focus) { outline: 2px solid Highlight; }
+}
+
+/* ---- 拼好的一条里才有的 ---- */
+.du-prompt-box[data-speaking] > :is(.du-prompt-editor, .du-prompt-bar) { display: none; }
+.du-prompt-call-slot { margin-bottom: 8px; }
+.du-prompt-enlarge { position: absolute; top: 8px; right: 8px; }
+.du-prompt-box:has(> .du-prompt-enlarge) > .du-prompt-editor { padding-inline-end: 40px; }
+.du-prompt-edit-hint { padding-inline-start: 6px; color: var(--du-faint); font-size: var(--du-text-xs); }

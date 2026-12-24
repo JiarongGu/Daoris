@@ -1,0 +1,22 @@
+.du-identity-switcher { display: grid; min-width: 0; }
+.du-identity-switch { position: relative; display: flex; align-items: center; gap: var(--du-space-2); width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--du-radius); outline: none; background: none; color: var(--du-ink); cursor: pointer; font: inherit; text-align: start; }
+.du-identity-switch:hover { background: var(--du-hover); }
+.du-identity-switch[aria-expanded="true"] { background: var(--du-active); }
+.du-identity-switch:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-identity-switch > svg { flex: none; color: var(--du-faint); }
+.du-identity-switch-words { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.du-identity-switch-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-identity-switch-words strong { font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); }
+.du-identity-switch-words small { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-identity-switch[data-compact] { justify-content: center; width: fit-content; }
+.du-identity-switch[data-compact] > :last-child:not(:first-child) { position: absolute; top: 0; inset-inline-end: 0; }
+
+.du-identity-invites { border-color: var(--du-accent-line); background: color-mix(in srgb, var(--du-accent-soft) 40%, var(--du-surface)); }
+.du-identity-role { display: inline-flex; align-items: center; gap: 4px; padding-inline: 6px; color: var(--du-subtle); font-size: var(--du-text-sm); }
+
+.du-identity-picture { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; outline: none; background: none; cursor: pointer; }
+.du-identity-picture:disabled { cursor: default; }
+.du-identity-picture > span:last-child:not(:first-child) { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--du-bg); border-radius: 50%; background: var(--du-muted); color: var(--du-ink); }
+.du-identity-picture:hover > span:last-child:not(:first-child) { background: var(--du-accent); color: var(--du-on-accent); }
+.du-identity-picture:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 3px; }
+.du-identity-profile-name { font-size: var(--du-text-xl); }

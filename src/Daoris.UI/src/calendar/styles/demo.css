@@ -1,0 +1,11 @@
+.du-calendar-demo { display: grid; gap: var(--du-space-6); min-width: 0; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); }
+.du-calendar-demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-3) var(--du-space-5); padding-block-end: var(--du-space-4); border-block-end: 1px solid var(--du-line); }
+.du-calendar-demo-bar > :first-child { margin-inline-end: auto; }
+.du-calendar-demo-section { display: grid; gap: var(--du-space-3); min-width: 0; }
+.du-calendar-demo-section > header h3 { font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); }
+.du-calendar-demo-section > header p { max-width: 68ch; color: var(--du-subtle); }
+.du-calendar-demo-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--du-space-5); min-width: 0; }
+.du-calendar-demo-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); align-items: start; gap: var(--du-space-5); }
+.du-calendar-demo-box { border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background: var(--du-surface); }
+.du-calendar-demo-out { color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.du-calendar-demo-out code { font-family: var(--du-font-mono); }

@@ -1,0 +1,6 @@
+{
+  "id": "trip",
+  "title": "Trip money",
+  "skills": { "settle": "Add up {arguments} with the tool, then say who owes whom. The rules are in {folder}/paper.json." },
+  "connectors": { "money": ["node", "{folder}/money.mjs"] }
+}

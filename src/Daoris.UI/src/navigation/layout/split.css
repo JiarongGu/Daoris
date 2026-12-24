@@ -1,0 +1,30 @@
+.du-navigation-edge { position: relative; flex: none; touch-action: none; user-select: none; z-index: 3; }
+.du-navigation-edge::before { content: ""; position: absolute; border-radius: 2px; background: transparent; transition: background-color var(--du-fast) .06s; }
+.du-navigation-edge[data-upright] { width: 8px; cursor: col-resize; }
+.du-navigation-edge:not([data-upright]) { height: 8px; cursor: row-resize; }
+.du-navigation-edge[data-upright]::before { inset-block: 0; inset-inline-start: 3px; width: 2px; }
+.du-navigation-edge:not([data-upright])::before { inset-inline: 0; inset-block-start: 3px; height: 2px; }
+.du-navigation-edge:hover::before { background: color-mix(in srgb, var(--du-ink) 22%, transparent); }
+.du-navigation-edge[data-dragging]::before, .du-navigation-edge:focus-visible::before { background: var(--du-accent); transition-delay: 0s; }
+.du-navigation-edge:focus-visible { outline: none; }
+.du-navigation-edge[aria-disabled="true"] { pointer-events: none; }
+@media (pointer: coarse) {
+  .du-navigation-edge::after { content: ""; position: absolute; inset: 0; }
+  .du-navigation-edge[data-upright]::after { inset-inline: -8px; }
+  .du-navigation-edge:not([data-upright])::after { inset-block: -8px; }
+}
+
+.du-navigation-split { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+.du-navigation-split[data-direction="column"] { flex-direction: column; }
+.du-navigation-split-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.du-navigation-split[data-gliding] > .du-navigation-split-pane { transition: flex-basis var(--du-normal) var(--du-ease); }
+/* The line takes no room of its own: it lies over where two panes meet. */
+.du-navigation-split-edge[data-upright] { margin-inline: -4px; }
+.du-navigation-split-edge:not([data-upright]) { margin-block: -4px; }
+.du-navigation-split[data-lines] > .du-navigation-split-edge::after { content: ""; position: absolute; background: var(--du-line); pointer-events: none; }
+.du-navigation-split[data-lines] > .du-navigation-split-edge[data-upright]::after { inset: 0 auto 0 4px; width: 1px; }
+.du-navigation-split[data-lines] > .du-navigation-split-edge:not([data-upright])::after { inset: 4px 0 auto; height: 1px; }
+@media (forced-colors: active) {
+  .du-navigation-edge::before { forced-color-adjust: none; }
+  .du-navigation-edge:focus-visible { outline: 2px solid Highlight; }
+}

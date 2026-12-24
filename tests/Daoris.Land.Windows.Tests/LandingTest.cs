@@ -1,5 +1,6 @@
 using Daoris.Copies;
 using Daoris.Hal;
+using Daoris.Hal.Git;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
@@ -40,12 +41,14 @@ public sealed class LandingTest
     [InlineData("daoris.json")]
     [InlineData("daoris.lock")]
     [InlineData("generated.g")]
+    [InlineData("another system")]
     public async Task Landing_judges_the_result_against_the_line_and_retires_only_a_proven_tip(string scenario)
     {
         using var scratch = new Scratch("land ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "main";
-        var system = new SystemProcesses();
+        IProcesses system = new SystemProcesses();
+        if (scenario == "another system") system = Told.WritesCrlf(system, scratch.Path);
         var files = new SystemFiles(TimeProvider.System);
         var span = TimeSpan.FromMinutes(2);
         using var bound = new CancellationTokenSource(span);
@@ -75,7 +78,7 @@ public sealed class LandingTest
             Attrs.None.With("service", "delivery")], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         Handle Member(int i) => bus.Attach(bus.Members[i]);
         var move = new AtMove(system, ct);
-        var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct)).RunAsync();
+        var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()))).RunAsync();
         var service = Member(1);
         var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
         try
@@ -136,6 +139,9 @@ public sealed class LandingTest
                 Assert.Equal(basis, await Git(repo, "rev-parse", "main"));
                 return;
             }
+            // Git of another system writes its own file times into the index, so none of them match here.
+            if (scenario == "another system")
+                foreach (var file in new[] { "board", "report.g", "template" }) File.SetLastWriteTimeUtc($"{task}/{file}", new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             var ready = await Prepare(candidate, head);
             Assert.True(ready.State == "ready", ready.Reason);
             Assert.Equal(head, await Git(repo, "rev-parse", "main"));
@@ -143,6 +149,7 @@ public sealed class LandingTest
             Assert.Equal("line", await Git(repo, "show", $"{ready.Commit}:report.g"));
             Assert.EndsWith("| a | changed |\n| b | edited |", await Git(repo, "show", $"{ready.Commit}:board"));
             Assert.Empty(await Git(task, "status", "--porcelain"));
+            if (scenario == "another system") Assert.DoesNotContain('\r', await File.ReadAllTextAsync($"{task}/board", ct));
             Assert.Equal("notLanded", (await delivery.LandedAsync(held.Id, ready.Commit, head, "before", by, ct)).State);
             if (scenario == "conflict")
             {

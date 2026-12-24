@@ -3,6 +3,10 @@ namespace Daoris.Runtime.Protocol;
 /// <summary>`"full"`, the agent's own harness as free as without Daoris, or `"restricted"`, only Daoris's doors and never asked.</summary>
 public enum Harness { Full, Restricted }
 
+/// <summary>What an act does: reads, writes, runs a program, fetches, acts through one of Daoris's doors, starts a helper of the provider's own, or anything
+/// else.</summary>
+public enum ActClass { Read, Write, Run, Fetch, Door, Helper, Other }
+
 /// <summary>What a session does at a limit, step by step: another account of its cast, the role's next cast, a wait for the reset, or a stop.</summary>
 public enum LimitStep { Account, Agent, Wait, Stop }
 

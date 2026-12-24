@@ -89,11 +89,11 @@ public sealed partial class DesktopTests
             Assert.Equal("day", preview.Cast.Account);
             id = "session/" + (await Press("home", "start", draft)).Session;
             refused = await Answer("refuse");
-            var rows = await Until(r => r.Detail?.Key == "views.state.WaitingOnPerson");
+            var rows = await Until(r => r.Id == id && r.Detail?.Key == "views.state.Replied");
             Assert.Equal("views.declined", Assert.Single(rows, r => r.Receipt != null).Receipt!.Outcome.Key);
             var turn = rows.Single(r => r.Kind == "turn").Evidence;
             Assert.Null(rows.Single(r => r.Kind == "run").Evidence.Opening!.Limit);
-            Assert.Equal((preview.Cast, "actual", "medium"), (turn.Requested, turn.Ran?.Model, turn.Ran?.Effort));
+            Assert.Equal((preview.Cast, "actual", "high"), (turn.Requested, turn.Ran?.Model, turn.Ran?.Effort));
             await Press(id, "send", new { text = "count" });
             await Until(r => r.Acts.Contains("interrupt"));
             await Press(id, "interrupt");
@@ -102,7 +102,7 @@ public sealed partial class DesktopTests
             server.Turns = async s =>
             {
                 s.TurnId = "third";
-                await s.BeginTurn("[message]\ncount\n\nrecall");
+                await s.BeginTurn("[Conversation history including previous requests and replies]\n[message]\ncount\n\n[End of history. The current message to answer follows.]\nrecall");
                 await s.Complete(new { type = "agentMessage", id = "b", text = "still violet" });
                 await s.Finish();
             };

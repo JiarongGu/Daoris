@@ -1,3 +1,4 @@
+// reads: tools/units.json
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -26,6 +27,18 @@ const units = [
   { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["tests/Daoris.Work.Tests/"] },
   { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
 ];
+
+test("one unit can span its rules and its service while another unit still needs a declared dependency", () => {
+  const root = tree({
+    "Daoris.Work.Service": ["Daoris.Work"],
+    "Daoris.Work.Tests": ["Daoris.Work", "Daoris.Work.Service"],
+    "Daoris.Kernel": ["Daoris.Work.Service"],
+  });
+  const table = units.map(u => u.id === "work" ? { ...u, paths: [...u.paths, "src/Daoris.Work.Service/"] } : u);
+  const found = violations(root, { units: table });
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /Daoris.Kernel references Daoris.Work.Service/);
+});
 
 test("the allowed table passes", () => {
   const root = tree({
@@ -105,6 +118,14 @@ test("the system layer is referenced by the composing unit and by tests outside 
   assert.match(found, /Daoris\.Drivers references Daoris\.Hal/);   // a production project outside the host never does
   const listed = { ...config, units: config.units.map((u) => (u.id === "work" ? { ...u, references: ["kernel", "hal"] } : u)) };
   assert.match(violations(tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel", "Daoris.Hal"] }), listed).join("\n"), /Daoris\.Work references Daoris\.Hal.*core/);   // listed or not
+});
+
+test("exercising a driver with the real runtime leaves the driver package independent", () => {
+  const root = tree({ "Daoris.Drivers": ["Daoris.Work"], "Daoris.Drivers.Tests": ["Daoris.Work"] });
+  const table = units.map(unit => unit.id === "drivers" ? { ...unit, testReferences: ["work"] } : unit);
+  const found = violations(root, { units: table });
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /Daoris\.Drivers references Daoris\.Work/);
 });
 
 test("the shipped table gives the kernel nothing to reference, and holds the kernel in the core away from a system layer it names", () => {

@@ -3,20 +3,22 @@
   "doors": {
     "open": {
       "kind": "act.open@1", "is": "tool",
-      "description": "Open work with the person's words in brief and any original text files in materials. A missing title defaults to the first line of the brief. Without a repository, work starts at once in its own room with the named role or the person's writer. The person's reader checks the hand_back result, on another maker where one is ready, and the result returns to the person. A registered repository uses the named role or the person's builder. An agent's open registers the task for a claim. The person can start it at once from the window or console. A supplied folder or source branch must match the registration. The workspace defaults to the registered one. Each file has a distinct name and its UTF-8 text as given (empty allowed).",
+      "description": "Open work with the person's words in brief and any files in materials: text as given, or name alone for a file as it is, of any kind. A missing title defaults to the first line of the brief. Without a repository, work starts at once in a folder of its own with the named role or the person's writer. The person's reader checks the hand_back result, on another maker where one is ready, and the result returns to the person. A registered repository uses the named role or the person's builder. An agent's open registers the task for a claim. The person can start it at once from the window or console. A supplied folder or source branch must match the registration. The workspace defaults to the registered one. Name a room for work with no repository that goes on from one request to the next: whoever works there is given what the room already holds, and a new name opens it. A room is told by its workspace and its name together, and the workspace is your own where you leave it out. Each file has a distinct name. The text is UTF-8 as given (empty allowed). Name alone is a file of your own task, or the path of a file in your folder, which is copied as it is now.",
       "input": {
         "type": "object", "additionalProperties": false,
         "required": ["brief"],
         "properties": {
           "workspace": { "type": "string", "minLength": 1 },
+          "room": { "type": "string", "minLength": 1 },
           "repository": { "type": "string", "minLength": 1 },
           "folder": { "type": "string", "minLength": 1 },
           "branch": { "type": "string", "minLength": 1 },
           "title": { "type": "string", "minLength": 1 },
           "brief": { "type": "string", "minLength": 1 },
           "role": { "type": "string", "minLength": 1 },
+          "companion": { "type": "string", "minLength": 1, "description": "Who writes it, by companion id. The role still determines the work and permissions." },
           "materials": { "type": "array", "items": {
-            "type": "object", "additionalProperties": false, "required": ["name", "text"],
+            "type": "object", "additionalProperties": false, "required": ["name"],
             "properties": { "name": { "type": "string", "minLength": 1 }, "text": { "type": "string" } } } }
         }
       }
@@ -36,6 +38,14 @@
     "land": {
       "kind": "act.land@1", "is": "tool",
       "description": "For the person. Submit the ready candidate to Delivery again under the current destination declaration. Once its checks pass Delivery tries to land it, even with autoLand off; the task shows the outcome or the hold.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "accept": {
+      "kind": "act.accept@1", "is": "tool",
+      "description": "For the person. Take the newest version of work without a repository as its result, whatever its reader found and even before one has read it. The task is done with that version, its text and its files; nothing is written again. A later redirect goes on from it.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 } }
@@ -61,7 +71,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the work in the repository, most recently changed first: its trees and the parts handed to it. Each parent precedes the children on its line in split order; a part sent elsewhere is not listed here. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
+      "description": "List the work in the repository, most recently changed first: its requests and the parts handed to it. Each lead precedes the parts on its own line in the order handed out; a part sent elsewhere is not listed here. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": { "repository": { "type": "string", "minLength": 1 } }
@@ -77,12 +87,16 @@
     },
     "split": {
       "kind": "act.split@1", "is": "tool",
-      "description": "Hand parts of this task on. Omit task for your own claim. A child that names a workspace or a repository, and every child of plain work (no repository), is a part handed to a role your setting lets you delegate to: in that workspace (yours when left out) or that registered repository (at its registration's workspace when left out). Where your setting lets you hand a workspace's projects to a role, name that workspace and a repository registered there; only where none will do, name a new one with create true and it is made and registered there first. It starts at once with its own brief and any materials you name, and this task waits for every part. A part in a repository is checked and landed by that repository's own requirements, and its summary comes back with the landing only once the change has landed. Then end your turn with hand_back; you start again with each reply, who gave it and where, once all have come back, failed or been stopped. In each assignment, use materials to list the file names it needs from this task. It gets the current version of each. Omit materials to send no files on a separate assignment. On a project's task a child that names neither stays on this task's line: its brief keeps the parent's words and by default it inherits all files (name a subset or pass [] to select none), its tasks can also name existing tasks to wait for, it is claimed separately, and ordered makes each wait for the previous sibling.",
+      "description": "Hand out parts of a request, or work from a conversation the person opened with you directly. Omit task and session for your own. From a conversation each answer comes back there as a message as soon as it is ready, and you and the person go on talking meanwhile. Give each part a title, a self-contained brief and a role. It starts on its own and its answer comes back here. In materials name files from this request or its answers, or paths in your folder to copy as they stand. A text you write for them goes in the outer materials, under the name the parts take it by. For another project name its workspace or registered repository. A workspace alone needs no repository. Where your setting allows it, a new workspace name starts work there, and naming both a workspace and a new repository with create true makes and registers that repository. For work that goes on in one place of a workspace, name a room there: whoever works in it next is given what it already holds, and a new name opens it. Rooms of one name in two workspaces are two rooms, and a room takes no repository. Omit all of these for a part here. On a repository task that part inherits the current request and starts at your last saved revision. Merge its returned branch before submitting the whole. Another repository handles its own checks and delivery. Use tasks to wait for a part in this list by title, a previous part or a task on your board by id. With ordered each part waits for the one before. Independent parts run together. Continue your share or call hand_back with progress to wait. You resume when all replies arrive, a part returns unanswered or the request changes.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["children"],
         "properties": {
           "task": { "type": "string", "minLength": 1 },
+          "session": { "type": "string", "minLength": 1 },
           "ordered": { "type": "boolean" },
+          "materials": { "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["name"],
+            "properties": { "name": { "type": "string", "minLength": 1 }, "text": { "type": "string" } } } },
           "children": {
             "type": "array", "items": {
               "type": "object", "additionalProperties": false, "required": ["title", "brief", "role"],
@@ -90,7 +104,9 @@
                 "title": { "type": "string", "minLength": 1 },
                 "brief": { "type": "string", "minLength": 1 },
                 "role": { "type": "string", "minLength": 1 },
+                "companion": { "type": "string", "minLength": 1, "description": "Who takes this part, by companion id, as your instructions or status with colleagues true name them. Omit to send to the role alone." },
                 "workspace": { "type": "string", "minLength": 1 },
+                "room": { "type": "string", "minLength": 1 },
                 "repository": { "type": "string", "minLength": 1 },
                 "create": { "type": "boolean" },
                 "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } },
@@ -103,9 +119,9 @@
     },
     "wait": {
       "kind": "act.wait@1", "is": "tool",
-      "description": "Wait for all current children on this task's line or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle. Parts handed out are already waited for, so plain work cannot wait.",
+      "description": "Hold this task until other requests on the same board are done, by their ids. Omit task for your own claim. Parts you handed out are waited for already, so plain work, which has no board, has nothing to wait for here. Then end your turn, or call hand_back with what you have so far: you go on when all are done.",
       "input": {
-        "type": "object", "additionalProperties": false,
+        "type": "object", "additionalProperties": false, "required": ["tasks"],
         "properties": {
           "task": { "type": "string", "minLength": 1 },
           "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
@@ -114,7 +130,7 @@
     },
     "pause": {
       "kind": "act.pause@1", "is": "tool",
-      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Stop work and hold the task against new claims until resumed. Include descendants if subtree is true.",
+      "description": "For the person, or a lead on a task it handed out (the note names its session). Stop work and hold the task, with its space, until resumed. With subtree, whatever is still under way for it too.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -122,7 +138,7 @@
     },
     "resume": {
       "kind": "act.resume@1", "is": "tool",
-      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Release paused tasks and staff interrupted writers again when ready. Include descendants if subtree is true.",
+      "description": "For the person, or a lead on a task it handed out (the note names its session). Release a paused task. A writer the pause interrupted starts again, and so does one with something new to go on with. With subtree, whatever is still under way for it too.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -130,7 +146,7 @@
     },
     "stop": {
       "kind": "act.stop@1", "is": "tool",
-      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Stop work and pending starts on a task, including its descendants if subtree is true. Keep used copies and return unused ones.",
+      "description": "For the person, or a lead on a task it handed out (the note names its session). End work and pending starts on a task and on every part handed out for it. A part comes back to its lead. A lead that stops its own part no longer waits for it. Any revisions already saved stay where they are.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -138,7 +154,7 @@
     },
     "redirect": {
       "kind": "act.redirect@1", "is": "tool",
-      "description": "For the person, or a lead on a task split from the one it holds, a part it handed out included (the note names its session). Send new directions to the task's sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Staff a writer again with them when its last writer left the task ready, ready to land or with the person, and it is neither paused nor waiting for helpers. Include descendants if subtree is true. Materials, as in open, bring new versions of the task's files: each replaces the one of its name and the others stay.",
+      "description": "Give a task new words. For the person, or a lead on a task it handed out (the note names its session). A session at work gets them now, and every later start and the reader have them whole, with everything the person said on the task. Otherwise a writer starts again with them, on a task that is finished too: use it to send a part that came back on with a question or a correction, as the same assignment with its earlier answer. A paused task keeps them for its resume. Parts already out are left at work and are not told: send on to each what touches it. With subtree, the same words go to whatever is still under way for it. Materials bring new versions of the task's files: each replaces the one of its name and the others stay. Name alone passes on a file as it is, of any kind: one of your own task's in its current version, one an answer brought you, or one in your folder by its path, copied as it is now. Write ./ before a path where a file of the task has the same name.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task", "text"],
         "properties": {
@@ -146,29 +162,32 @@
           "subtree": { "type": "boolean" },
           "text": { "type": "string", "minLength": 1 },
           "materials": { "type": "array", "items": {
-            "type": "object", "additionalProperties": false, "required": ["name", "text"],
+            "type": "object", "additionalProperties": false, "required": ["name"],
             "properties": { "name": { "type": "string", "minLength": 1 }, "text": { "type": "string" } } } }
         }
       }
     },
     "learn": {
       "kind": "act.learn@1", "is": "tool",
-      "description": "Record a lesson for future assignments in this workspace and repository, from the task you hold. Omit task for your own claim. Choose audience role for practice shared only with later writers in this role. Choose project to share with future writers and readers here. Exact quotations from the person's request carry their source. Other words are your own experience. Give a reason in why. To correct a lesson in effect here, whoever recorded it, name its current id in replaces; a role's practice only from that role. Use withdraw with replaces and no text to retire it.",
+      "description": "Record a lesson for later work and conversations in this workspace and repository, from the task you hold or from a conversation the person opened with you directly. Omit task for your own. Use it when the person settles how things are to be done from now on, or changes what was settled before. Choose audience role for practice shared only with this role. Choose project to share with everyone who works here, but not with the reader of the work you record it in: that work is judged by the guidance as it stood. Choose companion, where your instructions say who you are, for a way of working of your own: it goes with you to every role and project and to no one else, so leave this project's facts and rules out of it. Exact quotations of the person's words there carry their source. Other words are your own experience. Give a reason in why. When something said here led you to it, give each passage in quotes, word for word: the person's, your own or another companion's who takes part in the chat. It can be more than one. Daoris reads off the record who said it and when, and it stays with the lesson wherever that goes. Words that were said more than once are refused with their lines: give the one you mean in line. A correction without quotes keeps those of the lesson it corrects. To correct a lesson in effect here, whoever recorded it, name its current id in replaces; a role's practice only from that role, and what you learned for yourself from wherever you are. Use withdraw with replaces and no text to retire it.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["why"],
         "properties": {
           "task": { "type": "string", "minLength": 1 },
-          "audience": { "enum": ["project", "role"] },
+          "session": { "type": "string", "minLength": 1 },
+          "audience": { "enum": ["project", "role", "companion"] },
           "text": { "type": "string", "minLength": 1 },
           "why": { "type": "string", "minLength": 1 },
           "replaces": { "type": "string", "minLength": 1 },
+          "quotes": { "type": "array", "items": { "type": "object", "additionalProperties": false,
+            "properties": { "text": { "type": "string", "minLength": 1 }, "line": { "type": "string", "minLength": 1 } } } },
           "withdraw": { "type": "boolean" }
         }
       }
     },
     "note": {
       "kind": "act.note@1", "is": "tool",
-      "description": "Add a note. Omit task for your own claim. The sender is recorded automatically.",
+      "description": "Add a note to a task. The person's words become part of the request: the sessions at work read them now, later writers and the reader with it. An agent's note is for the task's later writers; its reader never gets it, so put what the reader must know in your result. Omit task for your own claim. The sender is recorded automatically.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["text"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "text": { "type": "string", "minLength": 1 } }

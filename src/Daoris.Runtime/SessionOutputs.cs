@@ -1,10 +1,13 @@
+using Daoris.Runtime.Protocol;
+
 namespace Daoris.Runtime;
 
 public sealed record SessionArtifact(long Seq, int Turn, DateTimeOffset At, string Kind, string? Text = null,
-    string? Path = null, int? Line = null, string? Kept = null, string? NotKept = null, string? Blob = null);
+    string? Path = null, int? Line = null, string? Kept = null, string? NotKept = null, string? Blob = null, ActId? Act = null);
 
 /// <summary>Fold the session record, including output outside the model's current window.
-/// A report replaces the previous plan or that turn's patch. A tool proposal alone produces nothing.</summary>
+/// A report replaces the previous plan or that turn's patch. A tool proposal alone produces nothing, and a
+/// failed act leaves its words but no file: what it meant to read or write did not happen as it asked.</summary>
 public sealed class SessionOutputs
 {
     // Append in chronological order, page from the end. A late result can belong to an earlier turn.
@@ -15,6 +18,8 @@ public sealed class SessionOutputs
     public IReadOnlyList<PlanStep> Steps { get; private set; } = [];
     public long PlanVersion { get; private set; }
     public long ArtifactVersion { get; private set; }
+    /// <summary>Moves with every new plan or output, so a reader asks again only when there is something to read.</summary>
+    public long Version => Math.Max(ArtifactVersion, PlanVersion);
     public int Count => outputs.Count;
     public SessionArtifact this[int offset] => outputs.GetValueAtIndex(Count - offset - 1);
     public SessionArtifact? Result(long seq) => results.GetValueOrDefault(seq);
@@ -27,6 +32,15 @@ public sealed class SessionOutputs
         if (item.Path is null) results.Add(item.Seq, item);
         else if (item.Kind == "read") reads[(item.Path, null)] = reads[(item.Path, item.Seq)] = item.At;
     }
+
+    // What the act did decides, not the class it was judged by: a shell command may only read. A removed file is no output.
+    static string? Kind(SessionFact.ActIntended act) => act.About?.Does switch
+    {
+        Deed.Read => "read",
+        Deed.Write or Deed.Edit or Deed.Move => "output",
+        null or Deed.Other => act.Class switch { ActClass.Read => "read", ActClass.Write => "output", _ => null },
+        _ => null,
+    };
 
     public void Observe(SessionFact fact, Session? before, Session after, long seq, DateTimeOffset at)
     {
@@ -49,14 +63,13 @@ public sealed class SessionOutputs
                     }
                 }
                 break;
-            case SessionFact.ActEnded { End: ActEnd.Done } end:
+            case SessionFact.ActEnded { End: ActEnd.Done or ActEnd.Failed } end:
                 var result = end.Result;
                 if (result.Kept is not null || result.NotKept is not null || result.Text.Length != 0)
-                    Add(new(seq, end.Act.Turn, at, "result", result.Text, Kept: result.Kept, NotKept: result.NotKept, Blob: result.Blob));
-                if (before?.Open.GetValueOrDefault(end.Act)?.Intent is { Files: { } files } intent)
+                    Add(new(seq, end.Act.Turn, at, "result", result.Text, Kept: result.Kept, NotKept: result.NotKept, Blob: result.Blob, Act: end.Act));
+                if (end.End == ActEnd.Done && before?.Open.GetValueOrDefault(end.Act)?.Intent is { Files: { } files } intent && Kind(intent) is { } kind)
                     for (var i = files.Count - 1; i >= 0; i--)
-                        Add(new(seq, end.Act.Turn, at, intent.Class == ActClass.Read ? "read" : "output",
-                            Path: files[i].Path, Line: files[i].Line), files.Count - i);
+                        Add(new(seq, end.Act.Turn, at, kind, Path: files[i].To ?? files[i].Path, Line: files[i].Line, Act: end.Act), files.Count - i);
                 break;
             case SessionFact.Closed { Result: { } words }:
                 Add(new(seq, after.Turn, at, "handBack", words));

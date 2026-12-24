@@ -133,9 +133,10 @@ public sealed class LimitTests
         await Decision(rig, id, Waiting, spare.Seq);
         await Park(rig, id);
         rig.Store.FailOnce(Moved, new Rig.Recorded.Busy());
-        // Both accounts are available when the other start competes with the pending move.
-        rig.Clock.Now = reset.AddMinutes(51);
-        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        // Both accounts are available when the other start competes with the pending move. The machine sleeps until then: were the clock run through
+        // the reset instead, the move could be written at any time on the way.
+        await rig.SleepUntil(reset.AddMinutes(51));
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token).WaitAsync(TimeSpan.FromSeconds(10));
         await rig.Running("other");
         var chosen = builder.Starts.Last().Cast.Account;
         rig.Clock.Now += rig.Backoff;
@@ -443,14 +444,19 @@ public sealed class LimitTests
         Limit(driver, null);
         var record = await rig.Until(m => Rig.Written(RunClosed, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
         Assert.Equal(["runtime", "death"], record.Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["cause"]!.ToString()));
-        if (retries > 0)
+        if (retries == 0)
         {
+            // It goes back to the account it left, which waits for its own reset.
+            var waiting = (await rig.Until(Rig.Written(Waiting, id), record[^1].Seq))[^1];
+            Assert.Equal("day", Rig.Body(waiting)["account"]!.ToString());
             Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
-            await rig.Advance(policy.Backoff);
-            await rig.Ran(id, 2);
-            Assert.Equal(("spare", Entry.Continue), (driver.Starts.Last().Cast.Account, driver.Turns.Last().Input.Kind));
-            driver.Current.Report(new Report.RunEnded("fell again"));
+            return;
         }
+        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
+        await rig.Advance(policy.Backoff);
+        await rig.Ran(id, 2);
+        Assert.Equal(("spare", Entry.Continue), (driver.Starts.Last().Cast.Account, driver.Turns.Last().Input.Kind));
+        driver.Current.Report(new Report.RunEnded("fell again"));
         await rig.Until(Rig.Became(id, SessionState.Failed));
     }
 
@@ -499,7 +505,7 @@ public sealed class LimitTests
         var replacement = Rig.Body(Assert.Single(changed.Messages, Rig.Written(Waiting, id).Invoke));
         Assert.Null(replacement["onReset"]);
         Assert.Equal(("spare", early.AddHours(1)), (replacement["account"]!.ToString(), replacement["until"]!.GetValue<DateTimeOffset>()));
-        await Park(rig, id); // Jumping straight to the old reset can expire the park receipt in flight.
+        await Park(rig, id); // The jump to the old reset then passes nothing else that is due.
         rig.Clock.Now = due;
         due = due.AddHours(1);
         Assert.Equal(due, Assert.Single(changed.Messages, Rig.Written(Reset, id).Invoke).Message.Due);

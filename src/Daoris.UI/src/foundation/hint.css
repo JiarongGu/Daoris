@@ -1,0 +1,40 @@
+.du-foundation-hint {
+  position: fixed;
+  z-index: var(--du-z-hint);
+  inset: auto;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 5px 9px;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  background-color: light-dark(#2b2925, #edeae1);
+  box-shadow: var(--du-shadow-2);
+  color: light-dark(#f6f4ee, #24221d);
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-normal);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-align: start;
+  white-space: normal;
+  animation: du-foundation-hint-in var(--du-fast) var(--du-ease);
+}
+
+.du-foundation-hint:popover-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-2);
+}
+
+.du-foundation-hint .du-foundation-shortcut {
+  opacity: 0.68;
+}
+
+@keyframes du-foundation-hint-in {
+  from { opacity: 0; transform: translateY(2px); }
+}
+
+@media (forced-colors: active) {
+  .du-foundation-hint { border: 1px solid; }
+}

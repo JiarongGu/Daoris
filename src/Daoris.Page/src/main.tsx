@@ -1,4 +1,6 @@
+import "@daoris/ui/style.css";
 import "./tokens.css";
+import "./atoms/ground.css";
 import "./atoms/base.css";
 import { createRoot } from "react-dom/client";
 import { connect } from "./core/host.ts";

@@ -1,0 +1,47 @@
+.du-operations-center { container: du-operations-center / inline-size; height: 100%; min-height: 0; }
+.du-operations-center-grid { position: relative; display: grid; grid-template: "top top" auto "nav body" minmax(0, 1fr) / 196px minmax(0, 1fr); height: 100%; min-height: inherit; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-bg); }
+.du-operations-center-grid.has-aside { grid-template: "top top top" auto "nav body aside" minmax(0, 1fr) / 196px minmax(0, 1fr) minmax(340px, 0.8fr); }
+.du-operations-center-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--du-line); }
+.du-operations-center-top > h2 { overflow: hidden; font-size: var(--du-text-lg); text-overflow: ellipsis; white-space: nowrap; }
+.du-operations-center-top > div { display: flex; flex: none; align-items: center; gap: 6px; }
+
+.du-operations-center-nav { grid-area: nav; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 10px 8px; overflow-y: auto; }
+.du-operations-center-nav > [role="tablist"] { display: grid; gap: 2px; }
+.du-operations-center-nav [role="tab"] { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); cursor: pointer; font: inherit; text-align: start; white-space: nowrap; transition: background-color var(--du-fast), color var(--du-fast); }
+.du-operations-center-nav [role="tab"]:hover { background-color: var(--du-hover); color: var(--du-ink); }
+.du-operations-center-nav [role="tab"][aria-selected="true"] { background-color: var(--du-selected); color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-operations-center-nav [role="tab"] > span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.du-operations-center-nav b { min-width: 18px; padding: 0 5px; border-radius: var(--du-radius-full); color: var(--du-subtle); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-medium); line-height: 18px; text-align: center; }
+.du-operations-center-nav b[data-urgent] { background-color: var(--du-accent); color: var(--du-on-accent); }
+.du-operations-center-nav b[data-dot] { min-width: 7px; width: 7px; height: 7px; padding: 0; background-color: var(--du-accent); }
+.du-operations-center-nav > footer { padding: 12px 10px 4px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+
+.du-operations-center-body { grid-area: body; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border-inline-start: 1px solid var(--du-line); background-color: var(--du-surface); outline: none !important; }
+.du-operations-center-banner { position: sticky; z-index: var(--du-z-sticky); top: 0; display: grid; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--du-line); background-color: var(--du-surface); }
+.du-operations-center-banner:empty { display: none; }
+.du-operations-center-content { padding: 16px clamp(12px, 2.4cqi, 24px) 28px; animation: du-operations-in var(--du-normal) var(--du-ease); }
+
+.du-operations-center-aside { grid-area: aside; position: relative; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; border-inline-start: 1px solid var(--du-line); background-color: var(--du-bg); outline: none !important; }
+/* 关闭按钮浮在右上角，不占内容的宽度；下面第一行给它让出位置 */
+.du-operations-center-close { position: sticky; z-index: 2; top: 0; display: flex; justify-content: flex-end; height: 0; margin-inline-end: -6px; }
+.du-operations-center-close > * { flex: none; margin-top: -6px; background-color: var(--du-bg); }
+.du-operations-center-aside .du-operations-header > :first-child { padding-inline-end: 34px; }
+
+/* 三栏放不下时，细节盖在内容上 */
+@container du-operations-center (max-width: 1020px) {
+  .du-operations-center-grid.has-aside { grid-template: "top top" auto "nav body" minmax(0, 1fr) / 196px minmax(0, 1fr); }
+  .du-operations-center-aside { position: absolute; z-index: var(--du-z-drawer); inset: 0 0 0 auto; width: min(460px, 92%); box-shadow: var(--du-shadow-3); animation: du-operations-slide var(--du-slow) var(--du-ease); }
+}
+
+@container du-operations-center (max-width: 680px) {
+  .du-operations-center-grid, .du-operations-center-grid.has-aside { grid-template: "top" auto "nav" auto "body" minmax(0, 1fr) / minmax(0, 1fr); }
+  .du-operations-center-top { padding-inline-start: 14px; }
+  .du-operations-center-nav { padding: 6px 8px; overflow: auto hidden; scrollbar-width: none; }
+  .du-operations-center-nav > [role="tablist"] { display: flex; }
+  .du-operations-center-nav [role="tab"] { width: auto; }
+  .du-operations-center-nav > footer { display: none; }
+  .du-operations-center-body { border-top: 1px solid var(--du-line); border-inline-start: 0; }
+  .du-operations-center-aside { width: 100%; }
+}
+
+@keyframes du-operations-slide { from { transform: translateX(24px); opacity: 0; } }

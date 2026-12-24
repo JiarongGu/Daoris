@@ -20,6 +20,8 @@ sealed class MainForm : OptimizedForm
     readonly WebViewIpcBridge bridge;
     readonly WebViewHost host;
     readonly WebViewHostOptions options;
+    readonly TrayDesk desk;
+    readonly Reminder reminder;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
 
     /// <summary>Interim copy of the page and line tokens until Shenora carries both colours in its theme call.</summary>
@@ -55,6 +57,11 @@ sealed class MainForm : OptimizedForm
             Shell = new ShellInfo { Name = "winforms", Capabilities = [ShellCapability.WindowChrome] },
         });
         host = new WebViewHost(view, options);
+        desk = new TrayDesk(this);
+        reminder = new Reminder(desk, views.Visit, TimeProvider.System);
+        desk.Pressed += reminder.Open;
+        Activated += (_, _) => reminder.Seen();
+        views.Called = reminder.Take;
         Resize += (_, _) => Estimate();
         Load += async (_, _) => { Estimate(); await StartAsync(views); };
     }
@@ -124,7 +131,12 @@ sealed class MainForm : OptimizedForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) bridge.Dispose();
+        if (disposing)
+        {
+            reminder.Dispose();
+            desk.Dispose();
+            bridge.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

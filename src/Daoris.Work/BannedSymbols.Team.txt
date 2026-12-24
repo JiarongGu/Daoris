@@ -1,0 +1,8 @@
+T:Daoris.Kernel.Handle;the team's rules are a function of the record; Daoris.Work.Service sends and waits
+T:System.Threading.Tasks.Task;the team's rules wait for nothing; Daoris.Work.Service does
+T:System.Threading.Tasks.Task`1;the team's rules wait for nothing; Daoris.Work.Service does
+T:System.TimeProvider;the team's rules read no clock; a time comes with the fact that needs it
+P:System.DateTimeOffset.UtcNow;the team's rules read no clock; a time comes with the fact that needs it
+P:System.DateTimeOffset.Now;the team's rules read no clock; a time comes with the fact that needs it
+T:System.IO.File;the team's rules touch no file; Daoris.Copies does
+T:System.IO.Directory;the team's rules touch no file; Daoris.Copies does

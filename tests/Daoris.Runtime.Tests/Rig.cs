@@ -42,6 +42,7 @@ sealed class Rig : IAsyncDisposable
     readonly List<Seen> watched = [];
     WindowAsks asks = null!;
     readonly FakeClock clock;
+    DateTimeOffset woken;
     readonly Policy policy;
     readonly IDriver[] drivers;
     public Recorded Store { get; }
@@ -49,15 +50,17 @@ sealed class Rig : IAsyncDisposable
     readonly Handle hal, config, admission;
     Handle runtime;
     ProviderAccounts? accounts;
+    event Action<IReadOnlyList<ProviderReading>>? Accounted;
 
     Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
     {
         this.clock = clock;
+        woken = clock.Now;
         this.policy = policy ?? new(Ending);
         this.drivers = drivers.Length > 0 ? drivers : [new Scripted(Provider)];
         Store = store;
         Files = files;
-        Load = new(files, clock);
+        Load = new(clock);
         Processes = new(Files);
         var charter = Host.Wiring.Core.Charter;
         if (store.Deny is { } kind) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) };
@@ -89,6 +92,23 @@ sealed class Rig : IAsyncDisposable
     public Handle RuntimeHandle => runtime;
     public RuntimeService Service { get; private set; } = null!;
     public Func<(long Consumer, CancellationToken Until), Task>? Attached { get; set; }
+
+    /// <summary>The driver reads the account again, as when the person refreshes it.</summary>
+    public async Task ReadAccount(string name, string provider = Provider)
+    {
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Done(IReadOnlyList<ProviderReading> all)
+        {
+            if (all.Single(p => p.Provider == provider).Accounts.Single(a => a.Name == name) is { ReadAt: not null, Operation: null }) read.TrySetResult();
+        }
+        Accounted += Done;
+        try
+        {
+            if (!accounts!.Book.Press("refresh", $"read-{Guid.NewGuid()}", provider, name, null)) throw new XunitException($"{name} cannot be read");
+            await read.Task.WaitAsync(Patience.Token);
+        }
+        finally { Accounted -= Done; }
+    }
 
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
@@ -125,6 +145,15 @@ sealed class Rig : IAsyncDisposable
         clock.Now = due;
     }
 
+    /// <summary>The machine sleeps until then and wakes. No timer counts that time, so nothing runs at a time in between. The kernel reads the clock
+    /// for the message sent, serves what is due and has done so when this returns.</summary>
+    public async Task SleepUntil(DateTimeOffset at)
+    {
+        clock.Sleep(at - clock.Now);
+        woken = at;
+        await Window.SendAdmittedAsync(new Message("tick", "clock")).WaitAsync(Patience.Token);
+    }
+
     /// <summary>The platform's files, Daoris's home among them.</summary>
     public MemoryFiles Files { get; }
     public FakeLoad Load { get; }
@@ -146,20 +175,28 @@ sealed class Rig : IAsyncDisposable
 
     public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null,
         Func<(long Consumer, CancellationToken Until), Task>? attached = null,
-        bool quit = false, ReadHistory? history = null)
+        bool quit = false, ReadHistory? history = null, IDriver[]? installed = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
-        var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
+        var next = new Rig(Store, clock, Files, policy, installed ?? (driver is null ? drivers : [driver])) { Attached = attached };
         next.Load.MemoryAvailable = Load.MemoryAvailable;
         return await next.StartAsync(machine, runtimeLease: runtimeLease, history: history).WaitAsync(Patience.Token);
+    }
+
+    /// <summary>The next start of a machine that lost its power once this many commits were on the disk. What was in memory is gone, and so is what came later.</summary>
+    public async Task<Rig> Lost(int commits, params IDriver[] installed)
+    {
+        var record = new Recorded();
+        foreach (var changes in Store.Commits.Take(commits)) record.Commit(changes);
+        return await new Rig(record, new() { Now = clock.Now }, Files, policy, installed).StartAsync(null).WaitAsync(Patience.Token);
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
         TimeSpan? runtimeLease = null, ReadHistory? history = null) =>
         new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, history);
 
-    public static readonly string[] History = ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded];
+    public static readonly string[] History = ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", "plugin.*", Kinds.ConsumerEnded];
 
     public static async Task<long> Replay(Handle window, IEnumerable<string> kinds, Action<Read> row)
     {
@@ -188,9 +225,10 @@ sealed class Rig : IAsyncDisposable
                 new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })));
         }
         using var claim = await ClaimRuntime(runtimeLease);
-        if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(_ => { }, stopping.Token);
+        if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(readings => Accounted?.Invoke(readings), stopping.Token);
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock)).RunAsync());
-        runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, accounts: accounts)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, Store.Folders ?? StringComparer.Ordinal,
+            StringComparer.FromComparison(Processes.VariableNames), accounts: accounts)).RunAsync());
         runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, PressSeat.Desktop, FakeClock.Lease, clock);
         Action<Read>? observe = null;
@@ -226,26 +264,25 @@ sealed class Rig : IAsyncDisposable
             catch { await agent.DisposeAsync(); throw; }
             return agent;
         }
-        return RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
+        return RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock,
+            StringComparer.FromComparison(Processes.VariableNames));
     }
 
     async Task RunRuntime(RuntimeService.Claim claim)
     {
         IPaths paths = new MemoryPaths(Store.Folders);
-        Service = await claim.OpenAsync(paths.Folder, paths.FolderComparer, paths.ReportedFile,
-            _ => Task.FromResult<RuntimeService.ResultBlob>((bytes, _, _) =>
-                Task.FromResult(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)))));
+        Service = await claim.OpenAsync(paths.Folder, paths.FolderComparer, paths.ReportedFile);
         running = Service.RunAsync(stopping.Token);
     }
 
     /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as
-    /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is. Work's built-in `status` is refused, so a run offers
-    /// `hand_back` alone, as the recorded provider tapes do.</summary>
+    /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is. The other built-in doors are refused, so a run
+    /// offers `hand_back` alone, as the recorded provider tapes do.</summary>
     public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
     {
         ["version"] = 1,
         ["roles"] = new JsonObject { ["builder"] = new JsonObject() },
-        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" })))
+        ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeProtocol.Own(d.Class), ["is"] = "own" })))
         {
             [Session.HandBack] = new JsonObject { ["kind"] = RuntimeProtocol.HandBack, ["is"] = "tool" },
         },
@@ -255,7 +292,7 @@ sealed class Rig : IAsyncDisposable
             ["cast"] = new JsonObject { ["provider"] = Provider },
             ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", d.Cell == "false" ? JsonValue.Create(false) : (JsonNode?)JsonValue.Create(d.Cell))))
             {
-                ["status"] = false,
+                ["status"] = false, [Session.Ask] = false, [Session.HelperStart] = false,
             },
         },
     }.ToJsonString();
@@ -283,6 +320,18 @@ sealed class Rig : IAsyncDisposable
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);
 
+    /// <summary>The window's request that the session goes on with the cast named.</summary>
+    public Task<Answer> MoveTo(string id, Cast to)
+    {
+        var attrs = Attrs.None;
+        foreach (var (name, value) in new[] { ("provider", to.Provider), ("model", to.Model), ("effort", to.Effort), ("account", to.Account) })
+            if (value is not null) attrs = attrs.With(name, value);
+        return Window.CallAsync(new Message(RuntimeProtocol.Move, id) { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs }).WaitAsync(Patience.Token);
+    }
+
+    /// <summary>Another session's question as an agent on duty reads it.</summary>
+    public static string From(string id, string question) => $"[from session:{id}, which gets the last words of this turn as your answer]\n{question}";
+
     public async Task<Entry> Input(string id, int turn, Scripted driver)
     {
         await Ran(id, turn);
@@ -306,6 +355,8 @@ sealed class Rig : IAsyncDisposable
         var attrs = Attrs.None.With("role", role).With("workspace", "w").With("folder", folder);
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
+        if (cast?.Effort is { } effort) attrs = attrs.With("effort", effort);
+        if (cast?.Account is { } account) attrs = attrs.With("account", account);
         if (both) attrs = attrs.With("repository", "r").With("room", "m");
         return new Message(RuntimeProtocol.Start, "work") { Request = true, Deadline = clock.Now.AddHours(1), Attrs = attrs, Body = brief };
     }
@@ -338,7 +389,17 @@ sealed class Rig : IAsyncDisposable
     {
         int at;
         while ((at = watched.FindIndex(waited)) < 0)
+        {
+            // The kernel sets its timer by the time it last read. Where a test moved the clock in between, that timer is due only after the time the
+            // test stopped at, and nothing else wakes the kernel. A message sent after the move does: the kernel reads the clock again for it, serves what
+            // is due and sets its timer anew. One for each move is enough, and without a moved clock there is nothing to wake it for.
+            if (clock.Now is var now && now != woken)
+            {
+                woken = now;
+                _ = Window.SendAsync(new Message("tick", "clock"));
+            }
             watched.Add(await incoming.Reader.ReadAsync(Patience.Token));
+        }
         return at;
     }
 

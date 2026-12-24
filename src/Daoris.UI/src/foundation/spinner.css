@@ -1,0 +1,18 @@
+.du-foundation-spinner {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.16em;
+  animation: du-foundation-spin 0.8s linear infinite;
+}
+
+@keyframes du-foundation-spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes du-foundation-breathe {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-foundation-spinner { animation: du-foundation-breathe 1.8s ease-in-out infinite; }
+}

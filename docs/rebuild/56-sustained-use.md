@@ -22,7 +22,7 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
   dated list's, not S4's.
 - **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
   skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
-  ([`Driver.cs`](../../src/Daoris.Runtime/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
+  ([`Driver.cs`](../../src/Daoris.Runtime.Protocol/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
   person's rules into each maker's own permissions.
 - **The rule for fixes.** `ROADMAP.md`'s rule for fixes (what binds every step) is the steward's rule. It is marked so.
 
@@ -102,14 +102,14 @@ and waited with no hand-back. "Without a new commit" would never call it failed.
 progress, and it is the fact the board already holds.
 
 **The gap between tries grows.** The due time is a recorded fact, and recovery honours it. Today recovery sends every
-owed call at once ([`Recovery.cs`](../../src/Daoris.Work/Recovery.cs):33-34), the backoff is a fixed 100 ms
-([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):32), and kernel timers end at a restart
-([`Verbs.cs`](../../src/Daoris.Kernel/Verbs.cs):87-88). The board shows the due time in `BoardBlocker.Next`
+owed call at once ([`Recovery.cs`](../../src/Daoris.Work.Service/Recovery.cs):33-34), the backoff is a fixed 100 ms
+([`WorkService.cs`](../../src/Daoris.Work.Service/WorkService.cs):32), and kernel timers end at a restart
+([`Verbs.cs`](../../src/Core/Daoris.Kernel/Verbs.cs):87-88). The board shows the due time in `BoardBlocker.Next`
 ([`BoardTask.cs`](../../src/Daoris.Views/BoardTask.cs):8-10, null today).
 
 **A failed set-up says why** (item 5). It keeps the last 40 lines of both output streams, its step and its command,
-and names any copy or branch left behind. Today
-[`Programs.cs`](../../src/Daoris.Copies/Programs.cs):106-112 throws with standard error only, and note 55's first run
+and names any copy or branch left behind. When this was written
+Copies threw with standard error only, and note 55's first run
 lost `dotnet restore`'s error that way.
 
 **A stuck task has one reason and keeps its copy** (item 22). A stop released the task to ready, and it offered
@@ -131,7 +131,7 @@ needed a new task. Rejected: abandoning at the limit, since it makes that choice
 
 Work staffs what becomes ready in the same commit as the change that made it due, inside Effects, as resume,
 redirect and the retrospective already do
-([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):289,
+([`WorkService.cs`](../../src/Daoris.Work.Service/WorkService.cs):289,
 [`Dependencies.cs`](../../src/Daoris.Work/Dependencies.cs):101-103,
 [`Retrospective.cs`](../../src/Daoris.Work/Retrospective.cs):43-45).
 
@@ -139,7 +139,7 @@ redirect and the retrospective already do
 staffing, and the two can disagree for as long as a fact lies between them. One place, in the commit, cannot.
 
 `claim` answers at the staffing commit, as `open` and `redirect` do (item 4). Today it answers only at Started
-([`Staffing.cs`](../../src/Daoris.Work/Staffing.cs):63-66), so a slow set-up gave `pressTimeout` (note 55, first and
+([`Staffing.cs`](../../src/Daoris.Work.Service/Staffing.cs):63-66), so a slow set-up gave `pressTimeout` (note 55, first and
 third rounds).
 
 Four sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
@@ -147,7 +147,7 @@ still need a claim when ready" ([49](49-layer-5.md):185-187), its `act.split@1` 
 ([49](49-layer-5.md):49), `Doors.json`'s "Claim children separately"
 ([`Doors.json`](../../src/Daoris.Work/Doors.json):77), and the redirect paragraph's sentence that a task "whose
 helpers still settle ... needs a claim after the last helper closes, since a helper's close starts nothing"
-([49](49-layer-5.md):194-196): [`Board.cs`](../../src/Daoris.Work/Board.cs):84-88 clears `Settling` when the last helper
+([49](49-layer-5.md):194-196): [`Board.cs`](../../src/Packages/Daoris.Work.Facts/Board.cs):84-88 clears `Settling` when the last helper
 closes, which makes the task claimable, so the staffing rule would staff it. They stay as they are until then, since
 they are true now.
 
@@ -160,16 +160,17 @@ task's notes.
 
 The same conversation is not continued in S4. Orca resumes it, but that would change the frozen run's life (the
 freeze, `ROADMAP.md`). ROADMAP's earlier "a restart lets Work's sessions go on from their entries" is rewritten to say
-this. The task finishes untouched, as the proof asks, by a new writer in the same copy.
+this. The task finishes untouched, as the proof asks, by a new writer in the same copy. Since
+[note 204](204-the-same-writer-after-a-restart.md) the same writer finishes it.
 
 ## F. A repository registered (piece 4, done)
 
 A repository is registered from Settings or the console (item 1). Settings used to refuse `repositoryFolder`, and
 note 55 wrote the file by hand in all three S3 runs; now Settings writes it and puts it in force
-([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs) refuses only `outsideRules` and each plugin's
-`rules`). `open` takes the folder and branch from the registration. The map already has
-`Registration(name)` ([`RepositoryMap.cs`](../../src/Daoris.Map/RepositoryMap.cs):59), and the record holds the name,
-folder and line ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):9; the settings key `mainLine` is
+([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs) leaves `outsideRules` on disk).
+`open` takes the folder and branch from the registration. The map already has
+`Registration(name)` ([`RepositoryMap.cs`](../../src/Packages/Daoris.Map.Facts/RepositoryMap.cs):56), and the record holds the name,
+folder and line ([`Repository.cs`](../../src/Packages/Daoris.Configuration.Protocol/Repository.cs):10; the settings key `mainLine` is
 parsed at :73).
 
 Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
@@ -179,7 +180,7 @@ Piece 4 left `AGENTS.md`'s landing line unchanged ([note 55](55-own-work.md#thre
 ## G. Starter roles (piece 5)
 
 Starter roles ship as templates. The original lead, builder and reviewer are joined by the writer and
-reader for [ordinary work](57-renewal.md). Each has its own instructions and doors.
+reader for [ordinary work](57-renewal.md). Each has its own instructions, doors and a description its colleagues read.
 The first time a task needs a role and no settings at any scope declare one,
 Daoris copies the templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
 each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
@@ -196,19 +197,41 @@ templates again, and once any role is declared none is copied. A repository, wor
 machine file that already declares roles on disk, whether or not they are in force yet.
 
 [Starters](72-drivers.md) try the person's default cast and alternatives, including drivers that need no account,
-then the remaining ready accounts. The reviewer prefers a different provider from the builder and the reader
-a different provider from the writer. With one provider both roles can use it. If an alternative wins, copy its model and
+then the other ready makers. A role takes the first whose driver can carry it under the rules in force. The reviewer
+prefers a different provider from the builder and the reader a different provider from the writer, among those that can
+read without writing. With one provider both roles can use it if it can read. A template that no ready driver can
+carry stays in the record's `unfilled` list. Other roles are still copied and can hand work only to colleagues
+actually present. If an alternative wins, copy its model and
 effort even for a second account on the same provider. Clear either field that is absent.
-Clear both for another provider with no matching alternative. With no ready choice or no machine file yet, nothing is copied, no cast
+Clear both for another provider with no matching alternative.
+
+The copy keeps to the accounts the person gave:
+
+- A cast names an account only where the person's own cast does. Otherwise `account` is `false`, so work spreads over
+  the maker's enabled accounts and moves between them at a limit.
+- `cast.next` is the person's own list where they gave one, an empty one included. Without one it holds each other ready
+  maker, and a checking role has the maker it checks last.
+- A default cast fixed on an account with no `next` stands alone. No other account casts a role or takes over, and a
+  fixed account that is not ready leaves the templates unfilled. Where a workspace, repository or room fixes one, the
+  templates add no `next`, since the machine's list would apply there too.
+- With one maker there is no `next`. A maker signed in after the copy joins a role when the person adds it as a fallback.
+
+The team hands work on through the existing `split`. The lead names the other four roles, the builder itself and the
+reviewer, and the writer itself and the reader. These contacts reach the sender's own place.
+Each of the three also names the writer and builder [in any project](134-projects-at-the-left.md).
+Those three also hold `redirect` and `stop` for the
+parts they handed out, `hand_over`, which is offered only while a `next` cast is left, and `learn`.
+
+With no ready choice or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
-again): the same fact names the templates left `unfilled` and gives one reason for both (no ready account is signed in), the task's note says so, and the settings row shows
-it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
+again): the same fact names the templates left `unfilled` and gives one reason: no ready account is signed in, or those that
+are ready cannot take a role as the settings stand. The task's note says so, and the settings row shows it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
 again. A copy written but not yet read back leaves its roles on disk, so the next prepare takes none again, and the next
 successful reload tells the kept `starter` cause. If an earlier write's
 cause is still held for want of a read, the copy is told by its own record beside it. The
-lead may split and wait: its copy declares Work's two doors, copied with their declarations, so a later build's change
-to those doors never reaches a lead already copied; they are refused to every other role by default. The builder and
-the reviewer hold only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
+copy declares the doors its roles hold, with their declarations, so a later build's change
+to those doors never reaches a role already copied; they are refused to every other role by default. Only the lead may
+`wait`. The reviewer holds only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
 template: [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15). No door holds the reviewer from committing:
 that is its instructions alone. The code is
 [`Starters.cs`](../../src/Daoris.Configuration/Starters.cs), taken in
@@ -219,6 +242,7 @@ The [starter writer and reader](67-recall.md) also receive the record tool for c
 Why templates, not built-ins: a built-in is one fixed way for every repository, and a template is a start the person
 changes. Why taken by itself, not by a press: a fresh home takes a first task with nothing typed but the request (F).
 With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
+The contacts copied to an existing home remain the person's to change in Settings.
 
 ## H. A quiet writer (piece 6)
 
@@ -276,7 +300,7 @@ is the launch policy, not an unknown kind.
 ## L. The count as a reading (piece 10)
 
 The count of step-ins is a reading in Records: the kind `stepIns` of the record door, beside notes, findings and the
-rest. Each note carries its seat ([`Board.cs`](../../src/Daoris.Work/Board.cs):13), and Records already folds a Board
+rest. Each note carries its seat ([`Board.cs`](../../src/Packages/Daoris.Work.Facts/Board.cs):13), and Records already folds a Board
 for task history ([`TaskHistory.cs`](../../src/Daoris.Work/TaskHistory.cs)). Why there: the count was kept by hand in
 notes 52 and 55, and the measure (goal 6) asks for it by seat and by cause.
 

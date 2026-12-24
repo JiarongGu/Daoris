@@ -1,0 +1,203 @@
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useKind, KindMark } from "../artifact/kind.tsx";
+import { useAct } from "../core/act.ts";
+import { Select } from "../core/controls.tsx";
+import { toDate } from "../core/format.ts";
+import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
+import { Menu, useContextMenu, type MenuEntry } from "../core/overlay.tsx";
+import { EditableTitle, EmptyState, Marked, Notice, SearchBox, Segmented, Time } from "../core/parts.tsx";
+import type { ArtifactKind, ArtifactSummary } from "../types.ts";
+import { useArtifactWords } from "../words.tsx";
+import "./library.css";
+
+export interface LibraryItem extends ArtifactSummary {
+  /** 出自哪段对话或哪个项目。 */
+  from?: string;
+  /** 收藏了，排在前面。 */
+  pinned?: boolean;
+  /** 正在对外分享。 */
+  shared?: boolean;
+  versions?: number;
+  thumbnail?: ReactNode;
+}
+
+export type LibrarySort = "recent" | "name" | "kind";
+
+export interface ArtifactLibraryProps {
+  items: readonly LibraryItem[];
+  onOpen: (item: LibraryItem) => void;
+  loading?: boolean | undefined;
+  problem?: string | undefined;
+  onRetry?: (() => unknown) | undefined;
+  /** 新建。放在工具条右边，也放在空的时候。 */
+  onCreate?: (() => void) | undefined;
+  onRename?: ((item: LibraryItem, title: string) => unknown) | undefined;
+  onPin?: ((item: LibraryItem, pinned: boolean) => unknown) | undefined;
+  onDelete?: ((items: readonly LibraryItem[]) => unknown) | undefined;
+  /** 勾选几个之后能做的事。返回的动作排在删除前面。 */
+  bulkActions?: ((items: readonly LibraryItem[], clear: () => void) => ReactNode) | undefined;
+  menuFor?: ((item: LibraryItem) => readonly MenuEntry[]) | undefined;
+  layout?: "grid" | "list" | undefined;
+  onLayoutChange?: ((layout: "grid" | "list") => void) | undefined;
+  /** 由服务端搜索时给它，组件就不再自己筛。 */
+  query?: string | undefined;
+  onQueryChange?: ((query: string) => void) | undefined;
+  /** 还有更多没取来。 */
+  onLoadMore?: (() => unknown) | undefined;
+  className?: string | undefined;
+}
+
+/** 做过的产物都在这里：搜、筛、排、收藏、成批处理。方向键在格子间走，空格勾选，回车打开。 */
+export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCreate, onRename, onPin, onDelete, bulkActions, menuFor, layout, onLayoutChange, query, onQueryChange, onLoadMore, className }: ArtifactLibraryProps) {
+  const t = useArtifactWords();
+  const [shape, setShape] = useControlled<"grid" | "list">(layout, "grid", onLayoutChange);
+  const [text, setText] = useControlled(query, "", onQueryChange);
+  const [kind, setKind] = useState<ArtifactKind | "all" | "pinned" | "shared">("all");
+  const [sort, setSort] = useState<LibrarySort>("recent");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [active, setActive] = useState<string>();
+  const box = useRef<HTMLUListElement>(null);
+  const act = useAct((work: () => unknown) => work());
+  const more = useAct(onLoadMore);
+  const slow = useDelayed(Boolean(loading));
+
+  const needle = text.trim().toLocaleLowerCase();
+  const kinds = useMemo(() => [...new Set(items.map((item) => item.kind))], [items]);
+  const shown = useMemo(() => {
+    const when = (item: LibraryItem) => (item.updatedAt === undefined ? 0 : toDate(item.updatedAt).getTime());
+    return items
+      .filter((item) => (kind === "all" || (kind === "pinned" ? item.pinned : kind === "shared" ? item.shared : item.kind === kind))
+        && (query !== undefined && onQueryChange || !needle || `${item.title} ${item.from ?? ""} ${item.format ?? ""}`.toLocaleLowerCase().includes(needle)))
+      .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false)
+        || (sort === "name" ? a.title.localeCompare(b.title, "zh-Hans") : sort === "kind" ? a.kind.localeCompare(b.kind) || when(b) - when(a) : when(b) - when(a)));
+  }, [items, kind, needle, sort, query, onQueryChange]);
+  const picked = shown.filter((item) => chosen.has(item.id));
+  const clear = () => setChosen(new Set());
+  const flip = (id: string) => setChosen((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+  const reach = shown.some((item) => item.id === active) ? active : shown[0]?.id;
+
+  const walk = (event: KeyboardEvent<HTMLUListElement>) => {
+    const target = event.target as HTMLElement;
+    if (!target.matches(".du-artifacts-tile-open")) return;
+    const all = [...(box.current?.querySelectorAll<HTMLElement>(".du-artifacts-tile-open") ?? [])];
+    const at = all.indexOf(target);
+    // 一行有几个由实际排版决定，数一数和第一个同高的就知道。
+    const top = all[0]?.closest("li")?.offsetTop;
+    const wide = Math.max(1, all.filter((node) => node.closest("li")?.offsetTop === top).length);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + wide, ArrowUp: at - wide, Home: 0, End: all.length - 1 }[event.key];
+    if (event.key === " " && (onDelete || bulkActions)) { event.preventDefault(); const item = shown[at]; if (item) flip(item.id); return; }
+    if (event.key === "Escape" && chosen.size > 0) { event.preventDefault(); event.stopPropagation(); clear(); return; }
+    if ((event.key === "Delete" || event.key === "Backspace") && onDelete && picked.length > 0) { event.preventDefault(); void act.run(() => onDelete(picked)).then((done) => { if (done) clear(); }); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && (onDelete || bulkActions)) { event.preventDefault(); setChosen(new Set(shown.map((item) => item.id))); return; }
+    if (to === undefined) return;
+    event.preventDefault();
+    all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
+  };
+
+  const filters = [
+    { value: "all", label: t.library.all },
+    ...(items.some((item) => item.pinned) ? [{ value: "pinned", label: t.library.pinned }] : []),
+    ...(items.some((item) => item.shared) ? [{ value: "shared", label: t.library.shared }] : []),
+  ];
+  return (
+    <section aria-label={t.library.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-library", className)}>
+      <div className="du-artifacts-library-bar">
+        <SearchBox label={t.library.search} value={text} onChange={setText} />
+        <Select label={t.library.sort} value={sort} onChange={(value) => setSort(value as LibrarySort)} options={[{ value: "recent", label: t.library.recent }, { value: "name", label: t.library.name }, { value: "kind", label: t.library.kind }]} />
+        <Segmented iconOnly size="md" label={t.library.layout} value={shape} onChange={setShape} options={[{ value: "grid", label: t.library.grid, icon: "grid" }, { value: "list", label: t.library.list, icon: "list" }]} />
+        {onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>}
+      </div>
+      {items.length > 0 && (
+        <div role="group" aria-label={t.library.filter} className="du-artifacts-filters">
+          {filters.map((filter) => <FilterChip key={filter.value} on={kind === filter.value} onClick={() => setKind(filter.value)}>{filter.label}</FilterChip>)}
+          {kinds.length > 1 && <i aria-hidden="true" />}
+          {kinds.length > 1 && kinds.map((item) => <KindChip key={item} kind={item} on={kind === item} onClick={() => setKind(kind === item ? "all" : item)} />)}
+        </div>
+      )}
+      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+      {problem && items.length > 0 && <Notice tone="danger" actions={onRetry && <Button size="xs" onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}>{problem}</Notice>}
+
+      {items.length === 0
+        ? problem ? <EmptyState tone="danger" icon="alert" title={t.library.failed} actions={onRetry && <Button icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}><p>{problem}</p></EmptyState>
+          : loading ? slow && <ul aria-label={t.library.loading} className="du-artifacts-tiles" data-layout={shape}>{Array.from({ length: 6 }, (_, at) => <li key={at} className="du-artifacts-tile du-artifacts-tile-blank"><span /><b /><i /></li>)}</ul>
+            : <EmptyState icon="box" title={t.library.empty} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>}><p>{t.library.emptyText}</p></EmptyState>
+        : shown.length === 0
+          ? <EmptyState icon="search" title={t.library.noMatch} actions={<Button onClick={() => { setText(""); setKind("all"); }}>{t.library.clearFilters}</Button>} />
+          : (
+            <ul ref={box} className="du-artifacts-tiles" data-layout={shape} data-choosing={chosen.size > 0 || undefined} onKeyDown={walk}>
+              {shown.map((item) => (
+                <LibraryTile key={item.id} item={item} query={needle} chosen={chosen.has(item.id)} reachable={item.id === reach} onFocus={() => setActive(item.id)} onOpen={() => onOpen(item)}
+                  onChoose={onDelete || bulkActions ? () => flip(item.id) : undefined} onRename={onRename && ((title) => onRename(item, title))}
+                  entries={(startRename) => [
+                    { id: "open", label: t.common.open, icon: "eye", onSelect: () => onOpen(item) },
+                    onRename && { id: "rename", label: t.common.rename, icon: "edit", onSelect: startRename },
+                    onPin && { id: "pin", label: item.pinned ? t.library.unpin : t.library.pin, icon: "star", onSelect: () => act.run(() => onPin(item, !item.pinned)) },
+                    "line",
+                    ...(menuFor?.(item) ?? []),
+                    "line",
+                    onDelete && { id: "delete", label: t.common.remove, icon: "trash", tone: "danger", onSelect: () => act.run(() => onDelete([item])) },
+                  ]} />
+              ))}
+            </ul>
+          )}
+      {onLoadMore && shown.length > 0 && <Button variant="ghost" busy={more.busy} onClick={() => void more.run()}>{more.problem ?? t.library.more}</Button>}
+
+      {picked.length > 0 && (
+        <div role="toolbar" aria-label={t.library.chosen(picked.length)} className="du-artifacts-bulk">
+          <span role="status">{t.library.chosen(picked.length)}</span>
+          {picked.length < shown.length && <Button size="sm" variant="ghost" onClick={() => setChosen(new Set(shown.map((item) => item.id)))}>{t.library.chooseAll}</Button>}
+          {bulkActions?.(picked, clear)}
+          {onDelete && <Button size="sm" variant="ghost" tone="danger" icon="trash" busy={act.busy} onClick={() => void act.run(() => onDelete(picked)).then((done) => { if (done) clear(); })}>{t.common.remove}</Button>}
+          <IconButton icon="close" label={t.library.clearChosen} size="sm" onClick={clear} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function FilterChip({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon?: ReactNode; children: ReactNode }) {
+  return <button type="button" aria-pressed={on} className="du-artifacts-filter" onClick={onClick}>{icon}{children}</button>;
+}
+
+function KindChip({ kind, on, onClick }: { kind: ArtifactKind; on: boolean; onClick: () => void }) {
+  return <FilterChip on={on} onClick={onClick}>{useKind(kind).label}</FilterChip>;
+}
+
+interface TileProps {
+  item: LibraryItem;
+  query: string;
+  chosen: boolean;
+  reachable: boolean;
+  entries: (startRename: () => void) => readonly MenuEntry[];
+  onOpen: () => void;
+  onFocus: () => void;
+  onChoose: (() => void) | undefined;
+  onRename: ((title: string) => unknown) | undefined;
+}
+
+function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus, onChoose, onRename }: TileProps) {
+  const t = useArtifactWords();
+  const look = useKind(item.kind);
+  const [renaming, setRenaming] = useState(false);
+  const list = () => entries(() => setRenaming(true));
+  const context = useContextMenu(t.common.actionsOf(item.title), list);
+  const flags: [boolean | undefined, IconSource, string][] = [[item.pinned, "star", t.library.pinned], [item.shared, "globe", t.library.shared]];
+  return (
+    <li className="du-artifacts-tile" data-chosen={chosen || undefined} data-status={item.status} onContextMenu={context.onContextMenu}>
+      <div aria-hidden="true" className="du-artifacts-tile-face">{item.thumbnail ?? <KindMark kind={item.kind} size={40} />}</div>
+      <div className="du-artifacts-tile-text">
+        {renaming && onRename
+          ? <EditableTitle as="span" value={item.title} label={t.common.rename} editing onEditingChange={setRenaming} onRename={onRename} />
+          : <button type="button" className="du-artifacts-tile-open" tabIndex={reachable ? 0 : -1} title={item.title} onFocus={onFocus} onClick={onOpen}><Marked text={item.title} query={query} /></button>}
+        <p>
+          {item.status === "generating" ? <span className="du-artifacts-shimmer">{t.card.generating}</span> : item.status === "failed" ? <span data-problem>{t.card.failed}</span> : <span>{[look.label, item.from].filter(Boolean).join(" · ")}</span>}
+          {item.updatedAt !== undefined && <Time at={item.updatedAt} />}
+        </p>
+      </div>
+      <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size={14} label={label} />)}</div>
+      {onChoose && <label className="du-artifacts-tile-check"><input type="checkbox" checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onChoose} /></label>}
+      <div className="du-artifacts-tile-menu"><Menu label={t.common.actionsOf(item.title)} align="end" entries={list()} trigger={<IconButton icon="more" label={t.common.moreActions} size="xs" variant="outline" tabIndex={reachable ? 0 : -1} />} /></div>
+      {context.menu}
+    </li>
+  );
+}

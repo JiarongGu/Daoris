@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageGuide Condition="'$(PackageGuide)' == ''">140-packages.md</PackageGuide>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\LICENSE" Pack="true" PackagePath="" />
+    <None Include="$(MSBuildThisFileDirectory)..\docs\rebuild\$(PackageGuide)" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+</Project>

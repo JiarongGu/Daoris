@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What an extension implements to join the start (docs/rebuild/100-plugin-services.md). It names no contract it extends: a platform extension
+       references Daoris.Hal for that, a driver Daoris.Driver, a service Daoris.Extension.Services. A native plugin compiles against this and never brings its own copy
+       into force. -->
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>The interface a native Daoris extension implements.</Description>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
+</Project>

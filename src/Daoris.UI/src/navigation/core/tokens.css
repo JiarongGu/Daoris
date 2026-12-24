@@ -1,0 +1,55 @@
+/* 颜色、圆角、动效都直接用共享变量。这里只留导航自己的行高、内距，和由共享变量调出来的几层薄色。 */
+.du-navigation-scope {
+  --du-nav-accent-soft: color-mix(in srgb, var(--du-accent) 14%, transparent);
+  --du-nav-danger-soft: color-mix(in srgb, var(--du-danger) 11%, transparent);
+
+  --du-nav-here: color-mix(in srgb, var(--du-ink) 8%, transparent);
+  --du-nav-edge: color-mix(in srgb, var(--du-ink) 9%, transparent);
+  --du-nav-float: 0 0 0 1px var(--du-nav-edge), var(--du-shadow-2);
+  --du-nav-deep: 0 0 0 1px var(--du-nav-edge), var(--du-shadow-3);
+
+  --du-nav-r-md: calc(var(--du-radius) * .8);
+  --du-nav-r-lg: calc(var(--du-radius) * 1.1);
+  --du-nav-r-xl: calc(var(--du-radius) * 1.5);
+
+  --du-nav-text: var(--du-text-sm);
+  --du-nav-small: var(--du-text-xs);
+  --du-nav-row: calc(30px * var(--du-scale, 1) - var(--du-tighten, 0px));
+  --du-nav-pad: 9px;
+  --du-nav-gap: 8px;
+  --du-nav-icon: 16px;
+
+  font-family: var(--du-font);
+  font-size: var(--du-nav-text);
+  line-height: 1.5;
+  color: var(--du-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.du-navigation-scope[data-size="sm"] { --du-nav-text: var(--du-text-xs); --du-nav-row: calc(26px * var(--du-scale, 1) - var(--du-tighten, 0px)); --du-nav-pad: 7px; --du-nav-gap: 6px; --du-nav-icon: 14px; }
+.du-navigation-scope[data-size="lg"] { --du-nav-text: var(--du-text-md); --du-nav-row: calc(36px * var(--du-scale, 1) - var(--du-tighten, 0px)); --du-nav-pad: 12px; --du-nav-gap: 10px; --du-nav-icon: 18px; }
+/* 手指需要更大的地方，不论要的是哪个尺寸 */
+@media (pointer: coarse) { .du-navigation-scope, .du-navigation-scope[data-size] { --du-nav-row: 40px; } }
+
+:where(.du-navigation-scope), :where(.du-navigation-scope) :where(*) { box-sizing: border-box; }
+:where(button[class^="du-navigation-"], a[class^="du-navigation-"], input[class^="du-navigation-"]) {
+  appearance: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; text-decoration: none; cursor: default;
+}
+:where(input[class^="du-navigation-"]) { cursor: text; }
+:where(ul[class^="du-navigation-"], ol[class^="du-navigation-"]) { margin: 0; padding: 0; list-style: none; }
+:where([class^="du-navigation-"]):focus { outline: none; }
+:where([class^="du-navigation-"]):focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+
+.du-navigation-host { position: relative; z-index: var(--du-z-popover, 300); background: none; }
+.du-navigation-host[data-within] { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.du-navigation-host[inert] { pointer-events: none; }
+
+.du-navigation-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--du-ink) 20%, transparent) transparent; }
+
+/* 拖动时指针不变形，内嵌页面不抢走移动 */
+[data-du-nav-drag], [data-du-nav-drag] * { user-select: none !important; -webkit-user-select: none !important; }
+[data-du-nav-drag] iframe, [data-du-nav-drag] webview { pointer-events: none !important; }
+[data-du-nav-drag="col"], [data-du-nav-drag="col"] * { cursor: col-resize !important; }
+[data-du-nav-drag="row"], [data-du-nav-drag="row"] * { cursor: row-resize !important; }
+[data-du-nav-drag="grab"], [data-du-nav-drag="grab"] * { cursor: grabbing !important; }
+
+@media (forced-colors: active) { .du-navigation-scope { --du-nav-here: Highlight; --du-nav-edge: CanvasText; --du-line: CanvasText; } }

@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using Daoris.Hal;
 using Daoris.Testing;
 
+if (args is ["acp", ..]) return await AcpStandIn.RunAsync(args.ElementAtOrDefault(1));
+
 // The behaviour stub as a real program: its arguments, environment, folder and console handed to the one script language
 // the stand-in runs in memory. The stop signal it takes is the console's Ctrl+Break; one it does not take ends it by the
 // system's default handler.

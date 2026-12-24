@@ -57,7 +57,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             .Select(name => Attrs.None.With("service", name))], [new(0, Effect.Allow, new("*", [])), .. rules]), FakeClock.Retry, Lease);
         Handle Member(int i) => kernel.Attach(kernel.Members[i]);
         programs = new(files) { Clock = clock };
-        load = new(files, clock);
+        load = new(clock);
         platform = Member(0);
         var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until);
         var servingHal = hal.RunAsync();
@@ -71,10 +71,10 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Start(Member(4));
     }
 
-    async Task Start(Handle handle)
+    async Task Start(Handle handle, Func<string, string?>? nativeSite = null)
     {
         delivery = handle;
-        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, new(Handed))).RunAsync();
+        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, new(Handed, StringComparison.Ordinal), nativeSite)).RunAsync();
     }
 
     async Task Detach()
@@ -141,7 +141,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var answer = await Fact();
         Assert.Equal("blocked", answer.Body);
         Assert.Contains("other", answer.Text);
-        Assert.Equal(JsonValueKind.Null, Last(DeliveryService.Landing).GetProperty("tree").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Last(DeliveryProtocol.Landing).GetProperty("tree").ValueKind);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
     }
 
@@ -158,7 +158,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         await Submit(11);
         await Pin("""{"delivery":{"autoLand":false,"land":"ship"}}""");
-        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
+        await work.DeclareAndJoinAsync("pin", [DeliveryProtocol.Pinned], true, Until);
         var pin = JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body);
         Assert.Equal("disabled", pin.GetProperty("hold").GetString());
         Assert.Equal("ship", pin.GetProperty("land").GetString());
@@ -182,7 +182,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         programs.Register("ship", (_, _) => Task.FromResult(0));
         if (pressed) await Press(11);
         else await Submit(11);
-        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
+        await work.DeclareAndJoinAsync("pin", [DeliveryProtocol.Pinned], true, Until);
         await Pin(declaration);
         // A pressed candidate waits on nothing, so its pin names no hold.
         Assert.Equal(JsonValueKind.Null, JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body).GetProperty("hold").ValueKind);
@@ -198,7 +198,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     public async Task A_press_cannot_land_without_a_landing_command_and_returns_to_ready_with_the_hold()
     {
         await Press(11);
-        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
+        await work.DeclareAndJoinAsync("pin", [DeliveryProtocol.Pinned], true, Until);
         await Pin("""{"delivery":{"autoLand":false}}""");
         Assert.Equal("missing", JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body).GetProperty("hold").GetString());
         await Ready();
@@ -226,7 +226,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         programs.Register("verify", (_, _) => Task.FromResult(0));
         var disabled = One.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"ship\",\"autoLand\":false},\"checks\"");
-        await copies.DeclareAndJoinAsync("watch", [DeliveryService.Finished], false, Until);
+        await copies.DeclareAndJoinAsync("watch", [DeliveryProtocol.Finished], false, Until);
         await Submit(11);
         await Pin(changedLine ? Auto : disabled);
         if (changedLine)
@@ -240,7 +240,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var outcome = await Fact();
         Assert.Equal("stale", outcome.Body);
         Assert.Contains("later", outcome.Text);
-        Assert.DoesNotContain("untested", Last(DeliveryService.Landing).ToString());
+        Assert.DoesNotContain("untested", Last(DeliveryProtocol.Landing).ToString());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Landed);
     }
 
@@ -248,10 +248,13 @@ public sealed class DeliveryTests : IAsyncLifetime
     public async Task A_check_runs_with_the_profile_folders_the_host_handed_over()
     {
         IReadOnlyDictionary<string, string>? environment = null;
-        programs.Register("verify", (io, _) => { environment = io.Environment; return Task.FromResult(0); });
+        string? folder = null;
+        programs.Register("verify", (io, _) => { (environment, folder) = (io.Environment, io.WorkingFolder.Text); return Task.FromResult(0); });
         await StartProof();
         await Return();
         Assert.All(Handed, variable => Assert.Equal(variable.Value, environment![variable.Key]));
+        // Its Git may open the proof copy it runs in.
+        Assert.Equal(("1", "safe.directory", folder), (environment!["GIT_CONFIG_COUNT"], environment["GIT_CONFIG_KEY_0"], environment["GIT_CONFIG_VALUE_0"]));
     }
 
     [Fact]
@@ -294,7 +297,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             Assert.True(shipped);
             return;
         }
-        await work.DeclareAndJoinAsync("pins", [DeliveryService.Pinned], true, Until);
+        await work.DeclareAndJoinAsync("pins", [DeliveryProtocol.Pinned], true, Until);
         await work.ReadAsync(Until);
         var pin = JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body);
         Assert.False(pin.GetProperty("merged").GetBoolean());
@@ -358,7 +361,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(0, programs.Alive);
         await Answer(witness, new LandResult(state, "actual", "abc", "tree", []));
         Assert.Equal(state == "landed" ? "landed" : "stopped", (await Fact()).Body);
-        var last = store.Broadcasts(0, long.MaxValue).Last(m => m.Kind == DeliveryService.Landing);
+        var last = store.Broadcasts(0, long.MaxValue).Last(m => m.Kind == DeliveryProtocol.Landing);
         Assert.Equal(state, JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("state").GetString());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
@@ -394,13 +397,39 @@ public sealed class DeliveryTests : IAsyncLifetime
         var prove = await Take(CopiesService.Landed);
         var command = Assert.Single(calls);
         Assert.Equal("/work", command.WorkingFolder.Text);
-        Assert.Equal(["push", "--no-recurse-submodules", "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack",
+        // Each of the two Gits is told of the one folder it opens.
+        Assert.DoesNotContain("GIT_CONFIG_COUNT", command.Environment.Keys);
+        Assert.Equal(["-c", "safe.directory=%(prefix)//work", "push", "--no-recurse-submodules",
+            "--receive-pack=git -c receive.denyCurrentBranch=updateInstead -c 'safe.directory=%(prefix)//work/.git' receive-pack",
             "--force-with-lease=refs/heads/release:line-tip", ".", "abc:refs/heads/release"], command.Arguments);
         await Answer(prove, new { state = landed ? "landed" : "notLanded", head = landed ? "abc" : "line-tip",
             commit = "abc", tree = "tree", paths = Array.Empty<string>(), proof = landed ? "ancestry" : null });
         var result = await Fact();
         Assert.Equal(outcome, result.Body);
         if (!landed) Assert.Contains("git exited 1", result.Text);
+    }
+
+    [Fact]
+    public async Task What_works_in_a_folder_a_site_keeps_runs_there_in_its_owners_environment()
+    {
+        const string local = """{"delivery":{"land":"git:local"}}""";
+        files.CreateFolder(FilePath.Parse("/work"));
+        files.ResolveFolder = path => path.Text == "/work" ? FilePath.Parse("/hill/people/me/work") : null;
+        programs.Sites = new();
+        await Detach();
+        await Start(kernel.Attach(delivery.Consumer), root => root.StartsWith("/hill/") ? FakeSites.Garden : null);
+        var calls = new List<ProgramIo>();
+        programs.Register("git", (io, _) => { calls.Add(io); return Task.FromResult(0); });
+        await Submit(11);
+        await Pin(local);
+        await Prepared();
+        await Pin(local);
+        await Take(CopiesService.Landed);
+        var command = Assert.Single(calls);
+        Assert.Equal((FakeSites.Garden, "/people/me/work"), (command.Site, command.WorkingFolder.Text));
+        Assert.Contains("safe.directory=%(prefix)//people/me/work", command.Arguments);
+        Assert.Equal("/site/bin", command.Environment["PATH"]);
+        Assert.DoesNotContain("USERPROFILE", command.Environment.Keys);
     }
 
     async Task<Read> BeforeFinish(string kind)
@@ -426,7 +455,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await LaunchLanding();
         var prove = await Take("copies.landed@1");
         Assert.Equal("held-1", prove.Message.Message.Subject);
-        Assert.Contains(store.Broadcasts(0, long.MaxValue), r => r.Kind == DeliveryService.Landing &&
+        Assert.Contains(store.Broadcasts(0, long.MaxValue), r => r.Kind == DeliveryProtocol.Landing &&
             JsonElement.Parse(store.Get(r.Seq)!.Message.Body).TryGetProperty("wait", out var wait) && wait.GetString() == "admission");
         var command = Assert.Single(calls);
         Assert.Equal("/work", command.WorkingFolder.Text);
@@ -438,7 +467,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(outcome, finish.Body);
         if (state == "landed")
         {
-            var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+            var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryProtocol.Landing);
             Assert.Equal("ancestry", JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("proof").GetString());
         }
         if (state == "unknown") Assert.Contains("conflict here", finish.Text);
@@ -452,11 +481,12 @@ public sealed class DeliveryTests : IAsyncLifetime
         await other.InitializeAsync();
         try
         {
-            string? token = null;
+            string? token = null, trusted = null;
             files.CreateFolder(FilePath.Parse("/work/.git"));
             programs.Register("ship", (io, _) =>
             {
                 token = io.Environment.GetValueOrDefault("DAORIS_LAND_LOCK");
+                trusted = io.Environment.GetValueOrDefault("GIT_CONFIG_VALUE_0");
                 return Task.FromResult(0);
             });
             await Submit(11);
@@ -465,6 +495,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await Pin(Auto);
             var witness = await Take(CopiesService.Landed);
             Assert.False(string.IsNullOrEmpty(token));
+            Assert.Equal("/work", trusted);
             var folder = FilePath.Parse("/work/.git/daoris-checks");
             var held = Assert.Single(await files.ListAsync(folder).ToListAsync(Until));
             Assert.Equal(token, JsonElement.Parse((await files.ReadAsync(held.Path, Until))!).GetProperty("token").GetString());
@@ -472,7 +503,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await other.Pin(Auto);
             var retry = TimeSpan.FromMilliseconds(100);
             await other.clock.UntilWaiting(other.clock.Now + retry, Until);
-            store.RollBack = m => m.Kind == DeliveryService.Finished;
+            store.RollBack = m => m.Kind == DeliveryProtocol.Finished;
             await Answer(witness, new LandResult("landed", "abc", "abc", "tree", []));
             await store.Lost.Task.WaitAsync(Until);
             other.clock.Now += retry;
@@ -547,15 +578,15 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", initial.Replace("test", "changed")));
         await Prepared("ready", "new", "merge", "merged");
         var after = await Proof("merge");
-        Assert.True(Last(DeliveryService.Pinned).GetProperty("merged").GetBoolean());
-        var waiting = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+        Assert.True(Last(DeliveryProtocol.Pinned).GetProperty("merged").GetBoolean());
+        var waiting = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryProtocol.Landing);
         Assert.Equal("mergedChecks", JsonElement.Parse(store.Get(waiting.Seq)!.Message.Body).GetProperty("wait").GetString());
         await Return();
         var end = await Fact();
         Assert.Equal("fix", end.Body);
         Assert.Contains("changed", end.Text);
         Assert.Equal([before, after], runs);
-        var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+        var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryProtocol.Landing);
         Assert.Equal("notLanded", JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("state").GetString());
     }
 
@@ -707,7 +738,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         var report = new ReadReport(author, result, null, new(revision, single, 1, 1, HandedBack: true,
             Exit: 0, Provider: "agent", Model: "actual", Family: "family"));
-        await work.SendAdmittedAsync(new(DeliveryService.ReadBack, "1")
+        await work.SendAdmittedAsync(new(DeliveryProtocol.ReadBack, "1")
             { Re = claim, Text = reading.Copy.Id, Body = JsonSerializer.Serialize(report, Wire) }).WaitAsync(Until);
         await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
         Assert.Equal(reading.Copy.Path, await Return());
@@ -786,7 +817,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await StartProof(Review);
         await Report(11, await Reading(), "first", revision: ran);
         await Ready();
-        await copies.DeclareAndJoinAsync("reuse", [DeliveryService.Finished], false, Until);
+        await copies.DeclareAndJoinAsync("reuse", [DeliveryProtocol.Finished], false, Until);
         await Submit(12, session: author);
         if (current != "initial")
             await work.SendAdmittedAsync(new("config.changed@1", "settings") { Body = JsonSerializer.Serialize(new { revision = current }) });
@@ -916,6 +947,149 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
     }
 
+    // What Work adds to a submission: the wording of the request it answers and everyone who wrote on it.
+    async Task SubmitAs(long claim, long asked, params string[] authors)
+    {
+        var request = Request(claim, "1");
+        var source = System.Text.Json.Nodes.JsonNode.Parse(request.Body)!;
+        source["asked"] = asked;
+        source["authors"] = JsonSerializer.SerializeToNode(authors);
+        Assert.Equal(DeliveryService.Accepted, (await work.CallAsync(request with { Body = source.ToJsonString() }, cancel: Until)).Reply?.Message.Kind);
+    }
+
+    async Task PinLeft(LeftOut left, string? declaration = One) => await Answer(await Take(CopiesService.Candidate),
+        new CandidateSource("abc", "tree", "line-tip", declaration) { Left = left });
+
+    [Fact]
+    public async Task Attempts_at_one_wording_of_the_request_do_not_count_against_the_next()
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(1));
+        var twice = One.Replace("{\"checks\"", "{\"delivery\":{\"tries\":2},\"checks\"");
+        await SubmitAs(11, asked: 1);
+        await Pin(twice);
+        await Proof();
+        await Return();
+        Assert.Equal("fix", (await Fact()).Body);
+        // The same commit fails the same check without another run, as the first attempt at new words.
+        await SubmitAs(12, asked: 2);
+        await Pin(twice);
+        Assert.Equal("fix", (await Fact()).Body);
+        await SubmitAs(13, asked: 2);
+        await Pin(twice);
+        Assert.Equal("abandoned", (await Fact()).Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task Work_outside_the_branch_goes_back_before_any_check_and_an_untracked_file_only_once()
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        await Submit(11);
+        await PinLeft(new(null, ["src/a.cs"], ["notes.txt"], Empty: false));
+        var back = await Fact();
+        Assert.Equal("fix", back.Body);
+        Assert.Contains("src/a.cs", back.Text);
+        Assert.Contains("notes.txt", back.Text);
+        await Submit(12);
+        await PinLeft(new(null, [], [], Empty: true));
+        Assert.Equal("blocked", (await Fact()).Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Proof);
+        await Submit(13);
+        await PinLeft(new(null, [], ["notes.txt"], Empty: false));
+        // The writer left it again, so the commit is checked and the outcome says what is not in it.
+        await Proof();
+        await Return();
+        // Only the line moved, under the same rules.
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "line-moved", One));
+        var ready = await Fact();
+        Assert.Equal("readyToLand", ready.Body);
+        Assert.Contains("notes.txt", ready.Text);
+    }
+
+    [Theory]
+    [InlineData(CopyRefusedException.Invalid, 1, "blocked")]
+    [InlineData(CopyRefusedException.Setup, 2, "fix")]
+    public async Task A_proof_Copies_will_never_give_ends_the_submission_with_the_reason(string code, int asked, string outcome)
+    {
+        await Submit(11);
+        await Pin();
+        for (var n = 1; n <= asked; n++)
+        {
+            if (n > 1)
+            {
+                await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+                clock.Now += FakeClock.Retry;
+            }
+            var take = await Take(CopiesService.Proof);
+            await copies.Acknowledge(take.Receipt, new(CopiesService.Refused, "1") { Text = "the reason", Attrs = Attrs.None.With("code", code) });
+        }
+        var end = await Fact();
+        Assert.Equal(outcome, end.Body);
+        Assert.Contains("the reason", end.Text);
+        Assert.Equal(asked, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == CopiesService.Proof));
+    }
+
+    [Fact]
+    public async Task A_reading_taken_while_a_program_still_ran_stands_for_the_same_commit_and_no_author_gives_it()
+    {
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", async (_, killed) => { await hold.Task.WaitAsync(killed); return 0; });
+        const string both = """{"checks":[{"name":"unit","run":"verify"},{"name":"design","role":"critic"}]}""";
+        await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
+        await SubmitAs(11, 1, "builder", "earlier");
+        await Pin(both);
+        await Proof();
+        await Proof();
+        var first = await Reading();
+        Assert.DoesNotContain("unit: passed", first.Brief);
+        Assert.Equal(["builder", "earlier"], Avoided());
+        await Report(11, first, "earlier");
+        await Fact("notRun");
+        await Proof();
+        await Report(11, await Reading(), "reader");
+        Assert.NotNull(JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!.Review);
+        hold.SetResult();
+        await Return();
+        await Ready();
+        await SubmitAs(12, 1, "builder", "earlier");
+        await Pin(both);
+        await Proof();
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null));
+        await Return();
+        await Ready();
+        Assert.Equal("sameReading", store.Broadcasts(0, long.MaxValue).Where(m => m.Kind == DeliveryProtocol.Checked)
+            .Select(m => JsonSerializer.Deserialize<Requirement>(store.Get(m.Seq)!.Message.Body, Wire)!)
+            .Last(r => r.Review is not null).CarriedTo?.Reason);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task A_program_that_outlasts_its_time_twice_goes_back_to_the_writer()
+    {
+        for (var run = 0; run < 2; run++)
+        {
+            var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            programs.Register("verify", async (_, killed) =>
+            {
+                running.SetResult();
+                await new TaskCompletionSource().Task.WaitAsync(killed);
+                return 0;
+            });
+            if (run == 0) await StartProof();
+            else await Proof();
+            await running.Task.WaitAsync(Until);
+            await Fact("running");
+            clock.Now += TimeSpan.FromMinutes(1);
+            await Fact("failed");
+            if (run == 0) await Return();
+        }
+        await Return();
+        var end = await Fact();
+        Assert.Equal("fix", end.Body);
+        Assert.Contains("timed out", end.Text);
+    }
+
     [Fact]
     public async Task A_queued_program_gets_its_whole_grant_and_only_a_success_teaches_its_own_cost()
     {
@@ -933,7 +1107,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             return 0;
         });
         await StartProof();
-        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
+        await clock.UntilWaiting(clock.Now + Scheduler.Beat, Until);
         clock.Now += TimeSpan.FromSeconds(50);
         blocker.Dispose();
         await running.Task.WaitAsync(Until);
@@ -951,7 +1125,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics_before_a_fresh_proof(bool lostKill)
+    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics_before_a_fresh_proof(bool lostEnd)
     {
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("verify", async (io, killed) =>
@@ -966,15 +1140,56 @@ public sealed class DeliveryTests : IAsyncLifetime
         var path = await StartProof();
         await running.Task.WaitAsync(Until);
         await Fact("running");
-        if (lostKill) store.RollBack = m => m.Kind == HalProtocol.KillGroup;
+        if (lostEnd) store.RollBack = m => m.Kind == HalProtocol.EndGroup;
         clock.Now += TimeSpan.FromMinutes(1);
         var failed = await Fact("failed");
-        if (lostKill) Assert.True(store.Lost.Task.IsCompletedSuccessfully);
+        if (lostEnd) Assert.True(store.Lost.Task.IsCompletedSuccessfully);
         Assert.Contains("started", failed.Body);
         Assert.True(JsonElement.Parse(failed.Body).GetProperty("interrupted").GetBoolean());
         Assert.Equal(path, await Return());
         Assert.Equal(0, programs.Alive);
         await Fresh(path);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_check_cut_short_gets_to_clean_up_and_what_it_says_is_kept(bool stopped)
+    {
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", async (io, killed) =>
+        {
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            io.TakeStopSignal(() => { asked.TrySetResult(); return Task.CompletedTask; });
+            running.SetResult();
+            await asked.Task.WaitAsync(killed);
+            await io.Output.WriteAsync("removed its lock\n"u8.ToArray(), killed);
+            return 1;
+        });
+        var path = await StartProof();
+        await running.Task.WaitAsync(Until);
+        await Fact("running");
+        if (stopped) await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        else clock.Now += TimeSpan.FromMinutes(1);
+        var cut = await Fact(stopped ? "notRun" : "failed");
+        if (!stopped) Assert.Contains("removed its lock", cut.Body);
+        Assert.Equal(path, await Return());
+        var ended = Enumerable.Range(1, (int)store.Load().LastSeq).Select(seq => store.Get(seq)!.Message).Single(m => m.Kind == HalProtocol.ProcEnded);
+        Assert.Equal(Value.Of("Stopped"), ended.Attrs[HalProtocol.AttrNames.End]);
+        Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task A_destination_lock_whose_holder_was_killed_does_not_block_the_landing()
+    {
+        var folder = FilePath.Parse("/work/.git/daoris-checks");
+        files.CreateFolder(folder);
+        programs.Register("ship", (_, _) => Task.FromResult(0));
+        var name = "land-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("RELEASE"u8)) + ".lock";
+        await files.WriteWholeAsync(folder / name, """{"pid":2147483647,"branch":"killed"}"""u8.ToArray());
+        await LaunchLanding();
+        await Answer(await Take(CopiesService.Landed), new LandResult("landed", "abc", "abc", "tree", []));
+        Assert.Equal("landed", (await Fact()).Body);
     }
 
     [Fact]
@@ -1097,7 +1312,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var retry = TimeSpan.FromMilliseconds(100);
         store.RollBack = m =>
         {
-            if (m.Kind != DeliveryService.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != state) return false;
+            if (m.Kind != DeliveryProtocol.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != state) return false;
             // Make expiry precede the retry, regardless of when its continuation runs.
             if (!stop) clock.Now += TimeSpan.FromMinutes(1) - retry / 2;
             return true;
@@ -1113,7 +1328,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         }
         clock.Now += retry;
         Assert.Equal(path, await Return());
-        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == DeliveryService.Checked &&
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == DeliveryProtocol.Checked &&
             JsonElement.Parse(store.Get(row.Seq)!.Message.Body).GetProperty("state").GetString() == "passed");
         if (stop)
         {
@@ -1132,7 +1347,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         else programs.Register("verify", (_, _) => Task.FromResult(0));
         store.RollBack = m =>
         {
-            if (m.Kind != DeliveryService.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != "passed") return false;
+            if (m.Kind != DeliveryProtocol.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != "passed") return false;
             clock.Now += Lease;
             return true;
         };
@@ -1224,7 +1439,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         using var blocker = await AdmissionService.AskAsync(work, new("program", "other", "lib", "busy"), clock.Now + Lease, Until);
         await blocker.Granted.WaitAsync(Until);
         var old = await StartProof();
-        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
+        await clock.UntilWaiting(clock.Now + Scheduler.Beat, Until);
         await Close();
         await InitializeAsync();
         programs.Register("verify", (_, _) => Task.FromResult(0));

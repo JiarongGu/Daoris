@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Daoris.Admission;
+using Daoris.Commands;
 using Daoris.Views;
 
 namespace Daoris.Host;
@@ -10,7 +10,7 @@ namespace Daoris.Host;
 sealed record ConsoleCommand(string Command, string? Place = null, int? Tail = null,
     IReadOnlyDictionary<string, int>? Pages = null, string? Anchor = null, string? Session = null,
     string? Row = null, string? Verb = null, long Version = 0, string? OperationId = null,
-    JsonElement? Payload = null, string? Language = null)
+    JsonElement? Payload = null, string? Language = null, bool? Machine = null)
 {
     public static (ConsoleCommand Command, bool Json) Parse(string line)
     {
@@ -36,7 +36,7 @@ sealed record ConsoleCommand(string Command, string? Place = null, int? Tail = n
                 if (line.StartsWith('{'))
                 {
                     var open = JsonSerializer.Deserialize<OpenRequest>(line, Messages.Json)!;
-                    return new(command, open.Place, open.Tail, open.Pages, open.Anchor);
+                    return new(command, open.Place, open.Tail, open.Pages, open.Anchor, Machine: open.Machine);
                 }
                 var place = line.Length == 0 ? null : Word(ref line);
                 return new(command, place, line.Length == 0 ? null : int.Parse(line));
@@ -72,7 +72,7 @@ sealed record ConsoleCommand(string Command, string? Place = null, int? Tail = n
         if (line.Length == 0) return null;
         if (line.StartsWith('{')) return JsonElement.Parse(line);
         var fields = new Dictionary<string, string>();
-        foreach (var pair in ProgramRunner.Arguments(line) ?? throw new JsonException())
+        foreach (var pair in CommandLine.Words(line))
         {
             var at = pair.IndexOf('=');
             if (at < 1 || !fields.TryAdd(pair[..at], pair[(at + 1)..])) throw new JsonException();

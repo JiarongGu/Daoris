@@ -1,0 +1,238 @@
+/* 只给示例用的排版。 */
+
+.du-files-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  min-width: 0;
+}
+
+.du-files-demo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: -28px;
+}
+
+.du-files-demo-nav button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--du-muted);
+  color: var(--du-subtle);
+}
+
+.du-files-demo-nav button:hover {
+  color: var(--du-ink);
+}
+
+.du-files-demo-nav button:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+.du-files-demo-chapter {
+  min-width: 0;
+  scroll-margin-top: 24px;
+}
+
+:where(.du-files-root) .du-files-demo-chapter > h2 {
+  font-size: var(--du-text-xl, 18px);
+  font-weight: 600;
+}
+
+:where(.du-files-root) .du-files-demo-chapter > p {
+  max-width: 44em;
+  margin: 4px 0 16px;
+  color: var(--du-subtle);
+  font-size: var(--du-text-md, 14px);
+}
+
+.du-files-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--du-subtle);
+}
+
+.du-files-demo-bar .du-files-segments {
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.du-files-demo-inline {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.du-files-demo-window {
+  position: relative;
+  height: 640px;
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg, 14px);
+  box-shadow: var(--du-shadow-2, none);
+}
+
+.du-files-demo-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.du-files-demo-line .du-files-path {
+  flex: 1;
+}
+
+.du-files-demo-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 6px;
+}
+
+.du-files-demo-meter {
+  margin-top: auto;
+  padding: 16px 8px 8px;
+}
+
+.du-files-demo-tabs {
+  padding: 10px 14px 6px;
+}
+
+:where(.du-files-root) .du-files-demo-status {
+  padding: 6px 14px;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-demo-notice {
+  position: absolute;
+  z-index: 8;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.du-files-demo-notice > * {
+  pointer-events: auto;
+}
+
+.du-files-demo-panel {
+  padding: 18px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg, 14px);
+  background: var(--du-surface);
+}
+
+.du-files-demo-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.du-files-demo-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.du-files-demo-note {
+  padding: 16px 18px;
+  border-radius: var(--du-radius, 10px);
+  background: var(--du-muted);
+}
+
+:where(.du-files-root) .du-files-demo-note p {
+  margin-top: 4px;
+  color: var(--du-subtle);
+}
+
+.du-files-demo-dock,
+.du-files-demo-card {
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg, 14px);
+  background: var(--du-surface);
+  box-shadow: var(--du-shadow-2, none);
+}
+
+.du-files-demo-dock {
+  display: flex;
+  flex-direction: column;
+  max-height: 520px;
+}
+
+.du-files-demo-card[data-tall] {
+  display: flex;
+  height: 620px;
+}
+
+.du-files-demo-card[data-tall] > * {
+  flex: 1;
+}
+
+.du-files-demo-card[data-scroll] {
+  max-height: 520px;
+  overflow: auto;
+}
+
+:where(.du-files-root) .du-files-demo-card > h3 {
+  padding: 14px 14px 2px;
+  font-size: var(--du-text-md, 14px);
+  font-weight: 600;
+}
+
+.du-files-demo-glyphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 18px 8px;
+}
+
+.du-files-demo-glyphs li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.du-files-demo-glyphs li > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--du-subtle);
+}
+
+.du-files-demo-width {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  color: var(--du-subtle);
+}
+
+.du-files-demo-width input {
+  flex: 1;
+  max-width: 280px;
+  accent-color: var(--du-accent);
+}
+
+.du-files-demo-names {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius, 10px);
+}

@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Work.Service\Daoris.Work.Service.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Map\Daoris.Map.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
   </ItemGroup>
   <ItemGroup>

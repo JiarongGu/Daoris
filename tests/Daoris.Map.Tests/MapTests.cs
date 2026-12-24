@@ -7,6 +7,7 @@ using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Kernel.Tests;
+using Daoris.Runtime;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -30,12 +31,14 @@ public sealed class MapTests : IAsyncLifetime
         }
     }
     readonly Record record = new();
-    readonly Services services = new(HalService.Member, ConfigurationService.Member, MapService.Member, WindowAsks.Member);
+    readonly Services services = new(HalService.Member, ConfigurationService.Member, RuntimeService.Member,
+        MapService.Member, WindowAsks.Member);
     Microkernel bus = null!;
-    Handle window = null!, map = null!;
+    Handle window = null!, map = null!, runtime = null!;
     Task[] running = [];
     Task serving = Task.CompletedTask;
-    int libTips;
+    // Each look at a repository's main line, by name, in order.
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> tips = new();
     const string App = """{"dependencies":{"KIT":"1","other":"*","missing":"*"}}""";
     const string Kit = """{"name":"kit"}""";
     const string Declared = """{"consumes":[{"kind":"asset","key":"tiles"}]}""";
@@ -70,11 +73,22 @@ public sealed class MapTests : IAsyncLifetime
     {
         var args = io.Arguments.ToArray();
         while (args[0] == "-c") args = args[2..];
-        if (args[0] == "check-ref-format") return 0;
+        if (args[0] == "show-ref") tips.Enqueue(io.WorkingFolder.Name);
+        if (args[0] == "cat-file")
+        {
+            using var input = new StreamReader(io.Input);
+            foreach (var id in (await input.ReadToEndAsync(killed)).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var blob = await files.ReadAsync(FilePath.Parse($"{io.WorkingFolder.Text}/objects/{id}"), killed);
+                await io.Output.WriteAsync(Encoding.ASCII.GetBytes(blob is null ? $"{id} missing\n" : $"{id} blob {blob.Length}\n"), killed);
+                if (args[^1] == "--batch" && blob is not null) await io.Output.WriteAsync((byte[])[.. blob, (byte)'\n'], killed);
+            }
+            return 0;
+        }
         var path = args switch
         {
-            ["rev-parse", .., "refs/heads/release^{commit}"] => $"{io.WorkingFolder.Text}/.git/refs/heads/release",
-            ["ls-tree" or "cat-file", .., var id] => $"{io.WorkingFolder.Text}/objects/{id}",
+            ["show-ref", .., "refs/heads/release"] => $"{io.WorkingFolder.Text}/.git/refs/heads/release",
+            ["ls-tree", .., var id] => $"{io.WorkingFolder.Text}/objects/{id}",
             _ => throw new InvalidOperationException(string.Join(" ", args)),
         };
         if (await files.ReadAsync(FilePath.Parse(path), killed) is not { } data) return 1;
@@ -107,17 +121,29 @@ public sealed class MapTests : IAsyncLifetime
         var members = services.Attach(bus);
         window = members["window"];
         map = members["map"];
+        runtime = members["runtime"];
         var programs = new FakeProcesses(files);
         programs.Register("git", Git);
         var hal = await HalService.OpenAsync(members["hal"], files, programs, null, 2, FakeClock.Lease, clock, ct);
         running = [hal.RunAsync()];
-        var config = await ConfigurationService.OpenAsync(members["config"], services, Home, FakeClock.Lease, clock, ct);
+        var config = await ConfigurationService.OpenAsync(members["config"], services, Home, FakeClock.Lease, clock,
+            StringComparer.Ordinal, StringComparer.Ordinal, ct);
         running = [.. running, config.RunAsync()];
-        await window.DeclareAndJoinAsync("scans", [MapService.Scanned], fromStart: false, ct);
-        files.ReadFile += path =>
-        {
-            if (path.Text == "/work/lib/.git/refs/heads/release") Interlocked.Increment(ref libTips);
-        };
+        await window.DeclareAndJoinAsync("scans", [MapProtocol.Scanned], fromStart: false, ct);
+        await Start();
+    }
+
+    int Scans() => record.Broadcasts(0, long.MaxValue).Count(row => row.Kind == MapProtocol.Scanned);
+
+    Task Open(string session, string? repository = null) => runtime.SendAdmittedAsync(new SessionFact.Opened(session, 1, "builder",
+        repository is null ? new() : new("garden", repository), null, 1).ToMessage());
+    Task Close(string session) => runtime.SendAdmittedAsync(new SessionFact.Closed(session, "done").ToMessage());
+
+    async Task Restart()
+    {
+        await map.DisposeAsync();
+        await serving.WaitAsync(ct);
+        map = bus.Attach(map.Consumer);
         await Start();
     }
 
@@ -181,17 +207,68 @@ public sealed class MapTests : IAsyncLifetime
     public async Task An_unchanged_commit_needs_only_the_tip_and_reports_need_no_files()
     {
         await window.ReadAsync().WaitAsync(ct);
+        Assert.Equal(["app", "away", "lib", "lost", "one", "two"], tips.Order()); // one startup batch after subscribing
+        tips.Clear();
         var reads = new System.Collections.Concurrent.ConcurrentQueue<string>();
         files.ReadFile += path =>
         {
             if (path.Text.StartsWith("/work/lib/")) reads.Enqueue(path.Text);
         };
         await Refresh("lib");
-        Assert.Equal(2, libTips); // one startup batch after subscribing and one requested refresh
+        Assert.Equal(["lib"], tips); // a neighbour that never could be read wakes nobody
         Assert.DoesNotContain(reads, path => path.Contains("/objects/"));
         reads.Clear();
         await Report("lib");
         Assert.Empty(reads);
+    }
+
+    [Fact]
+    public async Task A_close_looks_only_where_the_session_worked_and_rewrites_no_unchanged_evidence()
+    {
+        await Refresh("away");
+        // A refresh asked for follows whatever a close began, and always records what it read.
+        async Task<string[]> After(params string[] sessions)
+        {
+            tips.Clear();
+            var before = Scans();
+            foreach (var session in sessions) await Close(session);
+            clock.Now = clock.Now.AddSeconds(1);
+            Assert.Equal(clock.Now, (await Refresh("away")).GetProperty("at").GetDateTimeOffset());
+            Assert.Equal(before + 1, Scans());
+            return [.. tips.Distinct().Order()];
+        }
+        await Open("chat");
+        await Open("elsewhere", "unregistered");
+        Assert.Equal(["away"], await After("chat", "elsewhere"));
+        foreach (var (session, repository) in new[] { ("s1", "app"), ("s2", "app"), ("s3", "lib") }) await Open(session, repository);
+        Assert.Equal(["app", "away", "lib"], await After("s1", "s2", "s3"));
+        Assert.Equal(["away"], await After("s1"));
+    }
+
+    [Fact]
+    public async Task A_restart_checks_every_line_once_records_only_what_moved_and_remembers_who_works_where()
+    {
+        await Refresh();
+        await Open("before", "app");
+        await Restart();
+        await Refresh("away");
+        tips.Clear();
+        var scans = Scans();
+        await Close("before");
+        await Refresh("away");
+        Assert.Equal(["app", "away"], tips.Distinct().Order());
+        Assert.Equal(scans, Scans());
+
+        await map.DisposeAsync();
+        await serving.WaitAsync(ct);
+        var tip = await Commit("lib", ("package.json", Kit), ("daoris.json", Tiles), ("moved.txt", "offline"));
+        scans = Scans();
+        await Restart();
+        Assert.Equal(tip, (await Refresh("lib")).GetProperty("commit").GetString());
+        var written = record.Broadcasts(0, long.MaxValue).Where(row => row.Kind == MapProtocol.Scanned).Skip(scans)
+            .SelectMany(row => JsonElement.Parse(record.Get(row.Seq)!.Message.Body).EnumerateArray())
+            .Select(s => s.GetProperty("repository").GetProperty("name").GetString());
+        Assert.Equal(["lib"], written.Distinct());
     }
 
     [Fact]
@@ -241,7 +318,7 @@ public sealed class MapTests : IAsyncLifetime
             return true;
         };
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var first = window.CallAsync(new(MapService.Refresh, "app")
+        var first = window.CallAsync(new(MapProtocol.Refresh, "app")
         {
             Request = true, Key = "cut", Deadline = clock.Now + FakeClock.Lease, Body = """{"repository":"app"}""",
         }, cancel: stop.Token);
@@ -270,10 +347,7 @@ public sealed class MapTests : IAsyncLifetime
         Assert.Contains(List(rejected, "uses"), e => e.GetProperty("status").GetString() == "suppressed");
         await Ask("correct_dependency", Correction("pin"));
         Assert.Equal(Refused, (await Call("correct_dependency", Correction("pin"))).Reply!.Message.Kind);
-        await map.DisposeAsync();
-        await serving.WaitAsync(ct);
-        map = bus.Attach(map.Consumer);
-        await Start();
+        await Restart();
         await Commit("app");
         await Refresh();
         var pinned = Assert.Single(List(await Report(), "uses"));
@@ -314,6 +388,23 @@ public sealed class MapTests : IAsyncLifetime
         var recovered = await Report();
         Assert.Null(recovered.GetProperty("coverage").GetProperty("failure").GetString());
         Assert.False(Assert.Single(List(recovered, "uses")).GetProperty("stale").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_watch_that_never_holds_is_opened_ever_less_often_and_one_that_held_starts_over()
+    {
+        await Refresh();
+        foreach (var (held, wait) in new[] { (0, 5), (0, 10), (0, 20), (60, 5) })
+        {
+            clock.Now = clock.Now.AddSeconds(held);
+            await files.DeleteAsync(FilePath.Parse("/work/app/.git"), true, ct);
+            while (!(await window.ReadAsync().WaitAsync(ct))!.Message.Message.Body.Contains("Branch watch")) { }
+            var tip = await Commit("app", ("package.json", App), ("again.txt", $"{held} {wait}"));
+            var reopen = clock.Now.AddSeconds(wait);
+            await clock.UntilWaiting(reopen, ct);
+            clock.Now = reopen;
+            while (!(await window.ReadAsync().WaitAsync(ct))!.Message.Message.Body.Contains(tip)) { }
+        }
     }
 
     [Fact]

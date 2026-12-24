@@ -8,7 +8,7 @@ namespace Daoris.Driver;
 
 public abstract partial class StreamRun
 {
-    static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
     readonly Channel<string> input = Channel.CreateUnbounded<string>();
     readonly Queue<string> tail = [];
     readonly TaskCompletionSource<string> closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -30,7 +30,11 @@ public abstract partial class StreamRun
     protected void Close(string reason)
     {
         lock (gate)
-            if (closing.TrySetResult(reason)) input.Writer.TryComplete();
+        {
+            if (!closing.TrySetResult(reason)) return;
+            input.Writer.TryComplete();
+            Unsettled(reason);
+        }
     }
 
     async Task Serve()
@@ -44,20 +48,15 @@ public abstract partial class StreamRun
         try
         {
             stopping.Cancel();
-            await Bounded(clock, _ => writes).ConfigureAwait(false);
-            streams.Input.Dispose();
-            await Bounded(clock, ct => machine.StopAsync(Tree, ct)).ConfigureAwait(false);
+            await Bounded(clock, Patience, _ => writes).ConfigureAwait(false);
+            // Hal ends its input, gives it the grace of its start and kills what still runs. What it says until then is still read.
+            await Bounded(clock, Grace.Whole + Patience, ct => machine.EndAsync(Tree, ct)).ConfigureAwait(false);
             using var waiting = new CancellationTokenSource();
             var ended = machine.EndedAsync(Tree, waiting.Token);
-            await Bounded(clock, _ => ended).ConfigureAwait(false);
-            if (!ended.IsCompletedSuccessfully)
-            {
-                await Bounded(clock, ct => machine.KillAsync(Tree, ct)).ConfigureAwait(false);
-                await Bounded(clock, _ => ended).ConfigureAwait(false);
-            }
+            await Bounded(clock, Patience, _ => ended).ConfigureAwait(false);
             if (ended.IsCompletedSuccessfully) exit = await ended.ConfigureAwait(false);
             else waiting.Cancel();
-            await Bounded(clock, _ => Task.WhenAll(output, errors, OpeningCheck)).ConfigureAwait(false);
+            await Bounded(clock, Patience, _ => Task.WhenAll(output, errors, OpeningCheck)).ConfigureAwait(false);
         }
         finally
         {
@@ -68,17 +67,18 @@ public abstract partial class StreamRun
             {
                 ready = false;
                 if (!cancelled && !refused)
-                    sink.Report(new Report.RunEnded(reason, exit, [.. tail]) { ProtocolFailure = protocolFailure });
+                    sink.Report(new Report.RunEnded(reason, exit, [.. tail]) { ProtocolFailure = protocolFailure, Unsuited = unsuited });
             }
         }
         if (refused) throw new MarkRefusedException();
     }
 
-    static async Task Bounded(TimeProvider clock, Func<CancellationToken, Task> wait)
+    // The run's settlement proves the end. A close waits only so long for each step of its own, and goes on where one failed.
+    static async Task Bounded(TimeProvider clock, TimeSpan span, Func<CancellationToken, Task> wait)
     {
-        using var bound = new CancellationTokenSource(Grace, clock);
+        using var bound = new CancellationTokenSource(span, clock);
         try { await wait(bound.Token).WaitAsync(bound.Token).ConfigureAwait(false); }
-        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or HalFault) { }
+        catch (Exception e) when (e is OperationCanceledException or InvalidOperationException or IOException or HalFault) { }
     }
 
     async Task WriteLines(Task output, CancellationToken ct)
@@ -100,7 +100,7 @@ public abstract partial class StreamRun
                 writeFailure = e.Message;
                 input.Writer.TryComplete();
             }
-            await Bounded(clock, _ => Task.WhenAny(output, closing.Task)).ConfigureAwait(false);
+            await Bounded(clock, Patience, _ => Task.WhenAny(output, closing.Task)).ConfigureAwait(false);
             lock (gate) Route(null);
         }
     }

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.SessionState;
@@ -6,12 +8,28 @@ namespace Daoris.Runtime;
 
 public static partial class Machine
 {
-    /// <summary>The note a cut-off act leaves (note 41).</summary>
-    public const string CutOffNote = "this act was cut off; its effect is unknown; look before doing it again";
+    /// <summary>The note where the act still waited to be let begin (note 104).</summary>
+    public const string UnstartedNote = "this act was cut off before it was let begin; nothing of it happened";
 
     static Step Completed(Session at, Verb? held, Report.ActDone d) => at.Open.GetValueOrDefault(d.Act) is { Intent.Door: null }
-            ? Settled(at, held, Outcome(at, d.Act, ActEnd.Done, d.Result, d.Tokens), [])
+            ? Settled(at, held, Outcome(at, d.Act, d.Failed ? ActEnd.Failed : ActEnd.Done, d.Result, d.Tokens) with { About = d.About }, [])
             : Fail(at, held, $"the driver broke its card by reporting ActDone for {d.Act.Id} in run {d.Act.Run}, turn {d.Act.Turn}, with no such act of its own open");
+
+    /// <summary>One the provider still holds is refused and the turn goes on. One that went ahead is recorded, and the session fails saying so: a program
+    /// that acts beyond its role once cannot be trusted with the next act.</summary>
+    static Step Barred(Session s, Verb? held, Input.Barred barred)
+    {
+        var (intent, why) = barred;
+        if (!s.Receives(intent.Act)) return Then(s, held, intent);
+        var after = Session.Fold(s, intent);
+        return intent.Caught == Catch.Decided
+            ? new([intent, Outcome(after, intent.Act, ActEnd.Refused, why)], [new Do.Decide(intent.Act, false, why)])
+            : Fail(after, held, why, [intent]);
+    }
+
+    // Nothing began, so nothing is open or cut off. The agent's next window still shows what it tried.
+    static Step TurnedAway(Session s, Verb? held, Input.TurnedAway away) => !s.InTurn(away.Intent.Act) ? Nothing
+        : new([away.Intent, Outcome(Session.Fold(s, away.Intent), away.Intent.Act, ActEnd.Refused, away.Why, away.Tokens)], []);
 
     static Step Published(Session s, Verb? held, Input.Published publication)
     {
@@ -24,12 +42,16 @@ public static partial class Machine
             var why = Why(answer);
             return Settled(s, held, Outcome(s, act, ActEnd.Refused, why), [new Do.Decide(act, false, why)]);
         }
-        if (answer.Word == Kinds.Ended && open.Intent.Door.StartsWith("plugin.", StringComparison.Ordinal))
-            return Settled(s, held, Outcome(s, act, ActEnd.Cancelled, "Plugin call cancelled."), [], recovery);
-        var end = answer.Reply?.Message.Kind == RuntimeProtocol.Done ? ActEnd.Done : ActEnd.Refused;
+        if (Told(answer, recovery) is not { } end)
+        {
+            var cut = Cut(s, act, why: answer.Reply?.Message.Text);
+            return Settled(s, held, cut, s.Receives(act) ? [new Do.Result(act, ActEnd.Failed, cut.Note.Text)] : [], recovery);
+        }
         var text = answer.Reply?.Message.Text ?? Why(answer);
-        Do[] then = s.Receives(act) ? [new Do.Result(act, end, text)] : [];
-        if (recovery && answer.Reply is null) return Settled(s, held, Cut(s, act), then, recovery);
+        // The record and the route keep the bare id. Whoever called ask needs to know how the answer gets through.
+        var asked = end == ActEnd.Done && open.Intent.Door == Session.Ask;
+        var along = asked ? Handing.Read(answer.Reply?.Message) : null;
+        Do[] then = s.Receives(act) ? [new Do.Result(act, end, asked ? Question.Receipt(text, along, RuntimeProtocol.SessionPrefix + s.Id) : text)] : [];
         if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);
@@ -38,9 +60,32 @@ public static partial class Machine
                 { Lessons = s.Lessons };
             return Settled(s, held, start, then, recovery);
         }
-        long? question = end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null;
-        return Settled(s, held, Outcome(s, act, end, text, question: question), then, recovery);
+        if (asked && Colleague.Read(answer.Reply!.Message) is { } colleague)
+        {
+            if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the asker has stopped or ended"), [], recovery);
+            var (words, given) = Handing.Told(Question.Read(open.Intent.Input).Text, along);
+            var start = new SessionFact.Requested(text, colleague.Role, colleague.Place, s.Folder, words, null, new(s.Id, act))
+                { Colleague = true, Lessons = colleague.Lessons, Companion = colleague.Companion, Origin = colleague.From, Files = given };
+            var step = Settled(s, held, start, then, recovery);
+            return publication.Past?.Open(step, text, words, RuntimeProtocol.SessionPrefix + s.Id, null, given) ?? step;
+        }
+        long? question = asked ? answer.Seq : null;
+        var files = end == ActEnd.Done && open.Intent.Door == Session.HandBack && answer.Reply!.Message.Body is { Length: > 0 } kept
+            ? JsonSerializer.Deserialize<IReadOnlyList<KeptFile>>(kept, SessionFact.Wire) : null;
+        return Settled(s, held, Outcome(s, act, end, text, question: question) with { Files = files, With = along }, then, recovery);
     }
+
+    /// <summary>What an answer proves of a door's act, none where it may have taken effect. The kernel refuses or times out only what nobody took.
+    /// A request that was withdrawn or lost its taker may have been at work. Asking again after a restart can itself be refused, without a
+    /// request of its own, and that says nothing of what the first one came to.</summary>
+    static ActEnd? Told(Answer answer, bool recovery) => answer.Reply?.Message.Kind switch
+    {
+        RuntimeProtocol.Done => ActEnd.Done,
+        RuntimeProtocol.ActFailed => ActEnd.Failed,
+        RuntimeProtocol.ActUnknown => null,
+        null when answer.Word is Kinds.Ended or Kinds.Interrupted || recovery && answer.Seq == 0 => null,
+        _ => ActEnd.Refused,
+    };
 
     internal static bool Allowed(Answer answer) => answer.Word is null or Kinds.Released;
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
@@ -66,7 +111,7 @@ public static partial class Machine
             return HandedBack(after, held, [fact], close);
         if (recovery && after.State is Starting or Queued && !after.Busy) then = [.. then, new Do.Admit()];
         if (fact is SessionFact.ActEnded { Question: { } id } && !after.Inactive) then = [.. then, new Do.Ask(id)];
-        if (after.State == WaitingOnPerson && after.NextInput is not null && !HandingBack(after))
+        if (after.State == WaitingOnPerson && after.HasNext && !HandingBack(after))
         {
             if (!after.Resident) return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
             if (HandingBack(s)) then = [.. then, new Do.Notify()];
@@ -84,7 +129,12 @@ public static partial class Machine
         var same => same,
     };
 
-    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0) => new(s.Id, act, Next(s, Entry.CutOff, CutOffNote, offset));
+    static SessionFact.CutOff Cut(Session s, ActId act, int offset = 0, string? why = null) =>
+        new(s.Id, act, Next(s, Entry.CutOff, why is null ? SessionFact.CutOff.Unknown : $"{SessionFact.CutOff.Unknown}\n{why}", offset));
+
+    /// <summary>The same cut-off for an act that is known never to have begun.</summary>
+    internal static SessionFact.CutOff Unstarted(SessionFact.CutOff cut) =>
+        cut with { Unstarted = true, Note = cut.Note with { Text = UnstartedNote } };
 
     static IEnumerable<SessionFact.CutOff> Cuts(Session s, SessionFact.TurnEnded? turn = null) =>
         s.Open.Values.Where(a => a.Intent.Door is null).OrderBy(a => a.Seq).Select(a => a.Intent.Act)

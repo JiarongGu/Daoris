@@ -1,0 +1,59 @@
+.du-artifacts-target { display: inline-flex; align-items: center; max-width: 100%; height: 24px; overflow: hidden; border-radius: 7px; background-color: var(--du-accent-soft); color: var(--du-accent-ink); font-size: var(--du-text-xs); }
+.du-artifacts-target > :first-child { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; line-height: 24px; }
+.du-artifacts-target > button:first-child { cursor: pointer; }
+.du-artifacts-target > button:first-child:hover { background-color: color-mix(in srgb, var(--du-accent) 12%, transparent); }
+.du-artifacts-target > button:first-child:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; border-radius: 7px; }
+.du-artifacts-target span span, .du-artifacts-target button span { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-artifacts-target q { min-width: 0; max-width: 220px; overflow: hidden; opacity: 0.8; quotes: none; text-overflow: ellipsis; white-space: nowrap; }
+.du-artifacts-target .du-foundation-button { --_ink: var(--du-accent-ink); width: 20px; height: 20px; margin-inline: -4px 2px; }
+
+.du-artifacts-askbar { display: flex; align-items: center; gap: 1px; padding: 3px; border-radius: 11px; }
+.du-artifacts-askbar:not(:popover-open), .du-artifacts-ask:not(:popover-open) { display: none; }
+.du-artifacts-askbar > i { flex: none; width: 1px; height: 16px; margin: 0 4px; background-color: var(--du-line); }
+
+.du-artifacts-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: min(380px, calc(100vw - 16px)); padding: 10px; }
+.du-artifacts-ask textarea { width: 100%; max-height: 160px; padding: 2px 4px; border: 0; outline: none; background: none; color: inherit; field-sizing: content; font: inherit; font-size: var(--du-text-md); line-height: 1.6; resize: none; }
+.du-artifacts-ask textarea::placeholder { color: var(--du-faint); }
+.du-artifacts-ask:focus-within { border-color: var(--du-accent-line); }
+.du-artifacts-ask p, .du-artifacts-composer p { margin: 0; color: var(--du-danger); font-size: var(--du-text-xs); }
+.du-artifacts-ask-foot { display: flex; align-items: center; gap: 6px; width: 100%; }
+.du-artifacts-ask-foot > :last-child { margin-inline-start: auto; }
+
+/* ---- 底部输入 ---- */
+.du-artifacts-composer { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 14px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-lg); background-color: var(--du-surface); box-shadow: var(--du-shadow-1); font-size: var(--du-text-md); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
+.du-artifacts-composer:focus-within { border-color: var(--du-accent-line); box-shadow: var(--du-shadow-2); }
+.du-artifacts-composer[data-disabled] { background-color: var(--du-muted); box-shadow: none; }
+.du-artifacts-composer textarea { width: 100%; max-height: 160px; padding: 0; border: 0; outline: none; background: none; color: var(--du-ink); field-sizing: content; font: inherit; line-height: 1.6; resize: none; }
+.du-artifacts-composer textarea::placeholder { color: var(--du-faint); }
+.du-artifacts-composer-targets { display: flex; flex-wrap: wrap; gap: 5px; margin-inline-start: -4px; }
+.du-artifacts-composer-foot { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-inline-start: -6px; }
+.du-artifacts-composer-ideas { display: flex; flex: 1; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.du-artifacts-composer-end { margin-inline-start: auto; }
+
+/* ---- 修改请求 ---- */
+.du-artifacts-quiet { margin: 0; padding: 24px 16px; color: var(--du-faint); font-size: var(--du-text-sm); line-height: 1.7; text-align: center; }
+.du-artifacts-revisions { display: flex; flex-direction: column; margin: 0; padding: 4px 16px 12px; list-style: none; font-size: var(--du-text-sm); }
+.du-artifacts-revisions > li { display: flex; gap: 10px; padding: 12px 0; }
+.du-artifacts-revisions > li + li { border-top: 1px solid var(--du-line); }
+.du-artifacts-revisions > li > div { flex: 1; min-width: 0; }
+.du-artifacts-revisions > .du-artifacts-revisions-problem { color: var(--du-danger); }
+.du-artifacts-revisions p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.du-artifacts-revisions small { display: block; margin-top: 3px; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.6; }
+.du-artifacts-revisions small.du-artifacts-shimmer { width: max-content; max-width: 100%; color: transparent; }
+.du-artifacts-revisions small[data-problem] { color: var(--du-danger); }
+.du-artifacts-revisions-mark { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: 50%; background-color: var(--du-muted); color: var(--du-subtle); }
+.du-artifacts-revisions [data-status="working"] .du-artifacts-revisions-mark { background-color: var(--du-accent-soft); color: var(--du-accent); }
+.du-artifacts-revisions [data-status="done"] .du-artifacts-revisions-mark { background-color: var(--du-success-soft); color: var(--du-success); }
+.du-artifacts-revisions [data-status="failed"] .du-artifacts-revisions-mark { background-color: var(--du-danger-soft); color: var(--du-danger); }
+.du-artifacts-revisions [data-status="cancelled"] p { color: var(--du-faint); text-decoration: line-through; }
+.du-artifacts-revisions-targets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.du-artifacts-revisions-foot { display: flex; align-items: center; gap: 2px; min-height: 24px; margin-top: 2px; }
+.du-artifacts-revisions-foot > time { margin-inline-end: 4px; }
+
+/* ---- 框选 ---- */
+.du-artifacts-region { position: absolute; z-index: 5; inset: 0; outline: none; background-color: color-mix(in srgb, var(--du-ink) 6%, transparent); cursor: crosshair; touch-action: none; user-select: none; }
+.du-artifacts-region:focus-visible { box-shadow: inset 0 0 0 2px var(--du-accent); }
+.du-artifacts-region-box { position: absolute; border: 2px solid var(--du-accent); border-radius: 4px; background-color: color-mix(in srgb, var(--du-accent) 12%, transparent); }
+.du-artifacts-region-hint { position: absolute; bottom: 16px; left: 50%; max-width: calc(100% - 24px); padding: 5px 13px; border-radius: var(--du-radius-full); background-color: var(--du-ink); color: var(--du-bg); font-size: var(--du-text-xs); pointer-events: none; transform: translateX(-50%); }
+
+@media (prefers-reduced-motion: reduce) { .du-artifacts-revisions small.du-artifacts-shimmer { color: var(--du-subtle); } }

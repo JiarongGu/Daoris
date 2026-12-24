@@ -10,7 +10,11 @@ namespace Daoris.Testing;
 /// keeps to its end and using a processor for a time (a real program does both, the stand-in counts them); as a real
 /// program, also a way to start a child of its own, which inherits its streams.</summary>
 public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder,
-    Stream Input, Stream Output, Stream Error, Action<Func<Task>> TakeStopSignal, Action<long> Commit, Action<TimeSpan> Busy, Func<string, Task>? Spawn = null);
+    Stream Input, Stream Output, Stream Error, Action<Func<Task>> TakeStopSignal, Action<long> Commit, Action<TimeSpan> Busy, Func<string, Task>? Spawn = null)
+{
+    /// <summary>The site it was started in, none for the system Daoris runs on.</summary>
+    public string? Site { get; init; }
+}
 
 /// <summary>The behaviour stub: one small script language, run in memory by the stand-in (<see cref="FakeProcesses"/>) and as
 /// a real program by this project's executable, so one check reads the same against both. The script is the first

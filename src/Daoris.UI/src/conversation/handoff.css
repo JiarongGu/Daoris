@@ -1,0 +1,84 @@
+/* A part in someone else's hands: one line of the same height at every step, so the words under it stay where they are when it comes back. */
+.du-conversation-handoff-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; min-width: 0; }
+.du-conversation-handoff-head > .du-conversation-tool-line[data-brief] { flex: 1 1 11rem; width: auto; max-width: max-content; }
+.du-conversation-handoff-words { flex: 0 1 auto; display: flex; align-items: baseline; gap: .5rem; min-width: 0; }
+.du-conversation-handoff-words > *, .du-conversation-handoff-words > :last-child > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-handoff-words > :first-child { flex: none; max-width: 45%; }
+.du-conversation-handoff-words > b { flex: 0 1 auto; font-weight: 400; color: var(--du-ink); }
+.du-conversation-handoff-words > :last-child { flex: 0 0 auto; max-width: 55%; display: flex; align-items: baseline; gap: .5rem; font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; }
+.du-conversation-handoff-words > :last-child > :not(:first-child) { flex: none; }
+/* 换模型时两边的型号最要紧，放不下先收标题 */
+.du-conversation-handoff-line[data-relay] .du-conversation-handoff-words > :first-child { flex: 0 1 auto; max-width: none; }
+.du-conversation-handoff-line[data-relay] .du-conversation-handoff-words > b { flex-shrink: 4; }
+.du-conversation-handoff-line:is([data-state="failed"], [data-state="declined"]) .du-conversation-handoff-words > :last-child > :first-child { color: var(--du-danger-ink); }
+.du-conversation-handoff-head > .du-conversation-acts { flex: none; gap: .125rem; margin-left: auto; }
+.du-conversation-handoff-head > .du-conversation-acts > button { height: 1.5rem; }
+.du-conversation-handoff-trouble { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0 0 .125rem 1.375rem; font-size: var(--du-conversation-small); line-height: 1.55; color: var(--du-danger-ink); overflow-wrap: anywhere; }
+/* Where it is narrow the state has a line to itself, again at every step. */
+@container du-conversation (max-width: 34rem) {
+  .du-conversation-handoff-words { flex-wrap: wrap; row-gap: 0; }
+  .du-conversation-handoff-words > :first-child { max-width: 62%; }
+  .du-conversation-handoff-words > b { flex: 1 1 0; }
+  .du-conversation-handoff-words > :last-child { flex-basis: 100%; max-width: 100%; }
+}
+.du-conversation-handoff-detail { display: grid; gap: .625rem; min-width: 0; margin: .375rem 0 .25rem .375rem; padding: .125rem 0 .25rem 1rem; border-inline-start: 2px solid var(--du-line); overflow-wrap: anywhere; }
+.du-conversation-handoff-way { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .4375rem; min-width: 0; }
+.du-conversation-handoff-way > svg { flex: none; color: var(--du-subtle); }
+.du-conversation-handoff-detail > h4 { font: inherit; font-weight: 500; }
+.du-conversation-handoff-detail > [data-part="reason"] { color: var(--du-subtle); }
+.du-conversation-handoff-detail .du-conversation-prose { font-size: calc(var(--du-conversation-read) * .95); }
+.du-conversation-handoff-items { display: grid; max-block-size: 16rem; overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .125rem .75rem; }
+.du-conversation-handoff-items > li, .du-conversation-handoff-items > li > button { display: flex; align-items: flex-start; gap: .5rem; min-width: 0; }
+.du-conversation-handoff-items > li { padding: .25rem 0; }
+.du-conversation-handoff-items svg { margin-top: .125rem; color: var(--du-subtle); }
+.du-conversation-handoff-items > li span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.du-conversation-handoff-items small { color: var(--du-subtle); font-size: var(--du-conversation-small); }
+.du-conversation-handoff-items > li > button:hover > span > span { text-decoration: underline; text-underline-offset: 3px; }
+.du-conversation-handoff-outcome > h5 { font-size: var(--du-conversation-small); font-weight: 500; color: var(--du-subtle); margin-bottom: .1875rem; }
+
+.du-conversation-handoff-form { display: grid; gap: calc(var(--du-conversation-pad) * 1.33); min-width: 0; container: du-conversation-form / inline-size; }
+.du-conversation-handoff-form > fieldset { display: grid; gap: .4375rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.du-conversation-handoff-form legend { display: flex; align-items: baseline; gap: .5rem; width: 100%; padding: 0; margin-bottom: .4375rem; font-weight: 600; }
+.du-conversation-handoff-form legend > :is(small, button) { font-weight: 400; font-size: var(--du-conversation-small); color: var(--du-subtle); }
+.du-conversation-handoff-form legend > button { margin-left: auto; border-radius: 3px; }
+.du-conversation-handoff-form legend > button:hover { color: var(--du-ink); text-decoration: underline; text-underline-offset: 3px; }
+.du-conversation-candidates { display: grid; gap: .125rem; max-height: 17rem; overflow: auto; margin: -.1875rem; padding: .1875rem; }
+.du-conversation-candidates > button { display: flex; align-items: center; gap: .625rem; padding: .4375rem .5625rem; border-radius: var(--du-radius); min-width: 0; transition: background .12s; }
+.du-conversation-candidates > button:hover:not([aria-disabled]) { background: var(--du-hover); }
+.du-conversation-candidates > button[aria-checked="true"] { background: var(--du-accent-soft); box-shadow: inset 0 0 0 1.5px var(--du-accent); }
+.du-conversation-candidates > button[aria-disabled] { cursor: default; }
+.du-conversation-candidates > button[aria-disabled] > :not(.du-conversation-candidate-state) { opacity: .5; }
+.du-conversation-candidates > button > span:nth-child(2) { flex: 1; display: grid; min-width: 0; }
+.du-conversation-candidates small { font-size: var(--du-conversation-small); color: var(--du-subtle); }
+.du-conversation-candidate-state { flex: none; display: grid; justify-items: end; font-size: var(--du-conversation-small); color: var(--du-subtle); text-align: right; }
+.du-conversation-candidate-state > span { display: inline-flex; align-items: center; gap: .375rem; }
+.du-conversation-candidate-state i { width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--du-success-ink); }
+.du-conversation-candidate-state[data-availability="busy"] i { background: var(--du-warning-ink); }
+.du-conversation-candidate-state:is([data-availability="full"], [data-availability="off"]) i { background: none; box-shadow: inset 0 0 0 1.5px var(--du-subtle); }
+.du-conversation-handoff-none { padding: .75rem .5rem; color: var(--du-subtle); }
+.du-conversation-handoff-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .0625rem .75rem; }
+.du-conversation-handoff-picks > label { display: flex; align-items: flex-start; gap: .5rem; padding: .25rem; border-radius: calc(var(--du-radius) * .6); cursor: pointer; }
+.du-conversation-handoff-picks > label:hover { background: var(--du-hover); }
+.du-conversation-handoff-picks input { flex: none; margin: .1875rem 0 0; accent-color: var(--du-accent); }
+.du-conversation-handoff-picks svg { margin-top: .125rem; color: var(--du-subtle); }
+.du-conversation-handoff-picks > label > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.du-conversation-handoff-picks small { color: var(--du-subtle); font-size: var(--du-conversation-small); }
+@container du-conversation-form (max-width: 24rem) { .du-conversation-candidate-state > small { display: none; } }
+
+.du-conversation-trail-room { container: du-conversation-trail / inline-size; }
+.du-conversation-trail { display: flex; min-width: 0; overflow-x: auto; padding: .25rem; margin: -.25rem; }
+.du-conversation-trail > li { flex: 1 1 0; min-width: 8.5rem; position: relative; --du-behind: var(--du-bg); }
+.du-conversation-trail > li > :is(button, div) { display: grid; gap: .4375rem; width: 100%; padding: .25rem .75rem .25rem .25rem; border-radius: var(--du-radius); }
+.du-conversation-trail > li > button:hover { background: var(--du-hover); }
+.du-conversation-trail > li + li::before { content: ""; position: absolute; top: 1.125rem; left: calc(-100% + 2.5rem); width: calc(100% - 3rem); height: 1px; background: var(--du-line); }
+.du-conversation-trail > li:is([data-state="running"], [data-state="needs-you"])::before { background: linear-gradient(90deg, var(--du-line), var(--du-accent)); }
+.du-conversation-trail > li:is([data-state="queued"], [data-state="idle"]) { opacity: .6; }
+.du-conversation-trail-words { display: grid; min-width: 0; line-height: 1.45; }
+.du-conversation-trail-words > b { font-weight: 600; }
+.du-conversation-trail > li[aria-current] b { color: var(--du-accent-ink); }
+.du-conversation-trail-words > small { display: flex; flex-wrap: wrap; gap: .375rem; color: var(--du-subtle); font-size: var(--du-conversation-small); }
+@container du-conversation-trail (max-width: 30rem) {
+  .du-conversation-trail { display: grid; }
+  .du-conversation-trail > li > :is(button, div) { grid-template-columns: auto 1fr; gap: .75rem; padding-block: .375rem; }
+  .du-conversation-trail > li + li::before { top: -.5rem; left: 1.125rem; width: 1px; height: .875rem; }
+}

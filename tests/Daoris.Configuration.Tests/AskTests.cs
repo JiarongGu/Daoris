@@ -25,6 +25,24 @@ public sealed class AskTests
         rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!["consumer"]!.GetValue<long>());
 
     [Fact]
+    public async Task A_hand_back_ask_names_the_files_alongside_the_exact_words()
+    {
+        var settings = Asking.Replace("\"k\": \"ask\"", "\"hand_back\": \"ask\"");
+        await using var rig = await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(settings))]));
+        await using var agent = await Session(rig);
+        const string words = "A description\n[Files handed back]\n- not-a-file";
+        await agent.SendAsync(new Message(Runtime.Protocol.RuntimeProtocol.HandBack, "s")
+        {
+            Body = words, Attrs = Attrs.None.With("files", Value.List("report/表.csv")),
+        });
+        var ask = await rig.Asked();
+        var input = JsonNode.Parse(WindowCard.Read(ask.Message.Message).Input)!;
+        Assert.Equal(words, input["result"]!.GetValue<string>());
+        Assert.Equal("report/表.csv", input["files"]![0]!.GetValue<string>());
+        await rig.Answer(ask, "once");
+    }
+
+    [Fact]
     public async Task Always_cannot_widen_the_declaration_while_the_card_is_open()
     {
         await using var rig = await Running();
@@ -428,7 +446,7 @@ public sealed class AskTests
 
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(act)).Verdict);
-        Assert.Equal(["hand_back", "k", "status"], given.Doors.Keys);
+        Assert.Equal(["ask", "hand_back", "helper.start", "k", "read_source", "status"], given.Doors.Keys);
         Assert.Equal(given.Doors.Keys, Given.FromBody((await rig.Served(Prepare, session)).Body).Doors.Keys);
         var explained = Given.FromBody((await rig.Served(Explain, "role=builder workspace=w")).Body);
         Assert.Equal(new Door(act.Kind, DoorIs.Own, Cell.Allow), explained.Doors["run"]);

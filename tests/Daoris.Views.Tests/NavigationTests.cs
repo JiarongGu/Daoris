@@ -71,7 +71,7 @@ public sealed class NavigationTests
         var (views, fold) = SnapshotTests.Watch();
         fold(Start("a"));
         views.Open(new("session/a"));
-        SessionNavigation Change(Message message)
+        EntryNavigation Change(Message message)
         {
             fold(message);
             return views.Paint()!.Upsert.Single(r => r.Kind == "session").Navigation!;

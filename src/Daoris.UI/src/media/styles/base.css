@@ -1,0 +1,301 @@
+/* 媒体目录共用的零件。颜色、字号、圆角、层级都取自 foundation。 */
+
+:where([class*="du-media-"], [class*="du-media-"] *) {
+  box-sizing: border-box;
+}
+
+.du-media-gap {
+  flex: 1;
+}
+
+.du-media-pipe {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin-inline: var(--du-space-1);
+  background: var(--du-line);
+}
+
+.du-media-note,
+.du-media-hint {
+  margin: 0;
+  font-size: var(--du-text-xs);
+  line-height: var(--du-leading);
+  color: var(--du-danger-ink);
+}
+
+.du-media-hint {
+  color: var(--du-subtle);
+}
+
+/* ---------- 滑块 ---------- */
+
+.du-media-range {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.du-media-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--du-accent) var(--du-media-share), var(--du-line-strong) var(--du-media-share));
+}
+
+.du-media-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--du-line-strong);
+}
+
+.du-media-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--du-accent);
+}
+
+.du-media-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid var(--du-accent);
+  border-radius: 50%;
+  background: var(--du-surface);
+}
+
+.du-media-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--du-accent);
+  border-radius: 50%;
+  background: var(--du-surface);
+}
+
+.du-media-range:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+  border-radius: var(--du-radius-sm);
+}
+
+.du-media-range:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- 几选一 ---------- */
+
+.du-media-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--du-space-half);
+  padding: 3px;
+  border-radius: var(--du-radius);
+  background: var(--du-muted);
+}
+
+.du-media-segments button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-1h);
+  height: calc(var(--du-control-sm) - 2px);
+  padding: 0 var(--du-space-3);
+  border: 0;
+  border-radius: calc(var(--du-radius) - 3px);
+  background: transparent;
+  color: var(--du-subtle);
+  font: inherit;
+  font-size: var(--du-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease);
+}
+
+.du-media-segments button:hover {
+  color: var(--du-ink);
+}
+
+.du-media-segments button[aria-checked="true"] {
+  background: var(--du-raised);
+  color: var(--du-ink);
+  box-shadow: var(--du-shadow-1);
+}
+
+.du-media-segments button:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 0;
+}
+
+.du-media-segments button:disabled {
+  color: var(--du-disabled);
+  cursor: default;
+}
+
+/* ---------- 菜单 ---------- */
+
+.du-media-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 148px;
+  margin: 0;
+  padding: var(--du-space-1);
+  overflow-y: auto;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background: var(--du-raised);
+  color: var(--du-ink);
+  box-shadow: var(--du-shadow-3);
+  font-size: var(--du-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-media-menu:popover-open {
+  animation: du-media-rise var(--du-normal) var(--du-ease);
+}
+
+.du-media-menu > div + div {
+  margin-top: var(--du-space-1);
+  padding-top: var(--du-space-1);
+  border-top: 1px solid var(--du-line);
+}
+
+.du-media-menu-title {
+  padding: var(--du-space-1) var(--du-space-2) var(--du-space-half);
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-media-menu button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-1h);
+  width: 100%;
+  min-height: var(--du-control-sm);
+  padding: var(--du-space-1) var(--du-space-3) var(--du-space-1) var(--du-space-1h);
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.du-media-menu button:hover,
+.du-media-menu button:focus-visible {
+  outline: none;
+  background: var(--du-hover);
+}
+
+.du-media-menu button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--du-accent);
+}
+
+.du-media-menu-mark {
+  display: inline-flex;
+  color: var(--du-accent);
+  visibility: hidden;
+}
+
+[aria-checked="true"] > .du-media-menu-mark {
+  visibility: visible;
+}
+
+@keyframes du-media-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- 等待与出错 ---------- */
+
+.du-media-waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--du-accent);
+  pointer-events: none;
+  opacity: 0;
+  /* 四分之一秒内到了就不出现 */
+  animation: du-media-appear 0.2s 0.25s forwards;
+}
+
+@keyframes du-media-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.du-media-trouble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-2);
+  width: 100%;
+  min-height: 100%;
+  padding: var(--du-space-4);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+  text-align: center;
+}
+
+.du-media-trouble[data-compact] {
+  flex-direction: row;
+  min-height: 0;
+  padding: var(--du-space-3);
+}
+
+.du-media-trouble p {
+  margin: 0;
+  max-width: 30em;
+}
+
+.du-media-trouble small {
+  display: block;
+  margin-top: var(--du-space-half);
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
+}
+
+.du-media-badge {
+  position: absolute;
+  right: var(--du-space-1h);
+  bottom: var(--du-space-1h);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px var(--du-space-1h);
+  border-radius: var(--du-radius-xs);
+  background: rgb(24 21 17 / 0.72);
+  color: #faf7f1;
+  font-size: var(--du-text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.du-media-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-half);
+  padding: 3px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background: var(--du-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-media-menu:popover-open {
+    animation: none;
+  }
+}

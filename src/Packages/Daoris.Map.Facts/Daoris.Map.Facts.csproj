@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The dependencies of the registered repositories, as the record tells them (docs/rebuild/164-project-dependencies.md). It opens no repository. -->
+  <Import Project="..\..\Rebuild.props" />
+  <Import Project="..\..\Banned.props" />
+  <PropertyGroup>
+    <Description>Follow which registered repository depends on which, with evidence and corrections, from the Daoris record.</Description>
+    <PackageGuide>164-project-dependencies.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Map" />
+    <ProjectReference Include="..\..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Configuration.Protocol\Daoris.Configuration.Protocol.csproj" />
+    <ProjectReference Include="..\Daoris.Map.Analysis\Daoris.Map.Analysis.csproj" />
+  </ItemGroup>
+</Project>

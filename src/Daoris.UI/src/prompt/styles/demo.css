@@ -1,0 +1,42 @@
+.du-prompt-demo { max-width: 1080px; margin: 0 auto; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-md); line-height: var(--du-leading); }
+.du-prompt-demo, .du-prompt-demo * { box-sizing: border-box; }
+.du-prompt-demo > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 20px; }
+.du-prompt-demo > header > span { color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-prompt-demo-stack { display: flex; flex-direction: column; gap: 14px; }
+.du-prompt-demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+
+.du-prompt-demo-window { display: flex; flex-direction: column; max-width: 100%; height: min(700px, calc(100vh - 150px)); min-height: 540px; margin: 0 auto; padding: 0 14px 10px; border: 1px solid var(--du-line); border-radius: 18px; background-color: var(--du-bg); }
+.du-prompt-demo-window > :last-child { flex: none; max-width: 780px; margin: 0 auto; }
+.du-prompt-demo-flow { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; width: 100%; max-width: 780px; margin: 0 auto; padding: 22px 8px; overflow-y: auto; outline: none; }
+.du-prompt-demo-flow > :first-child { margin-top: auto; }
+.du-prompt-demo-said { max-width: 100%; }
+.du-prompt-demo-said[data-mine] { align-self: flex-end; max-width: 82%; padding: 10px 15px 6px; border-radius: 16px; background-color: var(--du-muted); }
+.du-prompt-demo-said footer { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 2px; }
+.du-prompt-demo-said footer > .du-foundation-button:first-child { margin-inline-start: -8px; }
+.du-prompt-demo-said small { margin-inline-end: 6px; color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-prompt-demo-working, .du-prompt-demo-empty { margin: 0; color: var(--du-faint); font-size: var(--du-text-sm); }
+.du-prompt-demo-pre { margin: 0; padding: 10px 12px; font-family: var(--du-font-mono); font-size: var(--du-text-xs); }
+
+.du-prompt-demo-home { display: flex; flex-direction: column; align-items: center; gap: 22px; max-width: 760px; margin: 0 auto; padding: 32px 0; }
+.du-prompt-demo-home > h2 { margin: 0; font-family: var(--du-font-display); font-size: var(--du-text-3xl); font-weight: 500; line-height: 1.3; }
+.du-prompt-demo-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.du-prompt-demo-result { width: 100%; margin: 0; padding: 9px 14px; border-radius: 11px; background-color: var(--du-success-soft); color: var(--du-success-ink); font-size: var(--du-text-sm); overflow-wrap: anywhere; }
+
+.du-prompt-demo-grid { columns: 2 400px; column-gap: 16px; }
+.du-prompt-demo-grid > * { break-inside: avoid; margin-bottom: 16px; }
+.du-prompt-demo-grid > [data-wide] { column-span: all; }
+.du-prompt-demo-panel { min-width: 0; padding: 16px; border: 1px solid var(--du-line); border-radius: 16px; background-color: var(--du-surface); }
+.du-prompt-demo-panel > h3 { margin: 0; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
+.du-prompt-demo-panel > p { margin: 2px 0 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-prompt-demo-panel > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.du-prompt-demo-panel > div > :is(.du-prompt-box, .du-prompt-call, .du-prompt-switcher, .du-prompt-demo-dock, .du-prompt-demo-inset, .du-prompt-trail, .du-prompt-quotes, .du-prompt-starters, .du-prompt-tray) { width: 100%; }
+.du-prompt-demo-inset { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--du-line); border-radius: 14px; }
+.du-prompt-demo-tall { height: 370px; }
+.du-prompt-demo-inset .du-prompt-options-group { background-color: var(--du-surface); }
+.du-prompt-demo-ledge { position: relative; height: 26px; border: 1px solid var(--du-line-strong); border-bottom: 0; border-radius: 20px 20px 0 0; background-color: var(--du-surface); }
+.du-prompt-demo-line { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: var(--du-text-sm); }
+
+@media (max-width: 560px) {
+  .du-prompt-demo-window { padding-inline: 8px; }
+  .du-prompt-demo-said[data-mine] { max-width: 94%; }
+}

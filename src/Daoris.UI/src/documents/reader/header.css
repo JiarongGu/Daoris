@@ -1,0 +1,64 @@
+.du-documents-header {
+  margin-bottom: 2.4em;
+  padding-bottom: 1.5em;
+  border-bottom: 1px solid var(--du-line);
+}
+
+.du-documents-header-eyebrow {
+  margin-bottom: 0.7em;
+  color: var(--du-accent-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  font-weight: var(--du-weight-medium);
+}
+
+.du-documents-header > h1 {
+  margin: 0;
+  color: var(--du-ink);
+  font-size: 2.05em;
+  font-weight: var(--du-weight-strong);
+  letter-spacing: -0.012em;
+  line-height: 1.28;
+  text-wrap: balance;
+}
+
+.du-documents-header > p {
+  margin: 0.6em 0 0;
+  color: var(--du-subtle);
+  font-size: 1.06em;
+  line-height: 1.7;
+  text-indent: 0;
+  text-wrap: pretty;
+}
+
+.du-documents-header-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-1) var(--du-space-4);
+  margin-top: 1.2em;
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  line-height: 1.5;
+}
+
+.du-documents-header-authors {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  color: var(--du-ink);
+}
+
+.du-documents-header-actions {
+  display: inline-flex;
+  gap: var(--du-space-1);
+  margin-inline-start: auto;
+}
+
+.du-documents-header-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--du-space-1h);
+  margin-top: var(--du-space-3);
+}

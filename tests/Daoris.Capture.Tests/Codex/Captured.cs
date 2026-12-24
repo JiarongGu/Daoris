@@ -15,7 +15,7 @@ sealed class Captured(Recording tape)
     public Recording Tape => tape;
     public readonly List<Report> Reports = [];
     public readonly List<(int First, List<Report> Reports)> Turns = [];
-    public readonly Dictionary<ActId, JsonNode> Accepted = [];
+    public readonly Dictionary<ActId, JsonNode> Requests = [];
 
     public static IEnumerable<Captured> Play()
     {
@@ -35,11 +35,12 @@ sealed class Captured(Recording tape)
 
     void Read(int number, string? mark, int turn)
     {
-        var start = new RunStart("capture", number, new("codex", "gpt-6.3-astra"), Harness.Full,
+        var start = new RunStart("capture", number, new("codex", "gpt-6.3-astra"), OwnRules.Free,
             ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack, new("return", "Finish", "result")),
             [], null, mark, "$work", ImmutableSortedDictionary<string, string>.Empty.Add("CODEX_HOME", "$home"));
-        var launch = Launch.For(start, new(start.Env));
-        Assert.Equal(tape.Arguments, launch.Arguments);
+        var launch = Launch.For(start, new(start.Env, StringComparison.Ordinal));
+        // Recorded before the launch closed these two and asked for the skills (note 117).
+        Assert.Equal<string>([.. tape.Arguments, "-c", "notify=[]", "-c", "developer_instructions=\"\""], [.. launch.Arguments]);
         var outgoing = new Queue<JsonNode>();
         var ids = new Dictionary<string, string>();
         var stop = tape.Lines.Where(l => l.Side == Side.In).Select(l => JsonNode.Parse(l.Wire)!)
@@ -71,6 +72,11 @@ sealed class Captured(Recording tape)
                 if (frame["result"]?["success"] != null)
                     state = Apply(Codec.Result(state, Reports.OfType<ActProposed>().Last().Act, ActEnd.Done,
                         frame["result"]!["contentItems"]![0]!["text"]!.ToString()));
+                if (frame["result"]?["decision"] is { } decision)
+                {
+                    var act = Assert.Single(Requests, pair => JsonNode.DeepEquals(pair.Value, frame["id"]) && pair.Key.Turn == turn).Key;
+                    state = Apply(Codec.Decide(state, act, decision.ToString() == "accept"));
+                }
                 var sent = method == "turn/interrupt" ? stale! : outgoing.Dequeue();
                 Assert.Equal(method, sent["method"]?.ToString());
                 if (method != null && frame["id"] != null) ids.Add(frame["id"]!.ToString(), sent["id"]!.ToString());
@@ -78,7 +84,7 @@ sealed class Captured(Recording tape)
                 if (method == null)
                 {
                     Assert.True(JsonNode.DeepEquals(frame["id"], sent["id"]), line.Source);
-                    if (frame["result"]?["decision"] == null) Assert.True(JsonNode.DeepEquals(frame, sent), line.Source);
+                    Assert.True(JsonNode.DeepEquals(frame, sent), line.Source);
                 }
                 continue;
             }
@@ -113,9 +119,9 @@ sealed class Captured(Recording tape)
             if (method?.EndsWith("/requestApproval") == true)
             {
                 var act = Assert.IsType<ActProposed>(Assert.Single(read.Reports));
-                var answer = JsonNode.Parse(Assert.Single(read.Lines))!;
-                Assert.Equal("accept", answer["result"]!["decision"]!.ToString());
-                Accepted.Add(act.Act, answer["id"]!);
+                Assert.True(act.NeedsDecision);
+                Assert.Empty(read.Lines);
+                Requests.Add(act.Act, frame["id"]!);
             }
         }
         Assert.Equal(Side.Exit, tape.Lines[^1].Side);
@@ -126,8 +132,11 @@ sealed class Captured(Recording tape)
         {
             Reports.AddRange(read.Reports);
             if (Turns.Count > 0) Turns[^1].Reports.AddRange(read.Reports);
-            foreach (var line in read.Lines) outgoing.Enqueue(JsonNode.Parse(line)!);
-            return read.State;
+            var state = read.State;
+            foreach (var line in read.Lines.Select(l => JsonNode.Parse(l)!))
+                if (line["method"]?.ToString() != "skills/list") outgoing.Enqueue(line);
+                else state = Apply(Codec.Read(state, new JsonObject { ["id"] = line["id"]!.DeepClone(), ["result"] = new JsonObject { ["data"] = new JsonArray() } }.ToJsonString()));
+            return state;
         }
     }
 }

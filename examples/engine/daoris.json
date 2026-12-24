@@ -2,5 +2,7 @@
   "paths": { "decisions": "docs/decisions", "backlog": "TASKS.md" },
   "brief": { "path": "AGENTS.md", "words": 900 },
   "names": { "list": "local/sensitive-patterns.txt" },
-  "entries": "docs/entries"
+  "entries": "docs/entries",
+  "map": { "kinds": ["asset"] },
+  "provides": [{ "kind": "asset", "key": "chunk-format" }]
 }

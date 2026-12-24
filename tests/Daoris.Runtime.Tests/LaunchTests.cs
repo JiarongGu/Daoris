@@ -28,7 +28,7 @@ public sealed class LaunchTests : IDisposable
         public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
         {
             Machines.Add(machine);
-            var program = (await machine.StartAsync("probe", [], start.Folder, start.Env, ct)).Required();
+            var program = (await machine.StartAsync("probe", [], start.Folder, start.Env, default, ct)).Required();
             Programs.Add(program);
             return await script.Open(start, sink, machine, ct);
         }
@@ -398,7 +398,7 @@ public sealed class LaunchTests : IDisposable
 
     static async Task StartBarred(IMachine machine)
     {
-        var late = await machine.StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
+        var late = await machine.StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), default, Patience.Token);
         using var streams = late.Value?.Streams;
         Assert.False(late.Done);
     }
@@ -732,7 +732,7 @@ public sealed class LaunchTests : IDisposable
     {
         await using var rig = await Launch();
         var id = await StartWithFailedKill(rig);
-        var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
+        var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), default, Patience.Token);
         var second = (other).Required();
         using var streams = second.Streams;
         var group = second.Tree.Split('/')[0];

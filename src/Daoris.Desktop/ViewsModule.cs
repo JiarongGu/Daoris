@@ -14,6 +14,8 @@ sealed class ViewsModule
     const string Name = "VIEWS";
     readonly IEventBus events;
     internal WindowFeed Feed { get; }
+    /// <summary>What the page calls the person for, or nothing once that is settled. The window hears it. Without one nobody is reminded.</summary>
+    internal Action<Call?>? Called { get; set; }
 
     public ViewsModule(IMessageDispatcher dispatcher, IEventBus events, IFileDialogs? dialogs = null)
     {
@@ -22,15 +24,25 @@ sealed class ViewsModule
         async Task<string?> Pick()
         {
             var result = await (dialogs ?? new Shenora.Windows.FileDialogs()).OpenFolderAsync(new()).ConfigureAwait(false);
-            return result.Success && result.FilePath is { } path ? Drivers.Installed.Platform.Paths.FromSystem(path).Text : null;
+            return result.Success && result.FilePath is { } path && Feed.Current is { } window ? window.Paths.FromSystem(path).Text : null;
         }
+        // Enter the feed in arrival order, off the window thread. Only the start of a press is ordered:
+        // waiting for its reply (a folder picker, for example) must not hold up the next request.
+        var ordered = new TaskFactory(CancellationToken.None, TaskCreationOptions.HideScheduler | TaskCreationOptions.DenyChildAttach,
+            TaskContinuationOptions.None, new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler);
         dispatcher.MapModule(Name, routes =>
         {
-            routes.Route("OPEN", request => Wire(Feed.Open(Read<OpenRequest>(request))));
+            routes.RouteAsync("OPEN", async (request, cancel) =>
+                await ordered.StartNew(() => Wire(Feed.Open(Read<OpenRequest>(request))), cancel).ConfigureAwait(false));
+            routes.Route("CALL", request =>
+            {
+                Called?.Invoke(request.Payload is JsonElement { ValueKind: JsonValueKind.Object } ? Read<Call>(request) : null);
+                return null;
+            });
             routes.RouteAsync("PRESS", async (request, cancel) =>
-                Wire(await Feed.PressAsync(Read<PressRequest>(request), Pick).WaitAsync(cancel).ConfigureAwait(false)));
+                Wire(await ordered.StartNew(() => Feed.PressAsync(Read<PressRequest>(request), Pick)).Unwrap().WaitAsync(cancel).ConfigureAwait(false)));
             routes.RouteAsync("CONTEXT", async (request, cancel) =>
-                Wire(await Feed.ContextAsync(Read<ContextRequest>(request)).WaitAsync(cancel).ConfigureAwait(false)));
+                Wire(await ordered.StartNew(() => Feed.ContextAsync(Read<ContextRequest>(request)), cancel).Unwrap().WaitAsync(cancel).ConfigureAwait(false)));
         });
     }
 
@@ -45,4 +57,6 @@ sealed class ViewsModule
     internal static string Describe(Exception failure) => new Catalogue().Describe(failure);
 
     internal void Send(WindowChange change) => events.Emit(Name, "CHANGE", Wire(change));
+    /// <summary>Leads the page to a place, as a press on it would.</summary>
+    internal void Visit(string place) => events.Emit(Name, "VISIT", Wire(new { place }));
 }

@@ -1,0 +1,108 @@
+.du-documents-compare {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg);
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+}
+
+.du-documents-compare *,
+.du-documents-compare *::before { box-sizing: border-box; }
+
+.du-documents-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-1);
+  min-height: 46px;
+  padding: var(--du-space-1h) var(--du-space-3) var(--du-space-1h) var(--du-space-4);
+  border-bottom: 1px solid var(--du-line);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-compare-summary {
+  margin-inline-end: var(--du-space-1);
+  color: var(--du-subtle);
+}
+
+.du-documents-compare-options {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  margin-inline-start: auto;
+}
+
+.du-documents-compare-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--du-line);
+  background-color: var(--du-sunken);
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-compare-heads > span { padding: var(--du-space-1h) var(--du-space-5); }
+.du-documents-compare-heads > span + span { border-inline-start: 1px solid var(--du-line); }
+
+.du-documents-compare-body { padding-block: var(--du-space-3); }
+
+.du-documents-compare-row { display: grid; }
+.du-documents-compare[data-layout="side"] .du-documents-compare-row { grid-template-columns: 1fr 1fr; }
+
+.du-documents-compare-cell {
+  position: relative;
+  min-width: 0;
+  padding: 0.5em var(--du-space-5);
+}
+
+.du-documents-compare-cell[data-side="after"] { border-inline-start: 1px solid var(--du-line); }
+
+.du-documents-compare[data-layout="inline"] .du-documents-compare-cell > * {
+  max-width: 44em;
+  margin-inline: auto;
+}
+
+/* 整块增删给底色，改动只在字上标出，边上一道竖线提示 */
+.du-documents-compare-cell[data-type="added"]:not(:empty) { background-color: var(--du-added); }
+.du-documents-compare-cell[data-type="removed"]:not(:empty) { background-color: var(--du-removed); }
+
+.du-documents-compare-cell:not([data-type="same"]):not(:empty)::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background-color: var(--du-warning);
+  content: "";
+}
+
+.du-documents-compare-cell[data-type="added"]:not(:empty)::before { background-color: var(--du-success); }
+.du-documents-compare-cell[data-type="removed"]:not(:empty)::before { background-color: var(--du-danger); }
+
+.du-documents-compare-cell:empty {
+  background-image: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--du-ink) 4%, transparent) 6px 7px);
+}
+
+.du-documents-compare-fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-1h);
+  width: 100%;
+  margin-block: var(--du-space-1);
+  padding: var(--du-space-1h);
+  border: 0;
+  background-color: var(--du-sunken);
+  color: var(--du-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-compare-fold:hover { background-color: var(--du-muted); color: var(--du-ink); }
+
+.du-documents-compare-fold:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}

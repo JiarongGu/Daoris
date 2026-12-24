@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using Xunit;
 
 namespace Daoris.Configuration.Tests;
@@ -26,8 +27,21 @@ public sealed class PlanTests
             return Plans.Preview(Given.Of(null, profile, "r"), profile, role, Place, Host.Wiring.Core).Asking!;
         }
 
-        Assert.Equal(["hand_back", "send"], Questions("builder"));
+        Assert.Equal(["ask", "hand_back", "helper.start", "read_source", "send"], Questions("builder"));
         Assert.Empty(Questions("limited"));
+    }
+
+    [Fact]
+    public void A_restricted_role_is_refused_every_act_of_the_providers_own_and_a_full_one_is_asked_only_where_its_rule_says()
+    {
+        var settings = SettingsFile.Read(Host.Wiring.Core, """
+            { "version": 1, "doors": { "run": { "kind": "act.own.run@1", "is": "own" } },
+              "defaults": { "harness": "full", "doors": { "run": "ask" } }, "roles": { "limited": { "harness": "restricted" } } }
+            """, Scope.Machine);
+        OwnRules Own(string role) => Plans.ForRun(null, Profile.Resolve([settings], Place, role), "r", role, Place, Host.Wiring.Core).Own;
+
+        Assert.Equal(OwnRules.Free.With(Cell.Ask, ActClass.Run), Own("builder"));
+        Assert.Equal(OwnRules.None, Own("limited"));
     }
 
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>
@@ -43,7 +57,7 @@ public sealed class PlanTests
         foreach (var (id, role, consumer) in new[] { ("a", "builder", 1), ("b", "reviewer", 2) })
         {
             var profile = Profile.Resolve(Asks, Place, role);
-            var given = Plans.ForRun(consumer, profile, "r");
+            var given = Plans.ForRun(consumer, profile, "r", role, Place, Host.Wiring.Core);
             live[(id, 1)] = new Session(role, Place, Plans.Agent(given, id, role, Place), given, profile.Selected).WithRules(profile);
         }
         var sets = new Dictionary<string, (long, ImmutableArray<string>)> { [live[("a", 1)].Profile] = (100, ["k"]) };
@@ -74,7 +88,7 @@ public sealed class PlanTests
             { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "tool" } }, "defaults": { "doors": { "k": "ask" } } }
             """, Scope.Machine);
         var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "machine") };
-        Assert.Null(Plans.Answered(Host.Wiring.Core, asked, [changed], new(0, new Stored(0, null, default, said), null, null, null)).Grant);
+        Assert.Null(Plans.Answered(Host.Wiring.Core, asked, [changed], StringComparer.Ordinal, new(0, new Stored(0, null, default, said), null, null, null)).Grant);
     }
 
     [Fact]
@@ -83,7 +97,7 @@ public sealed class PlanTests
         var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
         var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "rooms/m") };
         Assert.Equal(new Resolution("once", $"{Plans.Overridden} at rooms/m"),
-            Plans.Answered(Host.Wiring.Core, asked, Asks, new(0, new Stored(0, null, default, said), null, null, null)));
-        Assert.Equal(new Resolution(null, Now: false), Plans.Answered(Host.Wiring.Core, asked, Asks, new(0, null, Kinds.TimedOut, null, null)));
+            Plans.Answered(Host.Wiring.Core, asked, Asks, StringComparer.Ordinal, new(0, new Stored(0, null, default, said), null, null, null)));
+        Assert.Equal(new Resolution(null, Now: false), Plans.Answered(Host.Wiring.Core, asked, Asks, StringComparer.Ordinal, new(0, null, Kinds.TimedOut, null, null)));
     }
 }

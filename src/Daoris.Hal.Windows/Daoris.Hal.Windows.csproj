@@ -2,10 +2,18 @@
   <!-- The platform layer on Windows (design 56, docs/rebuild/37-platform.md): what the contract in Daoris.Hal offers, done
        with .NET's own libraries first and the system's calls where they lack one. -->
   <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>The Windows platform for the Daoris HAL: files, watches and load, with its process, Git and WSL packages.</Description>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
   <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
     <!-- The capture tool's system watch: Daoris.Capture compiles it, the product never carries it. -->
     <Compile Remove="Capture\**" />
-    <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Hal.Windows.Processes\Daoris.Hal.Windows.Processes.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Hal.Wsl\Daoris.Hal.Wsl.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Hal.Git\Daoris.Hal.Git.csproj" />
     <InternalsVisibleTo Include="Daoris.Hal.Windows.Tests" />
     <InternalsVisibleTo Include="Daoris.Capture" />
   </ItemGroup>

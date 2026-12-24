@@ -49,7 +49,12 @@ public sealed class MachineTests
     [InlineData("Queued cold child taking", "stop", "Stopped", "session.state / reply:work.interrupted@1 leave")]
     [InlineData("Queued cold helper taking", "parent ended", "Failed", "session.closed session.state / reply:work.interrupted@1 release")]
     [InlineData("Starting taking role", "fault", "Failed", "session.closed session.state / giveback release")]
-    [InlineData("WaitingOnPerson cold taking a-open", "outcome", "Done", "act.outcome:done session.closed session.state / reply:work.interrupted@1 release")]
+    [InlineData("Starting", "unserved", "Failed", "session.closed session.state / release")]
+    [InlineData("Starting cold worked", "unserved", "Stopped", "session.state / release")]
+    [InlineData("Starting cold worked taking role", "unserved", "Stopped", "session.state / giveback release")]
+    [InlineData("Starting cold worked helper", "unserved", "Failed", "session.closed session.state / release")]
+    [InlineData("Starting cold worked leased", "unserved", "Failed", "session.closed session.state / release")]
+    [InlineData("WaitingOnPerson cold taking a-open", "outcome", "Done", "act.outcome:done session.closed session.state / reply:work.answer@1 release")]
     [InlineData("Starting cold taking role", "stop", "Stopped", "session.state / giveback release answer")]
     [InlineData("Queued cold taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback leave")]
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback leave notify")]
@@ -117,6 +122,7 @@ public sealed class MachineTests
     [InlineData("Queued", "prepared", "Queued", "session.opened / admit")]
     [InlineData("Stopped holding-resume", "prepared", "Starting", "session.opened session.state / answer admit")]
     [InlineData("Stopped holding-resume", "unprepared", "Stopped", "/ refuse: it is not prepared: busy")]
+    [InlineData("Stopped holding-resume", "unserved", "Stopped", "/ refuse: it is not prepared: p has no driver here")]
     [InlineData("requested", "unprepared", "Failed", "session.closed session.state / release")]
     [InlineData("Starting", "admission waits", "Queued", "session.state /")]
     [InlineData("Queued", "admitted", "Starting", "session.state / open")]
@@ -132,6 +138,9 @@ public sealed class MachineTests
     [InlineData("Stopped turning holding-stop", "intent", "Stopped", "act.intent act.cutoff /")]
     [InlineData("Acting a-open", "outcome", "Working", "act.outcome:done session.state / result")]
     [InlineData("Acting a-open o-open", "outcome", "Acting", "act.outcome:done / result")]
+    [InlineData("Acting a-open", "door refused", "Working", "act.outcome:refused session.state / result")]
+    [InlineData("Acting a-open", "door interrupted", "Working", "act.cutoff session.state / result")]
+    [InlineData("Stopped a-open", "door withdrawn", "Stopped", "act.cutoff / release")]
     [InlineData("Stopped turning holding-stop", "seen intent", "Stopped", "act.intent /")]
     [InlineData("Stopped turning holding-stop o-open", "done", "Stopped", "act.outcome:done /")]
     [InlineData("Working", "seen intent", "Acting", "act.intent session.state /")]
@@ -194,6 +203,12 @@ public sealed class MachineTests
                 .Where(i => words.Contains($"{i.Act.Id}-open")).ToImmutableDictionary(i => i.Act, i => new OpenAct(6, i)),
         };
         if (state == "requested") session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "work", "build it", null));
+        if (words.Contains("leased"))
+            session = Session.Fold(null, new SessionFact.Requested("s", "builder", new Place("w"), "work", "build it", null) { Lease = "copy" }) with
+                { State = session!.State, Attempt = 1, Entries = session.Entries };
+        if (words.Contains("worked"))
+            session = Rig.Fold(session!, new SessionFact.RunOpened("s", 1, new Cast("p"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
+                new SessionFact.RunClosed("s", 1, "parked", RunCause.Runtime));
         if (words.Contains("unpinned")) session = session! with { Entries = [], PendingBrief = "build" };
         if (words.Contains("streaming")) session = Session.Fold(session, new SessionFact.Streamed("s", "draft"));
         if (words.Contains("child"))
@@ -253,6 +268,7 @@ public sealed class MachineTests
             "settled" => new Input.Settled(1, new()),
             "prepared" => new Input.Prepared(new SessionFact.Opened("s", session!.Attempt + 1, "builder", new Place("w"), null, 7)),
             "unprepared" => new Input.Unprepared("busy"),
+            "unserved" => new Input.Unserved(new(new("p"), Configuration.Obstacle.Driver, "has no driver here")),
             "backoff ended" => new Input.Retry(1, 1),
             "no summary" => new Input.NoSummary(new(90, 5, 80, null), new("recap"), "missing"),
             "admission waits" => new Input.Admission(session!.Attempt, Given: false),
@@ -262,6 +278,8 @@ public sealed class MachineTests
             "withdrawn" => new Input.Published(Own.Act, new(7, null, Kinds.Ended, null, null)),
             "refused" => new Input.Published(Own.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
             "door refused" => new Input.Published(Intent.Act, new(7, null, Kinds.Refused, "denied by rule 7", null)),
+            "door interrupted" => new Input.Published(Intent.Act, new(7, null, Kinds.Interrupted, null, null)),
+            "door withdrawn" => new Input.Published(Intent.Act, new(7, null, Kinds.Ended, null, null)),
             "outcome" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s")), null, null, null)),
             "helper started" => new Input.Published(Intent.Act, new(7, new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s") { Text = "7" }), null, null, null)),
             _ => new Input.FromRun(1, happened switch

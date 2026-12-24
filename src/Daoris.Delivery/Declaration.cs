@@ -1,25 +1,31 @@
 using System.Text.Json;
-using Daoris.Admission;
+using Daoris.Commands;
 using Daoris.Copies;
 
 namespace Daoris.Delivery;
 
-public sealed record Check(string Name, string? Run, int Minutes, string? Role = null, string? Scope = null)
+/// <summary>How a check is read from a project's declaration and started.</summary>
+public static class DeclaredChecks
 {
-    public static Check[] Declared(string? text)
+    extension(Check)
     {
-        try { return Declaration.Parse(text).Checks; }
-        catch (DeclarationRefused error) { throw new JsonException(error.Message, error); }
+        public static Check[] Declared(string? text)
+        {
+            try { return Declaration.Parse(text).Checks; }
+            catch (DeclarationRefused error) { throw new JsonException(error.Message, error); }
+        }
     }
 
-    internal string Key => JsonSerializer.Serialize(new[] { Name, Scope });
-
-    internal string[] Arguments() => ProgramRunner.Arguments(Run!) switch
+    extension(Check check)
     {
-        null => throw new DeclarationRefused($"Unclosed quote in {Name}."),
-        [] => throw new DeclarationRefused($"Name a program for {Name}."),
-        var argv => argv,
-    };
+        internal string Key => JsonSerializer.Serialize(new[] { check.Name, check.Scope });
+
+        internal string[] Arguments()
+        {
+            try { return CommandLine.Program(check.Run!); }
+            catch (CommandLineException error) { throw new DeclarationRefused($"{check.Name} cannot run as written. {error.Message}"); }
+        }
+    }
 }
 
 sealed class DeclarationRefused(string message) : Exception(message);

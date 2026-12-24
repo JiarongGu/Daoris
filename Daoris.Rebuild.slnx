@@ -1,15 +1,78 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Daoris.Kernel/Daoris.Kernel.csproj" />
-    <Project Path="tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
-    <Project Path="src/Daoris.Hal/Daoris.Hal.csproj" />
-    <Project Path="src/Daoris.Hal.Windows/Daoris.Hal.Windows.csproj" />
-    <Project Path="tests/Daoris.Hal.Tests/Daoris.Hal.Tests.csproj" />
-    <Project Path="tests/Daoris.Hal.Windows.Tests/Daoris.Hal.Windows.Tests.csproj" />
+  <Folder Name="/Core/">
+    <Project Path="src/Core/Daoris.Kernel/Daoris.Kernel.csproj" />
+    <Project Path="tests/Core/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
+    <Project Path="src/Core/Daoris.Hal/Daoris.Hal.csproj" />
+    <Project Path="tests/Core/Daoris.Hal.Tests/Daoris.Hal.Tests.csproj" />
     <Project Path="tests/Daoris.Testing/Daoris.Testing.csproj" />
+    <Project Path="src/Daoris.Hal.Calls/Daoris.Hal.Calls.csproj" />
     <Project Path="src/Daoris.Hal.Protocol/Daoris.Hal.Protocol.csproj" />
     <Project Path="src/Daoris.Hal.Service/Daoris.Hal.Service.csproj" />
     <Project Path="tests/Daoris.Hal.Service.Tests/Daoris.Hal.Service.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/" />
+  <Folder Name="/Packages/Accounts/">
+    <Project Path="src/Packages/Daoris.Accounts/Daoris.Accounts.csproj" />
+    <Project Path="tests/Packages/Daoris.Accounts.Tests/Daoris.Accounts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Admission/">
+    <Project Path="src/Packages/Daoris.Admission.Scheduling/Daoris.Admission.Scheduling.csproj" />
+    <Project Path="tests/Packages/Daoris.Admission.Scheduling.Tests/Daoris.Admission.Scheduling.Tests.csproj" />
+    <Project Path="examples/programs/Daoris.Example.Machine/Daoris.Example.Machine.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Context/">
+    <Project Path="src/Packages/Daoris.Runtime.Context/Daoris.Runtime.Context.csproj" />
+    <Project Path="tests/Packages/Daoris.Runtime.Context.Tests/Daoris.Runtime.Context.Tests.csproj" />
+    <Project Path="examples/Daoris.Example.Context/Daoris.Example.Context.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Events/">
+    <Project Path="src/Packages/Daoris.Configuration.Protocol/Daoris.Configuration.Protocol.csproj" />
+    <Project Path="src/Packages/Daoris.Runtime.Facts/Daoris.Runtime.Facts.csproj" />
+    <Project Path="src/Packages/Daoris.Views.Display/Daoris.Views.Display.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Map/">
+    <Project Path="src/Packages/Daoris.Map.Analysis/Daoris.Map.Analysis.csproj" />
+    <Project Path="src/Packages/Daoris.Map.Facts/Daoris.Map.Facts.csproj" />
+    <Project Path="tests/Packages/Daoris.Map.Analysis.Tests/Daoris.Map.Analysis.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Driver.Protocol/">
+    <Project Path="src/Packages/Daoris.Driver.Protocol/Daoris.Driver.Protocol.csproj" />
+    <Project Path="tests/Packages/Daoris.Driver.Protocol.Tests/Daoris.Driver.Protocol.Tests.csproj" />
+    <Project Path="examples/programs/Daoris.Example.Toolbox/Daoris.Example.Toolbox.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Commands/">
+    <Project Path="src/Packages/Daoris.Commands/Daoris.Commands.csproj" />
+    <Project Path="tests/Packages/Daoris.Commands.Tests/Daoris.Commands.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Git/">
+    <Project Path="src/Packages/Daoris.Hal.Git/Daoris.Hal.Git.csproj" />
+    <Project Path="src/Packages/Daoris.Repositories/Daoris.Repositories.csproj" />
+    <Project Path="tests/Packages/Daoris.Hal.Git.Tests/Daoris.Hal.Git.Tests.csproj" />
+    <Project Path="tests/Packages/Daoris.Hal.Git.Windows.Tests/Daoris.Hal.Git.Windows.Tests.csproj" />
+    <Project Path="tests/Packages/Daoris.Repositories.Tests/Daoris.Repositories.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Passages/">
+    <Project Path="src/Packages/Daoris.Passages/Daoris.Passages.csproj" />
+    <Project Path="tests/Packages/Daoris.Passages.Tests/Daoris.Passages.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Work/">
+    <Project Path="src/Packages/Daoris.Delivery.Facts/Daoris.Delivery.Facts.csproj" />
+    <Project Path="src/Packages/Daoris.Work.Facts/Daoris.Work.Facts.csproj" />
+    <Project Path="tests/Packages/Daoris.Work.Facts.Tests/Daoris.Work.Facts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/Windows.Processes/">
+    <Project Path="src/Packages/Daoris.Hal.Windows.Processes/Daoris.Hal.Windows.Processes.csproj" />
+    <Project Path="tests/Packages/Daoris.Hal.Windows.Processes.Tests/Daoris.Hal.Windows.Processes.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Packages/WSL/">
+    <Project Path="src/Packages/Daoris.Hal.Wsl/Daoris.Hal.Wsl.csproj" />
+    <Project Path="tests/Packages/Daoris.Hal.Wsl.Tests/Daoris.Hal.Wsl.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Platform/">
+    <Project Path="src/Daoris.Hal.Windows/Daoris.Hal.Windows.csproj" />
+    <Project Path="tests/Daoris.Hal.Windows.Tests/Daoris.Hal.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Services/">
     <Project Path="src/Daoris.Admission/Daoris.Admission.csproj" />
     <Project Path="tests/Daoris.Admission.Tests/Daoris.Admission.Tests.csproj" />
     <Project Path="src/Daoris.Copies/Daoris.Copies.csproj" />
@@ -20,7 +83,11 @@
     <Project Path="tests/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
     <Project Path="src/Daoris.Configuration/Daoris.Configuration.csproj" />
     <Project Path="src/Daoris.Records/Daoris.Records.csproj" />
+    <Project Path="src/Daoris.Plugins.Protocol/Daoris.Plugins.Protocol.csproj" />
+    <Project Path="src/Daoris.Plugins.Connections/Daoris.Plugins.Connections.csproj" />
+    <Project Path="tests/Daoris.Plugins.Connections.Tests/Daoris.Plugins.Connections.Tests.csproj" />
     <Project Path="src/Daoris.Plugins/Daoris.Plugins.csproj" />
+    <Project Path="src/Daoris.Plugins.Packages/Daoris.Plugins.Packages.csproj" />
     <Project Path="tests/Daoris.Plugins.Tests/Daoris.Plugins.Tests.csproj" />
     <Project Path="tests/Daoris.Plugins.Windows.Tests/Daoris.Plugins.Windows.Tests.csproj" />
     <Project Path="src/Daoris.Map/Daoris.Map.csproj" />
@@ -31,7 +98,33 @@
     <Project Path="src/Daoris.Runtime/Daoris.Runtime.csproj" />
     <Project Path="tests/Daoris.Runtime.Tests/Daoris.Runtime.Tests.csproj" />
     <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
+    <Project Path="src/Daoris.Work.Service/Daoris.Work.Service.csproj" />
     <Project Path="tests/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Echo/Daoris.Example.Echo.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Paper/Daoris.Example.Paper.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Headroom/Daoris.Example.Headroom.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Journal/Daoris.Example.Journal.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Daybook/Daoris.Example.Daybook.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Daybook/tests/Daoris.Example.Daybook.Tests.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Scribe/Daoris.Example.Scribe.csproj" />
+    <Project Path="examples/extensions/Daoris.Example.Scribe/tests/Daoris.Example.Scribe.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Drivers/">
+    <Project Path="src/Daoris.Extension/Daoris.Extension.csproj" />
+    <Project Path="src/Daoris.Extension.Services/Daoris.Extension.Services.csproj" />
+    <Project Path="tests/Daoris.Extension.Tests/Daoris.Extension.Tests.csproj" />
+    <Project Path="src/Daoris.Driver/Daoris.Driver.csproj" />
+    <Project Path="tests/Daoris.Driver.Tests/Daoris.Driver.Tests.csproj" />
+    <Project Path="src/Daoris.Driver.Acp/Daoris.Driver.Acp.csproj" />
+    <Project Path="src/Daoris.Driver.Claude/Daoris.Driver.Claude.csproj" />
+    <Project Path="tests/Daoris.Driver.Claude.Tests/Daoris.Driver.Claude.Tests.csproj" />
+    <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />
+    <Project Path="tests/Daoris.Driver.Codex.Tests/Daoris.Driver.Codex.Tests.csproj" />
+    <Project Path="src/Daoris.Driver.Grok/Daoris.Driver.Grok.csproj" />
+    <Project Path="tests/Daoris.Driver.Grok.Tests/Daoris.Driver.Grok.Tests.csproj" />
+    <Project Path="tests/Daoris.Driver.Cross.Tests/Daoris.Driver.Cross.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Desktop/">
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
     <Project Path="tests/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
     <Project Path="src/Daoris.Views.Generator/Daoris.Views.Generator.csproj" />
@@ -42,14 +135,8 @@
     <Project Path="src/Daoris.Desktop/Daoris.Desktop.csproj" />
     <Project Path="tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj" />
     <Project Path="tests/Daoris.Desktop.E2E.Tests/Daoris.Desktop.E2E.Tests.csproj" />
-    <Project Path="src/Daoris.Driver/Daoris.Driver.csproj" />
-    <Project Path="src/Daoris.Driver.Claude/Daoris.Driver.Claude.csproj" />
-    <Project Path="tests/Daoris.Driver.Claude.Tests/Daoris.Driver.Claude.Tests.csproj" />
-    <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />
-    <Project Path="tests/Daoris.Driver.Codex.Tests/Daoris.Driver.Codex.Tests.csproj" />
-    <Project Path="src/Daoris.Driver.Grok/Daoris.Driver.Grok.csproj" />
-    <Project Path="tests/Daoris.Driver.Grok.Tests/Daoris.Driver.Grok.Tests.csproj" />
-    <Project Path="tests/Daoris.Driver.Cross.Tests/Daoris.Driver.Cross.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
     <Project Path="src/Daoris.Capture/Daoris.Capture.csproj" />
     <Project Path="tests/Daoris.Capture.Tests/Daoris.Capture.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />

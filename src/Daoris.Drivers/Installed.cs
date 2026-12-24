@@ -1,22 +1,29 @@
+using Daoris.Driver.Acp;
 using Daoris.Driver.Claude;
 using Daoris.Driver.Codex;
 using Daoris.Driver.Grok;
+using Daoris.Extension;
 using Daoris.Hal;
 using Daoris.Hal.Windows;
 using Daoris.Host;
-using Daoris.Runtime;
+using Daoris.Plugins.Packages;
 
 namespace Daoris.Drivers;
 
-/// <summary>Both entry points use this build's drivers.</summary>
+/// <summary>What this build brings, the same for both entry points: the system that finds the home, its drivers and the folders it can
+/// read, each an extension like the ones a person installs beside or over it.</summary>
 public static class Installed
 {
     public static IPlatform Platform { get; } = new WindowsPlatform();
 
-    public static IDriver[] Models(TimeProvider clock) => [new CodexDriver([], clock), new ClaudeDriver("", [], clock), new GrokDriver(clock)];
+    public static int? Enter(string[] args) => Driver.SignIn.Enter(args,
+        Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "daoris-host.exe" : "daoris-host"))
+        ?? Platform.Enter(args) ?? AcpTools.Enter(args);
 
-    public static HostRuntime Start(Home home) =>
-        HostRuntime.Create(home, Models(TimeProvider.System), TimeProvider.System);
+    public static IExtension[] Extensions => [new Codex(), new Claude(), new Grok(), new AcpPrograms(), new PackageDriver()];
 
-    static Task<int> Main(string[] args) => ConsoleSeat.RunAsync(args, () => Start(Home.Resolve(Platform)));
+    public static HostRuntime Start(Home home) => HostRuntime.Create(home, Extensions, TimeProvider.System);
+
+    static async Task<int> Main(string[] args) =>
+        Enter(args) ?? await ConsoleSeat.RunAsync(args, () => Start(Home.Resolve(Platform))).ConfigureAwait(false);
 }

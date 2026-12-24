@@ -1,0 +1,54 @@
+.du-documents-settings {
+  display: grid;
+  box-sizing: border-box;
+  gap: var(--du-space-3);
+  width: 288px;
+  max-width: 100%;
+  padding: var(--du-space-4);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-settings-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--du-space-3);
+}
+
+.du-documents-settings-line > span { flex: none; color: var(--du-subtle); }
+.du-documents-settings-line > .du-documents-segments { width: 184px; }
+
+.du-documents-settings-size {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 184px;
+}
+
+.du-documents-settings-size > output { font-variant-numeric: tabular-nums; }
+.du-documents-settings-serif { font-family: var(--du-font-display); }
+
+.du-documents-settings-checks {
+  display: grid;
+  gap: var(--du-space-2);
+  padding-top: var(--du-space-3);
+  border-top: 1px solid var(--du-line);
+}
+
+.du-documents-settings-checks > label {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  cursor: pointer;
+}
+
+.du-documents-settings-checks input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--du-accent);
+}
+
+.du-documents-settings > button { justify-self: end; }

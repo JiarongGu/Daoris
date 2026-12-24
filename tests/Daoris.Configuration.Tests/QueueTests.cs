@@ -25,7 +25,7 @@ public sealed class QueueTests
     [Fact]
     public void A_glob_names_the_same_conflict_in_either_request_order()
     {
-        string? Conflict(params string[] kinds) => Host.Wiring.Compose(new Service("board", [], [.. kinds], [])).Conflict("board.*");
+        string? Conflict(params string[] kinds) => Host.Wiring.Core.With(new("board", [], [.. kinds], [])).Conflict("board.*");
         Assert.Equal(Conflict("board.wait", "board.read"), Conflict("board.read", "board.wait"));
     }
 
@@ -92,7 +92,7 @@ public sealed class QueueTests
     public async Task Cancellation_during_a_refused_declaration_prevents_a_rejection_commit()
     {
         await using var rig = await Running();
-        var sessions = new Sessions(rig.Config, FakeClock.Lease);
+        var sessions = new Sessions(rig.Config, Host.Wiring.Core, FakeClock.Lease);
         using var until = new CancellationTokenSource();
         var declaring = rig.Store.Committed(c => c.Messages.Any(m => m.Message.Kind == Kinds.GroupCreate), _ => until.Cancel());
         var changed = SettingsFile.Read(Host.Wiring.Core, Reviews.Replace(Work, "work.other@1"), Scope.Machine);

@@ -1,0 +1,272 @@
+/*
+  道衍组件库的共享变量。所有目录都从这里取色、取距、取字号，不另写数值。
+
+  约定的十个名字
+    --du-bg         页面底色
+    --du-surface    浮在底色上的面：卡片、输入框、消息
+    --du-muted      压低一级的填充：次要按钮、标签底、代码底（是底色，不是字色）
+    --du-ink        正文
+    --du-subtle     次要文字（是字色，不是底色）
+    --du-line       细线
+    --du-accent     蓝色主色，可作填充、图标、文字
+    --du-on-accent  主色填充上的文字
+    --du-danger     失败与不可撤销，可作填充、图标、文字
+    --du-radius     标准圆角
+
+  日夜
+    每个颜色只声明一次，用 light-dark() 同时写两面，由 color-scheme 决定取哪一面。
+    根上写 data-theme="light" 或 "dark"；不写则跟随系统。
+    页面里任意一块写上 data-theme，就成为一座独立的日夜小岛。
+
+  对比度
+    正文、次要文字、主色、危险色在 bg、surface、muted 上都不低于 4.5:1。
+    --du-faint 只用于占位、时间、序号这类可以不看的内容。
+*/
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- 面 ---------- */
+  --du-bg: light-dark(#ffffff, #1e2023);
+  --du-surface: light-dark(#ffffff, #26282c);
+  --du-raised: light-dark(#ffffff, #303338);
+  --du-muted: light-dark(#f2f3f5, #33363b);
+  --du-sunken: light-dark(#f7f8fa, #17181b);
+
+  /* ---------- 墨 ---------- */
+  --du-ink: light-dark(#1b1d21, #f0f1f3);
+  --du-subtle: light-dark(#515660, #c1c4cb);
+  --du-faint: light-dark(#636c78, #adb2bb);
+  --du-disabled: light-dark(#a1a7b0, #696e77);
+
+  /* ---------- 线 ---------- */
+  --du-line: light-dark(#e5e8ec, #3b3e44);
+  --du-line-strong: light-dark(#d4d8de, #484d56);
+  /* 没有读数的底纹。条、图、日历都用它，和零分开。 */
+  --du-hatch: repeating-linear-gradient(135deg, var(--du-line-strong) 0 1px, transparent 1px 4px);
+
+  /* ---------- 主色 ---------- */
+  --du-accent: light-dark(#2459cd, #81aeff);
+  --du-on-accent: light-dark(#ffffff, #0a1a38);
+  --du-accent-ink: light-dark(#194db8, #a4c5ff);
+  --du-accent-soft: light-dark(#e9f0ff, #223756);
+
+  /* ---------- 语义色：本色、软底上的字、软底 ---------- */
+  --du-danger: light-dark(#b22c3a, #ea7c81);
+  --du-on-danger: light-dark(#ffffff, #2a0d10);
+  --du-danger-ink: light-dark(#9c2431, #f3a3a5);
+  --du-danger-soft: light-dark(#fbe8e8, #472426);
+
+  --du-success: light-dark(#3a7546, #7fb685);
+  --du-on-success: light-dark(#ffffff, #0f2013);
+  --du-success-ink: light-dark(#33673e, #a0cda4);
+  --du-success-soft: light-dark(#e6f1e6, #24382a);
+
+  --du-warning: light-dark(#8f6000, #dba83f);
+  --du-on-warning: light-dark(#ffffff, #261a02);
+  --du-warning-ink: light-dark(#7a5100, #e9c274);
+  --du-warning-soft: light-dark(#faeed3, #40321a);
+
+  --du-info: light-dark(#376a9f, #82b0de);
+  --du-on-info: light-dark(#ffffff, #0c1a28);
+  --du-info-ink: light-dark(#305c8c, #a6c8ea);
+  --du-info-soft: light-dark(#e6eef6, #223446);
+
+  /* ---------- 分类色：头像、图表、标签。只用来区分，不表达好坏 ---------- */
+  --du-hue-1: light-dark(#a04b2a, #e39a7b);
+  --du-hue-1-soft: light-dark(#f6e3d9, #4a2e23);
+  --du-hue-2: light-dark(#8a6212, #d9b25c);
+  --du-hue-2-soft: light-dark(#f5e9cb, #41341a);
+  --du-hue-3: light-dark(#5c7029, #b0c578);
+  --du-hue-3-soft: light-dark(#eaf0d8, #333b20);
+  --du-hue-4: light-dark(#2f7563, #7fc2ae);
+  --du-hue-4-soft: light-dark(#dcefe9, #1f3b34);
+  --du-hue-5: light-dark(#2f6c8f, #86bbd9);
+  --du-hue-5-soft: light-dark(#dceaf2, #20384a);
+  --du-hue-6: light-dark(#5a5fa8, #aeb2ea);
+  --du-hue-6-soft: light-dark(#e6e7f6, #30325a);
+  --du-hue-7: light-dark(#87508f, #d3a3da);
+  --du-hue-7-soft: light-dark(#f2e4f4, #432d48);
+  --du-hue-8: light-dark(#a3476a, #e79ab6);
+  --du-hue-8-soft: light-dark(#f8e2ea, #4a2736);
+
+  /* ---------- 代码与对比 ---------- */
+  --du-code-bg: light-dark(#f7f8fa, #17181b);
+  --du-code-ink: light-dark(#2e2c27, #e5e8ec);
+  --du-code-comment: light-dark(#636c78, #adb2bb);
+  --du-code-keyword: light-dark(#194db8, #a4c5ff);
+  --du-code-string: light-dark(#4b6b2f, #b0c578);
+  --du-code-number: light-dark(#7a5100, #e9c274);
+  --du-code-name: light-dark(#305c8c, #a6c8ea);
+  --du-code-type: light-dark(#87508f, #d3a3da);
+  --du-added: light-dark(#e4f2e4, #20352a);
+  --du-added-strong: light-dark(#bfe0c1, #2a4c33);
+  --du-removed: light-dark(#fbe6e5, #412527);
+  --du-removed-strong: light-dark(#f3c1c1, #6b3438);
+
+  /* 查找：每一处命中，和眼下停着的那一处 */
+  --du-found: light-dark(#fbe7a1, #5f4e17);
+  --du-on-found: light-dark(#1b1d21, #fbf5e2);
+  --du-found-now: light-dark(#f0a24f, #e0974a);
+  --du-on-found-now: light-dark(#1b1d21, #24160a);
+
+  /* ---------- 圆角：外层用大的，里层用小一级的 ---------- */
+  --du-radius-xs: 4px;
+  --du-radius-sm: 6px;
+  --du-radius: 10px;
+  --du-radius-lg: 14px;
+  --du-radius-xl: 20px;
+  --du-radius-full: 999px;
+
+  /* ---------- 间距：四的倍数，2 与 6 留给控件内部 ---------- */
+  --du-space-0: 0px;
+  --du-space-half: 2px;
+  --du-space-1: 4px;
+  --du-space-1h: 6px;
+  --du-space-2: 8px;
+  --du-space-3: 12px;
+  --du-space-4: 16px;
+  --du-space-5: 20px;
+  --du-space-6: 24px;
+  --du-space-8: 32px;
+  --du-space-10: 40px;
+  --du-space-12: 48px;
+  --du-space-16: 64px;
+
+  /* ---------- 字体：西文在前，汉字随后，两者同一粗细 ---------- */
+  --du-font: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --du-font-display: "Source Serif 4", "Iowan Old Style", Georgia, "Source Han Serif SC", "Noto Serif SC", "Songti SC",
+    "Microsoft YaHei UI", serif;
+  --du-font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, "PingFang SC", "Microsoft YaHei UI", monospace;
+
+  --du-weight-normal: 400;
+  --du-weight-medium: 500;
+  --du-weight-strong: 600;
+
+  /* ---------- 动 ---------- */
+  --du-fast: 110ms;
+  --du-normal: 180ms;
+  --du-slow: 300ms;
+  --du-ease: cubic-bezier(0.2, 0, 0.1, 1);
+  --du-ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --du-ease-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+
+  /* ---------- 层：数值拉开，应用可以插在中间 ---------- */
+  --du-z-sticky: 10;
+  --du-z-drawer: 100;
+  --du-z-dialog: 200;
+  --du-z-popover: 300;
+  --du-z-toast: 400;
+  --du-z-hint: 500;
+}
+
+/*
+  由上面的变量算出来的值。它们在每座主题小岛、每个密度和字号范围上重新计算，
+  所以在外层改一次 --du-accent 或 --du-scale，里面的悬停、按下、描边、字号都会跟着变。
+*/
+:root,
+[data-theme],
+[data-density],
+[data-text-size] {
+  /* 盖在任何底上的一层薄墨：悬停、按下、选中 */
+  --du-hover: color-mix(in srgb, var(--du-ink) 5.5%, transparent);
+  --du-active: color-mix(in srgb, var(--du-ink) 10%, transparent);
+  --du-selected: color-mix(in srgb, var(--du-ink) 7.5%, transparent);
+
+  --du-accent-hover: color-mix(in srgb, var(--du-accent) 90%, var(--du-ink));
+  --du-accent-active: color-mix(in srgb, var(--du-accent) 80%, var(--du-ink));
+  --du-accent-line: color-mix(in srgb, var(--du-accent) 38%, transparent);
+  --du-danger-hover: color-mix(in srgb, var(--du-danger) 90%, var(--du-ink));
+  --du-danger-active: color-mix(in srgb, var(--du-danger) 80%, var(--du-ink));
+
+  /* 键盘焦点：先空出一圈底色，再画主色 */
+  --du-focus: 0 0 0 2px var(--du-bg), 0 0 0 4px var(--du-accent);
+  /* 输入类控件：边线自己变色，外面一圈柔光 */
+  --du-focus-field: 0 0 0 3px color-mix(in srgb, var(--du-accent) 20%, transparent);
+
+  --du-scrim: light-dark(rgb(19 30 48 / 0.32), rgb(0 0 0 / 0.55));
+  --du-shadow-1: 0 1px 2px light-dark(rgb(19 30 48 / 0.06), rgb(0 0 0 / 0.28));
+  --du-shadow-2: 0 1px 2px light-dark(rgb(19 30 48 / 0.05), rgb(0 0 0 / 0.3)),
+    0 6px 20px -4px light-dark(rgb(19 30 48 / 0.12), rgb(0 0 0 / 0.42));
+  --du-shadow-3: 0 2px 6px light-dark(rgb(19 30 48 / 0.06), rgb(0 0 0 / 0.32)),
+    0 20px 48px -12px light-dark(rgb(19 30 48 / 0.22), rgb(0 0 0 / 0.6));
+
+  /* 字号：整套随 --du-scale 缩放。2xs 只给数字和拉丁字母，汉字不小于 xs */
+  --du-text-2xs: calc(11px * var(--du-scale, 1));
+  --du-text-xs: calc(12px * var(--du-scale, 1));
+  --du-text-sm: calc(13px * var(--du-scale, 1));
+  --du-text-md: calc(14px * var(--du-scale, 1));
+  --du-text-lg: calc(16px * var(--du-scale, 1));
+  --du-text-xl: calc(18px * var(--du-scale, 1));
+  --du-text-2xl: calc(22px * var(--du-scale, 1));
+  --du-text-3xl: calc(28px * var(--du-scale, 1));
+  --du-text-4xl: calc(36px * var(--du-scale, 1));
+  --du-leading-tight: 1.3;
+  --du-leading: 1.6;
+  --du-leading-loose: 1.8;
+
+  /* 控件高度：同一行里的按钮、输入框、选择框用同一个尺寸就能对齐 */
+  --du-control-xs: calc(24px * var(--du-scale, 1) - var(--du-tighten, 0px));
+  --du-control-sm: calc(28px * var(--du-scale, 1) - var(--du-tighten, 0px));
+  --du-control-md: calc(34px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+  --du-control-lg: calc(42px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+}
+
+/* 用手指操作时控件整体放大，同一行仍然对齐 */
+@media (pointer: coarse) {
+  :root,
+  [data-theme],
+  [data-density],
+  [data-text-size] {
+    --du-control-xs: calc(32px * var(--du-scale, 1) - var(--du-tighten, 0px));
+    --du-control-sm: calc(36px * var(--du-scale, 1) - var(--du-tighten, 0px));
+    --du-control-md: calc(40px * var(--du-scale, 1) - var(--du-tighten, 0px));
+    --du-control-lg: calc(46px * var(--du-scale, 1) - var(--du-tighten, 0px));
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-density="comfortable"] {
+  --du-tighten: 0px;
+}
+
+[data-density="compact"] {
+  --du-tighten: 2px;
+}
+
+[data-text-size="small"] {
+  --du-scale: 0.93;
+}
+
+[data-text-size="medium"] {
+  --du-scale: 1;
+}
+
+[data-text-size="large"] {
+  --du-scale: 1.13;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --du-subtle: light-dark(#45433c, #d8d3c7);
+    --du-faint: light-dark(#57544b, #bfbaae);
+    --du-line: light-dark(#a39e90, #7a766b);
+    --du-line-strong: light-dark(#6f6b60, #a9a497);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --du-fast: 0ms;
+    --du-normal: 0ms;
+    --du-slow: 0ms;
+  }
+}

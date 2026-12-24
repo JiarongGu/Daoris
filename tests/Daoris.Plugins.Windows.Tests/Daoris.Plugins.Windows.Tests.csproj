@@ -8,8 +8,11 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <ProjectReference Include="..\..\src\Daoris.Plugins\Daoris.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Plugins.Packages\Daoris.Plugins.Packages.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
     <Compile Include="..\Daoris.Testing\Scratch.cs" Link="Scratch.cs" />
+    <!-- The example a person installs, as it stands in the repository. -->
+    <Content Include="..\..\examples\plugins\reading-list\**" LinkBase="reading-list" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -19,6 +19,7 @@ public sealed class AccountTests
         const string reply = """
             {"method":"_x.ai/mcp/servers_updated","params":{}}
             {"id":2,"result":{"_meta":{"email":"agent@example.test"}}}
+            {"id":3,"error":{"code":-32601,"message":"Method not found"}}
             """;
         var found = await Login.Inspect(new StringReader(offer.Replace("grok.com", "cached_token") + "\n" + reply), messages, default);
         Assert.Equal((AccountPhase.SignedIn, "agent@example.test", "sky"), (found.Phase, found.Identity, Assert.Single(found.Models!)));

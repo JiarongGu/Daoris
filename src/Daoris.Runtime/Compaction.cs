@@ -5,111 +5,105 @@ using static Daoris.Runtime.SessionState;
 
 namespace Daoris.Runtime;
 
-public sealed record Pressure(long Fill, long Next, long Threshold, long? Live);
-
-public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int Retain, int Head)
+/// <summary>A session's side of making room (note 163). <see cref="WindowBudget"/> decides what gives way. This says what a session has open, whose count
+/// holds, and writes the change down.</summary>
+static class Compaction
 {
-    // Settlement finishes the resident run's compaction after folding its close.
-    // A fresh admission already targets the next run, even on the same cast.
-    (int Run, Cast Cast)? Target { get; init; }
-    internal Report.Fill? Live(Session s) => Target is { } target ? s.LiveFor(target.Run, target.Cast) : s.Live;
-
-    internal static WindowBudget? For(Session session, Card? card, Given? given, Policy policy)
+    /// <summary><paramref name="asked"/> is the person's wish for room, which is measured in a window of unknown size against what it holds.
+    /// <paramref name="given"/> is what the attempt runs with, none where none is held, and <paramref name="account"/> what is known of the models there.</summary>
+    internal static WindowBudget? Budget(Session session, Card? card, Cast on, WindowRules rules, bool asked, Given? given = null, AccountModels? account = null)
     {
-        if (card is null || given is null ||
-            RunPlan.Resolve(session, card, given.Cast, policy.Reserve) is not { Cast: var cast, Limit: { } limit }) return null;
-        var settings = given.Compaction;
-        return new(limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head)
-            { Target = (session.LogicalRun, cast) };
-    }
-
-    Pressure? Measure(Session s, Window window)
-    {
-        var live = Live(s);
-        var (fill, next) = window.Cost(s.NextInput, live);
-        var threshold = (long)Limit * Threshold / 100;
-        return fill > threshold - next ? new(window.Fill, next, threshold, live?.Tokens) : null;
-    }
-
-    internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
-    {
-        if (session.Limits.Wait is not null || session.Inputs.Count <= Retain) return ([], null);
-        var pressure = Measure(session, window);
-        if (pressure is null) return ([], null);
-        var recent = session.Inputs[^Retain];
-        var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
-        bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion?.Entry.N
-            && !(e.Act is { } act && session.Open.ContainsKey(act))
-            && !(e.QuestionId is { } id && session.Questions.ContainsKey(id));
-
-        var changes = ImmutableArray.CreateBuilder<SessionFact.Trimmed>();
-        IEnumerable<Window.Item> Older() => window.Items.TakeWhile(i => i.Entry.N != recent && i.Entry.N != uncovered);
-
-        void Apply(SessionFact.Trimmed change)
+        if (card?.Resolve(on.Model) is null) return null;
+        var size = session.Readings.SizeFor(on, card, rules.Reserve, account);
+        // Settled before the step: it can close the run and still finish what that run's count began. A run opened since then has read nothing yet.
+        var anew = !session.Resident || session.Limits.Moving is not null || size.Cast != session.Readings.Cast;
+        // What a session took along from another one is all behind it before its own first work, so none of those turns has to stay whole.
+        if (session is { Origin: not null, LastWork: null }) rules = rules with { Retain = 0 };
+        return WindowBudget.Of(size, card.Seeding, rules, asked ? session.Assemble(card.Seeding).Fill : null) is { } budget ? budget with
         {
-            changes.Add(change);
-            session = Session.Fold(session, change);
-            window = session.Assemble(Seeding);
-            pressure = Measure(session, window);
+            // A program that goes on from its own mark has it all already. One that may read no file could not look anything up.
+            Anew = anew, LooksUp = !session.Resident && given?.Own[ActClass.Read] == Cell.Allow
+                && RunPlan.GoesOn(session, card, size.Cast, given, session.Assemble(card.Seeding)) is null,
+        } : null;
+    }
+
+    static ContextState State(Session s) => new(s.Line, s.NextInput, s.Limits.Moving is null ? s.Readings.Count : null)
+    {
+        Asked = s.MakesRoom, Refused = s.Overflowed ? Math.Max(1, s.Overflows) : 0,
+        Held = s.Entries.Where(e => e.N == s.TakenQuestion?.Entry.N || e.Act is { } act && s.Open.ContainsKey(act)
+            || e.QuestionId is { } id && s.Questions.ContainsKey(id)).Select(e => e.N).ToImmutableHashSet(),
+        // A colleague works for whoever asks it, and each question says what the answers have to hold for.
+        Directing = s.Colleague ? s.Entries.Where(e => e.Kind == Entry.Message).Select(e => e.N).ToImmutableHashSet() : [],
+    };
+
+    extension(WindowBudget budget)
+    {
+        // A wait at a limit ends first, since a summary may need the same account.
+        internal RoomPlan Plan(Session session) => session.Limits.Wait is not null ? RoomPlan.None : budget.Plan(State(session));
+
+        internal string? Excess(Session session) => budget.Excess(State(session));
+
+        // Asked of a session at rest before the ask is on record.
+        internal bool HasRoom(Session session) =>
+            !budget.Plan(session.RoomAsked is null ? Session.Fold(session, new SessionFact.CompactAsked(session.Id)) : session).IsEmpty;
+
+        /// <summary>What came of the room the person asked for, none where nobody did. The first change since the ask tells how full it was.</summary>
+        internal SessionFact.CompactEnded? Ended(Session session, string? failed = null)
+        {
+            if (session.RoomAsked is not { } from) return null;
+            var fill = session.Assemble(budget.Seeding).Fill;
+            return new(session.Id, session.Compactions.ElementAtOrDefault(from)?.Why.Fill ?? fill, fill) { Window = budget.Whole, Failed = failed };
         }
 
-        var heads = window.ShorterHeads(Older().Where(i => Eligible(i.Entry)), Head)
-            .Select((n, i) => new EntrySpan(n, n, session.NextNumber + i)).ToImmutableArray();
-        if (!heads.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "heads", pressure, heads, Head));
-        if (pressure is not null)
+        internal SessionFact.Trimmed Finish(Session session, SessionFact.RunOpened opening, SessionFact.TurnEnded end)
         {
-            var thoughts = EntrySpan.Of([.. Older().Where(i => i.Entry.Kind == Entry.Thought && Eligible(i.Entry))]);
-            if (!thoughts.IsEmpty) Apply(new(session.Id, session.Run, session.Turn, "thoughts", pressure, thoughts));
+            var failed = end.Reason != "yielded" ? end.Detail ?? end.Reason : end.Ran is null ? "no confirmed summary" : null;
+            var trim = budget.Finish(State(session), opening.Summary!, opening.Window, session.Summary, failed);
+            return Written(trim, session, opening.Run, end.Turn) with { Cast = opening.Cast, Ran = end.Ran };
         }
-        if (pressure is null) return (changes.ToImmutable(), null);
-        var source = new List<Window.Item>();
-        bool HasWork() => source.Any(i => i.Entry.Kind != Entry.Summary);
-        foreach (var item in Older())
-        {
-            if (Eligible(item.Entry)) source.Add(item);
-            else if (HasWork()) break;
-            else source.Clear();
-        }
-        return (changes.ToImmutable(), HasWork() ? new Do.Open(pressure, EntrySpan.Of([.. source])) : null);
     }
 
-    internal SessionFact.Trimmed Finish(Session session, SessionFact.RunOpened opening, SessionFact.TurnEnded end)
-    {
-        var failed = end.Reason == "yielded" ? null : end.Detail ?? end.Reason;
-        var summary = session.Summary;
-        if (end.Ran is null || string.IsNullOrWhiteSpace(summary?.Text)) failed ??= "no confirmed summary";
-        var change = new SessionFact.Trimmed(session.Id, opening.Run, end.Turn, "summary", opening.Summary!,
-            [.. opening.Window.Select(span => span with { Replacement = summary?.N })], Cast: opening.Cast, Ran: end.Ran);
-        if (failed is null && Session.Fold(session, change).Assemble(Seeding).Fill >= session.Assemble(Seeding).Fill)
-            failed = "the summary did not shorten the window";
-        return failed is null ? change : change with { Dropped = [], Failed = failed };
-    }
+    internal static ImmutableArray<SessionFact.Trimmed> Written(this RoomPlan plan, Session session) =>
+        [.. plan.Trims.Select(trim => Written(trim, session, session.Run, session.Turn))];
+
+    static SessionFact.Trimmed Written(ContextTrim trim, Session session, int? run, int turn) =>
+        new(session.Id, run, turn, trim.Step, trim.Why, trim.Dropped, trim.Head, Failed: trim.Failed);
 }
 
 public static partial class Machine
 {
     static Step? Compact(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget)
     {
-        if (budget is null || facts.FirstOrDefault() is SessionFact.RunOpened opened
+        // An open program has read it all, so nothing is saved by closing it.
+        if (s.Resident) budget = budget is null ? null : budget with { LooksUp = false };
+        if (budget is null || !s.MakesRoom && facts.FirstOrDefault() is SessionFact.RunOpened opened
             && opened.Next == s.NextInput?.N && opened.Window.Sum(span => span.Last - span.First + 1) == s.Delivered.Count) return null;
-        var window = s.Assemble(budget.Seeding);
-        var (changes, summary) = budget.Plan(s, window);
-        if (summary is not null || !changes.IsEmpty)
-            return s.Resident ? Write(s, facts, Starting, [.. then, new Do.Close()])
-                : Write(s, [.. facts, .. changes], Starting, [.. then, summary ?? new Do.Open()]);
-        if (RunPlan.Excess(window, s.NextInput, budget.Limit, budget.Live(s)) is not { } why) return null;
+        var plan = budget.Plan(s);
+        if (!plan.IsEmpty)
+        {
+            if (s.Resident) return Write(s, facts, Starting, [.. then, new Do.Close()]);
+            SessionFact[] changes = [.. plan.Written(s)];
+            return plan.Summary is { } summary ? Write(s, [.. facts, .. changes], Starting, [.. then, new Do.Open(summary.Why, summary.Source)])
+                : Write(s, [.. facts, .. Told(s, budget, null, changes)], Starting, [.. then, new Do.Open()]);
+        }
+        if (budget.Excess(s) is not { } why) return null;
         var failure = Fail(s, null, why, before: facts);
         return failure with { Then = [.. then, .. failure.Then] };
     }
 
+    // The changes, and beside the last of them what came of the room the person asked for.
+    static SessionFact[] Told(Session s, WindowBudget? budget, string? failed, params SessionFact[] changes) =>
+        [.. changes, .. budget?.Ended(changes.Aggregate(s, (at, fact) => Session.Fold(at, fact)), failed) is { } ended ? [ended] : Array.Empty<SessionFact>()];
+
     static Step? Summary(Session s, Verb? held, object input, WindowBudget? budget)
     {
         if (input is Input.NoSummary missing)
-            return new([new SessionFact.Trimmed(s.Id, missing.Run, s.Turn, "summary", missing.Pressure, [], Cast: missing.Cast, Failed: missing.Why)],
+            return new([.. Told(s, budget, missing.Why,
+                    new SessionFact.Trimmed(s.Id, missing.Run, s.Turn, "summary", missing.Pressure, [], Cast: missing.Cast, Failed: missing.Why))],
                 [missing.Run is null ? new Do.Open() : new Do.Close()]);
         if (input is Input.FromRun { What: SessionFact.RunOpened { Summary: not null } opening })
         {
-            var prompt = RunPlan.Prompt(s.NextNumber);
+            var prompt = SummaryPlan.Request(s.NextNumber);
             return Write(s, [opening, new SessionFact.Entered(s.Id, prompt), new SessionFact.TurnStarted(s.Id, opening.Run, s.Turn + 1, prompt.N)],
                 Working, [new Do.Turn(s.Turn + 1, prompt)]);
         }
@@ -128,7 +122,7 @@ public static partial class Machine
         var withdrawn = input is Input.Withdrawn;
         end = MarkInterrupt(end, held, withdrawn);
         var change = budget!.Finish(s, s.Runs[^1], end);
-        SessionFact[] facts = [.. TurnEnd(s, end), change];
+        var facts = Told(s, budget, change.Failed, [.. TurnEnd(s, end), change]);
         if (s.Parent is not null)
         {
             var after = facts.Aggregate(s, (at, fact) => Session.Fold(at, fact));

@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daoris over a simulated host</title>
+  <style>
+    html, body, #root { height: 100%; margin: 0 }
+    /* The window stands under the preview's own bar. */
+    #root [data-region="shell"] { height: 100% }
+  </style>
+</head>
+<body>
+  <!-- The dev server's alone, like the gallery: the build reads index.html only. -->
+  <div id="root"></div>
+  <script type="module" src="./gallery/assistant.tsx"></script>
+</body>
+</html>

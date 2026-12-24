@@ -1,0 +1,237 @@
+.du-documents-outline {
+  min-width: 0;
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  line-height: 1.45;
+}
+
+.du-documents-outline *,
+.du-documents-rail * {
+  box-sizing: border-box;
+}
+
+.du-documents-outline-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-1);
+  margin-bottom: var(--du-space-2);
+}
+
+.du-documents-outline-filter {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--du-space-1h);
+  min-width: 0;
+  height: var(--du-control-sm);
+  padding-inline: var(--du-space-2);
+  border-radius: var(--du-radius-sm);
+  background-color: var(--du-muted);
+  color: var(--du-faint);
+}
+
+.du-documents-outline-filter:focus-within {
+  background-color: var(--du-surface);
+  box-shadow: 0 0 0 1px var(--du-accent), var(--du-focus-field);
+}
+
+.du-documents-outline-filter > input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--du-ink);
+  font: inherit;
+}
+
+.du-documents-outline-filter > input::placeholder { color: var(--du-faint); }
+
+.du-documents-outline-tree {
+  position: relative;
+  padding-inline-start: var(--du-space-2);
+}
+
+/* 一条淡线通到底，亮的一截沿着它滑 */
+.du-documents-outline-tree::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--du-line);
+  content: "";
+}
+
+.du-documents-outline-bar {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--du-accent);
+  transition: translate var(--du-normal) var(--du-ease), height var(--du-normal) var(--du-ease);
+}
+
+.du-documents-outline-row {
+  position: relative;
+  display: flex;
+}
+
+.du-documents-outline-row > [role="treeitem"] {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--du-space-1h);
+  min-width: 0;
+  padding: 5px 24px 5px calc(var(--du-space-2) + var(--_depth) * 14px);
+  border-radius: var(--du-radius-sm);
+  cursor: pointer;
+  transition: color var(--du-fast) var(--du-ease);
+}
+
+.du-documents-outline-row > [role="treeitem"]:hover {
+  background-color: var(--du-hover);
+  color: var(--du-ink);
+}
+
+.du-documents-outline-row > [role="treeitem"]:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}
+
+.du-documents-outline-row[data-depth="0"] { color: var(--du-ink); }
+
+.du-documents-outline-row[data-current] > [role="treeitem"] {
+  color: var(--du-accent-ink);
+  font-weight: var(--du-weight-medium);
+}
+
+.du-documents-outline-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.du-documents-outline-number,
+.du-documents-outline-note {
+  flex: none;
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-outline-note { margin-inline-start: auto; }
+
+.du-documents-outline-row > button {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 2px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--du-radius-xs);
+  background: none;
+  color: var(--du-faint);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.du-documents-outline-row:hover > button,
+.du-documents-outline-row > [role="treeitem"]:focus-visible + button,
+.du-documents-outline-row > button:not([data-open]) { opacity: 1; }
+
+.du-documents-outline-row > button:hover { background-color: var(--du-active); color: var(--du-ink); }
+.du-documents-outline-row > button > svg { transition: rotate var(--du-fast) var(--du-ease); }
+.du-documents-outline-row > button[data-open] > svg { rotate: 90deg; }
+
+@media (hover: none) {
+  .du-documents-outline-row > button { opacity: 1; }
+}
+
+.du-documents-outline-empty {
+  margin: 0;
+  padding: var(--du-space-3) var(--du-space-2);
+  color: var(--du-faint);
+}
+
+/* ---------- 细栏 ---------- */
+
+.du-documents-rail > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: var(--du-space-3) var(--du-space-2);
+  border: 0;
+  border-radius: var(--du-radius);
+  background: none;
+  cursor: pointer;
+}
+
+.du-documents-rail > button:is(:hover, [aria-expanded="true"]) { background-color: var(--du-hover); }
+
+.du-documents-rail > button:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+.du-documents-rail > button > span {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--du-line-strong);
+  transition: background-color var(--du-fast) var(--du-ease), width var(--du-normal) var(--du-ease);
+}
+
+.du-documents-rail > button > span[data-level="2"] { width: 13px; }
+.du-documents-rail > button > span[data-level="3"] { width: 8px; }
+.du-documents-rail > button > span[data-current] { width: 20px; background-color: var(--du-accent); }
+
+.du-documents-rail-card {
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(70dvh, 560px);
+  padding: var(--du-space-3);
+}
+
+/* ---------- 进度与回到开头 ---------- */
+
+.du-documents-progress {
+  height: 2px;
+  overflow: hidden;
+  background-color: transparent;
+}
+
+.du-documents-progress > span {
+  display: block;
+  height: 100%;
+  background-color: var(--du-accent);
+  transform-origin: 0 50%;
+}
+
+.du-documents-progress:dir(rtl) > span { transform-origin: 100% 50%; }
+
+.du-documents-top {
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity var(--du-normal) var(--du-ease), translate var(--du-normal) var(--du-ease);
+}
+
+.du-documents-top[data-shown] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.du-documents-top > button {
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
+}

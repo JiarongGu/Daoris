@@ -11,12 +11,9 @@ public static class SettingsEdit
     public static string Replacement(PressRequest press)
     {
         var text = press.Field("text");
-        if (press.Field("kind") == "cast")
-        {
-            var edit = JsonSerializer.Deserialize<RoleCast>(text ?? "", Messages.Json);
-            if (edit?.Cast is null || edit.Next is null) throw new JsonException();
-            text = edit.Replacement();
-        }
+        static string Cast(string? value) =>
+            JsonSerializer.Deserialize<RoleCast>(value ?? "", Messages.Json) is { Cast: not null, Next: not null } edit ? edit.Replacement() : throw new JsonException();
+        if (press.Field("kind") == "cast") text = Cast(text);
         if (press.Value("path") is not { } path) return text ?? throw new JsonException();
         if (path.Deserialize<string[]>() is not { Length: > 0 } keys || keys.Any(k => k is null)
             || press.Field("source") is not { } source) throw new JsonException();
@@ -36,6 +33,12 @@ public static class SettingsEdit
             if (press.Field("kind") == "declaration" && value is JsonObject door &&
                 door["input"] is JsonValue schema && schema.TryGetValue<string>(out var input))
                 door["input"] = JsonNode.Parse(input, documentOptions: strict);
+            // A whole role arrives in one save. Who plays it is written as the editor of a cast writes it.
+            if (press.Field("kind") == "role")
+            {
+                if (value is not JsonObject role) throw new JsonException();
+                if (role["cast"] is { } cast) role["cast"] = JsonNode.Parse(Cast(cast.ToJsonString()));
+            }
             node[keys[^1]] = value;
         }
         return SettingsEditor.Format(root);

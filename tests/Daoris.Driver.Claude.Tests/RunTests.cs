@@ -12,6 +12,7 @@ using Daoris.Testing;
 using Xunit;
 using static Daoris.Driver.Claude.Tests.Recordings;
 using static Daoris.Runtime.Report;
+using FilePath = Daoris.Hal.FilePath;
 
 namespace Daoris.Driver.Claude.Tests;
 
@@ -33,9 +34,17 @@ public sealed class RunTests : IRunSink
     [Fact]
     public void A_reader_has_only_native_file_reads_and_the_supplied_doors()
     {
-        var args = Launch.For(Start with { ReadOnly = true }, "/agent-home", new(new Dictionary<string, string>())).Arguments;
+        var args = Launch.For(Start with { ReadOnly = true }, "/agent-home", new(new Dictionary<string, string>(), StringComparison.Ordinal)).Arguments;
         Assert.Contains("--tools", args);
         Assert.Equal("Read,Glob,Grep", args[args.IndexOf("--tools") + 1]);
+    }
+
+    [Fact]
+    public void A_role_that_refuses_every_class_is_offered_none_of_the_programs_own_tools()
+    {
+        var args = Launch.For(Start with { Own = OwnRules.None }, "/agent-home", new(new Dictionary<string, string>(), StringComparison.Ordinal)).Arguments;
+        Assert.Contains("--tools", args);
+        Assert.Equal("", args[args.IndexOf("--tools") + 1]);
     }
 
     [Theory]
@@ -59,7 +68,9 @@ public sealed class RunTests : IRunSink
         await using var run = await Open(machine, Start with { ReadOnly = true });
         await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
-        Assert.Equal(ActClass.Read, (await Next<ActProposed>()).Class);
+        var read = await Next<ActProposed>();
+        Assert.Equal((ActClass.Read, true), (read.Class, read.NeedsDecision));
+        await run.Decide(read.Act, true, null, ct).WaitAsync(ct);
         Assert.Equal(forbidden.Wire, (await Next<Malformed>()).Raw);
         var end = await Next<RunEnded>();
         Finished(machine);
@@ -80,7 +91,7 @@ public sealed class RunTests : IRunSink
     [Fact]
     public void Claude_promises_the_reason_checked_on_the_refusal_tape() => Assert.True(Driver.Describe().DeliversRefusalReason);
 
-    static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), Harness.Full,
+    internal static readonly RunStart Start = new("s", 4, new("claude", "requested", "high"), OwnRules.Free,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("SHELL", "given").Add("CLAUDE_CODE_DISABLE_CRON", "0")
             .Add("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "1").Add("DISABLE_AUTO_COMPACT", "0"));
@@ -117,18 +128,21 @@ public sealed class RunTests : IRunSink
         Finished(machine);
     }
 
+    // Its input's end moves it to nothing.
     async Task ExpireExit(Replay machine)
     {
-        await machine.Waiting.WaitAsync(ct);
-        await AdvanceGrace();
+        await machine.Ending.WaitAsync(ct);
+        await Advance(ProgramGrace.AtInputsEnd.AfterInput);
     }
 
-    async Task AdvanceGrace()
+    async Task Advance(TimeSpan span)
     {
-        var due = clock.Now.AddSeconds(2);
+        var due = clock.Now + span;
         await clock.UntilWaiting(due, ct);
         clock.Now = due;
     }
+
+    static readonly TimeSpan Patient = TimeSpan.FromSeconds(2);   // the transport's, for each step of its own
 
     [Fact]
     public async Task Bad_utf8_is_one_malformed_line_between_good_reports()
@@ -164,6 +178,24 @@ public sealed class RunTests : IRunSink
             throw new IOException("lost diagnostics");
     }
 
+    [Theory]
+    [InlineData("""{ "name": "maps", "status": "connected" }""", BroughtState.Here, null)]
+    [InlineData("""{ "name": "maps", "status": "failed", "error": "no such program" }""", BroughtState.Failed, "no such program")]
+    public async Task A_launch_that_starts_servers_is_ready_once_they_answered_or_failed(string then, BroughtState state, string? detail)
+    {
+        static Line Asks(string id) => In($$$"""{"type":"control_request","request_id":"{{{id}}}","request":{"subtype":"mcp_status"}}""", "Claude Code 2.1.356");
+        static Line Says(string id, string server) => Out($$$$"""{"type":"control_response","response":{"subtype":"success","request_id":"{{{{id}}}}","response":{"mcpServers":[{{{{server}}}}]}}}""", "Claude Code 2.1.356");
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, Asks("$one"), Says("$one", """{ "name": "maps", "status": "pending" }"""), Asks("$two"), Says("$two", then)));
+        await machine.Files.CreateFolderAsync(FilePath.Parse("/work"));
+        await machine.Files.WriteWholeAsync(FilePath.Parse("/work/.mcp.json"), """{ "mcpServers": { "maps": { "command": "maps" } } }"""u8.ToArray());
+        machine.Failed = error => reports.Writer.TryWrite(error);
+        var opening = Driver.Open(Start with { Setup = new([], [SetupPart.Mcp]) }, this, machine, ct);
+        await Advance(TimeSpan.FromMilliseconds(250));
+        var run = await opening.WaitAsync(ct);
+        Assert.Equal([new Brought(SetupPart.Mcp, SetupFrom.Project, "maps", "/work/.mcp.json", state, detail)], (await Next<Report.Ready>()).Brought);
+        await End(run, machine);
+    }
+
     [Fact]
     public async Task A_warm_launch_can_lose_stderr_alone()
     {
@@ -183,7 +215,7 @@ public sealed class RunTests : IRunSink
         Stream? input = null;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var use = Out("""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"a","name":"Read","input":{}}]}}""");
-        var machine = new Replay(Tape([Initialize, Recordings.Ready, use, .. result ? new[] { Recordings.Yield } : [], Exit(7)]))
+        var machine = new Replay(Tape([Initialize, Recordings.Ready, .. Settings, use, .. result ? new[] { Recordings.Yield } : [], Exit(7)]))
         {
             Attach = streams => { input = streams.Input; return streams; },
             Before = row => row == use ? release.Task : Task.CompletedTask
@@ -191,7 +223,7 @@ public sealed class RunTests : IRunSink
         var run = await Open(machine);
         input!.Dispose();
         await run.Turn(8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
-        await clock.UntilWaiting(clock.Now.AddSeconds(2), ct);
+        await clock.UntilWaiting(clock.Now + Patient, ct);
         release.SetResult();
         await Next<Report.Ran>();
         Assert.Equal(new ActId(Start.Run, 8, "a"), (await Next<ActProposed>()).Act);
@@ -234,8 +266,7 @@ public sealed class RunTests : IRunSink
     {
         var machine = new Replay(Tape()) { Attach = s => new(new BadInput(s.Input), s.Output, s.Error, s.Dispose) };
         var opening = Driver.Open(Start, this, machine, ct);
-        await machine.Armed.WaitAsync(ct);   // the program's stop handler is in place before the writer's grace can end the input and ask it to stop
-        await AdvanceGrace();
+        await Advance(Patient);
         await End(await opening.WaitAsync(ct), machine, "write failed");
     }
 
@@ -255,10 +286,9 @@ public sealed class RunTests : IRunSink
 
     [Theory]
     [InlineData("ended")]
-    [InlineData("unconfirmed")]
     [InlineData("cancelled")]
     [InlineData("outstanding")]
-    public async Task A_start_that_returns_after_timeout_or_cancellation_is_killed_and_released(string outcome)
+    public async Task A_start_that_returns_after_timeout_or_cancellation_is_let_go(string outcome)
     {
         var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -266,7 +296,6 @@ public sealed class RunTests : IRunSink
         await using var machine = new Replay(Tape())
         {
             HoldStart = release.Task,
-            IgnoreKill = outcome is "unconfirmed" or "cancelled",
             Attach = streams =>
             {
                 taken.SetResult();
@@ -283,7 +312,6 @@ public sealed class RunTests : IRunSink
             if (outcome == "cancelled") stop.Cancel();
             else clock.Now = due;
             if (outcome != "outstanding") release.SetResult();
-            if (machine.IgnoreKill) await AdvanceGrace();
             if (outcome == "cancelled")
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening.WaitAsync(ct));
             else
@@ -300,7 +328,6 @@ public sealed class RunTests : IRunSink
         }
         await disposed.Task.WaitAsync(ct);
         await machine.DisposeAsync();
-        Assert.Equal(["kill " + machine.Tree], machine.Stops);
         Finished(machine);
     }
 
@@ -326,7 +353,6 @@ public sealed class RunTests : IRunSink
             Attach = streams => { time.Advance(TimeSpan.FromMinutes(1)); return streams; }
         };
         await Assert.ThrowsAsync<TimeoutException>(() => CreateDriver(time).Open(Start, this, machine, ct).WaitAsync(ct));
-        Assert.Equal(["kill " + machine.Tree], machine.Stops);
         await machine.EndedAsync(machine.Tree, ct).WaitAsync(ct);
         Finished(machine);
     }
@@ -342,21 +368,6 @@ public sealed class RunTests : IRunSink
         clock.Now = armed!.Value;
         await End(await opening.WaitAsync(ct), machine, "opening timed out");
         Assert.Equal(due, armed);
-    }
-
-    [Fact]
-    public async Task A_tree_without_streams_is_stopped_before_open_fails()
-    {
-        ProgramStreams? detached = null;
-        var machine = new Replay(Tape()) { Attach = streams => { detached = streams; return null; } };
-        try
-        {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Driver.Open(Start, this, machine, ct).WaitAsync(ct));
-            Assert.Contains("kill " + machine.Tree, machine.Stops);
-            await machine.EndedAsync(machine.Tree, ct).WaitAsync(ct);
-        }
-        finally { detached?.Dispose(); }
-        Finished(machine);
     }
 
     [Theory]
@@ -401,18 +412,38 @@ public sealed class RunTests : IRunSink
 
     [Theory]
     [InlineData("Bash", ActClass.Run, false)]
+    [InlineData("Bash", ActClass.Run, true)]
+    [InlineData("Artifact", ActClass.Write, false)]
     [InlineData("Artifact", ActClass.Write, true)]
-    public async Task Only_an_ask_in_a_decided_class_waits_for_the_runtime(string tool, ActClass of, bool held)
+    public async Task An_ask_waits_for_the_runtime_whatever_its_class(string tool, ActClass of, bool allow)
     {
-        var reply = held ? """{"behavior":"deny","message":"declined"}""" : """{"behavior":"allow","updatedInput":{}}""";
+        // A driver that let the ask through by itself would have allowed what is declined here.
+        var reply = allow ? """{"behavior":"allow","updatedInput":{}}""" : """{"behavior":"deny","message":"declined"}""";
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", tool, "{}"),
             Reply("q", reply), Recordings.Yield));
         var run = await Open(machine);
         await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         var ask = await Next<ActProposed>();
-        Assert.Equal(of, ask.Class);
-        if (held) await run.Decide(ask.Act, false, "declined", ct).WaitAsync(ct);
+        Assert.Equal((of, true), (ask.Class, ask.NeedsDecision));
+        await run.Decide(ask.Act, allow, allow ? null : "declined", ct).WaitAsync(ct);
+        await Next<TurnEnded>();
+        await End(run, machine);
+    }
+
+    [Fact]
+    public async Task A_question_in_the_programs_own_form_is_sent_back_to_be_asked_in_words()
+    {
+        const string input = """{"questions":[{"question":"Which bed comes first?","options":[{"label":"North"},{"label":"South"}]}]}""";
+        // Allowed, it would come back without an answer and the agent would go on as if the person had none.
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran, Ask("q", "a", "AskUserQuestion", input),
+            Reply("q", $$"""{"behavior":"deny","message":{{JsonSerializer.Serialize(Codec.AskInWords)}}}"""),
+            Out($$$"""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":{{{JsonSerializer.Serialize(Codec.AskInWords)}}}}]}}"""),
+            Recordings.Yield));
+        var run = await Open(machine);
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Contains("Which bed comes first?", (await Next<ActTurnedAway>()).Input);
         await Next<TurnEnded>();
         await End(run, machine);
     }
@@ -421,7 +452,7 @@ public sealed class RunTests : IRunSink
     public void A_long_project_keeps_200_characters_and_the_hash_of_the_whole_folder()
     {
         var stem = new string('a', 195);
-        var launch = Launch.For(Start with { Folder = $"/{stem}🪐test", Mark = Mark }, "/account", new(new Dictionary<string, string>()));
+        var launch = Launch.For(Start with { Folder = $"/{stem}🪐test", Mark = Mark }, "/account", new(new Dictionary<string, string>(), StringComparison.Ordinal));
         // claude-agent-sdk-python@fbab8c5abe4a _internal/sessions.py _simple_hash
         Assert.Equal($"/account/projects/-{stem}-tes-kvsc40/{Mark}.jsonl", launch.Transcript);
     }
@@ -430,8 +461,8 @@ public sealed class RunTests : IRunSink
     public async Task A_warm_run_defers_the_suffix_once_declines_offers_and_interrupts_outstanding_work_on_close()
     {
         var machine = new Replay(Tape(Initialize, Out("{?"), Recordings.Ready,
-            User(@"[message]\nagain\n\ngo"), Init(), Recordings.Ran, Recordings.Yield,
-            User("/clear", 2), Init(), Recordings.Ran, Recordings.Interrupt(2)))
+            User(@"[Conversation history including previous requests and replies]\n[message]\nagain\n\n[End of history. The current message to answer follows.]\ngo"), Init(), Recordings.Ran, Recordings.Yield,
+            User("/clear", 2), Init(), Recordings.Ran, Recordings.Interrupt(2)), clock)
         {
             Transcript = $"/other/projects/-work/{Mark}.jsonl", Stubborn = true
         };
@@ -445,13 +476,12 @@ public sealed class RunTests : IRunSink
         Assert.Equal(2, (await Next<SayNotTaken>()).Entry);
         await run.Turn(9, new(2, Entry.Message, "/clear", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Report.Ran>();
-        await End(run, machine, exit: 9);
+        await End(run, machine, exit: 130);   // it ended as asked
         var launch = Assert.Single(machine.Starts);
         Assert.Contains("--resume", launch.Arguments);
         Assert.DoesNotContain("--session-id", launch.Arguments);
         Assert.Equal(Mark, machine.Session);
         Assert.Equal("/other", launch.Environment["CLAUDE_CONFIG_DIR"]);
-        Assert.Equal(["stop " + machine.Tree, "kill " + machine.Tree], machine.Stops);
     }
 
     [Theory]
@@ -476,7 +506,7 @@ public sealed class RunTests : IRunSink
         var failed = Out($$$"""{"type":"control_response","response":{"request_id":"{{{id}}}","subtype":"error","error":"no history"}}""");
         await using var machine = new Replay(cause == "refusal" ? Tape(Initialize, failed) : Tape(Initialize))
         {
-            Transcript = $"/account/projects/-work/{Mark}.jsonl", Stubborn = true, IgnoreKill = true
+            Transcript = $"/account/projects/-work/{Mark}.jsonl", Stubborn = true, Endless = true
         };
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var opening = Driver.Open(cause == "cancelled" ? Start : Start with { Mark = Mark }, this, machine, stop.Token);
@@ -486,10 +516,10 @@ public sealed class RunTests : IRunSink
             if (cause == "cancelled") stop.Cancel();
             else clock.Now = clock.Now.AddMinutes(1);
         }
-        await ExpireExit(machine);
-        await AdvanceGrace(); // Kill request.
-        await AdvanceGrace(); // Exit after kill.
-        await AdvanceGrace(); // Final drain.
+        await machine.Ending.WaitAsync(ct);
+        await Advance(ProgramGrace.AtInputsEnd.Whole + Patient); // The end that never answers.
+        await Advance(Patient); // The exit code.
+        await Advance(Patient); // The final drain.
         if (cause == "timeout")
         {
             var run = await opening.WaitAsync(ct);
@@ -500,19 +530,18 @@ public sealed class RunTests : IRunSink
         }
         else if (cause == "cancelled") await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening.WaitAsync(ct));
         else await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
-        Assert.Contains("kill " + machine.Tree, machine.Stops);
         Assert.False(reports.Reader.TryRead(out _));
     }
 
     [Fact]
     public async Task A_warm_launch_that_loses_stdin_before_stdout_closes_also_refuses_the_mark()
     {
-        var machine = new Replay(Tape(Error("lost input")))
+        var machine = new Replay(Tape(Error("lost input")), clock)
         {
             Transcript = $"/account/projects/-work/{Mark}.jsonl", InputClosed = true, Stubborn = true
         };
         var opening = Driver.Open(Start with { Mark = Mark }, this, machine, ct);
-        await AdvanceGrace();
+        await Advance(Patient);
         await ExpireExit(machine);
         await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
         Finished(machine);
@@ -534,7 +563,6 @@ public sealed class RunTests : IRunSink
         Assert.Equal(0, end.Exit);
         Assert.Contains("last warning", end.LastLines!.Value);
         Assert.Contains(broken, end.LastLines.Value);
-        Assert.Equal(["stop " + machine.Tree], machine.Stops);
         Finished(machine);
     }
 
@@ -596,6 +624,38 @@ public sealed class RunTests : IRunSink
         await run.Turn(2, new(2, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         Assert.Equal("yielded", (await Next<TurnEnded>()).Reason);
+        await End(run, machine);
+    }
+
+    [Fact]
+    public async Task The_question_about_the_window_holds_back_neither_the_end_of_a_turn_nor_the_next_one()
+    {
+        const string sdk = "@anthropic-ai/claude-agent-sdk@0.3.356 sdk.d.ts:4830";
+        static Line Asks(int n) => In($$$"""{"type":"control_request","request_id":"$parts{{{n}}}","request":{"subtype":"get_context_usage","detail":"summary"}}""", sdk);
+        static Line Says(int n) => Out($$$$"""{"type":"control_response","response":{"subtype":"success","request_id":"$parts{{{{n}}}}","response":{"model":"actual","categories":[{"name":"Messages","tokens":90,"kind":"used"}]}}}""", sdk);
+        Line[] round = [Out("""{"type":"system","subtype":"init","session_id":"$session","claude_code_version":"2.1.356","tools":[]}"""),
+            Out("""{"type":"assistant","message":{"model":"actual","content":[],"usage":{"input_tokens":120,"output_tokens":10}}}"""),
+            Out("""{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed","modelUsage":{"actual":{"contextWindow":1000}}}""")];
+        var told = Says(1);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var machine = new Replay(Tape([Initialize, Recordings.Ready, User(), .. round, Asks(1), told,
+            User(turn: 2), .. round, Asks(2), User(turn: 3), Says(2), .. round, Asks(3),
+            Out("""{"type":"control_response","response":{"subtype":"error","request_id":"$parts3","error":"unknown request"}}""")]))
+            { Before = line => line == told ? ended.Task : Task.CompletedTask };
+        var run = await Open(machine);
+        async Task Round(int turn)
+        {
+            await run.Turn(turn, new(turn, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
+            await Next<Report.Ran>();
+            Assert.Equal(new Fill(turn, 130, 1000, "actual"), await Next<Fill>());
+            Assert.Equal("yielded", (await Next<TurnEnded>()).Reason);
+        }
+        await Round(1);
+        ended.SetResult();
+        var parts = await Next<Fill>();
+        Assert.Equal((1, new ContextCategory("Messages", 90)), (parts.Turn, Assert.Single(parts.Categories!.Value)));
+        await Round(2);
+        await Round(3);   // The answer about the second turn comes while this one is open.
         await End(run, machine);
     }
 
@@ -682,8 +742,10 @@ public sealed class RunTests : IRunSink
         await run.Decide(first with { Run = 3 }, false, "old", ct).WaitAsync(ct);
         await run.Decide(first, true, null, ct).WaitAsync(ct);
         var cancelled = (await Next<ActProposed>()).Act;
-        Assert.Equal(ActClass.Read, (await Next<ActProposed>()).Class);
-        await run.Decide(cancelled, true, null, ct).WaitAsync(ct);
+        var read = await Next<ActProposed>();
+        Assert.Equal(ActClass.Read, read.Class);
+        await run.Decide(cancelled, true, null, ct).WaitAsync(ct);   // The id it asked under now belongs to the read.
+        await run.Decide(read.Act, true, null, ct).WaitAsync(ct);
         await Next<Malformed>();
         Assert.Equal("ok", (await Next<ActDone>()).Result);
         await Next<TurnEnded>();

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Xunit;
 
@@ -8,7 +9,7 @@ namespace Daoris.Configuration.Tests;
 public sealed class SettingsTests
 {
     const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
-    const string BuiltIns = "hand_back=act.hand_back@1 Tool Allow; status=act.status@1 Tool Allow";
+    const string BuiltIns = "ask=act.ask@1 Tool Allow; hand_back=act.hand_back@1 Tool Allow; helper.start=act.helper.start@1 Tool Allow; read_source=act.read_source@1 Tool Allow; status=act.status@1 Tool Allow";
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
 
@@ -47,7 +48,7 @@ public sealed class SettingsTests
     [InlineData(9, true)]
     public void Each_layer_wins_over_those_before_it_and_is_the_keys_origin(int count, bool room)
     {
-        var layers = Layers(room ? Scope.Room("r") : Scope.Repository("r"))[..count];
+        var layers = Layers(room ? Scope.Room("r", "w") : Scope.Repository("r"))[..count];
         var files = layers.GroupBy(l => (l.Scope, l.Grants)).Select(g =>
         {
             var parts = g.Select(l => l.Grants ? $$""" "roles": { "builder": { {{Declares}} } } """ : Sets(l.Block, "ask")).ToList();
@@ -81,6 +82,22 @@ public sealed class SettingsTests
         Assert.Equal(origins, string.Join(" ", profile.Origins.Where(o => o.Key.StartsWith("env.", StringComparison.Ordinal)).Select(o => $"{o.Key}={o.Value.File}")));
     }
 
+    [Fact]
+    public void An_account_at_a_site_brings_where_it_lives_and_takes_no_search_path_of_this_system()
+    {
+        static SettingsFile Machine(string site) => SettingsFile.Read(Host.Wiring.Core, Text(
+            $$""" "accounts": { "q": [{ "name": "mine", "site": "{{site}}", "env": { "HOME": "~/mine" } }] } """,
+            """ "defaults": { "env": { "PATH": "/here", "TOOL": "x" }, "cast": { "provider": "q" } } """), Scope.Machine);
+
+        var given = Given.Of(null, Profile.Resolve([Machine("hill:1")], new Place("w"), "builder"), "");
+
+        Assert.Equal("hill:1", given.Site);
+        Assert.Equal("HOME=~/mine TOOL=x", string.Join(" ", given.Env.Select(e => $"{e.Key}={e.Value}")));
+        Assert.Equal(given.Site, Given.FromBody(given.ToBody()).Site);
+        Assert.NotEqual(Account.Id("/mine", "Me"), Account.Id("/mine", "Me", given.Site));
+        Assert.Throws<FormatException>(() => Machine(""));
+    }
+
     [Theory]
     [InlineData(""" "doors": { "d": { "kind": "act.d*", "is": "mcp" } } """, "d=act.d* Mcp Allow; " + BuiltIns, "declared.doors.d=settings/repositories/r.json doors.d")]
     [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=act.d@1 Tool Allow; " + BuiltIns, "declared.doors.d=settings/machine.json doors.d")]
@@ -91,12 +108,12 @@ public sealed class SettingsTests
         var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(Declares), Scope.Machine), SettingsFile.Read(Host.Wiring.Core, Text(repository), Scope.Repository("r"))],
             new Place("w", Repository: "r"), "builder");
 
-        Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
+        Assert.Equal(string.Join("; ", doors.Split("; ").Order(StringComparer.Ordinal)), string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
         Assert.Equal(origins, string.Join("; ", profile.Origins.Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
     }
 
     [Fact]
-    public void Every_role_starts_with_hand_back_and_status_which_a_setting_can_refuse_or_redeclare()
+    public void Every_role_starts_with_the_built_in_doors_which_a_setting_can_refuse_or_redeclare()
     {
         static Profile Of(string role, params string[] parts) =>
             Profile.Resolve(parts.Length == 0 ? [] : [SettingsFile.Read(Host.Wiring.Core, Text(parts), Scope.Machine)], new(), role);
@@ -106,7 +123,7 @@ public sealed class SettingsTests
         Assert.Equal(BuiltIns, Doors(fresh));
         Assert.Empty(fresh.Origins);
         Assert.NotNull(fresh.Doors["status"].Input);
-        Assert.False(string.IsNullOrWhiteSpace(fresh.Doors["status"].Description));
+        foreach (var told in (string[])["status", RuntimeProtocol.AskDoor, RuntimeProtocol.HelperDoor]) Assert.False(string.IsNullOrWhiteSpace(fresh.Doors[told].Description));
 
         const string refused = """ "roles": { "builder": { "doors": { "status": false } } } """;
         Assert.Equal(Cell.Refused, Of("builder", refused).Doors["status"].Cell);
@@ -249,6 +266,20 @@ public sealed class SettingsTests
         Assert.Null(Given.Of(1, Profile.Resolve([machine, camp], new("camp"), "events"), "r").ConsumerAttrs("agent", "s", new("camp"))["delegates"]);
     }
 
+    // A role is told it can ask those it may hand work to, unless it was not given the means.
+    [Fact]
+    public void A_role_that_names_others_is_told_to_ask_them_only_where_it_can()
+    {
+        static string Told(string doors) => Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(
+            $$""" "roles": { "builder": { {{doors}} "delegates": [ { "role": "reviewer" } ] } } """), Scope.Machine)], new(), "builder").Instructions!;
+        var consult = Told("");
+        Assert.Contains("with ask.", consult);
+        Assert.DoesNotContain("split", consult);
+        var without = Told(""" "doors": { "ask": false }, """);
+        Assert.DoesNotContain("with ask.", without);
+        Assert.Contains("- reviewer", without);
+    }
+
     // The contact exists before the first project and later lists only its workspace's publications.
     [Fact]
     public void A_delegate_for_a_workspace_s_projects_lists_its_registered_repositories_and_carries_one_target()
@@ -267,8 +298,8 @@ public sealed class SettingsTests
         var profile = Profile.Resolve([machine, shelf, other], new(), "writer");
         Assert.Contains("editor in library on any repository registered there", profile.Instructions);
         Assert.Contains("shelf: Edits the shelf.", profile.Instructions);
-        Assert.DoesNotContain("other", profile.Instructions);
-        Assert.Contains("\"create\": true", profile.Instructions);
+        Assert.DoesNotContain("- other", profile.Instructions);
+        Assert.DoesNotContain("\"create\": true", profile.Instructions);
         var attrs = Given.Of(1, profile, "revision").ConsumerAttrs("agent", "s", new());
         Assert.Equal([Delegate.ProjectsTarget("library", "editor")!, "camp/events"], ((Daoris.Kernel.Value.Texts)attrs["delegates"]!).V.ToArray());
         Assert.NotEqual(Delegate.ProjectsTarget("library", "editor"), Delegate.Target("library", "editor", "shelf"));
@@ -468,16 +499,40 @@ public sealed class SettingsTests
     public void A_machine_account_needs_a_distinct_name_an_environment_and_a_boolean_when_enabled_is_set(string list, string key) =>
         Assert.Contains(key, Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text($$""" "accounts": { "p": {{list}} } """), Scope.Machine)).Message);
 
+    [Fact]
+    public void A_companions_picture_is_kept_when_the_person_supplies_an_original()
+    {
+        var original = "data:image/png;base64," + Convert.ToBase64String(new byte[321 * 1024]);
+        Assert.Equal(original, WithPicture(original).Companions["c"].Avatar);
+    }
+
+    static SettingsFile WithPicture(string avatar) =>
+        SettingsFile.Read(Host.Wiring.Core, Text($$""" "companions": { "c": { "name": "n", "avatar": "{{avatar}}" } } """), Scope.Machine);
+
+    [Theory]
+    [InlineData("https://example.com/a.png")]
+    [InlineData("data:image/svg+xml;base64,AAAA")]
+    [InlineData("data:image/png;base64,")]
+    [InlineData("data:image/png;base64,?AAA")]
+    public void A_companions_picture_is_refused_without_echoing_its_data(string avatar)
+    {
+        var refusal = Assert.Throws<FormatException>(() => WithPicture(avatar)).Message;
+        Assert.Contains("companions.c.avatar", refusal);
+        Assert.True(refusal.Length < 200, refusal);
+    }
+
     [Theory]
     [InlineData("""{ "shell": "bash", "version": 2 }""", false, "settings/workspaces/w.json is refused: version is 2, where 1 is expected")]
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues, onLimit, instructions, description, delegates or reviseOnce is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues, onLimit, instructions, description, delegates, reviseOnce or setup is expected")]
     [InlineData("""{ "version": 1, "defaults": { "instructions": false } }""", false,
         "settings/workspaces/w.json is refused: defaults.instructions is false, where a text is expected")]
     [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
-        "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors, queues, plugins or outsideRules is expected")]
+        "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors, queues, plugins, outsideRules or regulars is expected")]
+    [InlineData("""{ "version": 1, "regulars": { "c-1": { "doors": {} } } }""", false,
+        "settings/workspaces/w.json is refused: it holds regulars.c-1.doors, where role or for is expected")]
     [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
         "settings/workspaces/w.json is refused: defaults.onLimit[1] is \"retry\", where \"account\", \"agent\", \"wait\" or \"stop\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "onLimit": [] } } }""", false,
@@ -530,6 +585,8 @@ public sealed class SettingsTests
     [Theory]
     [InlineData("machine", "settings/machine.json")]
     [InlineData("rooms/m", "settings/rooms/m.json")]
+    [InlineData("rooms/w/m.grants", "settings/rooms/w/m.grants.json")]
+    [InlineData("workspaces/w/m", "it names no scope")]
     [InlineData("machine.grants", "settings/machine.grants.json")]
     [InlineData(null, "it names no scope")]
     public void A_write_names_a_scopes_file_or_its_grants_and_a_name_no_scope_has_is_refused(string? name, string named) =>

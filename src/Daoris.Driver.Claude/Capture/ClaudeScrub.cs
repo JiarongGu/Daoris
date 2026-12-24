@@ -16,7 +16,8 @@ sealed class ClaudeScrub(string work, string home, Func<string, bool> scan) : Sc
         "queued_turn_count", "still_queued", "resumes_deferred_tool", "event", "delta", "index", "partial_json",
         "claude_code_version", "rate_limit_info", "status", "overageStatus", "resetsAt", "api_error_status",
         "setting_sources", "settingSources", "settings_sources", "settingsSources", "memory_files", "errors",
-        "state", "command_uuid", "isolation"
+        "state", "command_uuid", "isolation", "cache_creation_input_tokens", "cache_read_input_tokens", "modelUsage", "contextWindow",
+        "canonicalModel"
     };
 
     protected override bool Known(string key) => Fields.Contains(key) || key is "account" or "displayName" or "email"
@@ -31,6 +32,7 @@ sealed class ClaudeScrub(string work, string home, Func<string, bool> scan) : Sc
 
     static bool Keeps(JsonObject obj, string name, Spot at)
     {
+        if (at.Key == "modelUsage") return name.StartsWith("claude-", StringComparison.Ordinal);
         var type = obj["type"]?.ToString();
         var tool = type is "tool_use" or "server_tool_use";
         var control = obj.Parent == null ? type is "control_request" or "control_cancel_request"

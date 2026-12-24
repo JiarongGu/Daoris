@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.Report;
@@ -48,7 +49,7 @@ public sealed class ActTests : Rows
         Assert.Equal("function", tool.GetProperty("type").GetString());
         Assert.True(JsonElement.DeepEquals(Start.Doors["hand.back"].InputSchema, tool.GetProperty("inputSchema")));
         var name = tool.GetProperty("name").GetString()!;
-        Assert.Matches("^[a-zA-Z0-9_-]{1,64}$", name);
+        Assert.Equal("hand_back_2", name);
         var request = Event("DynamicToolCallParams", new { threadId, turnId, callId = "call", tool = name, arguments = new { result = "done" } }, 42);
         var call = Codec.Read(Begin().State, request);
         var act = Assert.IsType<ActProposed>(Assert.Single(call.Reports));
@@ -66,17 +67,6 @@ public sealed class ActTests : Rows
         Assert.Equal(("inputText", "answer"), (content.GetProperty("type").GetString(), content.GetProperty("text").GetString()));
         var resolved = Codec.Read(call.State, Event("ServerRequestResolvedNotification", new { threadId, requestId = 42 }));
         Assert.Empty(Codec.Result(resolved.State, act.Act, outcome, "late").Lines);
-    }
-
-    [Fact]
-    public void Wire_safe_door_names_stay_callable_as_written_even_when_an_alias_would_collide()
-    {
-        var doors = Start.Doors.Add("daoris_0", new("another", "Another", "input"));
-        var launch = Launch.For(Start with { Doors = doors }, Required);
-        var names = Request(Checked(launch: launch), "ThreadStartParams").GetProperty("dynamicTools")
-            .EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("description").GetString());
-        Assert.Equal("Send", names["hand_back"]);
-        Assert.Equal("Another", names["daoris_0"]);
     }
 
     [Fact]
@@ -124,7 +114,9 @@ public sealed class ActTests : Rows
         var act = Assert.IsType<ActProposed>(Assert.Single(read.Reports));
         Assert.Equal(expected, act.Class);
         var expectedLine = JsonSerializer.SerializeToElement(new { id, result = new { decision = "accept" } });
-        Assert.True(JsonElement.DeepEquals(expectedLine, Answer(read, type)));
+        Assert.True(act.NeedsDecision);
+        Assert.Empty(read.Lines);
+        Assert.True(JsonElement.DeepEquals(expectedLine, Answer(Codec.Decide(read.State, act.Act, true), type)));
         return act;
     }
 
@@ -238,6 +230,97 @@ public sealed class ActTests : Rows
         var duplicate = Codec.Read(completed.State, ask);
         Assert.Empty(duplicate.Lines);
         Assert.Empty(duplicate.Reports);
+    }
+
+    static ActProposed Told(object item) =>
+        Assert.IsType<ActProposed>(Item(Begin().State, item).Reports.First());
+
+    static ActProposed Shell(params object[] actions) => Told(new
+    {
+        type = "commandExecution", id = "shell", command = "pwsh -Command 'inner'", commandActions = actions, cwd = "/work", status = "completed"
+    });
+
+    [Fact]
+    public void A_command_the_server_recognises_says_what_it_reads_and_is_still_judged_as_a_run()
+    {
+        var read = Shell(new { type = "read", command = "cat a.cs", name = "a.cs", path = "/work/src/a.cs" });
+        Assert.Equal((ActClass.Run, Deed.Read), (read.Class, read.About!.Does));
+        Assert.Equal([new FileLocation("/work/src/a.cs")], read.Files);
+        Assert.Contains("pwsh", read.Input);
+
+        var search = Shell(new { type = "search", command = "rg Tail src", query = "Tail", path = "src" });
+        Assert.Equal(new ActAbout(Deed.Search, "Tail") { Within = "src" }, search.About);
+        var list = Shell(new { type = "listFiles", command = "ls src", path = "src" });
+        Assert.Equal(new ActAbout(Deed.List) { Within = "src" }, list.About);
+
+        // What the server did not recognise, alone or beside a read, is the command itself without its shell.
+        var run = Shell(new { type = "unknown", command = "dotnet test" });
+        Assert.Equal(new ActAbout(Deed.Run, "dotnet test"), run.About);
+        var mixed = Shell(new { type = "read", command = "cat a.cs", name = "a.cs", path = "/work/a.cs" }, new { type = "unknown", command = "dotnet test" });
+        Assert.Equal(new ActAbout(Deed.Run, "cat a.cs; dotnet test"), mixed.About);
+        Assert.Null(mixed.Files);
+        Assert.Equal(new ActAbout(Deed.Run, "pwsh -Command 'inner'"), Shell([]).About);
+    }
+
+    [Theory]
+    [InlineData("completed", false)]
+    [InlineData("failed", true)]
+    [InlineData("declined", true)]
+    public void An_item_that_ended_badly_says_so_and_keeps_its_output(string status, bool failed)
+    {
+        var command = Item(Begin().State, Command("inProgress"), true);
+        var done = Assert.IsType<ActDone>(Item(command.State, Command(status, "2 failed")).Reports.Last());
+        Assert.Equal((failed, "2 failed"), (done.Failed, done.Result));
+        var patch = Item(Begin().State, new { type = "fileChange", id = "p", status,
+            changes = new[] { new { path = "/work/a", kind = new { type = "add" }, diff = "text" } } });
+        Assert.Equal(failed, Assert.IsType<ActDone>(patch.Reports.Last()).Failed);
+    }
+
+    [Fact]
+    public void A_patch_names_each_file_and_carries_its_lines()
+    {
+        const string hunks = "@@ -1,2 +1,2 @@\n one\n-two\n+2\n";
+        static object Changed(params object[] changes) => new { type = "fileChange", id = "p", status = "completed", changes };
+        var edit = Told(Changed(new { path = "/work/a.cs", kind = new { type = "update" }, diff = hunks }));
+        Assert.Equal((Deed.Edit, "/work/a.cs", hunks), (edit.About!.Does, Assert.Single(edit.Files!).Path, edit.Files![0].Patch));
+        // The recorded server sends a new file as its whole text (Captures, fileChange add).
+        var add = Told(Changed(new { path = "/work/b.md", kind = new { type = "add" }, diff = "x\ny\n" }));
+        Assert.Equal((Deed.Write, "+x\n+y"), (add.About!.Does, Assert.Single(add.Files!).Patch));
+        var gone = Told(Changed(new { path = "/work/c", kind = new { type = "delete" }, diff = "z" }));
+        Assert.Equal((Deed.Delete, "-z"), (gone.About!.Does, Assert.Single(gone.Files!).Patch));
+        var moved = Told(Changed(new { path = "/work/d", kind = new { type = "update", move_path = "/work/e" }, diff = hunks }));
+        Assert.Equal((Deed.Move, "/work/e"), (moved.About!.Does, Assert.Single(moved.Files!).To));
+        var several = Told(Changed(new { path = "/work/a.cs", kind = new { type = "update" }, diff = hunks },
+            new { path = "/work/b.md", kind = new { type = "add" }, diff = "x" }));
+        Assert.Equal(Deed.Edit, several.About!.Does);
+        Assert.Equal(["/work/a.cs", "/work/b.md"], several.Files!.Select(f => f.Path));
+    }
+
+    [Fact]
+    public void A_web_search_says_what_it_looked_for_once_the_server_knows()
+    {
+        var started = Item(Begin().State, new { type = "webSearch", id = "w", query = "" }, true);
+        var act = Assert.IsType<ActProposed>(Assert.Single(started.Reports));
+        Assert.Equal(new ActAbout(Deed.WebSearch), act.About);
+        Reading End(object action) => Item(started.State, new { type = "webSearch", id = "w", query = "frost dates", action });
+        var searched = Assert.IsType<ActDone>(Assert.Single(End(new { type = "search", query = "frost dates" }).Reports));
+        Assert.Equal(new ActAbout(Deed.WebSearch, "frost dates"), searched.About);
+        var opened = Assert.IsType<ActDone>(Assert.Single(End(new { type = "openPage", url = "https://example.org/frost" }).Reports));
+        Assert.Equal(new ActAbout(Deed.Fetch, "https://example.org/frost"), opened.About);
+    }
+
+    [Fact]
+    public void A_connected_tool_names_its_server_and_reports_its_words_or_its_error()
+    {
+        static object Call(object? result, object? error, string status) => new
+        {
+            type = "mcpToolCall", id = "m", server = "garden", tool = "water", arguments = new { litres = 3, bed = "north" }, status, result, error
+        };
+        var done = Item(Begin().State, Call(new { content = new object[] { new { type = "text", text = "watered" } } }, null, "completed"));
+        Assert.Equal(new ActAbout(Deed.Other, "north") { Tool = "garden/water", Service = true }, Assert.IsType<ActProposed>(done.Reports.First()).About);
+        Assert.Equal((false, "watered"), Assert.IsType<ActDone>(done.Reports.Last()) is var good ? (good.Failed, good.Result) : default);
+        var failed = Assert.IsType<ActDone>(Item(Begin().State, Call(null, new { message = "no water" }, "failed")).Reports.Last());
+        Assert.Equal((true, "no water"), (failed.Failed, failed.Result));
     }
 
     [Fact]

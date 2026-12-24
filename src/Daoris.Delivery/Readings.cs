@@ -3,27 +3,34 @@ using System.Text;
 using System.Text.Json;
 using Daoris.Copies;
 using Daoris.Runtime.Protocol;
+using static Daoris.Delivery.DeliveryProtocol;
 
 namespace Daoris.Delivery;
 
-/// <summary>A reading to staff. `Avoid` names the sessions whose makers the reader avoids, in order: the author, then the earlier reader.</summary>
-public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, IReadOnlyList<string> Avoid, DateTimeOffset Deadline);
-public sealed record ReadReport(string Session, string? Result, string? Reason, ReaderCompletion? Reader = null, bool Expired = false);
-public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
-    string Revision, string Patch, string Verdict, string Findings, string? PatchId);
+/// <summary>A reading to staff. `Avoid` names the sessions whose makers the reader avoids, in order: the authors, the latest first, then the earlier reader.</summary>
+public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, IReadOnlyList<string> Avoid, DateTimeOffset Deadline)
+{
+    /// <summary>The submission's own account of its brief, returned as it was given.</summary>
+    public string? Sources { get; init; }
+}
 
 public sealed partial class DeliveryService
 {
-    // A reader avoids the author's maker first, then the earlier reader's. Only the runtime knows
+    // A reader avoids the authors' makers first, then the earlier reader's. Only the runtime knows
     // the family a session's model belongs to, so the request names sessions and the runtime marks a fall-back.
-    sealed class Readers(string maker, List<Requirement> earlier)
+    sealed class Readers(Submission source, List<Requirement> earlier)
     {
+        readonly string[] authors = [.. new[] { source.Session }.Union(source.Authors ?? [])];
         Review? Earlier => earlier.LastOrDefault(r => r.Review is not null)?.Review;
         internal string? Family => Earlier?.Family;
-        internal string[] Avoid => Earlier is { } reader ? [maker, reader.Session] : [maker];
+        internal string[] Avoid => Earlier is { } reader ? [.. authors, reader.Session] : authors;
         internal bool Accepts(string? session) => !string.IsNullOrWhiteSpace(session) &&
-            session != maker && earlier.All(r => r.Review?.Session != session);
+            !authors.Contains(session) && earlier.All(r => r.Review?.Session != session);
     }
+
+    /// <summary>How a reader takes the request it judges by, a project's and plain work's alike.</summary>
+    public const string RequestOrder = "The request runs oldest first and its last change wins. A name in brackets says whose words follow;"
+        + " words under no name are the person's.";
 
     static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
@@ -35,51 +42,19 @@ public sealed partial class DeliveryService
         var brief = $"""
             Read {candidate.Commit} against {candidate.Head} in this read-only proof.
             Role: {check.Role}. Requirement: {check.Name}. Scope: {check.Scope}.
-            Task: {job.Source.Brief}
+            {RequestOrder}
+            Request:
+            {job.Source.Brief}
+
             {Submission.Dependencies(job.Source.Coverage, job.Source.Affected ?? [job.Source.Repository])}
             Program checks:
             {string.Join('\n', outcomes)}
-            Call hand_back with result set to JSON text containing verdict ("pass" or "fix")
+            {(LeftOutOf(candidate) is { } left ? left + "\n" : "")}Call hand_back with result set to JSON text containing verdict ("pass" or "fix")
             and findings (a string, required and nonblank for a fix). Do not change files.
             """;
-        return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks }, Wire)));
-    }
-
-    /// <summary>What one reader's report proves on its own, for a project's requirement and for plain work alike: the run that
-    /// handed back exited cleanly and uninterrupted, says which model of which family read, the reader is acceptable and of another
-    /// family unless it fell back, and its result is a verdict. Otherwise the reason it proves nothing.</summary>
-    public static ((string Verdict, string Findings) Verdict, ReaderCompletion Reader, string? Miss) Judge(
-        ReadReport report, Func<string?, bool> accepts, string? earlier)
-    {
-        static ((string, string), ReaderCompletion, string?) No(string why) => (default, null!, why);
-        if (report.Reader is { Unclean: true }) return No("The reader did not exit cleanly.");
-        if (report.Reader is { Interrupted: true }) return No("The reading turn was interrupted.");
-        if (report.Reason is not null) return No(report.Reason);
-        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: not null } reader) return No("Incomplete reading.");
-        if (string.IsNullOrWhiteSpace(reader.Revision)) return No("Missing reader configuration revision.");
-        if (!accepts(report.Session) ||
-            string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||
-            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == earlier && !reader.Fallback)
-            return No("The reader, model or family did not satisfy the reading.");
-        return VerdictOf(report.Result) is { } verdict ? (verdict, reader, null) : No("Missing or invalid verdict.");
-    }
-
-    public static (string Verdict, string Findings)? VerdictOf(string? text)
-    {
-        if (text is null) return null;
-        try
-        {
-            var value = JsonElement.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
-            if (value.ValueKind == JsonValueKind.Object &&
-                value.TryGetProperty("verdict", out var v) && v.ValueKind == JsonValueKind.String &&
-                v.GetString() is string verdict && verdict is "pass" or "fix" &&
-                value.TryGetProperty("findings", out var f) && f.ValueKind == JsonValueKind.String &&
-                f.GetString() is string findings && (verdict == "pass" || !string.IsNullOrWhiteSpace(findings)))
-                return (verdict, findings);
-        }
-        // Parse can reject the input text and GetString decodes escaped UTF-16 lazily.
-        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException) { }
-        return null;
+        // What a verdict stands on: the request, what it may touch, who must not judge it and the rules. The evidence key adds the commit,
+        // the requirement and the patch. How far the programs or the dependency scan had come, or where the line stood, only informs the reader.
+        return (brief, Digest(JsonSerializer.Serialize(new { job.Source.Brief, job.Source.Affected, avoid, candidate.Checks }, Wire)));
     }
 
     async Task<Requirement> ReadAsync(Job job, CopyLease proof, Requirement pending, Readers readers, CancellationToken ct)
@@ -105,7 +80,7 @@ public sealed partial class DeliveryService
             readers.Accepts(known.Review?.Session))
             return await ReuseAsync(job, known, "sameReading", ct);
         var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, readers.Avoid,
-            writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes));
+            writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes)) { Sources = job.Source.Sources };
         var reply = job.Readers[proof.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await RecordAsync(job, Checked, pending with { State = "running" }, until: ct);
         await RecordAsync(job, Reading, request, proof.Id, ct);
@@ -115,7 +90,7 @@ public sealed partial class DeliveryService
         var after = await Inspect();
         if (!after.Clean || after.Patch != before.Patch) return await Miss(after.Reason ?? "The proof changed.");
         if (report.Expired) return await ResultAsync(job, pending with { State = "notRun", Reason = report.Reason });
-        var (verdict, reader, miss) = Judge(report, readers.Accepts, earlier);
+        var (verdict, reader, miss) = report.Judge(readers.Accepts, earlier);
         if (miss is not null) return await Miss(miss);
         var verdictBy = new Review(report.Session, reader.Provider!, reader.Model!, reader.Effort, reader.Family!,
             reader.Fallback, reader.Revision!, patch, verdict.Verdict, verdict.Findings, before.PatchId);

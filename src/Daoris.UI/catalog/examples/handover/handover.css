@@ -1,0 +1,11 @@
+/* 只管这个示例怎么摆。颜色、字号和控件的样子都来自组件库。高度减去目录预览四周的留白。 */
+.handover { display: grid; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - 2 * clamp(12px, 2vw, 26px)); min-height: 28rem; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-bg); color: var(--du-ink); }
+.handover-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; padding: .5rem .75rem; border-bottom: 1px solid var(--du-line); background: var(--du-surface); }
+.handover-at { flex: 1 1 16rem; margin: 0; text-align: end; }
+.handover-stack { display: grid; gap: .875rem; min-width: 0; }
+.handover-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1rem; }
+
+@media (max-width: 40rem) {
+  .handover-bar { padding-inline: .5rem; }
+  .handover-at { flex-basis: 100%; text-align: start; }
+}

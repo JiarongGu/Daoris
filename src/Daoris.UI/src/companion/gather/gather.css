@@ -1,0 +1,91 @@
+/* ---- 取材按钮 ---- */
+.du-companion-gather { display: grid; gap: 4px; min-width: 0; container: du-companion-gather / inline-size; width: 100%; }
+/* 只有图标时不用量宽度，放进输入栏那种随内容伸缩的地方也不会塌掉 */
+.du-companion-gather:has(> [data-icons]) { container-type: normal; width: auto; }
+.du-companion-gather-bar { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.du-companion-gather-bar > .du-foundation-button { flex: 0 1 auto; min-width: 0; }
+.du-companion-gather-bar[data-icons] .du-foundation-button-label { display: none; }
+.du-companion-gather-bar[data-icons] > .du-foundation-button { padding-inline: 8px; }
+@container du-companion-gather (max-width: 400px) {
+  .du-companion-gather-bar .du-foundation-button-label { display: none; }
+  .du-companion-gather-bar > .du-foundation-button { padding-inline: 9px; }
+}
+
+/* ---- 取来的内容 ---- */
+.du-companion-materials { display: grid; gap: 4px; min-width: 0; }
+.du-companion-materials > ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.du-companion-material {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background-color: var(--du-bg);
+}
+
+.du-companion-material[data-state="stale"] { border-color: color-mix(in srgb, var(--du-warning) 40%, transparent); }
+.du-companion-material[data-state="failed"] { border-color: color-mix(in srgb, var(--du-danger) 40%, transparent); }
+
+.du-companion-material-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 4px 6px 6px;
+  border: 0;
+  border-radius: calc(var(--du-radius) - 1px);
+  outline: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.du-companion-material-main[aria-disabled] { cursor: default; }
+.du-companion-material-main:not([aria-disabled]):hover { background-color: var(--du-hover); }
+.du-companion-material-main:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -1px; }
+.du-companion-material-picture { display: grid; flex: none; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 7px; background-color: var(--du-muted); color: var(--du-subtle); }
+.du-companion-material-picture[data-picture] { width: 56px; }
+.du-companion-material-picture > img { width: 100%; height: 100%; object-fit: cover; }
+.du-companion-material-words { display: grid; flex: 1; min-width: 0; }
+.du-companion-material-name { overflow: hidden; font-size: var(--du-text-sm); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.du-companion-material-facts { display: flex; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.5; white-space: nowrap; }
+.du-companion-material-facts > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.du-companion-material-facts > span + span { flex: none; }
+.du-companion-material-facts > span + span::before { margin-inline: 5px; content: "·"; }
+.du-companion-material-note { font-size: var(--du-text-xs); }
+.du-companion-material-acts { display: flex; flex: none; gap: 1px; padding: 7px 6px 0 0; }
+
+.du-companion-materials-more { display: inline-flex; align-items: center; justify-self: start; gap: 4px; padding: 2px 8px; border: 0; border-radius: var(--du-radius-sm); outline: none; background: none; color: var(--du-subtle); cursor: pointer; font: inherit; font-size: var(--du-text-xs); }
+.du-companion-materials-more:hover { background-color: var(--du-hover); color: var(--du-ink); }
+.du-companion-materials-more:focus-visible { outline: 2px solid var(--du-accent); }
+
+/* ---- 连着的应用 ---- */
+.du-companion-links { display: grid; gap: var(--du-space-2); margin: 0; padding: 0; list-style: none; }
+.du-companion-links > li { display: grid; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--du-line); border-radius: var(--du-radius); background-color: var(--du-surface); }
+.du-companion-links-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.du-companion-links-words { display: grid; flex: 1 1 150px; min-width: 0; line-height: 1.45; }
+.du-companion-links-words > b { overflow: hidden; font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-companion-links-words > span { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-companion-links-words > span > i { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background-color: var(--du-faint); vertical-align: 1px; }
+.du-companion-links-words > span > svg { margin-inline-end: 5px; vertical-align: -2px; }
+.du-companion-links > [data-state="live"] .du-companion-links-words i { background-color: var(--du-success); }
+.du-companion-links > [data-state="failed"] .du-companion-links-words i { background-color: var(--du-danger); }
+.du-companion-links > [data-state="paused"] .du-companion-links-words i { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--du-subtle); }
+.du-companion-links-acts { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.du-companion-links-none { margin: 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
+
+.du-companion-sharing { display: flex; align-items: center; gap: var(--du-space-2); min-width: 0; padding: 5px 8px 5px 12px; background-color: var(--du-success-soft); color: var(--du-success-ink); font-size: var(--du-text-xs); }
+.du-companion-sharing-say { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 2px; border: 0; border-radius: var(--du-radius-sm); outline: none; background: none; color: inherit; font: inherit; text-align: start; }
+.du-companion-sharing-say > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.du-companion-sharing-say { cursor: pointer; }
+button.du-companion-sharing-say:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.du-companion-sharing-say:focus-visible { outline: 2px solid var(--du-accent); }
+.du-companion-sharing-marks { display: inline-flex; flex: none; }
+.du-companion-sharing-marks > * + * { margin-inline-start: -5px; box-shadow: 0 0 0 2px var(--du-success-soft); }
+.du-companion-sharing > .du-foundation-button { color: inherit; }
+
+@media (pointer: coarse) { .du-companion-material-acts .du-foundation-button { width: 36px; height: 36px; } }

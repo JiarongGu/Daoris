@@ -25,10 +25,24 @@ public sealed class StartTests
         Assert.Null(services.Conflict("session.*"));
     }
 
+    [Theory]
+    [InlineData("work", "board.changed@1", "work")]
+    [InlineData("board", "act.cl?im@1", "work")]
+    [InlineData("board", "session.*", "runtime")]
+    [InlineData("board", "admission.ask@1", "admission")]
+    [InlineData("board", "kernel.consumer.*", "the kernel")]
+    [InlineData("board", "gate.ask", "the kernel")]
+    public void A_further_service_cannot_take_the_name_or_a_kind_of_one_already_there(string name, string kind, string owner)
+    {
+        foreach (var service in new Service[] { new(name, [kind], [], []), new(name, [], [kind], []), new(name, [], [], [kind]) })
+            Assert.EndsWith(owner + ".", Assert.Throws<ArgumentException>(() => Host.Wiring.Core.With(service)).Message);
+        Assert.Equal("board.changed@1", Host.Wiring.Core.With(new("board", ["board.changed@1"], [], [])).Conflict("board.*"));
+    }
+
     [Fact]
     public async Task The_window_can_publish_without_settings_and_the_wiring_reserves_admission()
     {
-        Assert.Equal(["hal", "config", "runtime", "window", "admission", "copies", "work", "delivery", "records", "plugins", "map"],
+        Assert.Equal(["hal", "config", "runtime", "window", "admission", "copies", "work", "delivery", "records", "plugins", "map", "extensions"],
             Host.Wiring.Core.Charter.Members.Select(m => (m["service"] as Value.Text)?.V));
         Assert.Equal("act.read_dependencies@1", Host.Wiring.Core.Conflict("act.read_dependencies@1"));
         Assert.Equal("act.record@1", Host.Wiring.Core.Conflict("act.record@1"));

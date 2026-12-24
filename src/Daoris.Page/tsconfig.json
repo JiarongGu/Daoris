@@ -12,7 +12,10 @@
     "noEmit": true,
     "isolatedModules": true,
     "types": ["vite/client"],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "tsBuildInfoFile": "./node_modules/.cache/page.tsbuildinfo",
+    "paths": { "@daoris/ui/*": ["../Daoris.UI/src/*/index.ts"] }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts"],
+  "references": [{ "path": "./tsconfig.components.json" }]
 }

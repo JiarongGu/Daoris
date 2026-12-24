@@ -1,0 +1,15 @@
+.pane { flex: none; display: flex; max-width: 100%; overflow: clip; background: var(--page); transition: width var(--duration-move) ease-out; }
+.pane.start { justify-content: flex-end; }
+.pane.dragging { transition: none; }
+.pane-body { flex: none; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; overflow-wrap: anywhere; }
+.pane.end { background: var(--raised); }
+.pane.end > .pane-body { display: flex; flex-direction: column; border-inline-start: 1px solid var(--line-subtle); }
+.pane.floating { position: absolute; top: 0; bottom: 0; z-index: var(--z-sheet); transition: transform var(--duration-move) ease-out; }
+.pane.floating.start { inset-inline-start: 0; transform: translateX(-100%); }
+.pane.floating.end { inset-inline-end: 0; transform: translateX(100%); }
+.pane.floating[data-open] { transform: none; box-shadow: var(--shadow-sheet); }
+.pane-cover { position: absolute; inset: 0; z-index: calc(var(--z-sheet) - 1); background: var(--scrim); }
+.pane-edge { flex: none; width: var(--space-2); margin-inline: calc(-1 * var(--space-1)); cursor: col-resize; touch-action: none; user-select: none; z-index: var(--z-sticky); }
+.pane-edge::after { content: ""; display: block; width: var(--size-edge); height: 100%; margin-inline: auto; border-radius: var(--radius-pill); transition: background var(--duration-quick); }
+.pane-edge:hover::after, .pane-edge:focus-visible::after, .pane-edge.dragging::after { background: var(--accent); }
+.pane-edge:focus-visible { outline: none; }

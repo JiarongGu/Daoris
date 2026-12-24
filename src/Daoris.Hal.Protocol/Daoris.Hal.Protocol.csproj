@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Hal's protocol (design 58, docs/rebuild/38-hal-service.md): the acts' kinds and the calls a caller makes through its own
-       handle, all a caller depends on. It references the kernel only; the platform is the Hal service's. -->
+       handle. What those calls give back is Daoris.Hal.Calls'. Beside it the kernel is all it references; the platform is the Hal service's. -->
   <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Ask the Daoris HAL for files, programs, leases and watches over the kernel's bus.</Description>
+    <PackageGuide>38-hal-service.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
   <ItemGroup>
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Calls\Daoris.Hal.Calls.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
   </ItemGroup>
 </Project>

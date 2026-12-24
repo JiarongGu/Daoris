@@ -1,0 +1,207 @@
+import { useId, useState } from "react";
+import type { ClipboardEvent, ReactNode } from "react";
+import { Spinner } from "../foundation/spinner.tsx";
+import { Icon } from "../foundation/icon.tsx";
+import { IconButton } from "../foundation/button.tsx";
+import "./base.css";
+import "./assets.css";
+import { ProgressBar } from "../foundation/loading.tsx";
+import { fileItems, isOutsideDrag, readOutsideFiles } from "./drag.ts";
+import { useDropRegion } from "./drop.ts";
+import { describeAccept, formatBytes, matchesAccept, refusalOf } from "./format.ts";
+import { FileName } from "./glyph.tsx";
+import { cx } from "./hooks.ts";
+import { useFilePick } from "./pick.tsx";
+
+export type RejectReason = "type" | "size" | "empty" | "count" | "duplicate" | "folder" | "custom";
+
+export interface FileRejection {
+  name: string;
+  reason: RejectReason;
+  /** 给人看的一句话。 */
+  message: string;
+  file?: File;
+}
+
+export interface FileIntake {
+  accepted: File[];
+  /** 只在 allowFolders 时有。 */
+  folders: string[];
+  rejected: FileRejection[];
+}
+
+export interface FileRules {
+  /** 与 input 的 accept 同一写法。 */
+  accept?: string;
+  /** 单个文件最大多少字节。 */
+  maxSize?: number;
+  /** 一共最多几个，连已有的一起算。 */
+  maxFiles?: number;
+  /** 已经有几个了。 */
+  already?: number;
+  /** 已有的名字，用来认出重复。 */
+  taken?: readonly string[];
+  allowFolders?: boolean;
+  validate?: (file: File) => string | null;
+}
+
+/** 逐个检查，说清楚哪个为什么不收。只看名字、类型和大小，不读内容。 */
+export function sortIntake(files: readonly File[], folders: readonly string[], rules: FileRules): FileIntake {
+  const intake: FileIntake = { accepted: [], folders: rules.allowFolders ? [...folders] : [], rejected: [] };
+  const seen = new Set((rules.taken ?? []).map((name) => name.toLocaleLowerCase()));
+  const refuse = (file: File, reason: RejectReason, message: string) => intake.rejected.push({ name: file.name, reason, message, file });
+  if (!rules.allowFolders) for (const name of folders) intake.rejected.push({ name, reason: "folder", message: "不收文件夹" });
+  for (const file of files) {
+    const own = rules.validate?.(file);
+    const why = refusalOf(file, rules);
+    if (why === "type") refuse(file, why, `只收${describeAccept(rules.accept)}`);
+    else if (why === "empty") refuse(file, why, "是空文件");
+    else if (why === "size") refuse(file, why, `${formatBytes(file.size)}，超过 ${formatBytes(rules.maxSize)}`);
+    else if (seen.has(file.name.toLocaleLowerCase())) refuse(file, "duplicate", "已经有同名的了");
+    else if (own) refuse(file, "custom", own);
+    else if (rules.maxFiles !== undefined && (rules.already ?? 0) + intake.accepted.length >= rules.maxFiles) refuse(file, "count", `最多放 ${rules.maxFiles} 个`);
+    else {
+      seen.add(file.name.toLocaleLowerCase());
+      intake.accepted.push(file);
+    }
+  }
+  return intake;
+}
+
+export interface DropZoneProps extends FileRules {
+  /** panel 是一整块，strip 是一条，cover 包住内容、只在拖着文件时出现。 */
+  variant?: "panel" | "strip" | "cover";
+  onFiles: (intake: FileIntake) => void;
+  /** 自己打开选择器。不写就用浏览器的文件选择框。 */
+  onBrowse?: () => void;
+  title?: ReactNode;
+  hint?: ReactNode;
+  multiple?: boolean;
+  disabled?: boolean;
+  /** 不能用的原因，替换提示文字。 */
+  disabledReason?: string;
+  busy?: boolean;
+  /** 在自己画拒收说明时关掉内置的。 */
+  hideRejections?: boolean;
+  children?: ReactNode;
+  className?: string;
+}
+
+/** 收文件的地方：拖、贴、点都行。途中就说收不收，不收的逐个说明原因。 */
+export function DropZone(props: DropZoneProps) {
+  const { variant = "panel", onFiles, onBrowse, accept, maxSize, maxFiles, already = 0, multiple = true, disabled, disabledReason, busy, hideRejections, children, className } = props;
+  const [refused, setRefused] = useState<FileRejection[]>([]);
+  const id = useId();
+  const full = maxFiles !== undefined && already >= maxFiles;
+  const closed = Boolean(disabled) || full || Boolean(busy);
+
+  const take = (files: readonly File[], folders: readonly string[]) => {
+    if (files.length + folders.length === 0) return;
+    const intake = sortIntake(files, folders, { ...props, maxFiles: multiple ? maxFiles : 1, already: multiple ? already : 0 });
+    setRefused(intake.rejected);
+    onFiles(intake);
+  };
+
+  /* 途中只知道有几个、各是什么类型。扩展名要放下才看得到，所以拿不准时按收处理。 */
+  const glance = (data: DataTransfer) => {
+    const items = fileItems(data);
+    const rules = (accept ?? "").split(",").map((rule) => rule.trim()).filter(Boolean);
+    const sure = rules.length > 0 && rules.every((rule) => rule.includes("/")) && items.length > 0 && items.every((item) => item.type !== "");
+    return { count: items.length, ok: !closed && (!sure || items.some((item) => matchesAccept({ name: "", type: item.type }, accept))) };
+  };
+
+  const { over, props: region } = useDropRegion({
+    glance: ({ dataTransfer }) => (isOutsideDrag(dataTransfer) ? glance(dataTransfer) : null),
+    onDrop: (data) => {
+      if (closed) return;
+      const { files, folders } = readOutsideFiles(data);
+      take(files, folders);
+    },
+    effect: ({ ok }) => (ok ? "copy" : "none"),
+  });
+  const pick = useFilePick((files) => take(files, []));
+  const dropProps = {
+    ...region,
+    onPaste: (event: ClipboardEvent) => {
+      const { files, folders } = readOutsideFiles(event.clipboardData);
+      if (closed || files.length + folders.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      take(files, folders);
+    },
+  };
+
+  const limits = [accept && describeAccept(accept), maxSize !== undefined && `单个不超过 ${formatBytes(maxSize)}`, maxFiles !== undefined && multiple && `最多 ${maxFiles} 个`].filter(Boolean).join(" · ");
+  const status = over ? (over.ok ? `松手添加${over.count > 1 ? ` ${over.count} 个文件` : ""}` : full ? "已经放满了" : disabled ? (disabledReason ?? "现在不能添加") : busy ? "正在处理上一批" : `这里只收${describeAccept(accept)}`) : null;
+  const hint = disabled && disabledReason ? disabledReason : full ? `已经放满 ${maxFiles} 个` : (props.hint ?? limits);
+
+  const refusals = !hideRejections && refused.length > 0 && (
+    <div role="alert" className="du-files-drop-refused">
+      <header>
+        <Icon name="warning" />
+        <span>{refused.length === 1 ? "有一个没有收" : `有 ${refused.length} 个没有收`}</span>
+        <IconButton icon="close" label="知道了" size="xs" onClick={() => setRefused([])} />
+      </header>
+      <ul>
+        {refused.slice(0, 5).map((one, index) => (
+          <li key={`${one.name}-${index}`}>
+            <FileName name={one.name} />
+            <span>{one.message}</span>
+          </li>
+        ))}
+        {refused.length > 5 && <li>另外还有 {refused.length - 5} 个</li>}
+      </ul>
+    </div>
+  );
+
+  if (variant === "cover") {
+    return (
+      <div className={cx("du-files-root du-files-drop", className)} data-variant="cover" {...dropProps}>
+        {children}
+        {over && (
+          <div className="du-files-drop-cover" data-tone={over.ok ? "accent" : "danger"}>
+            <span className="du-files-drop-mark">
+              <Icon name={over.ok ? "download" : "warning"} size={20} />
+            </span>
+            <p className="du-files-drop-title">{status}</p>
+            {over.ok && hint && <p className="du-files-drop-hint">{hint}</p>}
+          </div>
+        )}
+        {refusals}
+      </div>
+    );
+  }
+
+  const browse = () => {
+    if (closed) return;
+    if (onBrowse) onBrowse();
+    else pick.open({ accept, multiple });
+  };
+
+  return (
+    <div className={cx("du-files-root du-files-drop", className)} data-variant={variant} data-over={over ? (over.ok ? "yes" : "no") : undefined} {...dropProps}>
+      <button type="button" aria-disabled={closed || undefined} aria-busy={busy || undefined} aria-describedby={hint ? id : undefined} className="du-files-drop-area" onClick={browse}>
+        <span className="du-files-drop-mark" aria-hidden="true">
+          {busy ? <Spinner size={14} /> : <Icon name={over && !over.ok ? "warning" : over ? "download" : "upload"} size={variant === "strip" ? 16 : 20} />}
+        </span>
+        <span className="du-files-drop-title">
+          {status ??
+            props.title ?? (
+              <>
+                拖到这里、粘贴，或<u>选择文件</u>
+              </>
+            )}
+        </span>
+        {hint && (
+          <span id={id} className="du-files-drop-hint">
+            {hint}
+          </span>
+        )}
+        {children}
+      </button>
+      {!onBrowse && pick.input}
+      {busy && <ProgressBar size="sm" label="正在处理" />}
+      {refusals}
+    </div>
+  );
+}

@@ -1,15 +1,16 @@
 using System.Text;
 using Daoris.Hal.Protocol;
+using Daoris.Passages;
 
 namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
     /// <summary>The folder under Daoris's home for large results, named by session and intent or denied publication sequence.</summary>
-    public const string Results = "results";
+    public const string Results = KeptFile.Results;
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
-    /// holding its head, path and blob ID or the reason it could not be kept. Other facts pass through unchanged.</summary>
+    /// holding its head, path and content ID or the reason it could not be kept. Other facts pass through unchanged.</summary>
     async Task<SessionFact> Kept(SessionFact fact)
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
@@ -18,10 +19,9 @@ public sealed partial class RuntimeService
         try
         {
             var bytes = Encoding.UTF8.GetBytes(result.Text);
-            var blob = await resultBlob(bytes, writes.Deadline, stop.Token).ConfigureAwait(false);
             await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
             await results.WriteWholeAsync(path, bytes).ConfigureAwait(false);
-            return ended with { Result = head with { Kept = $"{Results}/{path}", Blob = blob } };
+            return ended with { Result = head with { Kept = $"{Results}/{path}", Blob = GitBlob.Id(bytes) } };
         }
         catch (Exception fault) when (fault is HalFault or IOException)
         {

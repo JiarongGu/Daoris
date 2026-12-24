@@ -4,170 +4,154 @@ using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
+using Daoris.Runtime;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
+using static Daoris.Work.WorkProtocol;
 
 namespace Daoris.Work;
 
-public sealed partial class WorkService
+public sealed partial class Team
 {
-    internal static string CallKey(long id) => FormattableString.Invariant($"work/{id}");
-
     // The fact creating a call identifies its attempt across restart.
     // Only a recorded failure gives it a new key.
-    sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
+    internal sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, bool Retried = false)
     {
-        internal bool Replies { get; init; }
+        /// <summary>Words a session at work takes up with its next turn rather than in the middle of this one.</summary>
+        internal bool Next { get; init; }
+        /// <summary>Whose words a session at work is given, where they are not Work's own.</summary>
+        internal string? Author { get; init; }
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
         internal string? Lessons { get; init; }
+        /// <summary>Where each part of a start's brief came from (<see cref="Grounds.Sources"/>).</summary>
+        internal string? Sources { get; init; }
+        /// <summary>The files its words name (<see cref="Grounds.Files"/>).</summary>
+        internal string? Files { get; init; }
+        /// <summary>The kind of refusal Copies gave last, and how many of that kind in a row.</summary>
+        internal string? Code { get; init; }
+        internal int Alike { get; init; }
+        internal Call Again(long id, string? code) => this with { Id = id, Retried = true, Code = code, Alike = code is null ? 0 : code == Code ? Alike + 1 : 1 };
         internal string Key => CallKey(Id);
         internal bool Staffing => Kind is CopiesService.Take or Start or CopiesService.Init or ConfigurationService.Write;
     }
 
-    readonly Dictionary<string, Dispatch> dispatch = [];
+    /// <summary>The kind of refusal a retry answers, where Copies named one.</summary>
+    internal static string? RefusedAs(Message retry) => (retry.Attrs["code"] as Value.Text)?.V;
 
-    static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
+    internal static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
-    // The brief of a task's first start, also read by splits, by dependency analysis and by every reader: the brief, its
-    // redirections, what the person said in its writer's session, the fix line and, in a fix, the notes. It is the prefix of
-    // every later start, which adds the other notes after it, so the person is not asked again.
-    // Plain work also carries each part's reply in order with the changes, one given before the latest change marked as such.
-    // The files handed over with it follow, each in its current version, whole.
-    public static string StartBrief(BoardItem task) => Directions(task) + Material.Render(task.Materials);
-
-    // The words alone, which a child on the task's line takes before its own; it carries the files as the task's own.
-    static string Directions(BoardItem task) =>
-        task.Brief + (task.Delivery == "fix" ? FixLine : "")
-            + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
-            + BriefNotes(task);
-
-    // A change's words with the versions it brought, as its note settled them, for a session already working.
-    static string Directed(Note change) => change.Text + Material.Render(change.Materials ?? []);
-
-    static string BriefNotes(BoardItem task, bool repliesOnly = false)
+    /// <summary>A short title for a request that came without a name, on the board or in the session list.</summary>
+    public static string TitleOf(string brief)
     {
-        var latest = task.Notes.FindIndex(n => n.Action == "redirect");
-        return string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action == Replied ||
-                !repliesOnly && (p.n.Action == "redirect" || Said(p.n) || task.Delivery == "fix" && p.n.Action is null))
-            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier }
-                : p.n.Materials is { Count: > 0 } files ? p.n with { Text = p.n.Text + $"\n[New versions given: {string.Join(", ", files.Select(f => f.Name))}]" } : p.n)));
+        var line = brief.TrimStart().Split('\n', 2)[0].Trim();
+        return line.Length <= 60 ? line : line.Start(60) + "…";
     }
 
-    internal const string Replied = "reply";
-    // What the person said to the task's writer in its session: neither a change of its request nor a steer. A note the person
-    // writes on the board stays with the other notes a later start carries.
-    internal static bool Said(Note n) => n.Session is not null && n.Author == Person;
-    const string Earlier = "\n(This reply was given before the latest change.)";
+    public const string Submission = "To submit, commit in this checkout, then call hand_back with a short summary. "
+        + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
 
-    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back; from a
-    // repository, only once its change has landed, and with that landing. An answer written under fewer changes than its lead
-    // now has is the old request's, whenever its room came back.
-    static Note Reply(BoardItem part, BoardItem lead)
-    {
-        // A correction may have reached the task after the submitted draft was on its way.
-        var draft = part.Status == "done" ? part.Draft : null;
-        var received = draft?.Materials ?? part.Materials;
-        return new(ServicePrefix + Member.Name,
-            $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
-            + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
-            + (received.IsEmpty ? "" : $", received {string.Join("; ", received.Select(m => m.Label))}")
-            + (draft is not null ? $", replied:\n{draft.Text}"
-                    + (part.Landings.FirstOrDefault() is { State: "landed" } landed
-                        ? $"\nLanded on {landed.Line} as {landed.Commit}."
-                            + (part.LandedLate || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
-                        : "")
-                    + (draft.Changes < Board.Changes(lead) ? Earlier : "")
-                : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
-    }
+    /// <summary>What becomes of a file made in a room: only one named with the result outlasts it.</summary>
+    const string Naming = "When files are part of it, name each in files: this folder is cleared afterwards, and only the files you name are kept"
+        + " and reach whoever reads the result. ";
 
-    // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.
-    static string Render(Note n, int room = int.MaxValue)
-    {
-        var text = $"\n\n[{n.Author}]\n{n.Text}";
-        if (text.Length <= room) return text;
-        var at = room - Cut.Length;
-        if (char.IsHighSurrogate(text[at - 1])) at--;
-        return text[..at] + Cut;
-    }
+    public const string PlainSubmission = "When the result is ready, call hand_back with the result itself as its text. " + Naming
+        + "If the work needs something only the person can give and the request, its materials and this folder do not hold it, "
+        + "ask for it here and end your turn: the answer comes back to you in this session. Do not hand back an account of what is "
+        + "missing in place of the result, unless the request asks for one. "
+        + "Another agent, of another maker when one is ready, reads it against the request before it reaches the person. "
+        + "Send nothing outside this folder.";
 
-    // Only a writer's start carries the draft it revises; its reader reads the corrected result against the request alone.
-    const string RevisingLine = "[Use the findings to correct this draft. The next reader sees neither this draft nor these findings."
-        + " Hand back the complete result the person asked for. Leave the review history in the task record unless requested.]";
+    /// <summary>The same for work in a folder of the person's, which stays as the writer leaves it.</summary>
+    public const string InPlaceSubmission = "You work in the person's own folder. What you change there is changed for them at once, so touch only what the request needs. "
+        + "When the work is done, call hand_back with the result as its text, or a short account of what you changed there. Name in files each file you made or "
+        + "changed: whoever reads the result sees the text and those files, and nothing else in the folder. "
+        + "If the work needs something only the person can give and neither the request nor this folder holds it, "
+        + "ask for it here and end your turn: the answer comes back to you in this session. "
+        + "Another agent, of another maker when one is ready, reads it against the request before it reaches the person. "
+        + "Send nothing outside this folder.";
 
-    const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
+    public const string PartSubmission = "When your answer is ready, call hand_back with the answer itself as its text, and say what it rests on. " + Naming
+        + "It goes back to whoever handed you this part. Send nothing outside this folder.";
 
-    // Characters of notes a later start carries: the newest that fit, so a long history cannot crowd out the brief.
-    const int NotesBound = 8000;
-    const string Cut = "\n[cut: the note goes on]";
+    // Whoever works on it can ask while the conversation is still there, rather than guess or hand back a question.
+    static string Asks(BoardItem task) => task.Conversation is not { } conversation ? ""
+        : $" That is the conversation {SessionPrefix}{conversation}. For something only it can say, ask session \"{conversation}\".";
 
-    // A start after the first (a session already held the task) sends StartBrief whole, then the other notes with words:
-    // not redirections or what StartBrief carries, not Work's own staffing and retry notes. Oldest first, the newest within the bound.
-    static string LaterStartBrief(BoardItem task)
-    {
-        var kept = new List<string>();
-        var size = 0;
-        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action is not ("redirect" or Replied) && !Said(n)
-            && !(task.Revising is not null && n.Author == ServicePrefix + Member.Name && n.Action == "ready")
-            && !(task.Delivery == "fix" && n.Action is null)
-            && !(n.Author == ServicePrefix + Member.Name && n.Action is null or "staffing")).ToList();
-        foreach (var n in others)
-        {
-            var text = Render(n);
-            if (size + text.Length > NotesBound)
-            {
-                if (kept.Count == 0) kept.Add(Render(n, NotesBound));
-                break;
-            }
-            kept.Add(text);
-            size += text.Length;
-        }
-        var left = others.Count - kept.Count;
-        kept.Reverse();
-        var revision = task.Revising is { } read
-            ? $"\n\n{RevisingLine}\n{read.Text}\n\n[Reader's findings]\n{read.Findings}" : "";
-        return StartBrief(task) + revision
-            + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
-    }
+    /// <summary>What a part in a repository owes after its submission: the change goes through this repository's own checks and landing.</summary>
+    public const string PartLanding = "Your summary goes back to whoever handed you this part once this repository has checked and landed the change.";
+
+    /// <summary>What a part within its lead's line owes: its commits, which the lead merges.</summary>
+    public const string WithinSubmission = "When your part is done, commit it in this checkout, then call hand_back with a short summary of what you changed "
+        + "and how you checked it. It goes back, with the name of this branch, to whoever handed you this part, who merges it. The whole is checked once, there.";
+
+    /// <summary>How the writer of a task ends, the last words of its start.</summary>
+    internal static string Owes(BoardItem task) => task.Within ? WithinSubmission
+        : task.Plain ? task.Part ? PartSubmission + Asks(task) : task.InPlace ? InPlaceSubmission : PlainSubmission
+        : Submission + (task.Part ? " " + PartLanding + Asks(task) : "");
 
     // Only Work replays leases and calls. A retry takes its brief from the
     // public task at that point in the record, including intervening notes.
-    sealed record Dispatch(CopyLease? Copy = null, bool Fresh = false, bool Automatic = false, string? Builder = null, long Verdict = 0)
+    // A fresh space is one no writer has used yet.
+    internal sealed record Dispatch(CopyLease? Copy = null, bool Fresh = false, bool Automatic = false, string? Builder = null)
     {
         internal ImmutableList<Call> Owed { get; init; } = [];
-        // Only an interrupted writer gives a successor a previous session to continue.
-        internal string? Previous { get; init; }
+        /// <summary>What the session at work has been told: the notes up to its start's brief, then up to the last words sent to it.</summary>
+        internal long Told { get; init; }
+        /// <summary>The newest fact behind what whoever has the task in hand was given, a check and a conversation that has its answer included. What the
+        /// person corrected after it is still to be passed on (<see cref="Correction"/>).</summary>
+        internal long Followed { get; init; }
+        /// <summary>Every session that has written in this checkout, the latest first. A part's stay known once its copy is back: its lead
+        /// submits them too.</summary>
+        internal ImmutableList<string> Writers { get; init; } = [];
 
-        internal Dispatch After(BoardItem task, Message change, long seq, Board board)
+        internal Dispatch After(BoardItem task, Message change, long seq, Board board) => Next(task, change, seq, board) with
+        {
+            Writers = change.Kind switch
+            {
+                Claimed => Writers.Remove(change.Body).Insert(0, change.Body),
+                Copied when !task.Within => [],
+                _ => Writers,
+            },
+        };
+
+        Dispatch Next(BoardItem task, Message change, long seq, Board board)
         {
             // A retry takes new directions for this job, but keeps the original selection, including an empty one.
-            Call StartCall(Call? retry = null) => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count)
-                { Lessons = retry is null ? board.Pinned(task) : retry.Lessons };
+            Call StartCall(Call? retry = null)
+            {
+                var grounds = Grounds.Start(task, board);
+                return new(seq, Start, Text: grounds.Text) { Sources = grounds.Sources, Files = grounds.Files, Lessons = retry is null ? board.Pinned(task) : retry.Lessons };
+            }
             if (change.Kind == Retrying)
             {
                 var prior = Owed.Single(c => c.Id == change.Re);
-                var next = prior.Kind == Start ? StartCall(prior) : prior with { Id = seq, Retried = true };
+                var next = prior.Kind == Start ? StartCall(prior) : prior.Again(seq, RefusedAs(change));
                 return this with { Owed = Owed.Replace(prior, next) };
             }
             return change.Kind switch
             {
                 // Every staffing Work starts names its cause; only a claim, which its claimant waits on, names none.
-                Staffing => new(Copy, Copy is null, Automatic: change.Text is not null)
-                    {
-                        Owed = [Copy is not null ? StartCall() : new(seq, task.Unmade ? CopiesService.Init : CopiesService.Take)],
-                        Previous = change.Text == "resume" ? change.Body : null,
-                    },
+                Staffing => new(Copy, Copy is null || Fresh, Automatic: change.Text is not null)
+                    { Owed = [Copy is not null ? StartCall() : new(seq, task.Unmade ? CopiesService.Init : CopiesService.Take)] },
                 // A repository made for a part is registered before its copy is taken, its folder the one Copies made.
                 Made => this with { Owed = [new(seq, ConfigurationService.Write, Text: change.Body)] },
                 Enrolled => this with { Owed = [new(seq, CopiesService.Take)] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 // Plain work is read by Work's own reading seat, never proved.
-                Checking => new(Copy, Builder: change.Body) { Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
-                DeliveryService.Finished => this with { Verdict = seq, Owed = [] },
+                Checking => new(Copy, Builder: change.Body) { Followed = Board.MadeFrom(change, seq), Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
+                DeliveryProtocol.Finished => this with { Owed = [] },
                 Returning => new(Copy) { Owed = [new(seq, CopiesService.Return)] },
                 Returned => new(),
-                Claimed or Released => new(Copy),
-                DeliveryService.Cancelled when change.Text == "unsent" => new(Copy),
+                // A start is made from the record up to the fact that owes it.
+                Claimed => new(Copy) { Told = Owed.Single().Id, Followed = Owed.Single().Id },
+                Released => new(Copy, Fresh),
+                DeliveryProtocol.Cancelled when change.Text == "unsent" => new(Copy),
                 Noted when task.Notes[0].Stops => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
-                Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text) { Replies = change.Re is not null }) },
+                // Word that something stands still brings nothing of what came back meanwhile, so that is still to be told.
+                Offered => this with { Told = change.Text is not null && change.Body == task.Holder && change.Attrs[Notice] is null ? seq : Told,
+                    Followed = change.Text is not null && change.Body == (task.Holder ?? task.Conversation) && change.Attrs[Notice] is null ? Board.MadeFrom(change, seq) : Followed,
+                    Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text)
+                        { Next = change.Attrs["delivery"] is Value.Text { V: "next" }, Author = (change.Attrs["author"] as Value.Text)?.V,
+                            Files = (change.Attrs[FilesAttr] as Value.Text)?.V }) },
                 Cleared => this with { Owed = Owed.RemoveAll(c => c.Id == change.Re) },
                 _ => this,
             };

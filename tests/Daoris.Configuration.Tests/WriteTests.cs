@@ -33,7 +33,7 @@ public sealed class WriteTests
     public async Task A_room_can_choose_a_workspace_with_only_grants_and_distinguishes_a_stale_grant_from_an_override()
     {
         await using var rig = await Rig.WithSettings((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
-            ("settings/rooms/r.grants.json", Granted.Replace("mcp", "tool")));
+            ("settings/rooms/w/r.grants.json", Granted.Replace("mcp", "tool")));
         var room = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=rooms/r")).Body);
         var workspace = Assert.Single(room.Workspaces);
         Assert.Equal("w", workspace);
@@ -192,7 +192,7 @@ public sealed class WriteTests
         var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(Host.Wiring.Core, f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
         prepared.Remove("consumer");
         prepared["asking"] = new JsonArray();
-        prepared["effective"] = new JsonObject { ["d"] = "allow", ["hand_back"] = "allow", ["status"] = "allow" };
+        prepared["effective"] = new JsonObject { ["ask"] = "allow", ["d"] = "allow", ["hand_back"] = "allow", ["helper.start"] = "allow", ["read_source"] = "allow", ["status"] = "allow" };
         (prepared["origins"], prepared["files"]) = (JsonSerializer.SerializeToNode(profile.Origins, JsonSerializerOptions.Web), loaded["files"]!.DeepClone());
         Assert.Equal(Explained, reply.Kind);
         Assert.True(JsonNode.DeepEquals(prepared, JsonNode.Parse(reply.Body)), reply.Body);

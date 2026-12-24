@@ -1,0 +1,21 @@
+.du-preferences-draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-4); min-width: 0; padding: var(--du-space-4); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background: var(--du-bg); }
+.du-preferences-draft:focus-within { border-color: var(--du-accent-line); }
+.du-preferences-draft-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--du-space-2); }
+.du-preferences-draft-why { flex: 1 1 200px; min-width: 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-preferences-draft-why svg { vertical-align: -2px; }
+.du-preferences-draft-label { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-preferences-draft-now { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.du-preferences-confirm { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-4); max-width: 100%; padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background: var(--du-muted); font-size: var(--du-text-sm); }
+.du-preferences-confirm > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+
+.du-preferences-choice { display: inline-flex; flex-wrap: wrap; gap: var(--du-space-half); max-width: 100%; padding: var(--du-space-half); border-radius: var(--du-radius); background: var(--du-muted); }
+.du-preferences-choice button { min-height: var(--du-control-sm); padding: 0 var(--du-space-3); border: 0; border-radius: calc(var(--du-radius) - 2px); background: transparent; color: var(--du-subtle); font: inherit; font-size: var(--du-text-sm); cursor: pointer; transition: background-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease); }
+.du-preferences-choice button:hover:not(:disabled) { color: var(--du-ink); }
+.du-preferences-choice button[aria-pressed="true"] { background: var(--du-raised); box-shadow: var(--du-shadow-1), 0 0 0 1px var(--du-line); color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-preferences-choice button[aria-pressed="true"][data-tone="success"] { color: var(--du-success-ink); }
+.du-preferences-choice button[aria-pressed="true"][data-tone="warning"] { color: var(--du-warning-ink); }
+.du-preferences-choice button[aria-pressed="true"][data-tone="danger"] { color: var(--du-danger-ink); }
+.du-preferences-choice button:focus-visible { outline: none; box-shadow: var(--du-focus); }
+.du-preferences-choice button:disabled { cursor: default; opacity: .6; }
+@media (forced-colors: active) { .du-preferences-choice button[aria-pressed="true"] { outline: 1px solid; } }

@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Driver.Claude;
 
@@ -9,19 +11,20 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
     readonly Card card = new("claude")
     {
         AcceptsNamedModels = models.IsEmpty, LaunchVariables = string.IsNullOrEmpty(accountHome) ? [Launch.Home, "PATH"] : [],
-        Models = models, Family = "Claude", Seeding = Seeding.Plain, Resumes = true, MidTurn = false, DeliversRefusalReason = true, ReadOnly = true,
-        Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c,
-            c => c is ActClass.Write or ActClass.Door ? Catch.Decided : Catch.Seen)
+        Models = models.IsEmpty ? [new(Catalogue.Default, null)] : models, Family = "Claude", Seeding = Seeding.Plain, Resumes = true, MidTurn = false, DeliversRefusalReason = true,
+        // The launch has every own tool ask, so each act waits, whatever the role says of its class.
+        Own = OwnRules.Classes.ToImmutableDictionary(of => of, _ => Hold.Waits), ReadOnly = [ActClass.Read],
     };
 
     public Card Describe() => card;
-    public AccountAccess Accounts { get; } = new(Launch.Home, new Login(clock).ReadAsync);
+    public AccountAccess Accounts { get; } = new(Launch.Home, new Login(clock).ReadAsync) { SiteHome = "~/.claude" };
 
     public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
         StreamRun.StartAsync(machine, clock, async (required, token) =>
         {
             if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
-            var launch = Launch.For(start, accountHome, required);
+            var setup = await Carried.ReadAsync(new(machine, required, start, token)).ConfigureAwait(false);
+            var launch = Launch.For(start, accountHome, required, setup);
             if (start.Mark != null)
             {
                 var stat = await machine.StatAsync(launch.Transcript, token).ConfigureAwait(false);
@@ -30,6 +33,6 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
             }
             var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors, ReadOnly = start.ReadOnly };
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
-                program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock));
+                program => new ClaudeRun(protocol, start.Plain, start.Cast.Effort, start.Mark != null, setup, sink, machine, program, clock));
         }, ct);
 }

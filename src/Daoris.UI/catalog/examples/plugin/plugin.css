@@ -1,0 +1,4 @@
+/* 只管这个示例的控制条。检查台的留白和配色都来自组件库。 */
+.cat-plugin { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-4); max-width: 1180px; margin: 0 auto; color: var(--du-ink); }
+.cat-plugin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
+.cat-plugin-tip { margin: calc(var(--du-space-2) * -1) 0 0; }

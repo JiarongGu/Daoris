@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A conversation as another host keeps it: the package is the one product reference, so what it needs beyond it does not build here. Nothing is started
+       and no bus is opened. -->
+  <Import Project="..\..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\..\..\src\Packages\Daoris.Runtime.Context\Daoris.Runtime.Context.csproj" />
+  </ItemGroup>
+</Project>

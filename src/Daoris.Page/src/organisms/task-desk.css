@@ -1,0 +1,4 @@
+[data-region="task-desk"] { flex: 1; min-height: 0; overflow: auto; }
+[data-region="task-acts"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* The files of a result stand on the lines of the column around them, not inside the words above. */
+[data-region="result-files"] { margin: 0 calc(-1 * var(--space-2)); }

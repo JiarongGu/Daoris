@@ -24,9 +24,6 @@ public sealed class WindowTests : DesktopFixture
     [Fact]
     public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
     {
-        using var held = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Create, FileAccess.Write, FileShare.Read);
-        held.Write("1234567"u8);
-        held.Flush();
         using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "fault");
         await Passed(child);
     }
@@ -67,7 +64,21 @@ public sealed class WindowTests : DesktopFixture
         var hook = SetWinEventHook(show, show, 0, observe, Environment.ProcessId, 0, 0);
         try
         {
-            await view.ExecuteScriptAsync("document.querySelector('[data-region=role-picker]').previousElementSibling.querySelector('button').click()").WaitAsync(until);
+            // The words go to one agent, and the folder is picked outside the list of the ones it knows.
+            await view.ExecuteScriptAsync("""
+                (async () => {
+                  const press = async find => {
+                    let found;
+                    while (!(found = find())) await new Promise(next => setTimeout(next, 20));
+                    found.click?.();
+                  };
+                  await press(() => document.querySelector('.du-prompt-to-one'));
+                  await press(() => document.querySelector('[role=option][aria-selected=false]:not([aria-disabled=true])'));
+                  await press(() => !document.querySelector('[role=option]'));
+                  await press(() => document.querySelector('.du-prompt-places button'));
+                  await press(() => document.querySelector('.du-prompt-link'));
+                })()
+                """).WaitAsync(until);
             await shown.Task.WaitAsync(until);
         }
         finally { UnhookWinEvent(hook); GC.KeepAlive(observe); }
@@ -87,7 +98,6 @@ public sealed class WindowTests : DesktopFixture
             await Passed(second);
             await Passed(first);
             Assert.True(File.Exists(Path.Combine(home.Folder, "window-state.json")));
-            using var released = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally { await End(first); }
     }
@@ -125,6 +135,12 @@ public sealed class WindowTests : DesktopFixture
         Process? browser = null;
         var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");
         if (args is not ["fault"]) Application.Idle += Inspect;
+        else
+        {
+            machine.Files.CreateFolder(profile.Path);
+            var (held, _) = machine.Files.TryHoldAsync(profile.Path / "host.lock", new Dictionary<string, string>()).AsTask().GetAwaiter().GetResult();
+            GC.KeepAlive(held);
+        }
         if (args is ["inspect" or "previous"])
         {
             var folder = Hal.FilePath.Parse("/work/garden");
@@ -135,7 +151,7 @@ public sealed class WindowTests : DesktopFixture
         try { Program.Run(profile, machine.Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
         {
-            reported = error is IOException && error.Message.Contains("pid 1234567");
+            reported = error is IOException && error.Message.Contains($"pid {Environment.ProcessId}");
             if (!reported) Console.WriteLine(error);
         }
         if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);
@@ -167,7 +183,7 @@ public sealed class WindowTests : DesktopFixture
                 loaded.TrySetResult();
             const string drawn = """
                 function check() {
-                  if (!document.querySelector('[data-region=session-item]')?.innerText.includes('Plant bulbs')) return;
+                  if (!document.querySelector('[data-pane=start] [data-row]')?.innerText.includes('Plant bulbs')) return;
                   observer.disconnect();
                   document.title = 'drawn';
                 }
@@ -235,7 +251,7 @@ public sealed class WindowTests : DesktopFixture
                                     text = type == "keyDown" && key == "Enter" ? "\r" : "" })).WaitAsync(until.Token);
                     }
                     const string trigger = "document.querySelector('[data-command=inspect]')";
-                    await Script("document.querySelector('[data-region=session-item]').click()");
+                    await Script("document.querySelector('[data-pane=start] [data-row]').click()");
                     await Wait(trigger);
                     await Script(trigger + ".focus()");
                     await Key("E", 69, 10);
@@ -250,15 +266,12 @@ public sealed class WindowTests : DesktopFixture
                     {
                         await machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'b', 80000).ToArray(), until.Token);
                         const string alert = "document.querySelector('#inspector [role=alert]')";
-                        const string previous = controls + ".find(b => /Previous|上一页/.test(b.innerText))";
-                        await Script(controls + ".find(b => /Next|下一页/.test(b.innerText)).focus()");
-                        await Key("Enter", 13);
+                        // Coming back to the window reads the file again, and so does the page after the first.
+                        await Script("window.dispatchEvent(new Event('focus'))");
                         await Wait(alert);
-                        await Script(previous + ".focus()");
+                        await Script(controls + ".find(b => /Refresh|刷新/.test(b.innerText)).focus()");
                         await Key("Enter", 13);
-                        // React can reuse the same alert for the second refusal. Wait for the first offset.
-                        await Wait($"!{previous} && ({alert} || {output})");
-                        Assert.Equal("true", await Script("!!" + alert));
+                        await Wait($"!{alert} && {output}?.textContent.startsWith('bbb')");
                     }
                     Assert.Equal("true", await Script("document.querySelector('#inspector').contains(document.activeElement)"));
                     if (args is ["previous"]) await Script("document.activeElement.blur()");

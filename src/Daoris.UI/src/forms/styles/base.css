@@ -1,0 +1,198 @@
+/* 颜色、圆角、字号全部取自 foundation/tokens.css。这里只补输入控件自己要用的几个。 */
+:root,
+[data-theme],
+[data-density],
+[data-text-size] {
+  --du-forms-edge: var(--du-line-strong);
+  --du-forms-edge-hover: color-mix(in srgb, var(--du-line-strong) 70%, var(--du-subtle));
+  --du-forms-ring-danger: 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent);
+  --du-forms-ring-warning: 0 0 0 3px color-mix(in srgb, var(--du-warning) 20%, transparent);
+}
+
+:where([class^="du-forms-"], [class*=" du-forms-"]),
+:where([class^="du-forms-"], [class*=" du-forms-"])::before,
+:where([class^="du-forms-"], [class*=" du-forms-"])::after {
+  box-sizing: border-box;
+}
+
+:where(.du-forms-field, .du-forms-group, .du-forms-form, .du-forms-bar, .du-forms-issues, .du-forms-frame, .du-forms-popup, .du-forms-dialog,
+.du-forms-choices, .du-forms-segments, .du-forms-chips, .du-forms-option-line, .du-forms-slider, .du-forms-pin, .du-forms-multi, .du-forms-select,
+.du-forms-combo, .du-forms-rich, .du-forms-prose, .du-forms-attach, .du-forms-tray, .du-forms-rows, .du-forms-conditions, .du-forms-composer-box,
+.du-forms-selectable, .du-forms-transfer, .du-forms-tree, .du-forms-inline) {
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  line-height: 1.5;
+}
+
+:where([class*="du-forms-"]) :where(button, input, textarea, select) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+:where([class*="du-forms-"]) :where(ul, ol, p, h2, h3, h4, h5, figure, blockquote, pre) {
+  margin: 0;
+  padding: 0;
+}
+
+:where([class*="du-forms-"]) :where(ul, ol) {
+  list-style: none;
+}
+
+.du-forms-grow { flex: 1 1 auto; }
+
+.du-forms-bare {
+  display: contents;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.du-forms-hintish { color: var(--du-faint); }
+
+.du-forms-about {
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+  line-height: 1.5;
+}
+
+.du-forms-slot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--du-subtle);
+}
+
+.du-forms-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--du-radius-full);
+  background: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+  font-size: var(--du-text-xs);
+  font-style: normal;
+  font-weight: var(--du-weight-medium);
+  line-height: 18px;
+}
+
+:is(.du-forms-grip, .du-forms-inline, .du-forms-tile-open, .du-forms-tile-drop,
+.du-forms-attach-open, .du-forms-selection-all, .du-forms-chip-choice, .du-forms-language):focus-visible {
+  outline: none;
+  box-shadow: var(--du-focus);
+}
+
+/* ---------- 滚动 ---------- */
+
+.du-forms-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--du-ink) 20%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+
+/* ---------- 浮层 ---------- */
+
+.du-forms-popup {
+  position: fixed;
+  inset: auto;
+  left: 0;
+  top: 0;
+  z-index: var(--du-z-popover);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(max(480px, var(--du-forms-anchor, 0px)), calc(100vw - 16px));
+  height: auto;
+  max-height: var(--du-forms-room, 340px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: calc(var(--du-radius) + 2px);
+  background: var(--du-raised);
+  color: var(--du-ink);
+  box-shadow: var(--du-shadow-2);
+  animation: du-forms-rise var(--du-fast) var(--du-ease);
+}
+
+.du-forms-popup:focus { outline: none; }
+.du-forms-popup[data-side="top"] { animation-name: du-forms-sink; }
+
+@keyframes du-forms-rise { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes du-forms-sink { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---------- 弹窗 ---------- */
+
+.du-forms-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--du-ink);
+}
+
+.du-forms-dialog.is-wide { width: min(860px, calc(100vw - 32px)); }
+
+.du-forms-dialog::backdrop {
+  background: var(--du-scrim);
+  animation: du-forms-fade var(--du-normal) var(--du-ease);
+}
+
+.du-forms-dialog-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg);
+  background: var(--du-bg);
+  box-shadow: var(--du-shadow-3);
+  animation: du-forms-arrive var(--du-normal) var(--du-ease);
+}
+
+@keyframes du-forms-fade { from { opacity: 0; } }
+@keyframes du-forms-arrive { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+
+.du-forms-dialog-head,
+.du-forms-dialog-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 20px;
+}
+
+.du-forms-dialog-foot { padding: 12px 20px; border-top: 1px solid var(--du-line); min-height: 58px; }
+
+.du-forms-dialog-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--du-text-lg);
+  font-weight: var(--du-weight-strong);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-forms-dialog-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-forms-popup,
+  .du-forms-dialog-sheet,
+  .du-forms-dialog::backdrop { animation: none; }
+}

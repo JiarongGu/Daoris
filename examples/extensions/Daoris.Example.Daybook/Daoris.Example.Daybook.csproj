@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A service that asks for no panel: the kernel's contracts, the machine requests it sends, and the session events it reads (README.md). -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DaorisFolder)' == ''">
+    <ProjectReference Include="..\..\..\src\Daoris.Extension.Services\Daoris.Extension.Services.csproj" />
+    <ProjectReference Include="..\..\..\src\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+    <ProjectReference Include="..\..\..\src\Packages\Daoris.Runtime.Facts\Daoris.Runtime.Facts.csproj" />
+  </ItemGroup>
+  <Import Project="..\Extension.props" />
+</Project>

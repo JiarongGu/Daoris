@@ -7,7 +7,7 @@ sealed class Login(TimeProvider clock)
 {
     public async Task<AccountReport> ReadAsync(AccountProcess process, bool login, Action<SignInPrompt> show, CancellationToken ct)
     {
-        if (login) await SignIn.ViaLink(process, ["claude", "auth", "login"], show, ct).ConfigureAwait(false);
+        if (login) await SignIn.ViaLink(process, ["claude", "auth", "login"], show, ct, browser: true, paste: true).ConfigureAwait(false);
 
         var status = await process.RunAsync(["claude", "auth", "status"], async (streams, exit, until) =>
         {
@@ -31,22 +31,32 @@ sealed class Login(TimeProvider clock)
         var signed = process.Identified(new(AccountPhase.SignedIn, identity, Expires: expires));
         if (process.StatusOnly || expires <= clock.GetUtcNow()) return signed;
 
-        // The SDK initialize exchange advertises model values before any user input.
-        var models = await process.ProtocolAsync<string[]?>(["claude", "-p", "--verbose", "--input-format", "stream-json",
+        // The SDK initialize exchange advertises the models before any user input, and the settings are the program's own to read. Neither calls a model.
+        var models = await process.ProtocolAsync(["claude", "-p", "--verbose", "--input-format", "stream-json",
             "--output-format", "stream-json", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"],
             async (reader, writer, until) =>
             {
-                var id = Guid.NewGuid().ToString();
-                await writer.WriteLineAsync(Codec.Initialize(id).AsMemory(), until).ConfigureAwait(false);
-                while (await reader.ReadLineAsync(until).ConfigureAwait(false) is { } line)
+                async Task<JsonElement> Ask(Func<string, string> question)
                 {
-                    var reply = JsonElement.Parse(line).Field("response");
-                    if (reply.Optional("request_id") != id) continue;
-                    var list = reply.Field("response").Field("models");
-                    return list.ValueKind == JsonValueKind.Array ? [.. list.EnumerateArray().Select(m => m.Name("value"))] : null;
+                    var id = Guid.NewGuid().ToString();
+                    await writer.WriteLineAsync(question(id).AsMemory(), until).ConfigureAwait(false);
+                    while (await reader.ReadLineAsync(until).ConfigureAwait(false) is { } line)
+                        if (JsonElement.Parse(line).Field("response") is var reply && reply.Optional("request_id") == id) return reply.Field("response");
+                    return default;
                 }
-                return null;
+
+                var listed = (await Ask(Codec.Initialize).ConfigureAwait(false)).Field("models");
+                Tier? inForce = null;
+                // What is in force refines the listing. A program that ends or stumbles here has listed its models all the same.
+                JsonElement summary = default;
+                try
+                {
+                    inForce = Codec.InForce(await Ask(Codec.Settings).ConfigureAwait(false));
+                    if (inForce is not null) summary = await Ask(Codec.Context).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is IOException or JsonException or InvalidOperationException) { }
+                return Catalogue.Read(listed, inForce, summary);
             }, ct).ConfigureAwait(false);
-        return signed with { Models = models ?? throw new IOException() };
+        return signed with { Catalog = models ?? throw new IOException() };
     }
 }

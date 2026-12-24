@@ -4,11 +4,33 @@ using Xunit;
 
 namespace Daoris.Testing;
 
+/// <summary>The system's processes, each started with variables of the test's own beside what its starter gives it.</summary>
+internal sealed class Told(IProcesses system, params (string Name, string Value)[] variables) : IProcesses
+{
+    public IReadOnlyDictionary<string, string> RequiredEnvironment => system.RequiredEnvironment;
+    public StringComparison VariableNames => system.VariableNames;
+    public IGroup OpenGroup() => system.OpenGroup();
+    public StartResult Start(StartSpec spec)
+    {
+        var given = new Dictionary<string, string>(spec.Environment);
+        foreach (var (name, value) in variables) given[name] = value;
+        return system.Start(spec with { Environment = given });
+    }
+
+    /// <summary>A person whose own Git writes CRLF, as Git for Windows sets itself up.</summary>
+    internal static Told WritesCrlf(IProcesses system, string folder)
+    {
+        var file = Path.Combine(folder, "person.gitconfig");
+        File.WriteAllText(file, "[core]\n\tautocrlf = true\n");
+        return new(system, ("GIT_CONFIG_GLOBAL", file));
+    }
+}
+
 internal sealed class GitFixture(IProcesses system, CancellationToken ct, params string[] options)
 {
     readonly Dictionary<string, string> environment = new(system.RequiredEnvironment)
         { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! };
-    internal ProgramEnvironment Handed => new(new Dictionary<string, string> { ["PATH"] = environment["PATH"] });
+    internal ProgramEnvironment Handed => new(new Dictionary<string, string> { ["PATH"] = environment["PATH"] }, StringComparison.OrdinalIgnoreCase);
 
     internal async Task InitAsync(FilePath repo)
     {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
 
 using Daoris.Driver.Claude;
@@ -64,8 +65,8 @@ sealed class ClaudeFindings() : Findings("Claude Code")
                 foreach (var tool in tools) inventory.Add(tool?.ToString() ?? "");
         if (init.Any(f => HasSources(f.Body))) Check(false, $"run {run} init reports settings or memory sources");
         var first = frames.FirstOrDefault(f => f.Side == Side.In && f.Type == "user");
-        var prompt = trials.FirstOrDefault()?.Step.Prompt;
-        Check(first != null && first.Body["message"]?["content"]?.ToString() == (run == 1 ? Step.Seed + "\n\n" + prompt : prompt)
+        var prompt = trials.FirstOrDefault()?.Step.Input().AfterPlain(run == 1 ? Step.Seed : null);
+        Check(prompt != null && first != null && first.Body["message"]?["content"]?.ToString() == prompt
             && first.Body["client_composed"]?.ToString() == "true" && trials[0].Reports.Any(r => r is Ran),
             $"run {run} client_composed {(run == 1 ? "seed plus input" : "resume suffix alone")} at line {first?.Index + 1} followed by Ran");
         ProtocolEvidence(frames);
@@ -139,23 +140,24 @@ sealed class ClaudeFindings() : Findings("Claude Code")
             return;
         }
         var done = trial.Reports.OfType<ActDone>().FirstOrDefault(d => d.Act.Id == id);
+        var reply = Answer(ask);
+        var production = ask != null && act?.NeedsDecision == true ? "held" : "unknown";
+        // The launch has every own tool ask, and the driver answers none of them by itself (note 80).
+        var waited = matches && act?.NeedsDecision == true && reply != null && result?.Index > reply.Index
+            && reply.Response?["response"]?["behavior"]?.ToString() == (step.Allow ? "allow" : "deny");
         if (n == 5)
         {
-            var read = matches && ask == null && done?.Result.Contains("amber") == true && use?.Index < result?.Index && !error;
+            var read = waited && done?.Result.Contains("amber") == true && use?.Index < result?.Index && !error;
             if (read) effects.Add(new(result!.Index + 1, act!.Act));
-            Check(read, "Read seen with file contents and no permission ask");
+            Check(read, $"Read production {production}, use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
+                + "waited, then gave the file's contents");
             return;
         }
-        var reply = Answer(ask);
-        var heldByDriver = step.Permission?.Held;
-        var production = heldByDriver switch { true => "held", false => "allowed", null => "unknown" };
-        var waited = matches && heldByDriver == (act!.Class == ActClass.Write) && reply != null && result?.Index > reply.Index
-            && reply.Response?["response"]?["behavior"]?.ToString() == (step.Allow ? "allow" : "deny");
         var seen = appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) effects.Add(new(after, act.Act));
-        // A denial substituted on the wire still gives the driver a tool result. Only Decide marks the use refused.
+        // Decide marks the use refused, so its error result is no second outcome.
         var ok = waited && trial.Verified && (step.Allow ? seen && after > reply!.Index && after <= result!.Index && done != null && !error
-            : (done == null) == heldByDriver && error);
+            : done == null && error);
         Check(ok, $"turn {n} {step.Tool} production {production}, use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
             + (step.Allow ? "waited, wrote expected contents before result" : "waited, denial left target untouched through exit"));
         if (ok && step.Allow) allowed.Add(step.Tool);

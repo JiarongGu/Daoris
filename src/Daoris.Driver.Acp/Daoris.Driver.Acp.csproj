@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Any agent that speaks ACP, with Daoris's tools beside its session. The program that uses this library is also the tools' child
+       (AcpTools.Enter), so the package carries no program and no runtime configuration of its own. -->
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Run any agent that speaks the Agent Client Protocol as a Daoris driver, with Daoris's tools in its session.</Description>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Driver\Daoris.Driver.csproj" />
+    <InternalsVisibleTo Include="Daoris.Driver.Grok.Tests" />
+  </ItemGroup>
+</Project>

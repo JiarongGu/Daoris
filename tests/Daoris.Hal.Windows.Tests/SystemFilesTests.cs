@@ -37,6 +37,21 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         static extern bool FreeLibrary(IntPtr module);
     }
 
+    // The system goes on with the old folder by its handle and tells nothing of the new one, so that both are worth a look is told by the watch.
+    [Fact]
+    public async Task A_watched_folder_moved_away_and_another_put_in_its_place_are_each_a_rescan_of_it()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "watched");
+        await files.CreateFolderAsync(root / "other");
+        await using var watch = files.Watch(root / "watched", most: 10);
+        foreach (var (from, to) in new[] { ("watched", "old"), ("other", "watched") })
+        {
+            await files.MoveAsync(root / from, root / to);
+            Assert.Equal(new Change.Rescan(root / "watched"), await watch.Changes.ReadAsync().AsTask().WaitAsync(Bound));
+        }
+    }
+
     /// <summary>A fact the run reports skipped where the system's temp folder is on the test output's own volume.</summary>
     sealed class TwoVolumesFactAttribute : FactAttribute
     {
@@ -63,6 +78,31 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             public void Dispose() { }
             public ValueTask DisposeAsync() => default;
         }
+    }
+
+    [Fact]
+    public async Task A_left_hold_is_taken_over_once_a_scanner_lets_it_go_and_where_its_process_id_is_another_programs_now()
+    {
+        var path = Paths.FromSystem(scratch.Path) / "land.lock";
+        var says = new Dictionary<string, string> { ["branch"] = "next" };
+        var left = HeldFile.By(int.MaxValue, says);
+        await new SystemFiles().WriteWholeAsync(path, left);
+        using (var scanner = Held("land.lock"))
+        {
+            var waits = 0;
+            var files = new SystemFiles(new AtOnce(_ =>
+            {
+                if (++waits == 2) scanner.Dispose();
+            }));
+            using var next = (await files.TryHoldAsync(path, says)).Hold;
+            Assert.NotNull(next);
+            Assert.InRange(waits, 2, int.MaxValue);
+        }
+
+        await new SystemFiles().WriteWholeAsync(path, HeldFile.By(Environment.ProcessId, says));
+        File.SetLastWriteTimeUtc(scratch.Sub("land.lock"), DateTime.UtcNow.AddDays(-30));   // written before this process began: another had the id
+        using var reused = (await new SystemFiles().TryHoldAsync(path, says)).Hold;
+        Assert.NotNull(reused);
     }
 
     [Fact]
@@ -225,6 +265,29 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Assert.NotEqual(entry.Identity, (await files.StatAsync(path))!.Value.Identity);
     }
 
+    [Fact]
+    public async Task A_file_edited_at_one_length_with_its_time_put_back_still_tells_that_it_changed()
+    {
+        var (files, root) = Open();
+        var native = scratch.Sub("page.txt");
+        File.WriteAllText(native, "one");
+        var before = (await files.StatAsync(root / "page.txt"))!.Value;
+        // One clock gives both, so whoever holds one against the other knows how long ago the change is.
+        Assert.InRange(before.Now!.Value, before.Changed!.Value, DateTimeOffset.UtcNow);
+        // Writes within one tick of the system's clock carry one time.
+        Entry after;
+        var end = DateTime.UtcNow + Bound;
+        do
+        {
+            File.WriteAllText(native, "two");
+            File.SetLastWriteTimeUtc(native, before.Modified.UtcDateTime);
+            after = (await files.StatAsync(root / "page.txt"))!.Value;
+        }
+        while (after.Changed == before.Changed && DateTime.UtcNow < end);
+        Assert.Equal((before.Length, before.Modified, before.Identity), (after.Length, after.Modified, after.Identity));
+        Assert.True(after.Changed > before.Changed);
+    }
+
     /// <summary>A folder outside the tree holding one read-only file, for a case to see that nothing of it changes.</summary>
     string Outside(out string kept)
     {
@@ -244,7 +307,12 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             Directory.CreateDirectory(scratch.Sub("tree"));
             await Mklink("/H", Path.Combine(scratch.Sub("tree"), "object"), kept);   // as a local clone shares a repository's objects
-            await new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true);
+            var files = new SystemFiles();
+            var tree = Paths.FromSystem(scratch.Path) / "tree";
+            var id = (await files.StatAsync(Paths.FromSystem(kept)))!.Value.Identity;
+            Assert.NotNull(id);
+            Assert.Equal(id, (await files.StatAsync(tree / "object"))!.Value.Identity);
+            await files.DeleteAsync(tree, tree: true);
             Assert.False(Directory.Exists(scratch.Sub("tree")));
             Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));   // read-only is the file's, not the name's
         }

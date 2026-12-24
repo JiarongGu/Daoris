@@ -1,0 +1,23 @@
+.editor { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised); transition: border-color var(--duration-quick); }
+.editor:hover { border-color: var(--line-strong); }
+.editor:has(> .draft:focus-visible) { border-color: var(--accent); }
+.editor > .draft { min-height: var(--size-control); max-height: 32vh; padding: var(--space-1) 0; border: 0; border-radius: 0; background: transparent; resize: none; field-sizing: content; font-size: var(--text-read); line-height: var(--leading-read); }
+.editor > .draft:focus-visible { outline: none; }
+.editor.tall > .draft { min-height: calc(4 * var(--leading-body)); }
+.editor.roomy > .draft { min-height: 38vh; max-height: 44vh; }
+.editor-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); }
+.editor-tools, .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.editor-tools { margin-inline-start: calc(-1 * var(--space-2)); color: var(--ink-faint); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.editor-actions { margin-inline-start: auto; justify-content: flex-end; }
+.editor-tools > .text { padding-inline: var(--space-1); }
+.editor-drop { position: absolute; inset: 0; z-index: var(--z-sticky); display: flex; align-items: center; justify-content: center; gap: var(--space-2); border-radius: var(--radius-overlay); background: var(--accent-soft); color: var(--accent-ink); font-weight: var(--weight-strong); pointer-events: none; }
+.editor.over { border-color: var(--accent); }
+
+.quoted-remove { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--size-control-sm); min-height: var(--size-control-sm); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink-faint); }
+.quoted-remove:hover { background: var(--hover); color: var(--ink); }
+
+.quoted { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-3); border-inline-start: var(--size-edge) solid var(--line-strong); color: var(--ink-soft); font-size: var(--text-small); }
+.quoted-words p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quoted-from { display: block; color: var(--ink-faint); font-size: var(--text-caption); line-height: var(--leading-caption); }
+
+@media (max-width: 640px) { .editor-tools > .text { display: none; } }

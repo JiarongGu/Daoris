@@ -113,7 +113,7 @@ public sealed class SessionTests
         Assert.Equal(OfferOutcome.Taken, after.Offers[5].Outcome);
         Assert.Equal([1, 2, 3, 4, 5], after.Delivered);
         var budget = new WindowBudget(1, Seeding.Native, 80, 1, 256);
-        Assert.Null(budget.Plan(after, after.Assemble()).Summary);
+        Assert.Null(budget.Plan(after).Summary);
         Assert.Equal([1, 2], after.Covered);
         var reopened = Session.Fold(after, after.Runs[0] with { Run = 2, Seeded = true, Window = after.Assemble().Spans });
         Assert.Equal(after.Delivered, reopened.Covered);

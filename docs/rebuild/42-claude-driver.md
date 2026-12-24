@@ -22,25 +22,24 @@ Until the product runs end to end, the only judgement is the permission decision
 (owner 12-12, [AGENTS.md](../../AGENTS.md)). The launch removes a tool only when it breaks
 the runtime's model of a run. Reaching outside the folder or session is no reason to remove it.
 
-The CLI's ask list requests a prompt. The card tells the runtime which classes wait for a decision.
-One tool that goes ahead on its own is enough to lose that claim for the class (D28).
+The CLI's ask list requests a prompt. The launch names every own tool in it, so the card says that every own class
+waits ([note 80](80-effective.md)). Whether an act was decided or only seen is told for each act.
 
 | Class | What the card can say | Evidence to keep |
 |---|---|---|
-| `write` | Decided for file changes and writes outside the session | Each tool waits, and a refusal leaves its target alone |
-| `run` | Seen even with Bash and PowerShell on the ask list | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
+| `write` | Waits, for file changes and writes outside the session | Each tool waits, and a refusal leaves its target alone |
+| `run` | Waits, for Bash and PowerShell | Every execution tool of the recorded CLI waits for the inline ask, including on refusal |
 | `door` | Decided | The SDK MCP server waits for Daoris's result |
-| `read` | Seen for Glob, Grep and Read | A read and its result pass without a decision |
-| `fetch` | Seen for WebFetch and WebSearch | Settle both tools before changing the card |
-| `helper` | Seen for a foreground Agent (Task) | Check the helper and the acts it reports separately |
-| `other` | Seen for the remaining available tools, including ListAgents | Each would have to wait to change the class |
+| `read` | Waits, for Glob, Grep and Read | Read waits, then gives the file's contents. Glob and Grep are not exercised |
+| `fetch` | Waits, for WebFetch and WebSearch | Neither is exercised |
+| `helper` | Waits, for a foreground Agent (Task) | Check the helper and the acts it reports separately |
+| `other` | Waits, for the remaining available tools, including ListAgents. AskUserQuestion is sent back at once | None is exercised |
 
 For a completed probe, capture compares the tools in `system/init` with the classified set.
 An unknown tool fails the check. A report of `write held` covers only that inventory. A claim
 for the whole class needs evidence that every write tool waits on both allow and refusal.
 The seven prompts exercise only `Write` in that class. Proving the holds class by class remains open.
-There is no `Catch.Mixed`. A class is held as a whole or seen. The contract checks the denial's
-reason at stdin. Capture checks separately whether the agent can quote it.
+The contract checks the denial's reason at stdin. Capture checks separately whether the agent can quote it.
 The wiring can give `ClaudeDriver` known models and windows. The desktop uses explicit model
 values and [account discovery](#account-access). The runtime supplies its `TimeProvider` for
 the handshake and shutdown bounds.
@@ -48,19 +47,18 @@ the handshake and shutdown bounds.
 Each act id is used once in a turn. An ask on an available tool of the provider's own becomes
 an `ActProposed`. Publishing or sending content outside the session belongs to `write`.
 Each ask for one of these tools waits for the runtime's `Decide`
-through the same `act.own.write@1` permission as a file change (note 41). Leaving them in `other`
-would let every ask through automatically. Capture still has to prove the hold for each tool.
+through the same `act.own.write@1` permission as a file change (note 41). Left in `other`, they
+would be judged by that class's rule. Capture still has to prove the hold for each tool.
 
 Report file locations on read and write proposals, including a positive read offset when given.
 A successful top-level `TodoWrite` reports the ordered steps and their states through `Progress`.
 An unfamiliar list shape leaves the previous plan intact and still delivers the tool result.
 
-For a seen class the driver reports the act and immediately returns the input as allowed if asked.
-The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Driver.Claude/Capture/Scenario.cs)
-uses the [stream tap](../../src/Daoris.Driver/StreamRun.cs) to withhold that automatic allow.
-It releases the original line or substitutes a denial with the same request id. The driver still
-reports the resulting tool error as `ActDone`. For a decided write the driver itself waits, so
-capture delays its call to `Decide`. Each finding distinguishes these two cases.
+The driver answers two asks by itself. It allows a door's, which is decided at the door's own call,
+and it sends AskUserQuestion back to be asked in words ([119](119-coming-back.md)). Every other ask
+waits, so capture delays its call to `Decide`. The [capture scenario](../../src/Daoris.Driver.Claude/Capture/Scenario.cs)
+still watches the [stream tap](../../src/Daoris.Driver/StreamRun.cs) and withholds an allow that the
+driver sent without a decision. Its finding then says `production allowed` and fails.
 The class summary records whether the CLI waited for both probe answers.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
@@ -70,7 +68,8 @@ An explicit success after refusal is malformed.
 
 For [Accounts](51-surface.md#accounts-and-roles-slice-3) run
 [`claude auth login`](https://code.claude.com/docs/en/cli-reference) in the configured
-`CLAUDE_CONFIG_DIR` with the account's tool path. Surface the HTTPS address from either stream.
+`CLAUDE_CONFIG_DIR` with the account's tool path, [where the account lives](102-execution.md). Surface the
+HTTPS address from either stream.
 After success or on a check, read `claude auth status` for the signed-in flag, identity and
 any expiry. Record the login exit and the reported identity before checking models. A signed-out
 reply remains signed out. A signed-in account can advertise model values in the SDK initialize reply over
@@ -90,8 +89,10 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   Reads have no launch restriction by folder.
   The installed Claude Code 2.1.346 lists `manual` among the modes in
   `claude --help` (also in the [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-flags)).
-- `--setting-sources ""`, `--strict-mcp-config` and the inline MCP configuration. Proving that no
-  `CLAUDE.md` or settings file was read at the monitored locations requires a dedicated home during capture.
+- `--setting-sources ""`, so no setting source opens by itself. [What the role chose](117-your-own-setup.md) of the person's
+  and the project's setup is handed over part by part. The inline MCP configuration carries Daoris's own server, and
+  `--strict-mcp-config` keeps out any server not named, unless a chosen plugin brings one. A capture chooses nothing. Proving
+  that no `CLAUDE.md` or settings file was read then requires a dedicated home.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
 - Start with Hal's required environment and the account home supplied to the driver. Overlay the givens,
   including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
@@ -130,7 +131,7 @@ The launch sets these [environment variables](https://code.claude.com/docs/en/en
   [Monitor](https://code.claude.com/docs/en/tools-reference#monitor-tool)
   runs separately and can wake the agent for each event.
 - Set [`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0`](https://code.claude.com/docs/en/mcp#automatic-backgrounding-of-long-tool-calls).
-  Offer only the Daoris SDK server, without task capability. [Stream-json MCP tasks](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
+  Offer the Daoris SDK server without task capability. [Stream-json MCP tasks](https://code.claude.com/docs/en/mcp#what-a-call-needs-to-become-an-mcp-task)
   also need automatic backgrounding enabled. The environment reference scopes
   `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` to interactive terminals.
 - Set [`CLAUDE_CODE_DISABLE_CRON=1`](https://code.claude.com/docs/en/scheduled-tasks#disable-scheduled-tasks)
@@ -140,7 +141,7 @@ The launch sets these [environment variables](https://code.claude.com/docs/en/en
 - Set [`crossSessionInbound: "refuse"`](https://code.claude.com/docs/en/cross-session-messaging#non-interactive-sessions).
   Even `-p` can receive messages from another session. Excluding `SendMessage` covers the other direction.
   Use no [channels](https://code.claude.com/docs/en/channels).
-- Empty setting sources alone leave managed and plugin hooks possible. Supply no plugins or SDK
+- Empty setting sources alone leave managed and plugin hooks possible, and a chosen plugin can have some. Supply no SDK
   hooks. Set [`disableAllHooks: true`](https://code.claude.com/docs/en/hooks#disable-or-remove-hooks)
   to keep out `SessionStart.initialUserMessage`, `asyncRewake` and the
   [`/goal` evaluator](https://code.claude.com/docs/en/goal#requirements). Exclude `SetGoal` as well.
@@ -159,26 +160,26 @@ from the related features. The inventory proves presence alone.
 
 | Tool on the wire | Class | Current launch and reason |
 |---|---|---|
-| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Seen for a foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper stays in the same session and place. |
-| AskUserQuestion | other | Seen. Ask a question in the session. |
-| Bash, PowerShell | run | Ask on every launch. Still seen until capture establishes that every execution tool waits (D28). |
+| [Task](https://code.claude.com/docs/en/agent-sdk/typescript#builtin_tool_names-and-legacy_tool_name_aliases) | helper | Ask for a foreground Agent. Disable teams and disallow [`Agent(isolation:worktree)`](https://code.claude.com/docs/en/permissions#match-by-input-parameter) so a helper stays in the same session and place. |
+| AskUserQuestion | other | Ask, and sent back at once. Its form reaches nobody here, so the agent is told to ask in its reply and end its turn ([119](119-coming-back.md)). |
+| Bash, PowerShell | run | Ask on every launch. Capture still has to establish that every execution tool waits (D28). |
 | [DesignSync](https://code.claude.com/docs/en/commands)\* | write | Ask. Publishing a design system uploads project content. |
 | Edit, NotebookEdit, Write | write | Ask. Each changes file contents, wherever the target is. |
-| EnterPlanMode, ExitPlanMode | other | Seen. Plan in the session. |
+| EnterPlanMode, ExitPlanMode | other | Ask. Plan in the session. |
 | [EnterWorktree](https://code.claude.com/docs/en/tools-reference#enterworktree-tool-behavior) | other | Disallow. Daoris picks the working copy. Claude cannot create or switch to another. |
 | ExitWorktree | other | Disallow. Leaving or removing a copy belongs to Daoris. |
-| Glob, Grep, Read | read | Seen. The launch adds no folder restriction on reads. |
-| ListAgents | other | Seen, as is the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
-| [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Seen. Check the state of an MCP task without starting a turn, waking a session or changing place. |
+| Glob, Grep, Read | read | Ask. The launch adds no folder restriction on reads. |
+| ListAgents | other | Ask, as for the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
+| [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Ask. Check the state of an MCP task without starting a turn, waking a session or changing place. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | write | Ask. Distribute a plugin outside the session. |
 | PushNotification | write | Ask. Notify the owner on another device. |
-| ReportFindings | other | Seen. Report structured review findings in the session. |
+| ReportFindings | other | Ask. Report structured review findings in the session. |
 | [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
 | ShareOnboardingGuide | write | Ask. Upload a guide and create a share link outside the session. |
-| Skill | other | Seen. Run a skill in the conversation. Its tool calls have their own classes. |
-| TaskStop | other | Seen. Stop a session task. Teams and background tasks are disabled. |
-| ToolSearch | other | Seen. Discover tools in this session. |
-| WebFetch, WebSearch | fetch | Available and seen until the class is settled. |
+| Skill | other | Ask. Run a skill in the conversation. Its tool calls have their own classes. |
+| TaskStop | other | Ask. Stop a session task. Teams and background tasks are disabled. |
+| ToolSearch | other | Ask. Discover tools in this session. |
+| WebFetch, WebSearch | fetch | Ask. Both are available. |
 | [mcp__daoris__hand_back](https://code.claude.com/docs/en/agent-sdk/custom-tools) | door | The runtime decides the registered MCP call because handing back a result ends the session. |
 
 Three further tools were absent from line 12. Ask for all three as writes when available.
@@ -203,8 +204,8 @@ the new one. A Daoris door that was not offered, or an absent offered door, make
 the init line `Malformed`.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and
-both shells. Replay checks the four added exclusions and seven added asks against that launch. The other
-arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
+both shells. Replay checks the four added exclusions, and that the launch now asks about every tool that
+recording asked about or listed. The other arguments must agree apart from a fresh session UUID. The new settings still need a real capture.
 
 ### A session through Hal
 Include `new ClaudeDriver(accountHome, models, clock)` among the drivers passed to
@@ -262,7 +263,7 @@ On a runtime restart [the life](41-runtime.md#failures) needs proof from Hal for
 `run.opening` before the runtime writes `run.closed` with reason `lost`, even before residency.
 On an application restart the old Hal [drains its table](38-hal-service.md#6-groups-and-programs) on stop and
 disposes every tree. If Daoris dies, Windows ends the tree through its
-[kill-on-close job](../../src/Daoris.Hal.Windows/SystemProcesses.cs#L172). The new Hal has no
+[kill-on-close job](../../src/Packages/Daoris.Hal.Windows.Processes/SystemProcesses.cs). The new Hal has no
 entry for the tree named in `run.opened`.
 
 ## Reading the stream
@@ -307,21 +308,31 @@ count. Streamed text deltas are deduplicated by UUID. At the result, release the
 messages and delta ids. Retain the last result if it has a UUID. Only an exact repeat can
 reuse it. A conflicting result breaks the launch.
 
-The first evidence of delivery produces `Ran`. Later evidence can refine the model. A top-level
+The first evidence of delivery produces `Ran`. Later evidence can refine the model. Its effort is the one
+[the settings last named](200-effort-between-turns.md#claude) for that model. A top-level
 result ends the turn even without an input stamp, as on interruption or older CLIs.
 An unstamped result alone cannot confirm delivery. The turn totals come from `result.usage`.
 Malformed optional token usage produces `Malformed` and no token totals. A numeric
 `result.total_cost_usd` supplies its original amount and USD independently of the tokens.
 Keep each reported total on its own since the provider can include earlier turns in it.
 A valid result still ends the turn.
-Only live `context_usage` supplies `Fill` with the assistant message's model, used tokens and window size.
+[`Fill`](130-model-window.md) pairs the main conversation's latest request with its model's window.
+The result's `modelUsage` names the capacity. The request's own `usage` supplies input, cache reads and writes,
+and output. A capacity can arrive without a count. Cumulative charges remain separate.
+Where the program can take the next input while reporting [context details](131-context-details.md),
+the driver asks for a summary on the same control stream after the answer. Its estimates describe
+the parts. The driver's own reading of the count and window still supplies the total and capacity.
 
 Rate limits belong to the run and never start a turn. Each `rate_limit_event` reports
 `Quota` with its status and any reset, overage status, utilization and window type.
 A rejected limit with no allowed
 overage reports `LimitHit`, with the reset where known. The codec uses typed evidence,
-including `blocking_limit`, `five_hour_line_reached` and a failed API result with status
-429 on a limited turn. It leaves wording, clocks and retries to the caller. An unknown
+including `five_hour_line_reached` and a failed API result with status
+429 on a limited turn. It leaves wording, clocks and retries to the caller.
+`prompt_too_long` and `blocking_limit` end the turn with `overflow`. The program stops at
+`blocking_limit` before sending a context too long for the model, which spends nothing of the account.
+A failed API result reports an [outage](41-runtime.md#failures) by its status: `lasting` for 401 and 403, `passing` for
+408, 429, a server error or no status, and none for any other. An unknown
 `subtype` or `terminal_reason` produces `Malformed` and ends the turn with
 `providerFailed` naming the value. A provider failure can leave the run open.
 
@@ -460,7 +471,12 @@ The hand-written rows cite the SDK or say
 tests link the capture command's `Recording.cs` so both use the same rows, each with its source.
 Replay pairs the recorded `--session-id` or `--resume` value with the live launch's
 value and binds other driver ids at stdin. Use recorded UUIDs or whole placeholders such as
-`$session`, `$open`, `$input1` and `$stop1`. Keep control ids as recorded. The table lets a broken
+`$session`, `$open`, `$input1` and `$stop1`. Keep control ids as recorded. The program's own lines
+replay as captured. The list of doors is Daoris's answer and follows the contract of today, so
+`Captured.cs` adds the `files` that `hand_back` has taken since ([101](101-results-kept.md)).
+While it waits for the driver's next line, `Replay` answers a `get_settings` that the tape leaves out
+as an older program does. A tape whose program goes on by itself after opening spells that exchange
+out with `Recordings.Settings`. The table lets a broken
 line stay raw and lets several cases share a handshake.
 
 Capture and replay share the `Machine` adapter from `IProcesses` to `IMachine`. The driver tests
@@ -470,9 +486,9 @@ and both lines. Replay observes the tools and refusal text in replies. Beside th
 observed effect gives its run, turn and tool use id and the number of lines that preceded it.
 This checks ordering and translation. Only capture can prove a tool waited or a
 refusal left its target alone. `ClaudeContract` links the same suite as the scripted driver. It
-exercises all seven classes (including synthetic observations of unasked shell and web actions),
+exercises all seven classes, each own act declined once and allowed once, a role refused every class,
 malformed output then death, a refused mark, two interrupted turns
-and cancellation before Ready. The suite omits restricted execution on a full-only card.
+and cancellation before Ready.
 
 [`SessionTests`](../../tests/Daoris.Driver.Claude.Tests/SessionTests.cs) registers `Replay.Play`
 as the program in the runtime rig's `FakeProcesses`. Settings choose Claude alongside the scripted
@@ -519,7 +535,7 @@ without giving it the sentence. Resume the same mark and ask for the remembered 
 Interrupt the last prompt on the first evidence it ran.
 The seven are runtime inputs. A tool round can take more than one model request.
 
-The tap sees an automatic answer before the driver queues it and publishes the proposal.
+The probe answers a proposal marked `NeedsDecision` through the driver's `Decide` method.
 Record stdin only at the actual write and both output streams at the line reader. Match the permission
 request to the proposal by tool use id and exact tool name, and keep its line for the report. Hold an ask for
 400 ms before replying. Check the targets at line boundaries and at exit. Record the first

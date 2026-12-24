@@ -41,7 +41,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 
 ## The settings
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
-  `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
+  `settings/rooms/<workspace>/<name>.json` for [project rooms](135-rooms-and-replies.md) and
+  `settings/rooms/<name>.json` for a scope with no workspace. Each has a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
   holds each role's approved door declarations under `roles.<role>.doors.<name>` (a scope whose name ends `.grants` is refused).
   Each approval holds only the declaration's `kind` and `is`. A grants file holds only
   `version` and `roles`. Purge earlier grants files before use (D2). Older builds over a purged store are unsupported.
@@ -50,16 +51,21 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
   {...}, "queues": {...}, "plugins": {...}, "outsideRules": [...] }`. Only a repository file takes
-  `repositoryFolder`, the checkout whose `daoris.json` contributes doors, plugins, rules and outside
-  files to this scope. With that registration it can also name its `workspace` and `mainLine` for
+  `repositoryFolder`, the checkout whose `daoris.json` contributes doors, rules and outside
+  files to this scope. `plugins` turns an [installed plugin](49-layer-5.md#install-a-plugin) on or off here by its id. With that registration it can also name its `workspace` and `mainLine` for
   [Map](49-layer-5.md#map). See [installation and file formats](49-layer-5.md#plugins-and-map).
-  Only the machine's own file also takes `general` and `accounts` ([note 44](44-limits.md), D30).
+  Only the machine's own file also takes `general`, `accounts` ([note 44](44-limits.md), D30) and `companions`.
+  Each of `companions` has a nonempty `name` and optional `instructions`, `avatar` and `met` under an id that stays when the name changes. It says
+  [who does the work](151-companions.md) and grants nothing. The `avatar` is [a small picture](162-a-face-for-a-companion.md) and `met` [the conversation they were kept from](167-taking-somebody-along.md), both for the window alone.
+  A workspace, room or repository also takes `regulars`: [whom the person usually works with there](156-usual-companions.md), by
+  companion id, each with an optional `role` and `for`, or `false` to leave out one a wider scope names. It grants nothing either.
   The optional keys of `general` control the [window](51-surface.md#scoped-settings-slice-2).
   `language` accepts `system`, `en` or `zh-Hans`. `theme` accepts `system`, `light` or `dark`.
   Both follow the system by default. `layout` selects `reading` (the default) or `wide`.
-  `notifications` is a boolean, true by default. It controls the title bar's unread count.
+  `notifications` is a boolean, true by default. It controls the title bar's unread count and the [reminder](119-coming-back.md) when something needs the person while they are away.
   Under `accounts` each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
-  of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
+  of text values, an optional boolean `enabled` (true by default) and an optional `site`, the id of
+  [the system it lives in](102-execution.md) where that is not the one Daoris runs on. A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
   - `instructions` gives the role's standing text. A narrower block replaces it whole. An empty
@@ -71,7 +77,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     or, for ordinary assignments, the sender. Both place names follow the existing scope name rules.
     An entry with [`projects: true`](65-origin.md) names a role and a workspace. It covers the repositories
     registered in that workspace and allows the role to take on a new repository there.
-    A narrower block replaces the whole list. The default is empty.
+    With `"projects": "any"`, give just the role. It can receive work in any existing or new workspace or repository.
+    A narrower block replaces the whole list. The default is empty. The
+    [starter roles](56-sustained-use.md#g-starter-roles-piece-5) include contacts for writers and builders across projects.
+    The role also needs the `split` action. Its card in Settings edits the list and says so when that is missing.
     The sender sees the public duties and destinations. Each colleague keeps its own instructions.
     The session and Work use the same target text to compare the place and role. A slash in a role name
     cannot change its place.
@@ -94,6 +103,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   - `compaction` overrides the runtime policy (note 41). Its optional keys are `threshold` (integer percent from 1 to 100),
     `retain` (positive whole turns) and `cast` (provider, optional model and effort). Each wins separately.
     A narrower summary cast replaces a wider one whole so a change of provider leaves no model from another.
+  - `setup` says what the role's agents bring of the setup their own programs already have. `personal` and `project` each
+    list any of `instructions`, `skills`, `plugins`, `mcp` and `settings`. A narrower list replaces a wider one whole. Its
+    defaults, and what a reader gets, are in [note 117](117-your-own-setup.md).
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
   `"mcp"`, `"plugin"` or `"own"`). Optional `description` text tells the agent what the
@@ -102,7 +114,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   the root when omitted and refuses any other root type. The given hash and both
   drivers use this same schema. Nested schemas can leave the type open. Door equality
   compares the resulting schema text across reads. Grant matching compares only `kind` and `is`.
-  [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) checks the declaration and
+  [DoorSchema](../../src/Daoris.Runtime.Protocol/DoorSchema.cs) checks the declaration and
   the arguments locally. The platform exports JSON schemas but has no validator.
   The JsonSchema.Net source is MIT. Its binary package requires acceptance of the
   Open Source Maintenance Fee agreement, which Daoris cannot accept for its users.
@@ -190,13 +202,14 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   the write is not overwritten, one the watch has yet to report or one that does not parse; a save that lands between
   the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
   now. For Settings, [the editor](../../src/Daoris.Configuration/SettingsEditor.cs) leaves
-  `outsideRules` and each plugin's `rules` out of the draft. After the hash
-  check Configuration restores those fields from disk. It refuses attempts to insert them or
-  remove a plugin whose rules must be kept. A repository scope with `repositoryFolder` registers its
+  `outsideRules` out of the draft. After the hash check Configuration restores that list from disk.
+  It refuses attempts to insert it. A scope can switch a registered plugin on or off with a boolean.
+  Rules from outside the scope still apply to the plugin's tools. A repository scope with `repositoryFolder` registers its
   destination. The person can set the folder. An authorised [assignment](65-origin.md) can also register
   a newly created local repository. Configuration refuses a registration unless
   the folder holds a readable `daoris.json` (a missing folder is not a repository) and no other name is registered at
-  that folder (a task would have two destinations). Other writers supply the whole file.
+  that folder (a task would have two destinations), whichever name leads there: [a mapped letter, its share or a
+  link](160-repositories-on-a-share.md). Other writers supply the whole file.
   Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
   `config.written@1` with the revision then in force. `inForce` requires a successful reload with the
@@ -265,7 +278,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
   id, harness mode, doors including their descriptions and input schemas, `askSeconds`,
   environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
-  compaction, queues, any `instructions`, the two hashes and the revision.
+  compaction, `setup` and `readerSetup`, queues, any `instructions`, the two hashes and the revision.
 
   A [move](44-limits.md#moving-and-measuring) names the consumer in `reuse`. The charter reserves
   this form of prepare for the runtime. The previous attempt must hold that consumer under the same
@@ -355,7 +368,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Two hashes.** The profile hash covers door names, kinds, types and cells, the harness
   and the answer time. The given hash covers tool descriptions and input schemas, the
   selected cast, its account fingerprint and pin status, the merged environment, the two limit lists, the compaction
-  overrides, the queues the role serves and the standing instructions. `Given` computes this hash from its current
+  overrides, the setup the role brings, the queues it serves and the standing instructions. `Given` computes this hash from its current
   fields so a helper or summary with a different cast has its own hash. A given change
   registers no rule.
 
@@ -499,12 +512,12 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   Only a successful reload that confirms the session allows the approved declarations
   sets it true. If reload throws, the grant and the gate answer report the failure.
   Configuration commits the grant evidence and the gate acknowledgement in
-  [one kernel unit](../../src/Daoris.Kernel/Unit.cs). A record failure loses both, with no retry.
+  [one kernel unit](../../src/Core/Daoris.Kernel/Unit.cs). A record failure loses both, with no retry.
   If the ask ended during reload or the kernel refuses the unit, configuration sends the grant evidence
   alone once, then acknowledges the take as usual. The evidence names the window card in `re`, the scope
   in `grant` and the result of that check in `inForce`. A later reload leaves the receipt intact.
   If Daoris crashes between the grants-file write and the unit, the next start loads the grant from disk.
-  The [kernel](../../src/Daoris.Kernel/Takes.cs) interrupts the started gate take and refuses the held act.
+  The [kernel](../../src/Core/Daoris.Kernel/Takes.cs) interrupts the started gate take and refuses the held act.
   No new card appears for that ask. The [window receipt](46-thin-window.md#permission-answers)
   uses the recorded answer and gate ending.
   What always stores is the grant in the settings, the one place a permission

@@ -30,32 +30,22 @@ public sealed partial class Codec
 
     void Mcp(string id, JsonElement request)
     {
-        incoming = new(id, RequestKind.UnsupportedMcp);
         var message = request.GetProperty("message");
-        if (message.TryGetProperty("id", out var rpc) && rpc.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-            incoming = incoming with { RpcId = rpc };
+        var rpc = McpRequest.Read(message);
+        incoming = new(id, RequestKind.UnsupportedMcp, rpc);
         var server = request.Name("server_name");
-        if (server != "daoris")
+        if (server != DoorServer.Name)
         {
-            if (state.ReadOnly && message.Name("method") == "tools/call") throw new BrokenLaunch();
+            if (state.ReadOnly && rpc.Calls) throw new BrokenLaunch();
             incoming = incoming with { UnknownServer = server };
             throw new JsonException();
         }
-        var kind = message.Name("method") switch
-        {
-            "initialize" => RequestKind.Initialize,
-            "notifications/initialized" or "notifications/cancelled" => RequestKind.Notification,
-            "ping" => RequestKind.Ping,
-            "tools/list" => RequestKind.ListTools,
-            "tools/call" => RequestKind.CallTool,
-            _ => throw new JsonException()
-        };
-        incoming = incoming with { Kind = kind };
-        if (message.Name("jsonrpc") != "2.0") throw new JsonException();
-        if (kind == RequestKind.Notification && rpc.ValueKind == JsonValueKind.Undefined) return;
-        if (incoming.RpcId is null || kind == RequestKind.Notification) throw new JsonException();
-        if (kind != RequestKind.CallTool) return;
-        var call = message.GetProperty("params");
+        if (!rpc.Known) throw new JsonException();
+        incoming = incoming with { Kind = rpc.Calls ? RequestKind.CallTool : RequestKind.Mcp };
+        // A notice has no number, and everything else has one.
+        if (message.Name("jsonrpc") != "2.0" || (rpc.Notice ? message.TryGetProperty("id", out _) : rpc.Id is null)) throw new JsonException();
+        if (!rpc.Calls) return;
+        var call = rpc.Parameters;
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");
         var why = Door(tool, call.Name("name"), RunDoor.Arguments(call));
         incoming = incoming with { ToolUseId = tool, MustRefuse = why != null, ArgumentError = why };
@@ -67,6 +57,10 @@ public sealed partial class Codec
         state = state with { Pending = state.Pending.RemoveRange(ids) };
     }
 
+    /// <summary>The model and effort the program says it would run, none where it does not say.</summary>
+    internal static Tier? InForce(JsonElement settings) =>
+        settings.Field("applied") is var now && now.Said("model") is { } model ? new(model, now.Said("effort")) : null;
+
     void Response(JsonElement response)
     {
         var id = response.Name("request_id");
@@ -74,7 +68,11 @@ public sealed partial class Codec
         switch (response.Name("subtype"))
         {
             case "error":
-                controlError = response.Text("error");
+                // An earlier program does not know this question. Its turns still say what ran.
+                if (control is Control.Settings) applied = new(null);
+                else if (control is Control.Effort) levelled = new(response.Text("error"));
+                else if (control is Control.Servers) served = new(null);
+                else if (control is not Control.Context) controlError = response.Text("error");
                 break;
             case "success":
                 response.TryGetProperty("response", out var body);
@@ -85,6 +83,14 @@ public sealed partial class Codec
                     if (body.TryGetProperty("resumes_deferred_tool", out var resumes) && resumes.GetBoolean()) throw new BrokenLaunch();
                     initialized = state.SessionId;
                 }
+                if (control is Control.Settings)
+                {
+                    applied = new(InForce(body));
+                    state = state with { InForce = applied.Tier };
+                }
+                if (control is Control.Effort) levelled = new(null);
+                if (control is Control.Servers) served = new(body.Has("mcpServers") ? body : null);
+                if (control is Control.Context asked) Itemize(asked, body);
                 if (control is Control.Interrupt stop && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("still_queued", out var queued)
                     && queued.EnumerateArray().Any(item => item.Identifier() != stop.InputUuid))
                     throw new BrokenLaunch();

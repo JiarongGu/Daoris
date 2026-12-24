@@ -12,8 +12,8 @@ public sealed class UsageTests : Rows
     {
         inputTokens = input, cachedInputTokens = cached, outputTokens = output, reasoningOutputTokens = 0, totalTokens = total ?? input + output
     };
-    static Reading Snapshot(Protocol state, object total, string turnId = Rows.turnId) => Codec.Read(state,
-        Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = Counts(8, 1, 2), modelContextWindow = 99 } }));
+    static Reading Snapshot(Protocol state, object total, string turnId = Rows.turnId, object? last = null) => Codec.Read(state,
+        Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = last ?? Counts(8, 1, 2), modelContextWindow = 99 } }));
 
     [Fact]
     public void A_fill_without_fresh_settings_uses_the_last_observed_model_across_silent_turns()
@@ -190,6 +190,30 @@ public sealed class UsageTests : Rows
         Assert.Equal(new TurnEnded(7, "overflow"), Assert.Single(end.Reports));
     }
 
+    // The counts are those Codex 0.177.4 sent around a compaction of its own, on a model of this computer (2026-12-23).
+    [Fact]
+    public void Compacting_says_how_much_is_left_and_loses_none_of_the_turn_s_usage()
+    {
+        var summarised = Snapshot(Begin().State, Counts(64000, 300, 60), last: Counts(3000, 100, 20));
+        var left = Snapshot(summarised.State, Counts(64000, 300, 60), last: Counts(0, 0, 0, 7942));
+        Assert.Equal(new Fill(7, 7942, 99, "actual"), Assert.Single(left.Reports));
+        var ended = End(Snapshot(left.State, Counts(73500, 400, 80), last: Counts(9500, 100, 20)).State);
+        Assert.Equal<Report>([new Usage(7, 73100, 80), new TurnEnded(7, "yielded")], ended.Reports);
+        var next = Snapshot(Begin(ended.State, 8, "next").State, Counts(83300, 500, 100), "next");
+        Assert.Equal(new Usage(8, 9700, 20), End(next.State, id: "next").Reports.First());
+    }
+
+    [Theory]
+    [InlineData(26960)]
+    [InlineData(0)]
+    public void What_an_overflow_writes_over_the_counts_measures_no_context(long rest)
+    {
+        var good = Snapshot(Begin().State, Counts(30000, 200, 40));
+        var over = Snapshot(good.State, Counts(0, 0, 0, 57000), last: Counts(0, 0, 0, rest));
+        Assert.Empty(over.Reports);
+        Assert.Equal(new TurnEnded(7, "overflow"), Assert.Single(End(over.State, "failed", Failure("contextWindowExceeded")).Reports));
+    }
+
     static object Window(int usedPercent, int? resetsAt, int windowDurationMins) => new { usedPercent, resetsAt, windowDurationMins };
     static DateTimeOffset At(int n) => DateTimeOffset.FromUnixTimeSeconds(n);
 
@@ -217,6 +241,7 @@ public sealed class UsageTests : Rows
         var read = Reply(Open(), new { rateLimits = new { primary = Window(25, 30, 300) } });
         var quota = Assert.IsType<Quota>(Assert.Single(read.Reports));
         Assert.Equal(("allowed", At(30), 0.25), (quota.Status, quota.Resets, quota.Utilization));
+        Assert.Equal(new QuotaPeriod(300, Allowance: "codex"), quota.Period);
         var spent = Codec.Read(Begin(read.State).State, Event("AccountRateLimitsUpdatedNotification",
             new { rateLimits = new { primary = Window(100, 10, 300) } }));
         var error = Failure("usageLimitExceeded");

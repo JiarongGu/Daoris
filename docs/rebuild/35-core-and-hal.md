@@ -68,7 +68,7 @@ on fakes except each boundary's own contract on its real side.
 
 ## Slice 1a: the process port and the system layer (built)
 
-- **The port** (`src/Daoris.Kernel/Processes.cs`, beside `ProcessSpec`), shaped from what the callers read today:
+- **The port** (`src/Core/Daoris.Kernel/Processes.cs`, beside `ProcessSpec`), shaped from what the callers read today:
   `IProcesses.Start(spec, owner)` returns an `IProcess` (its input as a `PipeWriter` from System.IO.Pipelines, in the
   shared framework; its output and its error stream each as lines, an `IAsyncEnumerable<string>` the side reads with one
   reader for the process's life, bounded by the spec's `MaxLine`, so no second reader of a stream can lose what the
@@ -91,7 +91,7 @@ on fakes except each boundary's own contract on its real side.
   process is then ended. It stays in the kernel this slice: Drivers and Plugins, which may not reference Hal, speak it. It is a
   transport, not the core's vocabulary (the core names no protocol): with `LineReader` and `PipeText` it leaves the
   kernel in route slice 6 (the driver port), for a place in the OS ring both Drivers and Plugins may reference.
-- **Hal** (`src/Daoris.Hal`): `Child`, `JobObject`, `HeldProcesses` (the port's real side, its records and the job per
+- **Hal** (`src/Core/Daoris.Hal`): `Child`, `JobObject`, `HeldProcesses` (the port's real side, its records and the job per
   process), `ProgramResolution` and `WindowsMachine`, moved whole. Only the Host references it: it composes a
   `HeldProcesses` at each folder a unit kept its records in (`agents/held` for the fleet, the installer and the updater,
   `delivery/held`, `setup/held`, `plugins/held`, and `copies/held`, where Copies' two folders became one) and the machine.

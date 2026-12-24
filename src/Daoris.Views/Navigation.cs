@@ -6,23 +6,23 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
-/// <summary>Positions belong to the session's record. Painting a room reading or changing a
-/// preference can advance a row version without advancing what the person has read.</summary>
-public sealed record SessionNavigation(long Position = 0, long Seen = 0, long? Completed = null, long? Marked = null,
+/// <summary>What the person did with one entry of the list, a request or a direct conversation. Positions belong to the
+/// entry's record. Painting a room reading or changing a preference can advance a row version without advancing what the
+/// person has read.</summary>
+public sealed record EntryNavigation(long Position = 0, long Seen = 0, long? Completed = null, long? Marked = null,
     bool Pinned = false, bool Muted = false, bool Archived = false, string? Name = null, string? Group = null)
 {
     public bool Unread => Marked.HasValue || Completed > Seen;
 
-    internal SessionNavigation Observe(Observation read)
-    {
-        var completion = read.Fact is SessionFact.TurnEnded or SessionFact.Closed or
-            SessionFact.Became { State: SessionState.WaitingOnPerson or SessionState.Done or SessionState.Failed or SessionState.Stopped };
-        // A later completion supplies its own unread position. Background activity alone
-        // cannot replace a deliberate mark with an automatically readable one.
-        return completion ? this with { Position = read.Pos, Completed = read.Pos, Marked = null } : this with { Position = read.Pos };
-    }
+    internal static bool News(SessionFact fact) => fact is SessionFact.TurnEnded or SessionFact.Closed or
+        SessionFact.Became { State: SessionState.WaitingOnPerson or SessionState.Done or SessionState.Failed or SessionState.Stopped };
 
-    internal SessionNavigation Apply(NavigationEdit edit, long pos) => edit.Verb switch
+    // News supplies its own unread position. Background activity alone cannot replace a deliberate mark with an
+    // automatically readable one.
+    internal EntryNavigation Observe(long pos, bool news) => news ? this with { Position = pos, Completed = pos, Marked = null }
+        : this with { Position = pos };
+
+    internal EntryNavigation Apply(NavigationEdit edit, long pos) => edit.Verb switch
     {
         "pin" or "unpin" => this with { Pinned = edit.Verb == "pin" },
         "archive" or "unarchive" => this with { Archived = edit.Verb == "archive" },
@@ -67,20 +67,21 @@ sealed record RecordVisit(string Start, bool First, int? Limit);
 /// or acknowledge a newer completion. Only an explicit visit can spend the manual mark it saw.</summary>
 sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mark, RecordVisit? Visit = null)
 {
-    public static Message? From(PressRequest press, SessionNavigation? session, bool retry)
+    /// <summary>A place can be opened again. Only an entry of the list carries what the person marks on it.</summary>
+    public static Message? From(PressRequest press, bool place, EntryNavigation? entry, bool retry)
     {
         var text = press.Field("text");
         long? mark = press.Value("mark") is { ValueKind: JsonValueKind.Number } m && m.TryGetInt64(out var n) ? n : null;
         var valid = press.Verb switch
         {
-            "select" => session is not null || press.Row is "home" or "settings",
+            "select" => place || press.Row is "home" or "settings",
             "groupBy" => press.Row == "sessions" && text is "attention" or "repository" or "role" or "named",
-            "rename" or "group" => session is not null && text is not null,
-            "pin" or "unpin" => session is not null && (retry || session.Pinned != (press.Verb == "pin")),
-            "archive" or "unarchive" => session is not null && (retry || session.Archived != (press.Verb == "archive")),
-            "mute" or "unmute" => session is not null && (retry || session.Muted != (press.Verb == "mute")),
-            "unread" => session is not null && (retry || !session.Unread),
-            "seen" => press.Version > 0 && press.Version <= session?.Position,
+            "rename" or "group" => entry is not null && text is not null,
+            "pin" or "unpin" => entry is not null && (retry || entry.Pinned != (press.Verb == "pin")),
+            "archive" or "unarchive" => entry is not null && (retry || entry.Archived != (press.Verb == "archive")),
+            "mute" or "unmute" => entry is not null && (retry || entry.Muted != (press.Verb == "mute")),
+            "unread" => entry is not null && (retry || !entry.Unread),
+            "seen" => press.Version > 0 && press.Version <= entry?.Position,
             _ => false,
         };
         if (!valid) return null;

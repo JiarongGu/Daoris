@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
@@ -13,8 +14,13 @@ public sealed partial class RuntimeService
         // The first watch read waits for the kernel to load the whole history in batches.
         // Service startup has finished. Quit still interrupts the wait.
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until).ConfigureAwait(false) is { } read)
-            table = table.Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
+            table = table.Fold(SessionFact.Read(read.Message.Message), read.Message.Seq, read.Message.At);
         await LeaveAsync(watch).ConfigureAwait(false);
+        // These two stay. The service's own loop reads on from here.
+        through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(CardsWatch, OpenCards.Watched, fromStart: true), until).ConfigureAwait(false);
+        while (await handle.ReadThroughAsync(CardsWatch, through).WaitAsync(until).ConfigureAwait(false) is { } card) cards.Fold(card.Message);
+        through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(GuidanceWatch, [Learned], fromStart: true), until).ConfigureAwait(false);
+        while (await handle.ReadThroughAsync(GuidanceWatch, through).WaitAsync(until).ConfigureAwait(false) is { } learned) guidance.Fold(learned.Message.Message);
         until.ThrowIfCancellationRequested();
         await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs, boot, starting: until).ConfigureAwait(false);
     }
@@ -49,6 +55,13 @@ public sealed partial class RuntimeService
         {
             var (held, renewal) = receipt;
             var verb = held.Message.Message;
+            // What the runtime passes on to one of several was taken, and its entry never written: the loop takes it again.
+            if (Passed(held))
+            {
+                await writes.RetryAsync(() => handle.GiveBack(held.Receipt, clock.GetUtcNow()), until, deadline).ConfigureAwait(false);
+                renewal?.Dispose();
+                continue;
+            }
             var s = Table().GetValueOrDefault(verb.Subject);
             var accepted = s?.Accepted(held.Message) == true;
             if (accepted && s!.HasChildren && receipt is Asked ask) { living[s.Id].Hold(ask); continue; }

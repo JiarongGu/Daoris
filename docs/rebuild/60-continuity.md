@@ -43,7 +43,8 @@ system and the [earlier runs](55-own-work.md). A separate Claude Opus 5.5 propos
 same goals arrived outside that comparison. All three called for durable progress, shared
 capacity and a way to spot lost work. They differed on when to transfer responsibility.
 An elapsed lease or missed signal can draw attention to work. The [runtime](41-runtime.md)
-can establish something stronger when a writer is actually lost at restart.
+can establish something stronger when a session's run is actually lost at restart. Since
+[note 204](204-the-same-writer-after-a-restart.md) the writer then goes on in its own session. The replacements in the runs below came before that.
 
 - **Work.** [The task and its room](49-layer-5.md) survive the old writer. Wait for its
   family to finish before another writer uses the space. A project that uses a checkout
@@ -101,7 +102,7 @@ message with the returned phrase in the local record.
 
 - A [host test](../../tests/Daoris.Host.Tests/PlainWorkTests.cs) failed when the first
   writer was called again. It now follows the work across two restarts, the second with
-  a change to the allowed models. An earlier sender is excluded from a voluntary return.
+  a change to the allowed models. The agent that took the work on keeps it, with the note it was given.
 - [Work tests](../../tests/Daoris.Work.Tests/BoardTests.cs) follow a replacement in a
   project checkout through submission, checks and return. They also exercise the
   replacement bound, a stop and an explicit refusal of a manual claim.

@@ -1,0 +1,5 @@
+/* 只管摆放：示例占多高、产物一栏的边、纸面的留白。 */
+.dialogue { height: calc(100dvh - 2 * clamp(12px, 2vw, 26px)); min-height: 540px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); overflow: hidden; }
+.dialogue-paper { height: 100%; }
+.dialogue-paper > .du-artifacts-workbench { border: 0; border-radius: 0; }
+.dialogue-sheet { margin-inline: auto; padding: 28px clamp(18px, 6%, 40px) 72px; }

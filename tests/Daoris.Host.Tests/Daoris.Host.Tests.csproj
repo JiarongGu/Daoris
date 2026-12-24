@@ -14,8 +14,8 @@
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
     <Compile Include="..\Daoris.Views.Tests\GateCard.cs" Link="GateCard.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Compile Include="..\Core\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
+    <Compile Include="..\Core\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

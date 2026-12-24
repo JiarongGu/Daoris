@@ -6,9 +6,12 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Commands\Daoris.Commands.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Delivery.Facts\Daoris.Delivery.Facts.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Repositories\Daoris.Repositories.csproj" />
   </ItemGroup>
 </Project>

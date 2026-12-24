@@ -106,8 +106,8 @@ the right travels, never the bytes.
   stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the split: `hal-protocol` (the
   kernel) and `hal-service` (the kernel, the platform, the protocol), the tests under the service.
 - **The acts.** Each is a request with a deadline, a broadcast of Hal's kinds that its group `hal` reads:
-  `file.stat@1`, `file.write@1`, `file.folder@1`, `file.move@1`, `file.delete@1` (a file or an empty folder; with
-  `recursive`, a folder and all it holds). The subject and the attribute `path` are the path; a move adds `target`, a
+  `file.stat@1`, `file.write@1`, `file.folder@1`, `file.move@1`, `file.link@1`, `file.delete@1` (a file or an empty folder, or with
+  `recursive`, a folder and all it holds). The subject and the attribute `path` are the path. A move or folder link adds `target`, a
   tree delete `recursive` as the text `true` (absent is false). A tree delete may supply the directory's
   `identity` from stat for one pass only. A replacement is refused as `Taken`. After a hold the caller
   must check the contents again before requesting another pass. The gate reads the attributes, and the service acts on the
@@ -197,7 +197,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     A failed end keeps the group for another end and starts are refused as `GroupEnded`.
   - `proc.load@1` has no reach. Hal takes the named groups' handles under the table lock,
     skipping missing or releasing groups. Outside that lock it reads each group's current
-    and peak committed bytes, processor time and process count. A start can delay its
+    and peak committed bytes, processor time and process count, and whether that is only part of it. A start can delay its
     group's reading while unrelated releases proceed. Hal then reads the machine's total
     and available bytes, cumulative busy and total processor times and processor count,
     and stamps the reading with the monotonic clock. Include the accepted program trees still
@@ -209,12 +209,17 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),
-    `group` (absent: the machine's place) and `tell`. `program` crosses as written, in the system's spelling, while `cwd`,
+    `group` (absent: the machine's place), `tell` and `site` (absent: this system; at a
+    [site](102-execution.md) every part is in its spelling). `program` crosses as written, in the system's spelling, while `cwd`,
     as every path, is parsed to its printed form. Done: `{tree, pid}`, and beside the reply the program's streams
     (`ProgramStreams`).
   - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`. A tree that ended is forgotten: `NotFound`.
   - `proc.environment@1`: the platform's required variables and the comparison for their names in the body.
-    Callers [assemble the environment](73-ports.md) before a start. The service adds nothing.
+    Callers [assemble the environment](73-ports.md) before a start. The service adds nothing. With `site`, the
+    environment that site gives its owner, its home and the folders both systems reach, read once and
+    `again` on request. Cancelling the caller releases its service slot immediately. Other callers can still use the
+    shared reading until the platform completes it or ends the probe at its deadline.
+  - `proc.sites@1`: this system's name and the [sites](102-execution.md) beside it, an empty list where there are none.
   - A start the platform refuses answers its kind (`NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
     `AtCap`, `System`), which the protocol's faults hold after the files' seven and before the kernel's words, the client
     reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. Other acts that
@@ -272,6 +277,8 @@ changes as they come. Two acts, each judged and recorded once, hand their asker 
 start hands streams; Hal holds each in section 6's table under its opener, so each end there reaches it.
 - **The acts**, each a request with a deadline that Hal's group `hal` reads, its subject and `path` the folder, and
   `tell`; an attribute of another kind than the act reads is refused `BadName`:
+  - `lease.repository@1` opens a repository at the named folder. The caller reads objects through
+    the returned repository handle for the lifetime of this lease. See [the Git package](140-packages.md).
   - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
     there: a first run makes it through the lease; a file there is `Taken`. Done carries an empty body and the
     lease (`ILease`) beside it. Section 6 generates its name from the open's seq.
@@ -280,7 +287,9 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
     `NotFound`, a file `Taken`.
 - **The uses.** A write lease can also create a temporary file exclusively with `TryHoldAsync`. An occupied path
   returns no hold. Readers can identify the owner until the caller disposes the hold and removes its file.
-  A lease reads whole files or fills a caller's buffer from a byte offset with `ReadRangeAsync`.
+  A lease reads whole files, opens one for several parts with `OpenReadAsync` or fills a caller's buffer from a byte offset with `ReadRangeAsync`.
+  A file opened so is its reader's to dispose, also where the lease ends first ([note 181](181-long-files-in-wsl-and-on-a-share.md)).
+  Only a lease's stat tells when the system last changed a file and the time by the same clock ([note 183](183-many-files-at-once.md)).
   A listing can stop after a caller-supplied number of entries.
   It looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no

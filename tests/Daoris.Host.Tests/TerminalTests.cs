@@ -1,5 +1,7 @@
 using System.Text;
+using System.Threading.Channels;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 using Daoris.Testing;
 using Daoris.Views;
@@ -8,17 +10,8 @@ using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Host.Tests;
 
-public sealed partial class LifetimeTests
+public sealed class TerminalTests : HostFixture
 {
-    async Task ConfigureTerminal(string rule)
-    {
-        programs.Register("tool", Behaviour.Run);
-        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), Encoding.UTF8.GetBytes($$$"""
-            {"version":1,"doors":{"run":{"kind":"act.own.run@1","is":"own"}},
-             "defaults":{"cast":{"provider":"scripted"},"doors":{"run":"{{{rule}}}"}} }
-            """));
-    }
-
     async Task<(HostWindow Window, string Session)> TerminalSession(string rule = "allow")
     {
         await ConfigureTerminal(rule);
@@ -32,7 +25,7 @@ public sealed partial class LifetimeTests
     {
         var (window, id) = await TerminalSession("ask");
         var row = "terminal/" + id;
-        var payload = new { text = "tool \"cwd;env USERPROFILE;eprint diagnostic;readline;exit 7\" \"目录/枝 条🌱\"", folder = "/work/other" };
+        var payload = new { text = "tool \"cwd;env USERPROFILE;env GIT_CONFIG_VALUE_0;eprint diagnostic;readline;exit 7\" \"目录/枝 条🌱\"", folder = "/work/other" };
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         var ask = await window.Asks.ReadAsync(bound.Token);
         var card = Permission.Live(ask);
@@ -49,10 +42,28 @@ public sealed partial class LifetimeTests
         var ended = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.exited"), "session/" + id);
         Assert.Contains("枝", ended.Text);
         Assert.Contains("/profile", ended.Text);
+        // The folder it starts in, and the same folder named to its Git.
+        Assert.Equal(2, ended.Text!.Split('\n').Count(line => line.Trim().EndsWith("/work", StringComparison.Ordinal)));
         Assert.DoesNotContain("other", ended.Text);
         Assert.Equal("7", ended.State!.Args!["code"]);
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task An_agent_starts_with_the_folder_of_its_session_named_to_its_Git()
+    {
+        IReadOnlyDictionary<string, string>? given = null;
+        programs.Register("probe", async (io, killed) =>
+        {
+            given = io.Environment;
+            await Task.Delay(Timeout.Infinite, killed);
+            return 0;
+        });
+        await StartSession(await Open());
+        await Written(TurnRan);
+        Assert.Equal(("1", "safe.directory", "/work"), (given!.GetValueOrDefault("GIT_CONFIG_COUNT"), given!.GetValueOrDefault("GIT_CONFIG_KEY_0"),
+            given!.GetValueOrDefault("GIT_CONFIG_VALUE_0")));
     }
 
     [Fact]
@@ -182,21 +193,60 @@ public sealed partial class LifetimeTests
         Assert.Equal(0, programs.Alive);
     }
 
-    [Theory]
-    [InlineData("load")]
-    [InlineData("impact")]
-    public async Task Disposable_reads_leave_their_keys_free_but_cannot_reuse_an_operation(string verb)
+    [Fact]
+    public async Task A_draft_preview_leaves_its_key_free_but_cannot_reuse_an_operation()
     {
         var window = await Interactive();
         foreach (var key in new[] { "first", "next" })
         {
-            Task<PressReply> Read() => Press(window, "home", verb, new { repository = "lib", text = key }, key);
-            var reply = await Read();
-            Assert.Null(reply.Refusal);
-            if (verb == "load") Assert.NotNull(reply.Load);
+            Task<PressReply> Read() => Press(window, "home", "impact", new { repository = "lib", text = key }, key);
+            Assert.Null((await Read()).Refusal);
             Assert.NotNull((await Press(window, "home", "disk", key: key)).Disk);
             Assert.Equal("views.operationConflict", (await Read()).Refusal?.Words.Key);
         }
+    }
+
+    static readonly OpenRequest watching = new("home", Machine: true);
+
+    async Task<MachineView> Sample(HostWindow window)
+    {
+        window.Open(watching);
+        await window.SampleAsync(bound.Token);
+        return window.Open(watching).Snapshot!.Rows.Single(r => r.Id == "machine").Machine!;
+    }
+
+    [Fact]
+    public async Task Home_is_told_how_loaded_the_machine_is_while_it_shows_it_and_nobody_looks_otherwise()
+    {
+        var looks = 0;
+        committed = m => { if (m.Kind == HalProtocol.Load) Interlocked.Increment(ref looks); };
+        var ready = new TaskCompletionSource<WindowStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var changes = Channel.CreateUnbounded<WindowChange>();
+        var feed = new WindowFeed(status => { if (status.Ready) ready.TrySetResult(status); }, change => changes.Writer.TryWrite(change));
+        running = feed.RunAsync(host, PressSeat.Desktop, quit.Token);
+        var stream = (await ready.Task.WaitAsync(bound.Token)).Stream;
+        async Task<(long Seq, MachineView Reading)> Next()
+        {
+            await foreach (var (_, change) in changes.Reader.ReadAllAsync(bound.Token))
+                if (change.Upsert.SingleOrDefault(r => r.Id == "machine")?.Machine is { } reading) return (change.Seq, reading);
+            throw new InvalidOperationException();
+        }
+        feed.Open(new("home"));
+        Assert.Equal(0, looks);
+        feed.Open(watching);
+        var (_, first) = await Next();
+        load.MemoryAvailable /= 2;
+        clock.Now += TimeSpan.FromSeconds(2);
+        var (seq, second) = await Next();
+        Assert.Equal((first.Available / 2, clock.Now), (second.Available, second.At));
+        var left = feed.Open(new("home", Held: new(stream, seq))).Snapshot!;
+        Assert.Equal((seq, "machine"), (left.Since, Assert.Single(left.Gone!)));
+        var last = looks;
+        for (var i = 0; i < 5; i++) clock.Now += TimeSpan.FromSeconds(2);
+        Assert.NotNull((await feed.PressAsync(new("home", 0, "disk", null, "disk"), () => throw new InvalidOperationException()).WaitAsync(bound.Token)).Disk);
+        Assert.Equal(last, looks);
+        // Another host run starts its own steps.
+        Assert.Null(feed.Open(new("home", Held: new(stream + 1, seq))).Snapshot!.Since);
     }
 
     [Fact]
@@ -207,8 +257,8 @@ public sealed partial class LifetimeTests
         Assert.Null((await Press(window, row, "run", new { text = "tool \"alloc 8;print live;hang\"" }, "one")).Refusal);
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Text?.Contains("live") == true), "session/" + id);
         load.Busy = .5;
-        clock.Now += Admission.AdmissionService.Beat;
-        var sample = (await Press(window, "home", "load")).Load!;
+        clock.Now += Admission.Scheduler.Beat;
+        var sample = await Sample(window);
         Assert.Equal(load.MemoryAvailable, sample.Available);
         Assert.Equal(load.Processors / 2d, sample.Idle);
         var command = Assert.Single(sample.Places, p => p.Kind == "program");
@@ -218,7 +268,7 @@ public sealed partial class LifetimeTests
         Assert.Equal(host.CopyBudgetBytes, (await Press(window, "home", "disk")).Disk!.Budget);
         await Press(window, row, "cancel", new { operation = "one" });
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.stopped"), "session/" + id);
-        var after = (await Press(window, "home", "load")).Load!;
+        var after = await Sample(window);
         Assert.DoesNotContain(after.Places, p => p.Kind == "program");
         Assert.NotNull(Assert.Single(after.Programs, p => p.Program == "tool").End);
     }
@@ -242,7 +292,7 @@ public sealed partial class LifetimeTests
         programs.Register("queued", (io, killed) => { Interlocked.Increment(ref launches); return Behaviour.Run(io, killed); });
         Assert.Null((await Press(window, row, "run", new { text = "queued hang" }, "two")).Refusal);
         MachineView loadAtDecision;
-        do loadAtDecision = (await Press(window, "home", "load")).Load!;
+        do loadAtDecision = await Sample(window);
         while (!loadAtDecision.Places.Any(p => p.Session == id && p.Kind == "program" && p.State.Key == "views.room.memory")
             && !loadAtDecision.Programs.Any(p => p.Program == "queued"));
         Assert.Contains(loadAtDecision.Places, p => p.Session == id && p.State.Key == "views.room.memory");
@@ -276,11 +326,45 @@ public sealed partial class LifetimeTests
     public async Task Terminal_denial_never_reaches_Hal()
     {
         var (window, id) = await TerminalSession("ask");
-        Assert.Equal("terminal.quote", (await Press(window, "terminal/" + id, "run", new { text = "tool \"hang" })).Refusal?.Words.Key);
-        Assert.Null((await Press(window, "terminal/" + id, "run", new { text = "tool hang" })).Refusal);
+        var open = (await Press(window, "terminal/" + id, "run", new { text = "tool \"hang" })).Refusal!.Words;
+        Assert.Equal(("terminal.quote", "\"", "6"), (open.Key, open.Args!["quote"], open.Args["at"]));
+        Assert.Null((await Press(window, "terminal/" + id, "run", new { text = "tool hang 'a\" \"b'" })).Refusal);
         var ask = await window.Asks.ReadAsync(bound.Token);
+        Assert.EndsWith("\ntool hang 'a\" \"b'", Permission.Live(ask).Input);   // One argument, and it reads as one.
         await Press(window, $"ask/{ask.Message.Seq}", "answer", new { answer = "refuse" }, version: ask.Version);
-        await Observe(window, rows => rows.SingleOrDefault(r => r.State?.Key == "terminal.denied"), "session/" + id);
+        var row = await Observe(window, rows => rows.SingleOrDefault(r => r.State?.Key == "terminal.denied"), "session/" + id);
+        Assert.Equal("tool hang 'a\" \"b'", row.Terminal!.Command);
         Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task Terminal_hands_a_script_whole_to_a_shell_and_shows_what_it_really_starts()
+    {
+        var (window, id) = await TerminalSession("ask");
+        var given = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("powershell", (io, _) =>
+        {
+            given.TrySetResult(io.Arguments);
+            return Task.FromResult(0);
+        });
+        const string script = "tool \"a b\" > out.txt\ntool more";
+        Assert.Null((await Press(window, "terminal/" + id, "run", new { text = script })).Refusal);
+        var ask = await window.Asks.ReadAsync(bound.Token);
+        var shown = $"powershell -NoProfile -Command '{script}'";
+        Assert.EndsWith("\n" + shown, Permission.Live(ask).Input);
+        await Press(window, $"ask/{ask.Message.Seq}", "answer", new { answer = "once" }, version: ask.Version);
+        var row = await Observe(window, rows => rows.SingleOrDefault(r => r.State?.Key == "terminal.exited"), "session/" + id);
+        Assert.Equal(shown, row.Terminal!.Command);
+        Assert.Equal(["-NoProfile", "-Command", script], await given.Task.WaitAsync(bound.Token));
+    }
+
+    [Fact]
+    public async Task Terminal_names_the_program_it_did_not_find()
+    {
+        var (window, id) = await TerminalSession();
+        Assert.Null((await Press(window, "terminal/" + id, "run", new { text = "dir /b" })).Refusal);
+        var row = await Observe(window, rows => rows.SingleOrDefault(r => r.State?.Key == "terminal.missing"), "session/" + id);
+        Assert.Equal(("dir", Signal.Fail), (row.State!.Args!["program"], row.Signal));
+        Assert.Contains("run", row.Acts);
     }
 }

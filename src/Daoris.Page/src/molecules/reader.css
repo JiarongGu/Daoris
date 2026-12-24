@@ -1,0 +1,7 @@
+[data-reader-body] { min-width: 0; }
+[data-reader-body="read"] { max-width: var(--size-column); width: 100%; margin-inline: auto; padding-block: var(--space-2) var(--space-5); }
+/* A picture takes the room there is where it is the one thing being read, less the lines above and below it. */
+[data-reader-body="picture"] { height: 70vh; }
+@container du-outputs-pane (min-height: 1px) {
+  [data-reader-body="picture"] { height: calc(100cqh - 2 * var(--size-pane-head)); min-height: var(--size-side); }
+}

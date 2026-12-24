@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Runtime.Tests;
@@ -11,20 +10,8 @@ using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Host.Tests;
 
-public sealed partial class LifetimeTests
+public sealed class ConsoleTests : HostFixture
 {
-    static readonly string[] serve = ["serve", "--seat", "console"];
-    sealed record Line(string? Reply, string? Event, string? OperationId, JsonElement Data);
-
-    // A human response can span several lines. Preserve whole writes even
-    // when the next command receives its JSON reply first.
-    sealed class Transcript : StringWriter
-    {
-        public readonly Channel<Line> Lines = Channel.CreateUnbounded<Line>();
-        public override Task WriteLineAsync(string? line) => line?.StartsWith('{') == true
-            ? Lines.Writer.WriteAsync(JsonSerializer.Deserialize<Line>(line, Messages.Json)!).AsTask() : base.WriteLineAsync(line);
-    }
-
     async Task<(string Human, List<Line> Replies)> Script(string lines)
     {
         using var input = new StringReader(lines);
@@ -86,7 +73,7 @@ public sealed partial class LifetimeTests
         Assert.Contains("#choice", human);
         Assert.Contains(Rows(Assert.Single(replies["open"])), r => r.GetProperty("kind").GetString() == "task" &&
             r.GetProperty("text").GetString()!.Contains("views.started {session}"));
-        using var held = home.TakeLock(); // EOF completed the drain.
+        using var held = await home.HoldAsync(); // EOF completed the drain.
     }
 
     [Fact]
@@ -131,7 +118,7 @@ public sealed partial class LifetimeTests
     [Fact]
     public void Console_names_a_ready_task_s_hold_on_its_row_as_the_desktop_does()
     {
-        var task = new BoardTask("lib", "builder", "brief", [], null, null, null, null, null)
+        var task = new BoardTask("lib", "builder", "brief", [], null, null, null, null)
         {
             Revision = 3, Branch = "next", Folder = "/work", Affected = ["lib"], Coverage = new("map.analysed"),
             Hold = new("views.land.missing"),
@@ -182,8 +169,8 @@ public sealed partial class LifetimeTests
         await files.CreateFolderAsync(FilePath.Parse("/work/.git"));
         programs.Register("git", async (io, ct) =>
         {
-            var answer = io.Arguments.Contains("show") ? """{"checks":[{"name":"views.started","run":"check test"}]}"""
-                : io.Arguments.Contains("ls-tree") ? "daoris.json" : "abc";
+            var answer = io.Arguments.Contains("cat-file") ? """{"checks":[{"name":"views.started","run":"check test"}]}"""
+                : io.Arguments.Contains("ls-tree") ? $"100644 blob {new string('b', 40)}\tdaoris.json\0" : new string('a', 40);
             await io.Output.WriteAsync(System.Text.Encoding.UTF8.GetBytes(answer), ct);
             return 0;
         });
@@ -210,7 +197,7 @@ public sealed partial class LifetimeTests
     [Fact]
     public async Task Console_reports_a_held_home_even_with_no_line_to_read()
     {
-        using var held = home.TakeLock();
+        using var held = await home.HoldAsync();
         using var error = new StringWriter();
         Assert.NotEqual(0, await ConsoleSeat.ServeAsync(serve, () => host, new Client(bound.Token), TextWriter.Null, error, bound.Token)
             .WaitAsync(bound.Token));
@@ -219,71 +206,6 @@ public sealed partial class LifetimeTests
 
     static string? Reason(JsonElement data) => data.GetProperty("refusal").GetProperty("words").GetProperty("key").GetString();
     static JsonElement.ArrayEnumerator Rows(JsonElement open) => open.GetProperty("snapshot").GetProperty("rows").EnumerateArray();
-    static ConsoleCommand PressCommand(string row, string verb, object? payload = null, long version = 0, string? key = null) =>
-        new("press", Row: row, Verb: verb, Version: version, OperationId: key ?? Guid.NewGuid().ToString(),
-            Payload: JsonSerializer.SerializeToElement(payload, Messages.Json));
-
-    // Preserve event order when a watch update overtakes the reply that caused it.
-    sealed class Client(CancellationToken token) : TextReader
-    {
-        readonly Channel<string?> input = Channel.CreateUnbounded<string?>();
-        public readonly Transcript Output = new();
-        public readonly Queue<Line> Events = [];
-        public override ValueTask<string?> ReadLineAsync(CancellationToken ct) => input.Reader.ReadAsync(ct);
-        public void Send(ConsoleCommand command) => input.Writer.TryWrite(JsonSerializer.Serialize(command, Messages.Json));
-
-        public Task<JsonElement> Ask(ConsoleCommand command)
-        {
-            Send(command);
-            return Reply(command.Command, command.OperationId);
-        }
-
-        public async Task<JsonElement> Reply(string expected, string? key = null)
-        {
-            while (true)
-            {
-                var line = await Output.Lines.Reader.ReadAsync(token);
-                if (line.Event is not null) { Events.Enqueue(line); continue; }
-                Assert.Equal(expected, line.Reply);
-                if (key is not null) Assert.Equal(key, line.OperationId);
-                return line.Data;
-            }
-        }
-
-        public Task<JsonElement> Press(string row, string verb, object? payload = null, long version = 0, string? key = null) =>
-            Ask(PressCommand(row, verb, payload, version, key));
-
-        public async Task<T> Event<T>(string name, Func<T, bool>? match = null)
-        {
-            while (true)
-            {
-                if (!Events.TryDequeue(out var line)) line = await Output.Lines.Reader.ReadAsync(token);
-                Assert.Null(line.Reply);
-                if (line.Event != name) continue;
-                var data = line.Data.Deserialize<T>(Messages.Json)!;
-                if (match is null || match(data)) return data;
-            }
-        }
-
-        public async Task<Permission> Run(string id, string text)
-        {
-            await Press("terminal/" + id, "run", new { text }, key: "tool");
-            return Assert.Single((await Event<WindowStatus>("status", s => s.Asks.Count > 0)).Asks);
-        }
-
-        public Task<JsonElement> Answer(Permission card, string answer) =>
-            Press($"ask/{card.Seq}", "answer", new { answer }, card.Version);
-    }
-
-    Client Connect()
-    {
-        quit.Dispose();
-        quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-        var client = new Client(bound.Token);
-        running = ConsoleSeat.ServeAsync(serve, () => host, client, client.Output, TextWriter.Null, quit.Token);
-        return client;
-    }
-
     async Task<Client> DuringReplay()
     {
         replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -322,7 +244,7 @@ public sealed partial class LifetimeTests
         Assert.Equal("views.operationConflict", (await Press(window, "home", "open", Draft, "sample")).Refusal?.Words.Key);
         await Quit();
         window = await Open();
-        Assert.Equal("views.operationConflict", (await Press(window, "home", "load", key: "edit")).Refusal?.Words.Key);
+        Assert.Equal("views.operationConflict", (await Press(window, "home", "impact", new { repository = "lib" }, "edit")).Refusal?.Words.Key);
         Assert.Equal("views.operationConflict", (await Press(window, row, "mute", key: "edit")).Refusal?.Words.Key);
     }
 
@@ -361,13 +283,6 @@ public sealed partial class LifetimeTests
         var open = await client.Reply("open");
         Assert.Contains(Rows(open), r => r.GetProperty("kind").GetString() == "session");
         await Disconnect(client);
-    }
-
-    async Task Disconnect(Client client)
-    {
-        await client.Ask(new("quit"));
-        await running.WaitAsync(bound.Token);
-        Assert.Empty(client.Output.ToString());
     }
 
     [Fact]
@@ -475,6 +390,30 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task The_console_names_the_model_and_effort_a_conversation_goes_on_with_in_the_words_a_person_types()
+    {
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        driver = new("scripted", finish.Task, handsBack: false);
+        var second = new Scripted("second", model: "second-model");
+        host = WithDriver(policy.Backoff, second);
+        var client = Connect();
+        var id = await StartSession(client);
+        var row = "session/" + id;
+        await client.Ask(new("watch", row));
+        finish.SetResult();
+        await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == row && r.Acts.Contains("move")));
+        Assert.Equal("views.invalid", Reason(await client.Press(row, "move", new { provider = "second" })));
+
+        var typed = ConsoleCommand.Parse($"press {row} move provider=second model=second-model effort=low").Command;
+        Assert.Equal("views.done.move", (await client.Ask(typed)).GetProperty("outcome").GetProperty("key").GetString());
+
+        await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == row && r.Evidence.Opening?.Cast.Effort == "low" && r.Acts.Contains("send")));
+        Assert.Equal(new Daoris.Runtime.Protocol.Cast("second", "second-model", "low"), Assert.Single(second.Starts).Cast);
+        Assert.Empty(second.Turns);
+        await Disconnect(client);
+    }
+
+    [Fact]
     public async Task Console_quit_detaches_a_pending_stop_and_its_key_can_rejoin_after_replay()
     {
         var client = Connect();
@@ -525,7 +464,7 @@ public sealed partial class LifetimeTests
         Assert.Equal("# 枝", page.GetProperty("page").GetProperty("text").GetString());
         var card = await client.Run(id, "tool \"print ready;hang\"");
         var covered = (await client.Ask(new("open"))).Deserialize<OpenReply>(Messages.Json)!.Snapshot!.Rows.Single(r => r.Id == row);
-        Assert.Equal(["stop"], covered.Acts);
+        Assert.Equal(["stop", "compact", "split"], covered.Acts);
         foreach (var verb in new[] { "send", "interrupt" })
             Assert.Equal("views.stale", Reason(await client.Press(row, verb, new { text = "blocked" }, covered.Version)));
         Assert.Equal("views.stale", Reason(await client.Answer(card with { Version = card.Version + 1 }, "once")));
@@ -533,11 +472,13 @@ public sealed partial class LifetimeTests
         bool restored = false, printed = false;
         await client.Event<WindowChange>("change", update =>
         {
-            restored |= update.Change.Upsert.Any(r => r.Id == row && r.Acts.ToHashSet().SetEquals(["stop", "send", "interrupt"]));
+            restored |= update.Change.Upsert.Any(r => r.Id == row && r.Acts.ToHashSet().SetEquals(["stop", "send", "interrupt", "compact", "split"]));
             printed |= update.Change.Upsert.Any(r => r.Id == "terminal/" + id && r.Text?.Contains("ready") == true);
             return restored && printed;
         });
-        Assert.True((await client.Press("home", "load")).TryGetProperty("load", out _));
+        await client.Ask(new("open", "home", Machine: true));
+        await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Machine?.Programs.Any(p => p.Program == "tool") == true));
+        await client.Ask(new("open", row));
         failures = 2;
         await client.Press("home", "start", new { role = "builder", folder = "/work/other", text = "restart" });
         await client.Event<WindowStatus>("status", s => s.Restart is not null && !s.Ready);
@@ -578,8 +519,8 @@ public sealed partial class LifetimeTests
         await client.Press(row, "note", new { text = "words" });
         var history = (await client.Press("home", "record", new { repository = "lib", kind = "stepIns" })).GetProperty("history");
         var entries = history.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("stepIn")).ToArray();
-        Assert.Equal(["views.stepIn.open", "views.stepIn.note"], entries.Select(s => s.GetProperty("verb").GetProperty("key").GetString()));
-        Assert.Equal(["views.cause.request", "views.cause.words"], entries.Select(s => s.GetProperty("cause").GetProperty("key").GetString()));
+        Assert.Equal(["views.stepIn.note", "views.stepIn.open"], entries.Select(s => s.GetProperty("verb").GetProperty("key").GetString()));
+        Assert.Equal(["views.cause.words", "views.cause.request"], entries.Select(s => s.GetProperty("cause").GetProperty("key").GetString()));
         Assert.Equal(2, history.GetProperty("counts").GetProperty("seats").GetProperty("console").GetInt32());
         Assert.Equal(1, history.GetProperty("counts").GetProperty("causes").GetProperty("words").GetInt32());
         await Disconnect(client);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -52,7 +53,7 @@ public sealed class RestartTests
         var attempt = rows.Single(r => r.Evidence.Attempt?.Attempt == 2);
         Assert.Equal(effective.GivenHash, attempt.Evidence.GivenHash);
         var parent = views.Open(new($"session/{id}")).Rows;
-        Assert.Equal(child, parent.Single(r => r.Kind == "act").Evidence.Child);
+        Assert.Equal(child, parent.Single(r => r.Kind == "act").Did!.Child);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class RestartTests
         var record = rig.Record().Where(m => m.Seq > last.Seq && m.Seq <= settled.Seq && SessionFact.Watched.Contains(m.Message.Kind)).ToArray();
         Assert.Equal(record.Select(m => m.Seq), changes.Select(c => c.Upsert.Single(r => r.Kind == "session").Evidence.Seq));
         Assert.Equal(changes.Select((_, i) => opened.Seq + i + 1), changes.Select(c => c.Seq));
-        Assert.Equal(fragment.Id, Assert.Single(changes.SelectMany(c => c.Remove)).Id);
+        Assert.Equal(fragment.Id, Assert.Single(changes.SelectMany(c => c.Remove)));
         var rows = views.Open(place).Rows;
         Assert.DoesNotContain(rows, r => r.Kind == "stream");
         Assert.Equal("unfinished", Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Partial).Text);
@@ -99,7 +100,8 @@ public sealed class RestartTests
         Assert.Equal("continued", Assert.Single(rows, r => r.Kind == "session").Latest);
         // Home and a short tail still identify the agent after the run parks.
         var header = rows.Single(r => r.Id == place.Place);
-        Assert.Equal(SessionSection.NeedsYou, header.Section);
+        Assert.Equal(SessionSection.Earlier, header.Section);
+        Assert.Equal("views.state.Replied", header.Detail?.Key);
         Assert.Equal(Rig.Provider, header.Evidence.Resolved!.Provider);
 
         var updates = changes.SelectMany(c => c.Upsert).GroupBy(r => r.Id).Select(g => g.Last()).ToDictionary(r => r.Id);

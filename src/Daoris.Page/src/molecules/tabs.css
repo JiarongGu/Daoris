@@ -1,0 +1,4 @@
+[data-tabs="side"] { display: grid; gap: var(--space-0); }
+@media (max-width: 1040px) {
+  [data-tabs="side"] { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+}

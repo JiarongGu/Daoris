@@ -45,7 +45,7 @@ public sealed partial class DesktopTests : DesktopFixture
             var status = await ready.Task.WaitAsync(bound.Token);
             var snapshot = data.Deserialize<OpenReply>(Messages.Json)!.Snapshot!;
             Assert.Equal(1, snapshot.Seq);
-            module.Send(new(status.GetProperty("stream").GetInt64(), new(snapshot.Seq + 1, snapshot.Rows, [new("old", 3)])));
+            module.Send(new(status.GetProperty("stream").GetInt64(), new(snapshot.Seq + 1, snapshot.Rows, ["old"])));
             var update = await change.Task.WaitAsync(bound.Token);
             const string expand = """{"module":"VIEWS","type":"CONTEXT","id":"second","payload":{"session":"7"}}""";
             var context = JsonSerializer.Deserialize<JsonElement>((await ipc.HandleIncomingAsync(expand).WaitAsync(bound.Token))!).GetProperty("data");
@@ -68,6 +68,48 @@ public sealed partial class DesktopTests : DesktopFixture
             await Passed(check);
         }
         finally { stop.Cancel(); await running.WaitAsync(TimeSpan.FromSeconds(5)); }
+    }
+
+    [Fact]
+    public async Task A_busy_feed_holds_neither_the_thread_that_carries_messages_nor_their_order()
+    {
+        await Seed();
+        var dispatcher = new MessageDispatcher();
+        var events = new EventBus();
+        var module = new ViewsModule(dispatcher, events);
+        using var ipc = new IpcHostBridge(new() { Dispatcher = dispatcher });
+        var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        // The feed publishes under the same gate as an open, so this stands in for reading a long conversation.
+        using var listener = events.Subscribe("VIEWS", "STATUS", e =>
+        {
+            busy.TrySetResult();
+            release.Wait(bound.Token);
+            if (((JsonElement)e.Payload!).GetProperty("ready").GetBoolean()) ready.TrySetResult();
+            return Task.CompletedTask;
+        });
+        Task<string?> Ask(string type, int id, object payload) => ipc.HandleIncomingAsync(JsonSerializer.Serialize(
+            new { module = "VIEWS", type, id = id.ToString(System.Globalization.CultureInfo.InvariantCulture), payload }));
+        // Every message of a window arrives on its one thread.
+        Task<Task<string?>[]> Carry(params (string Type, object Payload)[] messages) => Task.Factory.StartNew(
+            () => messages.Select((m, i) => Ask(m.Type, i, m.Payload)).ToArray(), TaskCreationOptions.LongRunning).WaitAsync(TimeSpan.FromSeconds(5), bound.Token);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+        var running = Task.Run(() => module.Feed.RunAsync(machine.Host(home), Daoris.Configuration.PressSeat.Desktop, stop.Token));
+        try
+        {
+            await busy.Task.WaitAsync(bound.Token);
+            var waiting = await Carry(("OPEN", new { place = "home" }), ("PRESS", new { row = "home", version = 0, verb = "select", operationId = "one" }));
+            Assert.All(waiting, reply => Assert.False(reply.IsCompleted));
+            release.Set();
+            await Task.WhenAll(waiting).WaitAsync(bound.Token);
+            await ready.Task.WaitAsync(bound.Token);
+            var visits = Enumerable.Range(0, 20).Select(i => ("OPEN", (object)new { place = i % 2 == 0 ? "home" : "session/7" })).ToArray();
+            var replies = await Task.WhenAll(await Carry(visits)).WaitAsync(bound.Token);
+            var steps = replies.Select(reply => JsonSerializer.Deserialize<JsonElement>(reply!).GetProperty("data").GetProperty("snapshot").GetProperty("seq").GetInt64());
+            Assert.Equal(Enumerable.Range(1, visits.Length).Select(n => (long)n), steps);
+        }
+        finally { release.Set(); stop.Cancel(); await running.WaitAsync(TimeSpan.FromSeconds(5)); }
     }
 }
 

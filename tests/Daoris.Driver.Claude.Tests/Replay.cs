@@ -15,12 +15,14 @@ sealed class Replay : Captures.Machine
 {
     readonly Recording recording;
     readonly MemoryFiles files;
+    public MemoryFiles Files => files;
 
-    public Replay(Recording recording) : this(recording, new MemoryFiles()) { }
+    /// <summary>A stubborn program's time to end passes on the clock given.</summary>
+    public Replay(Recording recording, TimeProvider? clock = null) : this(recording, new MemoryFiles(), clock) { }
 
-    Replay(Recording recording, MemoryFiles files) : this(recording, files, new FakeProcesses(files)) { }
+    Replay(Recording recording, MemoryFiles files, TimeProvider? clock) : this(recording, files, new FakeProcesses(files), clock) { }
 
-    Replay(Recording recording, MemoryFiles files, FakeProcesses processes) : base(files, processes, new MemoryPaths())
+    Replay(Recording recording, MemoryFiles files, FakeProcesses processes, TimeProvider? clock) : base(files, processes, new MemoryPaths(), clock ?? processes.Clock)
     {
         this.recording = recording;
         this.files = files;
@@ -33,30 +35,34 @@ sealed class Replay : Captures.Machine
 
     readonly Dictionary<string, string> ids = [];
     readonly TaskCompletionSource launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource ending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource strayed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     ExceptionDispatchInfo? failure;
     public string Tree { get; private set; } = "";
 
-    readonly TaskCompletionSource armed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public Task Armed => armed.Task;
     public Task Launched => launched.Task;
-    public Task Waiting => waiting.Task;
+    public Task Ending => ending.Task;
     public Action<ExceptionDispatchInfo>? Failed { get; set; }
+    /// <summary>Fails where the driver leaves the tape, and otherwise never ends.</summary>
+    public Task Strayed => strayed.Task;
     public List<StartSpec> Starts { get; } = [];
     public List<ActId> Effects { get; } = [];
+    /// <summary>What the driver sent where the tape takes <see cref="Recordings.Anything"/>, for the test to judge.</summary>
+    public List<JsonElement> Answers { get; } = [];
     public string[] Offered { get; private set; } = [];
     public string? Refusal { get; private set; }
     public string? Transcript { get; init; }
     public Action? CheckingTranscript { get; init; }
     public bool InputClosed { get; init; }
     public bool Stubborn { get; init; }
-    public bool IgnoreKill { get; init; }
+    public bool Endless { get; init; }
     public Func<ProgramStreams, ProgramStreams?> Attach { get; init; } = streams => streams;
     public Task? HoldStart { get; init; }
     public Func<Line, Task>? Before { get; init; }
-    public List<string> Stops { get; } = [];
     public string Session { get; private set; } = "";
 
+    /// <summary>The launch differs from the first capture's in the tools it leaves out and in asking about every own tool (note 80): those the
+    /// capture asked about, those its program listed, and three that publish and were not listed.</summary>
     public static void CheckTools(string[] args)
     {
         static string Option(string[] argv, string flag) => argv[Array.IndexOf(argv, flag) + 1];
@@ -64,11 +70,14 @@ sealed class Replay : Captures.Machine
         Assert.Equivalent(excluded, Option(args, "--disallowedTools").Split(','), strict: true);
         var expected = JsonNode.Parse(Option(Recordings.FirstLimit.Arguments, "--settings"))!;
         var actual = JsonNode.Parse(Option(args, "--settings"))!;
-        var asks = expected["permissions"]!["ask"]!.AsArray();
-        foreach (var tool in new[] { "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide",
-            "Artifact", "SendUserFile", "ClaudeDesign" }) asks.Add(tool);
         var launched = actual["permissions"]!["ask"]!;
-        Assert.Equivalent(asks.Deserialize<string[]>(), launched.Deserialize<string[]>(), strict: true);
+        var asks = launched.Deserialize<string[]>()!;
+        var listed = JsonNode.Parse(Recordings.Inventory.Wire)!["tools"].Deserialize<string[]>()!.Where(tool => !tool.StartsWith("mcp__"));
+        Assert.Distinct(asks);
+        Assert.Empty(expected["permissions"]!["ask"].Deserialize<string[]>()!.Concat(listed).Except(excluded)
+            .Concat(["Artifact", "SendUserFile", "ClaudeDesign"]).Except(asks));
+        Assert.Empty(asks.Intersect(excluded));
+        Assert.All(asks, tool => Assert.NotNull(Codec.Classify(tool)));
         expected["permissions"]!["ask"] = launched.DeepClone();
         Assert.True(JsonNode.DeepEquals(expected, actual));
     }
@@ -95,10 +104,10 @@ sealed class Replay : Captures.Machine
     }
 
     public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-        IReadOnlyDictionary<string, string> env, CancellationToken ct)
+        IReadOnlyDictionary<string, string> env, ProgramGrace grace, CancellationToken ct)
     {
         await files.CreateFolderAsync(FilePath.Parse(folder));
-        var result = await base.StartAsync(program, args, folder, env, ct);
+        var result = await base.StartAsync(program, args, folder, env, grace, ct);
         Starts.Add(Start);
         var started = result.Value!;
         Tree = started.Tree;
@@ -111,21 +120,14 @@ sealed class Replay : Captures.Machine
     public override Task<int> EndedAsync(string name, CancellationToken ct)
     {
         Assert.Equal(Tree, name);
-        waiting.TrySetResult();
         return base.EndedAsync(name, ct);
     }
 
-    public override Task<CallResult> StopAsync(string name, CancellationToken ct)
+    public override Task EndAsync(string name, CancellationToken ct)
     {
-        Stops.Add("stop " + name);
-        return base.StopAsync(name, ct);
-    }
-
-    public override Task<CallResult> KillAsync(string name, CancellationToken ct)
-    {
-        Stops.Add("kill " + name);
-        if (IgnoreKill) return new TaskCompletionSource<CallResult>().Task.WaitAsync(ct);
-        return base.KillAsync(name, ct);
+        Assert.Equal(Tree, name);
+        ending.TrySetResult();
+        return Endless ? new TaskCompletionSource().Task.WaitAsync(ct) : base.EndAsync(name, ct);
     }
 
     public async Task<int> Play(ProgramIo io, CancellationToken killed)
@@ -137,8 +139,6 @@ sealed class Replay : Captures.Machine
             Session = SessionArgument(io.Arguments);
             Assert.True(Guid.TryParseExact(Session, "D", out _));
             ids.Add(SessionArgument(recording.Arguments), Session);
-            io.TakeStopSignal(() => Task.CompletedTask);
-            armed.TrySetResult();
             using var input = new StreamReader(io.Input, new UTF8Encoding(false, true), false, leaveOpen: true);
             var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
             foreach (var (index, line) in recording.Lines.Index())
@@ -146,8 +146,11 @@ sealed class Replay : Captures.Machine
                 if (Before != null) await Before(line).WaitAsync(ct);
                 switch (line.Side)
                 {
+                    case Side.In when line == Recordings.Anything:
+                        Answers.Add(JsonElement.Parse(Assert.IsType<string>(await input.ReadLineAsync(ct))));
+                        break;
                     case Side.In:
-                        Check(line, await input.ReadLineAsync(ct));
+                        Check(line, await Next(input, io, line, ct));
                         launched.TrySetResult();
                         break;
                     case Side.Out or Side.Error:
@@ -160,7 +163,7 @@ sealed class Replay : Captures.Machine
                 }
                 Effects.AddRange(effects[index + 1]);
             }
-            Assert.Null(await input.ReadLineAsync(ct));
+            Assert.Null(await Next(input, io, null, ct));
             if (Stubborn) await Task.Delay(Timeout.Infinite, ct);
             return 0;
         }
@@ -170,9 +173,24 @@ sealed class Replay : Captures.Machine
             failure = ExceptionDispatchInfo.Capture(e);
             Failed?.Invoke(failure);
             launched.TrySetException(e);
-            armed.TrySetException(e);
+            strayed.TrySetException(e);
             return 1;
         }
+    }
+
+    const string Settings = "\"get_settings\"";
+
+    /// <summary>The next line the driver sent. A tape without its question about settings answers it with an error, as an older program does.</summary>
+    static async Task<string?> Next(StreamReader input, ProgramIo io, Line? expected, CancellationToken ct)
+    {
+        while (await input.ReadLineAsync(ct) is { } sent)
+        {
+            if (!sent.Contains(Settings) || expected?.Wire.Contains(Settings) == true) return sent;
+            var id = JsonElement.Parse(sent).GetProperty("request_id").GetString();
+            await io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+                { type = "control_response", response = new { subtype = "error", request_id = id, error = "unknown request" } }) + "\n"), ct);
+        }
+        return null;
     }
 
     async Task CheckExit(StreamReader input, Line line, CancellationToken ct)
@@ -188,7 +206,9 @@ sealed class Replay : Captures.Machine
                 if (!read.IsCompleted) probe.Cancel();
                 if (await read == 0) break;
                 extra.Append(next[0]);
-                if (next[0] == '\n') break;
+                if (next[0] != '\n') continue;
+                if (!extra.ToString().Contains(Settings)) break;
+                extra.Clear();
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }

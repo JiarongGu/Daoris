@@ -13,6 +13,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (Drivers.Installed.Enter(args) is { } done) return done;
         try
         {
             var home = Home.Resolve(Drivers.Installed.Platform);
@@ -59,8 +60,10 @@ static class Program
             Pipeline = sp.GetRequiredService<WebViewPipeline>(),
             DevUrl = "http://localhost:3920",
             VirtualHost = "daoris.page",
-            // Let WebView2 save the page's plain-text result. Shenora cancels unhandled downloads.
-            OnDownloadStarting = e => e.DownloadOperation.Uri.StartsWith("data:text/plain;charset=utf-8,", StringComparison.OrdinalIgnoreCase),
+            // Let WebView2 save what the page itself made up: a plain-text result, or a file it read whole. Shenora cancels unhandled downloads.
+            OnDownloadStarting = e => e.DownloadOperation.Uri is var address
+                && (address.StartsWith("data:text/plain;charset=utf-8,", StringComparison.OrdinalIgnoreCase)
+                    || address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)),
             ResourceProvider = new EmbeddedResourceProvider(new EmbeddedResourceProviderOptions
             {
                 Assembly = typeof(Program).Assembly,

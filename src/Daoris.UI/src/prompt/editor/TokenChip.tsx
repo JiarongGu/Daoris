@@ -1,0 +1,24 @@
+import { Icon, type IconName } from "../../foundation/icon.tsx";
+import type { PromptToken } from "../types.ts";
+import { usePromptWords } from "../words.tsx";
+
+const icons: Record<string, IconName> = {
+  file: "file", folder: "folder", image: "image", person: "person", people: "people", agent: "agent", conversation: "chat", document: "fileText", branch: "branch",
+  commit: "commit", command: "bolt", skill: "sparkle", web: "globe", link: "link", terminal: "terminal", problem: "warning", task: "checklist", project: "box", symbol: "code", selection: "quote", memory: "book",
+};
+
+export const tokenIcon = (token: Pick<PromptToken, "kind" | "icon">): IconName | undefined => token.icon ?? icons[token.kind];
+
+/** 一枚标记。编辑器里、已发出的消息里、队列里长得一样。 */
+export function TokenChip({ token, plain }: { token: PromptToken; plain?: boolean }) {
+  const words = usePromptWords();
+  const icon = tokenIcon(token);
+  return (
+    <span className="du-prompt-token" data-kind={token.kind} data-missing={token.missing ? "" : undefined} data-plain={plain || undefined}
+      title={token.missing ?? token.detail ?? token.text}>
+      {token.missing ? <Icon name="alert" size={13} /> : icon ? <Icon name={icon} size={13} /> : null}
+      <span className="du-prompt-token-label">{token.label}</span>
+      {token.missing && <span className="du-foundation-hidden">（{words.editor.missing}）</span>}
+    </span>
+  );
+}

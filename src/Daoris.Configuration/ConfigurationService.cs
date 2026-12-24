@@ -14,9 +14,9 @@ namespace Daoris.Configuration;
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
-    public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
+    public const string Loaded = ConfigurationProtocol.Loaded, Rejected = "config.rejected@1", Answer = "config.answer@1";
     /// <summary>A change or recovery carries the listing, cause, changed settings texts and outside hashes.</summary>
-    public const string Changed = "config.changed@1";
+    public const string Changed = ConfigurationProtocol.Changed;
     /// <summary>A grant written from a window card (Re), its scope and whether reload confirmed it in force for the session.</summary>
     public const string Grant = "config.grant@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
@@ -29,7 +29,7 @@ public sealed class ConfigurationService
     public const string ReadScope = "config.read@1", ScopeRead = "config.scope@1";
     /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
     /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
-    /// proposed text as its body. Settings supplies its revision and omits protected sources. Written gives the revision
+    /// proposed text as its body, no text removing a plugin's registration. Settings supplies its revision and omits protected sources. Written gives the revision
     /// then in force (`revision`) and whether the file is active (`inForce`). An
     /// explain carries the role, place, requested cast and exclusions of a prepare, answered explained, its body <see cref="Given"/>.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1", Written = "config.written@1", Explained = "config.explained@1";
@@ -66,7 +66,7 @@ public sealed class ConfigurationService
             throw new InvalidOperationException($"consumer {consumer} did not end: {sent.Reason}");
     }
 
-    Func<Given, LaunchCheck?>? CheckLaunch { get; init; }
+    Func<Given, LaunchCheck>? CheckLaunch { get; init; }
     readonly Handle handle;
     readonly ILease lease;
     readonly FolderWatch watch;
@@ -80,7 +80,7 @@ public sealed class ConfigurationService
     /// <summary>The cause of a write or a grant whose reload could not read, kept for the next reload that brings a change into force.</summary>
     string? kept;
 
-    /// <summary>Whether the record already says the starter templates could not be copied for want of a ready account: said once, not on each prepare.</summary>
+    /// <summary>Whether the record already says the starter templates could not be copied and why: said once, not on each prepare.</summary>
     bool unfilledTold;
 
     const string Edited = """{"is":"edit"}""";
@@ -97,19 +97,18 @@ public sealed class ConfigurationService
     /// subject the file, its text the sentence), a failed extension blocking that scope. Each queue is declared as a taking group, then `config.loaded@1` told, with
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
-    /// <paramref name="clock"/> is the kernel's; <paramref name="variables"/> is how the system tells two variables apart, names as written where
-    /// none is given.
+    /// <paramref name="clock"/> is the kernel's; <paramref name="folders"/> and <paramref name="variables"/> are how the system tells two folders and two
+    /// variables apart.
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
-        CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null, IAccountCatalog? accounts = null,
-        StringComparer? folders = null, StringComparer? variables = null)
+        StringComparer folders, StringComparer variables, CancellationToken until = default, Func<Given, LaunchCheck>? checkLaunch = null,
+        IAccountCatalog? accounts = null, Func<string?>? searchPath = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
-        variables ??= StringComparer.Ordinal;
-        var sessions = new Sessions(handle, lease) { Variables = variables };
+        var sessions = new Sessions(handle, services, lease) { Variables = variables, SearchPath = searchPath };
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
@@ -128,8 +127,7 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders ?? StringComparer.Ordinal,
-                variables);
+            var settings = new Folder(handle, folder, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders, variables);
             (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
@@ -251,14 +249,13 @@ public sealed class ConfigurationService
         var name = Scope.Machine.File(false);
         var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
         var place = Sessions.Where(m).Place;
-        if (!Starters.Needed(settings.Files, place) || Starters.Copy(settings.Files, place, disk, settings.Variables) is not { } copy) return;
+        if (!Starters.Needed(settings.Files, place) || Starters.Copy(settings.Services, settings.Files, place, disk, settings.Variables) is not { } copy) return;
         if (copy.Text is null)
         {
-            // No cast can be filled: said once, since the need stays while no account is ready; the role is refused as before.
+            // No cast can be filled: said once, since the need stays until an account is ready or its settings change; the role is refused as before.
             if (unfilledTold) return;
             unfilledTold = true;
-            await settings.TellStarterAsync(JsonSerializer.Serialize(new { @is = "starter", session = m.Subject, templates = copy.Copied, unfilled = copy.Unfilled, file = name,
-                reason ="no ready account is signed in to cast the templates from" })).ConfigureAwait(false);
+            await settings.TellStarterAsync(JsonSerializer.Serialize(new { @is = "starter", session = m.Subject, templates = copy.Copied, unfilled = copy.Unfilled, file = name, reason = copy.Why })).ConfigureAwait(false);
             return;
         }
         unfilledTold = false;
@@ -283,7 +280,7 @@ public sealed class ConfigurationService
         {
             var target = Sessions.Text(m, "name") is { } member ? Scope.NewName(Sessions.Text(m, "scopeKind"), member)
                 : Sessions.Text(m, "scope") ?? Scope.Machine.Name;
-            var name = Scope.Named(target);
+            var name = Scope.Named(target, Sessions.Text(m, "workspace"));
             var scope = await settings.InspectAsync(name, Sessions.Text(m, "workspace"), Sessions.Text(m, "permissionRole"),
                 Sessions.Text(m, "requestKind")).ConfigureAwait(false);
             answer = new(ScopeRead, m.Subject) { Body = JsonSerializer.Serialize(scope, Given.Wire) };
@@ -321,7 +318,7 @@ public sealed class ConfigurationService
             return;
         }
         var inForce = await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false)
-            && settings.ActiveHash(name) == Hashes.Of(System.Text.Encoding.UTF8.GetBytes(text));
+            && settings.ActiveHash(name) == (text.Length == 0 ? "" : Hashes.Of(System.Text.Encoding.UTF8.GetBytes(text)));
         await handle.Acknowledge(read.Receipt, new Message(Written, m.Subject)
         {
             Body = JsonSerializer.Serialize(new { revision = settings.Revision, inForce }),
@@ -338,14 +335,26 @@ public sealed class ConfigurationService
         try
         {
             var (role, place) = Sessions.Where(m);
-            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m),
-                Sessions.Text(m, "selection") == "automatic", AccountLoad.Read(m.Body), settings.Variables);
-            var given = Given.Of(null, profile, settings.Revision);
-            var explanation = Plans.Preview(given, profile, role, place, settings.Services) with
+            var load = AccountLoad.Read(m.Body);
+            var companion = Sessions.Text(m, "companion") is { } who ? Companion.Of(settings.Files, who) : null;
+            Profile Resolved(Cast? cast, IReadOnlyCollection<string>? except = null, bool automatic = false)
             {
-                Origins = profile.Origins, Files = settings.Hashed, Launch = CheckLaunch?.Invoke(given),
+                var profile = Profile.Resolve(settings.Files, place, role, cast, except, automatic, load, settings.Variables).Found(sessions.SearchPath);
+                return companion?.Take(profile) ?? profile;
+            }
+            var profile = Resolved(RequestedCast(m), Sessions.Except(m), Sessions.Text(m, "selection") == "automatic");
+            var explained = Plans.Preview(Given.Of(null, profile, settings.Revision), profile, role, place, settings.Services);
+            // A successor runs under the same rules with its own provider's account and environment.
+            var successors = profile.Cast.Following(profile.Next, profile.Pinned)
+                .Select(cast => explained.WithCastFrom(Given.Of(null, Resolved(cast), settings.Revision)));
+            answer = new(Explained, m.Subject)
+            {
+                Body = (explained with
+                {
+                    Origins = profile.Origins, Files = settings.Hashed,
+                    Launch = CheckLaunch is { } check ? [check(explained), .. successors.Select(check)] : null,
+                }).ToBody(),
             };
-            answer = new(Explained, m.Subject) { Body = explanation.ToBody() };
         }
         catch (Exception e)
         {
@@ -367,13 +376,17 @@ public sealed class ConfigurationService
             return () => Task.CompletedTask;
         }
         var (kind, subject, doors) = (act["kind"]!.GetValue<string>(), act["subject"]!.GetValue<string>(), asked.Doors);
+        var input = act["body"]!.GetValue<string>();
+        // Show the same two arguments the agent supplied. The held message stays untouched.
+        if (kind == RuntimeProtocol.HandBack && act["attrs"]?["files"] is JsonArray { Count: > 0 } files)
+            input = new JsonObject { ["result"] = input, ["files"] = files.DeepClone() }.ToString();
         var answer = await AnswerAsync(ask, new Message(Ask, m.Subject)
         {
             Request = true, Deadline = m.Deadline, Re = ask.Message.Seq, Attrs = Attrs.None.With("watchEnd", "true"),
             Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
                 [.. asked.Offered.Select(s => s.Name)], (asked.Session?.Attrs["session"] as Value.Text)?.V,
-                m.Re!.Value, act["body"]!.GetValue<string>(), act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
-                asked.Declarations, asked.Earlier, asked.Session?.Role), JsonSerializerOptions.Web),
+                m.Re!.Value, input, act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
+                asked.Declarations, asked.Earlier, asked.Session?.Role, act["attrs"]?["act"]?.ToString()), JsonSerializerOptions.Web),
         }).ConfigureAwait(false);
         return () => CarryAsync(ask, answer, asked);
     }
@@ -409,7 +422,7 @@ public sealed class ConfigurationService
             await handle.Acknowledge(ask.Receipt).ConfigureAwait(false);
             return;
         }
-        var (answering, text, grant, now, changed) = Plans.Answered(settings.Services, asked, settings.Files, answer);
+        var (answering, text, grant, now, changed) = Plans.Answered(settings.Services, asked, settings.Files, settings.Variables, answer);
         var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
         Message? evidence = null;
         if (grant is not null)

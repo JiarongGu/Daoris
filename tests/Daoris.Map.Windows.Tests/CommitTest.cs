@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal;
+using Daoris.Hal.Git;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
@@ -13,8 +14,10 @@ namespace Daoris.Map.Windows.Tests;
 
 public sealed class CommitTest
 {
-    [Fact]
-    public async Task Hal_reads_the_packed_main_line_even_with_a_different_checkout_and_dirty_manifest()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Hal_reads_the_packed_main_line_even_with_a_different_checkout_and_dirty_manifest(bool library)
     {
         using var scratch = new Scratch("map ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
@@ -55,8 +58,10 @@ public sealed class CommitTest
         var running = new List<Task>();
         try
         {
-            running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct)).RunAsync());
-            running.Add((await ConfigurationService.OpenAsync(members["config"], services, root.Text, span, clock, ct)).RunAsync());
+            running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct,
+                library ? new GitRepositories(new WindowsPaths()) : null)).RunAsync());
+            running.Add((await ConfigurationService.OpenAsync(members["config"], services, root.Text, span, clock,
+                new WindowsPaths().FolderComparer, StringComparer.FromComparison(processes.VariableNames), ct)).RunAsync());
             running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, fixture.Handed)).RunAsync());
             async Task<JsonElement> Ask(string name)
             {
@@ -80,7 +85,8 @@ public sealed class CommitTest
             var commands = record.Broadcasts(0, long.MaxValue).Where(row => row.Kind == HalProtocol.Start)
                 .Select(row => record.Get(row.Seq)!.Message).ToArray();
             Assert.All(commands, command => Assert.Equal("git", command.Subject));
-            foreach (var name in new[] { "rev-parse", "ls-tree", "cat-file" })
+            if (library) Assert.Empty(commands);
+            else foreach (var name in new[] { "show-ref", "ls-tree", "cat-file" })
                 Assert.Contains(commands, command => ((Value.Texts)command.Attrs["args"]!).V.Contains(name));
         }
         finally

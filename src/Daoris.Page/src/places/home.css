@@ -1,0 +1,10 @@
+[data-region="home"] { display: flex; flex-direction: column; min-height: 100%; }
+[data-region="home-above"] { flex: 1.12 1 0; }
+[data-region="home-top"] { flex: none; height: 5vh; }
+[data-region="home-below"] { flex: 1 1 0; }
+[data-region="home-start"] { flex: none; margin: 0 auto; width: 100%; max-width: var(--size-start); }
+[data-region="home-lists"] { flex: none; }
+[data-region="home-box"] { margin-top: var(--space-5); }
+[data-region="home-options"] { margin-top: var(--space-2); }
+[data-region="home-connect"] { margin: var(--space-5) var(--space-2) 0; }
+[data-region="home-tries"] { display: flex; align-items: center; gap: var(--space-1); min-height: var(--size-control); margin: var(--space-5) calc(var(--space-0) + var(--space-1)) 0; }

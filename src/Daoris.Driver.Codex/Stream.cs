@@ -82,13 +82,16 @@ public sealed partial class Codec
                 if (state.Thread != id && (state.Stage != Stage.Thread || state.Thread != null)) throw new Broken("foreign thread");
                 state = state with { Thread = id };
                 break;
+            case "mcpServer/startupStatus/updated" when state.Knows(p.Name("name")):
+                break;
             case "mcpServer/startupStatus/updated" or "hook/started" or "hook/completed":
                 throw new Broken("unexpected MCP server or hook");
             case "thread/settings/updated":
                 p.Name("threadId");
                 var settings = p.GetProperty("threadSettings");
                 Policy(settings, "sandboxPolicy");
-                Observe(settings.Name("model"), settings.Optional("effort"));
+                state = state with { Set = new(settings.Name("model"), settings.Optional("effort")) };
+                Observe(state.Set.Model!, state.Set.Effort);
                 if (state.Turn is { Reroute: not null }) Current = Current with { Reroute = null };
                 break;
             case "turn/started" or "turn/completed":
@@ -121,7 +124,7 @@ public sealed partial class Codec
                     case "item/fileChange/patchUpdated":
                         var patch = p.Name("itemId");
                         Identify(patch, "fileChange");
-                        Save(patch, Current.Items[patch] with { Input = p.GetProperty("changes").GetRawText() });
+                        Save(patch, Changing(p.GetProperty("changes"), Current.Items[patch]));
                         break;
                     case "thread/compacted": Compacted(); break;
                     case "error":
@@ -230,6 +233,13 @@ public sealed partial class Codec
             case "usageLimitExceeded" or "apiKeySpendLimitExceeded" or "projectSpendLimitExceeded" or "organizationSpendLimitExceeded":
                 return new(n, "limited");
             case "contextWindowExceeded": return new(n, "overflow");
+            // The account or the service cannot serve, whatever was asked. A policy, a sandbox or a bad request says nothing about another provider.
+            case "unauthorized" or "modelNotFound": return TurnEnded.ProviderFailure(n, code, Outage.Lasting);
+            case "rateLimitExceeded" or "serverOverloaded" or "internalServerError" or "flexUnavailable" or "policyCapacityUnavailable":
+                return TurnEnded.ProviderFailure(n, code, Outage.Passing);
+            case "httpConnectionFailed" or "responseStreamConnectionFailed" or "responseStreamDisconnected" or "responseTooManyFailedAttempts":
+                var http = info.Field(code).Field("httpStatusCode");
+                return TurnEnded.ProviderFailure(n, code, TurnEnded.OutageOf(http.ValueKind == JsonValueKind.Number ? http.GetInt32() : null));
             default: return TurnEnded.ProviderFailure(n, code ?? error.Text("message"));
         }
     }

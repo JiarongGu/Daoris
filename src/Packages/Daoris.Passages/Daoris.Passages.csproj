@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Going back to an original for a part of it (note 177): what a file holds is named, held to one version and read a passage at a time, for an agent, a
+       window or another host. It needs a caller's lease and nothing of the kernel, the record or a repository. -->
+  <Import Project="..\..\Rebuild.props" />
+  <Import Project="..\..\Banned.props" />
+  <PropertyGroup>
+    <Description>Find and read passages of large texts and tool results without taking them whole.</Description>
+    <PackageGuide>177-going-back-to-the-original.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\Daoris.Hal.Calls\Daoris.Hal.Calls.csproj" />
+  </ItemGroup>
+</Project>

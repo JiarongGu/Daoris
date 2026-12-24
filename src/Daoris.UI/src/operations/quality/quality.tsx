@@ -1,0 +1,174 @@
+// 做得好不好、有没有在原地打转。复核的结论、一轮轮的修补、绕圈时怎么拉回来。
+import { useId, useState } from "react";
+import type { Attempt, LoopFinding } from "../core/loops.ts";
+import { useWords } from "../settings.tsx";
+import type { GateVerdict, Handled, RepairRound, Tone } from "../types.ts";
+import { useAct } from "../parts/act.ts";
+import { Card, Problem, When, Who } from "../parts/bits.tsx";
+import { Button, Dialog, DialogClose, Field, Icon, TextArea, type IconName, Badge, Empty } from "../parts/shared.ts";
+import "../base.css";
+import "./quality.css";
+
+const verdictIcon: Record<GateVerdict["state"], IconName> = { todo: "circleDashed", running: "circleDot", passed: "success", changes: "alert", failed: "failure", waived: "minus" };
+const verdictTone: Record<GateVerdict["state"], Tone> = { todo: "neutral", running: "accent", passed: "success", changes: "warning", failed: "danger", waived: "neutral" };
+
+export interface GateSummary {
+  open: boolean;
+  /** 还拦着的那几个。 */
+  holding: GateVerdict[];
+}
+
+/** 能不能放行：必需的都通过或被人放过，并且看的就是现在这一版。 */
+export function readGate(verdicts: readonly GateVerdict[], version?: string): GateSummary {
+  const holding = verdicts.filter((one) => one.required !== false && one.state !== "waived" && !(one.state === "passed" && !isStale(one, version)));
+  return { open: verdicts.length > 0 && !holding.length, holding };
+}
+
+const isStale = (one: GateVerdict, version: string | undefined) => version !== undefined && one.version !== undefined && one.version !== version;
+
+export interface ReviewGateProps {
+  verdicts: readonly GateVerdict[];
+  /** 现在这一版。复核看的是旧版时，结论标成过时。 */
+  version?: string;
+  title?: string;
+  onOpen?: (verdict: string) => void;
+  onAsk?: (verdict: string) => Handled;
+  /** 人决定不等这一位。必须写理由。 */
+  onWaive?: (verdict: string, reason: string) => Handled;
+  /** 放行之后做的事，例如“合进去”。全部通过前按不了，并说明还差谁。 */
+  pass?: { label: string; onPass: () => Handled };
+}
+
+/** 几位复核者各自看过没有、结论是什么、还差谁。 */
+export function ReviewGate({ verdicts, version, title, onOpen, onAsk, onWaive, pass }: ReviewGateProps) {
+  const words = useWords(), w = words.quality, act = useAct(), gate = readGate(verdicts, version);
+  const [waiving, setWaiving] = useState<GateVerdict>(), [open, setOpen] = useState(false), [reason, setReason] = useState("");
+  return (
+    <Card title={title ?? w.title} icon={gate.open ? "shieldCheck" : "shield"} tone={gate.open ? "success" : "neutral"} note={gate.open ? w.clear : verdicts.length ? w.waitingFor(gate.holding.length) : undefined} flush
+      aside={pass && <Button size="sm" variant="solid" busy={act.busy === "pass"} disabledReason={gate.open ? undefined : w.notYet(gate.holding.map((one) => one.who.name))} onClick={() => act.run("pass", pass.onPass)}>{pass.label}</Button>}>
+      {!verdicts.length ? <Empty art={<Icon name="shield" size={24} />} title={w.none} description={w.noneDetail} /> : (
+        <ul className="du-operations-verdicts">
+          {verdicts.map((one) => {
+            const stale = isStale(one, version) && one.state !== "running" && one.state !== "todo";
+            const body = (
+              <>
+                <span className="du-operations-verdict-mark" data-tone={stale ? "neutral" : verdictTone[one.state]}><Icon name={stale ? "history" : verdictIcon[one.state]} size={17} label={stale ? w.stale : w.states[one.state]} /></span>
+                <span className="du-operations-verdict-words">
+                  <span><Who who={one.who} role={one.angle} />{one.required === false && <Badge>{words.optional}</Badge>}</span>
+                  <small>{stale ? w.staleDetail : one.text ?? w.states[one.state]}{!stale && !!one.open && <> · {w.open(one.open)}</>}{one.at !== undefined && <> · <When at={one.at} /></>}</small>
+                </span>
+              </>
+            );
+            return (
+              <li key={one.id} data-state={one.state} data-stale={stale || undefined}>
+                {onOpen ? <button type="button" onClick={() => onOpen(one.id)}>{body}</button> : <div>{body}</div>}
+                <div className="du-operations-acts">
+                  {onAsk && (stale || one.state === "changes" || one.state === "failed" || one.state === "todo") && <Button size="sm" variant="ghost" busy={act.busy === one.id} disabled={!!act.busy && act.busy !== one.id} onClick={() => act.run(one.id, () => onAsk(one.id))}>{one.state === "todo" ? w.ask : w.again}</Button>}
+                  {onWaive && gate.holding.includes(one) && <Button size="sm" variant="ghost" onClick={() => { act.clear(); setReason(""); setWaiving(one); setOpen(true); }}>{w.waive}</Button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {act.problem && !open && <div style={{ padding: "8px 16px" }}><Problem onClose={act.clear}>{act.problem}</Problem></div>}
+      {onWaive && (
+        <Dialog open={open} onOpenChange={setOpen} width="sm" busy={act.busy === "waive"} title={waiving && w.waiveTitle(waiving.who.name)} description={w.waiveDetail}
+          onSubmit={() => { if (waiving && reason.trim()) act.run("waive", () => onWaive(waiving.id, reason.trim()), () => setOpen(false)); }}
+          footer={<><DialogClose><Button disabled={!!act.busy}>{words.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={act.busy === "waive"} disabledReason={reason.trim() ? undefined : w.needReason}>{w.waive}</Button></>}>
+          <div className="du-operations du-operations-stack"><Field label={w.reason} required><TextArea value={reason} onValueChange={setReason} minRows={2} placeholder={w.reasonHint} /></Field><Problem>{act.problem}</Problem></div>
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
+export interface RepairRoundsProps {
+  rounds: readonly RepairRound[];
+  /** 最多修几轮。到了就该停下来问人。 */
+  most?: number;
+  onOpen?: (round: string) => void;
+}
+
+/** 一轮一列：还剩几个问题。往下走是好事，不动或往上就该留意。 */
+export function RepairRounds({ rounds, most, onOpen }: RepairRoundsProps) {
+  const words = useWords(), w = words.quality, top = Math.max(1, ...rounds.map((round) => Math.max(round.open, round.found)));
+  const last = rounds[rounds.length - 1], before = rounds[rounds.length - 2];
+  const trend = !last ? undefined : last.open === 0 ? "clear" : !before ? undefined : last.open < before.open ? "down" : last.open > before.open ? "up" : "flat";
+  const tone: Record<NonNullable<typeof trend>, Tone> = { clear: "success", down: "success", flat: "warning", up: "danger" };
+  return (
+    <Card title={w.rounds} icon="refresh" note={last && w.roundNow(last.number, last.open)} aside={<>{trend && <Badge tone={tone[trend]}>{w.trends[trend]}</Badge>}{most !== undefined && last && <Badge tone={last.number >= most && last.open > 0 ? "danger" : "neutral"}>{w.most(last.number, most)}</Badge>}</>}>
+      {!rounds.length ? <Empty art={<Icon name="refresh" size={24} />} title={w.noRounds} /> : (
+        <ol className="du-operations-rounds">
+          {rounds.map((round) => {
+            const said = w.roundIs(round.number, round.found, round.fixed, round.open);
+            const body = <><span className="du-operations-rounds-bar" aria-hidden="true"><i style={{ height: `${(round.found / top) * 100}%` }} /><b style={{ height: `${(round.open / top) * 100}%` }} /></span><strong aria-hidden="true">{round.open}</strong><small aria-hidden="true">{w.round(round.number)}</small><span className="du-foundation-hidden">{said}</span></>;
+            return <li key={round.id} title={[said, round.text].filter(Boolean).join("\n")}>{onOpen ? <button type="button" onClick={() => onOpen(round.id)}>{body}</button> : <div>{body}</div>}</li>;
+          })}
+          {most !== undefined && Array.from({ length: Math.max(0, Math.min(8, most - rounds.length)) }, (_, at) => <li key={`left-${at}`} aria-hidden="true" data-left=""><div><span className="du-operations-rounds-bar" /><strong>·</strong><small>{w.round(rounds.length + at + 1)}</small></div></li>)}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+export interface LoopChoice {
+  id: string;
+  title: string;
+  detail?: string;
+  icon?: IconName;
+  recommended?: boolean;
+  /** 选它之前要人写几句，例如新的思路。 */
+  asks?: string;
+  disabled?: string;
+}
+
+export interface LoopNoticeProps {
+  finding: LoopFinding;
+  /** 判断依据的那些尝试，从里面挑出相关的给人看。 */
+  attempts: readonly Attempt[];
+  /** 怎么拉回来：换个思路、换人、收窄范围、停下来问。由宿主给。 */
+  choices: readonly LoopChoice[];
+  onChoose: (choice: string, words?: string) => Handled;
+  /** 不算绕圈，接着做。 */
+  onDismiss?: () => Handled;
+  /** 已经先停下来等人决定。 */
+  paused?: boolean;
+}
+
+/** 发现在原地打转。先摆证据，再给几条出路；人说不是，就让它继续。 */
+export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, paused }: LoopNoticeProps) {
+  const words = useWords(), w = words.loop, act = useAct(), name = useId();
+  const [picked, setPicked] = useState(choices.find((one) => one.recommended && !one.disabled)?.id), [text, setText] = useState("");
+  const choice = choices.find((one) => one.id === picked), evidence = attempts.filter((one) => finding.attempts.includes(one.id));
+  const why = !choice ? w.needChoice : choice.asks && !text.trim() ? w.needWords : undefined;
+  return (
+    <section className="du-operations du-operations-loop" data-tone="warning" role="alert">
+      <header><span className="du-operations-loop-mark"><Icon name="refresh" size={18} /></span><div><strong>{w.titles[finding.kind](finding.count)}</strong><p>{paused ? w.paused : w.still}</p></div></header>
+      <ol className="du-operations-loop-track" aria-label={w.evidence}>
+        {evidence.map((one) => (
+          <li key={one.id} data-result={one.result}>
+            <Icon name={one.result === "failed" ? "close" : one.result === "passed" ? "check" : "minus"} size={12} label={w.results[one.result]} />
+            <span><span>{one.text}</span>{(one.detail ?? one.sign) && <small className="du-operations-mono">{one.detail ?? one.sign}</small>}</span>
+            <small>{one.open !== undefined && w.left(one.open)}{one.open !== undefined && one.at !== undefined && " · "}<When at={one.at} /></small>
+          </li>
+        ))}
+      </ol>
+      <div className="du-operations-options" role="radiogroup" aria-label={w.ways}>
+        {choices.map((one) => (
+          <label key={one.id} className="du-operations-option">
+            <input type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
+            {one.icon && <Icon name={one.icon} size={17} />}
+            <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
+          </label>
+        ))}
+      </div>
+      {choice?.asks && <TextArea aria-label={choice.asks} placeholder={choice.asks} value={text} onValueChange={setText} minRows={2} maxRows={6} disabled={!!act.busy} />}
+      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <footer>
+        {onDismiss && <Button variant="ghost" busy={act.busy === "no"} disabled={act.busy === "go"} onClick={() => act.run("no", onDismiss)}>{w.dismiss}</Button>}
+        <Button variant="solid" busy={act.busy === "go"} disabled={act.busy === "no"} disabledReason={why} onClick={() => choice && act.run("go", () => onChoose(choice.id, choice.asks ? text.trim() : undefined))}>{w.go}</Button>
+      </footer>
+    </section>
+  );
+}

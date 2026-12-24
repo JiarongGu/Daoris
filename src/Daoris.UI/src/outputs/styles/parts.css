@@ -1,0 +1,111 @@
+/*
+  产出：各处共用的小零件。
+  交付和过程是同一种行，只差字的轻重；截到哪里写在最底下。
+*/
+/* 只管自己的元素。面板旁边放的是别人的对话，里面的段落和按钮一概不碰。 */
+:where([class^="du-outputs-"]) { box-sizing: border-box; }
+:where(button[class^="du-outputs-"]) { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+:where(.du-outputs-files, .du-outputs-made > ul, .du-outputs-tasks > ul, .du-outputs-section ul, .du-outputs-rows ul), .du-outputs-only,
+:where(.du-outputs-desk-head) > h2, :where(.du-outputs-reader-words) > :is(h3, p) { margin: 0; padding: 0; list-style: none; }
+
+.du-outputs-mark { flex: none; }
+.du-outputs-quiet { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-outputs-path { min-width: 0; font-family: var(--du-font-mono); font-size: calc(11.5px * var(--du-scale, 1)); }
+.du-outputs-ellipsis { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 长名字分成两截：前一截省略，后一截一直在。 */
+.du-outputs-name { display: flex; min-width: 0; white-space: pre; }
+.du-outputs-name > [aria-hidden]:last-child { flex: none; }
+.du-outputs-nowrap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-outputs-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--du-accent); }
+.du-outputs-acts { display: inline-flex; flex: none; align-items: center; gap: var(--du-space-1); }
+.du-outputs-problem { padding: 2px 0 4px; }
+.du-outputs-tally { margin-inline-start: 5px; color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; }
+.du-outputs-tally:empty { display: none; }
+
+/* 有画面的东西给一小张画面，和图标占同一格。 */
+.du-outputs-thumb { display: block; width: 16px; height: 16px; overflow: hidden; border-radius: 3px; box-shadow: 0 0 0 1px var(--du-line); }
+.du-outputs-thumb > * { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+/* 一样东西一行，对话里和面板里是同一行。整行都能按，行数和按钮浮在它上面各按各的。 */
+.du-outputs-row-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline-end: 8px; border-radius: var(--du-radius-sm); transition: background-color var(--du-fast); }
+.du-outputs-row-line:hover { background: var(--du-hover); }
+.du-outputs-row[data-current] > .du-outputs-row-line { background: var(--du-selected); }
+/* 刚读完回来的那一行，淡一档。一批同名的里面，一眼看得到刚才看的是哪件。 */
+.du-outputs-row[data-last] > .du-outputs-row-line { background: color-mix(in srgb, var(--du-selected) 60%, transparent); }
+.du-outputs-row-line > :not(.du-outputs-row-open, .du-outputs-row-time, .du-outputs-acts) { position: relative; z-index: 1; }
+.du-outputs-row-open { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; padding: 6px 4px 6px 8px; }
+.du-outputs-row-open::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.du-outputs-row-open:focus-visible { outline: none; }
+.du-outputs-row-open:focus-visible::after { border-radius: var(--du-radius-sm); outline: 2px solid var(--du-accent); outline-offset: -2px; }
+.du-outputs-row-icon { display: grid; flex: none; place-items: center; width: var(--_icon, 16px); height: 1.5em; color: var(--du-faint); }
+.du-outputs-row-words { display: block; flex: 1; min-width: 0; }
+.du-outputs-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+/* 名字后面的几句。地方不够时先收后面的说明，名字最后才截。让的份量差得够多，名字才不会也短掉不到一像素，平白多出省略号。 */
+.du-outputs-row-told { display: contents; }
+.du-outputs-row-title small { flex: 0 1000000 auto; min-width: 0; }
+/* 分清同名几件的那一截：比说明清楚一档，也最后才让位。 */
+.du-outputs-row-title small[data-apart] { flex: 0 1 auto; max-width: 50%; color: var(--du-subtle); }
+/* 说了什么让在最前，从哪里来还要看得全。 */
+.du-outputs-row-title small[data-says] { flex-shrink: 1000000000000; color: var(--du-subtle); }
+.du-outputs-row-told > small + small[data-says]::before { color: var(--du-faint); content: "· "; }
+.du-outputs-row-title > .du-outputs-dot { align-self: center; }
+.du-outputs-row-words small { color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-outputs-row-words > small { color: var(--du-subtle); line-height: 1.45; }
+:is(.du-outputs-row, .du-outputs-reply-head) [data-trouble] { color: var(--du-danger-ink); font-weight: inherit; }
+.du-outputs-reply-head b[data-trouble]::before { margin-inline: 5px; color: var(--du-faint); content: "·"; }
+.du-outputs-row-words [data-command] { font-family: var(--du-font-mono); font-size: calc(11.5px * var(--du-scale, 1)); }
+.du-outputs-row[data-look="delivery"] > .du-outputs-row-line .du-outputs-row-title > :first-child { font-weight: var(--du-weight-medium); }
+.du-outputs-row[data-look="process"][data-state="done"]:not([data-current]) .du-outputs-row-title { color: var(--du-subtle); }
+.du-outputs-row-time { flex: none; padding-inline-start: 4px; color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-outputs-row-time:empty { display: none; }
+.du-outputs-row > .du-outputs-problem { padding-inline: calc(var(--_icon, 16px) + 16px) 8px; }
+.du-outputs-earlier { flex: none; padding-inline: 4px; font-size: var(--du-text-xs); }
+.du-outputs-earlier > svg { width: 13px; height: 13px; }
+.du-outputs-nest { margin-inline-start: 24px; }
+
+/*
+  窄的时候，从哪里来和说了什么放到名字下面占满一行，名字、行数和时间仍在上面那一行对齐。
+  下面这一行从图标右边一直到行尾，不受时间和按钮的宽度限制；画在按钮里面，读屏和点按都还是一件。
+*/
+@container du-outputs-list (max-width: 28rem) {
+  .du-outputs-row:not([data-card]) > .du-outputs-row-line:has(.du-outputs-row-told[data-below]) { padding-block-end: calc(1.45em * .92); }
+  .du-outputs-row:not([data-card]) .du-outputs-row-told[data-below] { position: absolute; inset: auto 8px 6px calc(var(--_icon, 16px) + 16px); display: flex; align-items: baseline; gap: 5px; line-height: 1.45; }
+  .du-outputs-row:not([data-card]) .du-outputs-row-told[data-below] > small[data-apart] { max-width: 100%; }
+}
+@container du-outputs-reply (max-width: 28rem) {
+  .du-outputs-row > .du-outputs-row-line:has(.du-outputs-row-told[data-below]) { padding-block-end: calc(1.45em * .92); }
+  .du-outputs-row .du-outputs-row-told[data-below] { position: absolute; inset: auto 12px 6px 36px; display: flex; align-items: baseline; gap: 5px; line-height: 1.45; }
+  .du-outputs-row .du-outputs-row-told[data-below] > small[data-apart] { max-width: 100%; }
+}
+/* 箭头占图标那一格，后面的字和各行的名字同一个起点。 */
+.du-outputs-more { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 8px; border-radius: var(--du-radius-sm); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-outputs-more:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-outputs-more > svg { flex: none; margin-inline: calc((var(--_icon, 16px) - 13px) / 2); transition: transform var(--du-fast) var(--du-ease); }
+.du-outputs-more[aria-expanded="true"] > svg { transform: rotate(180deg); }
+
+/* 截到哪里：小刻度、数目、完整的在哪、怎么拿到 */
+.du-outputs-extent { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-4); min-width: 0; color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; line-height: 1.5; }
+.du-outputs-extent-count { display: inline-flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; }
+.du-outputs-extent-count b { color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-outputs-extent-scale { display: flex; flex: none; width: 34px; height: 5px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--du-ink) 13%, transparent); }
+.du-outputs-extent-scale > i { height: 100%; min-width: 3px; border-radius: 3px; background: var(--du-accent); }
+.du-outputs-extent-place { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--du-space-2); min-width: 0; max-width: 100%; }
+.du-outputs-extent-place > .du-outputs-quiet { flex: none; }
+.du-outputs-extent-place .du-foundation-text-button { min-width: 0; }
+.du-outputs-extent-place .du-foundation-text-button > .du-outputs-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 改了几行 */
+.du-outputs-count { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 24px; color: var(--du-subtle); font-size: var(--du-text-xs); white-space: nowrap; }
+button.du-outputs-count { display: inline-flex; width: auto; padding: 0 7px; border-radius: var(--du-radius-sm); }
+button.du-outputs-count:hover { color: var(--du-ink); }
+.du-outputs-files > li > :is(button, div) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 10px; border-radius: var(--du-radius-sm); color: var(--du-subtle); text-align: start; }
+.du-outputs-files .du-outputs-path { flex: 1; color: var(--du-ink); }
+.du-outputs-files [aria-current] { background: var(--du-selected); }
+
+button[class^="du-outputs-"]:not(.du-outputs-row-open):focus-visible { outline: 2px solid var(--du-accent); outline-offset: -1px; border-radius: var(--du-radius-sm); }
+
+@media (forced-colors: active) {
+  .du-outputs-row[data-current] > .du-outputs-row-line { outline: 2px solid Highlight; outline-offset: -2px; }
+  .du-outputs-dot, .du-outputs-extent-scale > i { forced-color-adjust: none; background: Highlight; }
+  .du-outputs-extent-scale { border: 1px solid CanvasText; }
+}

@@ -7,12 +7,12 @@ namespace Daoris.Views.Tests;
 
 static class TaskFacts
 {
-    public static Message Open(string id = "a", string? parent = null, string? after = null, string repository = "lib",
-        string[]? waits = null, object? retrospective = null, string brief = "Change schema words", string? workspace = null, bool part = false) =>
+    public static Message Open(string id = "a", string? parent = null, string[]? needs = null, string repository = "lib",
+        object? retrospective = null, string brief = "Change schema words", string? workspace = null, bool within = false, string title = "Same", string folder = "/work", string? room = null) =>
         new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
         {
-            repository, folder = "/work", branch = "next", title = "Same", brief,
-            role = id, parent, after, waitingFor = waits ?? [], retrospective, workspace, part,
+            repository, folder, branch = "next", title, brief,
+            role = id, parent, needs = needs ?? [], retrospective, workspace, room, within,
         }) };
 
     public static Message Checking(long claim, DependencyCoverage coverage = default, string id = "a", string? text = null) =>

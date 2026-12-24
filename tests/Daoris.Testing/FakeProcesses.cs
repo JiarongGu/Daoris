@@ -8,13 +8,13 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 
 /// <summary>The processes contract in memory, for the layers above to test on with no real process: a program is a name
 /// registered with its logic, run on the pool over in-memory pipes; a working folder must be a folder of the files given.
-/// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
-/// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
-/// Held to the system's rules by <see cref="ProcessesChecks"/>.</summary>
+/// What a program commits and the processor time it says it used are counted by its group. Held to the system's rules by
+/// <see cref="ProcessesChecks"/>. A program started at a site is the same one, told where it is (<see cref="ProgramIo.Site"/>), and its group says that
+/// its reading is not all there was.</summary>
 public sealed class FakeProcesses(MemoryFiles files) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
-    readonly object accounting = new();   // every meter's counts and caps, changed one step at a time
+    readonly object accounting = new();   // every meter's counts, changed one step at a time
     readonly Meter all = new();
     int lastId = 1000;
 
@@ -38,24 +38,32 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         return 0;
     }
 
-    public StartResult Start(StartSpec spec) => Start(spec, []);
+    /// <summary>The sites beside this system, none unless a test gives some.</summary>
+    public FakeSites? Sites { get; set; }
+    ISites? IProcesses.Sites => Sites;
 
-    StartResult Start(StartSpec spec, IReadOnlyList<Meter> around)
+    public StartResult Start(StartSpec spec) => Start(spec, null);
+
+    StartResult Start(StartSpec spec, Meter? group)
     {
-        if (files.Stat(spec.WorkingFolder) is not { Kind: EntryKind.Folder })
+        if (spec.Site is { } site)
+        {
+            if (Sites?.List().Any(s => s.Id == site) != true) return new StartResult.NotStarted(StartFailure.NotFound, $"'{site}' is not on this computer");
+            if (!spec.WorkingFolder.Text.StartsWith('/')) return new StartResult.NotStarted(StartFailure.NoWorkingFolder, $"'{spec.WorkingFolder}' is no folder there");
+        }
+        else if (files.Stat(spec.WorkingFolder) is not { Kind: EntryKind.Folder })
             return new StartResult.NotStarted(StartFailure.NoWorkingFolder, $"'{spec.WorkingFolder}' is not a folder");
         if (spec.Unrepresentable() is { } why) return new StartResult.NotStarted(StartFailure.Unrepresentable, why);
         FakeProgram? program;
         lock (programs) programs.TryGetValue(spec.Program, out program);
+        if (spec.Site is not null)
+        {
+            program ??= (_, _) => Task.FromResult(127);   // the shell there started, and found none
+            if (group is not null) lock (accounting) group.Partial = true;
+        }
         if (program is null) return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is no program here");
         var taken = spec with { Arguments = [.. spec.Arguments], Environment = new Dictionary<string, string>(spec.Environment) };   // as a system copies them
-        lock (accounting)
-            if (around.FirstOrDefault(meter => meter.Full) is { } full)
-            {
-                full.Tell(CapKind.Processes);
-                return new StartResult.NotStarted(StartFailure.AtCap, "the group holds as many programs as its cap allows");
-            }
-        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, around, this));
+        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, group, this));
     }
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
@@ -63,85 +71,43 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
     /// <summary>As Windows, the system that ships, unless a test stands in for a case-sensitive one.</summary>
     public StringComparison VariableNames { get; set; } = StringComparison.OrdinalIgnoreCase;
 
-    public TimeProvider Clock { get; init; } = new FakeClock();
-    public IGroup OpenGroup() => new Group(new FakePlace(this, null), this, Clock);
+    /// <summary>False stands in for a system that cannot ask a program to stop.</summary>
+    public bool Asks { get; set; } = true;
 
-    /// <summary>A group's place in memory: it counts what its programs and its places' programs use, and holds them to its caps.</summary>
-    sealed class FakePlace(FakeProcesses processes, FakePlace? around) : IGroupPlace
+    public TimeProvider Clock { get; init; } = new FakeClock();
+    public IGroup OpenGroup() => new Group(new FakePlace(this), Clock);
+
+    sealed class FakePlace(FakeProcesses processes) : IGroupPlace
     {
         readonly Meter meter = new();
-        double? processors;   // its own share, as given
 
-        IReadOnlyList<Meter> Chain() => around is null ? [meter] : [.. around.Chain(), meter];
-
-        public StartResult Start(StartSpec spec) => processes.Start(spec, Chain());
-
-        public IGroupPlace Open() => new FakePlace(processes, this);
+        public StartResult Start(StartSpec spec) => processes.Start(spec, meter);
 
         public Usage Measure()
         {
             lock (processes.accounting) return meter.Reading();
         }
 
-        public Caps Cap(Caps caps)
-        {
-            lock (processes.accounting)
-            {
-                meter.Cap(caps);
-                processors = caps.Processors;
-                return caps with { Processors = Held() };
-            }
-        }
-
-        double? Held() => processors is { } own ? Math.Min(own, around?.Effective() ?? own) : null;
-
-        double? Effective() => Held() ?? around?.Effective();
-
-        public event Action<CapReached>? Reached
-        {
-            add => meter.Reached += value;
-            remove => meter.Reached -= value;
-        }
-
         public void Dispose() { }
     }
 
-    /// <summary>What a tree or a group has used (memory now and at peak, processor time, processes alive), and the caps it
-    /// holds them to, each told once until set again. Changed under the processes' one accounting lock.</summary>
+    /// <summary>What a group has used (memory now and at peak, processor time, processes alive). Changed under the processes' one
+    /// accounting lock.</summary>
     sealed class Meter
     {
-        readonly HashSet<CapKind> armed = [];
         long memory, peak;
         TimeSpan processor;
         int processes;
-        Caps caps = new();
 
-        public event Action<CapReached>? Reached;
-
-        /// <summary>The caps in place of those before, each armed when set to a value it did not have; a notice set anew below
-        /// what it holds tells at once.</summary>
-        public void Cap(Caps given)
-        {
-            CapReached.Arm(armed, caps, given);
-            caps = given;
-            if (given.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice);
-        }
-
-        public bool Full => caps.Processes is { } most && processes >= most;
+        public bool Partial;
 
         public void Add(long bytes, TimeSpan time, int alive)
         {
             (memory, processor, processes) = (memory + bytes, processor + time, processes + alive);
             peak = Math.Max(peak, memory);
-            if (bytes > 0 && caps.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice);
         }
 
-        public void Tell(CapKind kind)
-        {
-            if (armed.Remove(kind)) CapReached.Tell(Reached, new(kind));
-        }
-
-        public Usage Reading() => new(memory, peak, processor, processes);
+        public Usage Reading() => new(memory, peak, processor, processes) { Partial = Partial };
     }
 
     sealed class FakeTree : ITree
@@ -151,20 +117,19 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         readonly CancellationTokenSource killed = new();
         readonly List<Func<Task>> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        readonly Meter[] meters;   // its own, the groups around it and the machine's
-        readonly object accounting;
+        readonly Meter[] meters;   // its group's and the machine's
+        readonly FakeProcesses processes;
         readonly object gate = new();   // the ask, a kill and the end, one at a time
         enum End { None, Killed, Itself, BySignal }
         End end;   // what ended it first, decided once: as the system keeps a code set first
-        bool asked, takes;
+        bool asked;
         Task? disposing;   // one disposal, which a second awaits
         long committed;
-        Usage? last;
 
-        public FakeTree(int id, FakeProgram program, StartSpec spec, IReadOnlyList<Meter> around, FakeProcesses processes)
+        public FakeTree(int id, FakeProgram program, StartSpec spec, Meter? group, FakeProcesses processes)
         {
-            (Id, accounting) = (id, processes.accounting);
-            meters = [new Meter(), .. around, processes.all];
+            (Id, this.processes) = (id, processes);
+            meters = group is null ? [processes.all] : [group, processes.all];
             Use(0, TimeSpan.Zero, 1);
             Input = new InputStream(input.Writer, exited.Task);
             Output = output.Reader.AsStream();
@@ -173,18 +138,14 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
                 new ProgramOutput(output.Writer.AsStream(), killed.Token), new ProgramOutput(error.Writer.AsStream(), killed.Token),
                 TakeStopSignal: handler =>
                 {
-                    lock (gate)
-                    {
-                        takes = true;
-                        handlers.Add(handler);
-                    }
+                    lock (gate) handlers.Add(handler);
                 },
                 Commit: bytes =>
                 {
                     Use(bytes, TimeSpan.Zero, 0);
                     Interlocked.Add(ref committed, bytes);
                 },
-                Busy: span => Use(0, span, 0));
+                Busy: span => Use(0, span, 0)) { Site = spec.Site };
             _ = Task.Run(async () =>
             {
                 int code;
@@ -218,20 +179,8 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
 
         void Use(long bytes, TimeSpan processor, int alive)
         {
-            lock (accounting)
-            {
+            lock (processes.accounting)
                 foreach (var meter in meters) meter.Add(bytes, processor, alive);
-            }
-        }
-
-        public Usage Measure()
-        {
-            lock (gate) return last ?? Reading();
-        }
-
-        Usage Reading()
-        {
-            lock (accounting) return meters[0].Reading();
         }
 
         public void Kill()
@@ -244,22 +193,20 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
             EndProgram();
         }
 
-        public void RequestStop()
+        public bool RequestStop()
         {
-            bool taken;
+            Func<Task>[] taking;
             lock (gate)
             {
-                if (asked || end != End.None) return;
-                (asked, taken) = (true, takes);
-                if (!taken) end = End.BySignal;   // as the system's default handler ends a program
+                if (!processes.Asks || end != End.None) return false;
+                if (asked) return true;
+                asked = true;
+                taking = [.. handlers];
+                if (taking.Length == 0) end = End.BySignal;   // as the system's default handler ends a program
             }
-            if (!taken) EndProgram();
-            else
-            {
-                Func<Task>[] taking;
-                lock (gate) taking = [.. handlers];
-                foreach (var handler in taking) _ = Task.Run(handler);   // apart: one that blocks or throws holds up no stop
-            }
+            if (taking.Length == 0) EndProgram();
+            foreach (var handler in taking) _ = Task.Run(handler);   // apart: one that blocks or throws holds up no stop
+            return true;
         }
 
         /// <summary>Ends the program even where it waits to write output nobody reads (its writes are refused from now on, see
@@ -280,7 +227,6 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         {
             Kill();
             await Exited;
-            lock (gate) last = Reading();
             await Input.DisposeAsync();
             await Output.DisposeAsync();
             await Error.DisposeAsync();   // the kill's source holds nothing to release, and a group's kill may still reach it

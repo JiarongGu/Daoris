@@ -1,0 +1,148 @@
+/* 终端输出、命令卡片、终端会话 */
+
+.du-developer-terminal,
+.du-developer-session,
+.du-developer-command {
+  --_bg: var(--du-code-bg);
+
+  /* 16 色跟着主题走。每一种在两种主题的底上都至少有 4.5:1，不借语义色：绿色只是程序说的绿色。 */
+  --du-developer-ansi-0: light-dark(#3a3631, #8d867d);
+  --du-developer-ansi-1: light-dark(#b0271d, #f08d80);
+  --du-developer-ansi-2: light-dark(#2d6a2f, #93c583);
+  --du-developer-ansi-3: light-dark(#7a5600, #e2b65f);
+  --du-developer-ansi-4: light-dark(#2354b4, #90b6f6);
+  --du-developer-ansi-5: light-dark(#87308c, #d99fdf);
+  --du-developer-ansi-6: light-dark(#0e6670, #7bc8cf);
+  --du-developer-ansi-7: light-dark(#625d56, #d6d0c7);
+  --du-developer-ansi-8: light-dark(#6d675f, #a09990);
+  --du-developer-ansi-9: light-dark(#c2332a, #ffa99c);
+  --du-developer-ansi-10: light-dark(#357537, #aedb9f);
+  --du-developer-ansi-11: light-dark(#875f00, #f3cd7c);
+  --du-developer-ansi-12: light-dark(#2b60cc, #b0ccff);
+  --du-developer-ansi-13: light-dark(#9a3b9f, #ebb9ef);
+  --du-developer-ansi-14: light-dark(#13727d, #9adfe5);
+  --du-developer-ansi-15: light-dark(#1f1c19, #f7f3ec);
+  --du-developer-chosen: color-mix(in srgb, var(--du-accent) 26%, transparent);
+}
+
+.du-developer-terminal > .du-developer-toolbar { background: var(--du-surface); }
+.du-developer-term-title { min-width: 0; overflow: hidden; color: var(--du-ink); font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+code.du-developer-term-title { font-family: var(--du-font-mono); font-weight: var(--du-weight-normal); }
+
+/* 窄的时候行数让出位置，跑得怎样仍要看得到：有标题就写在标题下面。 */
+@container (max-width: 560px) {
+  .du-developer-title > .du-developer-term-state { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .du-developer-title:has(> .du-developer-term-title) { flex-wrap: wrap; row-gap: 0; }
+  .du-developer-title > .du-developer-term-title { flex: 1 0 calc(100% - 15px - var(--du-space-2)); max-width: calc(100% - 15px - var(--du-space-2)); }
+  .du-developer-title > .du-developer-term-title + .du-developer-term-state:not(:empty) { flex: 1 0 100%; padding-inline-start: calc(15px + var(--du-space-2)); }
+}
+
+/* 每一行一样高，断在哪里由排版算好，这里不再折。滚动条的位置一直留着，出现时不会把字挤到下一行。 */
+.du-developer-terminal .du-developer-scroller {
+  margin: 0; padding-block: 8px; color: var(--du-code-ink); white-space: pre; contain: content;
+  scrollbar-gutter: stable; cursor: text; user-select: none;
+}
+.du-developer-terminal[data-wrap] .du-developer-scroller { overflow-x: hidden; }
+.du-developer-terminal .du-developer-window { top: 0; inset-inline: 0 auto; width: max-content; min-width: 100%; will-change: transform; }
+.du-developer-terminal[data-wrap] .du-developer-window { width: 100%; }
+.du-developer-terminal .du-developer-row { height: var(--du-developer-row); min-height: 0; padding-inline-end: 14px; }
+
+/* 随内容长高的，留白放在滚动区外，跟到末尾时最上面也是完整的一行。 */
+.du-developer-terminal[data-fit] { height: auto; }
+.du-developer-terminal[data-fit] > .du-developer-body { flex: none; padding-block: 8px; }
+.du-developer-terminal[data-fit] > .du-developer-body > .du-developer-scroller { flex: none; max-height: calc(var(--du-developer-fit) * var(--du-developer-row)); padding-block: 0; }
+.du-developer-terminal[data-fit="whole"] > .du-developer-body > .du-developer-scroller { max-height: 72vh; }
+.du-developer-terminal[data-fit] > .du-developer-blank { min-height: 0; padding: var(--du-space-4); }
+
+/* 行的底色也铺在行号下面，横着滚时行号不透 */
+.du-developer-term-row { background: var(--_tint, transparent); }
+.du-developer-terminal .du-developer-gutter { align-self: stretch; padding-inline-start: 14px; background: linear-gradient(var(--_tint, transparent), var(--_tint, transparent)) var(--_bg); }
+.du-developer-terminal .du-developer-number { padding-inline: 0 14px; }
+.du-developer-term-time { padding-inline-end: 14px; font-variant-numeric: tabular-nums; }
+.du-developer-term-row[data-stream="input"] { color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-developer-term-row[data-stream="system"] { color: var(--du-faint); font-style: italic; }
+.du-developer-term-row:is([data-severity], [data-stream="error"]) > .du-developer-gutter::after { content: ""; position: absolute; inset-block: 0; left: 0; width: 2px; background: var(--du-line-strong); }
+.du-developer-term-row[data-severity="warning"] > .du-developer-gutter::after { background: var(--du-warning); }
+.du-developer-term-row[data-severity="error"] > .du-developer-gutter::after { background: var(--du-danger); }
+.du-developer-term-row[data-severity="error"] { --_tint: color-mix(in srgb, var(--du-danger) 7%, transparent); }
+.du-developer-term-row[data-aimed] { --_tint: var(--du-developer-pick); }
+
+/* 选中的颜色盖在程序自己的底色上面。 */
+.du-developer-term-row [data-mark~="selected"] { box-shadow: inset 0 0 0 100vmax var(--du-developer-chosen); }
+.du-developer-term-row[data-through] > .du-developer-text::after { content: " "; box-shadow: inset 0 0 0 100vmax var(--du-developer-chosen); }
+
+/* 量一列、一个汉字和一行有多大。 */
+.du-developer-term-probe { position: absolute; top: 0; inset-inline-start: 0; visibility: hidden; pointer-events: none; }
+.du-developer-term-probe > .du-developer-text > span:first-child::before { content: "00000000000000000000"; }
+.du-developer-term-probe > .du-developer-text > span:last-child::before { content: "汉汉汉汉汉汉汉汉汉汉"; }
+
+.du-developer-term-prompt { flex: none; margin-inline-end: 1ch; color: var(--du-accent); user-select: none; }
+.du-developer-term-group { color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-developer-term-group > span { display: inline-block; width: 2ch; color: var(--du-faint); }
+.du-developer-term-group > small { margin-inline-start: 1ch; color: var(--du-faint); font-family: var(--du-font); font-size: var(--du-text-2xs); font-weight: var(--du-weight-normal); }
+
+.du-developer-term-hidden { align-items: center; padding-inline-start: 14px; }
+.du-developer-term-hidden > button { padding: 0 9px; border-radius: var(--du-radius-full); background: var(--du-muted); color: var(--du-subtle); font-family: var(--du-font); font-size: var(--du-text-2xs); line-height: 16px; }
+.du-developer-term-hidden > button:hover { background: var(--du-accent-soft); color: var(--du-accent-ink); }
+.du-developer-term-lost { align-items: center; gap: 8px; padding-inline: 14px; color: var(--du-faint); font-family: var(--du-font); font-size: var(--du-text-2xs); }
+.du-developer-term-lost::before, .du-developer-term-lost::after { content: ""; flex: 1; border-top: 1px dashed var(--du-line-strong); }
+.du-developer-term-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--du-subtle); font-size: var(--du-text-xs); pointer-events: none; }
+
+.du-developer-term-earlier { display: flex; flex: none; align-items: center; justify-content: center; min-height: 30px; border-bottom: 1px solid var(--du-line); color: var(--du-faint); font-size: var(--du-text-xs); }
+
+.du-developer-term-over { position: absolute; top: 4px; right: 18px; z-index: 6; margin: 0; padding: 1px; border: 1px solid var(--du-line); border-radius: var(--du-radius-sm, 6px); background: var(--du-raised); opacity: 0; pointer-events: none; transition: opacity var(--du-fast); }
+.du-developer-terminal:is(:hover, :focus-within) > .du-developer-body > .du-developer-term-over { opacity: 1; pointer-events: auto; }
+
+.du-developer-to-end { position: absolute; bottom: 14px; left: 50%; z-index: 6; display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px 5px 10px; border: 1px solid var(--du-line); border-radius: var(--du-radius-full); background: var(--du-raised); box-shadow: var(--du-shadow-2); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; transform: translateX(-50%); animation: du-developer-rise var(--du-normal) var(--du-ease); }
+.du-developer-to-end:hover { border-color: var(--du-line-strong); }
+
+@keyframes du-developer-rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* ---------- 命令卡片 ---------- */
+
+.du-developer-command { overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); font-size: var(--du-text-sm); container-type: inline-size; }
+.du-developer-command > header { display: flex; align-items: center; gap: 4px; padding-inline-end: 6px; }
+.du-developer-command-head { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 40px; padding: 7px 6px 7px 12px; outline-offset: -2px; }
+.du-developer-command-state { display: grid; flex: none; place-items: center; width: 16px; color: var(--du-subtle); }
+.du-developer-command[data-state="running"] .du-developer-command-state { color: var(--du-accent); }
+.du-developer-command[data-state="done"] .du-developer-command-state { color: var(--du-success); }
+.du-developer-command:is([data-state="failed"], [data-state="timeout"]) .du-developer-command-state { color: var(--du-danger); }
+.du-developer-command-text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.45; }
+.du-developer-command-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-command-text > strong { font-weight: var(--du-weight-medium); }
+.du-developer-command-text > strong + code { opacity: 0.8; }
+.du-developer-command-facts { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-developer-command:is([data-state="failed"], [data-state="timeout"]) .du-developer-command-facts > span { color: var(--du-danger-ink); }
+.du-developer-command-last { margin: -3px 12px 8px 38px; overflow: hidden; color: var(--du-faint); font-family: var(--du-font-mono); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-command-body { border-top: 1px solid var(--du-line); background: var(--du-code-bg); }
+.du-developer-command-script { max-height: 200px; margin: 0; padding: 9px 14px; overflow: auto; border-bottom: 1px solid var(--du-line); font-size: var(--du-text-xs); line-height: 18px; }
+.du-developer-command-script > code { display: block; min-height: 18px; font-size: inherit; }
+.du-developer-command-cwd { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 14px 0; color: var(--du-faint); font-family: var(--du-font-mono); font-size: var(--du-text-2xs); }
+.du-developer-command-none { margin: 0; padding: 10px 14px; color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-developer-command-body > footer { display: flex; align-items: center; min-height: 30px; padding: 2px 5px 2px 14px; border-top: 1px solid var(--du-line); color: var(--du-faint); font-size: var(--du-text-xs); }
+
+@container (max-width: 460px) { .du-developer-command-facts > span { display: none; } }
+
+/* ---------- 会话 ---------- */
+
+.du-developer-session > .du-developer-toolbar { background: var(--du-surface); }
+.du-developer-session > .du-developer-body > .du-developer-scroller { font-family: var(--du-font); line-height: var(--du-leading); }
+.du-developer-session-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+
+/* ---------- 输入行 ---------- */
+
+.du-developer-prompt { flex: none; padding: 8px 8px 8px 14px; border-top: 1px solid var(--du-line); background: var(--du-surface); cursor: text; transition: box-shadow var(--du-fast); }
+.du-developer-prompt:focus-within { box-shadow: inset 0 2px var(--du-accent); }
+.du-developer-prompt[data-readonly] { background: var(--du-muted); }
+.du-developer-prompt-above { display: block; margin-bottom: 2px; overflow: hidden; color: var(--du-faint); font-family: var(--du-font-mono); font-size: var(--du-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-prompt > div { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; font-family: var(--du-font-mono); font-size: var(--du-text-sm); font-variant-ligatures: none; line-height: 24px; }
+.du-developer-prompt[data-answering] .du-developer-term-prompt { color: var(--du-success); }
+.du-developer-prompt-field { position: relative; display: grid; flex: 1 1 14em; min-width: 0; max-height: min(32vh, 240px); overflow: auto; }
+.du-developer-prompt-acts { font-family: var(--du-font); display: inline-flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
+/* 看不见的同样文字撑开高度，后面接着浅色的补全 */
+.du-developer-prompt-field > span,
+.du-developer-prompt-field > textarea { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-developer-prompt-field > span { color: transparent; pointer-events: none; }
+.du-developer-prompt-field > span > i { color: var(--du-faint); font-style: normal; }
+.du-developer-prompt-field > textarea { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; resize: none; border: 0; outline: 0; background: none; color: var(--du-ink); font: inherit; }
+.du-developer-prompt-field > textarea::placeholder { color: var(--du-faint); font-family: var(--du-font); }

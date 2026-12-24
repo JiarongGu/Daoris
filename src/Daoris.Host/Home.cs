@@ -15,7 +15,8 @@ public sealed class Home
         Platform = platform;
         Path = platform.ResolveHome(folder);
         Folder = platform.Paths.ToSystem(Path);
-        var identity = platform.FolderKey(Path);
+        // A name is needed here, not a comparison: one for every spelling this system takes for the same folder.
+        var identity = platform.Paths.FolderComparer.Equals("a", "A") ? Folder.ToUpperInvariant() : Folder;
         Instance = "daoris-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 
@@ -28,7 +29,14 @@ public sealed class Home
     public static Home Resolve(IPlatform platform, string? folder = null) => new(platform, folder);
     internal string File(string name) => Platform.Paths.ToSystem(Path / name);
 
-    // SQLite already excludes a second writer to the open record. This lock also covers
+    // SQLite already excludes a second writer to the open record. This hold also covers
     // the interval between closing that record and opening it after a runtime loss.
-    internal IDisposable TakeLock() => Platform.Hold(Path / "host.lock");
+    internal Task<IDisposable> HoldAsync() => HoldAsync(Path / "host.lock", "this home");
+
+    internal async Task<IDisposable> HoldAsync(FilePath file, string what)
+    {
+        await Platform.Files.CreateFolderAsync(file.Parent!.Value).ConfigureAwait(false);
+        var (hold, holder) = await Platform.Files.TryHoldAsync(file, new Dictionary<string, string>()).ConfigureAwait(false);
+        return hold ?? throw new IOException($"Another process holds {what}{(HeldFile.Pid(holder) is { } pid ? $" (pid {pid})" : "")}.");
+    }
 }

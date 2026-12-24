@@ -175,7 +175,7 @@ public sealed class AgentHandoffTests
     }
 
     [Fact]
-    public void A_replacement_remembers_every_writer_including_a_limit_move_after_the_handover()
+    public void Every_cast_that_worked_counts_including_a_limit_move_after_the_handover()
     {
         var table = new SessionTable(StringComparer.Ordinal);
         var seq = 0;
@@ -189,8 +189,7 @@ public sealed class AgentHandoffTests
         Run(2, next);
         Fold(new SessionFact.Moved("s", next, spare, LimitStep.Agent, false, []));
         Run(3, spare);
-        Fold(new SessionFact.Requested("replacement", "builder", new(), "/work", "build", null) { Previous = "s" });
-        var worked = HandOffs.Worked(table.Sessions["replacement"], next, _ => null);
+        var worked = HandOffs.Worked(table.Sessions["s"], next, _ => null);
         Assert.True(worked.SetEquals([("a", null), ("b", null), ("c", null)]));
     }
 

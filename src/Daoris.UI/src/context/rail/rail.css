@@ -1,0 +1,89 @@
+/* 一窄栏平铺的单行。没有卡片：组与组之间一条细线，行自己只在指到时有底色。 */
+.du-context-rail { display: flex; flex-direction: column; min-width: 0; font-size: var(--du-text-sm); container-type: inline-size; }
+
+.du-context-rail-section { display: flex; flex-direction: column; min-width: 0; padding-block: var(--du-space-2); }
+.du-context-rail-section:not([hidden]) ~ .du-context-rail-section { border-top: 1px solid var(--du-line); }
+
+.du-context-rail-head { display: flex; align-items: center; gap: var(--du-space-1); min-height: 28px; }
+.du-context-rail-head h2 { flex: 1; min-width: 0; font-size: inherit; font-weight: inherit; }
+.du-context-rail-head button[data-rail-stop] { display: flex; align-items: center; gap: var(--du-space-1h); width: 100%; min-height: 28px; padding-inline: var(--du-space-2); border-radius: var(--du-radius-sm); color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-context-rail-title { flex: none; max-width: 70%; overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-context-rail-count { flex: none; font-variant-numeric: tabular-nums; }
+.du-context-rail-turn { flex: none; display: grid; opacity: 0; rotate: 90deg; transition: opacity var(--du-fast) var(--du-ease), rotate var(--du-fast) var(--du-ease); }
+[aria-expanded="false"] > .du-context-rail-turn { opacity: 1; rotate: 0deg; }
+.du-context-rail-head:hover .du-context-rail-turn, :focus-visible > .du-context-rail-turn { opacity: 1; }
+.du-context-rail-head button[data-rail-stop]:hover { color: var(--du-ink); }
+.du-context-rail-summary { flex: 1; min-width: 0; overflow: hidden; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.du-context-rail-head-acts { flex: none; display: flex; padding-inline-end: var(--du-space-1); }
+
+/* 整理用的菜单平时不占地方，指到或走到标题时才让出一格。用宽度藏，Tab 仍走得到。 */
+.du-context-rail-menu { flex: none; display: flex; width: 0; overflow: hidden; opacity: 0; }
+.du-context-rail-head:is(:hover, :has(:focus-visible)) > .du-context-rail-menu, .du-context-rail-menu:has([aria-expanded="true"]) { width: auto; overflow: visible; opacity: 1; }
+@media (hover: none) { .du-context-rail-menu { width: auto; overflow: visible; opacity: 1; } }
+/* 拖着的一组变淡，要落下的地方一条粗线 */
+.du-context-rail-section[data-drag="held"] { opacity: .5; }
+.du-context-rail-section[data-drag="before"] { box-shadow: 0 -2px var(--du-accent); }
+.du-context-rail-section[data-drag="after"] { box-shadow: 0 2px var(--du-accent); }
+.du-context-rail:has([data-drag="held"]) button[data-rail-stop] { cursor: grabbing; }
+.du-context-rail-foot { padding-block: var(--du-space-2); border-top: 1px solid var(--du-line); color: var(--du-faint); }
+
+.du-context-rail-body { min-width: 0; }
+:is(.du-context-rail-section, .du-context-rail-body, .du-context-rail-rows)[hidden] { display: none; }
+
+.du-context-rail-row, .du-context-rail-more, .du-context-rail-facts { --_rail-mark: var(--du-space-5); --_rail-text: calc(2 * var(--du-space-2) + var(--_rail-mark)); }
+.du-context-rail-row { position: relative; min-width: 0; }
+.du-context-rail-line { position: relative; }
+.du-context-rail-open { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; min-height: 32px; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); }
+button.du-context-rail-open:hover, .du-context-rail-line:has(:focus-visible) > button.du-context-rail-open { background-color: var(--du-hover); }
+.du-context-rail-row[data-current] button.du-context-rail-open { background-color: var(--du-selected); }
+.du-context-rail button[data-rail-stop]:focus-visible { outline-offset: -2px; }
+
+.du-context-rail-mark { flex: none; display: grid; place-items: center; width: var(--_rail-mark); height: var(--_rail-mark); color: var(--du-subtle); }
+.du-context-rail-open:has(> .du-context-rail-description) { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+.du-context-rail-open:has(> .du-context-rail-description):has(> .du-context-rail-mark) { grid-template-columns: var(--_rail-mark) minmax(0, 1fr) auto; }
+.du-context-rail-description { grid-column: 1 / -1; min-width: 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.5; }
+.du-context-rail-mark ~ .du-context-rail-description { grid-column-start: 2; }
+.du-context-rail-words { flex: 1; display: flex; align-items: baseline; gap: var(--du-space-1h); min-width: 0; }
+.du-context-rail-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-context-rail-detail { flex: 1 100 0; min-width: 0; overflow: hidden; color: var(--du-faint); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-context-rail-figure { flex: none; color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-context-rail-row[data-tone="accent"] :is(.du-context-rail-detail, .du-context-rail-figure) { color: var(--du-accent-ink); }
+.du-context-rail-row[data-tone="success"] :is(.du-context-rail-detail, .du-context-rail-figure) { color: var(--du-success-ink); }
+.du-context-rail-row[data-tone="warning"] :is(.du-context-rail-detail, .du-context-rail-figure) { color: var(--du-warning-ink); }
+.du-context-rail-row[data-tone="danger"] :is(.du-context-rail-detail, .du-context-rail-figure) { color: var(--du-danger-ink); }
+
+/* 动作平时不占地方。指到、走到这一行，或者它正展开着东西时，行尾的数字让给它。 */
+.du-context-rail-acts { position: absolute; inset-block: 0; inset-inline-end: var(--du-space-1); display: flex; align-items: center; opacity: 0; pointer-events: none; }
+.du-context-rail-line:is(:hover, :has(:focus-visible), [data-acting]) > .du-context-rail-acts { opacity: 1; pointer-events: auto; }
+.du-context-rail-line[data-acts]:is(:hover, :has(:focus-visible), [data-acting]) > .du-context-rail-open { padding-inline-end: calc(var(--_acts) * var(--du-control-xs) + var(--du-space-2)); }
+.du-context-rail-line[data-acts]:is(:hover, :has(:focus-visible), [data-acting]) .du-context-rail-figure { display: none; }
+@media (hover: none) {
+  .du-context-rail-line > .du-context-rail-acts { opacity: 1; pointer-events: auto; }
+  .du-context-rail-line[data-acts] > .du-context-rail-open { padding-inline-end: calc(var(--_acts) * var(--du-control-xs) + var(--du-space-2)); }
+}
+
+/* 行下面的东西和字对齐，不和图标对齐 */
+.du-context-rail-note, .du-context-rail-meter { margin-inline: var(--_rail-text) var(--du-space-2); }
+.du-context-rail-note { display: -webkit-box; margin-bottom: var(--du-space-1h); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.5; overflow-wrap: anywhere; }
+.du-context-rail-meter { padding-bottom: var(--du-space-2); }
+.du-context-rail-under { padding: var(--du-space-1) var(--du-space-2) var(--du-space-2); }
+/* 下级也是行时往里收一格。和它们并排的别的内容照旧留边，不跟着缩进 */
+.du-context-rail-under:is(:empty, :has(.du-context-rail-rows)) { padding: 0; }
+.du-context-rail-under:has(.du-context-rail-rows) > * { margin: var(--du-space-1) var(--du-space-2) var(--du-space-2); }
+.du-context-rail-under > :has(> .du-context-rail-rows) { margin: 0 0 0 var(--du-space-4); }
+
+/* 次序有意义时，上一个记号到下一个记号连一条线 */
+.du-context-rail-rows[data-ordered] > li + li::before { content: ""; position: absolute; inset-block-start: -7px; inset-inline-start: calc(var(--du-space-2) + 9.5px); width: 1px; height: 13px; background-color: var(--du-line-strong); }
+
+/* 写全的几项和行里的字同一个起点 */
+.du-context-rail-facts { display: grid; gap: var(--du-space-2); padding: var(--du-space-1) var(--du-space-1) var(--du-space-2) var(--_rail-text); font-size: var(--du-text-xs); line-height: 1.5; }
+.du-context-rail-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--du-space-1); }
+.du-context-rail-facts dt { grid-column: 1 / -1; color: var(--du-faint); }
+.du-context-rail-facts dd { color: var(--du-subtle); overflow-wrap: anywhere; user-select: text; }
+
+.du-context-rail-more { display: block; width: 100%; min-height: 28px; padding-inline: var(--_rail-text) var(--du-space-2); border-radius: var(--du-radius-sm); color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-context-rail-fold { display: flex; align-items: center; gap: var(--du-space-1); min-height: 24px; text-align: start; }
+.du-context-rail-more:hover { background-color: var(--du-hover); color: var(--du-ink); }
+
+@media (prefers-reduced-motion: reduce) { .du-context-rail-turn { transition: none; } }
+@media (forced-colors: active) { .du-context-rail-row[data-current] button.du-context-rail-open { outline: 1px solid Highlight; outline-offset: -1px; } .du-context-rail-section[data-drag="before"] { border-top: 2px solid Highlight; } .du-context-rail-section[data-drag="after"] { border-bottom: 2px solid Highlight; } }

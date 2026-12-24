@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The kernel (docs/rebuild/36-microkernel.md): messages, permissions, scheduling and the record. It references no other project and names no service, so
+       whoever opens it brings the clock, the store and the services. The host is one opener among others, and a service's own tests are another. -->
+  <Import Project="..\..\Rebuild.props" />
+  <Import Project="..\..\Banned.props" />
+  <PropertyGroup>
+    <Description>The Daoris kernel: messages, permissions, scheduling and the record, for a host or on its own.</Description>
+    <PackageGuide>40-bus.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Kernel.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The record (D20): the platform's SQLite. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+  </ItemGroup>
+</Project>

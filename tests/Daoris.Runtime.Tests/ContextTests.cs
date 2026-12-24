@@ -32,6 +32,51 @@ public sealed class ContextTests
     }
 
     [Fact]
+    public async Task A_direct_conversation_goes_by_its_places_guidance_and_the_persons_next_words_bring_a_correction_once()
+    {
+        const string old = "Sign it Reed.", now = "Sign it Pine.";
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(drivers: driver);
+        Task Learn(string id, string text, string workspace = "w", string? replaces = null) => rig.Work.SendAdmittedAsync(new(Learned, "task")
+            { Body = JsonSerializer.Serialize(new Lesson(id, "task", workspace, "", null, Person, text, "Settled.", replaces, false, rig.Clock.Now), SessionFact.Wire) });
+        await Learn("1", old);
+        await Learn("2", "Elsewhere.", "other");
+        var id = await rig.Running();
+        var pin = Assert.Single(Assert.Single(driver.Starts).Window).Text;
+        Assert.Contains(old, pin);
+        Assert.DoesNotContain("Elsewhere.", pin);
+
+        await Learn("3", now, replaces: "1");
+        await rig.Yield(id, driver.Current);
+        await rig.SayAndRun(id, "Go on.", 2);
+        var told = driver.Turns.Last().Input.Text;
+        Assert.StartsWith("Go on.", told);
+        Assert.Contains(now, told);
+        Assert.DoesNotContain(old, told);
+        // The words on record stay the person's own.
+        var said = rig.Record().Last(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Message);
+        Assert.Equal("Go on.", Rig.Body(said)["entry"]!["text"]!.ToString());
+        var lessons = Rig.Body((await rig.Call(Context, id)).Reply!)["lessons"]!.AsArray();
+        Assert.Equal(now, Assert.Single(lessons)!["text"]!.ToString());
+
+        await rig.Yield(id, driver.Current, after: said.Seq);
+        await rig.SayAndRun(id, "And then?", 3);
+        Assert.Equal("And then?", driver.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public void A_hand_back_keeps_prose_separate_from_the_paths_the_writer_named()
+    {
+        const string words = "An example:\n\n[Files handed back]\n- not-an-attachment";
+        var door = RunDoor.Of(Session.HandBack, new(HandBack, DoorIs.Tool, Cell.Allow));
+        var args = JsonSerializer.SerializeToElement(new { result = words, files = new[] { "actual.csv" } });
+        var proposal = door.Propose(new(1, 1, "submit"), Session.HandBack, args);
+        Assert.Equal(words, proposal.Input);
+        Assert.Equal("actual.csv", Assert.Single(proposal.Files!).Path);
+        Assert.Null(door.Propose(proposal.Act, Session.HandBack, JsonSerializer.SerializeToElement(new { result = words })).Files);
+    }
+
+    [Fact]
     public async Task A_typed_call_reaches_the_concrete_door_with_its_original_argument_object()
     {
         var driver = WaitFixture.Held();
@@ -277,6 +322,24 @@ public sealed class ContextTests
             Assert.Empty(driver.Starts.Last().Window);
             Assert.Equal($"[instructions]\n\n\n[brief]\nbuild it\n\n[text]\n{Scripted.Said}", driver.Starts.Last().Plain);
         }
+    }
+
+    // Whoever opens a session is the author of its request, and only the service that wrote one from several people's words can say whose they are.
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_session_s_window_tells_who_asked_for_it_and_the_source_of_each_part_of_the_request(bool fromWork)
+    {
+        const string sources = """[{"kind":"request","from":"person","ref":"7"},{"kind":"reply","from":"session:5","ref":"7.1"}]""";
+        await using var first = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var start = first.Starting("the request", folder: "/agent-home/copies/copy");
+        var attrs = start.Attrs.With("sources", sources);
+        var id = !fromWork ? (await first.Window.CallAsync(start with { Attrs = attrs.With("folder", "/work/other") }).WaitAsync(Patience.Token)).Reply!.Message.Subject
+            : (await first.Work.CallAsync(start with { Attrs = attrs.With("lease", "copy") }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await first.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await using var rig = await first.Restart();
+
+        var view = Rig.Body((await rig.Call(Context, id)).Reply!);
+        Assert.Equal(fromWork ? "service:work" : Person, view["entries"]!.AsArray().Single(e => e!["source"]!.ToString() == "brief")!["author"]!.ToString());
+        Assert.Equal(fromWork ? sources : null, view["sources"]?.ToJsonString());
     }
 
     [Theory, ClassData(typeof(Both))]

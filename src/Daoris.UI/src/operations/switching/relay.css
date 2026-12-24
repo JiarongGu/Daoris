@@ -1,0 +1,28 @@
+.du-operations-relay { container: du-operations-relay / inline-size; display: grid; gap: 18px; }
+.du-operations-relay h4 { margin-bottom: 4px; }
+.du-operations-relay section > p { color: var(--du-subtle); }
+
+.du-operations-relay-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.du-operations-relay-who > span:nth-child(2) { display: grid; flex: 1 1 200px; min-width: 0; }
+.du-operations-relay-who strong { font-size: var(--du-text-md); font-weight: var(--du-weight-strong); overflow-wrap: anywhere; }
+.du-operations-relay-who > span:nth-child(2) > span { color: var(--du-subtle); overflow-wrap: anywhere; }
+.du-operations-relay-who > [role="status"] { color: var(--du-accent-ink); overflow-wrap: anywhere; }
+
+/* 接下来的几个，号码就是问的次序 */
+.du-operations-relay ol:not(.du-operations-relay-steps) { display: grid; margin-top: 6px; counter-reset: relay; }
+.du-operations-relay ol:not(.du-operations-relay-steps) > li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 34px; padding-block: 5px; counter-increment: relay; }
+.du-operations-relay ol:not(.du-operations-relay-steps) > li + li { border-top: 1px solid var(--du-line); }
+.du-operations-relay ol:not(.du-operations-relay-steps) > li::before { content: counter(relay); flex: none; width: 18px; color: var(--du-subtle); font-variant-numeric: tabular-nums; }
+.du-operations-relay ol:not(.du-operations-relay-steps) > li > span:first-of-type { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.du-operations-relay ol:not(.du-operations-relay-steps) > li > span:last-of-type { display: inline-flex; align-items: center; gap: 5px; color: var(--_ink); }
+
+.du-operations-relay-goes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@container du-operations-relay (min-width: 520px) { .du-operations-relay-goes { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
+.du-operations-relay :is(ul, .du-operations-relay-steps) > li > :is(div, button) { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 5px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.du-operations-relay :is(ul, .du-operations-relay-steps) > li > :is(div, button) > svg { flex: none; margin-top: 3px; color: var(--_ink); }
+.du-operations-relay :is(ul, .du-operations-relay-steps) > li > :is(div, button) > span { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.du-operations-relay :is(ul, .du-operations-relay-steps) small { color: var(--du-subtle); }
+.du-operations-relay-steps > li > :is(div, button) > .du-operations-time { flex: none; color: var(--du-subtle); }
+.du-operations-relay :is(ul, .du-operations-relay-steps) > li > button { margin-inline: -8px; padding-inline: 8px; width: calc(100% + 16px); border-radius: var(--du-radius); cursor: pointer; }
+.du-operations-relay :is(ul, .du-operations-relay-steps) > li > button:hover { background-color: var(--du-hover); }

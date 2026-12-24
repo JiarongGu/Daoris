@@ -21,6 +21,17 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Unfinished = "no outcome for the brief's own act", RefusesMark = "mark refused", Missed = "say not taken", Broken = "bad line then death";
 
     public static readonly string[] Parts = [Said[..6], Said[6..]];
+
+    // Resolve a batch from the words the agent saw, without looking at the files on the record.
+    public static string ListedFile(string words, string name, string version)
+    {
+        var lines = words.Split('\n');
+        var directory = lines.Single(line => line.StartsWith("[Files under ", StringComparison.Ordinal))[13..^1];
+        var file = lines.Single(line => line.StartsWith("[" + version, StringComparison.Ordinal)
+            && (line.EndsWith("/" + name, StringComparison.Ordinal) || line.EndsWith("] " + name, StringComparison.Ordinal)
+                || line.Contains("[file " + name + "] ", StringComparison.Ordinal)));
+        return directory + file[(file.LastIndexOf("] ", StringComparison.Ordinal) + 2)..];
+    }
     public const string CloseThrows = "close throws";
     public const string NoExit = "exit unconfirmed";
     public const string NoYield = "stalled after hand-back";
@@ -38,11 +49,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         Models = [.. new Model[] { new("asked", 32_000, Ran.Model), new("model-asked", 16_000), new("small", 12), new(Ran.Model!, 200_000) }
             .DistinctBy(m => m.Name).OrderByDescending(m => m.Name == Ran.Model)],
         Resumes = resumes, Seeding = plain ? Seeding.Plain : Seeding.Native,
-        MidTurn = midTurn, Restrictable = restrictable, DeliversRefusalReason = deliversReason,
-        Catches = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Catch>
+        MidTurn = midTurn, DeliversRefusalReason = deliversReason, ReadOnly = restrictable ? [ActClass.Read] : [],
+        Own = ImmutableDictionary.CreateRange(new Dictionary<ActClass, Hold>
         {
-            [ActClass.Read] = Catch.Decided, [ActClass.Write] = Catch.Decided, [ActClass.Run] = Catch.Decided, [ActClass.Fetch] = Catch.Decided,
-            [ActClass.Helper] = Catch.Unseen, [ActClass.Other] = Catch.Seen,
+            [ActClass.Read] = Hold.Waits, [ActClass.Write] = Hold.Waits, [ActClass.Run] = Hold.Waits, [ActClass.Fetch] = Hold.Waits,
+            [ActClass.Helper] = Hold.Absent, [ActClass.Other] = restrictable ? Hold.Omits : Hold.Loose,
         }),
     };
 
@@ -56,16 +67,24 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public ConcurrentQueue<Entry> Heard { get; } = new();
     public ConcurrentQueue<ActId> Happened { get; } = new();
     public string? Refusal { get; private set; }
+    /// <summary>What its tools answered it.</summary>
+    public ConcurrentQueue<string> Results { get; } = new();
     public TaskCompletionSource Unsettled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Closing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task? BeforeReady { get; set; } = launch;
     public Task? BeforeTurn { get; set; } = stall;
     public Func<string> HandBackText { get; set; } = () => Result;
+    /// <summary>What a turn of this session says, where it is not <see cref="Said"/>.</summary>
+    public Func<RunStart, int, string>? Saying { get; set; }
     public (string Name, object Arguments)[] Tools { get; set; } = [];
     public Task? BeforeDispose { get; set; }
     public Func<Task>? Interrupting { get; set; }
     public Action<Entry>? Offering { get; set; }
+    /// <summary>What a waiting run answers where it is asked for another effort. Without this it cannot change one in place (note 199).</summary>
+    public Func<string?, CancellationToken, Task<bool>>? Adjusting { get; set; }
+    /// <summary>The efforts its waiting runs were asked for.</summary>
+    public ConcurrentQueue<string?> Efforts { get; } = new();
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -88,7 +107,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         if (probe)
         {
             await machine.EnvironmentAsync(ct);
-            program = (await machine.StartAsync("probe", [.. start.Doors.Keys], start.Folder, start.Env, ct)).Value!;
+            program = (await machine.StartAsync("probe", [.. start.Doors.Keys], start.Folder, start.Env, default, ct)).Value!;
         }
         var run = new Run(this, start, sink, BeforeTurn, breaks, machine, program);
         Current = run;
@@ -108,26 +127,28 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     IEnumerable<Report> Script(RunStart start, int turn)
     {
-        foreach (var part in Parts) yield return new Report.Partial(turn, part);
-        yield return new Report.Text(turn, Said, Tokens: 7);
-        if (start.Harness == Harness.Full)
+        var said = Saying?.Invoke(start, turn);
+        foreach (var part in said is null ? Parts : [said]) yield return new Report.Partial(turn, part);
+        yield return new Report.Text(turn, said ?? Said, Tokens: 7);
+        if (start.Own != OwnRules.None)
             foreach (var (index, of) in (acts ?? []).Index())
             {
                 var id = new ActId(start.Run, turn, $"own-{index + 1}");
-                if (Describe().Caught(of) == Catch.Unseen) Happened.Enqueue(id);
-                else yield return new Report.ActProposed(id, of, null, $"{of} it");
+                var hold = Describe().Own.GetValueOrDefault(of);
+                if (hold == Hold.Absent || hold == Hold.Omits && start.Own[of] == Cell.Refused) continue;
+                yield return new Report.ActProposed(id, of, null, $"{of} it") { NeedsDecision = hold == Hold.Waits, About = new(Deed.Other, $"{of} it") };
             }
         foreach (var (i, tool) in Tools.Index())
-            yield return new Report.ActProposed(new(start.Run, turn, $"tool-{i}"), ActClass.Door, tool.Name,
-                start.Doors[tool.Name].ReadInput(JsonSerializer.SerializeToElement(tool.Arguments)));
+            yield return start.Doors[tool.Name].Propose(new(start.Run, turn, $"tool-{i}"), tool.Name, JsonSerializer.SerializeToElement(tool.Arguments));
         if (handsBack && start.Doors.TryGetValue(Session.HandBack, out var door))
         {
             var arguments = JsonSerializer.SerializeToElement(new { result = HandBackText() });
-            yield return new Report.ActProposed(new(start.Run, turn, "act-1"), ActClass.Door, Session.HandBack, door.ReadInput(arguments));
+            yield return door.Propose(new(start.Run, turn, "act-1"), Session.HandBack, arguments);
         }
     }
 
-    public sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks, IMachine machine, ProgramStarted? program) : IRun, IRunSink
+    public sealed class Run(Scripted driver, RunStart start, IRunSink sink, Task? stall, string? breaks, IMachine machine, ProgramStarted? program)
+        : IRun, IEffortRun, IRunSink
     {
         Report[] turn = [];
         int next, running;
@@ -183,6 +204,13 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             End("interrupted");
         }
 
+        public Task<bool> SetEffort(string? effort, CancellationToken ct)
+        {
+            if (running != 0) throw new NotSupportedException("asked while a turn runs");
+            driver.Efforts.Enqueue(effort);
+            return driver.Adjusting?.Invoke(effort, ct) ?? Task.FromResult(false);
+        }
+
         public Task Decide(ActId act, bool allow, string? reason, CancellationToken ct)
         {
             if (act.Run != start.Run || act.Turn != running) return Task.CompletedTask;
@@ -202,6 +230,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         {
             if (act.Run == start.Run && act.Turn == running)
             {
+                driver.Results.Enqueue(text);
                 if (end == ActEnd.Refused) driver.Refusal = text;
                 Play();
             }
@@ -232,7 +261,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             {
                 sink.Report(turn[next]);
                 if (turn[next++] is not Report.ActProposed act) continue;
-                if (driver.Describe().Caught(act.Class) == Catch.Decided) return;
+                if (act.Door is not null || act.NeedsDecision) return;
                 driver.Did(sink, act.Act);
             }
             if (breaks is not (NoYield or FailsWhenClosed)) End("yielded");
@@ -241,9 +270,9 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
         public void Text(string text, int? tokens = null) => Report(new Report.Text(running, text, tokens));
         public void Thought(string text, int? tokens = null) => Report(new Report.Thought(running, text, tokens));
         public void Fill(long tokens, int window, string? model = null) => Report(new Report.Fill(running, tokens, window, model ?? driver.Ran.Model!));
-        public void End(string reason, string? detail = null)
+        public void End(string reason, string? detail = null, Outage? outage = null)
         {
-            var end = new Report.TurnEnded(running, reason, detail);
+            var end = new Report.TurnEnded(running, reason, detail) { Outage = outage };
             running = 0;
             sink.Report(end);
         }

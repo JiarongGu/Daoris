@@ -4,9 +4,10 @@ using Daoris.Runtime;
 
 namespace Daoris.Captures;
 
-class Machine(IFiles files, IProcesses processes, IPaths paths) : IMachine, IAsyncDisposable
+class Machine(IFiles files, IProcesses processes, IPaths paths, TimeProvider clock) : IMachine, IAsyncDisposable
 {
     ITree? tree;
+    Grace given;
     Task? release;
     protected bool LiveTree => tree != null && (release is null || !tree.Exited.IsCompleted);
     public StartSpec Start { get; private set; } = null!;
@@ -30,13 +31,25 @@ class Machine(IFiles files, IProcesses processes, IPaths paths) : IMachine, IAsy
         return contents;
     }
 
+    public virtual async Task<IReadOnlyList<(string Name, bool Folder)>> ListAsync(string folder, CancellationToken ct)
+    {
+        var path = FilePath.Parse(paths.Folder(folder));
+        if (await files.StatAsync(path).AsTask().WaitAsync(ct) is not { Kind: EntryKind.Folder }) return [];
+        var names = new List<(string, bool)>();
+        await foreach (var entry in files.ListAsync(path).WithCancellation(ct)) names.Add((entry.Path.Name, entry.Kind == EntryKind.Folder));
+        return names;
+    }
+
+    public virtual async Task<byte[]?> ReadFileAsync(string path, CancellationToken ct) => await files.ReadAsync(FilePath.Parse(paths.Folder(path)), ct);
+
     public virtual Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct) =>
         Task.FromResult(new CallResult<ProgramEnvironment>(null, Value: new(processes.RequiredEnvironment, processes.VariableNames)));
 
     public virtual Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-        IReadOnlyDictionary<string, string> env, CancellationToken ct)
+        IReadOnlyDictionary<string, string> env, ProgramGrace grace, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        given = new(grace.AfterInput, grace.AfterAsk);
         Start = new(program, args, env, FilePath.Parse(paths.Folder(folder)));
         var start = processes.Start(Start);
         if (start is StartResult.NotStarted no) throw new InvalidDataException($"Cannot start {program} ({no.Why}). Check PATH and the working folder.");
@@ -52,14 +65,11 @@ class Machine(IFiles files, IProcesses processes, IPaths paths) : IMachine, IAsy
         return code;
     }
 
-    public virtual Task<CallResult> StopAsync(string name, CancellationToken ct) => Signal(tree!.RequestStop);
-
-    public virtual Task<CallResult> KillAsync(string name, CancellationToken ct) => Signal(tree!.Kill);
-
-    static Task<CallResult> Signal(Action send)
+    public virtual async Task EndAsync(string name, CancellationToken ct)
     {
-        send();
-        return Task.FromResult(new CallResult(null));
+        await given.GiveAsync(tree!, clock).WaitAsync(ct);
+        tree!.Kill();
+        await tree.Exited.WaitAsync(ct);
     }
 
     public async ValueTask DisposeAsync()

@@ -1,5 +1,7 @@
 using System.Text;
 using Daoris.Hal;
+using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Runtime.RuntimeService;
 
@@ -44,6 +46,21 @@ public sealed class ActTests
         Assert.Equal((Rig.Body(read.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>(), (long?)intent.Seq), (published.From!.Value, published.Message.Re));
         Assert.Single(driver.Happened);
         Assert.Equal(("done", Scripted.Output), (outcome["end"]!.GetValue<string>(), outcome["result"]!["text"]!.GetValue<string>()));
+    }
+
+    // A door's service works for the session: in its folder, and beside the programs of the run that asked.
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_doors_act_names_the_sessions_folder_and_the_group_its_run_was_launched_in(bool launches)
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false, probe: launches);
+        await using var rig = await Rig.Open(drivers: driver);
+        await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
+        rig.Processes.Register("probe", (_, killed) => Task.Delay(Timeout.Infinite, killed).ContinueWith(_ => 0, TaskScheduler.Default));
+        var (id, _) = await rig.Start("build it");
+        var act = (await rig.Build(driver, id)).Message.Message;
+        var launch = rig.Record().SingleOrDefault(Rig.Written(Protocol.RuntimeProtocol.RunOpening, id)) is { } opening ? Rig.Body(opening)["launch"]!.GetValue<string>() : null;
+        Assert.Equal(launches, launch is not null);
+        Assert.Equal(("/work/w", launch), ((act.Attrs["folder"] as Value.Text)?.V, (act.Attrs["launch"] as Value.Text)?.V));
     }
 
     [Fact]
@@ -92,6 +109,49 @@ public sealed class ActTests
         Assert.Equal(Scripted.Output, Rig.Body(read[^1])["result"]!["text"]!.GetValue<string>());
         Assert.Single(driver.Happened);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Own(ActClass.Other));
+    }
+
+    [Fact]
+    public async Task An_act_that_failed_at_the_provider_is_recorded_as_failed_with_what_it_was_and_its_places_in_the_folder()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        await rig.Until(Rig.Written(TurnStarted, id));
+        var act = new ActId(1, 1, "move");
+        var folder = Rig.Body(rig.Record().Single(Rig.Written(Requested, id)))["folder"]!.GetValue<string>();
+        var about = new ActAbout(Deed.Move, "Rename the bed") { Within = $"{folder}/beds" };
+        driver.Current.Report(new Report.ActProposed(act, ActClass.Other, null, "raw")
+            { About = about, Files = [new($"{folder}/beds/a.md") { Patch = "+x", To = $"{folder}/beds/b.md" }] });
+        driver.Current.Report(new Report.ActDone(act, "no such bed") { Failed = true, About = about with { Subject = "Rename one bed" } });
+
+        var record = await rig.Until(Rig.Written(ActOutcome, id));
+
+        var intent = Rig.Body(record.Single(Rig.Written(ActIntent, id)));
+        Assert.Equal(("move", "Rename the bed", "beds"), (intent["about"]!["does"]!.GetValue<string>(),
+            intent["about"]!["subject"]!.GetValue<string>(), intent["about"]!["within"]!.GetValue<string>()));
+        var file = Assert.Single(intent["files"]!.AsArray())!;
+        Assert.Equal(("beds/a.md", "beds/b.md", "+x"), (file["path"]!.GetValue<string>(), file["to"]!.GetValue<string>(), file["patch"]!.GetValue<string>()));
+        var outcome = Rig.Body(record[^1]);
+        Assert.Equal(("failed", "no such bed", "Rename one bed"), (outcome["end"]!.GetValue<string>(),
+            outcome["result"]!["text"]!.GetValue<string>(), outcome["about"]!["subject"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData(ActFailed, "failed", "the list is full")]
+    [InlineData(ActUnknown, null, "it did not answer")]
+    public async Task A_door_that_began_is_never_recorded_as_one_that_did_not(string answer, string? end, string why)
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false);
+        await using var rig = await Rig.Open(drivers: driver);
+        var (id, _) = await rig.Start("build it");
+        var door = await rig.Build(driver, id);
+        await rig.Window.Acknowledge(door.Receipt, new Message(answer, id) { Text = why });
+
+        var settled = Rig.Body((await rig.Until(Rig.Written(end is null ? ActCutOff : ActOutcome, id)))[^1]);
+        Assert.Equal(end, settled["end"]?.GetValue<string>());
+        Assert.Contains(why, (settled["result"] ?? settled["note"])!["text"]!.GetValue<string>());
+        Assert.Null(settled["unstarted"]);
     }
 
     [Fact]

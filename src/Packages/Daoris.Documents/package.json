@@ -1,0 +1,23 @@
+{
+  "name": "@daoris/documents",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Read and write Word, Excel, PowerPoint, PDF and other documents as one model, in a browser or in Node, with no dependencies.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./src/index.ts",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test src",
+    "typecheck": "tsc",
+    "build": "node build.ts",
+    "test:package": "tsc --noEmit --strict --module nodenext --target es2022 dist/index.d.ts && node --input-type=module --eval \"import('./dist/index.js')\""
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.2"
+  }
+}

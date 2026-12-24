@@ -4,14 +4,11 @@ import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { acquireLock, breakStale } from "../receipt.ts";
-import { fixture, git } from "./fixture.ts";
+import { repository } from "./fixture.ts";
 
 // A scratch repository: its .git is the common git directory the lock lives in.
-function common() {
-  const dir = fixture("lock");
-  git(dir, "init", "-q");
-  return dir;
-}
+const scratch = await repository({ "a.txt": "" });
+const common = () => scratch().main;
 const gonePid = () => spawnSync(process.execPath, ["-e", ""], { timeout: 30_000 }).pid;
 const lockFile = (dir: string) => join(dir, ".git", "daoris-checks", "run.lock");
 

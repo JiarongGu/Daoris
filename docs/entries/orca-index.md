@@ -6,7 +6,9 @@ when: you design a fix, a mechanism or a window surface (a provider door, a proc
 
 Orca (the `stablyai/orca` repository, Electron and TypeScript) is a desktop for coding agents, and it has met most
 mechanisms Daoris meets. This index was read from a clone of the Orca repository at commit `94436098b37` (4 December
-2026). Orca is MIT: take its designs and checklists, and never paste its code into this C# product without its notice.
+2026). The execution notes below use `3e8ba6e3bf3` (22 December 2026). The 132 distinct Orca paths in the
+earlier index still existed there. The diff touched 36 of those paths, counting a directory when a child changed.
+A path check says nothing about whether its old description still holds. Orca is MIT: take its designs and checklists, and never paste its code into this C# product without its notice.
 The owner's split: Claude Desktop is the window's design philosophy (the session is the unit); Orca is the reference for
 mechanisms, permission carry and agent compatibility, not for its workspace model (worktree cards, tabs, panes).
 
@@ -31,8 +33,9 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Every other agent through one ACP client, a dialect each.** `src/main/acp/acp-dialects/acp-dialect.ts`,
   `src/main/acp/acp-dialects/devin-rate-limit.ts`, `src/main/acp/registry/`. A small dialect per agent for models,
   efforts, subagents and quota words; the provider list from the official ACP Registry (hourly, last known on failure,
-  host build picked, hash checked). Daoris: taken in part (`AcpTransport` in Drivers stays for the long tail); the registry
-  and dialect rows are to take when a third agent ships.
+  host build picked, hash checked). Daoris: taken (`Daoris.Driver.Acp`, one session with an `AcpDialect` for what a program does
+  differently). A person describes a program they have (note 120), so there is no provider list; the registry is to take only for
+  finding and installing one.
 - **Install, and whose CLI wins.** `src/main/managed-agent-cli/managed-agent-cli-registry.ts`,
   `src/main/claude/managed-runtime/claude-managed-runtime.ts`, `src/main/codex/managed-runtime/codex-managed-runtime.ts`,
   `src/main/agent-cli-update/agent-cli-own-install.ts`, `src/main/agent-cli-update/agent-cli-update-service.ts`.
@@ -56,13 +59,13 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   `src/main/claude/child-process/claude-child-tree-snapshot.ts`, `src/main/provider-process/provider-process-supervisor.ts`,
   `src/main/provider-process/provider-process-teardown.ts`, `src/main/provider-process/provider-group-orphan-guard.ts`.
   Close stdin and wait a bounded time, then `taskkill /pid N /t /f` on Windows with a direct kill as the fallback,
-  through a gate that admits a tree kill per site and a ladder that proves the exit. Daoris: to take (a stub or adapter
-  can still outlive its parent after a test or a crash): read these before fixing ours; a job object per child is the C#
-  counterpart.
+  through a gate that admits a tree kill per site and a ladder that proves the exit. Daoris assigns a Windows job at
+  creation. [Tree disposal](../rebuild/148-ending-programs.md) waits for the job to empty. For a WSL program,
+  ending its group also waits for cleanup inside the distribution.
 - **One spawn path.** `src/packages/process-host/` (the gate is `process-tree-kill-gate` in it, imported by the Codex
   file above; its own file not read), `src/main/provider-process/provider-process-spawn.ts`,
-  `src/main/provider-process/provider-stderr-tail.ts`. Daoris: partly taken (Agents spawn through one place); not
-  verified that nothing else spawns directly.
+  `src/main/provider-process/provider-stderr-tail.ts`. Daoris starts the programs it owns through the HAL. A link opens
+  in the person's browser. The separate offline doctrine command runs Git to list tracked files.
 - **Sign-in processes end too.** `src/main/claude-accounts/sign-in/claude-login-process-termination.ts`.
   Daoris drains the sign-in program's Hal group on cancel, deadline or quit.
 - **A script under a deadline kills its tree.** `src/main/workspace-hooks/hooks.ts`,
@@ -95,7 +98,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   `src/shared/agent-accounts/claude/claude-profile-routing.ts`. Daoris: taken (the home is set at each start; no
   pointer file).
 - **Same login added twice.** `src/main/claude-accounts/` (a `claude-duplicate-account.ts` was named in the digest; its
-  path is not verified). Daoris: to take (the accounts page): say a duplicate shares one allowance and is no destination.
+  path is not verified). Daoris: taken on the accounts page, which says a duplicate may share one allowance
+  ([201](../rebuild/201-signing-in-another-account.md)); to take: leave it out as a destination at a limit.
 - **Next account at a limit.** `src/main/providers/accounts/automatic-account-switch.ts`, `src/shared/agent-accounts/next-account-in-order.ts`.
   Walks the configured order, skips signed-out and spent accounts and holds against bounce until reset.
   Daoris follows [the role's limit steps](../rebuild/44-limits.md). Choose the eligible account with the
@@ -117,8 +121,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   repository, provider, account, model and role. [Costs and limits](../rebuild/51-surface.md#commands-machine-and-usage-slice-8)
   keeps the amounts the drivers report. Token counts supply no price.
 - **Account location (Windows or WSL).** `src/main/claude-accounts/profiles/wsl/claude-profile-wsl-paths.ts`,
-  `src/shared/execution-host/project-runtime-preference.ts`, `src/shared/file-access/wsl-paths.ts`. Daoris: later, only
-  when a repository or an agent CLI lives in WSL; the first slice would be a lane on the account.
+  `src/shared/execution-host/project-runtime-preference.ts`, `src/shared/file-access/wsl-paths.ts`. See
+  [execution](#where-work-runs) for the distinction between a profile, a program and the files it can see.
 
 ## Permissions, asks and approvals
 
@@ -156,6 +160,13 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 
 ## Sessions, feeds and in-chat switching
 
+- **Context window and usage.** See `src/main/claude/context-usage/claude-context-usage.ts`,
+  `src/main/codex/structured/journal/codex-context-usage.ts` and `src/main/acp/timeline/acp-context-usage.ts`.
+  The Claude result names each model's capacity. Each request has its own usage. Orca also asks the program for
+  a detailed report. Daoris [reads the stream](../rebuild/130-model-window.md) for the window and count, then
+  [asks for the breakdown](../rebuild/131-context-details.md) where the program can answer alongside other work.
+  It leaves a window unknown when only a different model has supplied a size.
+
 - **Agents feed.** `src/renderer/src/components/activity/thread-list/activity-thread-row.tsx`,
   `src/renderer/src/components/activity/thread-list/activity-thread-grouping.ts`,
   `src/shared/agent-status/presentation/agents-view-thread-filters.ts`. Rows with the last message, a meta line, hover
@@ -165,6 +176,7 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Attention policy.** `src/renderer/src/attention/agent-attention-policy.ts`, `src/renderer/src/attention/agent-attention-contract.ts`.
   Typed unread reasons, auto-acknowledge on screen, mute a workspace, a worker's finish goes to its asker.
   Daoris folds completion and read positions in Views. Mute is per session. Reading leaves asks open.
+  The same waiting list feeds the window and desktop reminders ([note 119](../rebuild/119-coming-back.md)).
 - **Status rolled up from agents; an unproven end reads unconfirmed.** `src/shared/worktree/row-display/worktree-status-rollup.ts`,
   `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts).
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**
@@ -177,6 +189,11 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Composer controls by priority; queued messages and Steer.** `src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx`,
   `src/renderer/src/components/native-chat/queue/`. Daoris: to take; Codex's `turn/steer` and `thread/queue/*` make the
   queue native there.
+- **Choosing an agent, a model and its effort.** `src/renderer/src/components/agent/AgentLaunchPicker.tsx`,
+  `src/renderer/src/components/agent/agent-picker-search-rows.tsx`, `src/renderer/src/components/agent/AgentPickerAgentRail.tsx`,
+  `src/renderer/src/components/agent/AgentLaunchEffortColumn.tsx`. Daoris took the rail of makers, the counts that follow
+  the search and the column for effort. Marking a model is apart from taking it ([note 188](../rebuild/188-model-catalogue.md)).
+  Levels nobody reported and levels that do not exist are two answers ([note 191](../rebuild/191-model-choices.md)).
 - **Ticks to jump in a long chat.** `src/renderer/src/components/native-chat/viewport/rail/`. Daoris: to take (the session transcript).
 - **An error boundary per region, with retry.** `RecoverableRenderErrorBoundary` (a component name; its file is not
   verified). Daoris: to take, so the transcript stays drawn when the rail fails.
@@ -220,22 +237,76 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Keep the computer awake while agents work.** `src/renderer/src/components/settings/agents/behavior/AgentAwakeSetting.tsx`.
   Daoris: to take (the scheduler holds the machine, with a tray); timed work dies on sleep.
 - **MCP servers: one list, chosen per agent and place.** `src/renderer/src/components/settings/mcp-servers/McpServersPane.tsx`,
-  `src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx`. Daoris: to take as columns of the cast
-  table (the roles and reach page).
+  `src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx`. A role chooses which personal and
+  project sources to bring. The driver reports what it found in [the conversation's setup](../rebuild/117-your-own-setup.md).
 - **Per-agent command, args and env overrides.** `src/renderer/src/components/settings/agents/launch/AgentCatalogRow.tsx`.
   Daoris: later, in `daoris.json` per workspace, not a window row.
 - **Notification categories, suppress while focused.** `src/renderer/src/components/settings/notifications/NotificationsPane.tsx`.
-  Daoris: to take.
+  Daoris uses the existing notification preference for permissions, questions and decisions. A focused window needs
+  no reminder. Clicking a Windows reminder returns to the waiting item ([note 119](../rebuild/119-coming-back.md)).
 - **A first-run guide that measures itself.** `src/renderer/src/components/setup-guide/`. Daoris: to take (*Get started*).
 - **A pseudo-locale for missed or clipped strings.** `src/shared/i18n/pseudo-localization.ts`. Daoris: to take as a
   doctrine check.
 - **Built-in browser.** `src/main/browser/`, `src/renderer/src/components/browser-pane/`. Daoris: rejected as a pane for
   now; open-link and preview-link first (the session links), later a gated browser tool for a role.
-- **WSL.** See account location above. Daoris: later, on a condition.
+- **WSL.** See [where work runs](#where-work-runs).
 - **Design tokens and type scale.** `src/renderer/src/assets/main.css`, `docs/STYLEGUIDE.md`. Daoris: rejected as a
   look (Daoris keeps its own tokens); layout and behaviour only.
 - **Rejected whole:** mobile, SSH, remote servers, cloud VMs, Monaco, the terminal's own settings, telemetry, managed
   configuration, the experimental page.
+
+## Where work runs
+
+Read at `3e8ba6e3bf3`. See [execution sites](../rebuild/102-execution.md) for the Daoris choices.
+The Windows HAL adapts `buildWslExecArgs` from `src/shared/shell/wsl/wsl-login-shell-command.ts`.
+Orca's five dollar-sign examples exercise the Windows argument parser in `CommandLinesTests`.
+See the [source and licence](../../THIRD-PARTY-NOTICES.md).
+
+- **Who owns the files, and who runs the program?** Orca's `src/shared/execution-host/project-runtime-preference.ts`
+  lets terminals and agents run in a distribution while its own Git handles a Windows drive on the Windows side.
+  The other option in `docs/site/content/docs/wsl-hosts.mdx` puts Git, terminals and files on one WSL 2 host.
+  Opening a share and moving project ownership have different effects. In Daoris a conversation alone can
+  start the work. Its files can be incoming material or a result, with no repository at all.
+  A project's files are [worked on by the system that keeps them](../rebuild/154-wsl-files.md), and there is no setting for it.
+- **Which integration is available?** Orca still supports bridged terminals. Its supervised chat needs native
+  placement (`src/main/provider-process/supervised-provider-child-location.ts`). See the suggested alternatives
+  in `src/main/agent-launch/agent-launch-wsl-host-recovery.ts` and the move away from the older bridge in
+  `src/shared/wsl-move/wsl-move-rollout-stage.ts`. The host's local socket uses a per-connection stdio bridge
+  (`src/main/wsl/orcad/wsl-orcad-stdio-bridge.ts`). The two uses of "bridge" describe different jobs.
+  See `src/main/runtime/repositories/wsl-host-windows-drive-folder-exemption.test.ts` for why a folder of
+  materials and a Git project get different treatment. Daoris can reuse its existing directory leases.
+- **Which installation did the person sign into?** See `src/main/claude-accounts/profiles/wsl/claude-profile-wsl-paths.ts`,
+  `src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts` and `src/renderer/src/components/onboarding/AgentStep.tsx`.
+  A successful probe in a terminal may say nothing about a chat or a bot on another host. Check and launch
+  in the same environment. Keep the origin of a driver's native resume mark. A different environment can
+  take up the work through the same session record, as a different maker can.
+- **What can wake a stopped distribution?** See `src/main/wsl/discovery/wsl-background-exec-gate.ts` and
+  `src/renderer/src/lib/agent-session/resume/history/launch-ai-vault-session.wsl-stopped.test.ts`.
+  Discovery, a person asking for work and an already scheduled job have different reasons to start a machine.
+  Keep that choice visible. A lost connection does not prove an action failed. Find its outcome before retrying.
+- **Which side owns each step?** Use the [driver boundary](../rebuild/72-drivers.md) and
+  [service contracts](../rebuild/100-plugin-services.md). Configuration resolves where to work.
+  Runtime keeps the choice with the attempt. HAL supplies that environment's files, processes and measurements.
+  A provider driver translates its own protocol. The kernel already records requests and judges permissions.
+  A new operating system needs no special case in the kernel or in a page action.
+
+### When another agent takes over
+
+These paths were read at `3e8ba6e3bf3` too. The questions apply even when every process runs on one machine.
+
+- **What already happened?** `src/main/external-conversations/external-conversation-delivery-receipts.ts`
+  recognises a repeated delivery and reports the unknown result of an interrupted one.
+  `src/main/runtime/orchestration/db/attempt-outcome-projection.ts` distinguishes a lack of evidence.
+  Check the brief a replacement writer receives in Daoris, as well as the interruption visible to the
+  original session. Reuse the act and its outcome in the record. A fresh agent can choose a fresh request id.
+- **Can the next agent open the material?** `src/main/native-chat/agent-session-wire/recovery/structured-agent-session-continuation-context.ts`
+  translates the transcript path for the recipient. A name and version should survive a change of location.
+  Give the recipient a usable view of that version through HAL. Keep paths out of free-form recovery logic.
+- **Who is still working?** `src/main/ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-process-client.ts`
+  explains why killing the launcher too soon can orphan the guest. See the separate POSIX example in
+  `src/main/provider-process/provider-group-orphan-guard.ts` for how to distinguish an absent group, a
+  terminated one and a check that could not establish ownership. Resolve this before reusing a writable
+  room. An independent task elsewhere can proceed.
 
 ## Repository and code dependency analysis
 

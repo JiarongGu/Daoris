@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Daoris.Captures" />
+    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" />
     <InternalsVisibleTo Include="Daoris.Capture.Tests" />
   </ItemGroup>

@@ -16,17 +16,25 @@ sealed class ConsoleLayout(Catalogue catalogue)
     string Detail(object value) => JsonSerializer.Serialize(value, detail);
     static string Join(params string?[] parts) => string.Join("  ", parts.Where(s => !string.IsNullOrEmpty(s)));
 
+    // What an act was about, or what a stretch of work folds away.
+    string? Did(Row row) => row.Did is { } did
+        ? Join(did.Tool, did.Path is null ? null : did.Path + (did.Line is { } line ? $":{line}" : null), did.To is null ? null : $"→ {did.To}", did.Code,
+            did.Within, did.Child is null ? null : $"session/{did.Child}", row.Delta is { } delta ? $"+{delta.Added} -{delta.Removed}" : null, did.Excerpt)
+        : row.Counts is { } counts ? string.Join(", ", counts.Append(row.Trouble).OfType<Words>().Select(catalogue.Say)) : null;
+
     IEnumerable<string> Rows(IEnumerable<Row> rows)
     {
         foreach (var row in rows)
         {
-            yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Navigation?.Position ?? row.Version}", catalogue.Say(row.Words), row.Text, row.Latest,
+            yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Navigation?.Position ?? row.Version}", row.Step is { } step ? catalogue.Say(step.Who) : null,
+                catalogue.Say(row.Words), row.Text, row.Question ?? row.Latest, row.Step?.Target, Did(row),
                 row.State is { } state ? catalogue.Say(state) : null, row.Detail is { } why ? catalogue.Say(why) : null, row.Quiet?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 row.Task?.Hold is { } hold ? catalogue.Say(hold) : null,
                 row.Terminal?.Operation, row.Acts.Count == 0 ? null : $"[{string.Join(' ', row.Acts)}]");
             if (row.Navigation is { Marked: { } mark } nav)
                 yield return $$"""  press {{row.Id}} seen @{{nav.Position}} {"mark":{{mark}}}""";
             if (row.Receipt is { } receipt) yield return Detail(receipt);
+            if (row.Machine is { } load) yield return Detail(load);
             // The window's lesson list, newest first. An entry in force says how to replace or withdraw it.
             foreach (var lesson in row.Task?.Lessons ?? [])
                 yield return Join($"  lesson/{lesson.Id}", catalogue.Say(lesson.State), catalogue.Say(lesson.Audience), lesson.Role,
@@ -84,7 +92,7 @@ sealed class ConsoleLayout(Catalogue catalogue)
         OpenReply { Snapshot: { } snapshot } open when name != "evidence" =>
             string.Join('\n', [.. Status(open.Status), $"{snapshot.Place} · {snapshot.Seq}", .. Rows(snapshot.Rows)]),
         WindowChange update => string.Join('\n', [$"[{update.Stream}] · {update.Change.Seq}", .. Rows(update.Change.Upsert),
-            .. update.Change.Remove.Select(gone => $"- {gone.Id} @{gone.Version}")]),
+            .. update.Change.Remove.Select(id => $"- {id}")]),
         PressReply result => Result(result, id),
         _ => Detail(data),
     };

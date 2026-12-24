@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
     <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
     <ProjectReference Include="..\Daoris.Driver.Grok\Daoris.Driver.Grok.csproj" />
+    <ProjectReference Include="..\Daoris.Driver.Acp\Daoris.Driver.Acp.csproj" />
   </ItemGroup>
   <Target Name="DriverProbes" BeforeTargets="BeforeCompile" Condition="'$(MSBuildProjectName)' == 'Daoris.Capture'">
     <ItemGroup>

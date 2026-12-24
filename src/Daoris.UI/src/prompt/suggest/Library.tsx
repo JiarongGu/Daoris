@@ -1,0 +1,64 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { TextField } from "../../forms/inputs/Text.tsx";
+import { Button, TextButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/icon.tsx";
+import { OptionList } from "../core/options.tsx";
+import { Segments } from "../parts/controls.tsx";
+import type { PromptTemplate } from "../types.ts";
+import { usePromptWords } from "../words.tsx";
+import { fillTemplate, parseTemplate } from "./template.ts";
+import "../../forms/styles/index.css";
+import "../styles/suggest.css";
+
+export interface TemplateFormProps {
+  template: PromptTemplate;
+  onUse: (text: string) => void;
+  onBack?: (() => void) | undefined;
+}
+
+/** 补全提示词里的空格，下面同时看得到填好的样子。 */
+export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
+  const words = usePromptWords();
+  const parsed = useMemo(() => parseTemplate(template.body), [template.body]);
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(parsed.blanks.map(blank => [blank.name, blank.preset])));
+  const left = parsed.blanks.filter(blank => !values[blank.name]?.trim()).length;
+  const set = (name: string, value: string) => setValues(before => ({ ...before, [name]: value }));
+  const send = (event: FormEvent) => { event.preventDefault(); onUse(fillTemplate(parsed, values)); };
+  return (
+    <form className="du-prompt-template" onSubmit={send}>
+      <button type="button" className="du-prompt-menu-back" onClick={onBack} disabled={!onBack}>{onBack && <Icon name="chevronLeft" size={15} />}<span>{template.title}</span></button>
+      <div className="du-prompt-template-body">
+        {parsed.blanks.map((blank, i) => (
+          <div key={blank.name} className="du-prompt-template-blank"><span>{blank.name}</span>
+            {blank.options.length > 0 && blank.options.length <= 5 ? <Segments size="sm" label={blank.name} value={values[blank.name]} options={blank.options.map(option => ({ id: option, label: option }))} onChange={value => set(blank.name, value)} />
+              : <TextField size="sm" aria-label={blank.name} placeholder={blank.options.length ? words.list(blank.options) : words.library.blank} value={values[blank.name] ?? ""} onValueChange={value => set(blank.name, value)} {...(i === 0 ? { "data-autofocus": "" } : {})} />}
+          </div>
+        ))}
+        <p className="du-prompt-template-result" aria-label={words.library.result}>
+          {parsed.parts.map((part, i) => typeof part === "string" ? part : <mark key={i} data-empty={values[part.blank]?.trim() ? undefined : ""}>{values[part.blank]?.trim() || part.blank}</mark>)}
+        </p>
+      </div>
+      <footer><small role="status">{left ? words.library.missing(left) : ""}</small><Button type="submit" size="sm" variant="solid">{words.library.use}</Button></footer>
+    </form>
+  );
+}
+
+export interface PromptLibraryProps {
+  templates: readonly PromptTemplate[];
+  /** 有空格的会先补全。 */
+  onUse: (text: string, template: PromptTemplate) => void;
+  onManage?: () => void;
+}
+
+export function PromptLibrary({ templates, onUse, onManage }: PromptLibraryProps) {
+  const words = usePromptWords();
+  const [open, setOpen] = useState<string>();
+  const template = templates.find(item => item.id === open);
+  if (template) return <TemplateForm key={template.id} template={template} onBack={() => setOpen(undefined)} onUse={text => onUse(text, template)} />;
+  return (
+    <OptionList label={words.library.title} search={words.library.search}
+      items={templates.map(item => ({ id: item.id, label: item.title, detail: item.detail ?? fillTemplate(parseTemplate(item.body), {}), icon: item.icon ?? "bookmark", group: item.category, more: parseTemplate(item.body).blanks.length > 0, keywords: [item.body] }))}
+      onPick={id => { const found = templates.find(item => item.id === id)!; if (parseTemplate(found.body).blanks.length) setOpen(id); else onUse(found.body, found); }}
+      footer={onManage && <TextButton tone="neutral" trailing="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.library.manage}</TextButton>} />
+  );
+}

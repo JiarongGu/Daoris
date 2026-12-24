@@ -244,14 +244,15 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - The gallery: a dev-only fixture page, not Storybook and no dependency. A `<name>.fixture.tsx` beside each atom and molecule
   draws its variants and states, its rows typed as the C# contract sends them and answered through Shenora's bridge
   fallback, at fixed instants with the page's one clock (`core/clock.ts`) held at one, so a figure drawn from it is the
-  same on any day. `npm run dev` in `src/Daoris.Page` serves it at `/gallery.html`, the index of every fixture;
-  `?id=molecules/menu` opens one in five frames (light and dark, English and Chinese, and narrow). The build reads
+  same on any day. `npm run dev` in `src/Daoris.Page` serves it at `/gallery.html`, which opens on
+  the window itself with every state beside it ([98](98-gallery.md)); `?id=<state>` opens one in five frames (light and dark, English and Chinese, and narrow). The build reads
   `index.html` alone, so the gallery never reaches `dist/`, and the layer check fails a shipped file that reaches it.
-  `npm run capture` starts the dev server and one headless Microsoft Edge, opens each fixture in each frame, waits for the
-  page to say it is drawn (`data-fixture-state`), and takes its picture under reduced motion into
-  `_fixtures/gallery/captures/` (`-- --to before` names another set, to compare a slice's before and after); it stops
-  every process it started on every path, Ctrl+C included: Edge over DevTools while its socket is open, otherwise
-  every process on the run's own profile folder.
+  `npm run capture` and the interaction test use [one runner](../../src/Daoris.Page/headless.ts).
+  It builds the development gallery once in memory and serves it to one headless Microsoft Edge.
+  Each frame draws under reduced motion and signals readiness with `data-fixture-state`.
+  Only an explicit capture takes a picture before the interaction, under `_fixtures/gallery/captures/`
+  (`-- --to before` names another set). The runner owns the DevTools pipe and a separate profile.
+  It closes the browser on completion or interruption. The next run clears folders left by a dead runner.
 
 **Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
 - Ported: `StoryStream`'s reading (root’s words on the sunken ground, the agent named with maker and model, a burst as

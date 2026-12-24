@@ -1,0 +1,35 @@
+/* 只管摆放，还有这个示例自己画的曲线和卡片。 */
+.sessions { height: calc(100dvh - 2 * clamp(12px, 2vw, 26px)); min-height: 540px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); overflow: hidden; }
+
+.sessions-beside { height: 100%; outline: none; }
+.sessions-decided { margin: 0; padding: 0; list-style: none; }
+.sessions-decided button { display: block; width: 100%; padding: .25rem .375rem; border-radius: calc(var(--du-radius) * .65); overflow-wrap: anywhere; }
+.sessions-decided button:hover { background: var(--du-hover); }
+
+.sessions-panel { display: flex; flex-direction: column; height: 100%; color: var(--du-ink); font: var(--du-text-sm)/1.5 var(--du-font); }
+.sessions-panel > header { display: flex; align-items: center; gap: .5rem; min-height: 2.875rem; padding: .25rem .625rem .25rem 1.125rem; }
+.sessions-panel h3 { flex: 0 1 auto; margin: 0; overflow: hidden; font-size: inherit; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sessions-panel small { color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.sessions-panel > header > div { display: flex; margin-left: auto; }
+.sessions-panel-room { flex: 1; display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-height: 0; overflow: auto; padding: .25rem .75rem .75rem; }
+
+.sessions-chat { height: 100%; min-height: 0; }
+.sessions-paper { margin: 0; padding-inline: .375rem; color: var(--du-ink); font: var(--du-text-sm)/1.8 var(--du-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
+.sessions-paper mark { border-radius: 2px; background: var(--du-found-now); color: var(--du-on-found-now); }
+.sessions-lines { margin: 0; padding: .5rem .625rem; color: var(--du-subtle); font: .6875rem/1.6 var(--du-font-mono); white-space: pre; }
+
+.sessions-tide { margin: 0; color: var(--du-ink); font-size: var(--du-text-xs); }
+.sessions-tide svg { display: block; width: 100%; height: 11rem; border-radius: var(--du-radius); background: var(--du-sunken); }
+.sessions-tide[data-small] { height: 100%; }
+.sessions-tide[data-small] svg { height: 100%; border-radius: 0; background: none; }
+.sessions-tide :is(path, line) { fill: none; vector-effect: non-scaling-stroke; }
+.sessions-tide line { stroke: var(--du-line); }
+.sessions-tide .sessions-tide-water { fill: color-mix(in srgb, var(--du-accent) 10%, transparent); }
+.sessions-tide-real { stroke: var(--du-accent); stroke-width: 2; }
+.sessions-tide-told { stroke: var(--du-ink); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .7; transition: d .6s var(--du-ease); }
+.sessions-tide ol { display: flex; justify-content: space-between; margin: .375rem 0 0; padding: 0; list-style: none; color: var(--du-subtle); font-variant-numeric: tabular-nums; }
+.sessions-tide figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-top: .625rem; color: var(--du-subtle); }
+.sessions-tide figcaption > span::before { content: ""; display: inline-block; width: 1rem; margin-right: .375rem; border-top: 2px solid var(--du-accent); vertical-align: middle; }
+.sessions-tide figcaption > [data-told]::before { border-top: 1.5px dashed var(--du-ink); opacity: .7; }
+.sessions-tide figcaption > b { margin-left: auto; color: var(--du-ink); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .sessions-tide-told { transition: none; } }

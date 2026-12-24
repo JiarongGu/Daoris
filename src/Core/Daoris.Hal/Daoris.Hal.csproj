@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The platform layer's contract (design 56, docs/rebuild/37-platform.md): what Daoris does with the machine, in words no
+       system owns. It references nothing; each system's implementation references it (Daoris.Hal.Windows). -->
+  <Import Project="..\..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>System contracts for Daoris platform implementations.</Description>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+</Project>

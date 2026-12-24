@@ -25,10 +25,33 @@ public sealed record AccountUsage
 public sealed record SessionTable
 {
     // A root can stop before its last descendant settles. Count the tree until then.
-    internal readonly record struct Writer(string Root, int Members);
-    internal ImmutableDictionary<string, Writer> Writers { get; init; }
+    // Conversations opened from one another can write in one folder side by side, so a folder lists its trees.
+    internal sealed record Writer(string Root, int Members, string Family);
+    internal ImmutableDictionary<string, ImmutableList<Writer>> Writers { get; init; }
 
-    public SessionTable(StringComparer folders) => Writers = ImmutableDictionary.Create<string, Writer>(folders);
+    public SessionTable(StringComparer folders) => Writers = ImmutableDictionary.Create<string, ImmutableList<Writer>>(folders);
+
+    /// <summary>The first conversation of the ones opened from one another or asked into one chat, whichever of them is asked.</summary>
+    internal string Family(string id)
+    {
+        while (Sessions.GetValueOrDefault(id) is { } s && (s.Parent?.Session ?? s.Origin?.Session ?? s.Circle) is { } earlier) id = earlier;
+        return id;
+    }
+
+    // A start holds its folder from the check to its first commit, before its own fact counts it.
+    internal SessionTable Hold(string folder, string id, string? from) => this with
+    {
+        Writers = Writers.SetItem(folder, Writers.GetValueOrDefault(folder, []).Add(new(id, 0, Family(from ?? id)))),
+    };
+
+    internal SessionTable Unhold(string folder, string id) =>
+        Writers.GetValueOrDefault(folder)?.Find(w => w.Root == id && w.Members == 0) is { } held ? Without(folder, held) : this;
+
+    SessionTable Without(string folder, Writer writer)
+    {
+        var left = Writers[folder].Remove(writer);
+        return this with { Writers = left.IsEmpty ? Writers.Remove(folder) : Writers.SetItem(folder, left) };
+    }
 
     public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
     // An opening can precede a resume or just settle a stopped session's outstanding door.
@@ -72,7 +95,7 @@ public sealed record SessionTable
 
     internal SessionTable Fold(SessionFact fact, long seq, DateTimeOffset now, out IEnumerable<Wake> wakes)
     {
-        var next = Fold(fact, seq);
+        var next = Fold(fact, seq, now);
         wakes = next.Wakes(this, fact, now);
         return next;
     }
@@ -96,20 +119,18 @@ public sealed record SessionTable
             yield return new(id, waiting.Limits.WaitSequence);
     }
 
-    public SessionTable Fold(SessionFact fact, long seq)
+    public SessionTable Fold(SessionFact fact, long seq, DateTimeOffset at = default)
     {
         var sessions = Sessions;
         if (fact is SessionFact.Requested { Parent: { } parent })
-            sessions = sessions.SetItem(parent.Session, Session.Fold(sessions[parent.Session], fact, seq));
+            sessions = sessions.SetItem(parent.Session, Session.Fold(sessions[parent.Session], fact, seq, at));
+        if (fact is SessionFact.Requested { Circle: { } circle } && sessions.TryGetValue(circle, out var first))
+            sessions = sessions.SetItem(circle, first with { Joined = first.Joined.Add(fact.Session) });
         var before = sessions.GetValueOrDefault(fact.Session);
+        // The first conversation is here whole, so the copy shares its words and reads nothing.
+        if (fact is SessionFact.Branched branch) fact = branch.With(line => sessions[before!.Origin!.Session].EntryAt(line.Source));
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
-        var session = Session.Fold(before, fact, seq);
-        if (fact is SessionFact.Requested { Previous: { } previous } && sessions[previous] is { Handed: { } handed } writer)
-            session = session with
-            {
-                Handed = handed with { Worked = [.. writer.Workers.Distinct()] },
-                PendingBrief = session.PendingBrief + "\n\n" + handed.Input,
-            };
+        var session = Session.Fold(before, fact, seq, at);
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),
@@ -122,7 +143,7 @@ public sealed record SessionTable
                 SessionFact.Moved move => Work.SetItem(session.Id, move.To),
                 _ => Work,
             },
-            Writers = Writing(before, session),
+            Writers = Writing(sessions, before, session),
             Probes = fact switch
             {
                 // A shared wake links to the answering turn. Only the original reset owns the probe.
@@ -135,14 +156,18 @@ public sealed record SessionTable
         };
     }
 
-    ImmutableDictionary<string, Writer> Writing(Session? before, Session after)
+    ImmutableDictionary<string, ImmutableList<Writer>> Writing(ImmutableDictionary<string, Session> sessions, Session? before, Session after)
     {
         static bool Writes(Session? s) => s is { Ended: false } && (s.Parent is not null || s.State != SessionState.Stopped);
         if (Writes(before) == Writes(after)) return Writers;
-        var folder = after.Folder;
-        var writer = Writers.GetValueOrDefault(folder, new Writer(after.Id, 0));
-        var count = writer.Members + (Writes(after) ? 1 : -1);
-        return count == 0 ? Writers.Remove(folder) : Writers.SetItem(folder, writer with { Members = count });
+        var (folder, root) = (after.Folder, after);
+        while (root.Parent is { } parent && sessions.TryGetValue(parent.Session, out var above)) root = above;
+        var held = Writers.GetValueOrDefault(folder, []);
+        var writer = held.Find(w => w.Root == root.Id);
+        var count = (writer?.Members ?? 0) + (Writes(after) ? 1 : -1);
+        var rest = writer is null ? held : held.Remove(writer);
+        if (count > 0) rest = rest.Add(new(root.Id, count, writer?.Family ?? Family(root.Origin?.Session ?? root.Circle ?? root.Id)));
+        return rest.IsEmpty ? Writers.Remove(folder) : Writers.SetItem(folder, rest);
     }
 
     // Project the pending end and replay the committed end from the same scope's history.

@@ -2,14 +2,24 @@
   "version": 1,
   "doors": {
     "hand_back": { "kind": "act.hand_back@1", "is": "tool" },
+    "read_source": { "kind": "act.read_source@1", "is": "tool" },
+    "ask": {
+      "kind": "act.ask@1", "is": "tool",
+      "description": "Ask a colleague what they can judge or know better than you: a role you may hand work to, any role with someone here to answer, or one session by its id. Name a companion beside the role to ask that one in particular. It returns at once with the question's id. Go on with what does not depend on the answer, or end your turn: the answer comes to you as your next message, and so does word that none will come. To ask more, give the session named in the first line of the answer: that colleague goes on with all it was asked, looked at and answered before. Ask by role or companion again for someone who starts fresh, such as a second view that should not follow from the first. Name in materials the files it should look at and leave them out of your words: it opens them itself, also where it works for another project, and files can come back with the answer. Use it for an answer you need to go on. To give away a part of the work, use split where you have it."
+    },
+    "helper.start": {
+      "kind": "act.helper.start@1", "is": "tool",
+      "description": "Start a helper on part of your work, in your folder and with your role and permissions. It returns at once with the helper's session. Several can work side by side on parts that do not touch the same files. Go on with the rest, or end your turn: each result comes to you as your next message."
+    },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task and its state. Omit task for your own claim. Report progress as working. hand_back ends your session and passes on what your brief asks for, to be checked by another agent; nothing is passed on before it. Hand back once waits clear and every child settles. A read-only retrospective reads its source, then hands back proposal text. Abandonment is final. Abandon an idle task to give back its folder.",
+      "description": "Read a task and its state. Omit task for your own claim, or in a conversation the person opened with you for everything handed out from it. Report progress as working. hand_back ends your session and passes on what your brief asks for, to be checked by another agent; nothing is passed on before it. With parts still out, hand_back leaves your words for whoever goes on when they are back; read what you handed out with status and its task. A read-only retrospective reads its source, then hands back proposal text. Abandonment is final. Abandon an idle task to give back its folder. With colleagues true, and nothing else, it tells how things stand now with those you can name as companion in split and ask: who usually works in this project, whom else the person has named, where else each of them works and as what, and whom your role may hand work to.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
           "task": { "type": "string", "minLength": 1 },
-          "status": { "type": "string", "enum": ["working", "abandoned"] }
+          "status": { "type": "string", "enum": ["working", "abandoned"] },
+          "colleagues": { "type": "boolean" }
         }
       }
     }

@@ -16,7 +16,8 @@ sealed partial class Server : StandaloneCodexServer
 
     public Server() : base(Patience.Token) => Machine = new StandIn(this, Files, Processes);
 
-    sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes) : Captures.Machine(files, processes, new MemoryPaths())
+    sealed class StandIn(Server server, MemoryFiles files, FakeProcesses processes)
+        : Captures.Machine(files, processes, new MemoryPaths(), processes.Clock)
     {
         public override Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
             path == "/alias" ? Task.FromResult(new CallResult<FileEntry>(null, Value: new(true, 0, default, "/cast")))
@@ -30,7 +31,7 @@ sealed partial class Server : StandaloneCodexServer
 
         public override async Task<int> EndedAsync(string name, CancellationToken ct)
         {
-            // Lose the receipt only after Play has checked EOF. Cancelling earlier races its read with Kill.
+            // Lose the receipt only after Play has checked EOF.
             var exit = await base.EndedAsync(name, ct);
             return server.LoseExit ? throw new OperationCanceledException() : exit;
         }
@@ -42,10 +43,10 @@ sealed partial class Server : StandaloneCodexServer
         }
 
         public override async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-            IReadOnlyDictionary<string, string> env, CancellationToken ct)
+            IReadOnlyDictionary<string, string> env, ProgramGrace grace, CancellationToken ct)
         {
             await files.CreateFolderAsync(FilePath.Parse(folder));
-            return await base.StartAsync(program, args, folder, env, ct);
+            return await base.StartAsync(program, args, folder, env, grace, ct);
         }
     }
 }

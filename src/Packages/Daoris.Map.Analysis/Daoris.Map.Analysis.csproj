@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What projects provide and use, read from their files, and who depends on whom (docs/rebuild/164-project-dependencies.md). The caller gives the files, so it
+       knows no kernel, no Hal and no Git. -->
+  <Import Project="..\..\Rebuild.props" />
+  <Import Project="..\..\Banned.props" />
+  <PropertyGroup>
+    <Description>Read what projects provide and use from their manifests and declarations, match them, and find whom a change reaches.</Description>
+    <PackageGuide>164-project-dependencies.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+</Project>

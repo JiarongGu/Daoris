@@ -1,184 +1,63 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { IconButton } from "@daoris/ui/foundation";
+import { TabStrip } from "@daoris/ui/navigation";
+import type { Visit } from "../core/navigation.ts";
+import { useOutputs } from "../core/outputs.ts";
 import type { Pane, Store } from "../core/store.ts";
-import { controls } from "../core/press.ts";
-import { useQuery } from "../core/query.ts";
-import { label, say, ui } from "../core/translate.ts";
-import type { PaneIndex, Row } from "../gen/views.ts";
+import { say, ui } from "../core/translate.ts";
+import { part } from "../core/view.ts";
 import { Box } from "../atoms/box.tsx";
-import { Button } from "../atoms/button.tsx";
-import { Diff } from "../atoms/diff.tsx";
-import { ApplicationLink, DocumentPreview } from "../atoms/document.tsx";
-import { Field } from "../atoms/field.tsx";
-import { Heading, Paragraph, Text } from "../atoms/text.tsx";
-import { Output } from "../atoms/timeline.tsx";
-import { Time } from "../atoms/time.tsx";
-import { Tabs } from "../molecules/tabs.tsx";
-import { Facts } from "../molecules/facts.tsx";
-import { Feedback } from "../molecules/press.tsx";
+import { Loading } from "../molecules/notice.tsx";
+import { Requests } from "./attention.tsx";
 import { Terminal } from "../molecules/terminal.tsx";
-import { Requests } from "../molecules/permissions.tsx";
+import { Context } from "./context.tsx";
+import { listOf, type Desk } from "./desk.ts";
+import { Changes, Files } from "./files.tsx";
+import { Outputs, TaskOutputs } from "./outputs.tsx";
+import { Plan } from "./plan.tsx";
 import "./inspector.css";
 
-type Props = { store: Store; pane: Pane; session: Row };
-const tabs: Pane["tab"][] = ["file", "changes", "terminal", "plan", "artifacts", "preview"];
+// What came of the work and where it was done are read all the time. How it went is a press away, on the same line.
+const main = ["artifacts", "file", "changes"] as const, aside = [["plan", "checklist"], ["context", "layers"], ["terminal", "terminal"]] as const;
 const title = (name: string) => say({ key: "inspect." + name });
 
-export function Inspector({ store, pane, session, close, overlay }: Props & { close: () => void; overlay: boolean }) {
-  const { status, refusal } = store.read();
+/// The desk beside a conversation or a task: everything it was given and everything it made, to read, compare, take away and follow back. The column it
+/// stands in opens it, gives it the whole window and puts it away.
+export const Inspector = part(function Inspector({ store, pane, visit, overlay }: { store: Store; pane: Pane; visit: Visit; overlay: boolean }) {
+  const { rows, place, status, refusal } = store.read(), subject = rows.get(place);
   const panel = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    // The button that opened this path was part of the previous reading.
-    if (!panel.current?.closest("aside")?.contains(document.activeElement)) panel.current?.focus();
-  }, [pane]);
+  useLayoutEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [pane.tab, pane.path, pane.version, pane.against]);
+  if (!subject) return null;
+  const list = listOf(pane, subject), turn = (tab: Pane["tab"]) => { if (tab !== pane.tab || pane.path) store.choosePane({ tab }); };
+  // A list and what is read from it scroll each for itself, so they take the whole panel.
+  const split = list === "artifacts" || list === "changes";
   return <>
-    <Box padding="regular" edge="bottom" layout="stack">
-      <Box layout="split">
-        <Heading>{title(pane.tab)}</Heading>
-        <Button onClick={close} aria-label={ui("inspect.close")} title={ui("inspect.close")}>×</Button>
-      </Box>
-      <Tabs panel="inspector" label={ui("inspect.open")} options={tabs} display={title} value={pane.tab}
-        choose={key => {
-          if (key !== pane.tab) store.choosePane({ tab: key as Pane["tab"],
-            ...(key === "file" || key === "preview") && pane.tab !== "artifacts" &&
-              { path: pane.path, observation: pane.observation } });
-        }} />
-    </Box>
-    <Box id="inspector" region="inspection" role="tabpanel" aria-labelledby={"inspector-" + pane.tab}
-      reference={panel} tabIndex={0} padding="regular">
-      {overlay && <Requests cards={status?.asks ?? []} actions={store.actions} />}
-      {status?.ready && !refusal ? pane.tab === "terminal" ?
-        <Terminal actions={store.actions} row={store.read().rows.get("terminal/" + session.id.slice(8))} folder={session.folder} /> :
-        <Reading key={JSON.stringify([pane, status.stream])} store={store} pane={pane} session={session} />
-        : <Paragraph>{ui("views.replaying")}</Paragraph>}
-    </Box>
-  </>;
-}
-
-function Plan({ index, session, store }: { index: PaneIndex; session: Row; store: Store }) {
-  return <>
-    <Heading level={3}>{ui("views.entry.brief")}</Heading>
-    <Paragraph lines>{session.evidence.request?.brief}</Paragraph>
-    {index.tasks.map(task => <Box key={task.id} layout="stack" padding={task.depth ? "start" : "small"}>
-      <Button full variant="ghost" onClick={() => store.visitTask(task.id)}>{"› ".repeat(task.depth)}{task.title} · {say(task.state)}</Button>
-      {task.blockers.map(({ words, target }) => <Button key={target} onClick={() => store.visitTask(target!)}>
-        {say(words)} {store.read().rows.get(target!)?.text}
-      </Button>)}
-    </Box>)}
-    <Heading level={3}>{ui("inspect.steps")}</Heading>
-    {!index.steps.length && <Text tone="soft">{ui("inspect.noSteps")}</Text>}
-    {index.steps.map(({ status, text }, i) => <Box key={i} layout="panel" tone={status === "inProgress" ? "accent" : undefined}>
-      <Text tone="meta">{i + 1} {status && (["pending", "inProgress", "completed"].includes(status) ? title(status) : status)}</Text>
-      <Paragraph lines>{text}</Paragraph>
-    </Box>)}
-  </>;
-}
-
-function Artifacts({ index, store }: { index: PaneIndex; store: Store }) {
-  return <>
-    {!index.artifacts.length && <Paragraph tone="soft">{ui("inspect.none")}</Paragraph>}
-    {index.artifacts.map((item, i) => <Box key={i} layout="stack">
-      {item.turn !== index.artifacts[i - 1]?.turn &&
-        <Heading level={3}>{ui("views.turn", { number: String(item.turn) })}</Heading>}
-      <Box layout="panel">
-        <Box layout="split"><Text tone="strong">{title(item.kind)}</Text><Time iso={item.at} brief /></Box>
-        {item.path ? <Button full variant="ghost" onClick={() => store.choosePane({
-          tab: "file", path: item.path, line: item.line, observation: item.seq })}>
-          {item.path}{item.line && "#" + item.line}
-        </Button> : <>
-          <Text tone="preview">{item.text}</Text>
-          {item.notKept ? <Text tone="attention">{ui("inspect.notKept")} {item.notKept}</Text> :
-            <Button onClick={() => store.choosePane({ tab: "artifacts", path: String(item.seq) })}>
-              {item.kept ?? ui("inspect.show")}
-            </Button>}
-        </>}
-      </Box>
-    </Box>)}
-  </>;
-}
-
-function Reading({ store, pane, session }: Props) {
-  const { tab, path = "", line, committed } = pane;
-  const diff = tab === "changes";
-  const file = tab === "file" || tab === "preview";
-  const mode = tab === "artifacts" && !path ? "index" :
-    tab === "artifacts" ? "artifact" : diff && committed ? "committed" : tab;
-  const [address, edit] = useState(path);
-  const [query, change] = useState<{ trail: number[]; stamp?: string }>({ trail: [0] });
-  const position = session.navigation?.position ?? session.evidence.seq;
-  const offset = query.trail.at(-1)!;
-  const refresh = () => change({ trail: [0] });
-  const paging = useRef<HTMLElement>(null);
-  const result = useQuery(async () => ({
-    position, reply: await store.actions.query(session.id, session.version, "inspect",
-      { mode, path, offset, stamp: query.stamp, line, observation: pane.observation?.toString() }),
-  }), [store, query.trail], { revalidate: query });
-  const { page, index, refusal, readAt, warning } = result?.reply ?? {};
-  const stamp = page?.stamp ?? index?.stamp ?? query.stamp;
-  const stalePlan = index?.tasks.some(task => store.read().rows.get(task.id)?.version !== task.version);
-  useEffect(() => {
-    if (!stamp || !result || refusal) return;
-    const validate = () => change({ trail: query.trail, stamp });
-    window.addEventListener("focus", validate);
-    return () => window.removeEventListener("focus", validate);
-  }, [stamp, query, result, refusal]);
-  const next = page?.next ?? index?.next;
-  const turnPage = (trail: number[]) => {
-    paging.current?.focus();
-    change({ trail, stamp });
-  };
-  const open = (path: string) => store.choosePane({ tab, path, committed });
-  const send = controls(session, store.read().status?.asks).composer.includes("send") &&
-    !store.actions.busy(session.id, "send") ? (lines: string) => void store.actions.sendLines(session, path, lines) : undefined;
-  const text = page?.text;
-  const links = [...new Set(text?.match(/https?:\/\/[^\s<>"')]+/gi))].slice(0, 10);
-  return <Box layout="stack">
-    {file && <Box layout="toolbar">
-      <Field label={ui("inspect.path")} value={address} edit={edit} submit={() => open(address)} />
-      <Button onClick={() => open(address)}>{ui("inspect.show")}</Button>
+    {!subject.task && <Box region="desk-head" edge="bottom" padding="small">
+      <TabStrip size="sm" variant="soft" label={ui("inspect.open")} value={list} onValueChange={id => turn(id as Pane["tab"])} items={main.map(id => ({ id, label: title(id) }))}
+        tabId={id => "inspector-" + id} panelId={() => "inspector"} trailing={aside.map(([id, icon]) => <IconButton key={id} id={"inspector-" + id} size="xs" icon={icon} label={title(id)}
+          pressed={list === id} aria-controls="inspector" onClick={() => turn(id)} />)} />
     </Box>}
-    {tab === "preview" && <ApplicationLink address={address} />}
-    {diff && <Box layout="toolbar">
-      {[false, true].map(only => <Button key={String(only)} aria-current={!!committed === only ? "page" : undefined}
-        onClick={() => store.choosePane({ tab, committed: only })}>{ui(only ? "inspect.committed" : "inspect.working")}</Button>)}
-    </Box>}
-    <Box layout="toolbar" reference={paging} tabIndex={-1}>
-      {path && <Button onClick={() => open(file ? path.split("/").slice(0, -1).join("/") : "")}>
-        ↑ {file ? ui("folder") : title(tab)}
-      </Button>}
-      <Button onClick={refresh}>{ui("press.refresh")}</Button>
-      {query.trail.length > 1 && <Button onClick={() => turnPage(query.trail.slice(0, -1))}>{ui("map.previous")}</Button>}
-      {next != null && <Button onClick={() => turnPage([...query.trail, next])}>{ui("map.next")}</Button>}
+    <Box id="inspector" region="inspection" role={subject.task ? "region" : "tabpanel"} label={subject.task ? ui("inspect.open") : undefined}
+      aria-labelledby={subject.task ? undefined : "inspector-" + list} tabIndex={0} padding={split ? undefined : "regular"} reference={panel}>
+      {overlay && <Requests store={store} />}
+      {!status?.ready || refusal ? <Loading>{ui("views.replaying")}</Loading>
+        : subject.task ? <TaskOutputs store={store} pane={pane} subject={subject} visit={visit} />
+        : <Conversation key={status.stream} store={store} pane={pane} subject={subject} visit={visit} />}
     </Box>
-    {path && tab !== "artifacts" && <Text tone="strong">{path}{line && "#" + line}</Text>}
-    {!result ? <Box role="status">{ui("loading")}</Box> : refusal ?
-      <Box role="alert" fill="warning" padding="regular">{say(refusal.words)} {refusal.text}</Box> : <>
-      {readAt && <Text tone="caption">{ui("inspect.snapshot")} · <Time iso={readAt} /></Text>}
-      {(warning || result.position !== position || stalePlan) && <Box fill="warning" padding="compact" role="status">
-        {stalePlan ? ui("inspect.stalePlan") : label(warning) ?? ui("inspect.activity")}
-      </Box>}
-      {index && (tab === "plan" ? <Plan index={index} store={store} session={session} /> : <Artifacts store={store} index={index} />)}
-      {page && <>
-        <Facts items={[[ui("inspect.base"), page.base], [ui("candidate"), page.candidate],
-          [ui("tasks.branch"), page.destination && page.destination + " · " + page.head],
-          [ui("inspect.modified"), page.modified && <Time iso={page.modified} />], [ui("inspect.bytes"), page.bytes]]} />
-        {page.items?.map(item => <Button full variant="ghost" key={item.path} onClick={() => open(item.path)}>
-          {item.folder ? "▸ " : ""}{item.path}{item.untracked && " · " + ui("inspect.untracked")}
-        </Button>)}
-        {page.items?.length === 0 && <Paragraph tone="soft">{ui(diff ? "inspect.clean" : "inspect.empty")}</Paragraph>}
-        {file && !page.items && <Button onClick={() => store.choosePane({
-          tab: tab === "preview" ? "file" : "preview", path, observation: pane.observation })}>
-          {title(tab === "preview" ? "file" : "preview")}
-        </Button>}
-        {diff && text !== undefined ? <>
-          <Button onClick={() => store.choosePane({ tab: "file", path })}>{ui("inspect.file")}</Button>
-          <Feedback actions={store.actions} row={session.id} names={["send"]} />
-          <Diff text={text} send={send} />
-        </> : tab === "preview" && !page.items ?
-          <DocumentPreview path={path} image={page.image} text={text} complete={!next && !offset} /> :
-          text !== undefined && <Output label={path || title(tab)} text={text} />}
-        {text === "" && <Text tone="soft">{ui("inspect.emptyFile")}</Text>}
-        {links.map(link => <ApplicationLink key={link} address={link} />)}
-      </>}
-    </>}
-  </Box>;
+  </>;
+});
+
+function Conversation({ store, pane, subject, visit }: Desk) {
+  const { index, earlier } = useOutputs(store, subject);
+  // The agent's own writing is what makes a file on screen old. Nothing else it does needs the folder read again.
+  const wrote = (path?: string) => index?.artifacts.find(item => path === undefined ? item.kind === "output" || item.kind === "patch"
+    : item.kind === "output" && item.path === path)?.seq;
+  switch (listOf(pane, subject)) {
+    case "artifacts": return <Outputs store={store} pane={pane} subject={subject} visit={visit} index={index} earlier={earlier} written={wrote} />;
+    case "changes": return <Changes store={store} pane={pane} subject={subject} visit={visit} index={index} written={wrote} />;
+    case "file": return <Files key={pane.path + "#" + pane.line} store={store} pane={pane} subject={subject} visit={visit} written={wrote(pane.path)} />;
+    case "context": return <Context session={subject} store={store} open={visit} />;
+    case "plan": return <Plan store={store} pane={pane} subject={subject} visit={visit} />;
+    case "terminal": return <Terminal actions={store.actions} row={store.read().rows.get("terminal/" + subject.id.slice(8))} folder={subject.folder} />;
+  }
 }

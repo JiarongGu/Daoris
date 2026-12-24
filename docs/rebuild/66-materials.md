@@ -31,7 +31,8 @@ task record, so a writer's room can go away without taking the source with it.
 
 ## Follow the table
 
-The desktop reads the selected files as UTF-8 text. The window and the console use the
+The desktop reads a short text file as its words. A longer one, [a batch of them](182-many-files-at-once.md), or a file
+of any other kind, goes as [the file itself](103-materials.md). The window and the console use the
 same open request. A person can still give just the brief. Here is the part of the
 request that carries material.
 
@@ -98,8 +99,8 @@ home. Neither project had a repository. No message went out to the club.
 
 > 【潮间带】白鹭组请于 09:20 在风铃湾集合，记得带望远镜。
 
-This run used the Host console. Separate page tests exercise file selection (including
-a slow read overtaken by another pick of the same name), a change of direction and
+This run used the Host console. Separate page tests exercise file selection (at the
+time including a slow read overtaken by another pick of the same name, where [both now stay](182-many-files-at-once.md#names)), a change of direction and
 the download link. We then opened the same trial home in the desktop and clicked
 the result link. WebView2 reported a cancelled download. Shenora's host had
 cancelled it by default. With the window handing its plain-text result to WebView2,

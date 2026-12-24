@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The process package alone, against real programs of the tests' own: the contract's checks, the tables of its rules, and hosts that die
+       with programs running. No repository, distribution or file watch is touched and nothing of Daoris.Hal.Windows loaded. -->
+  <Import Project="..\..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Daoris.Hal.Windows.Tests</RootNamespace>
+    <!-- Program.cs is the entry instead: a host the host cases start and end as a crash would. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Core\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\..\..\src\Packages\Daoris.Hal.Windows.Processes\Daoris.Hal.Windows.Processes.csproj" />
+    <ProjectReference Include="..\..\Daoris.Testing\Daoris.Testing.csproj" />
+  </ItemGroup>
+</Project>

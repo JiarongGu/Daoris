@@ -21,7 +21,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
     public async Task An_extra_member_attaches_by_name_and_alone_can_publish_its_fact()
     {
         const string fact = "board.changed@1";
-        var services = Wiring.Compose(new Service("board", [fact], [], []));
+        var services = Wiring.Core.With(new("board", [fact], [], []));
         using var record = new Record();
         await using var bus = Microkernel.Open(record, clock, services.Charter, FakeClock.Retry, FakeClock.Lease);
         var members = services.Attach(bus);

@@ -1,18 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { RailSection } from "@daoris/ui/context";
+import { TerminalView } from "@daoris/ui/developer";
 import type { BoardCheck, BoardLanding, BoardNote, BoardResult, FixAttempt, Row, TaskPin } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import type { HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button, Download } from "../atoms/button.tsx";
+import { size } from "../atoms/size.ts";
 import { Paragraph, Text } from "../atoms/text.tsx";
-import { Materials } from "./materials.tsx";
 import { Time } from "../atoms/time.tsx";
-import { Output, Timeline } from "../atoms/timeline.tsx";
+import { Timeline } from "../atoms/timeline.tsx";
+import { Excerpt } from "./excerpt.tsx";
 import { Facts, Fold } from "./facts.tsx";
 import { OperationFeedback } from "./press.tsx";
 
 type Link = (target: string) => void;
+type Props = { row: Row; link: Link; store: Store };
 
 function Session({ id, link }: { id: string; link: Link }) {
   return <Button variant="ghost" onClick={() => link("session/" + id)}>{ui("views.entry.session", { name: id })}</Button>;
@@ -45,7 +49,7 @@ function Check({ check, link }: { check: BoardCheck; link: Link }) {
           [ui("tasks.round"), check.round > 1 && check.round],
         ]} />
         {reason && <Paragraph lines>{reason}</Paragraph>}
-        {output !== undefined && (output ? <Output label={ui("output")} text={output} /> :
+        {output !== undefined && (output ? <TerminalView fit={16} title={ui("output")} text={output} defaultFollow={false} /> :
           <Text tone="muted">{ui("tasks.emptyOutput")}</Text>)}
         {review && <>
           <Facts items={[
@@ -107,9 +111,8 @@ function Note({ note }: { note: BoardNote }) {
   </Box>;
 }
 
-type Props = { row: Row; link: Link; store: Store };
-
-function History({ row, link, store }: Props) {
+/// The record itself, page by page, for whoever needs more than the story told from it.
+export function History({ row, link, store }: Props) {
   const { actions } = store;
   const page = store.tasks.history(row.id);
   const { bookmark, revision } = row.task!;
@@ -159,7 +162,7 @@ function History({ row, link, store }: Props) {
           {event.pin && event.checks && <Candidate pin={event.pin} />}
           {event.checks?.map((check, index) => <Check key={index} check={check} link={link} />)}
           {event.landing && <Landing landing={event.landing} />}
-          {event.result && <Result result={event.result} row={row} store={store} link={link} />}
+          {event.result && <><Text tone="strong">{titleOf(row)}</Text><Given result={event.result} row={row} store={store} link={link} /></>}
           {event.note && <Note note={event.note} />}
         </Box>,
       }))} /> : <Text tone="muted">{ui("tasks.emptyPage")}</Text>)}
@@ -167,21 +170,44 @@ function History({ row, link, store }: Props) {
   </Fold>;
 }
 
-// Plain work's result as it came back: the text itself first, then who wrote and who read it, and what actually ran.
-// A part's reply names the request it goes back to; only that request's whole result is read.
-function Result({ result, row, store, link }: Props & { result: BoardResult }) {
-  const reply = row.task?.answers && !row.task.repository;
-  const title = row.task?.repository ? "tasks.submission" : reply ? "tasks.reply" : "tasks.result";
-  const writer = store.read().rows.get("session/" + result.writer)?.evidence.ran;
+const titleOf = ({ task }: Row) => ui(task?.repository ? "tasks.submission" : task?.answers ? "tasks.reply" : "tasks.result");
+
+/// What the work gave back, beside the page that tells how it came about. Its first lines come first, because they are what the person asked for, and the
+/// whole is one press away. Who wrote it, who read it and what actually ran stay behind it.
+/// A part's reply names the task it goes back to; only that task's whole result is read.
+export function Result({ row, store, link, files }: Props & { /** The lines of the files that came with it. */ files: ReactNode }) {
+  const result = row.task!.result;
+  return result ? <RailSection id="rail/result" title={titleOf(row)} needed={row.signal === "you"}><Box data-page-slot="" padding="compact">
+    <Given result={result} row={row} store={store} link={link} files={files} />
+  </Box></RailSection> : null;
+}
+
+function Given({ result, row, store, link, files }: Props & { result: BoardResult; files?: ReactNode }) {
+  const reply = row.task?.answers && !row.task.repository, title = titleOf(row);
+  const rows = store.read().rows, writer = rows.get("session/" + result.writer)?.evidence.ran;
   const reader = result.reader;
-  return <Box edge="top" layout="stack" region="task-result">
-    <Text tone="strong">{ui(title)}{result.verdict && <> · {say(result.verdict)}</>}</Text>
-    <Paragraph lines>{result.text}</Paragraph>
+  const assessment = [rows.get("session/" + reader?.session)?.who, result.verdict && say(result.verdict)].filter(Boolean).join(" · ");
+  return <Box layout="stack" region="task-result">
+    <Excerpt tone="read" article text={result.text} />
     {/* The text as read: a result still being read is not yet the one to keep. */}
     {!result.reading && result.text && <Box layout="toolbar">
-      <Download name={(row.text || ui(title)).replace(/[\\/:*?"<>|]/g, "_") + ".txt"} text={result.text}>{ui("tasks.download")}</Download>
+      <Download name={(row.text || title).replace(/[\\/:*?"<>|]/g, "_") + ".txt"} text={result.text}>{ui("tasks.download")}</Download>
+      {row.id === store.read().place && result === row.task?.result && <Button onClick={() => store.choosePane({ tab: "artifacts" })}>{ui("desk.beside")}</Button>}
     </Box>}
-    <Facts items={[
+    {!!result.files?.length && <Box layout="stack">
+      <Text tone="strong">{ui("desk.resultFiles")}</Text>
+      {/* Only the newest version's files open here. An earlier one still names what came with it. */}
+      {files ?? <Box layout="toolbar">{result.files.map(({ name, bytes }) => <Text key={name} tone="muted">{name} · {size(bytes)}</Text>)}</Box>}
+    </Box>}
+    {result.reading && <Text tone="soft">{ui("tasks.reading")}</Text>}
+    {reply && <Text tone="muted">{ui("tasks.readWithRequest")}</Text>}
+    {result.verdict?.key === "views.review.pass" && result.findings
+      ? <Fold summary={assessment}><Paragraph lines>{result.findings}</Paragraph></Fold>
+      : (result.verdict || result.findings) && <Box layout="stack" tone="accent" padding="start">
+        <Text tone="strong">{assessment}</Text>
+        {result.findings && <Paragraph lines>{result.findings}</Paragraph>}
+      </Box>}
+    <Fold summary={ui("show.details")}><Facts items={[
       [ui("tasks.changes"), result.changes > 0 && result.changes],
       [ui("tasks.writer"), <Session id={result.writer} link={link} />],
       [ui("actual"), writer ? [writer.provider, writer.model ?? ui("views.unreported")].join(" · ") : ui("views.unreported")],
@@ -191,32 +217,23 @@ function Result({ result, row, store, link }: Props & { result: BoardResult }) {
       [ui("effort"), reader && (reader.effort ?? ui("views.unreported"))],
       [ui("views.review.family"), reader?.family],
     ]} />
-    {result.reading && <Text tone="wait">{ui("tasks.reading")}</Text>}
-    {reply && <Text tone="muted">{ui("tasks.readWithRequest")}</Text>}
-    {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
-    {result.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
-      <Paragraph lines>{result.findings}</Paragraph></>}
+    {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}</Fold>
   </Box>;
 }
 
-export function Delivery({ row, link, store }: Props) {
-  const task = row.task!;
-  return <>
-    <Materials materials={task.materials} />
-    {task.answers && <Button variant="ghost" onClick={() => link(task.answers!)}>
-      {ui("tasks.repliesTo")} · {store.read().rows.get(task.answers)?.text ?? task.answers}
-    </Button>}
-    {task.previous && <Fold summary={<>
-      <Text tone="warning">{ui("tasks.replaced")}</Text><Text>{task.previous.tree}</Text>
-    </>}><Candidate pin={task.previous} /></Fold>}
-    {task.fix && <Fix fix={task.fix} link={link} />}
-    {task.pin && <Candidate pin={task.pin} />}
-    {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
-    {task.result && <Result result={task.result} row={row} store={store} link={link} />}
-    {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
-    {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
-    {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}
-    {task.notes.map((note, index) => <Note key={index} note={note} />)}
-    <History store={store} row={row} link={link} />
-  </>;
+/// What a repository asked of the change and what became of it, for work that has one.
+export function Checks({ row: { task, signal }, link }: { row: Row; link: Link }) {
+  const { repository, previous, fix, pin, outcome, hold, requirements = [], landings = [] } = task!;
+  if (!repository || !previous && !fix && !pin && !outcome && !hold && !requirements.length && !landings.length) return null;
+  return <RailSection id="rail/checks" title={ui("request.checks")} summary={outcome && say(outcome)} needed={!!hold || signal === "you" || signal === "fail"}><Box data-page-slot="" padding="compact" layout="stack">
+    {outcome && <Text tone="strong">{say(outcome)}</Text>}
+    {hold && <Text tone="wait">{say(hold)}</Text>}
+    {requirements.map((check, index) => <Check key={index} check={check} link={link} />)}
+    {landings.map((landing, index) => <Landing key={index} landing={landing} />)}
+    {fix && <Fix fix={fix} link={link} />}
+    {pin && <Fold summary={<Text tone="strong">{ui(pin.merged ? "tasks.merged" : "candidate")}</Text>}><Candidate pin={pin} /></Fold>}
+    {previous && <Fold summary={<><Text tone="warning">{ui("tasks.replaced")}</Text><Text>{previous.tree}</Text></>}>
+      <Candidate pin={previous} />
+    </Fold>}
+  </Box></RailSection>;
 }

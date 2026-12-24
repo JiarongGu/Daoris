@@ -1,8 +1,11 @@
 using System.Text;
 using System.Threading.Channels;
 using Daoris.Admission;
+using Daoris.Commands;
+using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -23,10 +26,14 @@ public sealed class CommandHistory
     }
 }
 
-public enum CommandPhase { Permission, Queued, Starting, Running, Exited, Stopped, Denied, Failed, Timeout }
+/// <summary>Missing: there is no program of that name where it was to run.</summary>
+public enum CommandPhase { Permission, Queued, Starting, Running, Exited, Stopped, Denied, Failed, Missing, Timeout }
 public sealed record CommandUpdate(string Session, string Operation, CommandPhase Phase,
     string? Output = null, double? Code = null, string? Problem = null, string[]? Argv = null, bool InputClosed = false)
 {
+    /// <summary>The program and its arguments as one line. The permission card and the terminal both show this one.</summary>
+    public string Line => CommandLine.Write(Argv ?? []);
+
     // A pipe read can reach the observer after the writer has closed.
     public CommandUpdate After(CommandUpdate? previous) =>
         Phase == CommandPhase.Running && previous?.InputClosed == true ? this with { InputClosed = true } : this;
@@ -41,7 +48,8 @@ public sealed record CommandUpdate(string Session, string Operation, CommandPhas
 
 public sealed partial class RuntimeService
 {
-    // Check the key and command in inbox order. Only a new Run needs a consumer.
+    // Check the key and command in inbox order. Only a new Run needs a consumer. A Run without arguments is a script: its text goes
+    // whole to a shell of the system the session's agent is on, which is known once the session is prepared.
     public async Task<bool> TerminalAsync(string id, string key, string verb, string[]? argv, string? operation, string? text,
         ProgramEnvironment? handed, CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
     {
@@ -52,13 +60,13 @@ public sealed partial class RuntimeService
             if (until.IsCancellationRequested || !session.CanRunCommand || string.IsNullOrWhiteSpace(key)) return false;
             if (verb != "run") return life.Command?.Control(operation, key, verb, text) == true;
             if (history.Seen(id, key)) return true;
-            if (life.Command is { Ended.IsCompleted: false } || argv is not [var program, ..] || string.IsNullOrWhiteSpace(program) ||
-                argv.Any(a => a is null)) return false;
+            if (life.Command is { Ended.IsCompleted: false } || (argv is null ? string.IsNullOrWhiteSpace(text)
+                : argv is not [var program, ..] || string.IsNullOrWhiteSpace(program) || argv.Any(a => a is null))) return false;
             if (life.Agent is null && session.Listening)
                 await PrepareAsync(id, life, Machine.Prepare(session), forCommand: true).ConfigureAwait(false);
             session = Table()[id];
             if (until.IsCancellationRequested || life.Agent is null || !session.CanRunCommand || life.Prepared != session.Attempt) return false;
-            if (history.First(id, key)) life.Command = new(session, key, argv, handed, life, programs, clock, show, closing);
+            if (history.First(id, key)) life.Command = new(session, key, argv ?? CommandLine.Script(text!, windows: life.Given!.Site is null), handed, life, programs, sites, writes, forFolder, show, closing);
             return true;
         }
         var lookup = new Life.Lookup<bool>(Press);
@@ -80,14 +88,14 @@ sealed class TerminalCommand
     public Task Ended { get; }
 
     public TerminalCommand(Session session, string key, string[] argv, ProgramEnvironment? handed, Life life, ProgramRunner runner,
-        TimeProvider clock, Action<CommandUpdate> publish, CancellationToken closing)
+        SiteEnvironments sites, RecordWrites writes, FolderVariables? forFolder, Action<CommandUpdate> publish, CancellationToken closing)
     {
         stop = CancellationTokenSource.CreateLinkedTokenSource(life.Token, closing);
         seen.Add(key);
         show = publish;
         current = new(session.Id, key, CommandPhase.Permission, Argv: argv);
         show(current);
-        Ended = ExecuteAsync(session, life.Agent!, life.Given!.Env, runner, handed, clock);
+        Ended = ExecuteAsync(session, life.Agent!, life.Given!, runner, sites, handed, writes, forFolder);
     }
 
     public void Cancel()
@@ -125,22 +133,21 @@ sealed class TerminalCommand
         show(current = current with { InputClosed = true });
     }
 
-    async Task ExecuteAsync(Session session, Handle agent, IReadOnlyDictionary<string, string> variables,
-        ProgramRunner runner, ProgramEnvironment? handed, TimeProvider clock)
+    async Task ExecuteAsync(Session session, Handle agent, Given given,
+        ProgramRunner runner, SiteEnvironments sites, ProgramEnvironment? handed, RecordWrites writes, FolderVariables? forFolder)
     {
         var command = current;
         var argv = command.Argv!;
         CommandUpdate result;
         try
         {
-            using var bound = new CancellationTokenSource(TimeSpan.FromHours(1), clock);
+            using var bound = new CancellationTokenSource(TimeSpan.FromHours(1), writes.Clock);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, bound.Token);
             var ct = linked.Token;
-            var act = new Message(RuntimeService.Own(ActClass.Run), session.Id)
+            var act = new Message(RuntimeProtocol.Own(ActClass.Run), session.Id)
             {
                 Key = $"terminal/{command.Operation}",
-                // The card displays plain text. Quote each parsed argument, including empty ones.
-                Body = session.Folder + "\n" + string.Join(" ", argv.Select(arg => $"\"{arg}\"")),
+                Body = session.Folder + "\n" + command.Line,
             };
             var answer = await agent.CallAsync(act, cancel: ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
@@ -154,8 +161,13 @@ sealed class TerminalCommand
                 var exit = await runner.RunAsync(demand, "terminal", async run =>
                 {
                     Publish(command with { Phase = CommandPhase.Starting });
-                    var env = (await runner.EnvironmentAsync(run.Until).ConfigureAwait(false)).Start(handed?.Variables, variables);
-                    var program = (await run.StartAsync(argv, session.Folder, env).ConfigureAwait(false)).OrThrow()!;
+                    // It runs where the session's agent does, so both see the same programs and the same folder.
+                    var system = given.Site is { } site ? (await sites.ReadAsync(site, false, run.Until).ConfigureAwait(false)).Required()
+                        : await runner.EnvironmentAsync(run.Until).ConfigureAwait(false);
+                    IReadOnlyDictionary<string, string> env = system.Start(given.Site is null ? handed?.Variables : null, given.Env);
+                    if (forFolder is not null)
+                        env = await writes.RetryAsync(() => forFolder(new(agent), system, session.Folder, env, writes.Deadline, run.Until), run.Until).ConfigureAwait(false);
+                    var program = (await run.StartAsync(argv, system.Folder(session.Folder), env, ProgramGrace.WhenAsked, given.Site).ConfigureAwait(false)).OrThrow()!;
                     using var streams = program.Streams!;
                     Publish(command with { Phase = CommandPhase.Running });
                     using var io = CancellationTokenSource.CreateLinkedTokenSource(run.Until);
@@ -183,6 +195,8 @@ sealed class TerminalCommand
         {
             result = command with { Phase = CommandPhase.Timeout };
         }
+        // At a site a shell starts the program, and says itself that there is none.
+        catch (HalFault e) when (e.Fault == Fault.NotFound && given.Site is null) { result = command with { Phase = CommandPhase.Missing, Problem = e.Message }; }
         catch (Exception e) { result = command with { Phase = CommandPhase.Failed, Problem = e.Message }; }
         stop.Dispose();
         Publish(result);

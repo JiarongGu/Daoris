@@ -1,0 +1,52 @@
+/* Looking for words. The strip takes its own room above the flow, in the column of the words, so nothing that was found lies under it. */
+.du-conversation-find { container: du-conversation-find / inline-size; display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--du-conversation-line-soft); }
+.du-conversation-find > * { flex: none; width: 100%; max-width: calc(var(--du-conversation-measure) + 2.5rem); margin-inline: auto; padding-inline: 1.25rem; }
+.du-conversation-find-line { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-block: .375rem; }
+.du-conversation-find-line > input { flex: 1; min-width: 0; height: 2rem; padding: 0 .625rem; border: 0; border-radius: calc(var(--du-radius) * .8); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); color: var(--du-ink); outline: none !important; transition: box-shadow .12s; }
+.du-conversation-find-line > input:focus { box-shadow: inset 0 0 0 1.5px var(--du-accent); }
+.du-conversation-find-line > input::placeholder { color: var(--du-subtle); }
+/* The number has its room before it is there, and its figures are all of one width: the presses beside it stay where the pointer is. */
+.du-conversation-find-count { flex: none; min-width: 4rem; text-align: right; color: var(--du-subtle); font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.du-conversation-find-acts { flex: none; display: flex; gap: .125rem; }
+.du-conversation-find-note { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; min-height: 1.75rem; padding-bottom: .375rem; color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: 1.5; }
+.du-conversation-find-note > .du-foundation-button { margin-block: -.125rem; }
+
+.du-conversation-find > .du-conversation-find-list { flex: 0 1 auto; min-height: 0; max-height: 17rem; overflow: auto; padding-block: 0 .5rem; overscroll-behavior: contain; scrollbar-width: thin; }
+.du-conversation-find-list > h4, .du-conversation-find-list > p { padding: .375rem .625rem .25rem; color: var(--du-subtle); font-size: var(--du-conversation-small); font-weight: 500; }
+.du-conversation-find-list > ul + ul { margin-top: .375rem; padding-top: .375rem; border-top: 1px solid var(--du-conversation-line-soft); }
+.du-conversation-find-list button { display: flex; align-items: baseline; gap: .75rem; width: 100%; min-height: var(--du-conversation-row); padding: .25rem .625rem; border-radius: calc(var(--du-radius) * .7); color: var(--du-subtle); font-size: var(--du-conversation-text); line-height: 1.5; text-align: start; }
+.du-conversation-find-list button:hover { background: var(--du-hover); }
+.du-conversation-find-list button[aria-current] { background: var(--du-active); color: var(--du-ink); }
+.du-conversation-find-list button:focus-visible { outline-offset: -2px; }
+.du-conversation-find-list button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-find-list button > time { flex: none; font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; }
+.du-conversation-find-list b { margin-right: .5rem; font-weight: 500; color: var(--du-ink); }
+.du-conversation-find-list mark { border-radius: 2px; background: var(--du-found); color: var(--du-on-found); }
+:is(.du-conversation-find-list, .du-conversation-hits) i { margin-right: .375rem; font-style: normal; font-family: var(--du-font-mono); font-size: .94em; }
+
+@container du-conversation-find (max-width: 34rem) {
+  .du-conversation-find > * { padding-inline: .625rem; }
+  .du-conversation-find-line { gap: .25rem; }
+  .du-conversation-find-count { min-width: 3.25rem; padding-inline: .25rem; }
+  .du-conversation-find-acts { gap: 0; }
+  .du-conversation-find-note { padding-inline: 1.25rem .625rem; }
+  .du-conversation-find-list button > time { display: none; }
+}
+@media (pointer: coarse) {
+  .du-conversation-find-line { min-height: 3.25rem; }
+  .du-conversation-find-line > input { height: 2.5rem; font-size: max(16px, 1em); }
+  .du-conversation-find-line .du-foundation-button-sole { width: 2.5rem; height: 2.5rem; }
+  .du-conversation-find-list button { min-height: 2.75rem; align-items: center; }
+}
+@media (forced-colors: active) { .du-conversation-find-line > input { border: 1px solid CanvasText; } }
+
+::highlight(du-conversation-find) { background: var(--du-found); color: var(--du-on-found); }
+::highlight(du-conversation-found) { background: var(--du-found-now); color: var(--du-on-found-now); }
+
+/* Words that are in something the flow does not draw: what holds them is marked instead. */
+[data-sought] { border-radius: calc(var(--du-radius) * .8); outline: 2px solid var(--du-found-now) !important; outline-offset: 2px; }
+/* A line that is cut off opens up while the words looked for are in its end. */
+[data-uncut][data-uncut][data-uncut] { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; display: block; -webkit-line-clamp: none; }
+span[data-uncut][data-uncut][data-uncut] { display: inline; }
+/* On the way to a place everything is simply open, so the place does not move again under the reader. */
+[data-seeking] :is(.du-conversation-fold, .du-conversation-turning, .du-conversation-flow-row, .du-conversation-flow-fold) { transition: none !important; }

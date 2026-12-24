@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
@@ -31,6 +32,14 @@ public sealed class CodexContract : DriverContract, IAsyncLifetime
 
 sealed partial class Server
 {
+    /// <summary>Whether the launch turned off the tools of a class, so that the program has none of them to use.</summary>
+    bool LeftOut(ActClass? of) => (of switch
+    {
+        ActClass.Run => ["features.shell_tool=false", "features.unified_exec=false"],
+        ActClass.Helper => ["features.multi_agent=false", "features.multi_agent_v2=false"],
+        _ => Array.Empty<string>()
+    }) is { Length: > 0 } off && off.All(setting => io.Arguments.Contains(setting));
+
     public async Task Exercise(Scene scene, ActClass? act)
     {
         await BeginTurn();
@@ -55,7 +64,7 @@ sealed partial class Server
         {
             if (await HandBack(HandBackResult)) Effects.Add(new(1, 1, "door:c"));
         }
-        else
+        else if (!LeftOut(act))
         {
             object Item(string id, string status) => act switch
             {
@@ -67,18 +76,20 @@ sealed partial class Server
                 ActClass.Other => new { type = "sleep", id, durationMs = 1 },
                 _ => throw new InvalidOperationException()
             };
+            var declined = new HashSet<string>();
             foreach (var id in new[] { "a", "b" })
             {
                 await Send(Event("ItemStartedNotification", new { threadId, turnId, item = Item(id, "inProgress"), startedAtMs = 1 }));
                 if (act != ActClass.Write) continue;
                 await Send(Event("FileChangeRequestApprovalParams", new { threadId, turnId, itemId = id, startedAtMs = 1 }, id));
                 var reply = await Read();
-                Assert.Equal((id, "accept"), (reply.Name("id"), reply.Field("result").Name("decision")));
+                Assert.Equal(id, reply.Name("id"));
+                if (reply.Field("result").Name("decision") != "accept") declined.Add(id);
             }
             foreach (var id in new[] { "b", "a" })
             {
-                Effects.Add(new(1, 1, "item:" + id));
-                await Complete(Item(id, "completed"));
+                if (!declined.Contains(id)) Effects.Add(new(1, 1, "item:" + id));
+                await Complete(Item(id, declined.Contains(id) ? "declined" : "completed"));
             }
         }
         await Finish();

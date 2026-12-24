@@ -1,0 +1,410 @@
+/* ---------- 代码 ---------- */
+
+.du-documents-code {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background-color: var(--du-code-bg);
+  color: var(--du-code-ink);
+  text-indent: 0;
+}
+
+.du-documents-code > figcaption {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  min-height: 34px;
+  padding: 0 var(--du-space-1h) 0 var(--du-space-3);
+  border-bottom: 1px solid var(--du-line);
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-xs);
+  line-height: 1.4;
+}
+
+.du-documents-code-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-documents-code-name[data-title] {
+  color: var(--du-ink);
+  font-family: var(--du-font-mono);
+}
+
+.du-documents-code-count {
+  flex: none;
+  color: var(--du-faint);
+}
+
+.du-documents-code-writing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--du-space-1);
+  color: var(--du-accent-ink);
+}
+
+.du-documents-code-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--du-space-half);
+  margin-inline-start: auto;
+}
+
+.du-documents-code > pre {
+  display: flex;
+  margin: 0;
+  padding: 0.85em 1em;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  font-family: var(--du-font-mono);
+  font-size: 0.86em;
+  line-height: 1.65;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.du-documents-code > pre:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}
+
+.du-documents-code > pre > code {
+  flex: 1;
+  min-width: 0;
+  font-size: 1em;
+}
+
+.du-documents-code-lines {
+  flex: none;
+  min-width: 1.6em;
+  margin-inline-end: 1.2em;
+  color: var(--du-faint);
+  text-align: end;
+  user-select: none;
+}
+
+.du-documents-code[data-wrap] > pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.du-documents-code[data-folded] > pre {
+  max-height: calc(var(--_lines) * 1.65em + 0.85em);
+  overflow-y: hidden;
+  mask-image: linear-gradient(#000 calc(100% - 5em), transparent);
+}
+
+.du-documents-code-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-1);
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font-family: var(--du-font);
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-code-more:hover {
+  background-color: var(--du-hover);
+  color: var(--du-ink);
+}
+
+.du-documents-code-more:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: -2px;
+}
+
+/* ---------- 图 ---------- */
+
+.du-documents-figure {
+  text-align: center;
+  text-indent: 0;
+}
+
+.du-documents-figure img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--du-radius);
+}
+
+.du-documents-figure-frame,
+.du-documents-figure-open {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--du-radius);
+  vertical-align: top;
+}
+
+.du-documents-figure[data-state="loading"] .du-documents-figure-frame {
+  min-width: min(100%, 240px);
+  min-height: 120px;
+  background-color: var(--du-muted);
+  animation: du-documents-breathe 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes du-documents-breathe {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.du-documents-figure-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.du-documents-figure-open > span {
+  position: absolute;
+  top: var(--du-space-2);
+  right: var(--du-space-2);
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: var(--du-radius-sm);
+  background-color: rgb(30 28 24 / 0.66);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+.du-documents-figure-open:hover > span,
+.du-documents-figure-open:focus-visible > span {
+  opacity: 1;
+}
+
+.du-documents-figure-open:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 2px;
+}
+
+.du-documents-figure-failed {
+  display: grid;
+  min-height: 140px;
+  padding: var(--du-space-4);
+  place-content: center;
+  justify-items: center;
+  gap: var(--du-space-2);
+  border: 1px dashed var(--du-line-strong);
+  border-radius: var(--du-radius);
+  background-color: var(--du-sunken);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-figure-failed small {
+  display: block;
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-figure figcaption {
+  max-width: 36em;
+  margin: 0.7em auto 0;
+  color: var(--du-subtle);
+  font-size: 0.875em;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* ---------- 表格 ---------- */
+
+.du-documents-table {
+  position: relative;
+  text-indent: 0;
+}
+
+.du-documents-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+}
+
+.du-documents-table::before,
+.du-documents-table::after {
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  bottom: 1px;
+  width: 28px;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--du-normal) var(--du-ease);
+}
+
+.du-documents-table::before {
+  left: 1px;
+  border-radius: var(--du-radius) 0 0 var(--du-radius);
+  background: linear-gradient(to right, light-dark(rgb(60 50 30 / 0.1), rgb(0 0 0 / 0.36)), transparent);
+}
+
+.du-documents-table::after {
+  right: 1px;
+  border-radius: 0 var(--du-radius) var(--du-radius) 0;
+  background: linear-gradient(to left, light-dark(rgb(60 50 30 / 0.1), rgb(0 0 0 / 0.36)), transparent);
+}
+
+.du-documents-table[data-before]::before,
+.du-documents-table[data-after]::after {
+  opacity: 1;
+}
+
+.du-documents-prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-prose :where(caption) {
+  padding: 0.6em 0.9em;
+  border-bottom: 1px solid var(--du-line);
+  color: var(--du-subtle);
+  font-size: 0.95em;
+  text-align: start;
+}
+
+.du-documents-prose :where(th, td) {
+  min-width: 5em;
+  max-width: 28em;
+  padding: 0.55em 0.9em;
+  text-align: start;
+  vertical-align: top;
+}
+
+.du-documents-prose :where(th) {
+  background-color: var(--du-sunken);
+  color: var(--du-subtle);
+  font-weight: var(--du-weight-medium);
+  white-space: nowrap;
+}
+
+.du-documents-prose :where(tbody tr) {
+  border-top: 1px solid var(--du-line);
+}
+
+.du-documents-prose :where(tbody tr:hover) {
+  background-color: color-mix(in srgb, var(--du-ink) 2.5%, transparent);
+}
+
+/* ---------- 提示 ---------- */
+
+.du-documents-callout {
+  --_tone: var(--du-info-ink);
+  --_soft: var(--du-info-soft);
+
+  padding: 0.75em 1em;
+  border-radius: var(--du-radius);
+  background-color: color-mix(in srgb, var(--_soft) 72%, transparent);
+  text-indent: 0;
+}
+
+.du-documents-callout[data-tone="tip"] { --_tone: var(--du-success-ink); --_soft: var(--du-success-soft); }
+.du-documents-callout[data-tone="important"] { --_tone: var(--du-accent-ink); --_soft: var(--du-accent-soft); }
+.du-documents-callout[data-tone="warning"] { --_tone: var(--du-warning-ink); --_soft: var(--du-warning-soft); }
+.du-documents-callout[data-tone="caution"] { --_tone: var(--du-danger-ink); --_soft: var(--du-danger-soft); }
+
+.du-documents-callout-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--_tone);
+  font: inherit;
+  font-weight: var(--du-weight-strong);
+  text-align: start;
+}
+
+.du-documents-callout-head > svg {
+  flex: none;
+  height: calc(var(--_leading) * 1em);
+}
+
+button.du-documents-callout-head { cursor: pointer; }
+
+button.du-documents-callout-head:focus-visible {
+  border-radius: var(--du-radius-xs);
+  outline: 2px solid var(--du-accent);
+  outline-offset: 3px;
+}
+
+.du-documents-callout-title { min-width: 0; }
+.du-documents-callout-head > .du-documents-turn { margin-inline-start: auto; }
+
+.du-documents-turn {
+  transition: rotate var(--du-normal) var(--du-ease);
+}
+
+[aria-expanded="true"] > .du-documents-turn,
+details[open] > summary > .du-documents-turn {
+  rotate: 90deg;
+}
+
+.du-documents-callout-body {
+  margin-top: 0.3em;
+  padding-inline-start: calc(17px + 0.5em);
+  --_gap: 0.6em;
+}
+
+/* ---------- 折叠 ---------- */
+
+.du-documents-toggle > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  margin-inline: -0.4em;
+  padding: 0.15em 0.4em;
+  border-radius: var(--du-radius-sm);
+  cursor: pointer;
+  font-weight: var(--du-weight-medium);
+  list-style: none;
+}
+
+.du-documents-toggle > summary::-webkit-details-marker { display: none; }
+.du-documents-toggle > summary:hover { background-color: var(--du-hover); }
+
+.du-documents-toggle > summary > svg {
+  flex: none;
+  height: calc(var(--_leading) * 1em);
+  color: var(--du-faint);
+}
+
+.du-documents-toggle-body {
+  margin-top: 0.4em;
+  padding-inline-start: calc(15px + 0.4em);
+}
+
+.du-documents-unsupported {
+  padding: 0.6em 0.9em;
+  border: 1px dashed var(--du-line-strong);
+  border-radius: var(--du-radius);
+  color: var(--du-subtle);
+  font-size: 0.9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-documents-figure[data-state="loading"] .du-documents-figure-frame { animation: none; }
+}

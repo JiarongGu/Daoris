@@ -7,6 +7,9 @@ where it did not look. Map reads commits with Git and runs none of a repository'
 Orca has no repository or code dependency analysis (`docs/entries/orca-index.md`): there is nothing to take; this is
 ours. The old product's rule is kept (an edge stands on evidence, never on a pointer or a similar name), none of its code.
 
+[Two packages](164-project-dependencies.md) hold the analysis and the map of the facts for any host or plugin. This note is what they mean
+and how the service follows the registered repositories.
+
 ## The model
 
 - **Surface**: a kind and a key. The workspace starts with `package`, `api`, `schema`, `config`, `infra` and adds the kinds
@@ -29,19 +32,20 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
 
 ## Where halves come from
 
-Readers are in-house, over the platform's JSON and XML readers; no package is added.
+Readers are in-house, over the platform's JSON and XML readers and YamlDotNet.
+[Add one for a format of your own](164-project-dependencies.md#read-a-format-of-your-own) in another host.
 
 | Reader | Provides | Consumes | Misses |
 |---|---|---|---|
 | `npm` (`package.json`) | `package npm/<name>` | each of `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` by name or explicit alias target (`npm:other@1` consumes `npm/other`) | a lockfile's transitive packages; a workspace's folders |
 | `dotnet` (`*.csproj`, `*.fsproj`, `*.vbproj`) | `package nuget/<PackageId, else AssemblyName, else file name>` | each `PackageReference`; a `ProjectReference` whose path leaves the repository, as `nuget/<project file name>` | central versions' own packages; `packages.config`; imports and conditions; `$(MSBuildProjectName)` reads as the file's name, any other `$(...)` is a note, never a key |
-| `compose` (`docker-compose*.y(a)ml`, `compose*.y(a)ml`) | `infra image/<image, else service>` of a service with `build` | `infra image/<image>` of a service with an `image` and no `build` (tag and digest cut; an image written with a `${VAR}` is a note, not a key) | a Dockerfile's `FROM`; anchors, merge keys and flow style |
+| `compose` (`docker-compose*.y(a)ml`, `compose*.y(a)ml`) | `infra image/<image, else service>` of a service with `build` | `infra image/<image>` of a service with an `image` and no `build` (tag and digest cut; an image written with a `${VAR}` is a note, not a key) | a Dockerfile's `FROM`; what `extends` or `include` brings |
 | `openapi` (`openapi`/`swagger` `.json`, `.yaml`, `.yml`) | `api <info.title>` | nothing: who calls an API is declared, or found by a later reader | a spec under another name |
 | `declared` (`daoris.json`) | its `provides` | its `consumes` | whatever the repository does not declare |
 
-The YAML subset reads indented block mappings, scalars and `#` comments. It decodes double-quoted
-escapes in keys and values before testing names or checking for duplicates. A file that
-uses more is reported unreadable in coverage, never half-read as "none".
+YAML is read whole, with lists, flow style, block text, anchors and merge keys. A merged image is shown at the line it is
+written on. A file with an error, a repeated key, a second document, more than 64 levels or an image that is
+no plain name is reported unreadable in coverage, never half-read as "none".
 
 A repository declares what no reader can see in its own `daoris.json`, so it travels and versions with the code (D3):
 
@@ -67,31 +71,41 @@ Use `mainLine` to override `main`. Optionally name a `workspace`. Repositories w
 workspace. Each workspace has its own kinds, candidates and edges. Configuration publishes the complete
 registrations with each load and change. A missing checkout still has a registration and can show a failure.
 
-Copies owns Git. Its [commit reads](../../src/Daoris.Copies/GitReader.cs) use the same
-[program runner](../../src/Daoris.Copies/Programs.cs) and Hal start door as checkout work. Resolve the local
-branch by name, stream the commit's NUL-delimited `git ls-tree` entries and read claimed blobs by id with
-`git cat-file blob`. A scan accepts up to 32 MiB of tree output, 4 MiB per blob and 64 KiB of diagnostics per
+[The repositories package](146-repositories.md) owns Git. Its [commit reader](../../src/Packages/Daoris.Repositories/CommitReader.cs)
+asks the library through Hal, and Git started by Hal where that cannot answer or [the repository is on a
+share](160-repositories-on-a-share.md) and there is much to read. Resolve the local
+branch by name, list the commit's files and read claimed blobs by id. A scan accepts up to 32 MiB of tree output, 4 MiB per blob and 64 KiB of diagnostics per
 command. Report a tree failure against the repository and an oversized blob against its file.
-A linked worktree with a `.git` file is not a main checkout.
+A linked worktree with a `.git` file is not a main checkout. The refusal says where its repository is kept.
 Neither the checked-out branch nor an uncommitted manifest can supply evidence.
 
 - A **refresh** opens the repository, reads the line's tip, lists its files with blob ids and reads only the files a reader claims whose blob
   differs from the one kept, whose reader's version changed, or that could not be read before.
   It drops deleted files and reads new ones. Evidence for an unchanged blob carries the new commit.
   An unchanged, fully read tip needs no new tree listing. A change to the workspace's kinds reinterprets
-  every member's declaration. The other readers use fixed kinds.
+  the declaration of each member read under other kinds. The other readers use fixed kinds. A member that
+  could never be read has nothing to interpret again, so a missing checkout wakes none of its neighbours.
 - A **report or a row asks git for nothing**: it works out the edges from the kept halves. Edges are never stored.
-- **Triggers** include host start, changed registrations, session close, a Hal watch of the branch and
-  packed refs, and the [refresh door](49-layer-5.md#map) behind the window button. Recheck after opening
-  a watch. A failed open or lost subscription marks evidence stale with the reason, even if an
-  explicit scan succeeds. Every open has a lease deadline. Retry after five seconds, doubling
-  the interval up to one minute until the watch opens or the registration ends. Recheck the
-  tip on recovery to cover moves during the gap. One batch runs while the next collects names.
+- **Triggers.** Host start checks every repository. A changed registration checks the workspaces it changed, and the others keep
+  their watches and a reading under way. [A watch of the main line](155-following-lines.md) finds
+  what anyone does to it, Daoris or not: its own ref file, the packed refs or a reftable repository's list of
+  tables. Commits on other branches and new worktrees move none of these and ask for nothing. A closing session
+  checks the one registered repository it worked in, helpers and parts included, each in its own place. A
+  conversation outside every repository checks none. The [refresh door](49-layer-5.md#map) behind the window
+  button checks the repository it names.
+- **When the watch fails.** A failed open or lost subscription marks evidence stale with the reason, even if an
+  explicit scan succeeds. Every open has a lease deadline. Retry after five seconds, doubling the interval up
+  to one minute. Only a watch that held for a minute starts the intervals over, since a file system can let one
+  open and end it at once. Recheck the tip each time a watch opens to cover moves during the gap. Another `.git` in the
+  place of the one watched gets a watch of its own at the next look. One batch
+  runs while the next collects names.
 - A failed repository reports the reason in coverage. Other repositories still refresh. Earlier evidence
   stays visible as stale. A first failure has no commit. An unanalysed repository has no successful counts.
-- Each `map.scanned@1` batch replaces the named snapshots in the fold. Keep the halves by file, blob,
-  reader and version, the options, kinds and coverage in the kernel record. A changed registration drops
-  that checkout's snapshot. Check the caller's workspace again before delivering a refresh,
+- Each `map.scanned@1` batch replaces the named snapshots in the fold. It holds only what changed: a new commit,
+  other kinds, a failure or its end. A check that finds the same writes nothing, so the time in coverage is when
+  that reading was made. A refresh somebody asked for is recorded with its own time even when nothing changed.
+  Keep the halves by file, blob, reader and version, the options, kinds and coverage in the kernel record.
+  A changed registration drops that checkout's snapshot. Check the caller's workspace again before delivering a refresh,
   including when a registration changes during a batch. No former Map store is read.
 
 ## Corrections
@@ -107,7 +121,7 @@ controls the edge. Rebuilding a snapshot leaves the history intact.
 The [typed tool](../../src/Daoris.Map/Doors.json) `read_dependencies` returns both directions, rungs, evidence,
 unmatched and ambiguous consumes, coverage and corrections. Supply a brief to select affected repositories
 and surfaces by key. Work, the tool and [MapRows](../../src/Daoris.Views/Dependencies.cs) use the same
-[fold](../../src/Daoris.Map/RepositoryMap.cs) and [matcher](../../src/Daoris.Map/Matcher.cs).
+[fold](../../src/Packages/Daoris.Map.Facts/RepositoryMap.cs) and [matcher](../../src/Packages/Daoris.Map.Analysis/Matcher.cs).
 
 Start with `page` and `locationPage` at zero. A report gives up to 20 entries per list
 for uses, users, unresolved consumes, surfaces, file issues and notes. Increment `page` while

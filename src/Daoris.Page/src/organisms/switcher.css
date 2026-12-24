@@ -1,0 +1,2 @@
+[data-region="switcher"] { position: absolute; display: flex; justify-content: center; top: 100%; left: var(--space-2); right: var(--space-2); z-index: calc(var(--z-sheet) + 1); }
+[data-region="switcher-menu"] { width: min(100%, calc(1.5 * var(--size-side))); max-height: 70dvh; overflow: auto; }

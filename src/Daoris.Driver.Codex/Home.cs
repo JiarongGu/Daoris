@@ -43,7 +43,7 @@ internal static class Home
     internal static (string? Level, ImmutableArray<string> Folders) Inspect(Launch launch, JsonElement reply, bool windows)
     {
         var config = reply.GetProperty("config");
-        Check(config);
+        Check(config, launch);
         if (!reply.Has("layers")) throw new Broken("config layers unavailable");
         var names = windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         string Key(string path) => windows ? PathKey(path) : path.TrimEnd('/');
@@ -53,7 +53,7 @@ internal static class Home
         {
             var source = layer.GetProperty("name");
             var enabled = !layer.Has("disabledReason");
-            if (enabled) Check(layer.GetProperty("config"));
+            if (enabled) Renamed(layer.GetProperty("config"));
             switch (source.Name("type"))
             {
                 case "sessionFlags": break;
@@ -85,21 +85,27 @@ internal static class Home
         return mode;
     }
 
-    static void Check(JsonElement config)
+    // An old name for a feature the launch turns off is not turned off with it.
+    static void Renamed(JsonElement config)
     {
         if (config.ValueKind != JsonValueKind.Object) throw new JsonException();
+        if (config.Field("features") is { ValueKind: JsonValueKind.Object } features
+            && new[] { "codex_hooks", "plugin_hooks", "collab", "memory_tool" }.FirstOrDefault(old => features.Flag(old)) is { } name) throw new Broken($"uncontrolled config: features.{name}");
+    }
+
+    /// <summary>What is in force has to be what the launch asked for. A setting it leaves alone is the person's, and is told with the setup (note 117).</summary>
+    static void Check(JsonElement config, Launch launch)
+    {
+        Renamed(config);
         foreach (var pair in config.EnumerateObject())
         {
             if (pair.Value.ValueKind == JsonValueKind.Null) continue;
             if (pair.Name is "windows" or "features" or "tools" or "history" && pair.Value.ValueKind != JsonValueKind.Object)
                 throw new JsonException();
-            if (pair.Name is "instructions" or "developer_instructions" or "model_instructions_file" or "experimental_compact_prompt_file"
-                or "compact_prompt" or "notify" or "profile" or "experimental_instructions_file"
-                || pair.Name == "mcp_servers" && pair.Value.GetPropertyCount() != 0
-                || pair.Name == "hooks" && pair.Value.EnumerateObject().Any(p => p.Value.GetArrayLength() != 0)
-                || pair.Name == "features" && (Launch.Disabled.Any(f => pair.Value.Flag(f))
-                    || pair.Value.Flag("codex_hooks") || pair.Value.Flag("plugin_hooks") || pair.Value.Flag("collab") || pair.Value.Flag("memory_tool"))
-                || pair.Name == "project_doc_max_bytes" && pair.Value.GetInt64() != 0
+            if (pair.Name == "developer_instructions" && pair.Value.GetString() is not ""
+                || pair.Name == "notify" && pair.Value.GetArrayLength() != 0
+                || pair.Name == "features" && launch.Off.Any(f => pair.Value.Flag(f))
+                || pair.Name == "project_doc_max_bytes" && !launch.Docs && pair.Value.GetInt64() != 0
                 || pair.Name == "history" && pair.Value.Optional("persistence") is not (null or "none")
                 || pair.Name == "tools" && pair.Value.Field("experimental_request_user_input").Flag("enabled"))
                 throw new Broken($"uncontrolled config: {pair.Name}");

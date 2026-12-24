@@ -24,7 +24,7 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
         lock (gate)
         {
             if (current is null) return new(status, null, new(new("views.replaying")));
-            var (snapshot, refusal) = current.Open(request);
+            var (snapshot, refusal) = current.Open(request, request.Held is { } held && held.Stream == status.Stream ? held.Seq : null);
             return new(status, snapshot, refusal);
         }
     }
@@ -111,13 +111,12 @@ sealed class Listener(HostWindow window, Action<Permission[]?> update, Action<Ch
     public async Task ListenAsync()
     {
         using var end = CancellationTokenSource.CreateLinkedTokenSource(window.Closing);
-        var cards = CardsAsync(end.Token);
-        var paints = PaintsAsync(end.Token);
-        // A failed listener must wake its sibling even if the host has not yet
-        // stopped. Join both before the next stream can publish its status.
-        await Task.WhenAny(cards, paints).ConfigureAwait(false);
+        Task[] work = [CardsAsync(end.Token), PaintsAsync(end.Token), window.WatchLiveAsync(end.Token)];
+        // A failed listener must wake its siblings even if the host has not yet
+        // stopped. Join them all before the next stream can publish its status.
+        await Task.WhenAny(work).ConfigureAwait(false);
         end.Cancel();
-        try { await Task.WhenAll(cards, paints).ConfigureAwait(false); }
+        try { await Task.WhenAll(work).ConfigureAwait(false); }
         catch (OperationCanceledException) when (window.Closing.IsCancellationRequested) { }
     }
 

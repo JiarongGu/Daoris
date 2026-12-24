@@ -27,8 +27,8 @@ three questions. What needs me? What is moving? What has shipped?
 ```
 
 Keep the native caption, 280px sidebar and default centred 46rem reading column. General can widen it. Tables take the available
-width. The resizable right pane starts at 400px. Collapse the sidebar to a drawer first, then the
-pane to a sheet when the column would fall below 320px. Keep selection, drafts, scroll anchors and
+width. Both columns [can be resized and put away](93-desktop.md). The list goes to a drawer first, then the
+right one covers the page under 660px. Keep selection, drafts, scroll anchors and
 pane choice across visits.
 
 **Sidebar.** One searchable list holds builders, helpers, readers and stopped sessions. Group by
@@ -39,11 +39,11 @@ name shows its folder. Other folders remain in the tooltip. Follow Orca's
 [thread row](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/components/activity/thread-list/activity-thread-row.tsx)
 and [attention policy](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/attention/agent-attention-policy.ts).
 Views records local preferences and the last visible record position per session. A focused, visible
-completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, tasks, settings and
-offered commands.
+completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, tasks, settings,
+offered commands and [every line on record](91-history.md).
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
-all work, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
+all work, Dependencies and the two views from the foot of the list, **Machine** and **Costs and limits**.
 Filter by title, repository, state, role or holder. Keep New session at hand.
 The [team can set up a local project](65-origin.md) when a request calls for one.
 This is why Home dropped its first-use checklist on 2026-12-19 ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
@@ -58,16 +58,18 @@ Keep an opened task available if staffing fails. An ordinary request goes to the
 
 **Conversation.** Stream text, reported thoughts, compact tool sentences and expandable evidence.
 Link helpers, questions, answers, task updates and delivery attempts in place. Distinguish requested,
-resolved and observed tiers. Keep `session.context`, `say`, `interrupt`, `stop`, `resume`, `move`, delivery
+resolved and observed tiers. Keep `session.context`, `say`, `interrupt`, `stop`, `resume`, `move`, `compact`, delivery
 receipts and the queue. At a limit show exclusions, destination, reset and probe times. Send wakes
 the wait. `session.limit` changes the order while waiting.
 
-**Hand-over.** While the conversation waits for the person, the header offers Hand over (`move`,
-`session.move@1` with the session as subject), offered exactly when `Machine.Refusal` accepts the verb, as
-for interrupt. The runtime picks the next different cast the role's `next` allows; the window does not
-judge candidates. The refusal distinguishes a role with no alternative from one whose alternatives are
+**Another model.** The menu of the conversation and the line under its box lead to one window that says who
+may go on, what goes along and what happened before ([note 173](173-another-model.md)). Its press (`move`,
+`session.move@1` with the session as subject) is open exactly when `Machine.Refusal` accepts the verb, as
+for interrupt. Otherwise the window says what is in the way. Without a target the runtime picks the next different cast the role's `next` allows. A press can
+[name one](194-directed-move.md) instead. The window does not judge candidates. The refusal distinguishes a role with no alternative from one whose alternatives are
 unavailable. The conversation keeps one row per move. It says whether the agent handed over the work,
-the person asked for a handover or a usage limit caused the switch. A failed preparation names the
+the person asked for another model, a usage limit was reached or the one before failed. While the next model has not started,
+the header says whom it waits for. A failed preparation names the
 reason for returning on the same row that showed the pending move. Each successful move shows
 the maker and model the last turn reported before the move,
 then, once the new run reports, the model that actually took over (cast names stand in only until a
@@ -90,7 +92,7 @@ distinguishes choice, gate verdict and grant effect. Observed acts have no appro
 | Tasks | Show the selected tree, holders, helpers, readers, requirements and landing evidence with Home's rows. |
 | Plan | Put the brief, split order and waits beside explicitly reported steps. Add typed driver reports where available. |
 | Preview | Render supported local documents and images from Hal. Open application links externally. |
-| Artifacts | Index retained results, hand-backs, patches and reported outputs by producing turn. Open their evidence. |
+| Results | Lead with what was handed back, written and changed. Fold what was only read and what actions answered. Open the evidence and the line it came from. |
 
 An unavailable source says why. Changing panes leaves running work alone.
 
@@ -220,13 +222,13 @@ snapshot when replay finishes. After Host replacement the watch reports the rest
 and opens the place again on the new stream.
 
 `press <row> <verb> [@version] [#operationId]` accepts string fields as `name=value`.
-Double quotes keep spaces together. For lists, numbers, booleans, quotes and multiline text
+Double or single quotes keep spaces together. For lists, numbers, booleans and multiline text
 use one JSON object in place of the fields. The folder command requires an absolute path
 as text. Hal checks that the folder exists. A press prints its id and any record sequence,
 outcome and reason. After a timeout or retryable refusal repeat the same press with its
 original id, version and payload.
 Omit the id for a new press. Reusing a bound id for a different action gives a refusal.
-The `home load` and `home impact` reads check existing bindings and leave their own ids free.
+The `home impact` read checks existing bindings and leaves its own id free.
 You can answer a permission card or run another command while waiting. Stop, Interrupt,
 Resume and Move wait for Host to settle the run. Quit or end of input detaches these waits.
 You can retrieve a committed result with the same press on the next seat. Ordinary calls
@@ -234,14 +236,14 @@ have a 30-second reply bound.
 
 | Job | Commands and inputs |
 |---|---|
-| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume` and `move` (hand over). Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
+| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume`, `move` (hand over) and `compact`. Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
 | Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
 | Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
 | Tasks | `press home open brief="Draft a two-sentence invitation for Saturday's book club"` starts work immediately. For a repository change use `press home open repository=lib brief="Fix the test" start=true`. Omit `start` to register the task and `claim` it later. Use the task row for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
 | Checks and landings | `press home requirements repository=lib branch=next folder=C:/work/lib` previews checks. `evidence home` includes output and proof. Use `record` on the task with its repository and optional cursor. An offered `land` asks Work to resubmit through Delivery, which lands it once its checks pass even with `autoLand` false. A ready task's row names its hold. |
 | Dependencies | `press home impact repository=lib text="Change the parser"` previews a brief. Press the offered refresh and correction verbs on Map rows. |
-| Inspection and programs | Open the session before `inspect`. Give a relative `path` or `path=""` and a mode from `file`, `changes`, `committed`, `preview`, `plan`, `index` or `artifact`. For an artifact use its sequence as the path. `press terminal/7 run text="git status"` starts a command. Address `input`, `eof` and `cancel` with its `operation`. |
-| Machine and usage | `press home load` and `press home disk` read fresh samples. `evidence home` includes completed turns, reported amounts and account limits. |
+| Inspection and programs | Open the session before `inspect`. Give a relative `path` or `path=""` and a mode from `file`, `changes`, `committed`, `preview`, `save`, `plan`, `index`, `materials` or `artifact`. For an artifact use its sequence as the path. `press terminal/7 run text="git status"` starts a command. Address `input`, `eof` and `cancel` with its `operation`. |
+| Machine and usage | `open {"place":"home","machine":true}` asks Host to sample the machine every two seconds until the next open. `press home disk` reads the disk once. `evidence home` includes completed turns, reported amounts and account limits. |
 
 ### JSON lines
 
@@ -288,10 +290,10 @@ uses the same sidebar and transcript as the desktop.
 
 | Piece | Behaviour |
 |---|---|
-| Sidebar | Keep one 280px list. At the shell's narrow breakpoint it opens over the page with the page underneath inert. The caption button opens it at Search. Escape or pressing outside returns focus. Choosing a session closes the drawer and focuses the reading area. New session focuses the brief. |
-| Search | Ctrl+K selects the search field, including from a draft. Match every word across the displayed name, last words, folder, repository, role, cast (including effort and missing provider) and translated status, plus the original brief, workspace and group. Up and Down move among results. Enter visits the first match from the field. Ignore composing keys and keep held Enter from activating the destination. Escape clears the query before dismissing. |
-| Work and commands | The same field finds tasks by title and id, the grouping setting, role preview and origins, scoped settings, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. |
-| Groups | Pinned leads the visible groups. The archive starts collapsed and follows them. Archived sessions with a live ask move to Needs you until answered. An idle conversation stays in the archive. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A writer waiting for a task or an answer from another agent stays in Active with the team wait visible. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. Search shows all matching rows. |
+| Sidebar | Keep one list, 280px until the person resizes it. Where the page would lose its room it opens over the page with the page underneath inert. The caption button opens it at the current entry. Escape or pressing outside returns focus. Choosing a session closes the drawer and focuses its editor, or the line a search result led to. New session focuses the brief. |
+| Search | Ctrl+K opens the [search panel](91-history.md) over any place, including from a draft, and closes it again. Match every word across the displayed name, last words, folder, repository, role, cast (including effort and missing provider) and translated status, plus the original brief, workspace and group. Up and Down move among results while the focus stays in the field. Enter visits the one marked. Ignore composing keys and keep held Enter from activating the destination. Escape closes the panel and returns the focus. |
+| Work and commands | The same field finds tasks by title and id, role preview and origins, scoped settings, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. |
+| Groups | Pinned leads the visible groups. The archive starts collapsed and follows them. Archived sessions with a live ask move to Needs you until answered. An idle conversation stays in the archive. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A writer waiting for a task or an answer from another agent stays in Active with the team wait visible. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. A group draws its first 30 rows and the open one, then more on request. |
 | Row options | A labelled button beside the title opens the controls by pointer or keyboard. Escape closes them. Clear and save a name to remove it. A display name leaves the brief intact. Archive and Unarchive preserve pin, group and reading position. Muting removes the session from the caption's live unread count. Its unread mark and outstanding asks stay visible. |
 | States | Show replay until the first list, keep the last picture during recovery, distinguish no matches from no sessions and keep the existing refusal, retry and discard controls. Use Field and Choice, Button at the compact size and Box treatments. Reduced motion uses the existing zero duration. |
 | Quiet work | After ten minutes (`ViewService.QuietAfter`) without signs of progress, a session starting or working with no outstanding act, helper, question, limit, exit or room wait shows “No recent progress”. The session time points to its last progress. Usage and context readings do not reset the clock. The session stays active with its usual commands and its task shows the same reason. Fresh progress clears the notice. Ending a session clears it too. |
@@ -335,7 +337,7 @@ focus restoration and finding a value beneath an override.
 | Search | Search settings and Ctrl+K use the same [rows](../../src/Daoris.Page/src/core/settings.ts) in the selected scope. Match every word across name, group, value, origin and earlier values. Try `@modified`, Language or 语言. Escape clears the field. Show No matches for an empty result. Ctrl+K opens and focuses the selected row. |
 | Scope tabs | Person is the machine file. Workspace, Repository and Room offer known names and a field for a new scope. Choose a workspace for a repository or room, including one with only grants. A registered repository supplies its workspace by default. A refused switch keeps the previous selection for refresh. Left and Right wrap. Home and End jump to the ends. Tab enters the panel. Ignore composing keys. |
 | Setting row | Show the effective value and the files and paths behind it. Distinguish overrides, removals, ignored grants, unions and independent outside rules. A blue edge and Modified mark a key in the selected file, even when another source wins. Outside files are read only. Edit, Add here or Override starts a draft. Reset stages removal from this file. |
-| General | Use Choice for language, theme, column width and title bar notifications under Person. Apply the values in force to the whole window. Hiding notifications keeps unread marks and live asks visible. |
+| General | Use Choice for language, theme, column width and notifications under Person. Apply the values in force to the whole window. Notifications cover the count in the title bar and the reminder outside the window. Turning them off keeps unread marks and live asks visible. |
 | JSON and saves | Edit a scoped value as JSON or use Edit file to add keys and repair refused values. Show the source of each excluded outside reference and plugin rule. Change them in their source files. A repository scope's `repositoryFolder`, `mainLine` and `workspace` are ordinary keys: saving a new scope that names a folder registers the repository. Fix unparseable JSON there too, since the editor cannot separate protected values. Keep line breaks in Field. Save and Discard restore focus to the originating row or file button. Keep the draft across navigation. Show permission cards above the editor. |
 | Loading and recovery | Keep the last reading while loading. Show the service's reason on refusal. A reload refusal keeps the last good values. A conflicting save shows the editable disk text beside the draft. Only an explicit choice changes its base within the same revision. A changed revision requires a fresh draft. Distinguish saved on disk from saved and loaded. Keep failed session switches visible until resolved. Retry an uncertain save under its original operation id. |
 
@@ -350,7 +352,7 @@ Configuration reads or writes settings files. Repository declarations stay in or
 
 ### Accounts and roles (slice 3)
 
-Settings and the status bar share [one account row](../../src/Daoris.Views/Accounts.cs) on every
+Settings and the foot of the list share [one account row](../../src/Daoris.Views/Accounts.cs) on every
 open. Views joins the drivers' current readings with replay and live `account.usage` from each
 session by provider and [prepared account fingerprint](44-limits.md#which-account-runs), including sessions
 outside the list. The row wakes at a reported login expiry or quota reset. Each driver says whether
@@ -363,17 +365,17 @@ choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 
 | Piece | Behaviour |
 |---|---|
-| Accounts | Person lists the installed drivers even before the first account. Add a name, dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
-| Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
-| Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
-| Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
+| Accounts | Person lists the installed drivers even before the first account. Add a name, [where it runs](102-execution.md) if the computer has another system, a dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
+| Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Offer the code as its own choice where the driver has one. If the page has to come back to a program at a site, take the address of a last page that did not open. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
+| Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value or a reading hatch the bar and show Unreported. After the reset keep the last figure in grey and say that nothing was read since. Never combine allowances or infer a price. |
+| Account menu | Open from the foot of the list by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
 | Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. Save requires a provider and an explicit model for every entry, even if the driver has a default. Show the reason Save is disabled alongside any account problem. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
 
 Take the provider-owned browser flow and cancellable prompt from
 [Orca](../entries/orca-index.md#accounts-sign-in-limits-and-switching). Use the
 [Codex app-server](45-codex-driver.md#account-access) completion and
 [Claude CLI](42-claude-driver.md#account-access) exit so Daoris never reads a credential file.
-[Runtime](../../src/Daoris.Runtime/AccountDiscovery.cs) bounds sign-in at ten minutes and a check at one.
+[The account book](145-accounts.md) bounds sign-in at ten minutes and a check at one.
 If login completes but the identity reply is lost, recheck status alone for up to 15 seconds.
 After authentication, a cancellation, timeout or failed discovery shows the new identity when known
 and the reason the check stopped. Drop the previous models and withhold readiness and casting until
@@ -420,14 +422,14 @@ opens the saved grant for revocation.
 
 ### Task controls (slice 5)
 
-From Home choose **New task**. Write the request and, if useful, select one or more
-[UTF-8 text files](66-materials.md). Each appears by name and can be removed. Choose
+From Home choose **New task**. Write the request and, if useful, add one or more
+[files](103-materials.md) of any kind. Each appears by name and can be removed. Choose
 **Start work**. The [ordinary request](57-renewal.md) starts immediately. The task row
 shows the result, who wrote it, who read it and the judgement. The writer's last turn and the
 reader's report give the models and effort shown beside their sessions. An unreported value stays
 unreported even when the person asked for a specific model or effort. Expand **Task settings (optional)**
 to name a title, workspace, repository or role. Role suggestions come from the loaded settings.
-The task shows each supplied text and its current version. Select a file of the same name
+The task shows each supplied file and its current version. Select a file of the same name
 when changing direction to replace it. The result can be downloaded as plain text.
 
 For a change to a repository, select or name the registered repository. An omitted role uses
@@ -448,11 +450,11 @@ Delivery reads the declaration again when checking a submission.
 | Steer | Choose Pause, Resume, Stop task or Update request. Stop task carries its own label because a session's Stop only ends that session, which for a writer releases the task. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. Choose Update request again to refresh the preview while keeping the words and scope. |
 | Recovery | During replay and refresh keep the last picture. Distinguish an empty board, no matches, a pending act, a refusal and an uncertain reply. Retry with the original operation id. Keep the draft on refusal. |
 
-The [board](../../src/Daoris.Work/Controls.cs) supplies available acts and the same wait targets
+The [board](../../src/Packages/Daoris.Work.Facts/Controls.cs) supplies available acts and the same wait targets
 Work accepts for a split or a named wait. It shows when helpers still hold the checkout.
 Views links unanswered cards and uses the [session header](../../src/Daoris.Views/SessionHeader.cs)
 for the holder's wait, including exit and capacity updates between task facts.
-The [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx), session plan and history use the
+The [overview](122-overview-beside.md), session plan and history use the
 same wait labels and links from Work. The board and plan follow changes while a session is
 quiet. History shows the waits recorded at each change, even after the task wakes.
 Apply the [revision check](../entries/orca-index.md#permissions-asks-and-approvals) to the selected
@@ -498,21 +500,21 @@ proposal links in [interactions](../../src/Daoris.Page/src/gallery/interactions.
 
 ### Session inspection (slice 7)
 
-Use **Inspect** or Ctrl+Shift+E in a session. One [pane](../../src/Daoris.Page/src/organisms/inspector.tsx)
-opens on the right. Choose Files, Changes, Terminal, Plan, Artifacts or Preview with the same tabs as
-Settings. Switching sessions remembers the choice and path for each visit in this window.
+Use **Results & files** or Ctrl+Shift+E in a session or a task. One [desk](../../src/Daoris.Page/src/organisms/inspector.tsx)
+opens on the right. Choose Results, Materials, Files, Changes, Plan or Terminal with the same tabs as
+Settings. A task has the first two. [The desk](90-results-desk.md) says how each is read, compared and taken. Switching sessions remembers the choice and path for each visit in this window.
 Opening a path keeps focus in the pane. Escape anywhere in the window, the close button
 or the shortcut closes it. Return to the control that held focus
-before the shortcut, falling back to Inspect. Ignore composing keys and held shortcuts.
+before the shortcut, falling back to that button. Ignore composing keys and held shortcuts.
 
 | Piece | Behaviour |
 |---|---|
-| [Splitter and sheet](../../src/Daoris.Page/src/atoms/sheet.tsx) | Start at 400px. Drag the separator or use Left and Right in 16px steps. Home and End reach the 280px minimum and the available maximum. Move the sidebar into its drawer first. Below 320px of reading space plus padding, cover the session with a sheet. Focus the selected tab, wrap Tab inside the sheet and dismiss on the backdrop. Keep the composer mounted with its draft, queue and transcript anchor. Use the existing compact controls without motion. |
+| [Column](../../src/Daoris.Page/src/atoms/pane.tsx) | Start at 400px. Drag the separator or use Left and Right in 16px steps. Home and End reach the 300px minimum and the available maximum. Move the sidebar into its drawer first. Under 660px of window, cover the session with a sheet. Focus the selected tab, wrap Tab inside the sheet and dismiss on the backdrop. Keep the composer mounted with its draft, queue and transcript anchor. It slides, and stands still with reduced motion. |
 | Files | Open a folder, move up, enter a relative path or follow an action's path and line. Show the snapshot time, modification time and byte count. Distinguish an empty folder, empty file, absent line, missing source, link and unsupported format. |
-| [Diff](../../src/Daoris.Page/src/atoms/diff.tsx) | Choose all changes or committed only. Show the base, candidate, destination and its head when known. Mark untracked paths. Open a path for the unified patch or go to its file. Preserve hunk headers, whitespace and addition and deletion signs. When Send is available, toggle lines with Space and send their path and text as one message. Keep any draft. |
+| [Diff](../../src/Daoris.Page/src/atoms/diff.tsx) | Choose all changes or committed only. Show the base, candidate, destination and its head when known. Mark untracked paths. Open a path for the unified patch or go to its file. Preserve hunk headers, whitespace and addition and deletion signs. Step through the changes and open the file at the line in view. Pick a run of lines by dragging over their numbers or with Shift and the arrows, add or remove others with Ctrl, then copy them. When Send is available, send its path and text as one message. Keep any draft. |
 | Plan | Put the session brief beside the task and its children in split order. Show waits and link to the board. Display the latest reported steps in order, with their states. Say when none were reported. |
-| Artifacts | Group reported locations, action results, patches and hand-backs by turn. Open a result by its recorded sequence or a file by its location. Distinguish a failed save from a result that has since disappeared. |
-| [Preview](../../src/Daoris.Page/src/atoms/document.tsx) | Show text and Markdown headings, static single-page HTML in a sandbox, and PNG, JPEG, WebP and GIF up to 2 MiB. Show longer HTML as source. Follow an HTTP or HTTPS link in the system browser. |
+| Results | Gather what came up more than once under one name, with its newest time. Lead with hand-backs, written files and patches. Open a result by its recorded sequence or a file by its location. Distinguish a failed save from a result that has since disappeared. |
+| [Document](../../src/Daoris.Page/src/atoms/document.tsx) | Lay out Markdown, tables, code, static single-page HTML in a sandbox, SVG, and PNG, JPEG, WebP and GIF up to 2 MiB. Any text can be read as it was written. Show longer HTML as source. Follow an HTTP or HTTPS link in the system browser. |
 
 [Copies](49-layer-5.md#copies) supplies snapshots on demand. Show loading while changing pages.
 Keep focus on the paging controls and use saved offsets for Previous. Both directions keep
@@ -525,30 +527,30 @@ The [runtime](41-runtime.md) supplies reports even outside the displayed transcr
 Views reads only the requested projection. A plan follows the reported steps and every
 displayed task revision, even when only a child changes. Walk its snapshot outside the watch
 lock. Show 50 artifacts per page with short excerpts. Open recorded text in pages of
-up to 65,536 UTF-16 units and retained files through Copies against the recorded blob ID.
+up to 65,536 UTF-16 units and retained files [on the window's own lease](49-layer-5.md#copies) against the recorded blob ID.
 A changed index requires
 a fresh first page. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes
-`inspect-file`, `inspect-changes`, `inspect-plan`, `inspect-artifacts`, `inspect-preview`
+`inspect-file`, `inspect-changes`, `inspect-plan`, `inspect-artifacts`, `inspect-materials`, `inspect-preview`
 and `inspect-changed`. Exercise the sheet, splitter, draft, selection and focus in
 [interactions](../../src/Daoris.Page/src/gallery/interactions.ts).
 
 ### Commands, machine and usage (slice 8)
 
-Choose Terminal in Inspect. The status bar opens Machine or Costs and limits on Home and
+Choose Terminal in Inspect. The foot of the list opens Machine or Costs and limits on Home and
 focuses the corresponding button. The two Home buttons also switch or collapse the section.
 Follow the pane's keyboard and focus rules. Keep output and amounts selectable and avoid
 animated scrolling. A fresh stream replaces readings and clears terminal output.
 
 | Piece | Behaviour |
 |---|---|
-| [Terminal](../../src/Daoris.Page/src/molecules/terminal.tsx) | Show the session folder. Enter or Run submits one program in a live writable session. Double quotes keep spaces together. Start the program directly with the same argument splitting as checks. Explain unfinished quotes. Keep the draft across tabs. Show permission, queue, start, running, refused, stopped, timed out, failed or exited with the code. An ask uses the session's usual card, also inside a narrow sheet. Stop remains available from the permission wait through execution. |
+| [Terminal](../../src/Daoris.Page/src/molecules/terminal.tsx) | Show the session folder. Enter or Run submits the draft in a live writable session. A single program uses the same argument parsing as checks. A script, including a multiline draft, goes intact to the session system's shell. Show the actual invocation on the permission card and terminal. Explain unfinished quotes and missing programs. Keep the draft across tabs. Show permission, queue, start, running, refused, stopped, timed out, failed or exited with the code. Stop remains available from the permission wait through execution. |
 | [Output viewer](../../src/Daoris.Page/src/atoms/timeline.tsx) | Share the scrollable, focusable text region with task output. Join standard output and error as chunks arrive. Preserve line breaks. Follow the end while the reader stays there. Label truncation beyond the latest 65,536 UTF-16 units. Send a line with Enter or Send line, or close input. Ignore composing and repeated Enter. Leaving the pane keeps the command running. |
-| [Machine](../../src/Daoris.Page/src/organisms/monitor.tsx) | While open, take another sample two seconds after each reply. Show time, available and total memory, idle and total processors, remaining capacity, estimates, outstanding reservations, waits and holders. Match live groups to program trees. Include process id, start, end and status for live programs and the last fifty exits. Show missing, loading, empty and failed readings explicitly. Read copy bytes, budget, saves and pending cleanup separately on opening and Refresh to avoid walking the copies on every sample. |
-| [Usage meter](../../src/Daoris.Page/src/molecules/account.tsx) | Reuse the account meter in Settings, the status menu and Costs and limits. Name the provider, account and quota window. Include the exact reading time and age. Show each shared reset once per provider and instant. List the affected windows once per account identity, even when two logins have the same display name. Only driver readings supply meters. Show a limited turn and its time separately, even when there is no reading. A fresh reading can update readiness while the outcome remains until a successful yield on that account. Keep independent session reports separate from configured homes. Without a value omit the bar and show Unreported. Distinguish a reported zero and an absent reset. |
-| [Completed turns](../../src/Daoris.Views/TurnUsage.cs) | Sum final reported token counts by UTC completion day, repository, role, observed model and [account scope](44-limits.md#moving-and-measuring). A rename keeps the total under the latest observed name. Mark partial groups. Expand for the session, turn, observation time and individual amounts. A missing time, token count or cost reads Unreported. Provider totals can span turns, so retain each amount and currency without summing, converting or pricing tokens. |
+| [Machine](../../src/Daoris.Page/src/organisms/monitor.tsx) | While open, Host takes another sample two seconds after each reading. Show time, available and total memory, idle and total processors, remaining capacity, estimates, outstanding reservations, waits and holders. Match live groups to program trees. Include process id, start, end and status for live programs and the last fifty exits. Show missing, loading, empty and failed readings explicitly. Read copy bytes, budget, saves and pending cleanup separately on opening and Refresh to avoid walking the copies on every sample. |
+| [Usage meter](../../src/Daoris.Page/src/molecules/account.tsx) | Reuse the account meter in Settings, the status menu and Costs and limits. Name the provider, account and quota window. Include the exact reading time and age. Show each shared reset once per provider and instant. List the affected windows once per account identity, even when two logins have the same display name. Only driver readings supply meters. Show a limited turn and its time separately, even when there is no reading. A fresh reading can update readiness while the outcome remains until a successful yield on that account. Keep independent session reports separate from configured homes. Without a value hatch the bar and show Unreported. Distinguish a reported zero and an absent reset. |
+| [Completed turns](../../src/Daoris.Views/TurnUsage.cs) | Show what the [ledger](145-accounts.md#what-the-turns-used) counted. Sum final reported token counts by UTC completion day, repository, role, observed model and [account scope](44-limits.md#moving-and-measuring). A rename keeps the total under the latest observed name. Mark partial groups. Expand for the session, turn, observation time and individual amounts. A missing time, token count or cost reads Unreported. Provider totals can span turns, so retain each amount and currency without summing, converting or pricing tokens. |
 
 [Runtime](../../src/Daoris.Runtime/TerminalCommand.cs) sends the command and folder through the
-session's Run permission once, then requests an admitted program. Give it ten minutes of
+session's Run permission once, then requests an admitted program where the session's account lives. Give it ten minutes of
 run time subject to Admission's adjustment and one hour overall including the permission
 and capacity waits. Accepting EOF immediately removes the input and EOF controls. Stop
 remains available while previously accepted lines drain into the program.
@@ -577,7 +579,7 @@ the real run in slice 10. No suite starts it.
 | 4 | [Edit permissions and inspect history](#permissions-and-history-slice-4) | Wildcard requests, stale receipts and grant reversal |
 | 5 | [Open, staff, split, wait and steer tasks](#task-controls-slice-5) | Cycles, partial staffing and subtree races |
 | 6 | [Inspect checks, fixes, landings and retrospectives](#delivery-evidence-slice-6) | Candidate replacement, drift, referrals and cursor continuation |
-| 7 | [Inspect files, changes, plans, artifacts and previews](#session-inspection-slice-7) | Missing evidence and changed checkouts |
+| 7 | [Inspect results, materials, files, changes and plans](#session-inspection-slice-7) | Missing evidence and changed checkouts |
 | 8 | [Run commands and inspect machine, costs and limits](#commands-machine-and-usage-slice-8) | Shutdown, missing readings and shared resets |
 | 9 | [Operate headlessly](#3-console) | The same journeys over console input, restart and replay |
 | 10 | Complete a real repository change with a real provider from sign-in through another-family review and proven landing | The person-started layer-end check, both languages and themes |

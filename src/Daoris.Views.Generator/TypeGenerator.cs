@@ -66,6 +66,7 @@ static class TypeGenerator
             if (type == typeof(bool)) return "boolean";
             if (type == typeof(int) || type == typeof(long) || type == typeof(double)) return "number";
             if (type == typeof(JsonElement)) return "unknown";
+            if (type == typeof(Phrase)) return "string | Record<string, string>";
             if (type.IsGenericType)
             {
                 var definition = type.GetGenericTypeDefinition();

@@ -31,7 +31,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         server.Turns = play;
         var run = await Launch();
         var ready = await Next<Ready>();
-        Assert.Equal(("elevated", false), (Codex.Launch.SandboxOf(ready), ready.Seeded));
+        Assert.Equal(("elevated", false), (Daoris.Driver.Codex.Launch.SandboxOf(ready), ready.Seeded));
         Assert.StartsWith(threadId + ":", ready.Mark);
         await run.Turn(7, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         return run;
@@ -148,7 +148,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         var warm = await Marked();
         server.Turns = async s =>
         {
-            await s.BeginTurn("suffix\n\nagain");
+            await s.BeginTurn("[Conversation history including previous requests and replies]\nsuffix\n\n[End of history. The current message to answer follows.]\nagain");
             await s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "c",
                 tool = s.Doors.Single(d => d != "hand_back"), arguments = new { result = "done" } }, 3));
             Assert.True((await s.Read()).Field("result").Flag("success"));
@@ -181,12 +181,15 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     [InlineData("eof")]
     [InlineData("sandbox")]
     [InlineData("unconfirmed")]
+    [InlineData("effort")]
     public async Task Refusal_after_launch_reports_nothing_even_without_an_exit_code(string failure)
     {
         var warm = await Marked();
         server.LoseExit = failure == "unconfirmed";
         server.MissingRollout = failure is "missing" or "unconfirmed";
         if (failure == "eof") server.Exit = 17;
+        // The thread is held at a level it was not asked for. A new one need not be.
+        if (failure == "effort") server.Mismatch = reply => reply["reasoningEffort"] = "low";
         if (failure == "sandbox") server.Sandbox = "disabled";
         await Assert.ThrowsAsync<MarkRefusedException>(() => Launch(warm));
         Assert.Equal(2, server.Launches);
@@ -195,11 +198,21 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         Assert.Equal(0, server.Processes.Alive);
     }
 
+    [Fact]
+    public async Task A_thread_is_opened_again_at_another_level()
+    {
+        var warm = await Marked();
+        var run = await Launch(warm with { Cast = warm.Cast with { Effort = "high" } });
+        Assert.Equal("high", (await Next<Ready>()).Expects?.Effort);
+        await Ended(run);
+        Assert.Equal(1, server.Resumes);
+    }
+
     static Task Ask(CodexServer s) => s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call",
         tool = "hand_back", arguments = new { input = "question" } }, 42));
 
     [Fact]
-    public async Task Only_the_matching_result_answers_the_door_but_a_seen_write_gets_accept_without_a_decision()
+    public async Task Only_the_matching_result_answers_the_door_and_a_write_waits_for_its_decision()
     {
         var run = await Turn(async s =>
         {
@@ -223,8 +236,8 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         await run.Result(door.Act with { Turn = 6 }, ActEnd.Refused, "stale", ct).WaitAsync(ct);
         await run.Result(door.Act, ActEnd.Done, "answer", ct).WaitAsync(ct);
         var write = await Next<ActProposed>();
-        Assert.Equal(Catch.Seen, Server.Driver(clock).Describe().Caught(write.Class));
-        Assert.Equal(ActClass.Write, write.Class);
+        Assert.Equal((ActClass.Write, true), (write.Class, write.NeedsDecision));
+        await run.Decide(write.Act, true, null, ct).WaitAsync(ct);
         Assert.Equal(write.Act, (await Next<ActDone>()).Act);
         await run.Decide(write.Act, false, "late", ct).WaitAsync(ct);
         await Next<TurnEnded>();
@@ -336,12 +349,12 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_rule_in_an_enabled_layer_stops_the_launch_before_thread_start()
+    public async Task A_rule_past_what_the_role_allows_stops_the_launch_before_thread_start()
     {
         var folder = FilePath.Parse("/system/rules");
         await server.Files.CreateFolderAsync(folder);
         await server.Files.WriteWholeAsync(folder / "policy.rules", "prefix_rule(pattern=['a'], decision='allow')"u8.ToArray());
-        await Ended(await Launch(), "unverified exec policy or allow rule");
+        await Ended(await Launch(Start with { ReadOnly = true }), "a command rule of Codex allows what this role may not do unasked");
     }
 
     [Fact]

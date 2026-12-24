@@ -134,6 +134,30 @@ test("only core/clock.ts reads the clock: the rest of core tells time by it", ()
   assert.ok(["core/age.ts", "core/today.ts"].every((f) => found.some((m) => m.startsWith(f) && m.includes("clock"))));
 });
 
+test("views can use independent components without pulling a higher layer into a lower one or UI into core", () => {
+  const root = page({
+    "assistant/room.tsx": `import { Conversation } from "@daoris/ui/conversation";
+import { Box } from "../atoms/box.tsx";
+`,
+    "gallery/kit.tsx": `import { Button } from "@daoris/ui/foundation";
+`,
+    "atoms/box.tsx": `export const Box = 1;
+`,
+    "organisms/files.tsx": `import { OutputDesk } from "@daoris/ui/outputs";
+import { room } from "../assistant/room.tsx";
+`,
+    "core/rows.ts": `import { Button } from "@daoris/ui/foundation";
+`,
+    "places/window.tsx": `import { room } from "../assistant/room.tsx";
+import { SettingsDirectory } from "@daoris/ui/preferences";
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some(f => f.startsWith("core/rows.ts") && f.includes("@daoris/ui/foundation")));
+  assert.ok(found.some(f => f.startsWith("organisms/files.tsx") && f.includes("assistant/room")));
+});
+
 test("the page as it stands has none", () => {
   assert.deepEqual(violations(join(import.meta.dirname, "src")), []);
 });

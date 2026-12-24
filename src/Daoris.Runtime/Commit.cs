@@ -8,16 +8,37 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
-    static string ActKey(SessionFact.ActIntended i) => FormattableString.Invariant($"act/{i.Session}/{i.Act.Run}/{i.Act.Turn}/{i.Act.Id}");
+    static string Named(ActId act) => FormattableString.Invariant($"{act.Run}/{act.Turn}/{act.Id}");
+    static string ActKey(SessionFact.ActIntended i) => $"act/{i.Session}/{Named(i.Act)}";
 
-    Message Publication(SessionFact.ActIntended i, Card? driver) => new(i.Door is { } door ? Act(door) : Own(i.Class), i.Session)
+    Message Publication(Session s, SessionFact.ActIntended i, Card? driver) => new(i.Door is { } door ? Act(door) : Own(i.Class), i.Session)
     {
-        Key = ActKey(i), Body = i.Input,
-        Attrs = driver?.DeliversRefusalReason == true ? Attrs.None.With("deliversRefusalReason", "true") : Attrs.None,
+        Key = ActKey(i), Body = i.Input, Attrs = About(s, i, driver),
         // The current gate rules own the person's wait, including after a reload.
         // Leave room for the service to take the request after even the longest ask.
         Request = i.Door is not null, Deadline = i.Door is null ? null : writes.Deadline + Core.AskWait,
     };
+
+    // A door's service works in the session's folder. A program it keeps for the run opens its group
+    // inside the run's launch, so it is measured with the run and ends with it.
+    static Attrs About(Session s, SessionFact.ActIntended i, Card? driver)
+    {
+        // A card names the act it holds, so whether it was ever let begin can be read from the record.
+        var attrs = Attrs.None.With("act", Named(i.Act));
+        if (driver?.DeliversRefusalReason == true) attrs = attrs.With("deliversRefusalReason", "true");
+        if (i.Door is null) return attrs;
+        attrs = attrs.With("folder", s.Folder);
+        if (i.Door == Session.HandBack && i.Files is { Count: > 0 } files)
+            attrs = attrs.With("files", new Value.Texts([.. files.Select(file => file.Path)]));
+        return s.Launches.LastOrDefault().Fact is { } opening ? attrs.With("launch", opening.Launch) : attrs;
+    }
+
+    // The session's own facts are the same for an act at work and one that waits for the person. Its card tells them apart, also after a restart.
+    SessionFact NeverBegun(SessionFact fact)
+    {
+        if (fact is not SessionFact.CutOff cut) return fact;
+        lock (gate) return cards.Waits(cut.Session, Named(cut.Act)) ? Machine.Unstarted(cut) : cut;
+    }
 
     sealed class FactRefused(string why) : InvalidOperationException(why);
 
@@ -53,7 +74,7 @@ public sealed partial class RuntimeService
     async Task<bool> CommitAsync(Machine.Step step, Append? append, Handle? agent, CancellationToken? until, Life.FromRun? retry, DateTimeOffset? deadline)
     {
         var facts = step.Written.ToArray();
-        for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
+        for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(NeverBegun(facts[i])).ConfigureAwait(false);
         // The driver can take time to close. Stop and cancellation of plugin work must be one commit.
         var terminal = step.Terminal ?? facts.OfType<SessionFact.Became>().FirstOrDefault(b => b.State == SessionState.Stopping)?.Session;
         var refusals = new List<(int Index, Func<Task> Handle)>();
@@ -122,12 +143,20 @@ public sealed partial class RuntimeService
             await life.EndCommandAsync().ConfigureAwait(false);
         var agent = life.Agent;
         var start = step.StartsWork && life.Work is { Started: false } ? life.Work : null;
-        var calls = new List<Task<Input>>();
+        var calls = new List<Func<Task<Input>>>();
         (Input.Park Timer, DateTimeOffset Due)? park = null;
         DateTimeOffset? pause = null;
         Task Retry(bool work) => Machine.Retry(input, work) is { } retry ? StepAsync(s.Id, life, proof ?? retry) : Task.CompletedTask;
         Task LostWork() { life.EndWork(); return Retry(true); }
         Task LostVerb() { life.Answered(lost: true); return Retry(false); }
+        // The kernel gives a notice out once, for one lease. What it says stands after that, so it comes to the session again as its next item. To decide
+        // it here could wait on the account's reset, which this very write may hold.
+        Task LostNotice()
+        {
+            if (input is not (Input.Reset or Input.Park or Input.Wake)) return Retry(false);
+            life.Repeat(input);
+            return Task.CompletedTask;
+        }
         static Task NoWake() => throw new InvalidOperationException("the session's wake was refused");
 
         void Add(Unit unit, Action<int, Func<Task>> on)
@@ -139,30 +168,31 @@ public sealed partial class RuntimeService
                 var token = action is Do.Publish { Intent.Door: null } ? life.Current!.Token : CancellationToken.None;
                 var (index, pending) = unit.Call(message, agent, re, token);
                 async Task<Input> Answered() => map(await pending.ConfigureAwait(false));
-                var answer = Answered();
-                calls.Add(answer);
+                calls.Add(Answered);
                 on(index, async () =>
                 {
-                    var resolved = step.Resolved(s, action, await answer.ConfigureAwait(false));
+                    var resolved = step.Resolved(s, action, await Answered().ConfigureAwait(false));
                     await ApplyAsync(s, life, resolved, input, delivery, proof).ConfigureAwait(false);
                 });
             }
 
-            if (delivery?.Read is { Request: false } read) on(unit.Acknowledge(read.Receipt, by: agent), () => Retry(false));
+            if (delivery?.Read is { Request: false } read) on(unit.Acknowledge(read.Receipt, by: agent), LostNotice);
             if (start is not null) on(unit.Start(start.Receipt, agent), LostWork);
             foreach (var action in step.Then)
                 switch (action)
                 {
                     case Do.Reply reply:
                         var taken = life.Work!;
-                        var message = new Message(reply.Kind, taken.Message.Message.Subject) { Body = reply.Body };
+                        var attrs = reply.Kind == WorkAnswer ? Attrs.None.With(AnsweredByAttr, s.Id) : Attrs.None;
+                        var message = new Message(reply.Kind, taken.Message.Message.Subject)
+                            { Body = reply.Body, Attrs = KeptFile.Write(reply.Files) is { } files ? attrs.With(FilesAttr, files) : attrs };
                         on(unit.Acknowledge(taken.Receipt, message, agent), LostWork);
                         break;
                     case Do.ReturnOffer offer:
                         var now = clock.GetUtcNow();
                         var next = offer.NextPull(s, life.Park, now);
                         pause = next > now ? next : null;
-                        on(unit.GiveBack(delivery!.Read.Receipt, next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
+                        on(unit.GiveBack(delivery!.Read.Receipt, next is null && offer.Busy ? now + policy.Reoffer : next <= now ? now + policy.Backoff : now, agent), () => Retry(false));
                         break;
                     case Do.GiveBack:
                         var receipt = life.Work!.Receipt;
@@ -174,7 +204,8 @@ public sealed partial class RuntimeService
                         on(unit.Send(new Message(WorkReady, s.Id) { About = agent!.Consumer }), NoWake);
                         break;
                     case Do.Publish p:
-                        Call(p, Publication(p.Intent, life.Current?.Card), a => new Input.Published(p.Intent.Act, a, p.Index is null), p.Index);
+                        Call(p, Publication(s, p.Intent, life.Current?.Card), a => new Input.Published(p.Intent.Act, a, p.Index is null)
+                            { Past = p.Intent.Door == Session.Ask ? AskedOn(a) : null }, p.Index);
                         break;
                     case Do.Send q:
                         Call(q, q.Route.Request, a => Question.Answered(q.Route.Question, a));
@@ -237,9 +268,15 @@ public sealed partial class RuntimeService
             if (settled.Request is { Failure: null, Unexpected: false } && s.Resident && settled.Run == s.Run
                 && (s.Summarising ? s.Compactions.LastOrDefault() is { Step: "summary", Failed: null } change && change.Run == s.Run
                     : s.EndReason != "providerFailed")
-                && settled.Usage is { } usage && usage.Wall > TimeSpan.Zero && (usage.MemoryPeak > 0 || usage.Processor > TimeSpan.Zero))
-                life.Place?.Learn(s.Runs[^1].Provider, new(usage.MemoryPeak, usage.Processor / usage.Wall));
+                && settled.Took is { } took)
+                life.Place?.Learn(s.Runs[^1].Provider, took);
             life.Detach();
+        }
+        // The next run and the helpers of this one open with what the run took.
+        if (step.Written.OfType<SessionFact.Moved>().FirstOrDefault(m => m.InPlace) is { } adjusted)
+        {
+            life.Current!.Adjusted(adjusted);
+            (life.Given, life.Summary) = (life.Given! with { Cast = adjusted.To, Pinned = adjusted.Pinned }, null);
         }
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
@@ -252,7 +289,8 @@ public sealed partial class RuntimeService
         }
         if (step.VerbAnswer is not null) life.Answered();
         else if (step.StartsVerb(input)) life.StartVerb();
-        foreach (var answer in calls) _ = life.AwaitAsync(agent!, answer);
+        // What the kernel answered with the commit is there now and is posted in the order it was asked for.
+        foreach (var answered in calls) _ = life.AwaitAsync(agent!, answered());
         if (step.Terminal is not null)
         {
             // A child or an outstanding door can retain the consumer after
@@ -269,14 +307,14 @@ public sealed partial class RuntimeService
         var key = life.Given?.Cast.Provider ?? session.Selected?.Cast.Provider;
         if (key is null) lock (gate) key = table.Assignments.GetValueOrDefault(session.Id)?.Provider;
         key ??= session.LastWork?.Provider ?? session.Asked?.Provider ?? session.Role;
-        if (life.Place is { } held)
-        {
-            if (held.Ask.Key == key) return held;
-            life.Leave(); // Preparation after recovery resolved a different provider.
-        }
+        var before = life.Place;
+        if (before?.Ask.Key == key) return before;
         var ask = new Demand(Demand.SessionKind, key, place.Repository ?? place.Workspace ?? "", session.Id, NoWait: noWait);
         var by = writes.Deadline;
-        return life.Place = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
+        life.Place = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
+        // It goes on with another provider. The place is the session's, so nobody else gets it in between.
+        before?.GiveWayTo(life.Place);
+        return life.Place;
     }
 
     async Task CarryAsync(string id, Life life, Do action)
@@ -288,8 +326,9 @@ public sealed partial class RuntimeService
                 break;
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();
-                if (RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable)
-                    await StepAsync(id, life, new Input.Failed(unavailable)).ConfigureAwait(false);
+                // An attempt configuration refused is never prepared, so only the cast itself is left to judge.
+                if (Fitness.Of(life.Given!.Cast, life.Provider.Card, life.Given.Own, Table()[id].ReadOnly) is { } unfit)
+                    await StepAsync(id, life, new Input.Unserved(unfit)).ConfigureAwait(false);
                 else
                 {
                     var place = await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
@@ -318,18 +357,31 @@ public sealed partial class RuntimeService
                 await StepAsync(id, life, lost).ConfigureAwait(false);
                 break;
             case Do.Turn t:
-                life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
+                var input = await WithFilesAsync(id, life, t.Input, life.Token).ConfigureAwait(false);
+                input = life.Current!.Machine.ForSite(input);
+                life.Current.Call((run, ct) => run.Turn(t.Number, input, ct));
                 break;
             case Do.Say say:
-                life.Current!.Bound(new Life.OfferDue(say.Message.N), policy.Ending, clock);
-                life.Current.Call((run, ct) => run.Say(say.Running, say.Message.ForAgent(), ct));
+                var said = await WithFilesAsync(id, life, say.Message with { Text = Window.Text(say.Message) }, life.Token).ConfigureAwait(false);
+                said = life.Current!.Machine.ForSite(said);
+                life.Current.Bound(new Life.OfferDue(say.Message.N), policy.Ending, clock);
+                life.Current.Call((run, ct) => run.Say(say.Running, said, ct));
                 break;
             case Do.Interrupt i:
                 life.Current!.Bound(new Life.Due(i.Running), policy.Ending, clock);
                 life.Current.Call((run, ct) => run.Interrupt(i.Running, ct));
                 break;
+            case Do.Adjust adjust:
+                await AdjustAsync(id, life, adjust.Move).ConfigureAwait(false);
+                break;
+            case Do.Ask { Later: true } q:
+                _ = life.AwaitAsync(life.Agent!, Task.FromResult<Input>(new Input.Unread(q.Question)));
+                break;
             case Do.Ask q:
-                _ = life.AwaitAsync(life.Agent!, RouteAsync(Table()[id], q.Question, life.Token));
+                var asker = Table()[id];
+                if (asker.Questions.GetValueOrDefault(q.Question)?.Session is not { } to) _ = life.AwaitAsync(life.Agent!, RouteAsync(asker, q.Question, Task.CompletedTask, life.Token));
+                // One session reads several questions in the order they were asked, also where all of them are sent again.
+                else life.Asking[to] = life.AwaitAsync(life.Agent!, RouteAsync(asker, q.Question, life.Asking.GetValueOrDefault(to, Task.CompletedTask), life.Token));
                 break;
             case Do.Decide d:
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
@@ -341,7 +393,7 @@ public sealed partial class RuntimeService
                 _ = life.Current!.Close(policy, clock, close);
                 break;
             case Do.Backoff b:
-                life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
+                life.After(new Input.Retry(b.Attempt, b.Run, b.Outage?.Turn), Task.Delay(b.Outage?.Pause ?? policy.Backoff, clock, life.Token));
                 break;
             case Do.Leave or Do.Release:
                 life.Leave();
@@ -353,7 +405,7 @@ public sealed partial class RuntimeService
                     await StepAsync(id, life, last).ConfigureAwait(false);
                 life.Release();
                 await releasing.DisposeAsync().ConfigureAwait(false);
-                if (Table()[id].Parent is null) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
+                if (!Table()[id].Borrows) await Configured(ConfigurationService.Release, id, life.Prepared).ConfigureAwait(false);
                 else await writes.RetryAsync(() => ConfigurationService.EndConsumerAsync(handle, releasing.Consumer, id, "released"), life.Token).ConfigureAwait(false);
                 break;
         }

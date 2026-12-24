@@ -1,0 +1,85 @@
+.du-documents-book {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+  gap: var(--du-space-3) var(--du-space-2);
+  align-items: center;
+}
+
+.du-documents-book-view {
+  position: relative;
+  align-self: stretch;
+  overflow: hidden;
+  outline: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.du-documents-book-view:focus-visible {
+  border-radius: var(--du-radius);
+  box-shadow: 0 0 0 2px var(--du-accent-line);
+}
+
+/* 摊开两页时中间一道淡淡的书脊 */
+.du-documents-book-view[data-columns="2"] {
+  background: linear-gradient(var(--du-line), var(--du-line)) 50% 50% / 1px 92% no-repeat;
+}
+
+.du-documents-book-flow {
+  column-fill: auto;
+}
+
+.du-documents-book-flow .du-documents-prose { margin-inline: auto; }
+
+.du-documents-book-flow :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+.du-documents-book-flow :is(figure, tr, .du-documents-callout, .du-documents-source) { break-inside: avoid; }
+
+.du-documents-book-flow p {
+  orphans: 2;
+  widows: 2;
+}
+
+/* 会自己滚动的东西断不开，太高就在里面滚 */
+.du-documents-book-flow :is(pre, .du-documents-table-scroll) { max-height: calc(var(--_page) - 7em); overflow: auto; }
+.du-documents-book-flow img { max-height: calc(var(--_page) - 6em); }
+
+.du-documents-book-end {
+  height: 0;
+  break-before: avoid;
+}
+
+.du-documents-book-spacer {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.du-documents-book-foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-3);
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-book-foot > input {
+  width: min(320px, 50%);
+  height: 20px;
+  margin: 0;
+  accent-color: var(--du-accent);
+  cursor: pointer;
+}
+
+.du-documents-book-foot > span { min-width: 5em; }
+
+@media (max-width: 560px) {
+  .du-documents-book { grid-template-columns: minmax(0, 1fr); }
+  .du-documents-book > .du-documents-book-side { display: none; }
+}

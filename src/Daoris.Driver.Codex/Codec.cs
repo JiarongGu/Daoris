@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Codex;
@@ -22,7 +24,11 @@ public sealed partial class Codec
         set => state = state with { Turn = value };
     }
 
-    Reading Finish() => new(state, reports.ToImmutable(), lines.ToImmutable());
+    Reading Finish()
+    {
+        Settled();
+        return new(state, reports.ToImmutable(), lines.ToImmutable()) { Effort = answer };
+    }
     internal static string Call(string method, object? data, string? id = null) => JsonSerializer.Serialize(new { id = id ?? method, method, @params = data });
     static string Error(JsonElement id, int code) => JsonSerializer.Serialize(new { id, error = new { code, message = "unsupported or invalid request" } });
     static Reading Stop(Protocol state, string why, string? raw = null) =>
@@ -41,24 +47,54 @@ public sealed partial class Codec
     internal static Reading Rules(Protocol state, bool clear)
     {
         if (state.Stage != Stage.Rules) throw new InvalidOperationException("no rules check outstanding");
-        if (!clear) return Stop(state, "unverified exec policy or allow rule");
+        var (launch, start) = (state.Launch, state.Launch.Start);
+        // An allow rule lets a command out of the sandbox unasked. A role that allows both would have let it anyway.
+        if (!clear && (start.ReadOnly || !start.Allows(ActClass.Run) || !start.Allows(ActClass.Write))) return Stop(state, "a command rule of Codex allows what this role may not do unasked");
+        var list = Call("skills/list", new { cwds = new[] { launch.Folder }, forceReload = true });
+        return new(state with { Stage = Stage.Skills }, [],
+            launch.Setup.Roots.IsEmpty ? [list] : [Call("skills/extraRoots/set", new { extraRoots = launch.Setup.Roots }), list]);
+    }
+
+    /// <summary>Asks again what became of the servers handed to the thread.</summary>
+    public static Reading AskServers(Protocol state) => new(state, [], [Servers(state.Thread!)]);
+    static string Servers(string thread) => Call("mcpServerStatus/list", new { threadId = thread, limit = 200 });
+
+    /// <summary>Ready, with what the servers had come to by now.</summary>
+    public static Reading Opened(Protocol state)
+    {
+        var said = state.Servers.GetProperty("data").EnumerateArray().ToDictionary(s => s.Name("name"));
+        ImmutableArray<Brought> brought = [.. state.Brought, .. state.Given.Servers.Select(s => Carried.Served(s.Key, s.Value.From, s.Value.Path, said.GetValueOrDefault(s.Key))),
+            .. said.Where(s => !state.Given.Listed(s.Key)).Select(s => Carried.Served(s.Key, SetupFrom.Personal, null, s.Value))];
+        return new(state with { Stage = Stage.Ready, AwaitingLimits = true },
+            [new Ready(state.Launch.Mark(state.Thread!, state.Sandbox, state.Usual), state.Tree) { Expects = new(state.Model, state.Effort), Brought = brought }],
+            [Call("account/rateLimits/read", null)]);
+    }
+
+    Reading Checked(JsonElement? person)
+    {
         var launch = state.Launch;
-        return new(state with { Stage = Stage.Thread, Thread = launch.ResumeThread }, [],
-            [Call(launch.ThreadMethod, launch.ThreadSettings(launch.ResumeThread))]);
+        var given = launch.Setup.Join(launch.Start, state.Config, person, state.Windows);
+        if (launch.Start.Own[ActClass.Run] != Cell.Refused && launch.StartedWith is { } variables)
+            Shell.Configure(state.Config, given.Config, variables);
+        return new(state with { Stage = Stage.Rules, Config = default, Given = given, Brought = [.. state.Brought, .. launch.Setup.Found, .. given.Found] }, [], [])
+            { RuleFolders = state.RuleFolders };
     }
 
     public static Reading Turn(Protocol state, int number, Entry input, string clientId)
     {
         if (state.Stage != Stage.Ready || state.Turn != null) throw new InvalidOperationException("not ready for a turn");
         ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
-        var start = state.Launch.Start;
-        var text = state.First && start.Plain is { Length: > 0 } seed ? seed + "\n\n" + input.Text : input.Text;
+        var text = input.AfterPlain(state.First ? state.Launch.Start.Plain : null);
         var line = Call("turn/start", new
         {
-            threadId = state.Thread, clientUserMessageId = clientId, input = new[] { new { type = "text", text } }
+            threadId = state.Thread, clientUserMessageId = clientId, input = Written(text, input.Images)
         }, $"turn:{number}");
         return new(state with { Turn = new(number, clientId), AwaitingEndedTurnId = false }, [], [line]);
     }
+
+    // The server runs on this computer and reads a picture from its path itself, for a new turn and for a steer alike.
+    static object[] Written(string text, IReadOnlyList<Image>? images) =>
+        [new { type = "text", text }, .. (images ?? []).Where(i => !i.Bytes.IsEmpty).Select(object (Image i) => new { type = "localImage", path = i.Path })];
 
     public static Reading Say(Protocol state, int number, Entry message, string clientId)
     {
@@ -69,7 +105,7 @@ public sealed partial class Codec
         var line = Call("turn/steer", new
         {
             threadId = state.Thread, expectedTurnId = expected, clientUserMessageId = clientId,
-            input = new[] { new { type = "text", text = message.Text } }
+            input = Written(message.Text, message.Images)
         }, id);
         return new(state with
         {
@@ -179,8 +215,8 @@ public sealed partial class Codec
         var id = frame.Name("id");
         if (state.Steering.TryGetValue(id, out var sent)) return SteerReply(id, sent, frame);
         if (draining) return Finish();
-        openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
-            or (Stage.Mcp, "mcpServerStatus/list") || state.Stage == Stage.Thread && id == state.Launch.ThreadMethod;
+        openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read") or (Stage.Personal, Person)
+            or (Stage.Skills, "skills/extraRoots/set" or "skills/list") or (Stage.Mcp, "mcpServerStatus/list") || state.Stage == Stage.Thread && id == state.Launch.ThreadMethod;
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
         // A receipt can follow completion and even the next turn. Only turn/completed settles a successful interrupt.
         if (state.Interrupts.Contains(id))
@@ -194,7 +230,10 @@ public sealed partial class Codec
             state = state with { Interrupts = state.Interrupts.Remove(id) };
             return Finish();
         }
+        if (id == Settings && state.Putting is { Accepted: false }) return PutReply(frame);
+        if (id == Models && state.Putting is { Accepted: false }) return ModelsReply(frame);
         turnReply = state.Turn is { Accepted: false } turn && id == $"turn:{turn.Number}";
+        var launch = state.Launch;
         if (frame.Has("error"))
         {
             var why = frame.GetProperty("error").Text("message");
@@ -202,11 +241,13 @@ public sealed partial class Codec
                 return new(state with { AwaitingLimits = false }, [], []);
             if (turnReply) return RejectTurn(why);
             if (openingReply && id == "thread/resume") return Refuse(why);
+            // The person's own setup is a help. The thread opens without it, and says so.
+            if (openingReply && id == Person) return Lacking(SetupPart.Settings, launch.Setup.Person + "/.codex/config.toml", why).Checked(null);
+            if (openingReply && id == "skills/extraRoots/set") return Lacking(SetupPart.Skills, launch.Setup.Roots[0], why).Finish();
             if (openingReply) return Stop(state, why);
             throw new JsonException();
         }
         var result = frame.GetProperty("result");
-        var launch = state.Launch;
         switch (id)
         {
             case "initialize" when state.Stage == Stage.Initialize:
@@ -218,7 +259,16 @@ public sealed partial class Codec
             case "config/read" when state.Stage == Stage.Config:
                 var (level, folders) = Home.Inspect(launch, result, state.Windows);
                 if (launch.ExpectedSandbox is { } expected && expected != (level ?? "")) return Refuse("changed sandbox");
-                return new(state with { Stage = Stage.Rules, Sandbox = level, RuleFolders = folders }, [], []) { RuleFolders = folders };
+                state = state with { Sandbox = level, RuleFolders = folders, Config = result, Usual = result.Field("config").Said("model_reasoning_effort") ?? launch.ExpectedUsual };
+                // Codex reads the folder of a home as it would a project's, so this shows what is set there and borrows nothing.
+                return launch.Setup.Person is { } person ? new(state with { Stage = Stage.Personal }, [], [Call("config/read", new { includeLayers = true, cwd = person }, Person)])
+                    : Checked(null);
+            case Person when state.Stage == Stage.Personal: return Checked(result);
+            case "skills/extraRoots/set" when state.Stage == Stage.Skills: break;
+            case "skills/list" when state.Stage == Stage.Skills:
+                var (skills, off) = Carried.Skilled(launch.Start, result, state.Windows);
+                return new(state with { Stage = Stage.Thread, Thread = launch.ResumeThread, Brought = [.. state.Brought, .. skills] }, [],
+                    [Call(launch.ThreadMethod, launch.ThreadSettings(launch.ResumeThread, state.Given, off))]);
             case "thread/start" or "thread/resume" when state.Stage == Stage.Thread:
                 var started = result.GetProperty("thread");
                 if (!Home.SameFolder(result.Name("cwd"), launch.Folder, state.Windows)
@@ -227,20 +277,29 @@ public sealed partial class Codec
                 var thread = started.Name("id");
                 if (state.Thread != null && state.Thread != thread) throw new Broken("foreign thread");
                 Policy(result, "sandbox");
-                if (result.TryGetProperty("instructionSources", out var sources) && sources.GetArrayLength() != 0)
-                    throw new Broken("unexpected instructions");
+                // An effort other than the one asked is refused, never passed off as it. A thread that goes on can be held at one a new thread is not.
+                var effort = result.Optional("reasoningEffort");
+                if (launch.Start.Cast.Effort is { } asked)
+                {
+                    var why = $"Codex would run {result.Name("model")} at {effort} effort, not {asked}";
+                    if (effort is not null && effort != asked) return id == "thread/resume" ? Refuse(why) : new(state with { Stage = Stage.Ended }, [], []) { Unsuited = why };
+                }
+                else if (id == "thread/resume" && (effort ?? "") != state.Usual) return Refuse("the thread goes on at an effort that is not its default");
+                else state = state with { Usual = effort ?? "" };
+                if (result.TryGetProperty("instructionSources", out var sources))
+                    state = state with { Brought = [.. state.Brought, .. sources.EnumerateArray().Select(source =>
+                        Carried.Instructed(launch.Start, launch.Environment[Launch.AccountHome], source.Identifier(), state.Windows) ?? throw new Broken("unexpected instructions"))] };
                 if (id == "thread/resume")
                 {
                     var history = started.GetProperty("turns").EnumerateArray().Select(t => t.Name("id")).ToImmutableHashSet();
                     state = state with { EndedTurns = history, ReplayTurns = state.ReplayTurns == null ? null : history };
                 }
-                return new(state with { Stage = Stage.Mcp, Thread = thread, Model = result.Name("model"), Effort = result.Optional("reasoningEffort") },
-                    [], [Call("mcpServerStatus/list", new { threadId = thread })]);
+                return new(state with { Stage = Stage.Mcp, Thread = thread, Model = result.Name("model"), Effort = effort, Set = new(result.Name("model"), effort) },
+                    [], [Servers(thread)]);
             case "mcpServerStatus/list" when state.Stage == Stage.Mcp:
-                if (result.GetProperty("data").GetArrayLength() != 0 || result.Has("nextCursor")) throw new Broken("unexpected MCP registration");
-                return new(state with { Stage = Stage.Ready, AwaitingLimits = true },
-                    [new Ready(launch.Mark(state.Thread!, state.Sandbox), state.Tree)],
-                    [Call("account/rateLimits/read", null)]);
+                if (result.GetProperty("data").EnumerateArray().Any(s => !state.Knows(s.Name("name"))) || result.Has("nextCursor")) throw new Broken("unexpected MCP registration");
+                state = state with { Servers = result };
+                return Carried.Pending(result) ? new(state, [], []) { Starting = true } : Opened(state);
             case "account/rateLimits/read" when state.AwaitingLimits:
                 state = state with { AwaitingLimits = false };
                 Quotas(result);
@@ -254,6 +313,14 @@ public sealed partial class Codec
             default: throw new JsonException();
         }
         return Finish();
+    }
+
+    const string Person = "config/read:person";
+
+    Codec Lacking(SetupPart part, string path, string why)
+    {
+        state = state with { Brought = state.Brought.Add(new(part, SetupFrom.Personal, path[(path.LastIndexOf('/') + 1)..], path, BroughtState.Unreadable, why)) };
+        return this;
     }
 
     Reading Refuse(string why) => new(state with { Stage = Stage.Ended }, [], []) { Refusal = why };

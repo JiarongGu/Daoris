@@ -1,0 +1,117 @@
+import type { ClaimStatus, ResearchDepth, SourceKind, SourceState, SourceTrust, StepState } from "./types.ts";
+
+export const research = {
+  title: "研究",
+  ask: "想弄清楚什么",
+  askPlaceholder: "写清楚问题、用在哪里、已经知道什么。越具体，查得越准。",
+  depth: "查多深",
+  depths: { quick: "快速", standard: "标准", deep: "深入" } satisfies Record<ResearchDepth, string> as Record<ResearchDepth, string>,
+  depthHints: { quick: "几个来源，先有个大概", standard: "多方来源，互相核对", deep: "尽量找全，追到原始出处" } satisfies Record<ResearchDepth, string> as Record<ResearchDepth, string>,
+  sources: "去哪里找",
+  noSource: "至少选一个来源",
+  more: "更多限制",
+  since: "只看多久以内的",
+  sinceOptions: { any: "不限", year: "一年内", month: "一个月内", week: "一周内" },
+  only: "只看这些网站",
+  avoid: "不看这些网站",
+  sitesPlaceholder: "example.org，用逗号或空格隔开",
+  badSite: (text: string) => `“${text}”不像网站地址`,
+  start: "开始研究",
+};
+
+export const questions = {
+  title: "先确认几件事",
+  hint: "不答也行，会按它自己的理解去查。",
+  own: "自己写",
+  ownPlaceholder: "写下你的回答",
+  skip: "跳过，直接开始",
+  go: "就按这个来",
+  answered: (done: number, total: number) => `答了 ${done} / ${total}`,
+};
+
+export const plan = {
+  title: "研究计划",
+  hint: "按这个顺序查。可以改、可以加，也可以换顺序。",
+  add: "加一步",
+  placeholder: "这一步要弄清楚什么",
+  remove: (name: string) => `去掉“${name}”`,
+  up: "上移",
+  down: "下移",
+  drag: (name: string, at: number, total: number) => `“${name}”，第 ${at} 步，共 ${total} 步。按方向键换位置`,
+  moved: (name: string, at: number) => `“${name}”移到第 ${at} 步`,
+  start: "按计划开始",
+  empty: "计划还是空的，至少写一步",
+};
+
+export const progress = {
+  states: { waiting: "还没开始", working: "进行中", done: "完成", skipped: "跳过", failed: "没有完成" } satisfies Record<StepState, string> as Record<StepState, string>,
+  phases: { planning: "正在想怎么查", searching: "正在查资料", reading: "正在读", checking: "正在核对", writing: "正在写报告", paused: "已暂停", interrupted: "中途断了", done: "研究完成", failed: "没有完成" },
+  found: (count: number) => `找到 ${count} 个来源`,
+  read: (count: number) => `读了 ${count} 个`,
+  pause: "暂停",
+  resume: "继续",
+  stop: "停止",
+  finish: "现在就写报告",
+  finishHint: "用已经查到的内容写，不再继续查",
+  steer: "补充或换个方向",
+  steerPlaceholder: "例如：多查一下国内的案例，国外的够了",
+  send: "告诉它",
+  queued: "已经告诉它，下一步开始时会看",
+  queries: "搜索了",
+  resumeHint: "已经查到的都在，会从断的地方接着来。",
+  leave: "可以先去忙别的，做完会告诉你。",
+  steps: "过程",
+};
+
+export const report = {
+  contents: "目录",
+  sources: "来源",
+  claims: "核对",
+  copy: "复制全文",
+  keep: "存进项目知识",
+  kept: "已存进知识",
+  export: "导出",
+  again: "接着研究",
+  made: (minutes: string) => `用时 ${minutes}`,
+  cite: (index: number, title: string) => `来源 ${index}：${title}`,
+  cites: (count: number) => `${count} 个来源`,
+  previous: "上一个来源",
+  next: "下一个来源",
+  openSource: "打开原文",
+  inList: "在来源列表里看",
+  empty: "报告还没写出来",
+  writing: "正在写",
+  missing: "这个来源不见了",
+  noQuote: "没有留下引文，请打开原文核对",
+};
+
+export const sources = {
+  title: "来源",
+  search: "搜索来源",
+  kinds: { web: "网页", paper: "论文", file: "文件", conversation: "对话", data: "数据" } satisfies Record<SourceKind, string> as Record<SourceKind, string>,
+  states: { found: "还没读", reading: "正在读", read: "读过", rejected: "没有采用", failed: "打不开" } satisfies Record<SourceState, string> as Record<SourceState, string>,
+  trust: { primary: "原始出处", secondary: "转述", weak: "可靠性存疑" } satisfies Record<SourceTrust, string> as Record<SourceTrust, string>,
+  cited: (count: number) => `引用 ${count} 次`,
+  filters: { cited: "引用的", all: "全部", rejected: "没采用的" },
+  published: "发表于",
+  readAt: "读于",
+  quotes: (count: number) => `${count} 处原文`,
+  exclude: "不要用这个来源",
+  excludeHint: "用到它的地方会重新核对",
+  include: "可以用",
+  copy: "复制引用信息",
+  empty: "还没有来源",
+};
+
+export const claims = {
+  title: "逐条核对",
+  hint: "报告里的每个说法各有什么依据，依据之间是不是一致。",
+  states: { verified: "多方一致", single: "只有一个来源", disputed: "说法不一", unsupported: "没找到依据" } satisfies Record<ClaimStatus, string> as Record<ClaimStatus, string>,
+  support: "支持",
+  oppose: "反对",
+  recheck: "再查一遍",
+  show: "在报告里看",
+  all: "全部",
+  summary: (good: number, total: number) => `${total} 条说法，${good} 条有多方依据`,
+  empty: "没有需要核对的说法",
+};

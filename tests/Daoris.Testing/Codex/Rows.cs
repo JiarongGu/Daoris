@@ -83,6 +83,8 @@ public abstract class CodexRows
         {
             "initialize" => "InitializeResponse",
             "config/read" => "ConfigReadResponse",
+            "skills/list" => "SkillsListResponse",
+            "skills/extraRoots/set" => "SkillsExtraRootsSetResponse",
             "thread/start" or "thread/resume" => "ThreadStartResponse", // Shared thread and effective settings.
             "mcpServerStatus/list" => "ListMcpServerStatusResponse",
             "account/rateLimits/read" => "GetAccountRateLimitsResponse",

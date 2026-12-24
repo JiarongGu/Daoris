@@ -1,0 +1,134 @@
+/* 列表：细线隔开的几行。卡片：各自一块。 */
+.du-displays-list { display: grid; min-width: 0; color: var(--du-ink); font-size: var(--du-text-md); }
+.du-displays-list[data-layout="grid"] { align-items: start; gap: var(--du-space-3); }
+.du-displays-item { min-width: 0; }
+.du-displays-list[data-layout="list"] > .du-displays-item + .du-displays-item { border-top: 1px solid var(--du-line); }
+
+.du-displays-panel { container: du-displays-panel / inline-size; min-width: 0; color: var(--du-ink); font-size: var(--du-text-md); }
+.du-displays-panel[data-look="card"] { border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); }
+
+/* ---------- 标题一行 ---------- */
+.du-displays-head { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; padding: var(--du-space-1); padding-inline-end: var(--du-space-2); }
+.du-displays-heading { flex: 1; min-width: 0; margin: 0; font: inherit; }
+
+.du-displays-press {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--du-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--du-control-md);
+  padding: var(--du-space-1) var(--du-space-2);
+  border: 0;
+  border-radius: var(--du-radius);
+  outline: none;
+  background: none;
+  color: inherit;
+  text-align: start;
+  transition: background-color var(--du-fast);
+}
+
+button.du-displays-press { cursor: pointer; }
+button.du-displays-press:hover { background-color: var(--du-hover); }
+button.du-displays-press:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; }
+
+.du-displays-chevron { flex: none; color: var(--du-faint); transition: rotate var(--du-normal) var(--du-ease); }
+.du-displays-panel[data-open] > .du-displays-head .du-displays-chevron { rotate: 90deg; }
+.du-displays-icon { display: inline-flex; flex: none; color: var(--du-subtle); }
+.du-displays-names { display: flex; flex: 1; align-items: baseline; gap: 0 var(--du-space-2); min-width: 0; line-height: 1.5; }
+.du-displays-title { flex: 0 1 auto; overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-displays-summary { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.du-displays-panel[data-state="withdrawn"] .du-displays-title { color: var(--du-subtle); font-weight: var(--du-weight-normal); }
+
+.du-displays-tone { display: inline-flex; margin-inline-end: var(--du-space-1); color: var(--_tone); vertical-align: -2px; }
+.du-displays-warn { flex: none; color: var(--du-warning); }
+.du-displays-stamp { display: inline-flex; flex: none; align-items: center; gap: var(--du-space-1h); color: var(--du-subtle); font-size: var(--du-text-xs); white-space: nowrap; }
+.du-displays-tools { display: inline-flex; flex: none; align-items: center; }
+.du-displays-tools:empty { display: none; }
+
+/* 合着的行平时只有字，指过去或键盘走到才显出能做的事。触屏上一直在。 */
+@media (hover: hover) {
+  .du-displays-panel[data-look="line"]:not([data-open], [data-state="withdrawn"]) > .du-displays-head:not(:hover, :focus-within) > .du-displays-tools { opacity: 0; }
+}
+
+.du-displays-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-2); min-height: var(--du-control-sm); padding-bottom: var(--du-space-2); }
+.du-displays-bar > .du-displays-stamp { margin-inline-start: auto; }
+.du-displays-bar > .du-displays-summary { white-space: normal; }
+
+/* ---------- 内容 ---------- */
+.du-displays-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-3); padding: var(--du-space-1) var(--du-space-3) var(--du-space-4); }
+.du-displays-panel[data-look="card"] .du-displays-body { padding-inline: var(--du-space-4); }
+.du-displays-panel[data-look="bare"] > .du-displays-body { padding: 0; }
+.du-displays-problem { margin: 0 var(--du-space-3) var(--du-space-2); }
+.du-displays-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-displays-target { margin-inline-start: auto; }
+
+.du-displays-held { display: flex; align-items: center; gap: var(--du-space-2); padding: var(--du-space-1) var(--du-space-1) var(--du-space-1) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-muted); color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-displays-held > svg { flex: none; }
+.du-displays-held-words { flex: 1; min-width: 0; }
+.du-displays-missed { margin-inline-start: var(--du-space-2); color: var(--du-accent-ink); }
+
+/* ---------- 分块 ---------- */
+.du-displays-blocks { min-width: 0; }
+.du-displays-blocks[data-layout="stack"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-4); }
+.du-displays-blocks[data-layout="columns"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: start; gap: var(--du-space-4) var(--du-space-5); }
+.du-displays-blocks[data-layout="inline"] { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--du-space-1) var(--du-space-2); }
+.du-displays-block { min-width: 0; overflow-wrap: anywhere; }
+.du-displays-block[data-trouble], .du-displays-fallback { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-2); }
+.du-displays-inline-block { min-width: 0; }
+.du-displays-inline-block[data-trouble] { text-decoration: underline dotted var(--du-line-strong); text-underline-offset: 0.25em; }
+.du-displays-say, .du-displays-arriving { font-size: var(--du-text-xs); }
+.du-displays-words { margin: 0; white-space: pre-wrap; }
+.du-displays-reason { margin: 0; overflow: auto; font: var(--du-text-xs) / 1.6 var(--du-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.du-displays-none { color: var(--du-faint); }
+.du-displays-brief { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
+.du-displays-rest { justify-self: start; }
+.du-displays-link { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; text-align: start; }
+
+/* ---------- 标签页、小牌子 ---------- */
+.du-displays-tabs [role="tabpanel"] { padding-top: var(--du-space-3); }
+
+.du-displays-strip { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); min-width: 0; }
+.du-displays-chip-place { display: inline-flex; min-width: 0; max-width: 100%; }
+.du-displays-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-1h);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--du-control-sm);
+  padding: 0 var(--du-space-3);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-full);
+  outline: none;
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-sm);
+  transition: background-color var(--du-fast), border-color var(--du-fast);
+}
+.du-displays-chip > :is(svg, .du-foundation-dot) { flex: none; }
+.du-displays-chip .du-displays-tone { margin: 0; }
+.du-displays-chip:hover { border-color: var(--du-line-strong); background-color: color-mix(in srgb, var(--du-ink) 4%, var(--du-surface)); }
+.du-displays-chip:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-displays-chip[aria-expanded="true"] { border-color: var(--du-accent-line); background-color: var(--du-accent-soft); }
+.du-displays-chip-title { flex: none; max-width: 14em; overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-displays-chip-summary { min-width: 0; max-width: 18em; overflow: hidden; color: var(--du-subtle); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 面板按自己的宽度排版，浮层就得先有宽度。 */
+.du-displays-pop.du-navigation-popover { max-width: min(460px, calc(100vw - 16px)); }
+.du-displays-pop-body { width: min(424px, calc(100vw - 48px)); }
+
+/* ---------- 窄处 ---------- */
+@container du-displays-panel (max-width: 420px) {
+  .du-displays-names { flex-direction: column; align-items: stretch; }
+  .du-displays-summary { flex: none; }
+  .du-displays-head .du-displays-time { display: none; }
+  .du-displays-body { padding-inline: var(--du-space-2); }
+}
+
+@media (forced-colors: active) {
+  .du-displays-chip[aria-expanded="true"] { outline: 2px solid Highlight; }
+}

@@ -10,7 +10,7 @@ behaviour changes, every existing test keeps passing, and the units end smaller 
 Work references Delivery (for `IReviews`) and Copies (for `RepoId`, `Proof`). Authority must not depend on the units it
 authorises.
 
-- Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
+- Shared identities and ports move into `src/Core/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
   `RepoId`;
   Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Sessions' supervisor port.
 - Copies, Delivery, Sessions and Work use the kernel's types; Work's project references only the kernel; the composition

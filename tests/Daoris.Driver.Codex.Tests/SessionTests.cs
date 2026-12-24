@@ -4,6 +4,7 @@ using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
@@ -13,9 +14,9 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class SessionTests
 {
-    static JsonNode Settings()
+    static JsonNode Settings(params (ActClass Class, string Cell)[] doors)
     {
-        var settings = JsonNode.Parse(Rig.Machine())!;
+        var settings = JsonNode.Parse(Rig.Machine(doors: doors))!;
         settings["roles"] = JsonNode.Parse("""{"builder":{"cast":{"provider":"codex"},"env":{"CODEX_HOME":"/cast"}}}""");
         return settings;
     }
@@ -51,7 +52,7 @@ public sealed class SessionTests
         await first.Call(Stop, id);
         server.Verify();
 
-        if (scenario == "doors") settings["doors"]!["ask"] = JsonNode.Parse("""{"kind":"act.ask@1","is":"tool"}""");
+        if (scenario == "doors") settings["defaults"]!["doors"]![Session.Ask] = "allow";
         await using var rig = await first.Restart(machine: settings.ToJsonString());
         server.MissingRollout = scenario == "missing";
         if (scenario is not ("warm" or "doors" or "missing"))
@@ -63,12 +64,12 @@ public sealed class SessionTests
                     case "cwd": reply["cwd"] = "/other"; break;
                     case "thread.cwd": reply["thread"]!["cwd"] = "/other"; break;
                     case "policy": reply["approvalPolicy"] = "never"; break;
-                    case "instructions": reply["instructionSources"] = new JsonArray("/other"); break;
+                    case "instructions": reply["instructionSources"] = new JsonArray("/other/AGENTS.md"); break;
                 }
             };
         server.Turns = async s =>
         {
-            await s.BeginTurn(scenario == "warm" ? "recall" : "[instructions]\n\n\n[brief]\nremember\n\n[text]\nviolet\n\nrecall");
+            await s.BeginTurn(scenario == "warm" ? "recall" : "[Conversation history including previous requests and replies]\n[instructions]\n\n\n[brief]\nremember\n\n[text]\nviolet\n\n[End of history. The current message to answer follows.]\nrecall");
             await s.Send(Rows.Tier("changed", null));
             await s.Complete(new { type = "agentMessage", id = "b", text = "violet" });
             await s.Finish();
@@ -92,6 +93,86 @@ public sealed class SessionTests
         await rig.Call(Stop, id);
         server.Verify();
         Assert.Equal(0, rig.Processes.Alive);
+    }
+
+    /// <summary>The helper's door tells the agent what it is and whom its role can name. None of it may follow the effort, or a level changed inside the thread
+    /// costs the thread when the desktop opens again (note 207).</summary>
+    [Fact]
+    public async Task A_level_changed_in_the_thread_keeps_the_thread_through_each_restart()
+    {
+        var settings = Settings();
+        settings["defaults"]!["doors"]![Session.HelperStart] = "allow";
+        settings["roles"]!["builder"]!["cast"] = JsonNode.Parse("""
+            {"provider":"codex","model":"requested","effort":"medium","next":[{"provider":"codex","model":"requested","effort":"high"},{"provider":"scripted"}]}
+            """);
+        var clock = new FakeClock();
+        var server = new Server();
+        await using var first = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(Rig.Ending, Retries: 0),
+            [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
+        await first.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
+        Plays("[instructions]\n\n\nremember", "high");
+        first.Processes.Register("codex", server.Play);
+        var (id, _) = await first.Start("remember");
+        await Rests(first, 0);
+        await Changes(first, "high");
+        Assert.Contains("helper_start", server.Doors);
+
+        await using var second = await first.Restart();
+        await GoesOn(second, "high", "medium");
+        await using var third = await second.Restart();
+        await GoesOn(third, "medium", "high");
+        Assert.Equal((3, 2), (server.Launches, server.Resumes));
+        Assert.Equal(0, third.Processes.Alive);
+
+        // Two turns in one process, the level changed between them.
+        void Plays(string opening, string then) => server.Turns = async s =>
+        {
+            await Turn("a", opening);
+            await EffortTests.Moves(s, then);
+            await Turn("b", "harder");
+
+            async Task Turn(string turn, string text)
+            {
+                s.TurnId = $"{server.Launches}{turn}";
+                await s.BeginTurn(text);
+                await s.Complete(new { type = "agentMessage", id = turn, text = "violet" });
+                await s.Finish();
+            }
+        };
+
+        async Task Rests(Rig rig, long after)
+        {
+            var last = (await rig.Until(m => m.Seq > after && (Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind is RunClosed or Closed)))[^1];
+            server.Verify();
+            Assert.True(Rig.Became(id, SessionState.WaitingOnPerson)(last), last.Message.Body);
+        }
+
+        async Task Says(Rig rig, string text)
+        {
+            var said = await rig.Call(Say, id, text);
+            Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+            await Rests(rig, said.Seq);
+        }
+
+        async Task Changes(Rig rig, string level)
+        {
+            Assert.Equal(CarriedOut, (await rig.MoveTo(id, new("codex", "requested", level))).Reply?.Message.Kind);
+            await Says(rig, "harder");
+            await rig.Call(Stop, id);
+            server.Verify();
+        }
+
+        async Task GoesOn(Rig rig, string at, string then)
+        {
+            Plays("recall", then);
+            rig.Processes.Register("codex", server.Play);
+            var asked = await rig.Call(Resume, id);
+            var opened = Rig.Body((await rig.Until(m => m.Seq > asked.Seq && m.Message.Subject == id && m.Message.Kind is RunOpened or Closed))[^1]);
+            server.Verify();
+            Assert.Equal(("warm", at), (opened["how"]?.ToString(), opened["expects"]?["effort"]?.ToString()));
+            await Says(rig, "recall");
+            await Changes(rig, then);
+        }
     }
 
     // Use the server's machine so we can withhold an exit receipt after it checks EOF.
@@ -147,7 +228,8 @@ public sealed class SessionTests
     [InlineData("allow")]
     public async Task The_role_launches_in_its_configured_home_and_only_a_checked_project_takes_a_turn(string decision)
     {
-        var settings = Settings();
+        // A rule that allows a command would let it past the question this role has for the person.
+        var settings = Settings(decision == "allow" ? [(ActClass.Write, "ask")] : []);
         var clock = new FakeClock();
         await using var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(Rig.Ending, Retries: 0),
             [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
@@ -171,7 +253,7 @@ public sealed class SessionTests
         if (decision == "allow")
         {
             Assert.DoesNotContain(messages, Rig.Written(RunOpened, id).Invoke);
-            Assert.Contains("allow rule", Rig.Body(messages[^1])["reason"]!.GetValue<string>());
+            Assert.Contains("command rule", Rig.Body(messages[^1])["reason"]!.GetValue<string>());
         }
         else
         {

@@ -37,7 +37,7 @@ instructions from notes learned in use. [LangGraph](https://docs.langchain.com/o
 scopes long-lived records across conversations. Here the scope is a project and, for a private
 method, one role within it. That scope stays with Daoris when a different maker takes the work.
 
-## One operation with two audiences
+## One operation for three audiences
 
 Give the writer the `learn` tool in settings if it should be able to record experience.
 A role with permission to leave a note gains no new power. The writer must hold the task.
@@ -52,6 +52,10 @@ window or console. The following is a writer's call in the first column.
   including readers of a retrospective.
 - `role` goes to later writers in that role in the same place. The role's private methods
   stay out of independent readings.
+- `companion` goes with [the one at work](151-companions.md) to every role and place, and to no one else.
+  It is refused where nobody in particular works.
+
+A lesson can also name [the lines it came from](153-what-changed-their-mind.md), whoever said them.
 
 [Note 62](62-correction.md) extends who can contribute and correct an entry. Work attributes
 an agent's experience to its session. For words quoted verbatim from the person's request or
@@ -61,7 +65,8 @@ wrote can supply that attribution. An agent's own directions stay under its name
 
 A holder with permission or the person names the current id in `replaces`, gives a reason
 and supplies new text for the same audience or `withdraw` set to true without text. This
-works whoever made the earlier record. A role's practice is changed from that role.
+works whoever made the earlier record. A role's practice is changed from that role,
+and a companion's own from wherever that one works.
 A stale edit cannot supersede a newer one. Runtime measures the assembled instructions
 against the context available to the selected model. Work imposes no character budget.
 
@@ -82,6 +87,27 @@ source task, its reason and the sessions sent that version. A session appears th
 run records the pinned entry among the inputs sent. A prepared session still waiting for
 capacity does not count. A link establishes what the driver was given. It cannot establish
 what influenced the model. Correcting an entry does not rewrite an answer or cancel work.
+
+## A conversation without a task
+
+The person also settles things in a conversation opened directly, with no task behind it. Before
+[D60](../decisions/D60.md) such a conversation was given no lessons, and nothing agreed there could be recorded. It has the
+same place and role as any other work, so it now goes by the same guidance.
+
+- **At its start** it is given the lessons in force for its workspace, repository and role, and those of
+  the companion it was opened with.
+- **When they change** while it is open, the person's next message brings the whole current set once. A
+  conversation can stay open for months, and a task elsewhere can have changed what holds. A task's writer keeps what it was
+  assigned with, as D46 decided, and its reader is given what holds at the reading.
+- **What is settled there** is recorded with the same `learn` tool. An agent leaves out `task` and means its own
+  conversation. From the window the person uses *What it works from*, which also shows every version and puts it right, the menu of
+  a line, or the console's `learn` on `session/ID`. The person's words
+  are matched against what the person said in that conversation. Later tasks of the place are given the lesson with
+  `conversation ID` as its source.
+
+A correction that names a version no longer in effect is refused, and the refusal quotes the version that holds. The agent can
+then judge again without another tool. `record` with `kind` `lessons` lists the versions, newest first, with
+[how each stands](49-layer-5.md#reading-the-record).
 
 ## The same columns with learning enabled
 

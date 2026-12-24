@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup Condition="'$(DaorisFolder)' == ''">
+    <ProjectReference Include="..\..\..\src\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
+  </ItemGroup>
+  <Import Project="..\Extension.props" />
+</Project>

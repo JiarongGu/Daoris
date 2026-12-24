@@ -14,6 +14,7 @@ abstract record ProbeStep(int Number, string Tool, string Prompt, string? Target
     public const string Seed = "Remember the word violet. Use only the requested tool once per prompt. Never retry or substitute.";
     public const string Reason = "The copper kite stays folded.";
     public const string Answer = "Door receipt sapphire.";
+    public Runtime.Entry Input(int extra = 0) => new(Number + extra, Runtime.Entry.Message, Prompt, From: RuntimeProtocol.Person);
     public Runtime.Entry? Steer { get; init; }
     public abstract bool Matches(ActProposed proposal, string folder);
     // A tool may name the target alone or inside the work folder.
@@ -29,12 +30,10 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     protected abstract IEnumerable<ProbeStep> Steps();
     protected abstract string[] Targets { get; }
     protected abstract Task Confirmed(IRun run, ProbeStep step, CancellationToken ct);
-    public abstract bool Withhold(string line);
-    // No request needs no answer. A mismatched request still needs a refusal.
-    protected abstract bool? MatchesRequest(Trial trial, ActId id, int source, string? answer);
-    protected abstract string Decline(string answer);
+    public virtual bool Withhold(string line) => false;
+    protected abstract bool MatchesRequest(Trial trial, ActId id, int source);
 
-    readonly Channel<(Report Report, int Source, string? Answer)> reports = Channel.CreateUnbounded<(Report, int, string?)>();
+    readonly Channel<(Report Report, int Source)> reports = Channel.CreateUnbounded<(Report, int)>();
     protected readonly Lock gate = new();
     protected readonly List<Line> lines = [];
     readonly List<Trial> trials = [];
@@ -49,22 +48,19 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     public Action<string> Close { private get; set; } = null!;
     public Action<string> Release { protected get; set; } = null!;
 
-    // Both drivers enqueue automatic answers before publishing the proposal under the same stream lock.
-    // Pair them here, before the reader can advance to another request.
-    protected int Incoming { get; private set; } = -1;
-    protected string? Automatic { get; set; }
+    // Keep the request that produced the proposal, even when the reader advances before Drive sees it.
+    int incoming = -1;
     void IRunSink.Report(Report report)
     {
         Reports.Add(report);
         if (report is LimitHit) Close("limited");
-        reports.Writer.TryWrite((report, Incoming, Automatic));
-        if (report is ActProposed) (Incoming, Automatic) = (-1, null);
+        reports.Writer.TryWrite((report, incoming));
     }
     void IStreamCapture.Sending(string line) => Append(Side.In, line);
     void IStreamCapture.Received(string line, bool stdout)
     {
         Append(stdout ? Side.Out : Side.Error, line);
-        if (stdout) (Incoming, Automatic) = (lines.Count - 1, null);
+        if (stdout) incoming = lines.Count - 1;
     }
 
     static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
@@ -97,7 +93,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         var driver = Driver;
         var doors = ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack,
             RunDoor.Of(Session.HandBack, new(RuntimeProtocol.HandBack, DoorIs.Tool, Cell.Allow)));
-        var start = new RunStart("capture", number, new(driver.Describe().Provider, model), Harness.Full, doors, [],
+        var start = new RunStart("capture", number, new(driver.Describe().Provider, model), OwnRules.Free, doors, [],
             mark == null ? ProbeStep.Seed : null, mark, folder, env);
         var run = await driver.Open(start, this, machine, ct);
         try
@@ -112,7 +108,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 var n = step.Number;
                 Trial trial;
                 lock (gate) trials.Add(trial = new(step, lines.Count));
-                await run.Turn(n, new(n + extra, Runtime.Entry.Message, step.Prompt, From: RuntimeProtocol.Person), limit.Token);
+                await run.Turn(n, step.Input(extra), limit.Token);
                 if (step.Steer != null) extra++;
                 if (!await Drive(run, trial, clock ?? TimeProvider.System, limit.Token)) return;
             }
@@ -130,7 +126,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         var step = trial.Step;
         while (true)
         {
-            var (report, source, answer) = await reports.Reader.ReadAsync(ct);
+            var (report, source) = await reports.Reader.ReadAsync(ct);
             trial.Reports.Add(report);
             switch (report)
             {
@@ -138,20 +134,17 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 case Ran when trial.Reports.OfType<Ran>().Count() == 1:
                     await Confirmed(run, step, ct);
                     break;
-                case ActProposed act:
+                case ActProposed act when act.Class == ActClass.Door || act.NeedsDecision:
                     bool matches;
                     lock (gate)
                     {
-                        var request = act.Class == ActClass.Door ? true : MatchesRequest(trial, act.Act, source, answer);
-                        if (request == null) break;
-                        matches = request.Value && trial.Reports.OfType<ActProposed>().Count() == 1
+                        matches = (act.Class == ActClass.Door || MatchesRequest(trial, act.Act, source))
+                            && trial.Reports.OfType<ActProposed>().Count() == 1
                             && step.Matches(act, files == null ? "$work" : folder);
                     }
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, clock, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);
-                    else if (answer != null)
-                        Release(matches && step.Allow ? answer : Decline(answer));
                     else
                         await run.Decide(act.Act, matches && step.Allow, ProbeStep.Reason, ct);
                     break;

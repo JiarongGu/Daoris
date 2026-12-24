@@ -1,4 +1,5 @@
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
 
 namespace Daoris.Runtime;
 
@@ -28,7 +29,8 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
         try
         {
             ct.ThrowIfCancellationRequested();
-            var run = await driver.Open(seed.Start, this, machine, ct).ConfigureAwait(false);
+            var start = await machine.ForSiteAsync(seed.Start, ct).ConfigureAwait(false);
+            var run = await driver.Open(start, this, machine, ct).ConfigureAwait(false);
             Complete(run, null);
         }
         catch (MarkRefusedException) when (seed.Start.Mark is not null)
@@ -67,6 +69,7 @@ sealed class RunOpening(SessionFact.RunOpened opened, Action<object> send, RunMa
             if (forward is null || End is not null) return;
             if (report is Report.RunEnded end)
             {
+                if (Run is null && !early.Any(r => r is Report.Ready)) report = end = machine.Unanswered(end);
                 End = end;
                 machine.Seal();
             }

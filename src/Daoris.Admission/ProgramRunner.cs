@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -11,26 +10,10 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
 {
     readonly CancellationToken closing = lifetime.Token;
     readonly HalClient hal = new(writes.Handle);
+    public HalClient Hal => hal;
+    public DateTimeOffset Deadline => writes.Deadline;
     readonly ConcurrentDictionary<string, TaskCompletionSource<Message>> exits = [];
     readonly List<Task> workers = [];
-
-    // Split at whitespace outside double quotes. Preserve an empty quoted argument.
-    public static string[]? Arguments(string command)
-    {
-        var words = new List<string>();
-        var word = new StringBuilder();
-        var quoted = false;
-        var started = false;
-        foreach (var c in command)
-        {
-            if (c == '"') { quoted = !quoted; started = true; }
-            else if (char.IsWhiteSpace(c) && !quoted) { if (started) words.Add(word.ToString()); word.Clear(); started = false; }
-            else { word.Append(c); started = true; }
-        }
-        if (quoted) return null;
-        if (started) words.Add(word.ToString());
-        return words.Count == 0 || string.IsNullOrWhiteSpace(words[0]) ? [] : [.. words];
-    }
 
     // Only the service reader adds workers, including jobs recovered before the first read.
     public void Track(Task worker) => workers.Add(worker);
@@ -78,12 +61,17 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         if (!acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
     }
 
+    /// <summary>Wait for the end of one program by its tag, even in a group shared with other programs.</summary>
+    public Task<Message> Ending(string tag) =>
+        exits.GetOrAdd(tag, _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    public void Forget(string tag) => exits.TryRemove(tag, out _);
+
     // A service with its own direct reader acknowledges the exit in that reader.
     public void Ended(Message message)
     {
-        var slash = message.Subject.LastIndexOf('/');
-        if (message.Kind == HalProtocol.ProcEnded && slash > 0 && message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer))
-            exits.GetValueOrDefault(message.Subject[..slash])?.TrySetResult(message);
+        if (message.Kind == HalProtocol.ProcEnded && message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer)
+            && message.Attrs[HalProtocol.AttrNames.Tag] is Value.Text tag)
+            exits.GetValueOrDefault(tag.V)?.TrySetResult(message);
     }
 
     public delegate Task Retrying(string operation, string reason, CancellationToken until);
@@ -105,9 +93,9 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         }
     }
 
-    public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct, Retrying? report = null) =>
+    public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct, Retrying? report = null, string? site = null) =>
         RetryAsync(HalProtocol.Environment, async () =>
-            (await hal.EnvironmentAsync(writes.Deadline, ct).ConfigureAwait(false)).OrThrow() ?? throw new IOException("No environment."), ct, report);
+            (await hal.EnvironmentAsync(writes.Deadline, ct, site).ConfigureAwait(false)).OrThrow() ?? throw new IOException("No environment."), ct, report);
 
     public async Task<T> RunAsync<T>(Demand demand, string prefix, Func<ProgramRun, Task<T>> execute, CancellationToken ct,
         Func<string, CancellationToken, Task>? opening = null, Retrying? report = null, long? forReceipt = null)
@@ -127,15 +115,18 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         var until = bound.Token;
         var group = $"{prefix}-{Guid.NewGuid():N}";
         var exit = exits[group] = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = new ProgramRun(writes, hal, group, exit.Task, until, deadline, admitted, allowance, forReceipt);
+        var run = new ProgramRun(writes, hal, group, exit.Task, until, deadline, admitted, allowance, forReceipt,
+            () => EndAsync(group, deadline.Token, report));
         GroupUsage? usage;
         T result;
         try
         {
             if (opening is not null) await opening(group, until).ConfigureAwait(false);
             await RetryAsync(HalProtocol.OpenGroup, async () =>
-                (await hal.OpenGroupAsync(group, writes.Deadline, cancel: until).ConfigureAwait(false)).OrThrow()
-                    ?? throw new IOException("No group."), until, report).ConfigureAwait(false);
+            {
+                (await hal.OpenGroupAsync(group, writes.Deadline, until).ConfigureAwait(false)).Check();
+                return true;
+            }, until, report).ConfigureAwait(false);
             ticket.Track(group);
             result = await execute(run).ConfigureAwait(false);
         }
@@ -150,21 +141,20 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
             try { usage = await EndAsync(group, deadline.Token, report).ConfigureAwait(false); }
             finally { ticket.Finished(group); }
         }
-        if (usage is not null && run.Elapsed > TimeSpan.Zero)
-            ticket.Learn(demand.Key, new(usage.MemoryPeak, usage.Processor / run.Elapsed));
+        if (Cost.Of([usage], run.Elapsed) is { } took) ticket.Learn(demand.Key, took);
         return result;
     }
 
     async Task<GroupUsage?> EndAsync(string group, CancellationToken expiry, Retrying? report)
     {
-        // A timeout still needs one end to kill the tree. Only a live grant pays for retries.
+        // One end is always sent and seen through: the program runs, and holds its place, until its grace is over. Only a live grant pays for retries.
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing, expiry);
-        async Task<GroupUsage?> End(CancellationToken ct) =>
-            (await hal.EndGroupAsync(group, writes.Deadline, ct).WaitAsync(ct).ConfigureAwait(false)).OrThrow();
+        async Task<GroupUsage?> End() =>
+            (await hal.EndGroupAsync(group, writes.Deadline, closing).WaitAsync(closing).ConfigureAwait(false)).OrThrow();
         try
         {
-            if (expiry.IsCancellationRequested) return await End(closing).ConfigureAwait(false);
-            return await RetryAsync(HalProtocol.EndGroup, () => End(stop.Token), stop.Token, report).ConfigureAwait(false);
+            if (expiry.IsCancellationRequested) return await End().ConfigureAwait(false);
+            return await RetryAsync(HalProtocol.EndGroup, End, stop.Token, report).ConfigureAwait(false);
         }
         catch (Exception e) when (expiry.IsCancellationRequested && !closing.IsCancellationRequested &&
             (e is OperationCanceledException or HalFault || writes.Handle.IsTransient(e)))
@@ -184,17 +174,20 @@ public sealed class ProgramRun
     readonly long admitted;
     readonly TimeSpan allowance;
     readonly long? receipt;
+    readonly Func<Task<GroupUsage?>> end;
     long began;
 
     internal ProgramRun(RecordWrites writes, HalClient hal, string group, Task<Message> exit, CancellationToken until,
-        CancellationTokenSource deadline, long admitted, TimeSpan allowance, long? receipt)
+        CancellationTokenSource deadline, long admitted, TimeSpan allowance, long? receipt, Func<Task<GroupUsage?>> end)
     {
-        (this.writes, this.hal, Group, this.exit, Until) = (writes, hal, group, exit, until);
+        (this.writes, this.hal, Group, this.exit, Until, this.end) = (writes, hal, group, exit, until, end);
         (this.deadline, this.admitted, this.allowance, this.receipt) = (deadline, admitted, allowance, receipt);
     }
 
     public string Group { get; }
     public CancellationToken Until { get; }
+    /// <summary>Hal's word that the program ended.</summary>
+    public Task<Message> Exited => exit;
     internal TimeSpan Elapsed { get; private set; }
 
     public void CheckGrant()
@@ -203,12 +196,24 @@ public sealed class ProgramRun
         Until.ThrowIfCancellationRequested();
     }
 
-    public Task<CallResult<ProgramStarted>> StartAsync(string[] argv, string folder, IReadOnlyDictionary<string, string> environment)
+    public Task<CallResult<ProgramStarted>> StartAsync(string[] argv, string folder, IReadOnlyDictionary<string, string> environment, ProgramGrace grace, string? site = null)
     {
         CheckGrant();
         began = writes.Clock.GetTimestamp();
-        return hal.StartAsync(argv[0], argv[1..], folder, environment, writes.Deadline, Group, cancel: Until, forReceipt: receipt);
+        return hal.StartAsync(argv[0], argv[1..], folder, environment, grace, writes.Deadline, Group, cancel: Until, forReceipt: receipt, tag: Group, site: site);
     }
+
+    /// <summary>The code it ended with by itself, looked for after its output ended. None while it still runs or where something ended it.</summary>
+    public async Task<double?> CodeAsync(TimeSpan within)
+    {
+        try { return await exit.WaitAsync(within, writes.Clock, Until).ConfigureAwait(false) is { } ended && ended.Attrs["end"] == Value.Of("Finished")
+            ? (ended.Attrs["code"] as Value.Number)?.V : null; }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException) { return null; }
+    }
+
+    /// <summary>End the program now, its grace included, while its caller still reads what it says; none where that failed. The runner
+    /// ends it however the work leaves.</summary>
+    public Task<GroupUsage?> EndAsync() => end();
 
     public async Task<double?> ExitAsync(ProgramStarted program, Task pipes)
     {

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The work service (docs/rebuild/161-work-facts.md): the shell around the team's rules in Daoris.Work. It alone sends, waits, reads the clock
+       and answers the doors; what a change to the work leads to is decided inside. Only the Host composes it. -->
+  <Import Project="..\Rebuild.props" />
+  <Import Project="..\Banned.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
+    <ProjectReference Include="..\Daoris.Records\Daoris.Records.csproj" />
+    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
+    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
+    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Map.Facts\Daoris.Map.Facts.csproj" />
+  </ItemGroup>
+</Project>

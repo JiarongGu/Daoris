@@ -58,15 +58,19 @@ installed. The kernel and the work service needed no new routing.
 ## Which details belong outside
 
 - [Daoris.Driver](../../src/Daoris.Driver/) owns the common line transport,
-  cancellation, stream tap, [JSON field readers](../../src/Daoris.Driver/DriverFields.cs)
+  cancellation, stream tap, [JSON field readers](../../src/Packages/Daoris.Driver.Protocol/DriverFields.cs)
   and the shared MCP result and tool descriptions.
   The transport uses the machine supplied for the run. A provider with
   another transport can implement `IDriver` without using these facilities.
+- [Daoris.Driver.Acp](../../src/Daoris.Driver.Acp/) owns the ACP session, its run
+  and its tool server. [Any described program](120-acp-programs.md) uses the same ones.
 - [Grok Build](../../src/Daoris.Driver.Grok/) uses ACP over
-  `grok agent --no-leader stdio`. Configure the account's `GROK_HOME` and
-  a search path with `grok` and `dotnet`. Discovery checks cached authentication.
-  An empty home can list models too. Sign-in uses the device link.
-- Grok starts the driver's MCP executable as a child. It forwards stdio
+  `grok agent --no-leader stdio`. Its [dialect](../../src/Daoris.Driver.Grok/GrokDialect.cs)
+  holds what it says beside the protocol. Configure the account's `GROK_HOME` and
+  a search path with `grok`. The tool server reuses the installed host. Discovery checks cached authentication.
+  An empty home can list models too. Sign-in uses the device link. What it brings of the person's
+  and the project's setup is [the role's choice](117-your-own-setup.md).
+- Grok starts the shared part's MCP executable as a child. It forwards stdio
   through a per-run named pipe. The parent uses the same role doors,
   argument validation and decisions as other runs. The ACP tool echo
   creates no second act. The driver waits for both model configuration and
@@ -89,3 +93,6 @@ requiring a read-only check needs a driver that provides one. The adapter
 reports the confirmed model and effort. Plan percentages were unavailable.
 An explicit `rate limited` prompt error enters the existing limit policy
 with no reset time. This case uses a fixture. The live run did not hit a limit.
+A prompt error with ACP's code -32000, which asks for a sign-in, is a lasting
+[outage](41-runtime.md#failures). Every other prompt error is a plain provider failure,
+since neither its code nor its message says whether waiting would help.

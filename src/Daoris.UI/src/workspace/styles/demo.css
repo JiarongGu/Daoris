@@ -1,0 +1,100 @@
+/* 只供示例排版使用 */
+
+.du-workspace-demo {
+  display: grid;
+  gap: var(--du-space-10);
+  max-inline-size: 1180px;
+  margin-inline: auto;
+  padding: var(--du-space-6) var(--du-space-5) var(--du-space-16);
+}
+
+.du-workspace-demo-section {
+  display: grid;
+  gap: var(--du-space-3);
+  min-inline-size: 0;
+}
+
+.du-workspace-demo-section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--du-space-2) var(--du-space-4);
+}
+
+.du-workspace-demo-section > header h2 {
+  margin: 0;
+  font-size: var(--du-text-xl);
+  font-weight: var(--du-weight-strong);
+  line-height: var(--du-leading-tight);
+}
+
+.du-workspace-demo-section > header p {
+  max-inline-size: 46em;
+  margin-block-start: var(--du-space-1);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-demo-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--du-space-1);
+}
+
+.du-workspace-demo-switches > button {
+  min-block-size: var(--du-control-sm);
+  padding-inline: var(--du-space-2);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-surface);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-demo-switches > button[aria-pressed="true"] {
+  border-color: var(--du-accent);
+  background: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+}
+
+.du-workspace-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  align-items: start;
+  gap: var(--du-space-5);
+}
+
+.du-workspace-demo-grid[data-wide] {
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+}
+
+.du-workspace-demo-stack {
+  display: grid;
+  gap: var(--du-space-3);
+  min-inline-size: 0;
+}
+
+.du-workspace-demo-board {
+  block-size: 560px;
+  min-inline-size: 0;
+}
+
+.du-workspace-demo-inbox {
+  block-size: 580px;
+  min-inline-size: 0;
+}
+
+.du-workspace-demo-narrow {
+  inline-size: min(380px, 100%);
+}
+
+.du-workspace-demo-field {
+  display: grid;
+  gap: var(--du-space-1);
+}
+
+.du-workspace-demo-field > span {
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}

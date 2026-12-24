@@ -1,4 +1,0 @@
-.meter { display: block; width: 100%; height: var(--space-3); }
-.meter::-webkit-meter-bar { border: none; background: var(--sunken); }
-.meter::-webkit-meter-optimum-value { background: var(--accent); }
-.meter[value="1"]::-webkit-meter-optimum-value { background: var(--you); }

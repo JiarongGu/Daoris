@@ -147,7 +147,7 @@ public sealed class StreamTests : Rows
         }
         var echo = Item(route.State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
         var card = new Card("codex") { Models = [new("requested", 500), new("replacement", 200), new("other", 100)], Seeding = Seeding.Plain };
-        var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, Start.Env, Start.Cast, Start.Env.Clear(), "", "");
+        var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, Start.Env, Start.Cast, Start.Env.Clear(), "", "") { Own = OwnRules.Free };
         var work = Session.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, Start.Cast, null, Opening.Cold, card.Seeding, [], 500, 0));
         foreach (var ran in echo.Reports.OfType<Ran>())
             work = Session.Fold(work, SessionFact.Read(new SessionFact.TurnRan("s", 1, 7, ran).ToMessage()));
@@ -222,6 +222,26 @@ public sealed class StreamTests : Rows
     }
 
     [Theory]
+    [InlineData("unauthorized", Outage.Lasting)]
+    [InlineData("modelNotFound", Outage.Lasting)]
+    [InlineData("serverOverloaded", Outage.Passing)]
+    [InlineData("rateLimitExceeded", Outage.Passing)]
+    [InlineData("""{"responseStreamDisconnected":{"httpStatusCode":null}}""", Outage.Passing)]
+    [InlineData("""{"httpConnectionFailed":{"httpStatusCode":503}}""", Outage.Passing)]
+    [InlineData("""{"httpConnectionFailed":{"httpStatusCode":401}}""", Outage.Lasting)]
+    [InlineData("""{"httpConnectionFailed":{"httpStatusCode":400}}""", null)]
+    [InlineData("cyberPolicy", null)]
+    [InlineData("badRequest", null)]
+    [InlineData("tooManyDenials", null)]
+    [InlineData("other", null)]
+    public void Only_an_account_or_service_that_cannot_serve_is_an_outage(string code, Outage? outage)
+    {
+        object error = code.StartsWith('{') ? JsonElement.Parse(code) : code;
+        var end = Assert.IsType<TurnEnded>(End(Begin().State, "failed", Failure(error)).Reports.Last());
+        Assert.Equal(("providerFailed", outage), (end.Reason, end.Outage));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_malformed_completion_ends_once_and_keeps_a_definitive_failure(bool limited)
@@ -271,7 +291,7 @@ public sealed class StreamTests : Rows
         Assert.IsType<RunEnded>(End(late.State, id: "unrelated").Reports.Last());
         var retry = Codec.Turn(late.State, 8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "retry");
         Assert.Empty(End(retry.State).Reports);
-        Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
+        Assert.Equal("[Conversation history including previous requests and replies]\nseed\n\n[End of history. The current message to answer follows.]\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
 
     [Fact]
@@ -283,7 +303,7 @@ public sealed class StreamTests : Rows
         Assert.Equal(TurnEnded.ProviderFailure(7, "busy"), Assert.Single(refused.Reports));
         Assert.IsType<RunEnded>(End(refused.State).Reports.Last());
         var retry = Codec.Turn(refused.State, 8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "retry");
-        Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
+        Assert.Equal("[Conversation history including previous requests and replies]\nseed\n\n[End of history. The current message to answer follows.]\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
 
     [Fact]

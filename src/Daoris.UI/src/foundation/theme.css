@@ -1,0 +1,48 @@
+.du-foundation-theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--du-radius-full);
+  background-color: var(--du-muted);
+}
+
+.du-foundation-theme-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-1h);
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--du-radius-full);
+  outline: none;
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font-size: var(--du-text-sm);
+  transition: background-color var(--du-normal) var(--du-ease), color var(--du-fast), box-shadow var(--du-normal);
+}
+
+.du-foundation-theme-option:has(span) {
+  padding: 0 12px 0 10px;
+}
+
+.du-foundation-theme-option:hover {
+  color: var(--du-ink);
+}
+
+.du-foundation-theme-option[aria-checked="true"] {
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-1);
+  color: var(--du-ink);
+}
+
+.du-foundation-theme-option:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .du-foundation-theme-option[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

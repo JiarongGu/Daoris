@@ -60,18 +60,34 @@ public sealed class FakeClock : TimeProvider
         return timer;
     }
 
+    /// <summary>The machine slept: the time went on and no timer counted it, so each is due that much later, as .NET's timers on Windows are.</summary>
+    public void Sleep(TimeSpan span)
+    {
+        lock (gate)
+        {
+            now += span;
+            foreach (var timer in timers) timer.Due += span;
+        }
+        Armed();
+    }
+
     void Armed() => Interlocked.Exchange(ref armed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
 
     /// <summary>Until a timer is due at exactly <paramref name="at"/>: a test names the wait it means by its due time and moves the clock past it only once it is set,
     /// and knows a loop that sets its next wait after its work has done that work. A timer due at another time is not that wait.</summary>
-    public async Task UntilWaiting(DateTimeOffset at, CancellationToken ct)
+    public Task UntilWaiting(DateTimeOffset at, CancellationToken ct) => UntilWaiting(due => due == at, ct);
+
+    /// <summary>Until some timer is due within the span, for a wait whose length is the code's own business.</summary>
+    public Task UntilWaitingWithin(TimeSpan span, CancellationToken ct) => UntilWaiting(due => due <= now + span, ct);
+
+    async Task UntilWaiting(Func<DateTimeOffset, bool> meant, CancellationToken ct)
     {
         while (true)
         {
             Task next;
             lock (gate)
             {
-                if (timers.Any(t => t.Due == at)) return;
+                if (timers.Any(t => t.Due is { } due && meant(due))) return;
                 next = armed.Task;
             }
             await next.WaitAsync(ct);

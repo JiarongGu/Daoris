@@ -1,0 +1,144 @@
+.du-documents-diff {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.du-documents-diff > ins {
+  border-radius: 2px;
+  background-color: var(--du-added);
+  color: var(--du-success-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.du-documents-diff > del {
+  border-radius: 2px;
+  background-color: var(--du-removed);
+  color: var(--du-danger-ink);
+  text-decoration: line-through;
+}
+
+.du-documents-revision,
+.du-documents-suggestion {
+  display: grid;
+  box-sizing: border-box;
+  gap: var(--du-space-2);
+  padding: var(--du-space-3);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  line-height: 1.6;
+  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-normal) var(--du-ease);
+}
+
+.du-documents-suggestion { box-shadow: var(--du-shadow-2); }
+
+.du-documents-revision:not([data-active]) { cursor: pointer; }
+.du-documents-revision:not([data-active]):hover { border-color: var(--du-line-strong); }
+
+.du-documents-revision[data-active] {
+  border-color: var(--du-line-strong);
+  box-shadow: var(--du-shadow-2);
+}
+
+.du-documents-revision:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+.du-documents-revision:not([data-state="open"]) { background-color: var(--du-sunken); }
+
+.du-documents-revision > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--du-space-2);
+}
+
+.du-documents-revision-kind {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-muted);
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-revision[data-kind="insert"] .du-documents-revision-kind { background-color: var(--du-success-soft); color: var(--du-success-ink); }
+.du-documents-revision[data-kind="delete"] .du-documents-revision-kind { background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
+
+.du-documents-revision-text,
+.du-documents-revision-reason,
+.du-documents-revision-lost { margin: 0; }
+
+.du-documents-revision-text {
+  max-height: 12em;
+  overflow-y: auto;
+}
+
+.du-documents-revision-reason { color: var(--du-subtle); }
+.du-documents-revision-lost { color: var(--du-warning-ink); font-size: var(--du-text-xs); }
+
+.du-documents-revision-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--du-space-1);
+}
+
+.du-documents-revision-verdict {
+  margin-inline-end: auto;
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
+}
+
+.du-documents-suggestion-reason {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0 var(--du-space-2);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-sm);
+  outline: none;
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  font: inherit;
+}
+
+.du-documents-suggestion-reason::placeholder { color: var(--du-faint); }
+
+.du-documents-suggestion-reason:focus {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field);
+}
+
+/* ---------- 横条 ---------- */
+
+.du-documents-revision-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-2);
+  box-sizing: border-box;
+  padding: var(--du-space-1h) var(--du-space-3);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-revision-count { font-variant-numeric: tabular-nums; }
+.du-documents-revision-walk { display: inline-flex; }
+
+.du-documents-revision-all {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--du-space-1);
+  margin-inline-start: auto;
+}

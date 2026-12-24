@@ -37,13 +37,13 @@ static class Plans
     public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks",
         Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
 
-    /// <summary>The profile hash covers every rule. Only the doors offered to the run omit the provider's own classes.</summary>
-    public static Given ForRun(long? consumer, Profile profile, string revision)
+    /// <summary>The profile hash covers every rule. The run is offered the doors and told apart from them what it may do with the provider's own tools.</summary>
+    public static Given ForRun(long? consumer, Profile profile, string revision, string role, Place place, Services services)
     {
         if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var given = Given.Of(consumer, profile, revision);
         var own = given.Doors.Where(d => d.Value.Is == DoorIs.Own).Select(d => d.Key);
-        return given with { Doors = given.Doors.RemoveRange(own) };
+        return given with { Doors = given.Doors.RemoveRange(own), Own = OwnRules.Judged(Judge(given, profile, role, place, services)) };
     }
 
     public static Attrs Agent(Given given, string id, string role, Place place) =>
@@ -87,7 +87,10 @@ static class Plans
     {
         var judge = Judge(given, profile, role, place, services);
         var decisions = given.OfferedDoors().ToDictionary(door => door.Key, door => judge(door.Value.Kind).Verdict);
-        return given with { Effective = decisions, Asking = [.. decisions.Where(p => p.Value == Cell.Ask).Select(p => p.Key)] };
+        return given with
+        {
+            Effective = decisions, Asking = [.. decisions.Where(p => p.Value == Cell.Ask).Select(p => p.Key)], Own = OwnRules.Judged(judge),
+        };
     }
 
     /// <summary>An ask: the session of a level its `gate.ask` names (a rule asked there, or none allowing there), so a helper's is its session's, and the doors
@@ -108,7 +111,7 @@ static class Plans
     /// granting the doors at the scope chosen where the settings in force now still offer it, or else saying why not; anything else refuses it with the
     /// person's sentence, and a request no window reads with <see cref="NoWindow"/>. Always stores the grant in the settings, never a rule of the
     /// kernel's.</summary>
-    public static Resolution Answered(Services services, Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
+    public static Resolution Answered(Services services, Asking asked, IReadOnlyList<SettingsFile> settings, StringComparer variables, Answer answer)
     {
         if (answer.Reply?.Message is not { } said)
             return answer.Word == Kinds.Refused ? new("refuse", $"{NoWindow}: {answer.Reason}") : new(null, Now: answer.Word == Kinds.Interrupted);
@@ -116,7 +119,7 @@ static class Plans
         return (said.Attrs["answer"] as Value.Text)?.V switch
         {
             "once" => new("once"),
-            "always" when asked.Session is { } session && !asked.Matches(Profile.Reload(settings, session).Doors) => new("once", Changed: true),
+            "always" when asked.Session is { } session && !asked.Matches(Profile.Reload(settings, session, variables).Doors) => new("once", Changed: true),
             "always" when Offered(services, asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => new("once", Grant: grant),
             "always" => new("once", $"{Overridden} at {scope}"),
             _ => new("refuse", said.Text),

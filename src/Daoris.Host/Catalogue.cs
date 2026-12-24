@@ -25,6 +25,8 @@ public sealed class Catalogue
     {
         Runtime.RuntimeService.RestartRequired restart => WindowFeed.Describe(restart),
         Kernel.EarlierBuildException => this["views.earlierHome"],
+        ExtensionException refused => Say(new("extensions.start", new Dictionary<string, string>
+            { ["name"] = refused.Extension, ["reason"] = refused.InnerException!.Message })),
         _ => failure.Message,
     };
 

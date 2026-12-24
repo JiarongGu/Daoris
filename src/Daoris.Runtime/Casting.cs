@@ -4,8 +4,10 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Runtime;
 
 public sealed record ModelChoice(string Name, string? Unavailable);
+/// <summary>The same account name can refer to another login in a project. Its availability and models must travel together.</summary>
+public sealed record ScopedAccount(AccountPhase Phase, bool Ready, IReadOnlyList<Model>? Catalog);
 public sealed record CastVerdict(string? Account, string? Problem, string? SaveProblem, bool Discovered, IReadOnlyList<ModelChoice> Models,
-    IReadOnlyDictionary<string, AccountPhase>? ScopedPhases = null)
+    IReadOnlyDictionary<string, ScopedAccount>? ScopedAccounts = null)
 {
     public bool CanSave => SaveProblem is null;
 
@@ -21,13 +23,12 @@ public sealed record CastVerdict(string? Account, string? Problem, string? SaveP
 
 public sealed partial class ProviderAccounts
 {
-    string? Problem(string provider, Slot? slot, string? model)
+    string? Problem(string provider, AccountReading? reading, string? model)
     {
-        if (!providers.TryGetValue(provider, out var driver)) return "accounts.noDriver";
+        if (!providers.TryGetValue(provider, out var driver)) return AccountProblem.NoDriver;
         if (model is not null && driver.Card.Resolve(model) is null) return "accounts.notOffered";
-        if (slot is null) return null;
-        var reading = slot.State;
-        if (reading.Problem == "accounts.noHome") return reading.Problem;
+        if (reading is null) return null;
+        if (AccountProblem.IsSettled(reading.Problem) || AccountProblem.IsAbsent(reading.Problem)) return reading.Problem;
         return reading.Report.PhaseAt(clock.GetUtcNow()) switch
         {
             AccountPhase.SignedOut => "accounts.signedOut",
@@ -39,61 +40,64 @@ public sealed partial class ProviderAccounts
 
     public AccountCheck Check(string provider, Account account, string? model)
     {
-        lock (gate)
+        var reading = Book.Look(provider, account);
+        var name = $"{provider}/{account.Name}";
+        return new(reading.AccountId, Problem(provider, reading, model) switch
         {
-            var slot = Find(provider, account);
-            var name = $"{provider}/{account.Name}";
-            return new(slot.State.AccountId, Problem(provider, slot, model) switch
-            {
-                null => null,
-                "accounts.noDriver" => $"no driver serves the provider {provider}",
-                "accounts.notOffered" => $"{name} does not offer {model}",
-                "accounts.noHome" => $"{name} needs an account home",
-                _ when slot.State.Report.Incomplete is not null => $"{name} needs account discovery to finish",
-                _ => $"{name} needs sign-in",
-            }, Binding(account, slot.Access));
-        }
+            null => null,
+            AccountProblem.NoDriver => $"no driver serves the provider {provider}",
+            "accounts.notOffered" => $"{name} does not offer {model}",
+            AccountProblem.NoProgram => $"{provider} is not installed or not on the search path for {name}",
+            AccountProblem.NoSite => $"{Book.SiteName(account.Site)} is not available for {name}",
+            AccountProblem.NoHome => $"{name} needs an account home",
+            AccountProblem.SiteUnsupported => $"{provider} does not run at {Book.SiteName(account.Site)}",
+            AccountProblem.SiteHome => $"{name} needs a home as {Book.SiteName(account.Site)} writes it",
+            _ when reading.Report.Incomplete is not null => $"{name} needs account discovery to finish",
+            _ => $"{name} needs sign-in",
+        }, Book.Home(provider, account));
     }
 
     public bool ReadyWithoutAccount(string provider, string? model) =>
         providers.TryGetValue(provider, out var driver) && driver.Driver.Accounts is null && driver.Card.Resolve(model) is not null;
+
+    public bool Carries(Cast cast, OwnRules own, bool readOnly) =>
+        Fitness.Of(cast, providers.GetValueOrDefault(cast.Provider ?? "").Card, own, readOnly) is null;
 
     public CastVerdict[] Judge(string scope, string? workspace, RoleCast role, string key)
     {
         lock (gate)
         {
             var place = settings.At(scope, workspace);
-            var accounts = settings.Resolve(place, role.Role).ToDictionary(p => (p.Provider, p.Account.Name), p =>
-            {
-                var slot = Find(p.Provider, p.Account);
-                if (!closed && !closing.IsCancellationRequested) Inspect(slot, p.Account, key);
-                return slot;
-            });
+            var accounts = settings.Resolve(place, role.Role)
+                .ToDictionary(p => (p.Provider, p.Account.Name), p => Book.Look(p.Provider, p.Account, key));
             CastVerdict JudgeCast(Cast entry, Cast? primary = null)
             {
                 var draft = CastVerdict.Draft(entry, primary);
                 if (draft.Problem is not null || string.IsNullOrWhiteSpace(entry.Provider)) return draft;
                 var provider = entry.Provider;
                 var choice = entry with { Account = draft.Account };
-                var all = accounts.Values.Where(s => s.Provider == provider);
+                var all = accounts.Where(a => a.Key.Provider == provider).Select(a => a.Value);
                 var candidates = settings.Eligible(choice)?.Select(a => accounts[(provider, a.Name)]).ToArray();
                 // A driver with no sign-in is never read: its card is all there is to know, unless it takes any name.
                 var (driver, card) = providers.GetValueOrDefault(provider);
                 var discovered = driver is not null && driver.Accounts is null ? !card.AcceptsNamedModels
-                    : candidates is { Length: > 0 } && candidates.All(s => s.State.Report.Models is not null);
+                    : candidates is { Length: > 0 } && candidates.All(a => a.Report.Models is not null);
                 string? Reason(string? model)
                 {
                     if (candidates is null) return Problem(provider, null, model);
                     if (candidates.Length == 0) return "accounts.noAccount";
-                    var reasons = candidates.Select(s => Problem(provider, s, model)).ToArray();
+                    var reasons = candidates.Select(a => Problem(provider, a, model)).ToArray();
                     return reasons.Contains(null) ? null : reasons[0];
                 }
-                var names = all.SelectMany(s => s.State.Report.Models ?? []).Concat(card?.Models.Select(m => m.Name) ?? []).Distinct();
-                var phases = all.Where(s => s != slots[(provider, s.State.Name)])
-                    .ToDictionary(s => s.State.Name, s => s.State.Report.PhaseAt(clock.GetUtcNow()));
+                var names = all.SelectMany(a => a.Report.Models ?? []).Concat(card?.Models.Select(m => m.Name) ?? []).Distinct();
+                var scoped = all.Where(a => a.Apart).ToDictionary(a => a.Name, a =>
+                {
+                    var phase = a.Report.PhaseAt(clock.GetUtcNow());
+                    return new ScopedAccount(phase, a.Ready(phase), a.Report.Catalog ?? a.Models?.Select(name => new Model(name, null)).ToArray());
+                });
                 return draft with
                 {
-                    Problem = Reason(choice.Model), Discovered = discovered, ScopedPhases = phases,
+                    Problem = Reason(choice.Model), Discovered = discovered, ScopedAccounts = scoped.Count > 0 ? scoped : null,
                     Models = [.. names.Select(m => new ModelChoice(m, Reason(m)))],
                 };
             }

@@ -1,21 +1,22 @@
-import { type Actions, canRetry, type Operation } from "../core/press.ts";
+import { type Actions, canRetry, definite, gist, type Operation } from "../core/press.ts";
 import { pressLabel, say, ui } from "../core/translate.ts";
 import type { PressReply } from "../gen/views.ts";
 import { Button } from "../atoms/button.tsx";
 import { Box } from "../atoms/box.tsx";
+import { Icon, Spinner } from "../atoms/icon.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 
 export function command(actions: Actions, row: string, version: number, name: string) {
   const primary = name === "send" || name === "start" || name === "resume";
   const submit = () => void actions.run(row, version, name);
   const button = <Button key={name} command={name} variant={primary ? "primary" : name === "stop" ? "danger" : "default"}
-    disabled={actions.busy(row, name)} onClick={submit}>{pressLabel(name)}</Button>;
+    busy={actions.busy(row, name)} onClick={submit}>{pressLabel(name)}</Button>;
   return { name, button, submit };
 }
 
 function Result({ reply }: { reply?: PressReply }) {
-  if (!reply) return <Text tone="soft">{ui("views.pending")}</Text>;
-  if (reply.refusal) return <Text tone="warning">{say(reply.refusal.words)} {reply.refusal.text}</Text>;
+  if (!reply) return <><Spinner /><Text tone="soft">{ui("views.pending")}</Text></>;
+  if (reply.refusal) return <Text tone="warning"><Icon name="alert" /> {say(reply.refusal.words)} {reply.refusal.text}</Text>;
   return reply.outcome && <Text tone="soft">{say(reply.outcome)}</Text>;
 }
 
@@ -25,6 +26,15 @@ function Retry({ actions, operation }: { actions: Actions; operation: Operation 
   return <>
     <Button onClick={() => void actions.retry(id)}>{ui("retry")}</Button>
     {operation.reply && <Button onClick={() => actions.discard(id)}>{ui("discard")}</Button>}
+  </>;
+}
+
+// The editor moved on while these words were under way. They can come back in front of what was typed since.
+export function TakeBack({ actions, operation }: { actions: Actions; operation: Operation }) {
+  if (!operation.displaced) return null;
+  return <>
+    <Text tone="preview">{gist(operation.draft)}</Text>
+    <Button onClick={() => actions.takeBack(operation.request.operationId)}>{ui("press.takeBack")}</Button>
   </>;
 }
 
@@ -49,12 +59,14 @@ export function OperationFeedback({ actions, operation, children }: {
   actions: Actions; operation?: Operation; children?: React.ReactNode;
 }) {
   if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
-  const { verb, row } = operation.request;
-  return <Box layout="toolbar" role="status">
+  const { verb, row, operationId } = operation.request;
+  return <Box layout="toolbar" role="status" data-page-slot="">
     {!operation.reply?.outcome && verb !== "answer" && <Text tone="strong">{pressLabel(verb)}</Text>}
     {verb === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
     {children}
     <Result reply={operation.reply} />
+    <TakeBack actions={actions} operation={operation} />
+    {operation.displaced && definite(operation.reply) && <Button onClick={() => actions.dismiss(operationId)}>{ui("discard")}</Button>}
     <Retry actions={actions} operation={operation} />
   </Box>;
 }

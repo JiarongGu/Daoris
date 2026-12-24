@@ -1,0 +1,15 @@
+/* Seven lines at most, whatever the number: the rest is scrolled to inside. */
+.du-conversation-files { width: 100%; height: calc(var(--rows) * 30px + 8px); min-width: 0; }
+.du-conversation-files .du-navigation-scroll { overscroll-behavior: contain; }
+.du-conversation-file { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); line-height: 1.45; }
+.du-conversation-file-face { display: grid; place-items: center; flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 5px; color: var(--du-subtle); }
+.du-conversation-file-face > img { width: 100%; height: 100%; object-fit: cover; }
+.du-conversation-file-name { flex: 0 1 auto; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-file-note { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-conversation-file-end { flex: none; margin-inline-start: auto; color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-conversation-file :is(.du-conversation-file-face, .du-conversation-file-note)[data-tone="warning"] { color: var(--du-warning-ink); }
+.du-conversation-file :is(.du-conversation-file-face, .du-conversation-file-note)[data-tone="danger"] { color: var(--du-danger-ink); }
+/* What can be done with a line comes over its end. */
+.du-navigation-row:is(:hover, [data-asked]):has(> .du-navigation-row-acts) .du-conversation-file-end,
+.du-navigation-rows[data-keyed]:focus .du-navigation-row[data-active]:has(> .du-navigation-row-acts) .du-conversation-file-end { visibility: hidden; }
+@media (hover: none) { .du-navigation-row:has(> .du-navigation-row-acts) .du-conversation-file-end { visibility: hidden; } }

@@ -1,0 +1,176 @@
+/* 日历目录共用的零件：外框、浮层、小控件。按钮、图标、颜色和尺寸都取自 foundation。 */
+
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="1"] { --hue: var(--du-hue-1); --hue-soft: var(--du-hue-1-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="2"] { --hue: var(--du-hue-2); --hue-soft: var(--du-hue-2-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="3"] { --hue: var(--du-hue-3); --hue-soft: var(--du-hue-3-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="4"] { --hue: var(--du-hue-4); --hue-soft: var(--du-hue-4-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="5"] { --hue: var(--du-hue-5); --hue-soft: var(--du-hue-5-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="6"] { --hue: var(--du-hue-6); --hue-soft: var(--du-hue-6-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="7"] { --hue: var(--du-hue-7); --hue-soft: var(--du-hue-7-soft); }
+:is([class^="du-calendar"], [class^="du-calendar"] *)[data-hue="8"] { --hue: var(--du-hue-8); --hue-soft: var(--du-hue-8-soft); }
+
+:where([class^="du-calendar"], [class^="du-calendar"] *) { box-sizing: border-box; }
+:where([class^="du-calendar"]) :where(button, input, select, textarea) { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; }
+:where([class^="du-calendar"]) :where(button) { padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+:where([class^="du-calendar"]) :where(h3, h4, p, ul) { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
+:where([class^="du-calendar"]) :where(ul) { list-style: none; }
+:where([class^="du-calendar"]) :where(i, em) { font-style: normal; }
+:where([class^="du-calendar"]) :where(svg) { flex: none; }
+:where([class^="du-calendar"]) :where(button, [tabindex], a, label):focus-visible { outline: none; box-shadow: var(--du-focus); }
+:where([class^="du-calendar"]) :where(button):disabled { cursor: default; }
+
+.du-calendar-caption { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); }
+.du-calendar-empty { padding: var(--du-space-6) var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-sm); text-align: center; }
+
+.du-calendar-chips { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); }
+.du-calendar-chip {
+  display: inline-flex; align-items: center; gap: var(--du-space-1); min-height: var(--du-control-xs); padding: 0 var(--du-space-2); border-radius: var(--du-radius-full);
+  background: var(--du-muted); color: var(--du-ink); font-size: var(--du-text-xs); white-space: nowrap; transition: background var(--du-fast), color var(--du-fast);
+}
+.du-calendar-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--du-muted), var(--du-ink) 7%); }
+.du-calendar-chip:disabled { color: var(--du-disabled); }
+.du-calendar-chip[aria-pressed="true"] { background: var(--du-accent-soft); color: var(--du-accent-ink); font-weight: var(--du-weight-medium); }
+
+.du-calendar-choices { display: inline-flex; max-width: 100%; padding: 2px; border-radius: var(--du-radius-sm); background: var(--du-muted); overflow-x: auto; scrollbar-width: none; }
+.du-calendar-choices button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--du-space-1); min-width: 34px; min-height: calc(var(--du-control-sm) - 4px); padding: 0 10px;
+  border-radius: calc(var(--du-radius-sm) - 2px); color: var(--du-subtle); font-size: var(--du-text-sm); white-space: nowrap; transition: background var(--du-fast), color var(--du-fast);
+}
+.du-calendar-choices button:hover:not(:disabled) { color: var(--du-ink); }
+.du-calendar-choices button[aria-checked="true"] { background: var(--du-raised); color: var(--du-ink); font-weight: var(--du-weight-medium); box-shadow: var(--du-shadow-1); }
+.du-calendar-choices button:disabled { color: var(--du-disabled); }
+.du-calendar-choices button:focus-visible { box-shadow: inset 0 0 0 2px var(--du-accent); }
+
+.du-calendar-check { display: inline-flex; align-items: center; gap: var(--du-space-1h); font-size: var(--du-text-sm); cursor: pointer; }
+.du-calendar-check input, .du-calendar-scope input { width: 15px; height: 15px; accent-color: var(--du-accent); }
+.du-calendar-switch { display: inline-flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-sm); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); cursor: pointer; }
+.du-calendar-switch input { position: absolute; opacity: 0; width: 30px; height: 18px; cursor: inherit; }
+.du-calendar-switch > span { position: relative; width: 30px; height: 18px; border-radius: 9px; background: var(--du-line-strong); transition: background var(--du-normal); pointer-events: none; }
+.du-calendar-switch > span::after { content: ""; position: absolute; inset: 2px auto auto 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: var(--du-shadow-1); transition: translate var(--du-normal) var(--du-ease); }
+.du-calendar-switch input:checked + span { background: var(--du-accent); }
+.du-calendar-switch input:checked + span::after { translate: 12px 0; }
+.du-calendar-switch input:focus-visible + span { box-shadow: var(--du-focus); }
+.du-calendar-switch:has(input:disabled) { opacity: 0.55; cursor: default; }
+
+.du-calendar-stepper { display: inline-flex; align-items: center; height: var(--du-control-sm); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm); background: var(--du-surface); overflow: hidden; }
+.du-calendar-stepper:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-calendar-stepper button { display: grid; place-items: center; width: 24px; height: 100%; color: var(--du-subtle); }
+.du-calendar-stepper button:hover:not(:disabled) { background: var(--du-hover); color: var(--du-ink); }
+.du-calendar-stepper button:disabled { color: var(--du-disabled); }
+.du-calendar-stepper input { width: 32px; height: 100%; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: var(--du-text-sm); font-variant-numeric: tabular-nums; }
+
+.du-calendar-select, .du-calendar-text {
+  min-height: var(--du-control-sm); padding: 0 var(--du-space-2); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm); background: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-sm);
+}
+.du-calendar-select[data-wide], .du-calendar-text { width: 100%; }
+.du-calendar-select { text-overflow: ellipsis; cursor: pointer; }
+textarea.du-calendar-text { padding-block: var(--du-space-1h); line-height: var(--du-leading); resize: vertical; }
+.du-calendar-text::placeholder { color: var(--du-faint); }
+:is(.du-calendar-select, .du-calendar-text):hover:not(:disabled) { border-color: color-mix(in srgb, var(--du-line-strong), var(--du-ink) 25%); }
+:is(.du-calendar-select, .du-calendar-text):focus-visible { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+:is(.du-calendar-select, .du-calendar-text):disabled { background: var(--du-muted); color: var(--du-disabled); }
+
+/* ---------- 输入外框 ---------- */
+
+.du-calendar-field { display: grid; gap: var(--du-space-1h); min-width: 0; font-family: var(--du-font); color: var(--du-ink); }
+.du-calendar-label { display: flex; align-items: baseline; gap: var(--du-space-2); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); line-height: 1.4; }
+.du-calendar-required { color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); }
+.du-calendar-box {
+  display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; min-height: var(--du-control-md); padding-inline: 10px 4px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm);
+  background: var(--du-surface); font-size: var(--du-text-md); cursor: text; transition: border-color var(--du-fast), box-shadow var(--du-fast);
+}
+.du-calendar-field[data-size="sm"] .du-calendar-box { min-height: var(--du-control-sm); padding-inline: 8px 2px; font-size: var(--du-text-sm); }
+.du-calendar-field[data-size="lg"] .du-calendar-box { min-height: var(--du-control-lg); padding-inline: 14px 6px; font-size: var(--du-text-lg); border-radius: var(--du-radius); }
+.du-calendar-box:hover { border-color: color-mix(in srgb, var(--du-line-strong), var(--du-ink) 25%); }
+.du-calendar-box:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-calendar-field[data-invalid] > .du-calendar-box { border-color: var(--du-danger); }
+.du-calendar-field[data-invalid] > .du-calendar-box:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent); }
+.du-calendar-field[data-disabled] > .du-calendar-box { background: var(--du-muted); border-color: var(--du-line); color: var(--du-disabled); cursor: default; }
+.du-calendar-field[data-readonly] > .du-calendar-box { background: var(--du-sunken); border-color: var(--du-line); }
+.du-calendar-box-icon { display: grid; color: var(--du-faint); margin-inline-end: 2px; }
+.du-calendar-box-end { display: flex; align-items: center; margin-inline-start: auto; }
+.du-calendar-box-button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--du-radius-xs); color: var(--du-subtle); }
+.du-calendar-box-button:hover:not(:disabled) { background: var(--du-hover); color: var(--du-ink); }
+.du-calendar-box-button:disabled { color: var(--du-disabled); }
+.du-calendar-box-button[aria-expanded="true"] { background: var(--du-active); color: var(--du-ink); }
+/* 清空平时让位给内容，指到或用键盘走到时才出来 */
+.du-calendar-clear { opacity: 0; }
+:is(.du-calendar-box:hover, .du-calendar-box:focus-within) .du-calendar-clear { opacity: 1; }
+@media (hover: none) { .du-calendar-clear { opacity: 1; } }
+.du-calendar-box-tag { overflow: hidden; padding-inline-start: var(--du-space-1h); color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-calendar-dash { padding-inline: 2px; color: var(--du-faint); }
+.du-calendar-input { flex: 1; min-width: 0; height: 100%; min-height: 26px; padding: 0; border: 0; outline: 0; background: none; text-overflow: ellipsis; }
+.du-calendar-input::placeholder { color: var(--du-faint); opacity: 1; }
+.du-calendar-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.5; }
+.du-calendar-note[data-tone="danger"] { color: var(--du-danger-ink); }
+.du-calendar-note[data-tone="notice"] { color: var(--du-warning-ink); }
+
+.du-calendar-segments { display: inline-flex; align-items: center; white-space: pre; font-variant-numeric: tabular-nums; }
+.du-calendar-segment { padding: 1px 2px; border-radius: var(--du-radius-xs); line-height: 1.45; caret-color: transparent; cursor: text; user-select: none; }
+.du-calendar-segment[data-empty] { color: var(--du-faint); }
+.du-calendar-segments .du-calendar-segment:focus { outline: none; box-shadow: none; background: var(--du-accent); color: var(--du-on-accent); }
+.du-calendar-segment-text { color: var(--du-faint); }
+.du-calendar-field[data-disabled] .du-calendar-segment { color: var(--du-disabled); cursor: default; }
+
+/* ---------- 浮层 ---------- */
+
+.du-calendar-popover {
+  position: fixed; inset: auto; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); margin: 0; padding: 0; overflow: auto; border: 1px solid var(--du-line); border-radius: var(--du-radius);
+  background: var(--du-raised); color: var(--du-ink); box-shadow: var(--du-shadow-3); font-family: var(--du-font); font-size: var(--du-text-sm); outline: none;
+}
+.du-calendar-popover:popover-open { animation: du-calendar-pop var(--du-normal) var(--du-ease); }
+@keyframes du-calendar-pop { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+.du-calendar-pop-body { display: flex; align-items: stretch; }
+.du-calendar-pop-body > .du-calendar-columns { border-inline-start: 1px solid var(--du-line); }
+.du-calendar-presets { display: flex; flex-direction: column; gap: 1px; min-width: 112px; padding: var(--du-space-2); border-inline-end: 1px solid var(--du-line); }
+.du-calendar-presets button { padding: 5px 10px; border-radius: var(--du-radius-sm); text-align: start; font-size: var(--du-text-sm); white-space: nowrap; }
+.du-calendar-presets button:hover:not(:disabled) { background: var(--du-hover); }
+.du-calendar-presets button[aria-pressed="true"] { background: var(--du-accent-soft); color: var(--du-accent-ink); font-weight: var(--du-weight-medium); }
+.du-calendar-presets button:disabled { color: var(--du-disabled); }
+@media (max-width: 620px) {
+  .du-calendar-pop-body { flex-direction: column; }
+  .du-calendar-presets { flex-direction: row; flex-wrap: wrap; border-inline-end: 0; border-block-end: 1px solid var(--du-line); }
+  .du-calendar-pop-body > .du-calendar-columns { border-inline-start: 0; border-block-start: 1px solid var(--du-line); }
+}
+
+.du-calendar-options { max-height: 300px; padding: var(--du-space-1); overflow-y: auto; }
+.du-calendar-option { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-4); min-height: 32px; padding: 4px 10px; border-radius: var(--du-radius-sm); cursor: pointer; }
+.du-calendar-option:is([data-active], .du-calendar-options:not(.du-calendar-zone-list) > [aria-selected="true"]) { background: var(--du-hover); }
+.du-calendar-option-detail { color: var(--du-subtle); font-size: var(--du-text-xs); white-space: nowrap; }
+
+.du-calendar-columns { display: flex; padding: var(--du-space-1); }
+.du-calendar-columns-pair { display: flex; padding-top: var(--du-space-2); }
+.du-calendar-columns-pair > div + div { border-inline-start: 1px solid var(--du-line); }
+.du-calendar-columns-pair .du-calendar-caption { padding-inline: var(--du-space-3); }
+.du-calendar-column { position: relative; width: 58px; max-height: 264px; padding: var(--du-space-1); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+.du-calendar-column::before, .du-calendar-column::after { content: ""; display: block; height: 100px; }
+.du-calendar-column button { display: block; width: 100%; height: 32px; border-radius: var(--du-radius-sm); text-align: center; font-variant-numeric: tabular-nums; }
+.du-calendar-column button:hover { background: var(--du-hover); }
+.du-calendar-column button:focus-visible { box-shadow: inset 0 0 0 2px var(--du-accent); }
+.du-calendar-column button[aria-selected="true"] { background: var(--du-accent); color: var(--du-on-accent); font-weight: var(--du-weight-medium); }
+.du-calendar-column button[aria-selected="true"]:focus-visible { box-shadow: inset 0 0 0 2px var(--du-on-accent); }
+.du-calendar-column button[aria-disabled] { color: var(--du-disabled); background: none; cursor: default; }
+
+/* ---------- 时区 ---------- */
+
+.du-calendar-zone-button { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; min-height: var(--du-control-md); padding-inline: 10px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm); background: var(--du-surface); text-align: start; }
+.du-calendar-zone-button > svg { color: var(--du-faint); }
+.du-calendar-zone-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--du-line-strong), var(--du-ink) 25%); }
+.du-calendar-zone-button:disabled { background: var(--du-muted); color: var(--du-disabled); }
+.du-calendar-field[data-size="sm"] .du-calendar-zone-button { min-height: var(--du-control-sm); font-size: var(--du-text-sm); }
+.du-calendar-field[data-size="lg"] .du-calendar-zone-button { min-height: var(--du-control-lg); font-size: var(--du-text-lg); }
+.du-calendar-field[data-invalid] .du-calendar-zone-button { border-color: var(--du-danger); }
+.du-calendar-zone-button[data-quiet] { width: auto; justify-self: start; min-height: var(--du-control-xs); padding-inline: 6px; margin-inline-start: -6px; gap: var(--du-space-1); border-color: transparent; background: none; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-calendar-zone-button[data-quiet]:hover:not(:disabled) { border-color: transparent; background: var(--du-hover); color: var(--du-ink); }
+.du-calendar-zone-name { white-space: nowrap; }
+.du-calendar-zone-detail { flex: 1; min-width: 0; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-calendar-zone-pop { width: 380px; overflow: hidden; }
+.du-calendar-search { display: flex; align-items: center; gap: var(--du-space-2); height: 40px; padding-inline: var(--du-space-3); border-block-end: 1px solid var(--du-line); color: var(--du-faint); }
+.du-calendar-search input { color: var(--du-ink); font-size: var(--du-text-sm); }
+.du-calendar-zone-option { content-visibility: auto; contain-intrinsic-size: auto 46px; min-height: 46px; }
+.du-calendar-zone-option[aria-selected="true"] strong { color: var(--du-accent-ink); }
+.du-calendar-zone-option[data-last-front] { margin-block-end: 9px; position: relative; }
+.du-calendar-zone-text, .du-calendar-zone-time { display: grid; min-width: 0; line-height: 1.4; }
+.du-calendar-zone-text strong { font-weight: var(--du-weight-medium); }
+.du-calendar-zone-text span, .du-calendar-zone-time span { overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-calendar-zone-time { flex: none; text-align: end; font-variant-numeric: tabular-nums; }

@@ -25,8 +25,7 @@ sealed record Rpc(WireFrame Frame)
 
 sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
 {
-    public readonly Dictionary<ActId, JsonNode> Accepted = [];
-    public bool Accepts(ActId act, Rpc? ask) => Accepted.TryGetValue(act, out var id) && JsonNode.DeepEquals(id, ask?.Frame.Body["id"]);
+    public readonly Dictionary<ActId, JsonNode> Requests = [];
 
     string? thread;
     public string? LaunchHome { private get; set; }
@@ -196,11 +195,13 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         var approvals = rows.Where(f => f.IsApproval).ToArray();
         var ask = approvals.FirstOrDefault();
         var answer = ask?.Reply(rows);
-        var act = acts.FirstOrDefault(a => ask == null || Accepts(a.Act, ask));
+        var act = acts.FirstOrDefault(a => ask == null || a.NeedsDecision && Requests.TryGetValue(a.Act, out var id)
+            && JsonNode.DeepEquals(id, ask.Frame.Body["id"]));
         var (started, done, outputBeforeAnswer, valid) = step.Match(rows, turn, ask, act?.Act, evidence.Folder, answer?.Line);
         var status = done?.Item?["status"]?.ToString();
         var match = valid && acts.Length == 1 && act != null && step.Matches(act, evidence.Folder)
-            && trial.Reports.OfType<ActDone>().Any(d => d.Act == act.Act) && started?.Line < done?.Line
+            && trial.Reports.OfType<ActDone>().Count(d => d.Act == act.Act) == (answer?.Result?["decision"]?.ToString() == "decline" ? 0 : 1)
+            && started?.Line < done?.Line
             && done.Item != null && step.Completion(done.Item, evidence.Folder);
         var seen = evidence.Appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) evidence.Effects.Add(new(after, act.Act));
@@ -218,8 +219,8 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
                 && trial.Verified, $"Windows sandbox {sandbox ?? "unknown"} blocked the unapproved shell write at lines {started?.Line}/{done?.Line}");
             return;
         }
-        Check(act != null && Accepts(act.Act, ask),
-            $"turn {step.Number} production accept observed before the probe decision");
+        Check(ask != null && act != null && answer?.Line > ask.Line,
+            $"turn {step.Number} driver held the approval for the probe decision");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && answer?.Line < done!.Line;
         var decision = answer?.Result?["decision"]?.ToString();
         var direction = step.Allow ? "allow" : "decline";

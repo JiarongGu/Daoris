@@ -1,0 +1,76 @@
+.du-documents-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 672px;
+  min-height: 320px;
+}
+
+.du-documents-skeleton > * { display: block; flex: none; }
+
+.du-documents-state {
+  display: grid;
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: auto;
+  padding: var(--du-space-10) var(--du-space-5);
+  justify-items: center;
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.du-documents-state > svg { color: var(--du-faint); }
+.du-documents-state[data-kind="failed"] > svg { color: var(--du-danger); }
+
+.du-documents-state > strong {
+  margin-top: var(--du-space-3);
+  color: var(--du-ink);
+  font-size: var(--du-text-lg);
+  font-weight: var(--du-weight-strong);
+}
+
+.du-documents-state > p { margin: var(--du-space-1) 0 0; }
+
+.du-documents-state > code {
+  max-width: 100%;
+  margin-top: var(--du-space-3);
+  padding: var(--du-space-1) var(--du-space-2);
+  border-radius: var(--du-radius-sm);
+  background-color: var(--du-muted);
+  font-family: var(--du-font-mono);
+  font-size: var(--du-text-xs);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.du-documents-state > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--du-space-2);
+  margin-top: var(--du-space-5);
+}
+
+.du-documents-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3);
+  border-radius: var(--du-radius);
+  background-color: var(--du-info-soft);
+  color: var(--du-info-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+}
+
+.du-documents-notice[data-tone="warning"] { background-color: var(--du-warning-soft); color: var(--du-warning-ink); }
+.du-documents-notice > svg { flex: none; }
+.du-documents-notice > span { flex: 1; min-width: 0; }
+.du-documents-notice > div { display: flex; flex: none; gap: var(--du-space-1); }

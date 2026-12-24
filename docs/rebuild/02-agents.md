@@ -11,8 +11,8 @@ ceilings. [The harvest](02-agents-harvest.md) records what passed to the rebuilt
 
 ## Projects in the archive
 
-- `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
-  is in `src/Daoris.Hal/`).
+- `src/Core/Daoris.Kernel/` and `tests/Core/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
+  is in `src/Core/Daoris.Hal/`).
 - `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; the stub agent, a small agent speaking ACP that the tests drive, is
   `StubAgent` in `tests/Daoris.Testing/` (1b): one logic that project's executable runs as a process and an in-memory process
   runs in the test's own; it counts as Agents test lines.

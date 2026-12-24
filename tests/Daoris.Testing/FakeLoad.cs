@@ -3,9 +3,9 @@ using Daoris.Hal;
 namespace Daoris.Testing;
 
 /// <summary>The load contract in memory: the machine reads what the test set, its processor time growing with the clock
-/// given (every processor's time, a <see cref="Busy"/> share of it busy), and a folder of the files given reads
-/// <see cref="Space"/>. Held to the system's rules by <see cref="LoadChecks"/>.</summary>
-public sealed class FakeLoad(MemoryFiles files, TimeProvider clock) : ILoad
+/// given (every processor's time, a <see cref="Busy"/> share of it busy). Held to the system's rules by
+/// <see cref="LoadChecks"/>.</summary>
+public sealed class FakeLoad(TimeProvider clock) : ILoad
 {
     readonly object gate = new();
     long lastAt = clock.GetTimestamp();
@@ -30,8 +30,6 @@ public sealed class FakeLoad(MemoryFiles files, TimeProvider clock) : ILoad
         set { lock (gate) { Accrue(); share = value; } }
     }
 
-    public DiskSpace Space { get; set; } = new(1L << 40, 1L << 39);
-
     public MachineLoad Machine()
     {
         lock (gate)
@@ -48,8 +46,4 @@ public sealed class FakeLoad(MemoryFiles files, TimeProvider clock) : ILoad
         var passed = clock.GetElapsedTime(lastAt, now) * processors;
         (lastAt, total, busy) = (now, total + passed, busy + passed * share);
     }
-
-    public DiskSpace Disk(FilePath folder) => files.Stat(folder) is { Kind: EntryKind.Folder }
-        ? Space
-        : throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder");
 }

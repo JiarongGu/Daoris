@@ -1,33 +1,78 @@
 import type { BoardPage, Row } from "../gen/views.ts";
-import { definite, type Actions, type Draft, type Operation } from "./press.ts";
+import { cited, definite, union, worded, written, type Actions, type Draft, type Operation, type Part } from "./press.ts";
 import { handed } from "./materials.ts";
+import type { Rows } from "./store.ts";
+import { pressLabel, ui } from "./translate.ts";
 
 export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 export type HistoryMove = "previous" | "continue" | "refresh";
 
-export function taskActions(actions: Actions) {
-  const records = new Map<string, BoardPage>();
-  const control = (op: Operation) => op.request.verb !== "record";
+/// `blank` is a part as its form begins, in the place it is handed on from.
+export function taskActions(actions: Actions, records: Map<string, BoardPage>, blank: (row: Row) => Part) {
+  // A conversation takes many other presses, and each is told where it was made.
+  const control = ({ request: { row, verb } }: Operation) => row.startsWith("session/") ? verb === "split" || verb === "learn" : verb !== "record";
 
   function run(row: string, version: number, verb: string, payload: unknown, settled?: Operation["settled"]) {
-    return actions.run(row, version, verb, payload, settled, "independent", { related: control, navigate: verb === "claim" });
+    return actions.run(row, version, verb, payload, settled, "independent", { related: control, navigate: verb === "retrospective" });
   }
 
-  function open(version: number, staff: boolean) {
-    const draft = actions.draft("home"), filter = actions.draft("board");
-    // The folder and the branch are the repository's registration, which Work reads itself.
-    const { title, text: brief, role, repository, workspace } = draft;
+  function open(version: number, staff: boolean, settled?: Operation["settled"]) {
+    const draft = actions.draft("home");
+    // A project's folder and branch are its registration, which Work reads itself. Without a project the folder is where the work is done, and a room is told
+    // by its workspace and its name.
+    const { title, role, companion, repository, workspace, room, folder } = draft, brief = worded(draft);
     // Only the words are needed: a field left empty is left out, and without a repository the work starts itself.
     const given = (value?: string) => value?.trim() || undefined;
     const project = given(repository);
-    const payload = { title: given(title), brief, role: given(role), repository: project, workspace: given(workspace),
+    const payload = { title: given(title), brief, role: given(role), companion: given(companion), repository: project, workspace: given(workspace), room: project ? undefined : given(room), folder: project ? undefined : given(folder),
       start: project && staff ? true : undefined, materials: handed(draft) };
-    return actions.run("home", version, "open", payload, (reply, navigate) => {
-      if (!reply.taskId) return;
-      const row = "task/" + reply.taskId;
-      if (navigate && filter === actions.draft("board")) actions.edit("board", { text: "", key: row });
-      if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "", materials: undefined, unreadable: undefined });
-    }, "independent", { navigate: true });
+    return actions.run("home", version, "open", payload, settled, "independent", { navigate: true, own: true });
+  }
+
+  // The box on a task's own page. A refusal, or words typed meanwhile, keep what is in it.
+  function change({ id, task }: Row) {
+    return actions.run(id, task!.revision, "redirect", steering("redirect", actions.draft(id)), undefined, "independent", { related: control, own: true });
+  }
+
+  /// Sends what the form of an act holds. What the form was begun with leaves the box it came from once it has gone out. A file no part took stays there.
+  function submit({ id, version, task }: Row, action: string, settled?: Operation["settled"]) {
+    const draft = actions.draft(formOf(id));
+    return run(id, draft.tree ?? version, action, steering(action, draft, task?.repository), (reply, navigating) => {
+      if (!reply.refusal && draft.brought) actions.taken(id, { ...draft.brought, materials: along({ ...draft, materials: draft.brought.materials }) });
+      settled?.(reply, navigating);
+    });
+  }
+
+  /// Hands on what is already in the box of the task or the conversation, so it is not written twice. It stays in the box until it has gone out. What answers a
+  /// question is no work to hand on.
+  function bring(row: Row) {
+    const form = formOf(row.id), { parts: [first, ...rest] = [], materials } = actions.draft(form), box = actions.draft(row.id);
+    if (!first || first.brief.trim() || !(row.task ? changes(row) : row.question === undefined) || !written(box)) return true;
+    const { text, quotes, materials: files } = box;
+    actions.edit(form, { parts: [{ ...first, brief: worded(box).trim(), ...files?.length ? { materials: union(first.materials, files.map(({ name }) => name)) } : undefined }, ...rest],
+      materials: union(files, materials), brought: { text, quotes, materials: files } });
+    return true;
+  }
+
+  /// Opens the form of an act the host offers, on the page's work column. Only starting an agent on a task has none: it is one press. Of what a conversation
+  /// offers, handing work on alone asks for more. Says whether there is a form to go to.
+  function begin(row: Row, action: string) {
+    const { id, acts, task } = row;
+    if (!(task ? action !== "claim" : action === "split") || !acts.includes(action)) return false;
+    const form = formOf(id), draft = actions.draft(form);
+    const offer = task?.steering.find(s => s.action === action);
+    // An act that ends or steers the task is confirmed for the task the person saw.
+    const tree = offer || ["accept", "land", "abandon"].includes(action) ? task?.revision : undefined;
+    // Pressing the act of a form that is open already keeps what was filled in.
+    if (draft.kind === action && !draft.replaces) {
+      actions.edit(form, { tree, subtree: offer && (!offer.single || draft.subtree) });
+      actions.forget(id, action);
+      return bring(row);
+    }
+    actions.edit(form);
+    actions.edit(form, { kind: action, tree, subtree: offer && !offer.single,
+      parts: action === "split" ? [blank(row)] : undefined, tasks: action === "wait" ? [] : undefined, audience: "project" });
+    return bring(row);
   }
 
   // A retry belongs to its original checkout. Leave other unresolved previews alone.
@@ -55,18 +100,64 @@ export function taskActions(actions: Actions) {
     }, "independent");
   }
 
-  return { open, run, requirements, readRecord, history: (row: string) => records.get(row),
+  return { open, run, change, begin, submit, requirements, readRecord, history: (row: string) => actions.note("record/" + row, () => records.get(row)),
     feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
 }
 
+// Draw each offered act of a task in its slot, as a conversation's controls are: what to do next beside where it stands,
+// a brake beside its title and the rest in a fold. Which are offered is Work's to say.
+export type Slot = "next" | "brakes" | "more";
+const slots: Record<string, Slot> = { accept: "next", claim: "next", land: "next", pause: "brakes", resume: "brakes", stop: "brakes" };
+export const slotOf = (name: string): Slot => slots[name] ?? "more";
+export function taskControls(row: Row) {
+  const controls: Record<Slot, string[]> = { next: [], brakes: [], more: [] };
+  // The box on the page already changes this task.
+  for (const name of row.acts) if (name !== "redirect" || !changes(row)) controls[slotOf(name)].push(name);
+  return controls;
+}
+
+/// A conversation also has Stop. Name the task so the two read as different acts.
+export const taskLabel = (name: string) => name === "stop" ? ui("tasks.stop") : pressLabel(name);
+
+/// The form of one act keeps its own draft, so opening it never touches the words waiting in the box of its page.
+export const formOf = (id: string) => "act/" + id;
+
+/// Whether words typed on the task's page change it. When an agent of its own waits for an answer they go to that question instead.
+export const changes = (row: Row) => row.task?.talk?.verb === "redirect";
+
+/// A task with everything handed out from it: its parts, and the conversations that work on any of them.
+export function family(rows: Rows, id: string): Set<string> {
+  const found = new Set<string>();
+  const add = (id: string) => {
+    const row = rows.get(id);
+    if (!row || found.has(id)) return;
+    found.add(id);
+    row.sessions?.forEach(session => found.add(session));
+    row.children.forEach(add);
+  };
+  add(id);
+  return found;
+}
+
+/// Whether every part says what is wanted and of whom. Whether it may go there is Work's to say.
+export const handable = (parts: readonly Part[] = []) => parts.length > 0 && parts.every(({ brief, role }) => brief.trim() && role.trim());
+
+/// What a part is called where nobody named it: the first line of its words.
+export const titleOf = ({ title, brief }: Pick<Part, "title" | "brief">) => title.trim() || [...brief.trim().split("\n", 1)[0]!.trim()].slice(0, 80).join("");
+
+const handedOn = (part: Part): Part => ({ ...part, title: titleOf(part), role: part.role.trim() });
+
+// The files a form brought that some part takes along. Those Work or the conversation holds already go by name alone.
+const along = ({ parts, materials }: Pick<Draft, "parts" | "materials">) => union(materials?.filter(({ name }) => parts?.some(part => part.materials?.includes(name))));
+
 // What a task's control sends from its draft.
 export function steering(action: string, draft: Draft, repository?: string) {
-  return action === "split" ? { children: draft.parts, ordered: draft.ordered }
+  return action === "split" ? { children: draft.parts?.map(handedOn), ordered: draft.ordered, materials: along(draft) }
     : action === "retrospective" ? { repository, title: draft.title, role: draft.role }
-    : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
+    : action === "wait" ? { tasks: draft.tasks }
     : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
-      why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined }
-    : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined,
+      why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined, quotes: cited(draft) }
+    : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? worded(draft) : undefined,
       materials: action === "redirect" ? handed(draft) : undefined };
 }
 

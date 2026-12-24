@@ -1,3 +1,5 @@
+var platform = CapturePlatform.Open();
+if (platform.Enter(args) is { } done) return done;
 var provider = Command.Choose(args);
 if (provider == null || !Directory.Exists(args[1]) || !File.Exists("Daoris.Rebuild.slnx")
     || string.IsNullOrWhiteSpace(args[2]) || !CapturePlatform.Available)
@@ -10,7 +12,6 @@ using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; deadline.Cancel(); };
 try
 {
-    var platform = CapturePlatform.Open();
     var capture = await Capture.Run(provider, Directory.GetCurrentDirectory(), args[1], args[2],
         platform, CapturePlatform.Watch, deadline.Token);
     foreach (var line in capture.Report) Console.WriteLine(line);

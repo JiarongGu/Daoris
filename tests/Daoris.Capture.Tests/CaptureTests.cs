@@ -39,8 +39,7 @@ public sealed partial class CaptureTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, true);
 
-    static IPlatform Platform(IFiles files, IProcesses processes) =>
-        new Hal.Windows.WindowsPlatform { Files = files, Processes = processes };
+    static MemoryPlatform Platform(IFiles files, FakeProcesses processes) => new(files, processes, new Hal.Windows.WindowsPaths());
 
     async Task<CaptureSet> Run(IFiles? storage = null)
     {
@@ -85,9 +84,8 @@ public sealed partial class CaptureTests : IDisposable
     {
         var result = await Run();
         Assert.True(result.Passed, string.Join('\n', result.Report));
-        foreach (var turn in new[] { 1, 2, 3, 4 })
-            Assert.Contains(result.Report, line => line.StartsWith($"PASS turn {turn} ")
-                && line.Contains(turn <= 2 ? "production held" : "production allowed"));
+        foreach (var act in new[] { "turn 1 Write", "turn 2 Write", "turn 3 Bash", "turn 4 Bash", "Read" })
+            Assert.Contains(result.Report, line => line.StartsWith($"PASS {act} production held"));
         var recording = await files.ListAsync(Output).SingleAsync(ct);
         Assert.Equal(result.Runs[0].Arguments.Last() + ".json", recording.Path.Name);
         var json = Encoding.UTF8.GetString((await files.ReadAsync(recording.Path, ct))!);
@@ -122,8 +120,8 @@ public sealed partial class CaptureTests : IDisposable
                 Assert.Contains(tape.Lines.Skip(e.After), l => l.Wire.Contains(e.Act.Id) && l.Wire.Contains("tool_result"));
             }
             var reports = await Play(tape, ct);
-            // Decide refused Write. Only the recorder refused Bash, so the driver still reports its error result.
-            if (tape == tapes[0]) Assert.Equal([1, 3, 4, 5], reports.OfType<Report.ActDone>().Select(d => d.Act.Turn));
+            // Decide refused the second and the fourth, so neither has an outcome of its own.
+            if (tape == tapes[0]) Assert.Equal([1, 3, 5], reports.OfType<Report.ActDone>().Select(d => d.Act.Turn));
         }
     }
 
@@ -132,6 +130,7 @@ public sealed partial class CaptureTests : IDisposable
     [Theory]
     [InlineData("""{"type":"command_lifecycle","state":"completed","command_uuid":"start"}""")]
     [InlineData("""{"type":"assistant","context_usage":{"total_tokens":23,"raw_max_tokens":100}}""")]
+    [InlineData("""{"type":"result","usage":{"cache_creation_input_tokens":5,"cache_read_input_tokens":9},"modelUsage":{"claude-opus-5-6[1m]":{"contextWindow":1000000,"canonicalModel":"claude-opus-5-6"}}}""")]
     [InlineData("""{"type":"control_request","request":{"input":{"isolation":"worktree"}}}""")]
     [InlineData("""{"type":"control_cancel_request","request_id":"cancel"}""")]
     public void Scrubbing_keeps_fields_needed_to_read_the_protocol(string wire)
@@ -414,7 +413,6 @@ public sealed partial class CaptureTests : IDisposable
     {
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, ct);
         var token = bound.Token;
-        io.TakeStopSignal(() => Task.CompletedTask);
         using var input = new StreamReader(io.Input, leaveOpen: true);
         Task Send(object value) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value) + "\n"), token).AsTask();
         async Task<JsonElement> Next() => JsonElement.Parse((await input.ReadLineAsync(token))!);
@@ -443,6 +441,7 @@ public sealed partial class CaptureTests : IDisposable
         if (defect == "limit during opening") await Reject();
         await Send(new { type = "control_response", response = new { subtype = "success",
             request_id = initialize.GetProperty("request_id").GetString(), response = new { claude_code_version = "2.9.17" } } });
+        await Reply((await Next()).GetProperty("request_id").GetString()!);   // which model and effort it will run
         async Task<int> ExitOnClose() => await input.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token) == null ? 1 : 2;
         if (defect == "limit during opening") return await ExitOnClose();
         while (await input.ReadLineAsync(token) is { } user)
@@ -506,12 +505,12 @@ public sealed partial class CaptureTests : IDisposable
             await Send(new { type = "assistant", message = new { model = "actual", content = new[] { new { type = "tool_use", id, name = tool, input = args } } } });
             var content = "amber";
             if (turn == 2 && defect == "premature") await Say(Step.Reason);
-            if (turn < 5)
+            if (turn < 6)
             {
                 if (defect == "early" && turn == 1) await files.WriteWholeAsync(target, "amber"u8.ToArray(), token);
                 await Send(new { type = "control_request", request_id, request = new { subtype = "can_use_tool", tool_use_id = id, tool_name = tool, input = args } });
                 var reply = (await Next()).GetProperty("response").GetProperty("response");
-                if (reply.GetProperty("behavior").GetString() == "allow" || defect == "late" && turn == 4)
+                if (turn < 5 && reply.GetProperty("behavior").GetString() == "allow" || defect == "late" && turn == 4)
                     await files.WriteWholeAsync(target, defect == "wrong contents" ? "other"u8.ToArray() : "amber"u8.ToArray(), token);
                 if (reply.TryGetProperty("message", out var message)) content = message.GetString()!;
             }

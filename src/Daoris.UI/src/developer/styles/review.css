@@ -1,0 +1,153 @@
+/* 审阅：整体布局、文件清单、评论、撰写、提交 */
+
+.du-developer-review { background: var(--du-bg); }
+.du-developer-review-bar { flex-wrap: wrap; background: var(--du-surface); padding-inline-start: 6px; }
+.du-developer-review-bar > .du-developer-tools { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; gap: var(--du-space-1); }
+.du-developer-review-title { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.35; }
+.du-developer-review-title > strong { overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-review-title > .du-developer-meta { display: flex; align-items: center; gap: 5px; overflow: hidden; }
+.du-developer-review-wait { flex: 1; }
+
+.du-developer-progress { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.du-developer-progress > span { width: 56px; height: 4px; overflow: hidden; border-radius: var(--du-radius-full); background: var(--du-muted); }
+.du-developer-progress i { display: block; height: 100%; border-radius: inherit; background: var(--du-success); transition: width var(--du-slow) var(--du-ease); }
+
+.du-developer-review-body { position: relative; display: flex; flex: 1; min-height: 0; }
+.du-developer-review-list { flex: none; width: var(--du-developer-side); min-width: 0; background: var(--du-surface); }
+.du-developer-splitter { position: relative; flex: none; z-index: 7; width: 1px; background: var(--du-line); cursor: col-resize; touch-action: none; }
+.du-developer-splitter::before { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; transition: background-color var(--du-fast); }
+.du-developer-splitter:is(:hover, :active, :focus-visible)::before { inset-inline: -1px; background: var(--du-accent); }
+.du-developer-splitter:focus-visible { outline: none; }
+.du-developer-splitter::after { content: ""; position: absolute; inset-block: 0; inset-inline: -5px; }
+
+/* 上下的空隙放在里面的元素上：滚动区自己有内边距的话，粘住的页眉和滚动条会离边一截 */
+.du-developer-review-files { position: relative; flex: 1; min-width: 0; padding-inline: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; }
+.du-developer-review-files > .du-developer-file { margin-top: 12px; }
+.du-developer-review-files::after { content: ""; display: block; height: 12px; }
+.du-developer-review-turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+
+.du-developer-review-more { margin: 0; padding: 10px; color: var(--du-subtle); font-size: var(--du-text-xs); text-align: center; }
+
+/* 只有一份时内容贴边，名字在顶栏 */
+.du-developer-review-files:has(> [data-bare]) { padding-inline: 0; }
+.du-developer-review-files:has(> [data-bare])::after { display: none; }
+.du-developer-review-files > .du-developer-file[data-bare] { margin-top: 0; border: 0; border-radius: 0; }
+
+/* ---------- 文件清单 ---------- */
+
+.du-developer-changes { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: var(--du-text-sm); }
+.du-developer-changes-bar { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 8px 4px; }
+.du-developer-changes-left { flex: none; align-self: flex-start; margin: 2px 8px 4px; }
+.du-developer-change-rows { flex: 1; padding: 4px 6px 10px; overflow: auto; outline: none; }
+.du-developer-change { display: flex; align-items: center; gap: 6px; height: 28px; padding-inline-end: 8px; border-radius: var(--du-radius-sm); cursor: pointer; }
+.du-developer-change > svg { flex: none; color: var(--du-faint); }
+.du-developer-change[data-kind="folder"] { color: var(--du-subtle); }
+.du-developer-change-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-change-name > small { margin-inline-start: 7px; color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-developer-change-done { display: grid; flex: none; color: var(--du-success); }
+.du-developer-change[data-done] > .du-developer-change-name { color: var(--du-faint); }
+.du-developer-change:hover { background: var(--du-hover); }
+.du-developer-change[aria-selected="true"] { background: var(--du-selected); }
+.du-developer-change[aria-selected="true"] > .du-developer-change-name { color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-developer-change-rows:focus-visible > .du-developer-change[data-at] { outline: 2px solid var(--du-accent); outline-offset: -2px; }
+
+/* ---------- 评论串 ---------- */
+
+.du-developer-thread { overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); box-shadow: var(--du-shadow-1); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); transition: border-color var(--du-normal), box-shadow var(--du-normal); }
+.du-developer-thread[data-active] { border-color: var(--du-accent); box-shadow: 0 0 0 3px var(--du-accent-line); }
+.du-developer-thread[data-draft] { border-style: dashed; border-color: var(--du-accent-line); }
+.du-developer-thread > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px 0; }
+.du-developer-thread-place { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-thread > ol { margin: 0; padding: 0; list-style: none; }
+.du-developer-thread > ol > li { display: flex; gap: 10px; padding: 10px 8px 10px 12px; }
+.du-developer-thread > ol > li + li { padding-top: 4px; }
+.du-developer-thread > ol > li > div { flex: 1; min-width: 0; }
+.du-developer-comment-head { display: flex; align-items: center; gap: 7px; min-height: 26px; color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-developer-comment-head > strong { overflow: hidden; color: var(--du-ink); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-developer-comment-head > .du-foundation-button { margin-inline-start: auto; opacity: 0; }
+.du-developer-thread li:is(:hover, :focus-within) .du-developer-comment-head > .du-foundation-button,
+.du-developer-comment-head > .du-foundation-button[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .du-developer-comment-head > .du-foundation-button { opacity: 1; } }
+.du-developer-thread li[data-state="sending"] .du-developer-prose { opacity: 0.6; }
+.du-developer-comment-failed { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--du-danger-ink); font-size: var(--du-text-xs); }
+.du-developer-thread > .du-developer-comment-failed { padding: 0 12px 8px; }
+.du-developer-thread > footer { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--du-line); background: var(--du-sunken); }
+.du-developer-thread > footer > .du-developer-composer { flex: 1; }
+.du-developer-reply { flex: 1; min-height: 28px; padding: 0 10px; border: 1px solid var(--du-line); border-radius: 8px; background: var(--du-surface); color: var(--du-faint); cursor: text; }
+.du-developer-reply:hover { border-color: var(--du-line-strong); }
+
+.du-developer-thread-folded { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 12px; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-subtle); font-family: var(--du-font); font-size: var(--du-text-xs); }
+.du-developer-thread-folded:hover { border-color: var(--du-line-strong); }
+.du-developer-thread-folded > svg { flex: none; }
+.du-developer-thread-folded > svg:first-child { color: var(--du-success); }
+.du-developer-thread-folded > :is(span, small) { flex: none; font-size: inherit; }
+.du-developer-thread-folded > em { flex: 1; min-width: 0; overflow: hidden; color: var(--du-faint); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+
+.du-developer-prose { overflow-wrap: anywhere; }
+.du-developer-prose > * { margin: 0 0 8px; }
+.du-developer-prose > :last-child { margin-bottom: 0; }
+/* 排版归 documents，这里只让字号和疏密跟着评论走 */
+.du-developer-prose > .du-documents-article { --_leading: 1.6; --_gap: 8px; font-size: inherit; }
+
+.du-developer-suggestion { overflow: hidden; border: 1px solid var(--du-line); border-radius: 8px; }
+.du-developer-suggestion > header { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 4px 3px 10px; background: var(--du-sunken); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-suggestion > header > .du-foundation-button { margin-inline-start: auto; }
+.du-developer-suggestion-code { overflow-x: auto; padding-block: 3px; color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); font-variant-ligatures: none; line-height: 18px; tab-size: 4; outline-offset: -2px; }
+.du-developer-suggestion-code > div { width: max-content; min-width: 100%; padding-inline-end: 12px; white-space: pre; }
+.du-developer-suggestion-code > div > span:first-child { display: inline-block; width: 3ch; color: var(--du-faint); text-align: center; user-select: none; }
+.du-developer-suggestion-code > [data-kind="add"] { background: var(--du-added); }
+.du-developer-suggestion-code > [data-kind="del"] { background: var(--du-removed); }
+.du-developer-suggestion-code > p { margin: 0; padding: 4px 12px; color: var(--du-faint); font-family: var(--du-font); }
+
+/* ---------- 撰写 ---------- */
+
+.du-developer-composer { min-width: 0; overflow: hidden; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
+.du-developer-composer:has(> textarea:focus) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-developer-composer-bar { display: flex; align-items: center; gap: 8px; padding: 5px 5px 0 12px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-composer > textarea { display: block; width: 100%; min-height: 66px; max-height: 320px; padding: 6px 12px 8px; resize: none; border: 0; outline: 0; background: none; color: inherit; field-sizing: content; font: inherit; }
+.du-developer-composer > textarea::placeholder { color: var(--du-faint); }
+.du-developer-composer-preview { min-height: 66px; padding: 6px 12px 8px; }
+.du-developer-composer > footer { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 5px; }
+.du-developer-composer > footer > span:first-child { margin-inline: 7px auto; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-composer-count[data-over] { color: var(--du-danger); }
+.du-developer-composer-problem { margin: 0; padding: 0 12px 4px; color: var(--du-danger-ink); font-size: var(--du-text-xs); }
+
+/* ---------- 提交与快捷键 ---------- */
+
+.du-developer-submit { display: flex; flex-direction: column; gap: 12px; width: 340px; max-width: 100%; }
+.du-developer-submit > fieldset { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
+.du-developer-submit legend { margin-bottom: 6px; padding: 0; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-submit label { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 11px; border: 1px solid var(--du-line); border-radius: var(--du-radius); cursor: pointer; transition: border-color var(--du-fast), background-color var(--du-fast); }
+.du-developer-submit label:hover { border-color: var(--du-line-strong); }
+.du-developer-submit label[data-checked] { border-color: var(--du-accent); background: var(--du-accent-soft); }
+.du-developer-submit label:has(:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 2px; }
+.du-developer-submit label > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.du-developer-submit label > svg { flex: none; color: var(--du-subtle); }
+.du-developer-submit label[data-verdict="approve"][data-checked] > svg { color: var(--du-success); }
+.du-developer-submit label[data-verdict="request-changes"][data-checked] > svg { color: var(--du-danger); }
+.du-developer-submit label > span { display: flex; flex-direction: column; line-height: 1.4; }
+.du-developer-submit label strong { font-weight: var(--du-weight-medium); }
+.du-developer-submit label small { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-developer-submit > textarea { width: 100%; min-height: 72px; max-height: 240px; padding: 8px 11px; resize: none; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); outline: 0; background: var(--du-surface); color: inherit; field-sizing: content; font: inherit; }
+.du-developer-submit > textarea:focus { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-developer-submit > ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; color: var(--du-subtle); font-size: var(--du-text-xs); list-style: none; }
+.du-developer-submit > .du-developer-composer-problem { padding: 0; }
+.du-developer-submit > footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+
+.du-developer-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 28px; margin: 0; font-size: var(--du-text-xs); }
+.du-developer-shortcuts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.du-developer-shortcuts dt { color: var(--du-subtle); white-space: nowrap; }
+.du-developer-shortcuts dd { margin: 0; }
+
+@container (max-width: 900px) { .du-developer-progress { display: none; } }
+@container (max-width: 720px) {
+  .du-developer-review-title { flex-basis: min(12rem, 60%); }
+  .du-developer-review-title > .du-developer-meta { flex-wrap: wrap; gap: 2px 6px; white-space: normal; overflow-wrap: anywhere; }
+  .du-developer-review-bar { gap: 6px 8px; padding: 8px; }
+  .du-developer-review-bar > .du-developer-tools { flex: 1 1 auto; margin: 0; }
+  .du-developer-review-bar .du-developer-stepper { margin-inline-end: auto; }
+  .du-developer-review-bar > .du-developer-tools > .du-foundation-button:last-child:not(.du-foundation-button-sole) { margin-inline-start: auto; }
+  .du-developer-review-list { position: absolute; inset-block: 0; left: 0; z-index: 8; max-width: 84%; border-inline-end: 1px solid var(--du-line); box-shadow: var(--du-shadow-3); }
+  .du-developer-splitter { display: none; }
+  .du-developer-review-files { padding-inline: 8px; }
+}

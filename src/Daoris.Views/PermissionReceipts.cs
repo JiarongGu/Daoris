@@ -20,11 +20,13 @@ sealed class PermissionReceipts
     readonly HashSet<long> pending = [];
 
     public int Count => rows.Count;
+    public Row For(long card) => rows[card];
     public IEnumerable<long> OpenFor(string session) => open.Values.Where(c => c.Session == session).Select(c => c.Seq);
     public IEnumerable<Row> History => endings.Select(e => rows[e.Id]);
     public IEnumerable<Row> Shown(string place)
     {
-        if (place == "home") return History.Take(1);
+        // Home keeps the latest one only while it can be news: not confirmed yet, or ended without the person's answer.
+        if (place == "home") return History.Take(1).Where(r => r.Receipt is not { Choice: not null, DecidedAt: not null });
         // Stream paints only need this session's tail, even after a long history replay.
         var tail = tails.GetValueOrDefault(place);
         return pending.Where(id => $"session/{rows[id].Receipt!.Card.Session}" == place)
@@ -55,7 +57,8 @@ sealed class PermissionReceipts
         }
     }
 
-    public bool Fold(Read read)
+    /// <summary>The receipt a fact made or changed.</summary>
+    public PermissionReceipt? Fold(Read read)
     {
         var message = read.Message.Message;
         if (message.Kind == ConfigurationService.Ask)
@@ -63,7 +66,7 @@ sealed class PermissionReceipts
             var offered = Permission.From(read.Message);
             open.Add(offered.Seq, offered);
             gates[offered.Gate!.Value] = offered.Seq;
-            return false;
+            return null;
         }
 
         var link = message.Re!.Value;
@@ -71,18 +74,18 @@ sealed class PermissionReceipts
         var prior = rows.GetValueOrDefault(id)?.Receipt;
         if (message.Kind is Kinds.RequestLate or ConfigurationService.Grant)
         {
-            if (prior is null) return false;
+            if (prior is null) return null;
             var updated = message.Kind == Kinds.RequestLate
                 ? prior with { Late = long.Parse(message.Body, System.Globalization.CultureInfo.InvariantCulture) }
                 : Grant(prior, read.Message);
             rows[id] = rows[id] with { Version = read.Pos, Receipt = updated };
-            return true;
+            return updated;
         }
 
         PermissionReceipt receipt;
         if (id == link)
         {
-            if (!open.Remove(id, out var card)) return false;
+            if (!open.Remove(id, out var card)) return null;
             var gate = card.Gate!.Value;
             var choice = message.Attrs["answer"] is Value.Text answer
                 ? Permission.Scope(answer.V, (message.Attrs["scope"] as Value.Text)?.V) : null;
@@ -95,7 +98,9 @@ sealed class PermissionReceipts
             if (message.Body.Length > 0)
             {
                 Unlink(card);
-                receipt = receipt with { Outcome = new("views.ended"), Word = message.Body, EndedAt = read.Message.At };
+                var expired = message.Body == Kinds.TimedOut;
+                receipt = receipt with { State = expired ? PermissionState.Expired : PermissionState.Ended,
+                    Outcome = new(expired ? "views.timedOut" : "views.ended"), Word = message.Body, EndedAt = read.Message.At };
             }
             else if (early.Remove(gate, out var end)) receipt = Resolve(receipt, end);
         }
@@ -103,12 +108,12 @@ sealed class PermissionReceipts
         {
             // Withdrawal can end the gate before the card's answer reaches configuration.
             early[link] = read.Message;
-            return false;
+            return null;
         }
         else receipt = Resolve(prior, read.Message);
 
         Record(read, receipt);
-        return true;
+        return receipt;
     }
 
     void Unlink(Permission card)
@@ -126,7 +131,7 @@ sealed class PermissionReceipts
         if (rows.TryGetValue(id, out var previous)) endings.Remove((-previous.Evidence.Seq, id));
         endings.Add((-seq, id));
         rows[id] = new($"receipt/{id}", "receipt", read.Pos, receipt.Outcome, at, at, new(seq, message.Re)) { Receipt = receipt };
-        if (receipt.Outcome.Key == "views.pending") pending.Add(id);
+        if (receipt is { DecidedAt: null, EndedAt: null }) pending.Add(id);
         else
         {
             pending.Remove(id);
@@ -157,22 +162,22 @@ sealed class PermissionReceipts
     {
         var end = row.Message;
         var attrs = end.Attrs;
-        var outcome = attrs["answer"] switch
+        var (state, outcome) = attrs["answer"] switch
         {
-            Value.Text("once") => attrs["verdict"] switch
+            Value.Text("once" or "always") => attrs["verdict"] switch
             {
-                Value.Text(nameof(Verdict.Admitted)) => new Words("views.allowedOnce"),
-                Value.Text(nameof(Verdict.Scheduled)) => new("views.scheduled"),
-                Value.Text(nameof(Verdict.Held)) => new("views.askedAgain"),
-                Value.Text(nameof(Verdict.Unread)) => new("views.unread"),
-                _ => new("views.denied"),
+                Value.Text(nameof(Verdict.Admitted)) => (PermissionState.Allowed, "views.allowedOnce"),
+                Value.Text(nameof(Verdict.Scheduled)) => (PermissionState.Allowed, "views.scheduled"),
+                Value.Text(nameof(Verdict.Held)) => (PermissionState.Pending, "views.askedAgain"),
+                Value.Text(nameof(Verdict.Unread)) => (PermissionState.Ended, "views.unread"),
+                _ => (PermissionState.Refused, "views.denied"),
             },
-            Value.Text("refuse") => new("views.declined"),
-            _ => new Words("views.ended"),
+            Value.Text("refuse") => (PermissionState.Refused, "views.declined"),
+            _ => (PermissionState.Ended, "views.ended"),
         };
         return receipt with
         {
-            Outcome = outcome, Text = end.Text ?? receipt.Text, DecidedAt = row.At, Word = end.Body.Length == 0 ? null : end.Body,
+            State = state, Outcome = new(outcome), Text = end.Text ?? receipt.Text, DecidedAt = row.At, Word = end.Body.Length == 0 ? null : end.Body,
             Grant = attrs["changed"] is Value.Text("true") ? new("views.declarationChanged") : receipt.Grant,
         };
     }

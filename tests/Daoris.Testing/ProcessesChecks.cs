@@ -52,8 +52,6 @@ public abstract class ProcessesChecks
         return ((StartResult.Started)result).Tree;
     }
 
-    static void Refused(StartResult result) => Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(result).Why);
-
     /// <summary>An echoing program answers what it is sent: it still runs.</summary>
     static async Task Answers(ITree tree, string word)
     {
@@ -62,199 +60,48 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it()
-    {
-        var (processes, spec) = Scripted();
-        await using var outer = processes.OpenGroup();
-        await using var group = outer.OpenGroup();
-        await using var inner = group.OpenGroup();
-        await using var helper = Started(inner.Start(spec("hang")));   // the first program of all three groups
-        await using var mine = Started(group.Start(spec("hang")));
-        await using var around = Started(outer.Start(spec("echo")));
-        await using var loose = Started(processes.Start(spec("echo")));
-        group.Kill();
-        Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
-        Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
-        await Answers(around, "still");   // the group's own outer group, and what started outside every group, run on
-        await Answers(loose, "still");
-    }
-
-    [Fact]
-    public async Task A_group_starts_on_at_once_after_a_kill_in_it_and_in_its_groups_and_its_programs_end_by_themselves()
-    {
-        var (processes, spec) = Scripted();
-        await using var group = processes.OpenGroup();
-        await using var inner = group.OpenGroup();
-        // the system takes a moment to end what a kill ends: a start must not wait on it
-        for (var round = 0; round < 5; round++)
-        {
-            List<ITree> running = [];
-            for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(spec("hang"))), Started(inner.Start(spec("hang")))]);
-            group.Kill();
-            await using var next = Started(group.Start(spec("exit 5")));
-            await using var nextHelper = Started(inner.Start(spec("exit 6")));
-            Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
-            Assert.Equal(new Exit(ExitKind.Finished, 6), await nextHelper.Exited.WaitAsync(Bound));
-            foreach (var tree in running) await tree.DisposeAsync();
-        }
-    }
-
-    [Fact]
-    public async Task Disposing_a_group_ends_what_runs_in_it_waits_for_it_and_refuses_what_comes_after()
+    public async Task A_group_s_end_kills_what_runs_in_it_waits_for_it_refuses_what_comes_after_and_touches_nothing_else()
     {
         var (processes, spec) = Scripted();
         var group = processes.OpenGroup();
-        var inner = group.OpenGroup();
-        var running = Started(inner.Start(spec("hang")));
+        await using var beside = processes.OpenGroup();
+        await using var first = Started(group.Start(spec("hang")));
+        await using var second = Started(group.Start(spec("hang")));
+        await using var other = Started(beside.Start(spec("echo")));
+        await using var loose = Started(processes.Start(spec("echo")));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        Assert.True(running.Exited.IsCompleted);   // the disposal waited for it
-        Assert.Equal(ExitKind.Killed, (await running.Exited).Kind);
-        Refused(group.Start(spec("exit 0")));
-        Refused(inner.Start(spec("exit 0")));
-        Refused(group.OpenGroup().Start(spec("exit 0")));   // a group opened in it after
+        Assert.True(first.Exited.IsCompleted && second.Exited.IsCompleted);   // the end waited for both
+        Assert.Equal((ExitKind.Killed, ExitKind.Killed), ((await first.Exited).Kind, (await second.Exited).Kind));
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(group.Start(spec("exit 0"))).Why);
         await group.DisposeAsync();   // again: nothing more
-        await running.DisposeAsync();
+        await Answers(other, "still");
+        await Answers(loose, "still");
     }
 
     const long Megabyte = 1 << 20;
 
     [Fact]
-    public async Task A_tree_and_a_group_measure_what_runs_and_what_ended_and_keep_their_last_reading_after_the_end()
+    public async Task A_group_measures_what_runs_and_what_ended_and_keeps_its_last_reading_after_its_end()
     {
-        await using (var tree = Start("alloc 64; busy 300; print ready; hang"))
-        {
-            Assert.Equal("ready", await Line(tree.Output));
-            var running = tree.Measure();
-            Assert.InRange(running.Memory, 64 * Megabyte, long.MaxValue);   // committed: what it holds, its runtime's own besides
-            Assert.InRange(running.MemoryPeak, running.Memory, long.MaxValue);
-            Assert.InRange(running.Processor, TimeSpan.FromMilliseconds(300), TimeSpan.MaxValue);
-            Assert.InRange(running.Processes, 1, int.MaxValue);
-            tree.Kill();
-            await tree.Exited.WaitAsync(Bound);
-            var ended = tree.Measure();
-            Assert.InRange(ended.Memory, 0, 16 * Megabyte);   // the 64 MiB it held went; the system keeps a remainder, about a MiB, more under load
-            Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
-            Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
-        }
         var (processes, spec) = Scripted();
-        await using var outer = processes.OpenGroup();
-        await using var inner = outer.OpenGroup();
-        Assert.Equal(default(Usage), outer.Measure());   // nothing started yet
-        await using (var done = Started(inner.Start(spec("alloc 32; busy 200; exit 0"))))
+        var group = processes.OpenGroup();
+        Assert.Equal(default(Usage), group.Measure());   // nothing started yet
+        await using (var done = Started(group.Start(spec("alloc 32; busy 200; exit 0"))))
             await done.Exited.WaitAsync(Bound);
-        await using var live = Started(inner.Start(spec("alloc 24; print ready; hang")));
-        await using var mine = Started(outer.Start(spec("alloc 16; print ready; hang")));
+        await using var live = Started(group.Start(spec("alloc 24; busy 100; print ready; hang")));
         Assert.Equal("ready", await Line(live.Output));
-        Assert.Equal("ready", await Line(mine.Output));
-        var (innerUse, outerUse) = (inner.Measure(), outer.Measure());
-        Assert.InRange(innerUse.Memory, 24 * Megabyte, long.MaxValue);
-        Assert.InRange(innerUse.Processes, 1, int.MaxValue);
-        Assert.InRange(innerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);   // its ended program's
-        Assert.InRange(innerUse.Processor, TimeSpan.FromMilliseconds(200), TimeSpan.MaxValue);
-        Assert.InRange(outerUse.Memory, innerUse.Memory + 16 * Megabyte - Megabyte, long.MaxValue);   // its own and its group's, live (less a remainder let go between)
-        Assert.InRange(outerUse.Processes, innerUse.Processes + 1, int.MaxValue);
-        Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
-
-        var group = processes.OpenGroup();
-        var last = Started(group.Start(spec("alloc 16; busy 100; print ready; hang")));
-        Assert.Equal("ready", await Line(last.Output));
+        var running = group.Measure();
+        Assert.InRange(running.Memory, 24 * Megabyte, long.MaxValue);   // committed: what it holds, its runtime's own besides
+        Assert.InRange(running.MemoryPeak, 32 * Megabyte, long.MaxValue);   // its ended program's
+        Assert.InRange(running.Processor, TimeSpan.FromMilliseconds(300), TimeSpan.MaxValue);
+        Assert.InRange(running.Processes, 1, int.MaxValue);
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        var groupEnd = group.Measure();
-        Assert.InRange(groupEnd.Memory, 0, 8 * Megabyte);   // the 16 MiB went; its program's remainder, its tree not yet disposed
-        Assert.InRange(groupEnd.MemoryPeak, 16 * Megabyte, long.MaxValue);
-        Assert.InRange(groupEnd.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
-        Assert.Equal(groupEnd, group.Measure());
-        await last.DisposeAsync();
-        var treeEnd = last.Measure();
-        Assert.InRange(treeEnd.Memory, 0, 8 * Megabyte);
-        Assert.InRange(treeEnd.MemoryPeak, 16 * Megabyte, long.MaxValue);
-        Assert.InRange(treeEnd.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
-        Assert.Equal(treeEnd, last.Measure());
-    }
-
-    /// <summary>What a group tells, as it tells it apart from the caller's steps, kept in order.</summary>
-    sealed class Told
-    {
-        readonly System.Threading.Channels.Channel<CapReached> told = System.Threading.Channels.Channel.CreateUnbounded<CapReached>();
-
-        public Told(IGroup group) => group.Reached += reached => told.Writer.TryWrite(reached);
-
-        public async Task<CapKind> Next() => (await told.Reader.ReadAsync().AsTask().WaitAsync(Bound)).Kind;
-
-        public bool Any() => told.Reader.TryPeek(out _);
-    }
-
-    [Fact]
-    public async Task A_memory_notice_holds_nothing_back_and_tells_once_until_it_is_set_anew()
-    {
-        var (processes, spec) = Scripted();
-        await using var group = processes.OpenGroup();
-        var told = new Told(group);
-        group.Cap(new Caps(MemoryNotice: 48 * Megabyte));
-        await using var first = Started(group.Start(spec("alloc 64; print ready; hang")));
-        Assert.Equal("ready", await Line(first.Output));   // past the notice, and it ran on
-        Assert.Equal(CapKind.MemoryNotice, await told.Next());
-        await using var second = Started(group.Start(spec("alloc 16; print ready; hang")));
-        Assert.Equal("ready", await Line(second.Output));
-        group.Cap(new Caps(MemoryNotice: 48 * Megabyte, Processors: 2));   // the group slowed, its notice as it was: not armed again
-        await using var third = Started(group.Start(spec("alloc 8; print ready; hang")));
-        Assert.Equal("ready", await Line(third.Output));
-        group.Cap(new Caps(MemoryNotice: 64 * Megabyte, Processors: 2));   // a notice of another value, already passed: armed again
-        await using var fourth = Started(group.Start(spec("alloc 8; print ready; hang")));
-        Assert.Equal("ready", await Line(fourth.Output));
-        Assert.Equal(CapKind.MemoryNotice, await told.Next());
-        Assert.False(told.Any());   // two in all: the second, third and fourth allocations past a notice told it, once
-    }
-
-    [Fact]
-    public async Task A_process_cap_refuses_a_start_past_it_and_takes_one_again_once_one_ended_or_the_cap_went()
-    {
-        var (processes, spec) = Scripted();
-        await using var group = processes.OpenGroup();
-        var told = new Told(group);
-        group.Cap(new Caps(Processes: 1));
-        await using var first = Started(group.Start(spec("print ready; hang")));
-        Assert.Equal("ready", await Line(first.Output));
-        Assert.False(told.Any());   // a start under the cap tells nothing
-        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(spec("exit 0"))).Why);
-        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(spec("exit 0"))).Why);
-        first.Kill();
-        await first.Exited.WaitAsync(Bound);   // ended, not yet disposed
-        await using var next = Started(group.Start(spec("print ready; hang")));
-        Assert.Equal("ready", await Line(next.Output));
-        group.Cap(new Caps());   // the cap went: what it refused starts
-        await using var more = Started(group.Start(spec("exit 5")));
-        Assert.Equal(new Exit(ExitKind.Finished, 5), await more.Exited.WaitAsync(Bound));
-    }
-
-    [Fact]
-    public async Task A_handler_that_throws_keeps_no_other_from_being_told_and_ends_nothing()
-    {
-        var (processes, spec) = Scripted();
-        await using var group = processes.OpenGroup();
-        group.Reached += _ => throw new InvalidOperationException("a handler's own fault");
-        var told = new Told(group);
-        group.Cap(new Caps(MemoryNotice: 32 * Megabyte));
-        await using var tree = Started(group.Start(spec("alloc 48; print ready; hang")));
-        Assert.Equal("ready", await Line(tree.Output));
-        Assert.Equal(CapKind.MemoryNotice, await told.Next());
-    }
-
-    [Fact]
-    public async Task Caps_are_held_as_given_a_share_no_more_than_the_group_around_gives_and_none_at_or_below_zero()
-    {
-        var (processes, _, _, _) = Open();
-        var group = processes.OpenGroup();
-        await using var inner = group.OpenGroup();
-        foreach (var wrong in new Caps[] { new(MemoryNotice: 0), new(Processors: 0), new(Processes: 0) })
-            Assert.Throws<ArgumentOutOfRangeException>(() => group.Cap(wrong));
-        var held = group.Cap(new Caps(MemoryNotice: 64 * Megabyte, Processors: 1, Processes: 8));
-        Assert.Equal((64 * Megabyte, 8), (held.MemoryNotice!.Value, held.Processes!.Value));
-        Assert.InRange(held.Processors!.Value, 0.99, 1);   // to the system's grain, never above
-        Assert.InRange(inner.Cap(new Caps(Processors: 4)).Processors!.Value, 0.99, 1);   // held to the group around it
-        Assert.Equal(new Caps(), group.Cap(new Caps()));   // none: the caps before go
-        await group.DisposeAsync();
-        Assert.Throws<ObjectDisposedException>(() => group.Cap(new Caps(Processes: 1)));
+        var ended = group.Measure();
+        Assert.InRange(ended.Memory, 0, 16 * Megabyte);   // what they held went; the system keeps a remainder, about a MiB, more under load
+        Assert.Equal(0, ended.Processes);
+        Assert.InRange(ended.MemoryPeak, running.MemoryPeak, long.MaxValue);
+        Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
+        Assert.Equal(ended, group.Measure());
     }
 
     [Fact]
@@ -262,23 +109,9 @@ public abstract class ProcessesChecks
     {
         await using var tree = Start("onbreak 42; print ready; hang");
         Assert.Equal("ready", await Line(tree.Output));   // it took the signal before the ask
-        tree.RequestStop();
+        Assert.True(tree.RequestStop());
         Assert.Equal(new Exit(ExitKind.Stopped, 42), await tree.Exited.WaitAsync(Bound));
         Assert.Equal("break", await Line(tree.Output));
-    }
-
-    [Fact]
-    public async Task A_groups_ask_to_stop_reaches_every_program_in_it_and_in_a_group_inside_it()
-    {
-        var (processes, spec) = Scripted();
-        await using var group = processes.OpenGroup();
-        await using var inner = group.OpenGroup();
-        await using var mine = Started(group.Start(spec("onbreak 41; print ready; hang")));
-        await using var theirs = Started(inner.Start(spec("onbreak 42; print ready; hang")));
-        Assert.Equal(new string?[] { "ready", "ready" }, new[] { await Line(mine.Output), await Line(theirs.Output) });   // each took the signal before the ask
-        group.RequestStop();
-        Assert.Equal(new Exit(ExitKind.Stopped, 41), await mine.Exited.WaitAsync(Bound));
-        Assert.Equal(new Exit(ExitKind.Stopped, 42), await theirs.Exited.WaitAsync(Bound));
     }
 
     [Fact]
@@ -286,11 +119,12 @@ public abstract class ProcessesChecks
     {
         await using var tree = Start("onbreak ignore; print ready; hang");
         Assert.Equal("ready", await Line(tree.Output));
-        tree.RequestStop();
+        Assert.True(tree.RequestStop());
         Assert.Equal("break", await Line(tree.Output));
-        tree.RequestStop();
+        Assert.True(tree.RequestStop());   // the one ask is out
         Assert.False(tree.Exited.IsCompleted);
         tree.Kill();
+        Assert.False(tree.RequestStop());
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
         Assert.Null(await Line(tree.Output));   // no second `break` before the end
     }
@@ -300,7 +134,7 @@ public abstract class ProcessesChecks
     {
         await using var tree = Start("exit 7");
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
-        tree.RequestStop();
+        Assert.False(tree.RequestStop());
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
     }
 
@@ -397,7 +231,7 @@ public abstract class ProcessesChecks
         tree.RequestStop();   // on a system, a helper on its way, which a disposal ends
         var first = tree.DisposeAsync().AsTask();
         await tree.DisposeAsync().AsTask().WaitAsync(Bound);
-        Assert.True(first.IsCompleted);   // the second returned once the tree was disposed, its last reading kept
+        Assert.True(first.IsCompleted);   // the second returned once the tree was disposed
         await first;
     }
 

@@ -1,0 +1,626 @@
+/* 传输队列、冲突处理。 */
+
+.du-files-queue {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--du-surface);
+}
+
+.du-files-queue-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 10px 9px 14px;
+}
+
+.du-files-queue-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin-left: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.du-files-queue-title:focus-visible {
+  outline: 2px solid var(--du-accent);
+}
+
+.du-files-queue-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-queue-title strong {
+  font-weight: 600;
+}
+
+.du-files-queue-title span {
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-queue-title span:empty {
+  display: none;
+}
+
+.du-files-queue-fold .du-foundation-icon {
+  transition: transform var(--du-normal, 180ms) var(--du-ease, ease);
+}
+
+.du-files-queue[data-collapsed] .du-files-queue-fold .du-foundation-icon {
+  transform: rotate(180deg);
+}
+
+.du-files-queue-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--du-line);
+}
+
+:where(.du-files-root) .du-files-queue-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--du-warning-soft, var(--du-muted));
+  color: var(--du-warning-ink, var(--du-ink));
+}
+
+.du-files-queue-filter {
+  align-self: flex-start;
+  max-width: calc(100% - 28px);
+  margin: 10px 14px 4px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.du-files-queue-filter .du-files-segment {
+  height: 24px;
+  font-size: var(--du-text-xs, 12px);
+}
+
+:where(.du-files-root) .du-files-queue-rows {
+  min-height: 0;
+  padding: 4px 6px 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--du-line-strong, var(--du-line)) transparent;
+}
+
+.du-files-transfer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 7px 4px 7px 8px;
+  border-radius: var(--du-radius-sm, 6px);
+  outline: none;
+}
+
+.du-files-transfer:hover {
+  background: var(--du-hover, var(--du-muted));
+}
+
+.du-files-transfer:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--du-accent);
+}
+
+.du-files-transfer[data-lifted] {
+  opacity: 0.4;
+}
+
+.du-files-transfer[data-slot="before"]::before {
+  top: -1px;
+}
+
+.du-files-transfer[data-slot="after"]::before {
+  bottom: -1px;
+}
+
+.du-files-transfer[data-slot]::before {
+  content: "";
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--du-accent);
+}
+
+.du-files-transfer:is([data-state="done"], [data-state="canceled"]) .du-files-transfer-mark {
+  opacity: 0.8;
+}
+
+.du-files-transfer[data-state="canceled"] .du-files-name {
+  color: var(--du-subtle);
+  text-decoration: line-through;
+}
+
+.du-files-transfer-mark {
+  position: relative;
+  flex: none;
+}
+
+.du-files-transfer-way {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--du-surface);
+  border-radius: 50%;
+  box-sizing: content-box;
+  background: var(--du-subtle);
+  color: var(--du-surface);
+}
+
+.du-files-transfer[data-state="running"] .du-files-transfer-way,
+.du-files-transfer[data-state="checking"] .du-files-transfer-way {
+  background: var(--du-accent);
+  color: var(--du-on-accent);
+}
+
+.du-files-transfer[data-state="done"] .du-files-transfer-way {
+  background: var(--du-success, var(--du-accent));
+  color: var(--du-on-success);
+}
+
+.du-files-transfer[data-state="failed"] .du-files-transfer-way {
+  background: var(--du-danger);
+  color: var(--du-on-danger);
+}
+
+.du-files-transfer[data-state="conflict"] .du-files-transfer-way {
+  background: var(--du-warning, var(--du-accent));
+  color: var(--du-on-warning);
+}
+
+.du-files-transfer-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.du-files-transfer-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.du-files-transfer-line .du-files-name {
+  font-weight: 500;
+}
+
+.du-files-transfer-items {
+  flex: none;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.du-files-root) .du-files-transfer-status {
+  overflow: hidden;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-transfer-status[data-tone="danger"] {
+  color: var(--du-danger);
+  white-space: normal;
+}
+
+.du-files-transfer-status[data-tone="warning"] {
+  color: var(--du-warning-ink, var(--du-warning));
+}
+
+.du-files-transfer-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+
+.du-files-spark {
+  flex: none;
+  margin-left: auto;
+  overflow: visible;
+}
+
+.du-files-spark polyline {
+  fill: none;
+  stroke: var(--du-accent);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.du-files-spark polygon {
+  fill: color-mix(in srgb, var(--du-accent) 14%, transparent);
+}
+
+.du-files-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px 0 5px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-transfer-ring {
+  color: var(--_tone);
+}
+
+/* 停着的那条淡下去，和正在走的分得开 */
+.du-files-transfer[data-state="paused"] [role="progressbar"] {
+  opacity: 0.5;
+}
+
+.du-files-summary:hover,
+.du-files-summary[aria-expanded="true"] {
+  background: var(--du-hover, var(--du-muted));
+  color: var(--du-ink);
+}
+
+.du-files-summary:focus-visible {
+  outline: none;
+  box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
+}
+
+.du-files-summary[data-fresh] .du-files-transfer-ring {
+  animation: du-files-pop 420ms var(--du-ease-spring, ease);
+}
+
+@keyframes du-files-pop {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+/* ---------- 冲突 ---------- */
+
+.du-files-clash {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--du-surface);
+}
+
+.du-files-clash-head {
+  padding: 18px 20px 12px;
+}
+
+:where(.du-files-root) .du-files-clash-head h2 {
+  font-size: var(--du-text-lg, 16px);
+  font-weight: 600;
+}
+
+.du-files-clash-head p {
+  color: var(--du-subtle);
+}
+
+.du-files-clash-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 14px;
+  color: var(--du-subtle);
+}
+
+.du-files-clash-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--du-line);
+}
+
+.du-files-clash-body[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:where(.du-files-root) .du-files-clash-list {
+  padding: 6px;
+  overflow: auto;
+  border-right: 1px solid var(--du-line);
+  outline: none;
+  background: var(--du-bg);
+  scrollbar-width: thin;
+}
+
+.du-files-clash-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 9px;
+  border-radius: var(--du-radius-sm, 6px);
+  outline: none;
+  cursor: default;
+}
+
+.du-files-clash-item > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.du-files-clash-item small {
+  display: block;
+  overflow: hidden;
+  color: var(--du-faint, var(--du-subtle));
+  font-size: var(--du-text-xs, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-clash-item small[data-set] {
+  color: var(--du-subtle);
+}
+
+.du-files-clash-item > .du-foundation-icon {
+  color: var(--du-success, var(--du-accent));
+}
+
+.du-files-clash-item > .du-files-dot {
+  background: var(--du-warning, var(--du-accent));
+}
+
+.du-files-clash-item:hover {
+  background: var(--du-hover, var(--du-muted));
+}
+
+.du-files-clash-item[aria-selected="true"] {
+  background: var(--du-selected, var(--du-muted));
+}
+
+.du-files-clash-item:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--du-accent);
+}
+
+.du-files-clash-one {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 20px;
+  overflow: auto;
+}
+
+.du-files-clash-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.du-files-clash-name span {
+  color: var(--du-subtle);
+  font-weight: 400;
+}
+
+.du-files-clash-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.du-files-clash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius, 10px);
+  transition: border-color var(--du-fast, 110ms), opacity var(--du-fast, 110ms);
+}
+
+.du-files-clash-side[data-kept="yes"] {
+  border-color: var(--du-accent);
+  box-shadow: 0 0 0 1px var(--du-accent);
+}
+
+.du-files-clash-side[data-kept="no"] {
+  opacity: 0.55;
+}
+
+.du-files-clash-side .du-files-thumb {
+  height: 116px;
+  background: var(--du-muted);
+}
+
+:where(.du-files-root) .du-files-clash-side h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--du-text-sm, 13px);
+  font-weight: 600;
+}
+
+.du-files-clash-side h3 em {
+  color: var(--du-accent-ink, var(--du-accent));
+  font-size: var(--du-text-xs, 12px);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.du-files-clash-side dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-clash-side dd {
+  overflow: hidden;
+  color: var(--du-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-clash-side dd[data-more] {
+  font-weight: 600;
+}
+
+:where(.du-files-root) .du-files-clash-same {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: var(--du-radius-sm, 6px);
+  background: var(--du-success-soft, var(--du-muted));
+  color: var(--du-success-ink, var(--du-ink));
+}
+
+.du-files-clash-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.du-files-clash-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius, 10px);
+  outline: none;
+  background: none;
+  text-align: left;
+  transition: border-color var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+}
+
+.du-files-clash-choice:hover {
+  background: var(--du-hover, var(--du-muted));
+}
+
+.du-files-clash-choice[aria-checked="true"] {
+  border-color: var(--du-accent);
+  background: var(--du-accent-soft, var(--du-muted));
+}
+
+.du-files-clash-choice:focus-visible {
+  box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
+}
+
+.du-files-clash-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid var(--du-line-strong, var(--du-subtle));
+  border-radius: 50%;
+  background: var(--du-surface);
+}
+
+.du-files-clash-choice[aria-checked="true"] .du-files-clash-radio {
+  border: 5px solid var(--du-accent);
+}
+
+.du-files-clash-choice > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.du-files-clash-choice strong {
+  font-weight: 500;
+}
+
+.du-files-clash-choice p {
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-clash-choice kbd {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--du-line);
+  border-radius: 4px;
+  color: var(--du-faint, var(--du-subtle));
+  font: inherit;
+  font-size: var(--du-text-2xs, 11px);
+  line-height: 16px;
+  text-align: center;
+}
+
+.du-files-clash-rename {
+  margin-left: 38px;
+}
+
+.du-files-clash-rename p {
+  margin-top: 4px;
+  color: var(--du-danger);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-clash-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--du-line);
+}
+
+.du-files-clash-foot > p {
+  flex: 1;
+  min-width: 160px;
+  color: var(--du-subtle);
+}
+
+@container (max-width: 620px) {
+  .du-files-clash-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .du-files-clash-list {
+    max-height: 148px;
+    border-right: 0;
+    border-bottom: 1px solid var(--du-line);
+  }
+}
+
+@container (max-width: 400px) {
+  .du-files-clash-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-files-summary[data-fresh] .du-files-transfer-ring {
+    animation: none;
+  }
+}

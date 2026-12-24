@@ -1,3 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The runtime's words on the bus, and what a model driver implements, is given and reports (note 41). The session, its limits and its hand-offs are
+       Daoris.Runtime's. -->
   <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Contracts of a Daoris model driver and the runtime's message names.</Description>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Hal.Calls\Daoris.Hal.Calls.csproj" />
+    <InternalsVisibleTo Include="Daoris.Accounts" />
+    <InternalsVisibleTo Include="Daoris.Runtime" />
+    <InternalsVisibleTo Include="Daoris.Runtime.Context" />
+    <InternalsVisibleTo Include="Daoris.Runtime.Facts" />
+    <InternalsVisibleTo Include="Daoris.Runtime.Tests" />
+    <InternalsVisibleTo Include="Daoris.Configuration" />
+  </ItemGroup>
 </Project>

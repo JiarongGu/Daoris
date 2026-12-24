@@ -1,17 +1,9 @@
-/* The reset, focus ring, selection and thin scrollbar share the window's tokens. */
+/* The reset the page's own controls are drawn on, and their one focus ring. It ends where an independent component begins (`apart.ts`). */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
-body { margin: 0; background: var(--raised); color: var(--ink); font-family: var(--font-ui); font-size: var(--text-body); line-height: var(--leading-body); font-synthesis-style: none; -webkit-font-smoothing: antialiased; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
-a { color: var(--accent-ink); }
-iframe { flex: none; border: 1px solid var(--line); }
-:focus-visible { outline: var(--size-edge) solid var(--accent); outline-offset: var(--size-edge); }
-::selection { background-color: var(--accent-soft); color: var(--ink); }
-
-/* A scrollbar with no arrows: a pill on no track, thin at rest and fuller under the pointer, as Windows 11's and macOS's are. */
-::-webkit-scrollbar { width: var(--size-scrollbar); height: var(--size-scrollbar); }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--ink-faint) 55%, transparent); background-clip: padding-box; border: var(--size-scrollbar-edge) solid transparent; border-radius: var(--radius-pill); }
-::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--ink-faint); border-width: var(--size-edge); }
-::-webkit-scrollbar-button { display: none; }
+a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: var(--space-0); }
+iframe { flex: none; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); }
+/* One ring for everything the keyboard reaches. It stands just off a control and just inside what fills its place, so no edge cuts it. */
+:focus-visible { outline: var(--size-edge) solid var(--accent); outline-offset: 1px; }
+:is(main, [role="tabpanel"], [role="region"], [data-command]:not(button)):focus-visible { outline-offset: calc(-1 * var(--size-edge)); }

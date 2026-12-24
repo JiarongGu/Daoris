@@ -15,18 +15,9 @@ public sealed class SystemLoad : ILoad
     }
 
     /// <summary>Not `Environment.ProcessorCount`, which this process's own limits shrink.</summary>
-    internal static int Processors() => (int)GetActiveProcessorCount(AllProcessorGroups);
+    static int Processors() => (int)GetActiveProcessorCount(AllProcessorGroups);
 
     internal static (TimeSpan Busy, TimeSpan All) Times(long idle, long kernel, long user) => (TimeSpan.FromTicks(kernel - idle + user), TimeSpan.FromTicks(kernel + user));
-
-    public DiskSpace Disk(FilePath folder)
-    {
-        var path = SystemFiles.Native(folder);
-        if (!path.EndsWith('\\')) path += '\\';   // a share's name is read only with the separator after it
-        if (GetDiskFreeSpaceExW(path, out var free, out var total, out _)) return new((long)total, (long)free);
-        var error = Marshal.GetLastPInvokeError();
-        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error, new Win32Exception(error));
-    }
 
     const ushort AllProcessorGroups = 0xFFFF;
 
@@ -47,8 +38,4 @@ public sealed class SystemLoad : ILoad
 
     [DllImport("kernel32.dll")]
     static extern uint GetActiveProcessorCount(ushort group);
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool GetDiskFreeSpaceExW(string folder, out ulong freeToCaller, out ulong total, out ulong free);
 }

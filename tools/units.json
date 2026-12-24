@@ -18,7 +18,15 @@
     "driver-claude",
     "driver-codex",
     "driver-cross",
-    "host"
+    "driver-acp",
+    "extension",
+    "host",
+    "hal-calls",
+    "extension-services",
+    "plugins-protocol",
+    "plugins-connections",
+    "driver",
+    "driver-grok"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census).",
   "units": [
@@ -26,37 +34,135 @@
       "id": "kernel",
       "references": [],
       "paths": [
-        "src/Daoris.Kernel/"
+        "src/Core/Daoris.Kernel/"
       ],
       "tests": [
-        "tests/Daoris.Kernel.Tests/"
+        "tests/Core/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 3185,
-        "tests": 3392,
-        "ratio": 1.07
+        "production": 3792,
+        "tests": 3559,
+        "ratio": 0.94
       }
     },
     {
       "id": "hal",
       "references": [],
       "paths": [
-        "src/Daoris.Hal/"
+        "src/Core/Daoris.Hal/"
       ],
       "tests": [
-        "tests/Daoris.Hal.Tests/",
+        "tests/Core/Daoris.Hal.Tests/",
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 773,
-        "tests": 2812,
-        "ratio": 3.64
+        "production": 788,
+        "tests": 2938,
+        "ratio": 3.73
+      }
+    },
+    {
+      "id": "hal-wsl",
+      "references": [
+        "hal"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Hal.Wsl/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Hal.Wsl.Tests/"
+      ],
+      "ceiling": {
+        "production": 1102,
+        "tests": 639
+      }
+    },
+    {
+      "id": "hal-git",
+      "references": [
+        "hal",
+        "hal-protocol"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Hal.Git/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Hal.Git.Tests/",
+        "tests/Packages/Daoris.Hal.Git.Windows.Tests/"
+      ],
+      "ceiling": {
+        "production": 255,
+        "tests": 642
+      }
+    },
+    {
+      "id": "repositories",
+      "references": [
+        "kernel",
+        "hal-protocol",
+        "hal-service"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Repositories/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Repositories.Tests/"
+      ],
+      "ceiling": {
+        "production": 1053,
+        "tests": 272
+      }
+    },
+    {
+      "id": "passages",
+      "references": [
+        "hal-calls"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Passages/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Passages.Tests/"
+      ],
+      "ceiling": {
+        "production": 505,
+        "tests": 278
+      }
+    },
+    {
+      "id": "commands",
+      "references": [],
+      "paths": [
+        "src/Packages/Daoris.Commands/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Commands.Tests/"
+      ],
+      "ceiling": {
+        "production": 275,
+        "tests": 184
+      }
+    },
+    {
+      "id": "hal-windows-processes",
+      "references": [
+        "hal"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Hal.Windows.Processes/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Hal.Windows.Processes.Tests/"
+      ],
+      "ceiling": {
+        "production": 1041,
+        "tests": 649
       }
     },
     {
       "id": "hal-windows",
       "references": [
-        "hal"
+        "hal", "hal-windows-processes", "hal-wsl", "hal-git"
       ],
       "paths": [
         "src/Daoris.Hal.Windows/"
@@ -65,22 +171,35 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 2079,
-        "tests": 1260,
-        "ratio": 0.61
+        "production": 1212,
+        "tests": 1489,
+        "ratio": 1.23
+      }
+    },
+    {
+      "id": "hal-calls",
+      "references": [],
+      "paths": [
+        "src/Daoris.Hal.Calls/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 268,
+        "tests": 0
       }
     },
     {
       "id": "hal-protocol",
       "references": [
-        "kernel"
+        "kernel",
+        "hal-calls"
       ],
       "paths": [
         "src/Daoris.Hal.Protocol/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 442,
+        "production": 374,
         "tests": 0
       }
     },
@@ -98,14 +217,31 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 780,
-        "tests": 1354,
-        "ratio": 1.74
+        "production": 838,
+        "tests": 1447,
+        "ratio": 1.73
+      }
+    },
+    {
+      "id": "admission-scheduling",
+      "references": [
+        "hal-calls"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Admission.Scheduling/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Admission.Scheduling.Tests/"
+      ],
+      "ceiling": {
+        "production": 532,
+        "tests": 455
       }
     },
     {
       "id": "admission",
       "references": [
+        "admission-scheduling",
         "kernel",
         "hal-protocol",
         "hal-service"
@@ -117,9 +253,9 @@
         "tests/Daoris.Admission.Tests/"
       ],
       "ceiling": {
-        "production": 728,
-        "tests": 559,
-        "ratio": 0.77
+        "production": 376,
+        "tests": 295,
+        "ratio": 0.79
       }
     },
     {
@@ -135,20 +271,166 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 250,
+        "production": 289,
         "tests": 0,
         "ratio": 0
       }
     },
     {
       "id": "runtime-protocol",
-      "references": [],
+      "references": [
+        "hal-calls"
+      ],
       "paths": [
         "src/Daoris.Runtime.Protocol/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 94,
+        "production": 1162,
+        "tests": 0
+      }
+    },
+    {
+      "id": "accounts",
+      "references": [
+        "runtime-protocol"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Accounts/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Accounts.Tests/"
+      ],
+      "ceiling": {
+        "production": 719,
+        "tests": 623,
+        "ratio": 0.87
+      }
+    },
+    {
+      "id": "configuration-protocol",
+      "references": [
+        "runtime-protocol"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Configuration.Protocol/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 171,
+        "tests": 0
+      }
+    },
+    {
+      "id": "runtime-context",
+      "references": [
+        "runtime-protocol"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Runtime.Context/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Runtime.Context.Tests/"
+      ],
+      "ceiling": {
+        "production": 1062,
+        "tests": 288
+      }
+    },
+    {
+      "id": "runtime-facts",
+      "references": [
+        "configuration-protocol",
+        "runtime-context",
+        "runtime-protocol",
+        "kernel"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Runtime.Facts/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 587,
+        "tests": 0
+      }
+    },
+    {
+      "id": "delivery-facts",
+      "references": [
+        "runtime-protocol"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Delivery.Facts/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 84,
+        "tests": 0
+      }
+    },
+    {
+      "id": "work-facts",
+      "references": [
+        "kernel",
+        "runtime-protocol",
+        "configuration-protocol",
+        "runtime-context",
+        "runtime-facts",
+        "delivery-facts"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Work.Facts/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Work.Facts.Tests/"
+      ],
+      "ceiling": {
+        "production": 1974,
+        "tests": 116
+      }
+    },
+    {
+      "id": "map-analysis",
+      "references": [],
+      "paths": [
+        "src/Packages/Daoris.Map.Analysis/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Map.Analysis.Tests/"
+      ],
+      "ceiling": {
+        "production": 842,
+        "tests": 344,
+        "ratio": 0.41
+      }
+    },
+    {
+      "id": "map-facts",
+      "references": [
+        "kernel",
+        "configuration-protocol",
+        "map-analysis"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Map.Facts/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 100,
+        "tests": 0
+      }
+    },
+    {
+      "id": "views-display",
+      "references": [
+        "kernel"
+      ],
+      "paths": [
+        "src/Packages/Daoris.Views.Display/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 328,
         "tests": 0
       }
     },
@@ -160,7 +442,9 @@
         "hal-protocol",
         "hal-service",
         "admission",
-        "runtime-protocol"
+        "accounts",
+        "runtime-protocol",
+        "configuration-protocol"
       ],
       "paths": [
         "src/Daoris.Configuration/"
@@ -169,20 +453,25 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 3218,
-        "tests": 3105,
-        "ratio": 0.97
+        "production": 3394,
+        "tests": 3757,
+        "ratio": 1.11
       }
     },
     {
       "id": "runtime",
       "references": [
+        "accounts",
+        "commands",
         "kernel",
         "configuration",
         "hal-protocol",
         "hal-service",
         "admission",
-        "runtime-protocol"
+        "passages",
+        "runtime-protocol",
+        "runtime-context",
+        "runtime-facts"
       ],
       "paths": [
         "src/Daoris.Runtime/"
@@ -191,30 +480,64 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5949,
-        "tests": 8755,
-        "ratio": 1.48
+        "production": 7273,
+        "tests": 12979,
+        "ratio": 1.79
+      }
+    },
+    {
+      "id": "driver-protocol",
+      "references": [],
+      "paths": [
+        "src/Packages/Daoris.Driver.Protocol/"
+      ],
+      "tests": [
+        "tests/Packages/Daoris.Driver.Protocol.Tests/"
+      ],
+      "ceiling": {
+        "production": 547,
+        "tests": 317,
+        "ratio": 0.58
       }
     },
     {
       "id": "driver",
       "references": [
-        "runtime"
+        "driver-protocol",
+        "runtime-protocol",
+        "extension"
       ],
       "paths": [
         "src/Daoris.Driver/"
       ],
-      "tests": [],
+      "tests": [
+        "tests/Daoris.Driver.Tests/"
+      ],
       "ceiling": {
-        "production": 429,
+        "production": 844,
+        "tests": 316,
+        "ratio": 0.38
+      }
+    },
+    {
+      "id": "driver-acp",
+      "references": [
+        "driver"
+      ],
+      "paths": [
+        "src/Daoris.Driver.Acp/"
+      ],
+      "tests": [],
+      "testsWhy": "Grok's recorded lines are the shared session's cases (tests/Daoris.Driver.Grok.Tests), and tests/Daoris.Extension.Tests has a described program's.",
+      "ceiling": {
+        "production": 1689,
         "tests": 0
       }
     },
     {
       "id": "driver-grok",
       "references": [
-        "driver",
-        "hal-service"
+        "driver-acp"
       ],
       "paths": [
         "src/Daoris.Driver.Grok/"
@@ -223,16 +546,18 @@
         "tests/Daoris.Driver.Grok.Tests/"
       ],
       "ceiling": {
-        "production": 667,
-        "tests": 749,
-        "ratio": 1.13
-      }
+        "production": 357,
+        "tests": 2114
+      },
+      "testReferences": [
+        "runtime",
+        "hal-service"
+      ]
     },
     {
       "id": "driver-claude",
       "references": [
-        "driver",
-        "hal-service"
+        "driver"
       ],
       "paths": [
         "src/Daoris.Driver.Claude/"
@@ -241,16 +566,19 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 1361,
-        "tests": 1658,
-        "ratio": 1.22
-      }
+        "production": 1931,
+        "tests": 2481,
+        "ratio": 1.29
+      },
+      "testReferences": [
+        "runtime",
+        "hal-service"
+      ]
     },
     {
       "id": "driver-codex",
       "references": [
-        "driver",
-        "hal-service"
+        "driver"
       ],
       "paths": [
         "src/Daoris.Driver.Codex/"
@@ -259,10 +587,14 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1803,
-        "tests": 1931,
-        "ratio": 1.08
-      }
+        "production": 2501,
+        "tests": 2851,
+        "ratio": 1.14
+      },
+      "testReferences": [
+        "runtime",
+        "hal-service"
+      ]
     },
     {
       "id": "driver-cross",
@@ -279,7 +611,7 @@
       ],
       "ceiling": {
         "production": 0,
-        "tests": 131
+        "tests": 187
       }
     },
     {
@@ -289,7 +621,9 @@
         "driver-codex",
         "hal-windows",
         "doctrine",
-        "driver-grok"
+        "driver-grok",
+        "driver-acp",
+        "runtime"
       ],
       "paths": [
         "src/Daoris.Capture/"
@@ -298,9 +632,9 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 669,
-        "tests": 1149,
-        "ratio": 1.72
+        "production": 673,
+        "tests": 1170,
+        "ratio": 1.74
       }
     },
     {
@@ -308,7 +642,9 @@
       "references": [
         "kernel",
         "hal-protocol",
-        "hal-service"
+        "hal-service",
+        "passages",
+        "repositories"
       ],
       "paths": [
         "src/Daoris.Copies/"
@@ -319,20 +655,23 @@
         "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1787,
-        "tests": 1810,
-        "ratio": 1.02
+        "production": 2005,
+        "tests": 3187,
+        "ratio": 1.59
       }
     },
     {
       "id": "delivery",
       "references": [
+        "commands",
         "kernel",
         "configuration",
         "hal-protocol",
         "hal-service",
         "admission",
-        "copies"
+        "copies",
+        "repositories",
+        "delivery-facts"
       ],
       "paths": [
         "src/Daoris.Delivery/"
@@ -341,9 +680,9 @@
         "tests/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1101,
-        "tests": 1366,
-        "ratio": 1.25
+        "production": 1240,
+        "tests": 1558,
+        "ratio": 1.26
       }
     },
     {
@@ -353,7 +692,9 @@
         "configuration",
         "hal-service",
         "hal-protocol",
-        "copies"
+        "runtime",
+        "repositories",
+        "map-facts"
       ],
       "paths": [
         "src/Daoris.Map/"
@@ -363,9 +704,9 @@
         "tests/Daoris.Map.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1135,
-        "tests": 675,
-        "ratio": 0.6
+        "production": 358,
+        "tests": 991,
+        "ratio": 2.77
       }
     },
     {
@@ -379,52 +720,304 @@
         "configuration",
         "runtime",
         "delivery",
-        "copies"
+        "copies",
+        "work-facts",
+        "map-facts"
       ],
       "paths": [
-        "src/Daoris.Work/"
+        "src/Daoris.Work/", "src/Daoris.Work.Service/"
       ],
       "tests": [
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2731,
-        "tests": 4443,
-        "ratio": 1.63
+        "production": 3042,
+        "tests": 6948,
+        "ratio": 2.29
+      }
+    },
+    {
+      "id": "plugins-protocol",
+      "references": [
+        "hal-calls",
+        "extension"
+      ],
+      "paths": [
+        "src/Daoris.Plugins.Protocol/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 88,
+        "tests": 0
+      }
+    },
+    {
+      "id": "plugins-connections",
+      "references": [
+        "plugins-protocol",
+        "driver-protocol"
+      ],
+      "paths": [
+        "src/Daoris.Plugins.Connections/"
+      ],
+      "tests": [
+        "tests/Daoris.Plugins.Connections.Tests/"
+      ],
+      "ceiling": {
+        "production": 71,
+        "tests": 46,
+        "ratio": 0.65
       }
     },
     {
       "id": "plugins",
       "references": [
+        "plugins-protocol",
         "kernel",
-        "hal-protocol",
-        "hal-service",
         "admission",
-        "runtime-protocol",
         "configuration",
-        "runtime"
+        "hal-protocol",
+        "runtime-protocol"
       ],
       "paths": [
         "src/Daoris.Plugins/"
       ],
       "tests": [
-        "tests/Daoris.Plugins.Tests/",
+        "tests/Daoris.Plugins.Tests/"
+      ],
+      "ceiling": {
+        "production": 731,
+        "tests": 438,
+        "ratio": 0.6
+      },
+      "testReferences": [
+        "runtime",
+        "example-paper",
+        "hal-service"
+      ]
+    },
+    {
+      "id": "plugins-packages",
+      "references": [
+        "plugins-connections",
+        "commands"
+      ],
+      "paths": [
+        "src/Daoris.Plugins.Packages/"
+      ],
+      "tests": [
         "tests/Daoris.Plugins.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 163,
-        "tests": 440,
-        "ratio": 2.7
+        "production": 294,
+        "tests": 115,
+        "ratio": 0.4
+      },
+      "testReferences": [
+        "plugins",
+        "hal-service"
+      ]
+    },
+    {
+      "id": "extension",
+      "references": [],
+      "paths": [
+        "src/Daoris.Extension/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 34,
+        "tests": 0
+      }
+    },
+    {
+      "id": "extension-services",
+      "references": [
+        "extension",
+        "kernel"
+      ],
+      "paths": [
+        "src/Daoris.Extension.Services/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 63,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-echo",
+      "references": [
+        "extension",
+        "runtime-protocol"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Echo/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 73,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-paper",
+      "references": [
+        "plugins-connections"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Paper/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 98,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-scribe",
+      "references": [
+        "driver"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Scribe/"
+      ],
+      "tests": [
+        "examples/extensions/Daoris.Example.Scribe/tests/"
+      ],
+      "ceiling": {
+        "production": 225,
+        "tests": 244,
+        "ratio": 1.09
+      }
+    },
+    {
+      "id": "example-toolbox",
+      "references": [
+        "driver-protocol"
+      ],
+      "paths": [
+        "examples/programs/Daoris.Example.Toolbox/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 95,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-context",
+      "references": [
+        "runtime-context"
+      ],
+      "paths": [
+        "examples/Daoris.Example.Context/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 71,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-headroom",
+      "references": [
+        "extension",
+        "hal"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Headroom/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 34,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-machine",
+      "references": [
+        "admission-scheduling",
+        "hal-windows"
+      ],
+      "paths": [
+        "examples/programs/Daoris.Example.Machine/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 88,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-journal",
+      "references": [
+        "extension",
+        "extension-services",
+        "runtime-facts",
+        "views-display"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Journal/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 118,
+        "tests": 0
+      }
+    },
+    {
+      "id": "example-daybook",
+      "references": [
+        "extension",
+        "extension-services",
+        "runtime-facts",
+        "hal-windows",
+        "hal-service",
+        "hal-protocol",
+        "kernel"
+      ],
+      "paths": [
+        "examples/extensions/Daoris.Example.Daybook/"
+      ],
+      "tests": [
+        "examples/extensions/Daoris.Example.Daybook/tests/"
+      ],
+      "ceiling": {
+        "production": 198,
+        "tests": 190,
+        "ratio": 0.96
+      }
+    },
+    {
+      "id": "extension-install",
+      "references": [
+        "drivers",
+        "example-echo",
+        "example-paper",
+        "example-headroom",
+        "example-journal",
+        "example-daybook"
+      ],
+      "paths": [],
+      "tests": [
+        "tests/Daoris.Extension.Tests/"
+      ],
+      "ceiling": {
+        "production": 0,
+        "tests": 488
       }
     },
     {
       "id": "host",
       "references": [
+        "commands",
         "map",
         "kernel",
         "plugins",
         "records",
         "copies",
+        "repositories",
         "delivery",
         "work",
         "hal",
@@ -432,7 +1025,8 @@
         "admission",
         "configuration",
         "runtime",
-        "views"
+        "views",
+        "extension-services"
       ],
       "paths": [
         "src/Daoris.Host/"
@@ -441,9 +1035,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1350,
-        "tests": 2844,
-        "ratio": 2.11
+        "production": 2354,
+        "tests": 5881,
+        "ratio": 2.5
       }
     },
     {
@@ -455,14 +1049,16 @@
         "hal-windows",
         "driver-claude",
         "driver-codex",
-        "driver-grok"
+        "driver-grok",
+        "driver-acp",
+        "plugins-packages"
       ],
       "paths": [
         "src/Daoris.Drivers/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 22,
+        "production": 29,
         "tests": 0
       }
     },
@@ -485,23 +1081,29 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 266,
-        "tests": 769,
-        "ratio": 2.9
+        "production": 421,
+        "tests": 1204,
+        "ratio": 2.86
       }
     },
     {
       "id": "views",
       "references": [
+        "plugins",
         "copies",
-        "map",
+        "map-facts",
         "kernel",
         "delivery",
         "work",
         "configuration",
         "runtime",
-        "admission",
-        "hal-service"
+        "admission-scheduling",
+        "hal-service",
+        "extension-services",
+        "views-display",
+        "delivery-facts",
+        "work-facts",
+        "runtime-context"
       ],
       "paths": [
         "src/Daoris.Views/"
@@ -510,9 +1112,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 2425,
-        "tests": 2847,
-        "ratio": 1.18
+        "production": 5505,
+        "tests": 5411,
+        "ratio": 0.99
       }
     },
     {
@@ -533,6 +1135,31 @@
       }
     },
     {
+      "id": "documents",
+      "references": [],
+      "paths": [
+        "src/Packages/Daoris.Documents/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 3220,
+        "tests": 231,
+        "ratio": 0.08
+      }
+    },
+    {
+      "id": "ui",
+      "references": [],
+      "paths": [
+        "src/Daoris.UI/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 132623,
+        "tests": 0
+      }
+    },
+    {
       "id": "page",
       "references": "any",
       "paths": [
@@ -540,9 +1167,9 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 7660,
-        "tests": 1866,
-        "ratio": 0.25
+        "production": 27236,
+        "tests": 10437,
+        "ratio": 0.39
       }
     },
     {
@@ -582,9 +1209,9 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1356,
-        "tests": 1676,
-        "ratio": 1.24
+        "production": 1485,
+        "tests": 1767,
+        "ratio": 1.19
       }
     }
   ],

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Admission;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
@@ -157,7 +158,7 @@ public sealed class RecoveryTests
         if (door)
         {
             Assert.Single(record, Rig.Written(Act("build"), id).Invoke);
-            Assert.Contains($"[call 1/1/a build]\nbuild it\n[cutoff 1/1/a]\n{Machine.CutOffNote}", start.Plain);
+            Assert.Contains($"[call 1/1/a build]\nbuild it\n[cutoff 1/1/a]\n{SessionFact.CutOff.Unknown}", start.Plain);
         }
         else
         {
@@ -165,6 +166,26 @@ public sealed class RecoveryTests
             var note = Assert.Single(start.Window);
             Assert.Equal((Assert.Single(driver.Happened), "Run it"), (note.Act, note.Call?.Input));
         }
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public async Task Restart_tells_an_act_the_person_never_allowed_from_one_that_may_have_run(bool allowed)
+    {
+        var driver = new Scripted(Rig.Provider, breaks: Scripted.Unfinished, acts: [ActClass.Run], resumes: true);
+        await using var first = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "ask")), drivers: driver);
+        var (id, _) = await first.Start("build it");
+        var card = await first.Asked();
+        if (allowed)
+        {
+            await first.Answer(card, "once");
+            await driver.Unsettled.Task.WaitAsync(Patience.Token);
+        }
+
+        await using var again = await first.Restart();
+        var cut = Rig.Body((await again.Until(Rig.Written(ActCutOff, id)))[^1]);
+        Assert.Equal(!allowed, cut["unstarted"]?.GetValue<bool>() == true);
+        Assert.Equal(allowed ? SessionFact.CutOff.Unknown : Machine.UnstartedNote, cut["note"]!["text"]!.GetValue<string>());
+        Assert.Equal(allowed ? 1 : 0, driver.Happened.Count);
     }
 
     [Fact]
@@ -229,6 +250,28 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task A_conversation_whose_driver_is_gone_stops_with_the_reason_and_goes_on_once_it_is_back()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        await using var first = await Rig.Open(drivers: driver);
+        var (id, _) = await first.Start("build it", until: SessionState.WaitingOnPerson);
+        await using var without = await first.Restart(new Scripted("another"));
+        var said = await without.Call(Say, id, "test it");
+        Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+        async Task<string?> Stops(long after) =>
+            Rig.Body((await without.Until(Rig.Became(id, SessionState.Stopped), after))[^1])["why"]?.GetValue<string>();
+        Assert.Equal("scripted has no driver here", await Stops(said.Seq));
+        Assert.Equal("scripted has no driver here", await Stops((await without.Call(Resume, id)).Seq));
+        Assert.DoesNotContain(without.Record(), Rig.Written(Closed, id).Invoke);
+
+        await using var again = await without.Restart(driver);
+        var resumed = await again.Call(Resume, id);
+        Assert.Equal(CarriedOut, resumed.Reply?.Message.Kind);
+        await again.Until(Rig.Became(id, SessionState.WaitingOnPerson), resumed.Seq);
+        Assert.Equal(["build it", "test it"], driver.Turns.Select(t => t.Input.Text));
+    }
+
+    [Fact]
     public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
     {
         var policy = new Policy(Rig.Ending);
@@ -289,7 +332,7 @@ public sealed class RecoveryTests
         Assert.Equal("cut", Rig.Body(read.Single(Rig.Written(TurnEnded, id)))["reason"]!.GetValue<string>());
         await rig.Advance(Policy.Backoff);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        Assert.Equal([("partial", "still working"), (Entry.CutOff, Machine.CutOffNote)], driver.Starts.Last().Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
+        Assert.Equal([("partial", "still working"), (Entry.CutOff, SessionFact.CutOff.Unknown)], driver.Starts.Last().Window.TakeLast(2).Select(e => (e.Kind, e.Text)));
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
     }
 

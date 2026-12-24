@@ -1,0 +1,6 @@
+.shown-gauges { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-small); line-height: var(--leading-body); }
+.shown-gauges > li { display: grid; gap: var(--space-1); min-width: 0; }
+.shown-gauge-head { display: flex; align-items: center; gap: var(--space-2); }
+.shown-gauge-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shown-gauges output { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shown-gauges small { color: var(--ink-faint); font-size: var(--text-caption); line-height: var(--leading-caption); }

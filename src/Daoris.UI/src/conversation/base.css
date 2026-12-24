@@ -1,0 +1,115 @@
+/* 颜色、字体、动效直接用共享变量。这里只有对话自己的几层：更浅的线、浮层的影子。 */
+:where(:root, [data-theme], [data-density], [data-text-size]) {
+  --du-conversation-line-soft: color-mix(in srgb, var(--du-line) 62%, transparent);
+  --du-conversation-shadow: 0 0 0 1px color-mix(in srgb, var(--du-ink) 9%, transparent), var(--du-shadow-3);
+}
+/* 权重都是零，所以一个组件给自己里面改一档高度时，写一个类名就够。 */
+:where(:root, [data-theme], [data-density], [data-text-size], .du-conversation[data-size="medium"]) {
+  --du-conversation-small: var(--du-text-xs); --du-conversation-text: var(--du-text-sm); --du-conversation-read: calc(15px * var(--du-scale, 1)); --du-conversation-lead: 1.75;
+  --du-conversation-control: var(--du-control-sm); --du-conversation-row: calc(32px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+  --du-conversation-pad: 12px; --du-conversation-gap: 20px; --du-conversation-measure: 48rem;
+}
+:where(.du-conversation[data-size="small"]) {
+  --du-conversation-small: var(--du-text-xs); --du-conversation-text: calc(12.5px * var(--du-scale, 1)); --du-conversation-read: calc(13.5px * var(--du-scale, 1)); --du-conversation-lead: 1.62;
+  --du-control-sm: var(--du-control-xs); --du-conversation-control: var(--du-control-xs); --du-conversation-row: calc(28px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+  --du-conversation-pad: 9px; --du-conversation-gap: 15px; --du-conversation-measure: 41rem;
+}
+:where(.du-conversation[data-size="large"]) {
+  --du-conversation-small: var(--du-text-sm); --du-conversation-text: calc(15px * var(--du-scale, 1)); --du-conversation-read: calc(17px * var(--du-scale, 1)); --du-conversation-lead: 1.75;
+  --du-control-sm: var(--du-control-md); --du-conversation-control: var(--du-control-md); --du-conversation-row: calc(40px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+  --du-conversation-pad: 16px; --du-conversation-gap: 26px; --du-conversation-measure: 52rem;
+}
+
+/* Every component's outermost element. Its size is its own; one inside another keeps the outer size. */
+.du-conversation {
+  box-sizing: border-box; min-width: 0; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-conversation-text); line-height: 1.5; font-synthesis-style: none;
+  text-align: start; -webkit-font-smoothing: antialiased;
+}
+.du-conversation *, .du-conversation *::before, .du-conversation *::after { box-sizing: border-box; }
+/* As weak as an element's own rule, so any class below wins whatever order the files are loaded in. */
+:where(.du-conversation) :is(p, ul, ol, dl, dd, h1, h2, h3, h4, h5, h6, pre, figure, blockquote) { margin: 0; padding: 0; }
+:where(.du-conversation):is(p, ul, ol) { margin: 0; padding: 0; list-style: none; }
+:where(.du-conversation) :is(ul, ol) { list-style: none; }
+:where(.du-conversation) :is(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; }
+:where(.du-conversation) button { background: none; border: 0; padding: 0; margin: 0; text-align: start; cursor: pointer; }
+:where(.du-conversation :is(button, a, input, textarea, summary, [tabindex]):focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-conversation-mark { flex: none; display: inline-flex; }
+.du-conversation-time { font-variant-numeric: tabular-nums; color: var(--du-subtle); white-space: nowrap; }
+.du-conversation-path { font-family: var(--du-font-mono); font-size: .94em; overflow-wrap: anywhere; }
+
+/* States */
+.du-conversation-mark { color: var(--du-subtle); }
+.du-conversation-mark[data-state="running"] { color: var(--du-accent); }
+.du-conversation-mark[data-state="needs-you"] { color: var(--du-warning-ink); }
+.du-conversation-mark[data-state="done"] { color: var(--du-success-ink); }
+.du-conversation-mark[data-state="failed"] { color: var(--du-danger); }
+@keyframes du-conversation-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes du-conversation-pop { from { opacity: 0; transform: scale(.97) translateY(var(--du-conversation-from, -3px)); } }
+@keyframes du-conversation-wait { 50% { opacity: .5; } }
+@keyframes du-conversation-shimmer { from { background-position: 130% 0; } to { background-position: -60% 0; } }
+
+.du-conversation-problem { display: flex; overflow-wrap: anywhere; }
+
+/* Menu */
+.du-conversation-menu[data-side="top"] { --du-conversation-from: 3px; }
+.du-conversation-menu {
+  position: fixed; inset: auto; margin: 0; border: 0; color: var(--du-ink); font-family: var(--du-font);
+  min-width: 11rem; max-width: min(20rem, calc(100vw - 1rem)); max-height: min(26rem, var(--du-conversation-room, 26rem)); overflow: auto; padding: .3125rem; border-radius: calc(var(--du-radius) + 1px); background: var(--du-surface);
+  box-shadow: var(--du-conversation-shadow); font-size: var(--du-text-sm); line-height: 1.4; animation: du-conversation-pop .13s var(--du-ease); overscroll-behavior: contain; user-select: none;
+}
+.du-conversation-menu > button { display: flex; align-items: center; gap: .5625rem; width: 100%; min-height: 1.875rem; padding: .25rem .5rem; border-radius: calc(var(--du-radius) * .65); outline: none !important; }
+.du-conversation-menu > button > svg { color: var(--du-subtle); }
+.du-conversation-menu > button > span:nth-child(2) { flex: 1; }
+.du-conversation-menu-gap { width: 1rem; }
+.du-conversation-menu .du-foundation-shortcut { color: var(--du-subtle); }
+.du-conversation-menu > button:focus { background: var(--du-active); }
+.du-conversation-menu > button[data-danger], .du-conversation-menu > button[data-danger] > svg { color: var(--du-danger-ink); }
+.du-conversation-menu > button[data-danger]:focus { background: var(--du-danger-soft); }
+.du-conversation-menu > button[aria-disabled] { opacity: .45; cursor: default; }
+.du-conversation-menu > button[data-apart] { margin-top: .6875rem; position: relative; }
+.du-conversation-menu > button[data-apart]::before { content: ""; position: absolute; inset: -.375rem .5rem auto; height: 1px; background: var(--du-line); }
+
+/* Fold. The inset keeps a focus ring inside from being cut. */
+.du-conversation-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s var(--du-ease), opacity .16s; }
+.du-conversation-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.du-conversation-fold-in { overflow: hidden; min-height: 0; min-width: 0; margin-inline: -.25rem; padding-inline: .25rem; }
+.du-conversation-turning { flex: none; color: var(--du-subtle); transition: transform .18s var(--du-ease); }
+[aria-expanded="true"] > .du-conversation-turning { transform: rotate(90deg); }
+/* Where something long that was opened ends, the way to close it. */
+.du-conversation-process-end { display: inline-flex; align-items: center; justify-self: start; gap: .3125rem; min-height: 1.75rem; margin: .125rem 0 .25rem -.375rem; padding: 0 .5rem 0 .375rem; border-radius: calc(var(--du-radius) * .6); color: var(--du-subtle); font-size: var(--du-conversation-small); }
+.du-conversation-process-end:hover { color: var(--du-ink); background: var(--du-hover); }
+@media (pointer: coarse) { .du-conversation-process-end { min-height: 2.5rem; } }
+
+/* 自己有脸的那几位，尺寸照给的来，图里外都不再加框 */
+.du-foundation-avatar.du-conversation-own { display: inline-grid; place-items: center; }
+/* 自带的图案铺满整张脸；对话里的脸大多站在卡片上，缺口的颜色跟着卡片。 */
+.du-conversation-face .du-foundation-avatar-face > :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
+:where(.du-conversation) { --du-behind: var(--du-surface); }
+.du-conversation-name { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: .4375rem; min-width: 0; }
+.du-conversation-name > :is(b, button) { font-weight: 600; overflow-wrap: anywhere; }
+.du-conversation-name > small { font-size: var(--du-conversation-small); color: var(--du-subtle); }
+.du-conversation-name-open { border-radius: 3px; }
+.du-conversation-name-open:hover { text-decoration: underline; text-decoration-color: var(--du-line-strong); text-underline-offset: 3px; }
+
+/* Cards, their heads and their acts: one shape for everything that is acted on as a whole. */
+.du-conversation-card { border-radius: calc(var(--du-radius) * 1.3); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }
+.du-conversation-card[data-waits] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--du-warning-ink) 42%, var(--du-line)), 0 6px 20px -12px color-mix(in srgb, var(--du-warning-ink) 40%, transparent); }
+.du-conversation-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.du-foundation-badge .du-conversation-mark { color: inherit; }
+.du-conversation-input {
+  display: block; width: 100%; padding: .4375rem .625rem; border: 0; border-radius: calc(var(--du-radius) * .8); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); line-height: 1.55; resize: none; outline: none !important;
+  transition: box-shadow .12s; field-sizing: content; min-height: var(--du-conversation-control); max-height: 14rem;
+}
+.du-conversation-input::placeholder { color: var(--du-subtle); opacity: .8; }
+.du-conversation-input:hover { box-shadow: inset 0 0 0 1px var(--du-line-strong); }
+.du-conversation-input:focus { box-shadow: inset 0 0 0 1.5px var(--du-accent); }
+.du-conversation-input:disabled { opacity: .55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .du-conversation *, .du-conversation *::before, .du-conversation *::after, .du-conversation-menu { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .du-conversation .du-foundation-spinner { animation-duration: 1.8s !important; animation-iteration-count: infinite !important; }
+}
+@media (forced-colors: active) {
+  .du-conversation-card, .du-conversation-input, .du-conversation-menu { border: 1px solid CanvasText; }
+  .du-conversation-menu > button:focus { outline: 2px solid Highlight !important; }
+}

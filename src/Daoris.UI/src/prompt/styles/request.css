@@ -1,0 +1,69 @@
+.du-prompt-switcher { width: 100%; min-width: 0; }
+
+.du-prompt-request {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 10px;
+  width: 100%;
+  padding: 15px;
+  border: 1px solid var(--du-line-strong);
+  border-radius: 20px;
+  outline: none;
+  background-color: var(--du-surface);
+  box-shadow: var(--du-shadow-2);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  line-height: 1.55;
+  animation: du-prompt-rise var(--du-slow) var(--du-ease);
+}
+
+.du-prompt-request *, .du-prompt-request *::before, .du-prompt-request *::after { box-sizing: border-box; }
+.du-prompt-request:focus-visible { border-color: var(--du-accent); }
+.du-prompt-request[data-risk="high"] { border-color: color-mix(in srgb, var(--du-danger) 55%, var(--du-line)); }
+.du-prompt-request > p { margin: 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-prompt-request > .du-prompt-link { align-self: flex-start; }
+
+.du-prompt-request > header { display: flex; align-items: flex-start; gap: 10px; }
+.du-prompt-request > header > div { flex: 1; min-width: 0; }
+.du-prompt-request > header small { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-prompt-request > header h3 { margin: 0; font-size: calc(15px * var(--du-scale, 1)); font-weight: var(--du-weight-strong); line-height: 1.45; overflow-wrap: anywhere; }
+.du-prompt-request > header time { flex: none; color: var(--du-warning-ink); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-prompt-risk { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 2px 8px; border-radius: var(--du-radius-full); background-color: var(--du-danger-soft); color: var(--du-danger-ink); font-size: var(--du-text-xs); }
+
+.du-prompt-request-target { display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; border-radius: 11px; background-color: var(--du-code-bg); color: var(--du-subtle); }
+.du-prompt-request-target svg { flex: none; margin-top: 3px; }
+.du-prompt-request-target code { flex: 1; min-width: 0; max-height: 116px; overflow: auto; color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-prompt-request > .du-prompt-request-warning { padding: 8px 12px; border-radius: 11px; background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
+.du-prompt-request-details { max-height: 240px; overflow: auto; border: 1px solid var(--du-line); border-radius: 11px; }
+
+.du-prompt-choices { display: flex; flex-direction: column; gap: 5px; }
+.du-prompt-choice { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 40px; margin: 0; padding: 7px 12px 7px 9px; border: 1px solid var(--du-line); border-radius: 12px; outline: none; background: none; color: var(--du-ink); cursor: pointer; font: inherit; text-align: start; transition: background-color var(--du-fast), border-color var(--du-fast); }
+.du-prompt-choice:hover { background-color: var(--du-hover); }
+.du-prompt-choice:focus-visible { border-color: var(--du-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--du-accent) 25%, transparent); }
+.du-prompt-choice > kbd { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 7px; background-color: var(--du-muted); color: var(--du-subtle); font-family: inherit; font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-prompt-choice > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.du-prompt-choice > span > span:first-child { display: flex; align-items: center; gap: 7px; }
+.du-prompt-choice small { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-prompt-choice[data-danger]:hover { border-color: color-mix(in srgb, var(--du-danger) 50%, transparent); background-color: var(--du-danger-soft); }
+.du-prompt-choice[aria-checked="true"] { border-color: var(--du-accent); background-color: var(--du-accent-soft); }
+.du-prompt-choice[aria-checked="true"] > kbd { background-color: var(--du-accent); color: var(--du-on-accent); }
+.du-prompt-choice[aria-disabled="true"]:not([aria-busy="true"]) { color: var(--du-disabled); cursor: not-allowed; }
+
+.du-prompt-request-note { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 12px; border-radius: 12px; background-color: var(--du-muted); color: var(--du-faint); cursor: text; }
+.du-prompt-request-note svg { flex: none; }
+.du-prompt-request-note:focus-within { box-shadow: inset 0 0 0 1.5px var(--du-accent); }
+.du-prompt-request-note input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: none; background: none; color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); }
+.du-prompt-request-note input::placeholder { color: var(--du-faint); opacity: 1; }
+.du-prompt-request-note kbd { font-family: inherit; }
+
+.du-prompt-request > footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; color: var(--du-faint); font-size: var(--du-text-xs); }
+/* 数字键只在焦点进来以后才管用，这句提示也只在那时出现 */
+.du-prompt-request:not(:focus-within) [data-keys] { visibility: hidden; }
+.du-prompt-request > footer > div { display: flex; align-items: center; gap: 8px; }
+.du-prompt-request > footer [role="alert"] { color: var(--du-danger-ink); }
+.du-prompt-request-step { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .du-prompt-request { animation: none; } }
+@media (pointer: coarse) { .du-prompt-choice { min-height: 48px; } }

@@ -16,6 +16,8 @@
     <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The format the service is tried with is the one a writer outside this tree starts from. -->
+    <ProjectReference Include="..\..\examples\extensions\Daoris.Example.Paper\Daoris.Example.Paper.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Plugins\Daoris.Plugins.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />

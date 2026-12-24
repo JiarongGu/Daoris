@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Driver.Acp;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime;
 using Xunit;
@@ -9,13 +10,13 @@ namespace Daoris.Driver.Grok.Tests;
 
 public sealed class AcpTests
 {
-    // GrokDoors offers its stdio child this way; the codec passes whatever it offers.
+    // AcpDoors offers its stdio child this way; the codec passes whatever it offers.
     static readonly object[] Offered = [new { name = "daoris", command = "dotnet", args = new[] { "doors.dll", "pipe" }, env = Array.Empty<object>() }];
 
-    static Acp Codec(RunStart? start = null) => new(start ?? Wire.Start, "tree", []);
+    static AcpSession Codec(RunStart? start = null) => new(start ?? Wire.Start, new GrokDialect(), "tree", []);
 
     // initialize, session/new and the effort the cast asks for, as the 2026-12-19 runs did.
-    static Acp Ready(RunStart? start = null)
+    static AcpSession Ready(RunStart? start = null)
     {
         var acp = Codec(start);
         acp.Open();
@@ -29,7 +30,7 @@ public sealed class AcpTests
     [Fact]
     public void The_opening_offers_no_client_files_or_terminal_and_the_doors_server_with_the_session()
     {
-        var acp = new Acp(Wire.Start, "tree", Offered);
+        var acp = new AcpSession(Wire.Start, new GrokDialect(), "tree", Offered);
         var init = Sent(acp.Open(), "initialize").GetProperty("params");
         Assert.Equal(1, init.GetProperty("protocolVersion").GetInt32());
         var client = init.GetProperty("clientCapabilities");
@@ -54,7 +55,7 @@ public sealed class AcpTests
         var acp = Codec();
         acp.Open();
         acp.Read(Initialized);
-        Assert.Empty(acp.Read(Commands).Publish);
+        Assert.Empty(acp.Read(Wire.Commands).Publish);
         var set = acp.Read(Created());
         Assert.Empty(set.Publish);
         var effort = Sent(set, "session/set_config_option").GetProperty("params");
@@ -62,7 +63,7 @@ public sealed class AcpTests
             (effort.GetProperty("sessionId").GetString(), effort.GetProperty("configId").GetString(), effort.GetProperty("value").GetString()));
         var ready = acp.Read(Configured(3));
         Assert.Empty(ready.Send);
-        Assert.Equal(new Report.Ready(null, "tree"), Assert.Single(ready.Publish));
+        Assert.Equal(new Report.Ready(null, "tree") { Expects = new("grok-4.7", "low") }, Assert.Single(ready.Publish));
     }
 
     [Fact]
@@ -142,7 +143,7 @@ public sealed class AcpTests
     {
         var acp = Ready();
         acp.Turn(7, new(1, Entry.Brief, "go"));
-        Assert.Empty(acp.Read(Commands).Publish);
+        Assert.Empty(acp.Read(Wire.Commands).Publish);
         var thinking = acp.Read(Thought("I need to list every")).Publish.Concat(acp.Read(Thought(" instruction file")).Publish);
         Assert.Equal<Report>([new Ran(7, "grok", null, "grok-4.7", "low")], thinking);
         var words = acp.Read(Said("None")).Publish.Concat(acp.Read(Said(" loaded.")).Publish);
@@ -159,8 +160,100 @@ public sealed class AcpTests
         acp.Turn(1, new(1, Entry.Brief, "go"));
         acp.Read(Said("hi"));
         var end = acp.Read(Stopped(4, model: "grok-4.6")).Publish;
-        Assert.Equal(new Ran(1, "grok", null, "grok-4.6", "low"), end[1]);
+        // The effort was set for the model that did not answer.
+        Assert.Equal(new Ran(1, "grok", null, "grok-4.6", null), end[1]);
         Assert.Contains(new Fill(1, 18389, 256000, "grok-4.6"), end);
+    }
+
+    static long Asked(Step step)
+    {
+        var request = Sent(step, "_x.ai/session/info");
+        Assert.Equal(SessionId, request.GetProperty("params").GetProperty("sessionId").GetString());
+        return request.GetProperty("id").GetInt64();
+    }
+
+    static Fill Told(Step step, Fill expected)
+    {
+        var fill = Assert.IsType<Fill>(Assert.Single(step.Publish));
+        Assert.Equal(expected, fill with { Categories = null });
+        return fill;
+    }
+
+    [Fact]
+    public void Each_answer_of_the_model_brings_what_fills_the_session_counted_once()
+    {
+        var acp = Ready();
+        acp.Turn(7, new(1, Entry.Brief, "go"));
+        acp.Read(Said("Fine."));
+        Assert.Empty(acp.Read(Answered("a-helper-of-it")).Send);
+        var first = acp.Read(Answered());
+        Assert.Empty(first.Publish);
+        var fill = Told(acp.Read(Filling(Asked(first), 12_000)), new(7, 12_000, 500_000, "grok-4.7"));
+        // Its rows for workflows and servers are inside the messages already.
+        Assert.Equal<ContextCategory>([new("System prompt", 1390), new("Tool definitions", 9154), new("Messages", 725)], fill.Categories!.Value);
+        Told(acp.Read(Filling(Asked(acp.Read(Answered())))), new(7, 18389, 500_000, "grok-4.7"));
+        Assert.Equal<Report>([new Text(7, "Fine."), new Usage(7, 16658 - 1536, 1724), new TurnEnded(7, "yielded")], acp.Read(Stopped(4)).Publish);
+    }
+
+    [Fact]
+    public void An_answer_that_comes_after_its_turn_still_tells_the_parts_and_never_those_of_the_next()
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(Said("Fine."));
+        acp.Read(Filling(Asked(acp.Read(Answered())), 12_000));
+        var late = Asked(acp.Read(Answered()));
+        Assert.Equal(new Fill(1, 18389, 500_000, "grok-4.7"), Assert.Single(acp.Read(Stopped(4)).Publish.OfType<Fill>()));
+        Assert.Equal(3, Told(acp.Read(Filling(late)), new(1, 18389, 500_000, "grok-4.7")).Categories!.Value.Length);
+
+        acp.Turn(2, new(2, Entry.Brief, "again"));
+        late = Asked(acp.Read(Answered()));
+        acp.Read(Stopped(7));
+        acp.Turn(3, new(3, Entry.Brief, "and again"));
+        Assert.Empty(acp.Read(Filling(late)).Publish);
+    }
+
+    [Fact]
+    public void A_model_changed_in_a_turn_takes_neither_the_parts_nor_the_window_of_the_one_before()
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(Said("Fine."));
+        acp.Read(Filling(Asked(acp.Read(Answered()))));
+        acp.Read(Update(new { sessionUpdate = "config_option_update", configOptions = JsonElement.Parse(Options("grok-4.6", "low")) }));
+        Assert.Equal<Report>([new Ran(1, "grok", null, "grok-4.6", "low"), new Partial(1, " Go on.")], acp.Read(Said(" Go on.")).Publish);
+        Assert.Equal(new Fill(1, 18389, 256_000, "grok-4.6"), Assert.Single(acp.Read(Stopped(4, model: "grok-4.6")).Publish.OfType<Fill>()));
+    }
+
+    [Fact]
+    public void A_count_from_before_the_model_ever_answered_measures_nothing()
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Interrupt(1);
+        Assert.Equal(new Fill(1, null, 256_000, "grok-4.7"), Assert.Single(acp.Read(Cancelled(4, 1390)).Publish.OfType<Fill>()));
+        acp.Turn(2, new(2, Entry.Brief, "again"));
+        acp.Read(Stopped(5));
+        acp.Turn(3, new(3, Entry.Brief, "more"));
+        acp.Interrupt(3);
+        Assert.Equal(new Fill(3, 18389, 256_000, "grok-4.7"), Assert.Single(acp.Read(Cancelled(6, 18389)).Publish.OfType<Fill>()));
+        // Grok gives zero where it has no count.
+        acp.Turn(4, new(4, Entry.Brief, "last"));
+        Assert.Equal(new Fill(4, null, 256_000, "grok-4.7"), Assert.Single(acp.Read(Stopped(7).Replace("\"totalTokens\":18389", "\"totalTokens\":0")).Publish.OfType<Fill>()));
+    }
+
+    [Theory]
+    [InlineData(""" "error":{"code":-32601,"message":"Method not found","data":"unknown ACP extension method: x.ai/session/info"} """)]
+    [InlineData(""" "result":{"result":{}} """)]
+    public void A_grok_that_cannot_tell_the_parts_still_ends_with_its_total(string answer)
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(Said("Fine."));
+        var told = acp.Read($$"""{"jsonrpc":"2.0","id":{{Asked(acp.Read(Answered()))}},{{answer}}}""");
+        Assert.Null(told.Lost);
+        Assert.Empty(told.Publish);
+        Assert.Equal(new Fill(1, 18389, 256_000, "grok-4.7"), Assert.Single(acp.Read(Stopped(4)).Publish.OfType<Fill>()));
     }
 
     [Fact]
@@ -177,12 +270,52 @@ public sealed class AcpTests
         Assert.True(proposal.NeedsDecision);
         var act = new ActId(3, 1, CallId);
         Assert.Equal((act, ActClass.Run, "echo ok > made.txt"), (proposal.Act, proposal.Class, proposal.Input));
+        Assert.Equal(new ActAbout(Deed.Run, "echo ok > made.txt") { Tool = "run_terminal_command", Note = "Write ok into made.txt" }, proposal.About);
         var reply = Frame(Assert.Single(acp.Decide(act, true).Send));
         Assert.Equal(0, reply.GetProperty("id").GetInt32());
         Assert.Equal("selected", reply.GetProperty("result").GetProperty("outcome").GetProperty("outcome").GetString());
         Assert.Equal("allow-once", reply.GetProperty("result").GetProperty("outcome").GetProperty("optionId").GetString());
         Assert.Equal<Report>([new ActDone(act, "ok")], acp.Read(Completed("ok")).Publish);
         Assert.Empty(acp.Read(Completed("ok")).Publish);
+    }
+
+    [Fact]
+    public void A_tool_grok_reports_as_failed_is_a_failed_act_with_its_output()
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(ToolCall);
+        var ended = acp.Read(Completed("exit 1").Replace("\"completed\"", "\"failed\"")).Publish;
+        Assert.Equal(new ActDone(new(3, 1, CallId), "exit 1") { Failed = true }, ended[^1]);
+    }
+
+    // No recorded run edits a file. The diff block is ACP's published shape (protocol v1, Tool Calls).
+    [Fact]
+    public void An_edit_carries_the_lines_of_its_published_diff_block()
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(Wire.Update(new { sessionUpdate = "tool_call", toolCallId = "e", title = "Edit a.cs", kind = "edit" }));
+        var ended = acp.Read(Wire.Update(new { sessionUpdate = "tool_call_update", toolCallId = "e", status = "completed",
+            locations = new[] { new { path = "/work/a.cs", line = 4 } },
+            content = new object[] { new { type = "diff", path = "/work/a.cs", oldText = "one\ntwo\n", newText = "one\n2\n" },
+                new { type = "diff", path = "/work/b.md", oldText = (string?)null, newText = "x\n" } } })).Publish;
+        var act = Assert.Single(ended.OfType<ActProposed>());
+        Assert.Equal(new ActAbout(Deed.Edit), act.About);
+        Assert.Equal([new FileLocation("/work/a.cs", 4) { Patch = " one\n-two\n+2" }, new("/work/b.md") { Patch = "+x" }], act.Files!);
+    }
+
+    [Theory]
+    [InlineData("search", """{"pattern":"Tail","path":"src"}""", Deed.Search, "Tail", "src")]
+    [InlineData("fetch", """{"url":"https://example.org/frost"}""", Deed.Fetch, "https://example.org/frost", null)]
+    [InlineData("other", """{"variant":"Note"}""", Deed.Other, "Keep a note", null)]
+    public void A_tool_says_what_it_looks_for_or_else_the_title_grok_gave_it(string kind, string input, Deed does, string subject, string? within)
+    {
+        var acp = Ready();
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        acp.Read(Wire.Update(new { sessionUpdate = "tool_call", toolCallId = "t", title = "Keep a note", kind, rawInput = JsonElement.Parse(input) }));
+        var ended = acp.Read(Wire.Update(new { sessionUpdate = "tool_call_update", toolCallId = "t", status = "completed" })).Publish;
+        Assert.Equal(new ActAbout(does, subject) { Within = within }, Assert.Single(ended.OfType<ActProposed>()).About);
     }
 
     [Fact]
@@ -286,6 +419,11 @@ public sealed class AcpTests
         acp.Turn(2, new(2, Entry.Brief, "retry"));
         var limited = acp.Read("""{"jsonrpc":"2.0","id":5,"error":{"code":-32603,"message":"rate limited"}}""");
         Assert.Equal<Report>([new LimitHit(), new TurnEnded(2, "limited")], limited.Publish);
+
+        acp.Turn(3, new(3, Entry.Brief, "again"));
+        var signedOut = acp.Read("""{"jsonrpc":"2.0","id":6,"error":{"code":-32000,"message":"Authentication required"}}""");
+        Assert.Null(signedOut.Lost);
+        Assert.Equal<Report>([TurnEnded.ProviderFailure(3, "Authentication required", Outage.Lasting)], signedOut.Publish);
     }
 
     [Fact]
@@ -313,7 +451,7 @@ public sealed class AcpTests
         Assert.True(acp.Running(act));
         Assert.False(acp.Running(act with { Turn = 2 }));
         Assert.Equal<Report>([new Ran(1, "grok", null, "grok-4.7", "low"), new ActProposed(act, ActClass.Door, "hand_back", "done")],
-            acp.Door(act, "hand_back", "done").Publish, new ReportEquality());
+            acp.Door(new(act, ActClass.Door, "hand_back", "done")).Publish, new ReportEquality());
         Assert.Empty(acp.Read(OtherServer).Publish);
         var observation = acp.Read(Completed("ok").Replace(CallId, "call-other-0")).Publish;
         var seen = Assert.Single(observation.OfType<ActProposed>());
@@ -321,6 +459,16 @@ public sealed class AcpTests
         Assert.False(seen.NeedsDecision);
         Assert.Equal(seen.Act, Assert.Single(observation.OfType<ActDone>()).Act);
         Assert.Empty(acp.Read(DoorCall.Replace("tool_call\"", "tool_call_update\"").Replace("\"title\"", "\"status\":\"completed\",\"title\"")).Publish);
+    }
+
+    [Fact]
+    public void A_door_with_dots_is_recognized_under_the_name_it_was_listed_with()
+    {
+        var acp = Ready(Start with { Doors = Start.Doors.Add("own.hand_back", new("hand_back", "Return", "result")) });
+        acp.Turn(1, new(1, Entry.Brief, "go"));
+        var granted = acp.Read(DoorPermission.Replace("daoris__hand_back", "daoris__own_hand_back"));
+        Assert.Empty(granted.Publish);
+        Assert.Single(granted.Send);
     }
 
     [Fact]

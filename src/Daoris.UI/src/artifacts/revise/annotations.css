@@ -1,0 +1,45 @@
+.du-artifacts-notes { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+.du-artifacts-notes-area { position: absolute; border: 2px solid var(--du-accent); border-radius: 5px; background-color: color-mix(in srgb, var(--du-accent) 8%, transparent); transition: left var(--du-fast), top var(--du-fast), width var(--du-fast), height var(--du-fast); }
+
+/* 水滴形，尖角指着内容 */
+.du-artifacts-pin { position: absolute; display: grid; width: 26px; height: 26px; margin: -24px 0 0 -2px; padding: 0; place-items: center; border: 2px solid var(--du-raised); border-radius: 50% 50% 50% 3px; background-color: var(--du-accent); box-shadow: var(--du-shadow-2); color: var(--du-on-accent); cursor: pointer; font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-strong); line-height: 1; pointer-events: auto; transition: transform var(--du-fast) var(--du-ease); transform-origin: 0 100%; }
+.du-artifacts-pin:is(:hover, [data-on]) { z-index: 1; transform: scale(1.14); }
+.du-artifacts-pin:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 2px; }
+.du-artifacts-notes [data-status="sent"] .du-artifacts-pin { background-color: var(--du-accent-soft); color: var(--du-accent-ink); }
+.du-artifacts-notes [data-status="resolved"] .du-artifacts-pin { background-color: var(--du-success); color: var(--du-on-success); }
+
+.du-artifacts-thread { width: min(300px, calc(100vw - 16px)); padding: 12px; pointer-events: auto; }
+.du-artifacts-note { display: flex; flex-direction: column; gap: 8px; font-size: var(--du-text-sm); }
+.du-artifacts-note header { display: flex; align-items: center; gap: 8px; min-height: 24px; font-weight: var(--du-weight-medium); }
+.du-artifacts-note header > time { font-weight: var(--du-weight-normal); }
+.du-artifacts-note header > span:last-child:not(.du-artifacts-by) { display: flex; margin-inline-start: auto; }
+.du-artifacts-note p { margin: 0; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-artifacts-note-reply { padding-top: 8px; border-top: 1px solid var(--du-line); }
+.du-artifacts-note .du-artifacts-note-sent { display: flex; align-items: center; gap: 6px; color: var(--du-accent-ink); font-size: var(--du-text-xs); }
+.du-artifacts-note .du-artifacts-note-problem, .du-artifacts-note-problem { margin: 0; color: var(--du-danger); font-size: var(--du-text-xs); }
+
+.du-artifacts-notebox { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background-color: var(--du-surface); }
+.du-artifacts-notebox:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-artifacts-notebox textarea { width: 100%; max-height: 140px; padding: 0 2px; border: 0; outline: none; background: none; color: var(--du-ink); field-sizing: content; font: inherit; font-size: var(--du-text-sm); line-height: 1.6; resize: none; }
+.du-artifacts-notebox textarea::placeholder { color: var(--du-faint); }
+.du-artifacts-notebox > div { display: flex; justify-content: flex-end; gap: 4px; }
+.du-artifacts-notebox p { margin: 0; color: var(--du-danger); font-size: var(--du-text-xs); }
+
+/* ---- 清单 ---- */
+.du-artifacts-notelist { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 14px; font-size: var(--du-text-sm); }
+.du-artifacts-notelist > ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.du-artifacts-notelist li { display: flex; gap: 8px; padding: 10px 6px; border-radius: var(--du-radius); }
+.du-artifacts-notelist li + li { box-shadow: 0 -1px 0 var(--du-line); }
+.du-artifacts-notelist li[data-on] { background-color: var(--du-selected); }
+.du-artifacts-notelist li > div { flex: 1; min-width: 0; }
+.du-artifacts-notelist-check { display: grid; flex: none; width: 18px; height: 21px; place-items: center; color: var(--du-accent); }
+.du-artifacts-notelist-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--du-accent); cursor: pointer; }
+.du-artifacts-notelist li button:first-child:not(.du-foundation-button) { display: flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 5px; background: none; color: var(--du-subtle); cursor: pointer; font: inherit; font-size: var(--du-text-xs); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.du-artifacts-notelist li button:first-child:not(.du-foundation-button):hover { color: var(--du-accent-ink); }
+.du-artifacts-notelist li button:first-child:not(.du-foundation-button):focus-visible { outline: 2px solid var(--du-accent); outline-offset: 2px; }
+.du-artifacts-notelist b { color: var(--du-accent-ink); font-variant-numeric: tabular-nums; }
+.du-artifacts-notelist li p { margin: 2px 0 4px; line-height: 1.6; overflow-wrap: anywhere; }
+.du-artifacts-notelist li[data-status="resolved"] p { color: var(--du-subtle); }
+.du-artifacts-notelist li small { display: block; color: var(--du-warning-ink); font-size: var(--du-text-xs); }
+.du-artifacts-notelist li footer { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-artifacts-notelist li footer > span:last-child { display: flex; margin-inline-start: auto; }

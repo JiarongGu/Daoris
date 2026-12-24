@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Daoris.Configuration;
+using Daoris.Driver.Acp;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime;
 using Xunit;
@@ -11,7 +13,7 @@ static class Wire
 {
     public const string SessionId = "01a28af5-0000-7000-8000-000000000001";
 
-    public static readonly RunStart Start = new("s", 3, new Cast("grok", "grok-4.7", "low"), Harness.Full,
+    public static readonly RunStart Start = new("s", 3, new Cast("grok", "grok-4.7", "low"), OwnRules.Free,
         ImmutableSortedDictionary<string, RunDoor>.Empty, [], "seed", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("PATH", "given"));
 
@@ -30,6 +32,9 @@ static class Wire
 
     public static string Configured(int id, string model = "grok-4.7", string effort = "low") =>
         Fill("""{"jsonrpc":"2.0","id":@ID@,"result":{"configOptions":@OPTIONS@}}""", ("@ID@", id.ToString()), ("@OPTIONS@", Options(model, effort)));
+
+    /// <summary>What a session of any program answers with once an option was set.</summary>
+    public static string Took(int id, string options) => Fill("""{"id":@ID@,"result":{"configOptions":@OPTIONS@}}""", ("@ID@", id.ToString()), ("@OPTIONS@", options));
 
     public const string Setup = """{"jsonrpc":"2.0","method":"_x.ai/session/setup","params":{"method":"session/new","phase":"auth","sessionId":null}}""";
     public static readonly string Commands = Fill("""{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"@SESSION@","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Compress conversation history to save context window","input":null}]}}}""", ("@SESSION@", SessionId));
@@ -62,6 +67,23 @@ static class Wire
     public static string Stopped(int id, string reason = "end_turn", string model = "grok-4.7") => Fill("""
         {"jsonrpc":"2.0","id":@ID@,"result":{"stopReason":"@REASON@","_meta":{"sessionId":"@SESSION@","promptId":"7b40d6a2","totalTokens":18389,"modelId":"@MODEL@","inputTokens":16658,"outputTokens":1724,"cachedReadTokens":1536,"reasoningTokens":1047,"usage":{"inputTokens":16658,"outputTokens":1724,"totalTokens":18382,"cachedReadTokens":1536,"cacheCreationTokens":0,"reasoningTokens":1047,"modelCalls":1,"apiDurationMs":15312,"costUsdTicks":413560000,"numTurns":1}}}}
         """, ("@ID@", id.ToString()), ("@REASON@", reason), ("@SESSION@", SessionId), ("@MODEL@", model));
+
+    // The three below are from the same version with no sign-in, on a model of this computer (2026-12-23).
+    public static string Cancelled(int id, long tokens) => Fill("""
+        {"jsonrpc":"2.0","id":@ID@,"result":{"stopReason":"cancelled","_meta":{"sessionId":"@SESSION@","promptId":"b8b75abe","totalTokens":@TOKENS@,"modelId":"grok-4.7","cancellationCategory":"MidTurnAbort"}}}
+        """, ("@ID@", id.ToString()), ("@SESSION@", SessionId), ("@TOKENS@", tokens.ToString()));
+
+    public static string Answered(string session = SessionId) => JsonSerializer.Serialize(new
+    {
+        jsonrpc = "2.0", method = "_x.ai/session_notification", @params = new
+        {
+            sessionId = session, update = new { sessionUpdate = "response_completed", usage = new { input_tokens = 15300, output_tokens = 40, cache_read_input_tokens = 5000 } },
+        },
+    });
+
+    public static string Filling(long id, long used = 18389, string model = "grok-4.7", int total = 500_000) => Fill("""
+        {"jsonrpc":"2.0","id":@ID@,"result":{"result":{"sessionId":"@SESSION@","agentName":"grok-build-plan","model":"@MODEL@","resolvedModelId":null,"turns":4,"turnIndex":1,"context":{"used":@USED@,"total":@TOTAL@,"systemPromptTokens":1390,"toolDefinitionsCount":25,"toolDefinitionsTokens":9154,"compactionCount":0,"messageCount":6,"messageTokens":725,"freeTokens":481611,"usagePct":4,"autoCompactThresholdPercent":85,"usageCategories":[{"label":"Workflows","tokens":116,"detail":"1 workflow"},{"label":"MCP servers","tokens":29,"detail":"1 server"}]}}}}
+        """, ("@ID@", id.ToString()), ("@SESSION@", SessionId), ("@MODEL@", model), ("@USED@", used.ToString()), ("@TOTAL@", total.ToString()));
 
     public static string Fill(string json, params (string Token, string Value)[] values) =>
         values.Aggregate(json.ReplaceLineEndings(""), (text, value) => text.Replace(value.Token, value.Value));

@@ -1,5 +1,6 @@
 import type { Row, Location, Unresolved, Covered, Dependency } from "../gen/views.ts";
 import type { Actions } from "../core/press.ts";
+import type { Rows } from "../core/store.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -135,7 +136,7 @@ export function Impact({ row, turn }: Paging & { row: Row }) {
   </Fold>;
 }
 
-export function Dependencies({ rows, actions, turn }: Paging & { rows: ReadonlyMap<string, Row>; actions: Actions }) {
+export function Dependencies({ rows, actions, turn }: Paging & { rows: Rows; actions: Actions }) {
   const map = rows.get("map");
   if (!map) return null;
   return <Box as="section" region="dependencies" edge="section" layout="stack">

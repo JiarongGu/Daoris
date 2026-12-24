@@ -1,0 +1,512 @@
+/*
+  文章排版。
+  字号以正文为准，其余都用 em 跟着它走，缩放一处全篇一起变。
+  选择器只加一层类名，应用写一个类就能盖过。
+*/
+
+.du-documents-prose {
+  --_size: calc(16px * var(--du-scale, 1) * var(--_zoom, 1));
+  --_leading: 1.8;
+  --_gap: 1.05em;
+  --_line: 42em;
+
+  box-sizing: border-box;
+  max-width: var(--_line);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--_size);
+  line-height: var(--_leading);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  text-align: start;
+  font-variant-ligatures: common-ligatures;
+}
+
+.du-documents-prose *,
+.du-documents-prose *::before,
+.du-documents-prose *::after {
+  box-sizing: border-box;
+}
+
+.du-documents-article {
+  position: relative;
+}
+
+.du-documents-prose[data-measure="narrow"] { --_line: 34em; }
+.du-documents-prose[data-measure="wide"] { --_line: 54em; }
+.du-documents-prose[data-measure="full"] { --_line: none; }
+.du-documents-prose[data-leading="tight"] { --_leading: 1.6; --_gap: 0.85em; }
+.du-documents-prose[data-leading="loose"] { --_leading: 2.05; --_gap: 1.25em; }
+.du-documents-prose[data-typeface="serif"] { font-family: var(--du-font-display); }
+
+/* ---------- 节奏：块与块之间只由后一块的上边距决定 ---------- */
+
+.du-documents-prose :where(p, ul, ol, blockquote, pre, hr, table, figure, details, dl, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+}
+
+.du-documents-prose :where(* + p, * + ul, * + ol, * + blockquote, * + pre, * + table, * + dl) {
+  margin-top: var(--_gap);
+}
+
+.du-documents-prose :where(* + figure, * + details, * + .du-documents-table, * + .du-documents-callout, * + .du-documents-math[data-display], * + .du-documents-code) {
+  margin-top: calc(var(--_gap) * 1.2);
+}
+
+/* ---------- 标题 ---------- */
+
+.du-documents-prose :where(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  color: var(--du-ink);
+  font-weight: var(--du-weight-strong);
+  line-height: 1.38;
+  text-wrap: balance;
+  scroll-margin-top: 4em;
+}
+
+.du-documents-prose :where(h1) { font-size: 1.95em; letter-spacing: -0.012em; line-height: 1.28; }
+.du-documents-prose :where(h2) { font-size: 1.42em; letter-spacing: -0.006em; }
+.du-documents-prose :where(h3) { font-size: 1.18em; }
+.du-documents-prose :where(h4) { font-size: 1.04em; }
+.du-documents-prose :where(h5, h6) { color: var(--du-subtle); font-size: 0.94em; }
+
+.du-documents-prose :where(* + h1) { margin-top: 1.5em; }
+.du-documents-prose :where(* + h2) { margin-top: 2em; }
+.du-documents-prose :where(* + h3) { margin-top: 1.75em; }
+.du-documents-prose :where(* + h4, * + h5, * + h6) { margin-top: 1.6em; }
+.du-documents-prose :where(h1 + *, h2 + *) { margin-top: 0.75em; }
+.du-documents-prose :where(h3 + *, h4 + *, h5 + *, h6 + *) { margin-top: 0.5em; }
+
+/* 单独打开的一篇：标题在页面里降了级，看起来仍是它自己的大小 */
+.du-documents-prose[data-titles="own"] :where([data-level]) { color: var(--du-ink); font-size: 1em; }
+.du-documents-prose[data-titles="own"] :where([data-level="1"]) { font-size: 1.47em; line-height: 1.32; }
+.du-documents-prose[data-titles="own"] :where([data-level="2"]) { font-size: 1.2em; }
+.du-documents-prose[data-titles="own"] :where([data-level="3"]) { font-size: 1.07em; }
+
+.du-documents-heading-number {
+  margin-inline-end: 0.6em;
+  color: var(--du-faint);
+  font-weight: var(--du-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-heading-link {
+  display: inline-block;
+  height: 0;
+  margin-inline-start: 0.25em;
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+.du-documents-heading-link > * {
+  translate: 0 -50%;
+}
+
+:is(h1, h2, h3, h4, h5, h6):hover > .du-documents-heading-link,
+.du-documents-heading-link:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .du-documents-heading-link { opacity: 0.6; }
+}
+
+/* ---------- 段落 ---------- */
+
+.du-documents-prose :where(p) {
+  text-wrap: pretty;
+}
+
+.du-documents-prose[data-justify] :where(p, li) {
+  text-align: justify;
+  text-justify: inter-character;
+}
+
+/* 中文书的样子：段首空两格，段间不空行 */
+.du-documents-prose[data-indent] .du-documents-body > p {
+  text-indent: 2em;
+}
+
+.du-documents-prose[data-indent] .du-documents-body > p + p {
+  margin-top: 0.1em;
+}
+
+.du-documents-prose :where(strong) {
+  font-weight: var(--du-weight-strong);
+}
+
+.du-documents-prose :where(em[data-han="dots"]) {
+  font-style: normal;
+  text-emphasis: filled dot color-mix(in srgb, currentColor 70%, transparent);
+  text-emphasis-position: under right;
+}
+
+.du-documents-prose :where(em[data-han="kai"]) {
+  font-family: "LXGW WenKai", "Kaiti SC", STKaiti, KaiTi, var(--du-font-display);
+  font-style: normal;
+}
+
+.du-documents-prose :where(s) {
+  color: var(--du-subtle);
+  text-decoration-color: var(--du-faint);
+}
+
+.du-documents-prose :where(u) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.du-documents-prose :where(sup, sub) {
+  font-size: 0.74em;
+  line-height: 0;
+}
+
+.du-documents-inline-mark {
+  padding-inline: 0.12em;
+  border-radius: 0.2em;
+  background-color: light-dark(#fbeaa8, #5a4a18);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.du-documents-prose :where([data-align="center"]) { text-align: center; }
+.du-documents-prose :where([data-align="right"]) { text-align: end; }
+
+/* 文档自己带着的修订 */
+.du-documents-inline-added { color: var(--du-success-ink); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+.du-documents-inline-removed { color: var(--du-danger-ink); }
+
+.du-documents-prose :where(a:not([class])) {
+  border-radius: 2px;
+  color: var(--du-accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--du-accent-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color var(--du-fast) var(--du-ease);
+}
+
+.du-documents-prose :where(a:not([class])):hover {
+  text-decoration-color: currentColor;
+}
+
+.du-documents-prose :where(a, summary, pre, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 2px;
+}
+
+.du-documents-prose :where(code) {
+  font-family: var(--du-font-mono);
+  font-size: 0.88em;
+  font-variant-ligatures: none;
+  text-autospace: no-autospace;
+}
+
+.du-documents-prose :where(:not(pre) > code) {
+  padding: 0.14em 0.38em;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-muted);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.du-documents-prose :where(kbd) {
+  padding: 0.1em 0.42em;
+  border: 1px solid var(--du-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-surface);
+  font-family: var(--du-font);
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.du-documents-mention {
+  padding: 0.06em 0.3em;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+}
+
+.du-documents-inline-image {
+  max-height: 1.5em;
+  vertical-align: -0.3em;
+}
+
+.du-documents-math {
+  font-family: "Cambria Math", "STIX Two Math", var(--du-font-display);
+  font-style: italic;
+}
+
+.du-documents-math[data-display] {
+  padding: 0.6em 1em;
+  overflow-x: auto;
+  text-align: center;
+  white-space: pre;
+}
+
+/* ---------- 列表 ---------- */
+
+.du-documents-prose :where(ul, ol) {
+  padding-inline-start: 1.7em;
+}
+
+.du-documents-prose :where(li) {
+  padding-inline-start: 0.2em;
+}
+
+.du-documents-prose :where(li + li) {
+  margin-top: 0.3em;
+}
+
+.du-documents-prose :where([data-loose] > li + li) {
+  margin-top: 0.85em;
+}
+
+.du-documents-prose :where(li > ul, li > ol) {
+  margin-top: 0.3em;
+}
+
+.du-documents-prose :where(ul > li)::marker {
+  color: var(--du-faint);
+}
+
+.du-documents-prose :where(ol > li)::marker {
+  color: var(--du-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.du-documents-prose :where(ol) { list-style-type: decimal; }
+.du-documents-prose :where(ul) { list-style-type: disc; }
+.du-documents-prose :where(ul ul) { list-style-type: circle; }
+.du-documents-prose :where(ul ul ul) { list-style-type: square; }
+
+.du-documents-prose :where([data-tasks]) {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.du-documents-prose :where(li[data-task]) {
+  position: relative;
+  padding-inline-start: 1.75em;
+}
+
+.du-documents-prose :where([data-tasks] > li:not([data-task])) {
+  margin-inline-start: 1.7em;
+  list-style: disc;
+}
+
+.du-documents-prose :where(li[data-task] > .du-documents-task + *) {
+  margin-top: 0;
+}
+
+.du-documents-task {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc((var(--_leading) * 1em - 1.1em) / 2);
+  display: grid;
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+  place-content: center;
+  border: 1.5px solid var(--du-line-strong);
+  border-radius: 0.28em;
+  appearance: none;
+  background-color: var(--du-surface);
+  font-size: inherit;
+  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
+}
+
+.du-documents-task::before {
+  width: 0.62em;
+  height: 0.62em;
+  background-color: var(--du-on-accent);
+  clip-path: polygon(14% 47%, 0 62%, 38% 97%, 100% 20%, 85% 7%, 37% 69%);
+  content: "";
+  scale: 0;
+  transition: scale var(--du-normal) var(--du-ease-spring);
+}
+
+.du-documents-task:checked {
+  border-color: var(--du-accent);
+  background-color: var(--du-accent);
+}
+
+.du-documents-task:checked::before { scale: 1; }
+.du-documents-task:not(:disabled) { cursor: pointer; }
+.du-documents-task:not(:disabled, :checked):hover { border-color: var(--du-accent); }
+
+.du-documents-task:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 2px;
+}
+
+.du-documents-prose :where(li[data-task="done"] > p) {
+  color: var(--du-subtle);
+}
+
+/* ---------- 引用与分隔 ---------- */
+
+.du-documents-prose :where(blockquote) {
+  padding: 0.1em 0 0.1em 1.15em;
+  border-inline-start: 3px solid var(--du-line-strong);
+  color: var(--du-subtle);
+}
+
+.du-documents-prose :where(blockquote > footer) {
+  margin-top: 0.5em;
+  color: var(--du-faint);
+  font-size: 0.9em;
+}
+
+.du-documents-prose :where(blockquote > footer)::before {
+  content: "—— ";
+}
+
+.du-documents-prose :where(hr) {
+  width: 100%;
+  height: 1px;
+  border: 0;
+  background-color: var(--du-line);
+}
+
+.du-documents-prose :where(* + hr, hr + *) {
+  margin-top: 2em;
+}
+
+.du-documents-prose :where(dt) { font-weight: var(--du-weight-strong); }
+.du-documents-prose :where(dd) { margin: 0.2em 0 0.8em 1.5em; }
+
+/* ---------- 还在写 ---------- */
+
+.du-documents-article[data-writing] .du-documents-body > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
+.du-documents-article[data-writing] .du-documents-body:empty::after,
+.du-documents-article[data-writing] .du-documents-body > :last-child:is(ul, ol) > li:last-child > p:last-child::after,
+.du-documents-article[data-writing] .du-documents-body > :last-child:is(ul, ol) > li:last-child > :is(ul, ol):last-child > li:last-child > p:last-child::after,
+.du-documents-article[data-writing] .du-documents-body > blockquote:last-child > p:last-child::after {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-inline-start: 0.15em;
+  border-radius: 1px;
+  background-color: var(--du-accent);
+  content: "";
+  vertical-align: -0.14em;
+  animation: du-documents-caret 1.1s steps(2, jump-none) infinite;
+}
+
+@keyframes du-documents-caret {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
+}
+
+/* ---------- 标注 ---------- */
+
+.du-documents-mark {
+  --_tint: light-dark(#ffe58a, #6b5615);
+  --_edge: light-dark(#d9a700, #e4bd45);
+
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--_tint) 62%, transparent);
+  color: inherit;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color var(--du-fast) var(--du-ease);
+}
+
+.du-documents-mark[data-tone="green"] { --_tint: light-dark(#bfe6b5, #2f5b35); --_edge: light-dark(#4c9a3f, #86c98a); }
+.du-documents-mark[data-tone="blue"] { --_tint: light-dark(#bcdcf7, #26527a); --_edge: light-dark(#3f86c4, #84b8e6); }
+.du-documents-mark[data-tone="pink"] { --_tint: light-dark(#fbcbd9, #6f3048); --_edge: light-dark(#d05a83, #ec9ab6); }
+.du-documents-mark[data-tone="purple"] { --_tint: light-dark(#dccff5, #4b3b75); --_edge: light-dark(#8762c9, #b8a0ea); }
+
+.du-documents-mark[data-du-mark] { cursor: pointer; }
+
+/* 有话要说的那种：底色更淡，多一条线 */
+.du-documents-mark[data-look="comment"] {
+  background-color: color-mix(in srgb, var(--_tint) 38%, transparent);
+  box-shadow: inset 0 -2px 0 var(--_edge);
+}
+
+.du-documents-mark[data-look="highlight"]:hover,
+.du-documents-mark[data-look="comment"]:hover { background-color: color-mix(in srgb, var(--_tint) 82%, transparent); }
+
+.du-documents-mark[data-look="highlight"][data-active],
+.du-documents-mark[data-look="comment"][data-active] { background-color: var(--_tint); }
+
+.du-documents-mark[data-look="added"] {
+  background-color: var(--du-added);
+  color: var(--du-success-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.du-documents-mark[data-look="removed"] {
+  background-color: var(--du-removed);
+  color: var(--du-danger-ink);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.du-documents-mark[data-look="added"][data-active] { background-color: var(--du-added-strong); }
+.du-documents-mark[data-look="removed"][data-active] { background-color: var(--du-removed-strong); }
+.du-documents-mark[data-ghost] { user-select: none; }
+
+.du-documents-prose .du-documents-mark:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+/* 查找与待写批注的着色，由 CSS Custom Highlight 画 */
+::highlight(du-documents-find) {
+  background-color: var(--du-found);
+  color: var(--du-on-found);
+}
+
+::highlight(du-documents-find-current) {
+  background-color: var(--du-found-now);
+  color: var(--du-on-found-now);
+}
+
+::highlight(du-documents-pending) {
+  background-color: light-dark(#f3d6c8, #5c3526);
+}
+
+/* 刚跳到的地方亮一下 */
+[data-du-flash] {
+  animation: du-documents-flash 1.8s var(--du-ease);
+}
+
+@keyframes du-documents-flash {
+  0%, 35% { background-color: var(--du-accent-soft); box-shadow: 0 0 0 6px var(--du-accent-soft); border-radius: 3px; }
+  100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; border-radius: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-documents-article[data-writing] *::after { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .du-documents-mark { background-color: Mark; color: MarkText; }
+}
+
+@media print {
+  .du-documents-prose { max-width: none; font-size: 11pt; }
+  .du-documents-prose :where(h1, h2, h3, h4) { break-after: avoid; }
+  .du-documents-prose :where(figure, table, blockquote) { break-inside: avoid; }
+}
+
+/* 夹在界面里的一小段：字号行高随外面 */
+.du-documents-inline.du-documents-inline {
+  display: inline;
+  max-width: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}

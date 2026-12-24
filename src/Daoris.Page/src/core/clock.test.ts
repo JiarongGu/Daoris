@@ -11,6 +11,7 @@ test("a held clock is the instant how long ago and whether it is today are told 
   holdClock(held);
 
   assert.equal(now(), Date.parse(held));
+  assert.equal(ago("2026-12-01T11:59:45Z"), lang === "zh-Hans" ? "刚刚" : "Just now");
   assert.equal(ago("2026-12-01T11:22:00Z"), new Intl.NumberFormat(lang, { style: "unit", unit: "minute", unitDisplay: "narrow" }).format(38));
   assert.equal(short(held), new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(new Date(held)));
 });

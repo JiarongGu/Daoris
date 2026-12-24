@@ -18,14 +18,14 @@ distinct ended name, including names it never opened. Repeated ends share the en
 Recovery can settle a launch even if its open never reached Hal. Starting with an empty
 table after Hal dies relies on its death killing everything it started.
 
-On Windows the [grandchild check](../../tests/Daoris.Hal.Windows.Tests/SystemProcessesTests.cs)
+On Windows the [grandchild check](../../tests/Packages/Daoris.Hal.Windows.Processes.Tests/SystemProcessesTests.cs)
 caught two early answers in seven runs. The grandchild's handle was still unsignalled
 even with zero active processes in the group's last reading. In seven runs after
 the fix the handle had signalled and the count was zero at every answer.
 If Windows drops a grandchild's join notice entirely, the job count alone covers it.
 Zero requires its last thread to have exited. Handle rundown may lag, but none of
 the grandchild's code can still be running.
-One second on Hal's supplied clock covers the whole end across all nesting and rejected starts.
+Ten seconds on Hal's supplied clock cover the whole end, including [cleanup of rejected starts](148-ending-programs.md).
 At the bound Hal answers failed, never done. This keeps the bounded
 verification in [Orca's teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 and uses the job Hal already holds in place of a process snapshot or a second kill path.
@@ -99,7 +99,7 @@ the destination awaits admission. The destination can die even before reporting 
 The close covers every launch of that run and precedes `session.closed` even for a
 resident hand-back. A stop with a run records `Stopping` until settlement can write
 `run.closed` before `Stopped`. The opening already says whether the run was a summary.
-The settlement input also carries the run's measured usage and wall time in memory.
+The settlement input also carries in memory [what the run cost](176-sharing-a-machine.md), if it was measured whole.
 Only after commit can a clean run [teach admission](50-admission.md#what-survives)
 under the provider in its opening, including a summary's own provider.
 
@@ -109,9 +109,9 @@ step from that fold. A recorded result already bars Say. Before the sink seals,
 the [stdout drain](45-codex-driver.md#steering) can still supply receipts for
 [mid-turn offers](41-runtime.md#mid-turn-offers).
 
-The [store](../../src/Daoris.Kernel/Store.cs) classifies
+The [store](../../src/Core/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
-[RecordWrites](../../src/Daoris.Hal.Protocol/RecordWrites.cs) retries a rolled-back
+[RecordWrites](../../src/Core/Daoris.Kernel/RecordWrites.cs) retries a rolled-back
 write after `Policy.Backoff` within the runtime lease. The runtime chooses the deadline and which
 replies can repeat. The kernel's own retry interval governs its timer. The life schedules live
 settlement retries in its inbox with the same deadline so it can still fold incoming facts.
@@ -206,6 +206,10 @@ when the supervisor installs a replacement. Even after it expires, the same
 session must have recorded a new fact since recovery before it can recover again.
 If recovery fails or a loss exceeds either limit, `RunAsync` faults with
 `RuntimeService.RestartRequired`, naming the session and preserving the cause.
+
+Files an agent hands back are copied [beside the read loop](../../src/Daoris.Runtime/HandIn.cs). If the answer cannot be
+recorded within the runtime lease, the take ends with its renewal and the request is offered again, to this runtime or to
+the next. Neither that nor a request group that could not be left in time hides `RestartRequired` or turns a quit into a fault.
 
 The [crash matrix](../../tests/Daoris.Runtime.Tests/LaunchTests.cs) loses the kernel
 or one life at the same opening and closing boundaries. It also loses a life

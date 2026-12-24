@@ -1,0 +1,133 @@
+.du-media-seek {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 20px;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.du-media-seek[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.du-media-seek-rail {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  height: 4px;
+}
+
+.du-media-seek-rail > span {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--du-line-strong);
+  transition: transform var(--du-fast) var(--du-ease);
+}
+
+.du-media-seek-rail > [data-current],
+.du-media-seek[data-scrubbing] [data-current] {
+  transform: scaleY(1.7);
+}
+
+.du-media-seek-rail i {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.du-media-seek-rail i[data-kind="buffered"] {
+  background: color-mix(in srgb, var(--du-subtle) 45%, transparent);
+}
+
+.du-media-seek-rail i[data-kind="played"] {
+  background: var(--du-accent);
+}
+
+.du-media-seek-knob {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: var(--du-accent);
+  transform: scale(0);
+  transition: transform var(--du-fast) var(--du-ease);
+}
+
+.du-media-seek:is(:hover, :focus-visible, [data-scrubbing]) .du-media-seek-knob {
+  transform: none;
+}
+
+.du-media-seek:focus-visible .du-media-seek-knob {
+  box-shadow: var(--du-focus);
+}
+
+@media (hover: none) {
+  .du-media-seek-knob {
+    transform: none;
+  }
+}
+
+.du-media-seek-tick {
+  position: absolute;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--du-media-tone);
+  transition: transform var(--du-fast) var(--du-ease);
+}
+
+.du-media-seek-tick[data-near] {
+  transform: scale(1.6);
+}
+
+.du-media-seek-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: var(--du-media-tip);
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 180px;
+  padding: var(--du-space-1);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-raised);
+  color: var(--du-ink);
+  box-shadow: 0 0 0 1px var(--du-line), var(--du-shadow-2);
+  font-size: var(--du-text-xs);
+  line-height: 1.4;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.du-media-seek-tip > :is(canvas, img) {
+  display: block;
+  max-width: 160px;
+  border-radius: var(--du-radius-xs);
+}
+
+.du-media-seek-tip > span {
+  max-width: 100%;
+  overflow: hidden;
+  padding-inline: var(--du-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-media-seek-tip > time {
+  padding-inline: var(--du-space-1);
+  color: var(--du-subtle);
+  font-variant-numeric: tabular-nums;
+}

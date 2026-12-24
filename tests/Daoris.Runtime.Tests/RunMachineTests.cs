@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime.Tests;
@@ -21,9 +22,9 @@ public sealed class RunMachineTests
         {
             if (ended) opening.Report(death);
             else machine.Seal();
-        }, _ => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
+        }, (_, _) => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
         var cast = new Cast(Rig.Provider);
-        var start = new RunStart("s", 1, cast, Harness.Full, ImmutableSortedDictionary<string, RunDoor>.Empty,
+        var start = new RunStart("s", 1, cast, OwnRules.Free, ImmutableSortedDictionary<string, RunDoor>.Empty,
             [], null, null, "/work", ImmutableSortedDictionary<string, string>.Empty);
         var seed = new RunPlan.Seed(new Session("s").Assemble(), new("s", 1, cast, null, Opening.Cold, Seeding.Native, [], 100, 0), start);
         var sent = new List<object>();
@@ -41,10 +42,10 @@ public sealed class RunMachineTests
         var routes = new RunExits();
         RunMachine.Registration request = null!;
         var machine = new RunMachine(rig.Window, routes, default, Writes(rig),
-            item => request = (RunMachine.Registration)item, _ => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
+            item => request = (RunMachine.Registration)item, (_, _) => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));
-        var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), Patience.Token);
+        var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), default, Patience.Token);
         await machine.RegisterAsync(request, new Session("s"), 1, _ => Task.CompletedTask);
         var tree = (await start.WaitAsync(Patience.Token)).Required();
         using var streams = tree.Streams;
@@ -109,7 +110,7 @@ public sealed class RunMachineTests
         }
 
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => throw new NotSupportedException();
-        public ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content) => throw new NotSupportedException();
+        public ValueTask<(IDisposable? Hold, string? Holder)> TryHoldAsync(string path, IReadOnlyDictionary<string, string> says) => throw new NotSupportedException();
         public ValueTask CreateFolderAsync(string path = "") => throw new NotSupportedException();
         public void Dispose() => disposing?.Invoke();
     }

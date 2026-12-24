@@ -14,74 +14,52 @@ public abstract record RunPlan
         internal Seed Refused() => Send(Window, Opened with { How = Opening.Refused }, Start);
     }
 
-    internal static string? Unavailable(Given given, Card? card) => given.Refusal is { } why ? why
-        : given.Cast.Provider is not { } provider ? "no provider is cast for it"
-        : card is null ? $"no driver serves the provider {provider}"
-        : !card.Supports(given.Harness)
-            ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
-
-    /// <summary>Why the driver cannot carry the session as it must run, none where it can: a reading needs a driver that keeps it read-only.</summary>
-    internal static string? Unfit(Session session, Card card) =>
-        session.ReadOnly && !card.ReadOnly && !card.Restrictable ? "cannot run read-only" : null;
-
-    internal static string? Excess(Window window, Entry? next, int? limit, Report.Fill? live = null)
+    /// <summary><paramref name="account"/> is what is known of the models on the account the attempt was given.</summary>
+    public static RunPlan Decide(Session session, Card? driver, Given given, int reserve, Do.Open? request = null, AccountModels? account = null)
     {
-        if (limit is null) return null;
-        var (fill, input) = window.Cost(next, live);
-        return fill > limit ? $"the window needs {fill} tokens, past the limit of {limit}"
-            : fill > limit - input ? $"the window with its next input is past the limit of {limit} tokens" : null;
-    }
-
-    internal static Entry Prompt(int number) => new(number, Entry.Summarise,
-        "Summarise this part of the session briefly for the next turn. Keep goals, decisions, evidence, references and unfinished work. Return only the summary.");
-
-    internal static (Cast Cast, int? Limit)? Resolve(Session session, Card card, Cast cast, int reserve)
-    {
-        if (card.Resolve(cast.Model) is not { } model) return null;
-        cast = cast with { Model = model.Name };
-        return (cast, session.LimitFor(cast, reserve, card));
-    }
-
-    public static RunPlan Decide(Session session, Card card, Given given, int reserve, Do.Open? request = null)
-    {
-        if (Resolve(session, card, given.Cast, reserve) is not { } resolved)
-            return new Failure($"no window for model {given.Cast.Model} on {given.Cast.Provider}");
-        var (cast, limit) = resolved;
+        if (Fitness.Unavailable(given, driver, session.ReadOnly) is { } unfit) return new Failure(unfit);
+        var card = driver!;
+        var size = session.Readings.SizeFor(given.Cast, card, reserve, account);
+        var (cast, limit) = (size.Cast, size.Limit);
         var summary = request?.Summary;
         var input = session.NextInput;
         Window window;
-        if (summary is null) window = session.Assemble(card.Seeding);
+        if (summary is null)
+        {
+            var reader = given.Doors.GetValueOrDefault(Sources.Door) is { Cell: Cell.Allow, Is: not DoorIs.Own } ? Sources.Door : null;
+            window = Window.Assemble(session.Entries, session.Delivered, card.Seeding, reader);
+        }
         else
         {
-            input = Prompt(session.NextNumber);
-            window = Window.Assemble(session.Entries, request!.Source.SelectMany(s => s.Numbers()), card.Seeding);
-            if (limit is { } known) window = window.Fitting(known - Window.Native(input).Size, card.Seeding);
+            input = SummaryPlan.Request(session.NextNumber);
+            window = SummaryPlan.Reads(session.Entries, request!.Source, input, card.Seeding, limit);
         }
-        if (Excess(window, input, limit) is { } why) return new Failure(why);
+        if (window.Excess(input, limit) is { } why) return new Failure(why);
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
-            { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned, AccountId = given.AccountId };
+            { Whole = size.Whole, Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned, AccountId = given.AccountId, Site = given.Site };
         var doors = RunDoor.Offered(given);
-        var harness = given.Harness;
         if (session.ReadOnly)
         {
-            if (Unfit(session, card) is { } unfit) return new Failure($"The driver {unfit}.");
-            if (!card.ReadOnly) harness = Harness.Restricted;
             // Only Work can start a leased reader. Intersect its list with the
-            // role's offered doors. Proof readers need only the hand-back.
-            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack && !session.ReaderDoors.Contains(name)
+            // role's offered doors. Proof readers need only the hand-back, and the way back to what they were given the beginning of.
+            doors = doors.RemoveRange(doors.Keys.Where(name => name is not (Session.HandBack or Sources.Door) && !session.ReaderDoors.Contains(name)
                 && !session.ReaderMay.Contains(name)));
             if (summary is null && !doors.ContainsKey(Session.HandBack)) return new Failure("A reading needs hand_back.");
             if (summary is null && session.ReaderDoors.Any(name => !doors.ContainsKey(name)))
                 return new Failure("The role lacks a required reading door.");
         }
-        var start = new RunStart(session.Id, opened.Run, cast, harness, doors, [], null, null, session.Folder, given.Env)
-            { ReadOnly = session.ReadOnly };
-        if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast && last.AccountId == given.AccountId
-            && window.PrefixLength(session.Covered) is { } skip)
+        var start = new RunStart(session.Id, opened.Run, cast, given.Own, doors, [], null, null, session.Folder, given.Env)
+            { ReadOnly = session.ReadOnly, Setup = summary is not null ? Setup.None : session.ReadOnly ? given.ReaderSetup : given.Setup };
+        if (summary is null && GoesOn(session, card, cast, given, window) is var (mark, skip))
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);
         return Send(window, opened, start);
     }
+
+    /// <summary>The mark the maker's program can go on from and how much of the window it has by then, none where it has to read all of it.</summary>
+    internal static (string Mark, int Has)? GoesOn(Session session, Card card, Cast cast, Given given, Window window) =>
+        card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast && last.AccountId == given.AccountId && last.Site == given.Site
+            && window.PrefixLength(session.Covered) is { } has ? (mark, has) : null;
 
     static Seed Send(Window window, SessionFact.RunOpened opened, RunStart start, int skip = 0, string? mark = null)
     {
@@ -102,9 +80,13 @@ public sealed partial class RuntimeService
     /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
     Card? Describe(Cast cast) => Provider(cast).Item2;
 
+    /// <summary>What is known of the models on the account a cast runs on where the session works (<see cref="ProviderAccounts.Models"/>). None in a host
+    /// that keeps no accounts.</summary>
+    Func<Cast, string?, AccountModels?> ModelsAt(Session session) => (cast, id) => logins?.Models(session.Place, session.Role, cast, id);
+
     /// <summary>A session's maker: the family of the model it last ran (D35), as a reader's is reported, or none before it ran.</summary>
     string? MakerOf(string id) => Table().GetValueOrDefault(id) is { LastWork: { } work } s && Describe(work.Cast) is { } card
-        && (s.WorkModel ?? work.Cast.Model ?? card.Resolve(null)?.Name) is { } model ? card.FamilyOf(model) : null;
+        && (s.Readings.Model ?? work.Cast.Model ?? card.Resolve(null)?.Name) is { } model ? card.FamilyOf(model) : null;
 
     /// <summary>The makers a reading avoids, in order, each the family of the model its session last ran; none for one not known.</summary>
     IReadOnlyList<string?> Avoided(Session session) => [.. session.Avoid.Select(MakerOf)];
@@ -141,30 +123,38 @@ public sealed partial class RuntimeService
         var accounts = AccountsAt(session);
         var now = clock.GetUtcNow();
         var primary = profile.Pinned ? profile.Cast : profile.Cast with { Account = null };
+        var passed = new List<string>();
         var picked = await PickAsync(Ready(), Avoided(session)).ConfigureAwait(false);
-        return picked is { } p ? (p.Choice, null) : (null, "No read-only cast is ready for " + session.Role);
+        return picked is { } p ? (p.Choice, null) : (null, $"No read-only cast is ready for {session.Role}: {string.Join("; ", passed)}");
 
         async IAsyncEnumerable<(Given, string)> Ready()
         {
             foreach (var cast in profile.Cast.Following(profile.Next, profile.Pinned).Prepend(primary))
             {
-                if (Describe(cast) is not { } card || RunPlan.Unfit(session, card) is not null || card.Maker(cast.Model) is not { } maker) continue;
+                var card = Describe(cast);
+                if (Fitness.Of(cast, card, profile.Own, readOnly: true) is { } unfit) { passed.Add(Fitness.Said(unfit)); continue; }
                 var spent = accounts.Where(a => a.Key.Provider == cast.Provider && a.Value.Limit?.Next > now)
                     .Select(a => a.Key.Account).ToArray();
-                var (choice, _) = await ExplainAsync(session, cast, spent.OfType<string>(), ct).ConfigureAwait(false);
-                if (choice is null || spent.Contains(choice.Cast.Account) || RunPlan.Unavailable(choice, card) is not null ||
-                    CheckLaunch(choice) is not { MissingVariables.Length: 0 }) continue;
-                yield return (choice, maker);
+                var (choice, error) = await ExplainAsync(session, cast, spent.OfType<string>(), ct).ConfigureAwait(false);
+                var why = choice is null ? error ?? "configuration gave no answer" : spent.Contains(choice.Cast.Account) ? "its account is at a limit"
+                    : CheckLaunch(choice, readOnly: true) switch
+                    {
+                        { Refusal: { } refusal } => refusal,
+                        { MissingVariables: { Length: > 0 } missing } => $"its launch lacks {string.Join(", ", missing)}",
+                        _ => null,
+                    };
+                if (why is null) yield return (choice!, card!.Maker(cast.Model)!);
+                else passed.Add($"{Fitness.Name(cast)} is not ready: {why}");
             }
         }
     }
 
-    LaunchCheck? CheckLaunch(Given given)
+    LaunchCheck CheckLaunch(Given given, bool readOnly = false)
     {
-        if (Describe(given.Cast) is not { } card) return null;
-        bool Missing(string name) => string.IsNullOrWhiteSpace(ProgramEnvironment.Binding(given.Env, name, variables)?.Value);
-        return new(card.Supports(given.Harness), card.Resolve(given.Cast.Model) is not null,
-            [.. card.LaunchVariables.Where(Missing)]);
+        var card = Describe(given.Cast);
+        // A site gives every program there its own search path.
+        bool Missing(string name) => !(given.Site is not null && name == "PATH") && string.IsNullOrWhiteSpace(ProgramEnvironment.Binding(given.Env, name, variables)?.Value);
+        return new(given.Cast, Fitness.Of(given.Cast, card, given.Own, readOnly), given.Refusal, [.. (card?.LaunchVariables ?? []).Where(Missing)]);
     }
 
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
@@ -184,8 +174,8 @@ public sealed partial class RuntimeService
             }
         }
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
-        var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
-            : RunPlan.Decide(session, card!, HandOffs.Offering(session, given, Describe), policy.Reserve, opening);
+        var plan = RunPlan.Decide(session, card, Sources.Offering(session, HandOffs.Offering(session, given, Describe)), policy.Reserve, opening,
+            ModelsAt(session)(given.Cast, given.AccountId));
         if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
             && Accounts.GetValueOrDefault(AccountScope.Of(cast.Provider!, cast.Account, given.AccountId))?.Limit is { Last.Summary: true } reset
             && reset.Next > clock.GetUtcNow())
@@ -203,7 +193,9 @@ public sealed partial class RuntimeService
     {
         var place = life.Place;
         life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token, place: place), table.Writers.KeyComparer, canonicalFolder, place));
+            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, (name, grace) => EndLaunchAsync(name, life.Token, place: place, grace: grace),
+                table.Writers.KeyComparer, canonicalFolder, place,
+                seed.Opened.Site is { } site ? ct => sites.ReadAsync(site, false, ct) : null, forFolder));
         if (seed.Opened.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }

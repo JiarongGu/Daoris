@@ -26,11 +26,15 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     static readonly TimeSpan OpeningTimeout = TimeSpan.FromMinutes(1);
     const string TimedOut = "opening timed out";
 
+    // Every agent this transport speaks to finishes when its input ends.
+    static readonly ProgramGrace Grace = ProgramGrace.AtInputsEnd;
+
     long openingStarted;
-    bool ready, cancelled, refused, protocolFailure;
+    bool ready, cancelled, refused, protocolFailure, unsuited;
 
     protected string Tree => program.Tree;
     protected IMachine Machine => machine;
+    protected TimeProvider Clock => clock;
     readonly CancellationTokenSource stopping = new();
     protected CancellationToken Stopping => stopping.Token;
     protected abstract void Initialize();
@@ -73,11 +77,11 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
             {
                 token.ThrowIfCancellationRequested();
                 if (clock.GetElapsedTime(since) >= OpeningTimeout) throw new TimeoutException(TimedOut);
-                result = await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, token).ConfigureAwait(false);
+                result = await machine.StartAsync(plan.Program, plan.Arguments, plan.Folder, plan.Environment, Grace, token).ConfigureAwait(false);
             }
             catch (Exception e) { started.TrySetException(e); return; }
             if (token.IsCancellationRequested) started.TrySetCanceled(token);
-            if (!started.TrySetResult(result) && result.Value is { } late) await End(late).ConfigureAwait(false);
+            if (!started.TrySetResult(result)) result.Value?.Streams?.Dispose();
         });
         ProgramStarted program;
         try { program = (await started.Task.ConfigureAwait(false)).Required(); }
@@ -100,19 +104,10 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         {
             run?.stopping.Cancel();
             run?.stopping.Dispose();
-            await End(program).ConfigureAwait(false);
+            program.Streams?.Dispose();
             throw;
         }
         return await run.Open(ct, deadline.Token).ConfigureAwait(false);
-
-        async Task End(ProgramStarted program)
-        {
-            try
-            {
-                await Bounded(clock, token => machine.KillAsync(program.Tree, token)).ConfigureAwait(false);
-            }
-            finally { program.Streams?.Dispose(); }
-        }
     }
 
     async Task<IRun> Open(CancellationToken ct, CancellationToken deadline)
@@ -146,6 +141,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
 
     protected void Publish(Report report)
     {
+        if (report is Report.TurnEnded) turning = false;
         if (report is Report.RunEnded end)
         {
             // A terminal codec error can race disposal. Keep it through the
@@ -171,6 +167,13 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         Close(reason);
     }
 
+    /// <summary>The program will not run this cast as it was asked. A cold opening would end the same way, so a warm one says so too.</summary>
+    protected void Unsuited(string why)
+    {
+        unsuited = true;
+        Close(why);
+    }
+
     protected Task Call(CancellationToken ct, Action call)
     {
         lock (gate)
@@ -181,7 +184,12 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         return Task.CompletedTask;
     }
 
-    Task IRun.Turn(int turn, Entry input, CancellationToken ct) => Call(ct, () => Turn(turn, input));
+    Task IRun.Turn(int turn, Entry input, CancellationToken ct) => Call(ct, () =>
+    {
+        if (change is not null) throw new InvalidOperationException("an effort is being set");
+        turning = true;
+        Turn(turn, input);
+    });
     Task IRun.Say(int turn, Entry message, CancellationToken ct) => Call(ct, () => Say(turn, message));
     Task IRun.Decide(ActId act, bool allow, string? reason, CancellationToken ct) => Call(ct, () => Decide(act, allow, reason));
     Task IRun.Result(ActId act, ActEnd end, string text, CancellationToken ct) => Call(ct, () => Result(act, end, text));

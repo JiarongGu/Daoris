@@ -25,7 +25,6 @@ public sealed record BoardImpact(IReadOnlyList<string> Affected, Covered Coverag
 {
     public Words Status => MapRows.Status(Coverage);
     internal long Version { get; init; }
-    internal IReadOnlyDictionary<string, int>? Selection { get; init; }
 }
 
 /// <summary>Fold at record speed. Project only the latest snapshot on a Home paint.</summary>
@@ -33,6 +32,7 @@ sealed class MapRows
 {
     readonly RepositoryMap map = new();
     List<Row>? rows;
+    bool detailed;
     IReadOnlyDictionary<string, int>? shown;
     long version, seq;
     DateTimeOffset at;
@@ -40,17 +40,23 @@ sealed class MapRows
     public bool Apply(Read read)
     {
         if (!map.Apply(read.Message.Message)) return false;
-        (version, seq, at) = (read.Pos, read.Message.Seq, read.Message.At);
+        (version, seq, at) = (Math.Max(read.Pos, version + 1), read.Message.Seq, read.Message.At);
         rows = null;
         return true;
     }
 
-    public List<Row> Rows(IReadOnlyDictionary<string, int>? pages)
+    // Going between a registration and its full map changes the same row even without a new fact.
+    public List<Row> Rows(IReadOnlyDictionary<string, int>? pages, bool details)
     {
-        if (shown != pages) rows = null;
-        shown = pages;
-        return rows ??= Build();
+        if (!details) pages = null;
+        if (details != detailed || !new HashSet<KeyValuePair<string, int>>(shown ?? none).SetEquals(pages ?? none))
+            (rows, shown, detailed, version) = (null, pages, details, version + 1);
+        return rows ??= Build(details);
     }
+
+    // What a press may do rests on the whole map, also where no open place shows it, as from the console.
+    public List<Row> Unshown() => Build(details: true);
+    static readonly Dictionary<string, int> none = [];
 
     static Words Label<T>(T value) where T : struct, Enum =>
         new("map." + System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
@@ -78,21 +84,28 @@ sealed class MapRows
     public BoardImpact? Impact(BoardItem task, BoardImpact? prior)
     {
         if (task.Plain) return null;
-        if (prior?.Version == version && prior.Selection == shown) return prior;
+        if (prior?.Version == version) return prior;
         var id = $"impact/{task.Id}";
-        var report = map.Impact(task.Repository, task.Workspace, WorkService.StartBrief(task))
+        var report = map.Impact(task.Repository, task.Workspace, Grounds.Assignment(task).Text)
             ?.EvidencePage(Page(id), key => Page(Id(id, key)));
         return report is null ? null : new(report.Affected, report.Coverage, [.. report.Uses.Select(e => Evidence(id, e))], report.Page, report.Pages)
-            { Version = version, Selection = shown };
+            { Version = version };
     }
 
-    List<Row> Build()
+    List<Row> Build(bool details)
     {
         List<Row> result = [];
         List<string> repositories = [];
         foreach (var name in map.Repositories)
         {
             var id = $"map/{name}";
+            var registration = new Row(id, "repository", version, new("map.title"), at, at, new(seq))
+                { Text = name, Repository = map.Registration(name) };
+            if (!details)
+            {
+                result.Add(registration);
+                continue;
+            }
             var report = map.ForList(name, Page(id), key => Page(Id(id, key)));
             repositories.Add(id);
             string End(Edge edge)
@@ -113,9 +126,9 @@ sealed class MapRows
                 [.. report.Unmatched.Select(h => new Unresolved(h.Surface, Location.Of(h.Evidence), []))],
                 [.. report.Ambiguous.Select(a => new Unresolved(a.Consume.Surface, Location.Of(a.Consume.Evidence), a.Candidates))],
                 report.Others, report.Kinds, report.Page, report.Pages);
-            result.Add(new(id, "repository", version, new("map.title"), at, at, new(seq))
+            result.Add(registration with
             {
-                Text = name, Repository = map.Registration(name), Dependencies = list, Children = [.. list.Uses, .. list.UsedBy],
+                Dependencies = list, Children = [.. list.Uses, .. list.UsedBy],
                 State = Status(coverage),
                 Acts = list.Providers.Count == 0 ? ["refresh"] : ["refresh", "add"],
             });

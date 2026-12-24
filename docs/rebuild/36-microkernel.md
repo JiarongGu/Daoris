@@ -1,8 +1,8 @@
 # 36: the microkernel (D20)
 
-Daoris is built as an operating system for coding agents, from the inside out; what it is for is
-[the purpose](../purpose.md). This note covers its centre,
-`src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
+Daoris is an operating system for agents from many makers working together on any of one person's projects.
+See [the purpose](../purpose.md). This note covers its centre,
+`src/Core/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
 
 ## What the kernel promises the layers above (2026-12-19)
 
@@ -15,6 +15,8 @@ Daoris is built as an operating system for coding agents, from the inside out; w
   its ask is refused, or it is judged again as its timer fires), its deadline while no one has taken it, or an
   interruption; a live maker is told which.
 - A taking group gives a message to one take at a time; a watch reads without taking ([note 43](43-once.md) for once per group).
+- An intercepting group has each request and call of its kinds after the gate and before anyone can read it
+  ([note 100](100-plugin-services.md)).
 - After a restart every consumer is new; the last run's unkeyed requests, held messages and timers have ended. A keyed
   request survives. A started take is held for resume in a group that starts at commit, any message's, unless it is of
   an unkeyed request; a direct take only of a keyed request. What no take started stays in, or returns to, its group's
@@ -84,11 +86,14 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   - open and end a consumer, and set its attributes; an end is the kernel's broadcast `kernel.consumer.ended`
     (attributes `consumer` and `reason`), so a service that holds things for consumers, reading it through a group,
     lets that one's go (the open's end of the last run's consumers is marked by `kernel.opened` alone);
+  - say a consumer is away (`kernel.consumer.away`, `Away.cs`): requests only it, or one it opened, could take are refused
+    `unread` with the reason, those waiting and those that come, until it sends or reads again. Plain messages and cursors stay.
+    It is kept in memory only ([note 100](100-plugin-services.md#when-a-service-falls));
   - register and retire rules (a set belongs to its setter and ends with it, so each open retires every rule the last
     run's consumers set);
   - make a group (`kernel.group.create`), and join a consumer to it or let it leave (`join`, `leave`), each judged.
-    The gate reads the declaration's fields, including `kinds`, `watches`, `fromStart` and `startAtCommit`, and a join's group, its
-    kinds and the consumer joined;
+    The gate reads the declaration's fields, including `kinds`, `watches`, `intercepts`, `fromStart` and `startAtCommit`, and a
+    join's group, its kinds, whether it intercepts and the consumer joined. A group keeps the consumer that declared it last;
   - resume a held take by group and sequence, or withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by a taker's answer, by its maker's withdrawal (`kernel.withdraw`), with
   its maker or the consumer it is about (with the exceptions at open above), `unread` at once where no taking group reads it, at its deadline if untaken,
@@ -110,13 +115,18 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its held message's
   end, its taker is told. A timer is judged again when it fires; one refused then, or unread then (only a request no
   taking group reads, or one about a consumer that ended: any other broadcast no group reads stays in the record), is
-  told to its sender as refused, and so is a held message released unread. A sender that withdraws what it left waiting
+  told to its sender as refused, with the reason, and so is a held message released unread. A sender that withdraws what it left waiting
   (a request, a held message, a timer) is told it ended. Expiry comes first: each step first settles what has fallen
   due, the earliest first, as steps on time would have, so a request past its deadline that no one took ends timed out,
   its maker told so, whatever reaches it (its release, its withdrawal, a read), and one whose timer a late step fires
   times out in that same step, before any group could take it. The kernel's notices (`kernel.refused`, `timed_out`,
   `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and
   are written only while it lives.
+- **Interception** (`Interceptors.cs`) follows [note 100](100-plugin-services.md). A message with an interceptor is held as one
+  with an ask is, and each time it goes on it is judged again. `offers` keeps which group has it, so an open can end it.
+  `amended` links a changed message to the one that carries its new content.
+- **Standing** (`Standing.cs`) answers who stands in which group now, for the charter's services with a handle attached. The loop
+  answers it from the last written batch, and it leaves nothing in the record.
 - **Reading** (`Takes.cs`, `Microkernel.cs`) follows notes 40 and 43 (D26, D29), in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`). At open the kernel rebuilds each taking group's rows past its cursor, beside its takes (`takes`)
@@ -125,7 +135,7 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   the cursor. Each turn loads at most one batch of positions, leaving room for renewals and reads of takes alone.
   Broadcasts during the rebuild join the same reading at later positions. A watch keeps each admission even
   when its request ends before the read. Only taking groups skip ended work. Unread rows about a consumer stay in memory.
-  [Request history](../../src/Daoris.Kernel/RequestHistory.cs) looks up one sequence at a time. It supplies the
+  [Request history](../../src/Core/Daoris.Kernel/RequestHistory.cs) looks up one sequence at a time. It supplies the
   predecessor, ending order, latest late answer, ending, admission and direct start. The link and its wake
   are read together. The reader chooses what to follow and decodes bodies outside the store lock.
   A taken message leaves its reading for its take, kept in one place (`State.Takes`). A read takes:
@@ -203,8 +213,15 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   failed take, including those in the failed batch.
 
 ## Store compatibility
-The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 38 records the tools available to a [reader](67-recall.md)
+The record's version is `Version` in [`Store.cs`](../../src/Core/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
+and belongs to the record. Version 44 has a conversation opened from another one name [where its first lines were told](179-told-once.md)
+instead of holding them again. Version 43 adds `session.compact@1` to the runtime's stored request group.
+An older group would be refused during startup. A new home leaves the previous record with its own build.
+Version 42 records [where a run started](102-execution.md), keeps
+[files](103-materials.md) relative to the home and links [actions and receipts](104-recovery.md) across a handover.
+Version 41 keeps the [files handed back](101-results-kept.md) with a result, on the act, the
+session's end and the draft, and adds `act.accept@1` to Work's stored request group. Version 40 records which groups intercept, who declared each group, what an interceptor
+holds and what it changed ([note 100](100-plugin-services.md)). Version 38 records the tools available to a [reader](67-recall.md)
 when its role permits them, independently of the tools its job requires.
 Version 37 keeps the [original text](66-materials.md) supplied
 at opening and on a change of direction, including the selection sent with an assignment.
@@ -226,6 +243,8 @@ what it writes beside the `person` stamp. Version 29 stored optional token count
 amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
 on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
 and recorded the blob ID alongside each retained result. Browse replies keep references only.
+That ID no longer needs the request, and nothing sends it. The group keeps the kind, since a group without it
+would be refused on every existing record. Take it out when the version next changes for another reason.
 Version 26 added `copies.browse@1` to the Copies request group
 and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
 records the target and reason for reusing evidence. It also stores page visits in

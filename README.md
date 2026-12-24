@@ -8,6 +8,7 @@ and the person's settings govern what it may do (D39).
 > 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
 
 The first redesign in [the current plan](ROADMAP.md) follows [one request across agents](docs/rebuild/57-renewal.md).
+See [the project map and package commands](docs/rebuild/140-packages.md) to work on Git, WSL or command lines independently.
 It uses a draft announcement to test how agents handle a change of mind, independent checking and a restart.
 [The earlier runs](docs/rebuild/55-own-work.md) used software development as their example. Repository
 registration, checks and landing belong to that use of Daoris.
@@ -25,7 +26,8 @@ dotnet run --project src/Daoris.Desktop
 On Home, use **New task** to give the team a request and materials.
 Open a task on the work board to see its assignments and result. **New
 session** opens a conversation with one role. Settings holds the accounts
-and roles. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
+and roles. With Claude Code installed and signed in, [adding an account by name](docs/rebuild/197-independent-desktop.md)
+is all it takes to begin. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
 `DAORIS_HOME` to keep another project's desktop data separately.
 
 ## Use Daoris from a terminal
@@ -33,6 +35,12 @@ and roles. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
 Close the desktop and run `daoris-host serve --seat console` with the same `DAORIS_HOME`.
 Type `help`, `open workspace` or `watch home`. Use `quit` before opening the desktop again.
 The [console guide](docs/rebuild/51-surface.md#3-console) covers commands, JSON lines and retries.
+
+## Add to it
+
+*Settings → Extensions → Add from a folder* takes a plugin with tools and skills, or native code that brings a model
+provider, a service, a window panel, a plugin format or the system layer itself. [The examples](examples/README.md)
+show how to write each, outside this repository too.
 
 ## The doctrine command
 

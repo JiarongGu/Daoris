@@ -10,10 +10,10 @@ sealed class Table(Handle handle, TimeProvider clock)
     readonly HashSet<string> barred = new(StringComparer.Ordinal);
     volatile bool stopping;
 
-    sealed record Held(string Name, long Holder, IAsyncDisposable Thing)
+    sealed record Held(string Name, long Holder, IAsyncDisposable Thing, Grace Grace = default)
     {
         public bool Unclaimed;
-        public Task? Releasing;
+        public Task? Giving, Releasing;
     }
 
     const char Marker = '~';
@@ -22,16 +22,18 @@ sealed class Table(Handle handle, TimeProvider clock)
         group is null ? $"{Marker}{seq}" : $"{group}/{Marker}{seq}";
 
     public static string GroupName(string? name) =>
-        name is null || name.Split('/').Any(part => part.Length == 0 || part[0] == Marker)
-            ? throw new ArgumentException("group components must be nonempty and cannot start with '~'") : name;
+        name is not { Length: > 0 } || name[0] == Marker || name.Contains('/')
+            ? throw new ArgumentException("a group's name is not empty, does not start with '~' and holds no '/'") : name;
+
+    /// <summary>The group itself, or a tree started in it.</summary>
+    public static bool Within(string name, string group) => name == group || name.StartsWith(group + "/", StringComparison.Ordinal);
 
     // The service orders acts on this group. No unrelated act can generate its name.
-    public IGroup? Open(string name, long holder, Func<IGroup> open)
+    public bool Open(string name, long holder, Func<IGroup> open)
     {
-        lock (held) if (held.ContainsKey(name) || barred.Contains(name)) return null;
-        var group = open();
-        Hold(name, holder, group);
-        return group;
+        lock (held) if (held.ContainsKey(name) || barred.Contains(name)) return false;
+        Hold(name, holder, open());
+        return true;
     }
 
     public void Hold(string name, long holder, IAsyncDisposable thing) => Add(new(name, holder, thing));
@@ -41,26 +43,25 @@ sealed class Table(Handle handle, TimeProvider clock)
         lock (held) held.Add(entry.Name, entry);
     }
 
-    // Snapshot before measuring. A group can wait for a start and keeps its last reading after release.
+    // Snapshot before measuring. A group still ending uses the machine until its last program is gone.
     public List<(string Name, IGroup Group)> LiveGroups(IEnumerable<string> names)
     {
         List<(string, IGroup)> live = [];
         lock (held)
             foreach (var name in names)
-                if (held.GetValueOrDefault(GroupName(name)) is { Releasing: null, Thing: IGroup group })
+                if (held.GetValueOrDefault(GroupName(name)) is { Thing: IGroup group })
                     live.Add((name, group));
         return live;
     }
 
-    /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
-    public T Find<T>(string name) where T : class
+    /// <summary>A group to start in: one unknown is NotFound, one ending GroupEnded.</summary>
+    public IGroup Group(string name)
     {
         lock (held)
         {
-            if (!held.TryGetValue(name, out var h) || h.Unclaimed || h.Thing is not T thing)
-                throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
-            ObjectDisposedException.ThrowIf(h.Releasing is not null, thing);
-            return thing;
+            if (held.GetValueOrDefault(name) is not { Thing: IGroup group } h) throw new KeyNotFoundException($"Hal holds no group '{name}'");
+            ObjectDisposedException.ThrowIf(h.Releasing is not null, group);
+            return group;
         }
     }
 
@@ -74,11 +75,11 @@ sealed class Table(Handle handle, TimeProvider clock)
             }
     }
 
-    // The kernel can dispose the streams before it reports rejection. Publish
-    // the name only on acceptance, while keeping the tree in every drain.
-    public (Action Drop, Action<bool> Answer) HoldTree(string name, long holder, ITree tree)
+    // The kernel can dispose the streams before it reports rejection. Keep the tree in every drain,
+    // and in its group's end until some caller has its streams.
+    public (Action Drop, Action<bool> Answer) HoldTree(string name, long holder, ITree tree, Grace grace)
     {
-        var entry = new Held(name, holder, tree) { Unclaimed = true };
+        var entry = new Held(name, holder, tree, grace) { Unclaimed = true };
         Add(entry);
         return (Drop, Answer);
 
@@ -88,15 +89,20 @@ sealed class Table(Handle handle, TimeProvider clock)
             else lock (held) entry.Unclaimed = false;
         }
 
-        void Drop() => _ = DropAsync();
-
-        async Task DropAsync()
+        void Drop()
         {
+            // Nobody reads it from here on, and a program stuck on a full pipe cannot finish.
+            foreach (var output in new[] { tree.Output, tree.Error }) _ = Quietly(output.CopyToAsync(Stream.Null));
             Task release;
             lock (held) release = Release(entry);
-            try { await release.ConfigureAwait(false); }
-            catch (Exception) { }   // The group end or drain retries a failed release.
+            _ = Quietly(release);   // the group's end or the drain retries a failed release
         }
+    }
+
+    static async Task Quietly(Task work)
+    {
+        try { await work.ConfigureAwait(false); }
+        catch (Exception) { }
     }
 
     public async Task<IGroup?> EndGroup(string name)
@@ -124,19 +130,33 @@ sealed class Table(Handle handle, TimeProvider clock)
         return h.Releasing;
     }
 
+    /// <summary>The one way anything here ends. Every program it reaches gets its starter's grace, all at once; what still runs then is killed, and proved gone
+    /// within one deadline.</summary>
     async Task DisposeHeld(Held h)
     {
-        var deadline = new GroupDeadline(clock);
         await Task.Yield();   // off the reader and outside the table lock
+        await Quietly(Task.WhenAll(Give(h))).ConfigureAwait(false);
+        var deadline = new GroupDeadline(clock);
         if (h.Thing is IGroup group)
         {
             var ending = group.EndAsync(deadline);
-            var rejected = Sweep(other => other.Unclaimed && Programs.Within(other.Name, h.Name));
+            // A caller still reads the streams it was given. Those that reached none are closed here.
+            var rejected = Sweep(other => other.Unclaimed && Within(other.Name, h.Name));
             await deadline.WaitAsync(Task.WhenAll(rejected.Append(ending))).ConfigureAwait(false);
         }
         else if (h.Thing is ITree tree) await deadline.WaitAsync(tree.DisposeAsync().AsTask()).ConfigureAwait(false);
         else await h.Thing.DisposeAsync().ConfigureAwait(false);
         Leave(h.Name, h.Thing);
+    }
+
+    // A program ended from two sides at once (its group's end and its starter's) is given one grace.
+    Task[] Give(Held h)
+    {
+        lock (held)
+        {
+            var ending = h.Thing is IGroup ? held.Values.Where(t => t.Thing is ITree && Within(t.Name, h.Name)) : h.Thing is ITree ? [h] : [];
+            return [.. ending.Select(t => t.Giving ??= Task.Run(() => t.Grace.GiveAsync((ITree)t.Thing, clock)))];
+        }
     }
 
     /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
@@ -150,9 +170,7 @@ sealed class Table(Handle handle, TimeProvider clock)
     /// <summary>Take the consumer's things for release as the note is read. A failed release remains held.</summary>
     public async Task Ended(long holder, Func<Task> acknowledge)
     {
-        var theirs = Sweep(h => h.Holder == holder);
-        try { await Task.WhenAll(theirs).ConfigureAwait(false); }
-        catch (Exception) { }   // the notification is consumed even when an end needs another attempt
+        await Quietly(Task.WhenAll(Sweep(h => h.Holder == holder))).ConfigureAwait(false);   // the notification is consumed even when an end needs another attempt
         try { await acknowledge().ConfigureAwait(false); }
         catch (Exception) { }   // the kernel stopped
     }

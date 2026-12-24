@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.Report;
@@ -82,6 +83,26 @@ public class CodecTests
     }
 
     [Fact]
+    public void A_door_with_dots_is_listed_announced_and_called_under_one_name_the_command_line_keeps()
+    {
+        // Claude Code replaces every character of a tool's name outside A-Z, a-z, 0-9, _ and -.
+        var state = Turning with { Doors = Running.Doors.Add("plugin.tidy.search", DriverContract.Status()).Add("status", DriverContract.Status()) };
+        var list = Codec.Read(state, Recordings.List.Wire);
+        var names = JsonElement.Parse(Codec.Answer(list.Request!, state.Doors)).GetProperty("response").GetProperty("response")
+            .GetProperty("mcp_response").GetProperty("result").GetProperty("tools").EnumerateArray()
+            .Select(tool => tool.GetProperty("name").GetString()!).ToArray();
+        Assert.Equal(["plugin_tidy_search", "status"], names);
+        var init = Codec.Read(state, $$"""
+            {"type":"system","subtype":"init","session_id":"s","tools":[{{string.Join(',', names.Select(name => $"\"mcp__daoris__{name}\""))}}]}
+            """);
+        Assert.Empty(init.Reports);
+        var call = Codec.Read(init.State, Recordings.Mcp("call", """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plugin_tidy_search","_meta":{"claudecode/toolUseId":"a"}}}
+            """).Wire);
+        Assert.Equal("plugin.tidy.search", Assert.IsType<ActProposed>(Assert.Single(call.Reports)).Door);
+    }
+
+    [Fact]
     public void The_served_schema_describes_and_checks_calls_before_proposing_them()
     {
         var state = Running with { Doors = Running.Doors.Add("split", DriverContract.Split()) };
@@ -104,6 +125,212 @@ public class CodecTests
         }
         const string raw = """{"brief":"build", "parts":[1,2]}""";
         Assert.Equal(raw, Assert.IsType<ActProposed>(Assert.Single(Call(raw).Reports)).Input);
+    }
+
+    // The frames as Claude Code 2.1.280 sends them: each request counts itself, and only the result gives a window, in totals of the whole process.
+    const string Opus = "claude-opus-5-6", Wide = Opus + "[1m]", Haiku = "claude-haiku-4-5-20251001";
+
+    static string Counts(int input, int written, int read, int output) =>
+        $$"""{"input_tokens":{{input}},"cache_creation_input_tokens":{{written}},"cache_read_input_tokens":{{read}},"output_tokens":{{output}}}""";
+    static string Starts(string model, string usage, string parent = "null") =>
+        $$$$"""{"type":"stream_event","parent_tool_use_id":{{{{parent}}}},"event":{"type":"message_start","message":{"model":"{{{{model}}}}","usage":{{{{usage}}}}}}}""";
+    static string Replies(string model, string usage, string parent = "null") =>
+        $$$"""{"type":"assistant","parent_tool_use_id":{{{parent}}},"message":{"model":"{{{model}}}","content":[],"usage":{{{usage}}}}}""";
+    static string Stops(string usage) =>
+        $$$"""{"type":"stream_event","parent_tool_use_id":null,"event":{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{{{usage}}}}}""";
+    static string Ends(string usage, string models) =>
+        $$"""{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed","usage":{{usage}},"modelUsage":{{models}}}""";
+    static string Entry(string model, string window, string canonical = Opus) =>
+        $$$"""{"{{{model}}}":{"inputTokens":90000,"cacheReadInputTokens":800000,"contextWindow":{{{window}}},"canonicalModel":"{{{canonical}}}"}}""";
+    static string Entries(params string[] entries) => "{" + string.Join(',', entries.Select(e => e[1..^1])) + "}";
+
+    static (Protocol State, Report[] Reports) Play(Protocol state, params string[] lines)
+    {
+        var reports = new List<Report>();
+        foreach (var line in lines)
+        {
+            var read = Codec.Read(state, line);
+            reports.AddRange(read.Reports);
+            state = read.State;
+        }
+        return (state, [.. reports]);
+    }
+
+    [Fact]
+    public void The_window_is_the_replying_models_own_and_holds_the_latest_request_alone()
+    {
+        const string init = $$"""{"type":"system","subtype":"init","session_id":"s","model":"{{Wide}}","tools":[]}""";
+        var models = Entries(Entry(Haiku, "200000", "claude-haiku-4-5"), Entry(Opus, "200000"), Entry(Wide, "1000000"));
+        var (state, first) = Play(Turning, init,
+            Starts(Opus, Counts(2, 5242, 11514, 16)), Replies(Opus, Counts(2, 5242, 11514, 16)), Stops(Counts(2, 5242, 11514, 82)),
+            Starts(Haiku, Counts(9, 0, 70000, 1), "\"a\""), Replies(Haiku, Counts(9, 0, 70000, 5), "\"a\""),
+            Starts(Opus, Counts(2, 217, 16756, 16)), Replies(Opus, Counts(2, 217, 16756, 16)), Stops("""{"output_tokens":90}"""),
+            Ends(Counts(4, 5459, 28270, 172), models));
+        Assert.Equal<Report>([new Ran(7, "claude", null, Opus, null), new Usage(7, 4, 172), new Fill(7, 17065, 1000000, Opus), new TurnEnded(7, "yielded")], first);
+
+        // The window is known now, so the next turn is measured at each request, and its result has nothing to add.
+        var (_, second) = Play(state with { Turn = new(8, "next") }, init,
+            Starts(Opus, Counts(2, 100, 17000, 1)), Stops(Counts(2, 100, 17000, 40)), Ends(Counts(2, 100, 17000, 40), models));
+        Assert.Equal<Report>([new Ran(8, "claude", null, Opus, null), new Fill(8, 17142, 1000000, Opus), new Usage(8, 2, 40), new TurnEnded(8, "yielded")], second);
+    }
+
+    public static TheoryData<string, string, int?> Told_windows() => new()
+    {
+        { "a reply that was not streamed", Entry(Opus, "1000000"), 1000000 },
+        { "a name of the service's own", Entry("eu.anthropic." + Opus + "-v1", "1000000"), 1000000 },
+        { "only another model", Entry(Haiku, "200000", "claude-haiku-4-5"), null },
+        { "two that disagree", Entries(Entry(Opus, "200000"), Entry(Wide, "1000000")), null },
+        { "no size", Entry(Opus, "0"), null },
+        { "another shape", Entry(Opus, "\"large\""), null },
+        { "no models", "[]", null },
+    };
+
+    [Theory, MemberData(nameof(Told_windows))]
+    public void A_window_nobody_told_for_the_replying_model_is_left_unsaid(string told, string models, int? window)
+    {
+        var (state, reports) = Play(Turning, Replies(Opus, Counts(3, 20, 100, 7)), Ends(Counts(3, 20, 100, 7), models));
+        Assert.True(window == reports.OfType<Fill>().SingleOrDefault()?.Window, told);
+        Assert.Equal(new TurnEnded(7, "yielded"), reports[^1]);
+        Assert.Null(state.Turn);
+    }
+
+    [Fact]
+    public void A_count_from_before_a_compaction_no_longer_stands()
+    {
+        var (_, reports) = Play(Turning, Replies(Opus, Counts(3, 20, 100, 7)),
+            """{"type":"system","subtype":"compact_boundary"}""", Ends(Counts(3, 20, 100, 7), Entry(Opus, "1000000")));
+        Assert.Equal(new Fill(7, null, 1000000, Opus), Assert.Single(reports.OfType<Fill>()));
+        Assert.Contains(new ProviderCompacted(), reports);
+    }
+
+    [Fact]
+    public void A_window_without_a_request_count_still_belongs_to_the_model_that_replied()
+    {
+        var (_, reports) = Play(Turning, Replies(Opus, "{}"), Ends(Counts(4, 0, 300, 10), Entry(Opus, "480000")));
+        Assert.Equal(new Fill(7, null, 480000, Opus), Assert.Single(reports.OfType<Fill>()));
+    }
+
+    // SDKControlGetContextUsageResponse of @anthropic-ai/claude-agent-sdk@0.3.356 sdk.d.ts:4841. Its window can be a smaller one it would compact at.
+    const string Service = "eu.anthropic." + Opus + "-v1";
+    const string Rows = """
+        {"id":"system_prompt","name":"System prompt","tokens":3100,"kind":"used"},{"id":"mcp_tools","name":"MCP tools","tokens":0,"kind":"used"},
+        {"id":"system_tools_deferred","name":"System tools (deferred)","tokens":8400,"isDeferred":true,"kind":"deferred"},
+        {"id":"messages","name":"Messages","tokens":11900.4,"kind":"used"},{"id":"compact_buffer","name":"Compact buffer","tokens":3000,"kind":"buffer"},
+        {"id":"free_space","name":"Free space","tokens":173600,"kind":"free"}
+        """;
+    static string Parts(string rows = Rows, string model = Wide) =>
+        $$$$"""{"type":"control_response","response":{"subtype":"success","request_id":"c","response":{"model":"{{{{model}}}}","totalTokens":15000,"rawMaxTokens":200000,"categories":[{{{{rows}}}}]}}}""";
+
+    static Reading Over(Protocol state, string version = "2.1.356", string window = "1000000")
+    {
+        var init = $$"""{"type":"system","subtype":"init","session_id":"s","model":"{{Wide}}","claude_code_version":"{{version}}","tools":[]}""";
+        (state, _) = Play(state, init, Replies(Opus, Counts(2, 5242, 11514, 82)));
+        var end = Codec.Read(state, Ends(Counts(2, 5242, 11514, 82), Entries(Entry(Opus, window), Entry(Service, window))));
+        Assert.Equal(new TurnEnded(state.Turn!.Number, "yielded"), end.Reports[^1]);
+        return end;
+    }
+
+    // The question is in hand under the id the run gave it.
+    static Protocol Asked(Protocol state, string id = "c")
+    {
+        var end = Over(state);
+        return end.State with { Awaiting = end.State.Awaiting.Add(id, Assert.IsType<Control.Context>(end.Asks)) };
+    }
+
+    [Theory]
+    [InlineData(Wide)]
+    [InlineData(Service)]
+    public void The_parts_told_after_a_turn_stand_beside_its_own_count_and_window(string model)
+    {
+        var fill = Assert.IsType<Fill>(Assert.Single(Codec.Read(Asked(Turning), Parts(model: model)).Reports));
+        Assert.Equal(new Fill(7, 16840, 1000000, Opus), fill with { Categories = null });
+        Assert.Equal<ContextCategory>([new("System prompt", 3100, "system_prompt"),
+            new("System tools (deferred)", 8400, "system_tools_deferred", true), new("Messages", 11900, "messages")], fill.Categories!.Value);
+    }
+
+    [Theory]
+    [InlineData("the next turn is open")]
+    [InlineData("a later turn is over")]
+    [InlineData("the context was compacted")]
+    [InlineData("another model")]
+    [InlineData("a row of an unknown kind")]
+    [InlineData("a row without a size")]
+    [InlineData("no rows")]
+    [InlineData("another shape")]
+    [InlineData("a refusal")]
+    public void Parts_that_are_not_surely_of_the_context_at_rest_are_left_unsaid(string why)
+    {
+        var state = Asked(Turning);
+        state = why switch
+        {
+            "the next turn is open" => state with { Turn = new(8, "next") },
+            "a later turn is over" => Asked(state with { Turn = new(8, "next") }, "d"),
+            "the context was compacted" => Play(state, """{"type":"system","subtype":"compact_boundary"}""").State,
+            _ => state,
+        };
+        var read = Codec.Read(state, why switch
+        {
+            "another model" => Parts(model: Haiku),
+            "a row of an unknown kind" => Parts(Rows.Replace("\"free\"", "\"future\"")),
+            "a row without a size" => Parts(Rows.Replace("173600", "null")),
+            "no rows" => Parts(""),
+            "another shape" => Parts("3"),
+            "a refusal" => """{"type":"control_response","response":{"subtype":"error","request_id":"c","error":"unknown request"}}""",
+            _ => Parts(),
+        });
+        Assert.Empty(read.Reports);
+        Assert.Null(read.ControlError);
+        Assert.Equal(state.Turn, read.State.Turn);
+        Assert.DoesNotContain("c", read.State.Awaiting.Keys);
+    }
+
+    [Theory]
+    [InlineData("2.1.303", "1000000")]   // Holds the next message until it has answered.
+    [InlineData("future", "1000000")]
+    [InlineData("2.1.356", "0")]         // No window to set the parts against.
+    public void The_parts_are_asked_only_of_a_program_that_answers_beside_its_work(string version, string window) =>
+        Assert.Null(Over(Turning, version, window).Asks);
+
+    static ActAbout About(Deed does, string tool, string? subject = null) => new(does, subject) { Tool = tool };
+
+    public static TheoryData<string, string, ActAbout, FileLocation[]> Told() => new()
+    {
+        { "Read", """{"file_path":"src/a.cs","offset":40}""", About(Deed.Read, "Read"), [new("src/a.cs", 40)] },
+        { "Grep", """{"pattern":"Tail\\(","path":"src"}""", About(Deed.Search, "Grep", @"Tail\(") with { Within = "src" }, [] },
+        { "Glob", """{"pattern":"**/*.cs"}""", About(Deed.List, "Glob", "**/*.cs"), [] },
+        { "Bash", """{"command":"dotnet test","description":"Run the tests"}""", About(Deed.Run, "Bash", "dotnet test") with { Note = "Run the tests" }, [] },
+        { "Edit", """{"file_path":"a.cs","old_string":"one\ntwo\n","new_string":"one\n2\n"}""", About(Deed.Edit, "Edit"),
+            [new("a.cs") { Patch = " one\n-two\n+2" }] },
+        { "Write", """{"file_path":"b.md","content":"x\ny\n"}""", About(Deed.Write, "Write"), [new("b.md") { Patch = "+x\n+y" }] },
+        { "WebFetch", """{"url":"https://example.org/frost","prompt":"Read the dates"}""",
+            About(Deed.Fetch, "WebFetch", "https://example.org/frost") with { Note = "Read the dates" }, [] },
+        { "WebSearch", """{"query":"frost dates"}""", About(Deed.WebSearch, "WebSearch", "frost dates"), [] },
+        { "Agent", """{"description":"Check the log","prompt":"Read all of it","subagent_type":"Explore"}""", About(Deed.Delegate, "Agent", "Check the log"), [] },
+        { "TodoWrite", """{"todos":[{"content":"Check","status":"pending"}]}""", About(Deed.Plan, "TodoWrite"), [] },
+        { "mcp__garden__water", """{"litres":3,"bed":"north"}""", About(Deed.Other, "garden/water", "north") with { Service = true }, [] },
+    };
+
+    [Theory, MemberData(nameof(Told))]
+    public void A_call_says_what_it_does_and_to_what_beside_its_raw_input(string tool, string input, ActAbout about, FileLocation[] files)
+    {
+        var act = Assert.IsType<ActProposed>(Assert.Single(Codec.Read(Running, Recordings.Ask("q", "a", tool, input).Wire).Reports));
+        Assert.Equal(input, act.Input);
+        Assert.Equal(about, act.About);
+        Assert.Equal(files, act.Files ?? []);
+    }
+
+    [Fact]
+    public void A_result_is_the_words_in_its_blocks_and_never_the_bytes_of_a_picture()
+    {
+        var asked = Codec.Read(Running, Recordings.Ask("q", "a", "Read", """{"file_path":"plan.png"}""").Wire);
+        var done = Assert.IsType<ActDone>(Assert.Single(Codec.Read(asked.State, """
+            {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":[{"type":"text","text":"The plan"},
+             {"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAABBBBCCCC"}},{"type":"text","text":"two beds"}]}]}}
+            """.ReplaceLineEndings("")).Reports));
+        Assert.Equal(["The plan", "two beds"], done.Result.Split('\n').Where(line => !line.Contains("image/png")));
+        Assert.Contains("image/png", done.Result);
+        Assert.DoesNotContain("AAAA", done.Result);
+        Assert.False(done.Failed);
     }
 
     static IEnumerable<(string Name, Protocol Start, Line[] Lines)> Cases()
@@ -196,7 +423,7 @@ public class CodecTests
         })
             yield return (name, Running, [
                 new(Ask, $$$$"""{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_use_id":"a","tool_name":"{{{{name}}}}","input":{}}}""",
-                    new ActProposed(A, of, null, "{}")) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) }
+                    new ActProposed(A, of, null, "{}") { NeedsDecision = true }) { Check = read => Assert.Equal("a", read.State.Pending["q"].ToolUseId) }
             ]);
 
         const string uses = """{"type":"assistant","uuid":"tools","message":{"model":"m","content":[{"type":"tool_use","id":"a","name":"Write","input":{"file_path":"note"}},{"type":"tool_use","id":"b","name":"Read","input":{}}]}}""";
@@ -207,6 +434,8 @@ public class CodecTests
         yield return ("isolated helper", Running, [Broken(Ask, ask.Replace("Write", "Task").Replace("\"file_path\":\"note\"", "\"isolation\":\"worktree\""))]);
         const string results = """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"found"},{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""";
         var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""") { Files = [new("note")] };
+        // An act that asked waits for its decision. One only seen going ahead does not.
+        var held = write with { NeedsDecision = true };
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
         yield return ("foreign input", Running, [
@@ -237,14 +466,14 @@ public class CodecTests
         yield return ("held and seen", Running, [
             new(Tool, uses),
             Bad(Inferred + Tool, """{"type":"assistant","parent_tool_use_id":"c","message":{"model":"child","content":[{"type":"tool_use","id":"b","name":"Read","input":{}}]}}"""),
-            new(Inferred + Ask, moved, write with { Input = """{"file_path":"elsewhere"}""", Files = [new("elsewhere")] })
+            new(Inferred + Ask, moved, held with { Input = """{"file_path":"elsewhere"}""", Files = [new("elsewhere")] })
                 { Check = read => Assert.Equal("elsewhere", read.State.Turn!.Open["a"].Input.GetProperty("file_path").GetString()) },
             new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))
                 { Check = read => { Assert.Empty(read.State.Turn!.Open); Assert.Empty(read.State.Pending); } },
             new(Inferred + Done, results)
         ]);
         yield return ("ask first", Running, [
-            new(Inferred + Ask, ask, write),
+            new(Inferred + Ask, ask, held),
             new(Inferred + Tool, uses.Replace("note", "./note")),
             new(Query + "714", """{"type":"control_cancel_request","request_id":"q"}""") { Check = read => Assert.Empty(read.State.Pending) },
             new(Types + "1982", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"aborted_tools"}""",
@@ -252,9 +481,9 @@ public class CodecTests
                 { Check = read => Assert.Null(read.State.Turn) }
         ]);
         yield return ("cancel and reuse", Running, [
-            new(Ask, ask, write),
+            new(Ask, ask, held),
             new(Query + "714-720", """{"type":"control_cancel_request","request_id":"q"}"""),
-            new(Ask, ask.Replace("\"a\"", "\"b\""), write with { Act = B }),
+            new(Ask, ask.Replace("\"a\"", "\"b\""), held with { Act = B }),
             new(Done, """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a"}]}}""", new ActDone(A, ""))
                 { Check = read => Assert.Equal("b", read.State.Pending["q"].ToolUseId) }
         ]);
@@ -266,11 +495,11 @@ public class CodecTests
             new(Inferred + Types + "1462-1467", denial) { Check = read => Assert.Empty(read.State.Turn!.Open) }
         ]);
         yield return ("success after deny", refused, [Bad(Types + "1467", denial.Replace("true", "false"))]);
-        yield return ("tool error", asked, [new(Parser + "129", denial, new ActDone(A, "denied"))]);
+        yield return ("tool error", asked, [new(Parser + "129", denial, new ActDone(A, "denied") { Failed = true })]);
         yield return ("child", Running, [
             new(Docs + "headless#follow-subagent-messages", """{"type":"assistant","parent_tool_use_id":"a","message":{"model":"child","content":[{"type":"text","text":"hidden"},{"type":"tool_use","id":"b","name":"Glob","input":{}}]}}"""),
             new(Types + "1462", """{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":[{"type":"text","text":"x"}]}]}}""",
-                new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, """[{"type":"text","text":"x"}]""")),
+                new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "x")),
             new(Inferred + Result, """{"type":"result","parent_tool_use_id":"a","user_message_uuid":"start","subtype":"success","is_error":false,"usage":{"input_tokens":3,"output_tokens":2}}"""),
             new(Parser + "210", text, new Text(7, "hello"))
         ]);
@@ -291,9 +520,9 @@ public class CodecTests
         ]);
         yield return ("MCP list after first input", captured, [
             new(Recordings.List.Source, Recordings.List.Wire)
-                { Check = read => Assert.True(read.Request is { Kind: RequestKind.ListTools, RpcId: { } rpc, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) },
+                { Check = read => Assert.True(read.Request is { Kind: RequestKind.Mcp, Rpc: { Method: "tools/list", Id: { } rpc }, MustRefuse: false, ToolUseId: null } && rpc.GetInt32() == 1) },
             new(Query + "976-980", """{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"daoris","message":{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}}}""")
-                { Check = read => Assert.True(read.Request is { Kind: RequestKind.Notification, MustRefuse: false, RpcId: null }) }
+                { Check = read => Assert.True(read.Request is { Kind: RequestKind.Mcp, Rpc: { Notice: true, Id: null }, MustRefuse: false }) }
         ]);
 
         var stopping = Turning with { Awaiting = Turning.Awaiting.Add("q", new Control.Interrupt("start")) };
@@ -307,34 +536,37 @@ public class CodecTests
         yield return ("late receipt naming the next input", stopping with { Turn = new(8, "next") },
             [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "next"))]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
-        yield return ("live context and compaction", Running, [
-            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(7, 310, 1000, "m")),
+        yield return ("compaction", Running, [
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";
+        // The window comes with the result, and nothing here counted the request.
+        var window = new Fill(7, null, 1000, "m");
         yield return ("reset", Running, [
             Broken(Ts + "sdkconversationresetmessage", reset), new(Stream, text)
         ]);
         var badUsage = finish.Replace("input_tokens", "missing");
         yield return ("reported cost", Running, [
             new(Result, finish.Replace("\"usage\"", "\"total_cost_usd\":0.01230,\"usage\""),
-                new Usage(7, 5, 2) { Cost = new("0.01230", "USD") }, new TurnEnded(7, "yielded"))
+                new Usage(7, 5, 2) { Cost = new("0.01230", "USD") }, window, new TurnEnded(7, "yielded"))
         ]);
         yield return ("bad usage", Running, [
-            new(Inferred + Result, badUsage, new Malformed(badUsage), new TurnEnded(7, "yielded")) { Check = read => Assert.Null(read.State.Turn) }
+            new(Inferred + Result, badUsage, new Malformed(badUsage), window, new TurnEnded(7, "yielded")) { Check = read => Assert.Null(read.State.Turn) }
         ]);
         yield return ("totals", Running, [
             new(Stream, text, new Text(7, "hello")),
             new(Inferred + Types + "2069", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","overageStatus":"allowed"}}""",
                 new Quota("rejected", Overage: "allowed")),
-            new(Result, finish, new Usage(7, 5, 2), new TurnEnded(7, "yielded"))
+            new(Result, finish, new Usage(7, 5, 2), window, new TurnEnded(7, "yielded"))
                 { Check = read => Assert.Contains(new Text(8, "hello"), Codec.Read(read.State with { Turn = new(8, "next") }, text).Reports) },
             new(Inferred + Result, finish),
             Broken(Types + "1991-1997", finish.Replace("\"uuid\"", "\"origin\":{\"kind\":\"channel\"},\"uuid\""))
         ]);
         yield return ("rejected", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","utilization":0.85,"rateLimitType":"five_hour"}}""",
-                new Quota("allowed_warning", Utilization: 0.85, Window: "five_hour")),
+                new Quota("allowed_warning", Utilization: 0.85, Window: "five_hour") { Period = new(300) }),
+            new(Inferred + Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day_opus"}}""",
+                new Quota("allowed", Window: "seven_day_opus") { Period = new(10080, Model: "opus") }),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""",
                 new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1800000000), Blocks: true), new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
             new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded(7, "limited"))
@@ -345,25 +577,36 @@ public class CodecTests
             new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran(1, "claude", null, null, null)),
             new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(1, 0, 0), new TurnEnded(1, "limited"))
         ]);
-        foreach (var reason in new[] { "blocking_limit", "five_hour_line_reached" })
+        // One is the account's window. The other is a context too long to send, which says nothing about the account.
+        foreach (var (reason, ends) in new (string, Report[])[]
+        {
+            ("five_hour_line_reached", [new LimitHit(), new TurnEnded(7, "limited")]),
+            ("blocking_limit", [new TurnEnded(7, "overflow")]),
+        })
             yield return (reason, Turning, [
                 new(Declarations + "11208",
                     $$"""{"type":"result","user_message_uuids":["start"],"subtype":"success","is_error":true,"terminal_reason":"{{reason}}"}""",
-                    new Ran(7, "claude", null, null, null), new LimitHit(), new TurnEnded(7, "limited"))
+                    [new Ran(7, "claude", null, null, null), .. ends])
             ]);
         yield return ("overflow", Running, [
             new(Result, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"prompt_too_long"}""", new TurnEnded(7, "overflow"))
         ]);
         yield return ("API failure", Running, [
-            new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure(7, "unavailable"))
+            new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"result":"unavailable","api_error_status":529}""", TurnEnded.ProviderFailure(7, "unavailable", Outage.Passing))
         ]);
+        foreach (var (status, outage) in new (string, Outage?)[]
+            { ("401", Outage.Lasting), ("403", Outage.Lasting), ("null", Outage.Passing), ("503", Outage.Passing), ("400", null) })
+            yield return ("API failure " + status, Running, [
+                new(Inferred + Types + "1977", $$"""{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","result":"no","api_error_status":{{status}}}""",
+                    TurnEnded.ProviderFailure(7, "no", outage))
+            ]);
         foreach (var field in new[] { "hello", "msg", "assistant" })
         {
             var changed = field == "assistant" ? extended.Replace("\"uuid\"", "\"extra\":1,\"uuid\"") : extended.Replace(field, "changed");
             yield return ("changed " + field, Running, [new(Stream, text, new Text(7, "hello")), Bad(Inferred + Parser + "168", changed)]);
         }
         yield return ("EOF", Running, [
-            new(Tool, uses), new(Ask, ask, write),
+            new(Tool, uses), new(Ask, ask, held),
             new(Query + "1499", null, new ActProposed(B, ActClass.Read, null, "{}"))
                 { Check = read => Assert.True(read.EndOfStream && read.State is { SessionId: "s", Pending.Count: 1 }) },
             new(Query + "1499", null) { Check = read => Assert.False(read.EndOfStream) }
@@ -372,7 +615,7 @@ public class CodecTests
         yield return ("broken", Turning, [Bad(Docs + "headless", "{?")]);
         yield return ("request", Turning, [Refuse(Query + "982", """{"type":"control_request","request_id":"x","request":{"subtype":"future"}}""", "x")]);
         yield return ("unsupported hook", Running, [Refuse(Query + "1000-1010", """{"type":"control_request","request_id":"q","request":{"subtype":"hook_callback"}}""")]);
-        yield return ("repeat ask", Running, [new(Ask, ask, write), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);
+        yield return ("repeat ask", Running, [new(Ask, ask, held), Refuse(Query + "1000", ask.Replace("\"q\"", "\"r\""), "r")]);
         yield return ("absent door", Running, [Refuse(Query + "1071-1088", call)]);
         yield return ("missing meta", Running with { Doors = doors }, [Refuse(Inferred + Query + "1083", call.Replace("_meta", "missing"))]);
         yield return ("response", Turning, [Bad(Types + "3290", """{"type":"control_response","response":{"subtype":"future","request_id":"x"}}""")]);
@@ -383,7 +626,7 @@ public class CodecTests
         {
             var wire = field == "subtype" ? finish.Replace("success", "future") : finish.Replace("completed", "future");
             yield return ("unknown " + field, asked, [
-                new(Declarations + "11208", wire, new Malformed(wire), new Usage(7, 5, 2), TurnEnded.ProviderFailure(7, "future"))
+                new(Declarations + "11208", wire, new Malformed(wire), new Usage(7, 5, 2), window, TurnEnded.ProviderFailure(7, "future"))
                     { Check = read => Assert.True(read.State is { Turn: null, Pending.Count: 0 }) },
                 new(Inferred + Result, wire)
             ]);
@@ -399,7 +642,7 @@ public class CodecTests
         yield return ("optional status", Running, [
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected", Blocks: true), new LimitHit()),
             new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"error_during_execution","is_error":true,"terminal_reason":"api_error","errors":["unrelated"]}""",
-                TurnEnded.ProviderFailure(7, "unrelated"))
+                TurnEnded.ProviderFailure(7, "unrelated", Outage.Passing))
         ]);
         yield return ("replayed tool output", Running, [
             new(Tool, uses),
@@ -419,7 +662,7 @@ public class CodecTests
         ]);
         var childAsk = ask.Replace("\"tool_name\"", "\"agent_id\":\"child\",\"tool_name\"");
         yield return ("child ask on root", Running, [new(Tool, uses), Refuse(Types + "267-275", childAsk)]);
-        yield return ("root observation after child ask", Running, [new(Types + "3202", childAsk, write), Bad(Tool, uses)]);
+        yield return ("root observation after child ask", Running, [new(Types + "3202", childAsk, held), Bad(Tool, uses)]);
     }
 
     public static IEnumerable<object[]> Names() => Cases().Select(row => new object[] { row.Name });
@@ -431,10 +674,11 @@ public class CodecTests
         foreach (var line in lines)
         {
             var read = Codec.Read(state, line.Wire);
+            // Told holds what a call says of itself. These rows hold the order and the raw input.
             static bool Matches(Report? expected, Report? actual) => (expected, actual) switch
             {
-                (ActProposed a, ActProposed b) when a.Files is not null && b.Files is not null =>
-                    a.Files.SequenceEqual(b.Files) && a == b with { Files = a.Files },
+                (ActProposed a, ActProposed b) => (a.Files ?? []).Select(f => f.Path).SequenceEqual((b.Files ?? []).Select(f => f.Path))
+                    && a == b with { Files = a.Files, About = null },
                 _ => expected == actual,
             };
             Assert.True(line.Expected.SequenceEqual(read.Reports, EqualityComparer<Report>.Create(Matches)),

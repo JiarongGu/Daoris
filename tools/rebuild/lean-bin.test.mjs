@@ -1,87 +1,110 @@
+// reads: Daoris.Rebuild.slnx Directory.* src/*.props src/**/*.{csproj,props} tests/*.props tests/**/*.{csproj,props}
 // src/LeanBin.props: a development build on Windows keeps only this machine's runtime assets, English satellites and hard-links
 // what it copies. A copy Daoris builds in has the environment of a session's account (or, for a check, of a program the repository
 // declares, the host supplying the environment), and neither is promised an `OS` variable (docs/rebuild/46-thin-window.md), so the setting must not read it. The opt-outs
 // tested here are the stamp, a full-bin request and a CI run.
+//
+// One MSBuild process answers for every project and every way to ask, with no worker beside it: each start of dotnet loads and evaluates the SDK again, which
+// is most of what these questions cost. A machine full of other builds took 115 s to start five workers for what one process did in 14 s.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { lstatSync, readdirSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runTimed } from '../timed.mjs';
 import { fixture } from './fixture.ts';
-import { buildOptions } from '../rebuild-checks.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const project = join(root, 'src', 'Daoris.Kernel', 'Daoris.Kernel.csproj');
-const isWindows = process.platform === 'win32';
+const onWindows = { skip: process.platform !== 'win32' };
 const volume = (path) => resolve(path).slice(0, 2).toUpperCase();
+const kernel = 'src/Core/Daoris.Kernel/Daoris.Kernel.csproj', host = 'src/Daoris.Drivers/Daoris.Drivers.csproj';
+const listed = [host, 'src/Daoris.Capture/Daoris.Capture.csproj', 'src/Daoris.Desktop/Daoris.Desktop.csproj',
+  'tests/Core/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj'];
+const sqlite = readFileSync(join(root, kernel), 'utf8').match(/<PackageReference Include="Microsoft\.Data\.Sqlite"[^>]*>/)[0];
 
-function evaluate(env, ...extra) {
-  const names = ['DaorisLeanBin', 'SatelliteResourceLanguages', 'CreateHardLinksForCopyLocalIfPossible',
-    'CreateHardLinksForCopyFilesToOutputDirectoryIfPossible', 'CreateHardLinksForAdditionalFilesIfPossible', 'NETCoreSdkRuntimeIdentifier'];
-  const out = execFileSync('dotnet', ['msbuild', project, ...buildOptions(), '-nologo',
-    `-getProperty:${names.join(',')}`, ...extra], { env, encoding: 'utf8', cwd: root });
-  return JSON.parse(out).Properties;
-}
+const copied = (kind) => `<Said Include="@(${kind}->'%(FullPath)')" Project="$(MSBuildProjectName)" Kind="${kind}" Place="%(${kind}.TargetPath)" Condition="'%(${kind}.CopyToOutputDirectory)' != ''" />`;
+const laid = (name, when) => `<${name} Include="@(ReferenceCopyLocalPaths->'%(FullPath)')" Project="$(MSBuildProjectName)" Kind="${when}" Place="%(ReferenceCopyLocalPaths.DestinationSubPath)" />`;
+const ask = (projects, targets, properties, item) => `<MSBuild Projects="${projects}" Targets="${targets}" Properties="${properties}">${item && `<Output TaskParameter="TargetOutputs" ItemName="${item}" />`}</MSBuild>`;
+const lists = 'CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)say.targets;DaorisLeanDryRun=true;BuildProjectReferences=false';
+const content = (path, place) => `<ContentWithTargetPath Include="${path}" TargetPath="${place}" CopyToOutputDirectory="PreserveNewest" /><ReferenceCopyLocalPaths Include="${path}" DestinationSubPath="${place}" />`;
 
-function items(csproj, targets, kinds, extra = []) {
-  const out = execFileSync('dotnet', ['msbuild', join(root, csproj), ...buildOptions(), '-nologo', '-restore',
-    `-t:${targets}`, `-getItem:${kinds.join(',')}`, ...extra], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
-  return JSON.parse(out).Items;
-}
-
-function environment(drop) {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) {
-    if (drop.includes(key.toUpperCase())) delete env[key];
-  }
-  return env;
-}
-
-test('a development build on Windows is lean when the environment has no OS variable', { skip: !isWindows }, () => {
-  const properties = evaluate(environment(['OS', 'CI']));
-  assert.equal(properties.DaorisLeanBin, 'true');
-  assert.equal(properties.SatelliteResourceLanguages, 'en');
-  assert.equal(properties.CreateHardLinksForCopyLocalIfPossible, 'true');
-  assert.equal(properties.CreateHardLinksForCopyFilesToOutputDirectoryIfPossible, 'true');
-  // The SDK's copy of a Content or None item (PreserveNewest) reads this one, not CopyAdditionalFiles.
-  assert.equal(properties.CreateHardLinksForAdditionalFilesIfPossible, 'true');
+const dir = fixture('lean', {
+  // What a project would copy, as kind and place in the output with the whole file, asked of its own evaluation: nothing is built or copied for it.
+  // Before the stage the copy-local list has the runtimes and satellites filtered already.
+  'say.targets': `<Project>
+  <Target Name="SayCopied" DependsOnTargets="AssignTargetPaths" Returns="@(Said)"><ItemGroup>${copied('ContentWithTargetPath')}${copied('_NoneWithTargetPath')}</ItemGroup></Target>
+  <Target Name="SayBefore" DependsOnTargets="ResolveReferences"><ItemGroup>${laid('SaidBefore', 'before')}</ItemGroup></Target>
+  <Target Name="SayLocal" DependsOnTargets="SayBefore;DaorisLeanStage" Returns="@(SaidBefore);@(SaidAfter)"><ItemGroup>${laid('SaidAfter', 'after')}</ItemGroup></Target>
+  <Target Name="SaySetting" Returns="@(Setting)"><ItemGroup><Setting Include="$(AskedAs)" Lean="$(DaorisLeanBin)" Languages="$(SatelliteResourceLanguages)" Rid="$(NETCoreSdkRuntimeIdentifier)"
+    Links="$(CreateHardLinksForCopyLocalIfPossible) $(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible) $(CreateHardLinksForAdditionalFilesIfPossible)" /></ItemGroup></Target>
+</Project>`,
+  // Sources that are not on this machine, with the tree's volume a drive that has none of them.
+  'names.proj': `<Project>
+  <PropertyGroup><DaorisLeanBin>true</DaorisLeanBin><DaorisLeanDryRun>true</DaorisLeanDryRun><NETCoreSdkRuntimeIdentifier>win-x64</NETCoreSdkRuntimeIdentifier><NuGetPackageRoot>C:\\pk2\\</NuGetPackageRoot></PropertyGroup>
+  <Import Project="${join(root, 'src', 'LeanBin.props')}" />
+  <PropertyGroup><DaorisLeanStore>Q:\\store\\</DaorisLeanStore></PropertyGroup>
+  <ItemGroup>${content('C:\\share\\x.dll', 'drive\\x.dll')}${content('\\\\C\\share\\x.dll', 'unc\\x.dll')}${content('C:\\pk2\\id\\1.0\\lib\\net10.0\\y.dll', 'y.dll')}</ItemGroup>
+  <Target Name="SayNames" DependsOnTargets="DaorisLeanStage;DaorisLeanContent" Returns="@(Said)"><ItemGroup>
+    <Said Include="@(ReferenceCopyLocalPaths)" Place="%(ReferenceCopyLocalPaths.DestinationSubPath)" /><Said Include="@(ContentWithTargetPath)" Place="%(ContentWithTargetPath.TargetPath)" /></ItemGroup></Target>
+</Project>`,
+  'Planted.csproj': `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>${sqlite}</ItemGroup></Project>`,
+  'Program.cs': 'System.Console.WriteLine(typeof(Microsoft.Data.Sqlite.SqliteConnection));',
+  'ask.proj': `<Project>
+  <ItemGroup><Listed Include="${listed.map((path) => join(root, path)).join(';')}" />
+    <Way Include="plain" /><Way Include="desktop" With="OS=Windows_NT" /><Way Include="stamp" With="DaorisStamp=true" /><Way Include="full" With="DaorisFullBin=true" /><Way Include="ci" With="CI=true" /></ItemGroup>
+  <Target Name="Ask">
+    ${ask(join(root, 'Daoris.Rebuild.slnx'), 'Restore', 'MSBuildRestoreSessionId=solution', '')}
+    ${ask('Planted.csproj', 'Restore', 'MSBuildRestoreSessionId=planted', '')}
+    ${ask('@(Listed)', 'SayCopied;SayLocal', lists, 'Lean')}
+    ${ask('@(Listed)', 'SayCopied', lists + ';DaorisFullBin=true', 'Full')}
+    ${ask(join(root, kernel), 'SaySetting', lists + ';AskedAs=%(Way.Identity);%(Way.With)', 'Setting')}
+    ${ask('names.proj', 'SayNames', '', 'Named')}
+    ${ask('Planted.csproj', 'Build', 'OutDir=$(MSBuildThisFileDirectory)built\\', '')}
+    ${ask(join(root, host), 'Publish', 'PublishDir=$(MSBuildThisFileDirectory)published\\', '')}
+  </Target>
+</Project>`,
 });
 
-test('a development build is lean with the OS variable a desktop has', { skip: !isWindows }, () => {
-  const env = { ...environment(['OS', 'CI']), OS: 'Windows_NT' };
-  assert.equal(evaluate(env).DaorisLeanBin, 'true');
+async function answers() {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !['OS', 'CI'].includes(name.toUpperCase())));
+  const said = await runTimed('dotnet', ['msbuild', join(dir, 'ask.proj'), '--disable-build-servers', '-m:1', '-nologo', '-t:Ask', '-getItem:Lean,Full,Setting,Named'], { cwd: dir, env, timeout: 9 * 60_000 });
+  assert.equal(said.status, 0, said.stderr || said.stdout.slice(-4_000));
+  return JSON.parse(said.stdout).Items;
+}
+const { Lean, Full, Setting, Named } = onWindows.skip ? { Lean: [], Full: [], Setting: [], Named: [] } : await answers();
+const setting = (way) => Setting.find((item) => item.Identity === way);
+const rid = setting('plain')?.Rid;
+const from = (list, csproj, ...kinds) => list.filter((item) => item.Project === basename(csproj, '.csproj') && kinds.includes(item.Kind))
+  .map((item) => ({ full: item.FullPath, place: item.Place.replaceAll('\\', '/'), kind: item.Kind }));
+const contents = (list, csproj) => from(list, csproj, 'ContentWithTargetPath', '_NoneWithTargetPath');
+const filesOf = (folder) => readdirSync(join(dir, folder), { recursive: true }).map((path) => path.replaceAll('\\', '/'));
+
+test('a development build on Windows is lean, without an OS variable as with the one a desktop has', onWindows, () => {
+  assert.ok(rid, 'the SDK has a runtime identifier');
+  // The last link setting is the one the SDK's copy of a Content or None item (PreserveNewest) reads, not CopyAdditionalFiles.
+  for (const way of ['plain', 'desktop']) assert.deepEqual([setting(way).Lean, setting(way).Languages, setting(way).Links], ['true', 'en', 'true true true'], way);
 });
 
-test('a stamp, a full-bin request and a CI run take every asset', { skip: !isWindows }, () => {
-  const env = environment(['OS', 'CI']);
-  assert.notEqual(evaluate(env, '-p:DaorisStamp=true').DaorisLeanBin, 'true');
-  assert.notEqual(evaluate(env, '-p:DaorisFullBin=true').DaorisLeanBin, 'true');
-  assert.notEqual(evaluate({ ...env, CI: 'true' }).DaorisLeanBin, 'true');
+test('a stamp, a full-bin request and a CI run take every asset', onWindows, () => {
+  for (const way of ['stamp', 'full', 'ci']) assert.notEqual(setting(way).Lean, 'true', way);
 });
 
 // A hard link needs one volume, and a package's files come from the NuGet cache, which can sit on another one (a copy under D: with
 // the cache under C:). The build stages them once on the tree's own volume, from its own copy step, so a build's output links them.
-// The build goes into a fresh artifacts folder, so what is judged is what this invocation made: not a Release or full-bin build left
-// in the checkout's own bin, nor the output of the solution build that ran before the kit.
-test('a normal build of Capture lays the one native SQLite library of this machine, linked', { skip: !isWindows }, () => {
-  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
-  assert.ok(rid, 'the SDK has a runtime identifier');
-  const artifacts = fixture('lean-capture');
-  execFileSync('dotnet', ['build', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'), ...buildOptions(), '-nologo',
-    '-v:q', '--artifacts-path', artifacts], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
-  // The output directory is the build's own (an artifacts layout puts a configuration folder in it), not a guess at its shape.
-  const outDir = execFileSync('dotnet', ['msbuild', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'),
-    ...buildOptions(), '-nologo', '-getProperty:OutDir', `-p:ArtifactsPath=${artifacts}`],
-  { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root }).trim();
-  const bin = resolve(root, outDir);
-  assert.ok(bin.startsWith(resolve(artifacts)), `${bin} is under the fresh artifacts folder`);
-  const files = readdirSync(bin, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
-  const relatives = files.map((path) => relative(bin, path));
-  assert.deepEqual(nativeSqlite(relatives), [`runtimes/${rid}/native/e_sqlite3.dll`], 'the one native SQLite library, in this machine\'s place');
-  for (const path of files.filter((path) => basename(path) === 'e_sqlite3.dll')) assert.ok(lstatSync(path).nlink > 1, `${path} is a link to the one copy`);
-  assert.deepEqual(foreignRuntimes(relatives, rid), [], 'no runtime of another platform');
+// The build goes into a fresh folder, so what is judged is what this invocation made.
+test('a normal build lays the one native SQLite library of this machine, linked', onWindows, () => {
+  const files = filesOf('built');
+  assert.deepEqual(nativeSqlite(files), [`runtimes/${rid}/native/e_sqlite3.dll`], 'the one native SQLite library, in this machine\'s place');
+  assert.ok(lstatSync(join(dir, 'built', nativeSqlite(files)[0])).nlink > 1, 'a link to the one copy');
+  assert.deepEqual(foreignRuntimes(files, rid), [], 'no runtime of another platform');
+});
+
+test('each project that is listed copies the native SQLite library of this machine alone', onWindows, () => {
+  for (const csproj of listed) {
+    const places = from(Lean, csproj, 'after').map((item) => item.place);
+    assert.deepEqual(nativeSqlite(places), [`runtimes/${rid}/native/e_sqlite3.dll`], csproj);
+    assert.deepEqual(foreignRuntimes(places, rid), [], csproj);
+  }
 });
 
 // Every e_sqlite3.dll of an output, as a path relative to it with `/`: the whole list is compared, so a misplaced or a second one fails.
@@ -97,13 +120,13 @@ test('a misplaced or repeated native SQLite library is not the one expected', ()
   assert.notDeepEqual(nativeSqlite(['Daoris.Capture.dll']), expected);
 });
 
-// The output sits under a configuration folder (`debug/runtimes/...` in an artifacts layout), so the `runtimes` segment is found
+// The output can sit under a configuration folder (`debug/runtimes/...` in an artifacts layout), so the `runtimes` segment is found
 // wherever it is, and the identifier after it is judged.
 function foreignRuntimes(paths, rid) {
   return paths.filter((path) => {
     const parts = path.split(/[\\/]/);
     const at = parts.indexOf('runtimes');
-    return at >= 0 && ![rid, 'win', 'any'].includes(parts[at + 1]);
+    return at >= 0 && at < parts.length - 1 && ![rid, 'win', 'any'].includes(parts[at + 1]);
   });
 }
 
@@ -111,28 +134,22 @@ test('a runtime of another platform is found under a configuration folder', () =
   const foreign = ['debug/runtimes/linux-x64/native/libe_sqlite3.so', 'debug\\runtimes\\osx-arm64\\native\\libe_sqlite3.dylib',
     'runtimes/win-x86/native/e_sqlite3.dll'];
   assert.deepEqual(foreignRuntimes(foreign, 'win-x64'), foreign);
-  const kept = ['debug/runtimes/win-x64/native/e_sqlite3.dll', 'debug/runtimes/win/lib/net8.0/x.dll', 'debug/runtimes/any/lib/y.dll', 'debug/Daoris.Capture.dll'];
+  const kept = ['debug/runtimes/win-x64/native/e_sqlite3.dll', 'debug/runtimes/win/lib/net8.0/x.dll', 'debug/runtimes/any/lib/y.dll', 'debug/Daoris.Capture.dll', 'debug/runtimes'];
   assert.deepEqual(foreignRuntimes(kept, 'win-x64'), []);
   assert.deepEqual(foreignRuntimes(['debug/runtimes/win-arm64/native/e_sqlite3.dll'], 'win-arm64'), []);
 });
 
 // The package files that a project lists as Content or None (the web view's loaders, the xUnit runner) take another path than the
 // copy-local ones: the lean setting must filter and stage them too.
-test('the desktop and its tests lay only this machine\'s web view loader', { skip: !isWindows }, () => {
-  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
-  for (const csproj of ['src/Daoris.Desktop/Daoris.Desktop.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const content = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath']).ContentWithTargetPath
-      .filter((item) => item.CopyToOutputDirectory && /WebView2Loader\.dll$/.test(item.FullPath))
-      .map((item) => item.TargetPath.replaceAll('\\', '/'));
-    assert.deepEqual(content, [`runtimes/${rid}/native/WebView2Loader.dll`], csproj);
-  }
+test('the desktop and its tests lay only this machine\'s web view loader', onWindows, () => {
+  for (const csproj of listed.filter((path) => path.includes('Desktop')))
+    assert.deepEqual(contents(Lean, csproj).map((item) => item.place).filter((place) => /WebView2Loader\.dll$/.test(place)), [`runtimes/${rid}/native/WebView2Loader.dll`], csproj);
 });
 
-test('a file copied into an output is on the tree\'s volume, or a link cannot be made', { skip: !isWindows }, () => {
-  for (const csproj of ['tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const copied = copiedItems(csproj);
-    assert.ok(copied.length > 0, csproj);
-    assert.deepEqual(copied.filter((item) => volume(item.FullPath) !== volume(root)).map((item) => item.FullPath), [], csproj);
+test('a file copied into an output is on the tree\'s volume, or a link cannot be made', onWindows, () => {
+  for (const csproj of listed.filter((path) => path.startsWith('tests/'))) {
+    assert.ok(contents(Lean, csproj).length > 0, csproj);
+    assert.deepEqual(contents(Lean, csproj).filter((item) => volume(item.full) !== volume(root)), [], csproj);
   }
 });
 
@@ -141,108 +158,58 @@ test('a file copied into an output is on the tree\'s volume, or a link cannot be
 // staged file stays within 150 of the tree root. Each source keeps its own staged file: no two sources share one.
 const stagedBound = 150;
 
-// `before` is what a target was given (its lean list, or the full list less the foreign runtimes), `after` what it left, each item
-// `{ full, key }` with the key its place in the output. Judged per target: the sources off the tree's volume, and only they, become
-// staged files, each under its own name and place, within the bound, and two different sources never share one. No source off the
-// volume (the tree and the cache on one) is a valid build, and stages nothing.
+// `before` is what a target was given (its lean list, or the full list less the foreign runtimes), `after` what it left. Judged per
+// target: the sources off the tree's volume, and only they, become staged files, each under its own name and place, within the
+// bound, and two different sources never share one. No source off the volume (the tree and the cache on one) is a valid build, and
+// stages nothing.
 function judgeStaged(label, before, after) {
   const store = (join(root, 'obj', 'lean-store') + '\\').toLowerCase();
   const inStore = (item) => item.full.toLowerCase().startsWith(store);
-  const sources = before.filter((item) => volume(item.full) !== volume(root));
-  const staged = after.filter(inStore);
-  for (const item of staged) {
-    const length = relative(root, item.full).length;
-    assert.ok(length <= stagedBound, `${label}: ${item.full} is ${length} characters from the tree root, over ${stagedBound}`);
-  }
-  const named = (list) => list.map((item) => `${item.key} | ${basename(item.full).toLowerCase()}`).sort();
-  assert.deepEqual(named(staged), named(sources), `${label}: each source off the tree's volume is staged once, under its own name and place`);
+  const sources = before.filter((item) => volume(item.full) !== volume(root)), staged = after.filter(inStore);
+  for (const item of staged) assert.ok(relative(root, item.full).length <= stagedBound, `${label}: ${item.full} is over ${stagedBound} characters from the tree root`);
+  const named = (list, name) => list.map((item) => `${item.place} | ${name(item.full.toLowerCase())}`).sort();
+  assert.deepEqual(named(staged, basename), named(sources, basename), `${label}: each source off the tree's volume is staged once, under its own name and place`);
   const distinct = (list) => new Set(list.map((item) => item.full.toLowerCase())).size;
   assert.equal(distinct(staged), distinct(sources), `${label}: two different sources share a staged file`);
-  const kept = (list) => list.map((item) => `${item.key} | ${item.full.toLowerCase()}`).sort();
-  assert.deepEqual(kept(after.filter((item) => !inStore(item))), kept(before.filter((item) => volume(item.full) === volume(root))),
+  assert.deepEqual(named(after.filter((item) => !inStore(item)), String), named(before.filter((item) => volume(item.full) === volume(root)), String),
     `${label}: what is on the tree's volume is left as it was`);
 }
 
-test('every staged file of both targets is within the bound that leaves room for a copy root, one per source', { skip: !isWindows }, () => {
-  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
-  const local = (list) => (list.ReferenceCopyLocalPaths ?? []).map((item) => ({ full: item.FullPath, key: item.DestinationSubPath }));
-  const copied = (list) => list.map((item) => ({ full: item.FullPath, key: `${item.kind} ${item.target}` }));
-  for (const csproj of ['src/Daoris.Drivers/Daoris.Drivers.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    // The copy-local list before the stage already has the runtimes and the satellites filtered: the lean ResolveReferences.
-    judgeStaged(`${csproj} copy-local`, local(items(csproj, 'ResolveReferences', ['ReferenceCopyLocalPaths'])),
-      local(items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths'])));
+test('every staged file of both targets is within the bound that leaves room for a copy root, one per source', onWindows, () => {
+  for (const csproj of listed) {
+    judgeStaged(`${csproj} copy-local`, from(Lean, csproj, 'before'), from(Lean, csproj, 'after'));
     // Content and None: the full list less the foreign runtimes is what the lean one is given.
-    judgeStaged(`${csproj} content`, copied(copiedItems(csproj, '-p:DaorisFullBin=true').filter((item) => !isForeign(item, rid))), copied(copiedItems(csproj)));
+    judgeStaged(`${csproj} content`, contents(Full, csproj).filter((item) => !isForeign(item)), contents(Lean, csproj));
   }
 });
 
-// A source that is not on this machine, named by a dry run (nothing copied) with the tree's volume a drive that has none of them:
-// a drive path and a network path of the same letters are two sources with two staged files, a file under a configured package
-// root is staged by its path in that root, and none of it is guessed from the environment.
-test('a source outside the package root has its own staged file, a drive path and a network path alike', { skip: !isWindows }, () => {
-  const dir = fixture('lean-names');
-  const proj = join(dir, 'names.proj');
-  const props = join(root, 'src', 'LeanBin.props');
-  const content = (path, target) => `<ContentWithTargetPath Include="${path}" TargetPath="${target}" CopyToOutputDirectory="PreserveNewest" />`;
-  writeFileSync(proj, `<Project>
-  <PropertyGroup>
-    <DaorisLeanBin>true</DaorisLeanBin><DaorisLeanDryRun>true</DaorisLeanDryRun>
-    <NETCoreSdkRuntimeIdentifier>win-x64</NETCoreSdkRuntimeIdentifier><NuGetPackageRoot>C:\\pk2\\</NuGetPackageRoot>
-  </PropertyGroup>
-  <Import Project="${props}" />
-  <PropertyGroup><DaorisLeanStore>Q:\\store\\</DaorisLeanStore></PropertyGroup>
-  <ItemGroup>
-    <ReferenceCopyLocalPaths Include="C:\\share\\x.dll" DestinationSubPath="drive\\x.dll" />
-    <ReferenceCopyLocalPaths Include="\\\\C\\share\\x.dll" DestinationSubPath="unc\\x.dll" />
-    <ReferenceCopyLocalPaths Include="C:\\pk2\\id\\1.0\\lib\\net10.0\\y.dll" DestinationSubPath="y.dll" />
-    ${content('C:\\share\\x.dll', 'drive\\x.dll')}
-    ${content('\\\\C\\share\\x.dll', 'unc\\x.dll')}
-    ${content('C:\\pk2\\id\\1.0\\lib\\net10.0\\y.dll', 'y.dll')}
-  </ItemGroup>
-</Project>
-`);
-  const out = JSON.parse(execFileSync('dotnet', ['msbuild', proj, ...buildOptions(), '-nologo', '-t:DaorisLeanStage;DaorisLeanContent',
-    '-getItem:ReferenceCopyLocalPaths,ContentWithTargetPath'], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root })).Items;
-  const expected = { 'drive\\x.dll': 'Q:\\store\\abs\\C\\share\\x.dll', 'unc\\x.dll': 'Q:\\store\\abs\\unc\\C\\share\\x.dll',
-    'y.dll': 'Q:\\store\\pkg\\id\\1.0\\lib\\net10.0\\y.dll' };
-  const local = Object.fromEntries(out.ReferenceCopyLocalPaths.map((item) => [item.DestinationSubPath, item.FullPath]));
-  const laid = Object.fromEntries(out.ContentWithTargetPath.map((item) => [item.TargetPath, item.FullPath]));
-  assert.deepEqual(local, expected);
-  assert.deepEqual(laid, expected);
+// A drive path and a network path of the same letters are two sources with two staged files, a file under a configured package root
+// is staged by its path in that root, and none of it is guessed from the environment.
+test('a source outside the package root has its own staged file, a drive path and a network path alike', onWindows, () => {
+  const expected = [['drive\\x.dll', 'Q:\\store\\abs\\C\\share\\x.dll'], ['unc\\x.dll', 'Q:\\store\\abs\\unc\\C\\share\\x.dll'],
+    ['y.dll', 'Q:\\store\\pkg\\id\\1.0\\lib\\net10.0\\y.dll']];
+  assert.deepEqual(Named.map((item) => [item.Place, item.FullPath]), [...expected, ...expected]);   // the copy-local list, then the content
 });
 
 // A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
-test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
-  const out = fixture('lean-publish');
-  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Drivers'), '-c', 'Release', ...buildOptions(), '-nologo', '-v:q', '-o', out],
-    { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
-  const files = readdirSync(out, { recursive: true }).map((path) => path.replaceAll('\\', '/'));
-  assert.ok(files.includes('daoris-host.dll'));
-  assert.ok(files.includes('Daoris.Host.dll'));
-  assert.ok(files.includes('Microsoft.Data.Sqlite.dll'));
-  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
+test('the host publishes under the lean build, each SQLite file once', onWindows, () => {
+  const files = filesOf('published');
+  for (const file of ['daoris-host.dll', 'Daoris.Host.dll', 'Microsoft.Data.Sqlite.dll']) assert.ok(files.includes(file), file);
   assert.deepEqual(nativeSqlite(files), [`runtimes/${rid}/native/e_sqlite3.dll`]);
 });
 
-// What a project copies, as kind and place in the output, with the full file for the volume check.
-function copiedItems(csproj, ...extra) {
-  const all = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath', '_NoneWithTargetPath'], extra);
-  return ['ContentWithTargetPath', '_NoneWithTargetPath'].flatMap((kind) => (all[kind] ?? [])
-    .filter((item) => item.CopyToOutputDirectory).map((item) => ({ kind, target: item.TargetPath.replaceAll('\\', '/'), FullPath: item.FullPath })));
-}
-
-const shape = (list) => list.map((item) => `${item.kind} ${item.target}`).sort();
-const isForeign = (item, rid) => foreignRuntimes([item.target], rid).length > 0;
+const shape = (list) => list.map((item) => `${item.kind} ${item.place}`).sort();
+const isForeign = (item) => foreignRuntimes([item.place], rid).length > 0;
 
 // The lean build must change what is copied only by the foreign runtimes: every other Content and None item (the xUnit runner and
 // its adapter among them) keeps its kind and its place. The unfiltered project, built as a full-bin request, is the expectation.
-test('a lean build drops only the foreign runtimes from what a project copies, and keeps each kind and place', { skip: !isWindows }, () => {
-  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
-  for (const csproj of ['tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const full = copiedItems(csproj, '-p:DaorisFullBin=true');
-    const expected = shape(full.filter((item) => !isForeign(item, rid)));
-    assert.ok(expected.some((entry) => entry.startsWith('_NoneWithTargetPath ') && entry.endsWith('.dll')), `${csproj} lists a runner adapter as None`);
-    assert.ok(expected.includes('ContentWithTargetPath xunit.runner.json'), `${csproj} lists the runner settings as Content`);
-    assert.deepEqual(shape(copiedItems(csproj)), expected, csproj);
+test('a lean build drops only the foreign runtimes from what a project copies, and keeps each kind and place', onWindows, () => {
+  for (const csproj of listed) {
+    const expected = shape(contents(Full, csproj).filter((item) => !isForeign(item)));
+    if (csproj.startsWith('tests/')) {
+      assert.ok(expected.some((entry) => entry.startsWith('_NoneWithTargetPath ') && entry.endsWith('.dll')), `${csproj} lists a runner adapter as None`);
+      assert.ok(expected.includes('ContentWithTargetPath xunit.runner.json'), `${csproj} lists the runner settings as Content`);
+    }
+    assert.deepEqual(shape(contents(Lean, csproj)), expected, csproj);
   }
 });

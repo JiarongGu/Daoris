@@ -1,14 +1,17 @@
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
+using Daoris.Passages;
+using Daoris.Repositories;
 
 namespace Daoris.Copies;
 
 /// <summary>A project's own lasting repository, outside the copies Copies takes back. Git alone records how far its
 /// making got: the same workspace, name and declaration continue or find it, and anything else already there is left alone.</summary>
-sealed class Projects(Programs programs, RecordWrites writes, string root)
+sealed class Projects(Folders folders, GitPrograms git, RepositoryCalls repositories, RecordWrites writes, string root)
 {
-    const string Declaration = "daoris.json", Main = "refs/heads/main";
+    const string Declaration = "daoris.json", Line = "main", Main = "refs/heads/" + Line;
 
     public async Task<string> InitAsync(string? workspace, string name, string declaration, CancellationToken ct)
     {
@@ -20,38 +23,40 @@ sealed class Projects(Programs programs, RecordWrites writes, string root)
         // Workspace names are ordinal, even on a case-insensitive disk. Removing a registration leaves its history here.
         var folder = $"{root}/{CopyFiles.Hash(workspace)}/{name}";
         var bytes = Encoding.UTF8.GetBytes(declaration);
-        Programs.Check(await programs.Hal.CreateFolderAsync(folder, writes.Deadline, cancel: ct));
-        using var files = await programs.OpenAsync(folder, ct, write: true);
+        await folders.CreateAsync(folder, ct);
+        using var files = await folders.OpenAsync(folder, ct, write: true);
+        var change = new RepositoryChanges(git, folder);
         // Until its own .git exists, Git run in the folder would answer for a repository around it.
-        var git = await files.StatAsync(".git");
-        if (git is null || git is { Folder: true, Link: false } && (await files.ListAsync(".git")).Count == 0)
+        var made = await files.StatAsync(".git");
+        if (made is null || made is { Folder: true, Link: false } && (await files.ListAsync(".git")).Count == 0)
         {
             await OnlyOursAsync(files, folder, bytes, ct);
-            await programs.Git(folder, ct, "init", "--quiet", "-b", "main");
+            await change.InitAsync(Line, ct);
         }
-        else if (git is not { Folder: true, Link: false } || await programs.Git(folder, ct, "rev-parse", "--git-dir") != ".git")
+        else if (made is not { Folder: true, Link: false } || !await repositories.OwnsAsync(folder, ct))
             throw new IOException($"{folder} holds Git data of another kind");
-        else if (await programs.Matches(folder, ct, "rev-parse", "--verify", "--quiet", $"{Main}^{{commit}}"))
+        else if (await repositories.AskAsync(folder, r => r.ReferencesAsync("refs", ct), ct) is var references && references.Contains(Main))
         {
             // Later work changes what main holds. Only the first commit says whose repository this is.
-            var start = await programs.Git(folder, ct, "rev-list", "--first-parent", "--max-parents=0", Main);
-            var blob = await programs.BlobAsync(folder, ct, input: bytes);
-            if (await programs.Git(folder, ct, "ls-tree", "--full-tree", start) != $"100644 blob {blob}\t{Declaration}")
+            var start = await repositories.BeginningAsync(folder, Main, ct);
+            if (await repositories.AskAsync(folder, r => r.FilesAsync(start, 1, ct), ct) is not [(Declaration, "100644", var kept)] ||
+                kept != GitBlob.Id(bytes, kept.Length))
                 throw new IOException($"{folder} already holds another repository");
             return folder;
         }
-        else if (await programs.Git(folder, ct, "for-each-ref") != "" || await programs.Git(folder, ct, "symbolic-ref", "HEAD") != Main)
+        else if (references.Count > 0 || (await repositories.AskAsync(folder, r => r.HeadAsync(ct), ct)).Branch != Line)
             throw new IOException($"{folder} holds Git data Daoris did not write");
         else await OnlyOursAsync(files, folder, bytes, ct);
 
         if (await files.StatAsync(Declaration) is null) await files.WriteWholeAsync(Declaration, bytes, ct);
         // Built from the declaration alone, so nothing else in the folder can enter the first commit.
-        var made = await programs.Feed(folder, declaration, ct, "hash-object", "-w", "--stdin");
-        var tree = await programs.Feed(folder, $"100644 blob {made}\t{Declaration}\n", ct, "mktree");
-        var commit = await programs.Git(folder, ct, "-c", "user.name=Daoris", "-c", "user.email=daoris@daoris.invalid",
-            "commit-tree", tree, "-m", "Start the project");
-        await programs.Git(folder, ct, "read-tree", commit);
-        await programs.Git(folder, ct, "update-ref", "--no-deref", Main, commit, new string('0', commit.Length));
+        var commit = await repositories.AddAsync(folder, RepositoryCalls.Folder(folder), async r =>
+        {
+            var tree = await r.AddTreeAsync(null, [(Declaration, "100644", await r.AddBlobAsync(bytes, ct))], ct);
+            return await r.AddCommitAsync(tree, [], "Start the project", Worktrees.By(writes.Clock), ct);
+        }, ct);
+        await new Checkout(git, folder).StageAsync(commit, ct);
+        await change.CreateAsync(Main, commit, ct);
         return folder;
     }
 

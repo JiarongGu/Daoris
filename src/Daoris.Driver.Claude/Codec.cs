@@ -14,7 +14,11 @@ public sealed partial class Codec
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
     string? controlError;
     string? initialized;
+    Applied? applied;
+    Levelled? levelled;
+    Served? served;
     Request? incoming;
+    Control.Context? asks;
     bool stamped;
 
     Codec(Protocol before) => state = before;
@@ -84,7 +88,7 @@ public sealed partial class Codec
             case "conversation_reset": throw new BrokenLaunch();
             default: throw new JsonException();
         }
-        return new(state, reports.ToImmutable(), controlError, incoming, initialized);
+        return new(state, reports.ToImmutable(), controlError, incoming, initialized) { Applied = applied, Levelled = levelled, Served = served, Asks = asks };
     }
 
     bool Replay(string type, JsonElement frame, out int skip)
@@ -113,6 +117,10 @@ public sealed partial class Codec
         before.GetPropertyCount() == after.GetPropertyCount() && before.EnumerateObject().All(field =>
             field.NameEquals(except) || after.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value));
 
+    // An earlier program holds messages and interrupts back until it has told what fills its window. Every one since also knows how to tell it in
+    // summary and marks what each row is.
+    static readonly Version Unqueued = new(2, 1, 304);
+
     void SystemMessage(JsonElement frame, string? parent)
     {
         switch (frame.Name("subtype"))
@@ -120,15 +128,22 @@ public sealed partial class Codec
             case "init" when parent is null:
                 if (state.Turn is null) throw new BrokenLaunch();
                 frame.Name("session_id");
+                state = state with
+                {
+                    Main = frame.Said("model"), Itemizes = Version.TryParse(frame.Said("claude_code_version"), out var program) && program >= Unqueued,
+                };
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
                 if (tools.Any(StartsTurn)) throw new BrokenLaunch();
                 if (tools.Any(name => name.StartsWith(DoorPrefix, StringComparison.Ordinal) && Known(name) is null)
-                    || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
+                    || state.Names.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
                 break;
             case "status" when parent is null && frame.Optional("status") == "requesting":
                 break;
             case "compact_boundary":
-                if (parent is null) reports.Add(new ProviderCompacted());
+                if (parent is not null) return;
+                reports.Add(new ProviderCompacted());
+                state = state with { Rested = null };
+                if (state.Turn is { } shortened) Turn = shortened with { Counted = null };
                 return;
             case "session_state_changed":
             case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
@@ -147,7 +162,13 @@ public sealed partial class Codec
         switch (part.Name("type"))
         {
             case "message_start":
-                if (parent is null) model = part.GetProperty("message").Name("model");
+                if (parent is not null) break;
+                model = part.GetProperty("message").Name("model");
+                Turn = Turn with { Counted = null };
+                Count(model, part.GetProperty("message"));
+                break;
+            case "message_delta":
+                if (parent is null && Turn.Counted is { } counted) Turn = Turn with { Counted = counted.With(part.Field("usage")) };
                 break;
             case "content_block_delta":
                 var delta = part.GetProperty("delta");
@@ -162,11 +183,13 @@ public sealed partial class Codec
                 if (state.ReadOnly && part.TryGetProperty("content_block", out var block) &&
                     block.Name("type") is "tool_use" or "server_tool_use") CheckTool(block.Name("name"));
                 break;
-            case "ping" or "content_block_stop" or "message_delta" or "message_stop": break;
+            case "ping" or "content_block_stop" or "message_stop": break;
             default: throw new JsonException();
         }
         if (parent != null) return;
         if (stamped || model != null || text != null) Evidence(model);
+        // The last count of a request comes with its end. Before that, what it wrote is not known.
+        if (part.Name("type") == "message_delta") Measure();
         if (text is null) return;
         if (frame.Optional("uuid") is { } uuid)
         {
@@ -191,12 +214,7 @@ public sealed partial class Codec
         if (parent is null)
         {
             Evidence(model);
-            if (frame.TryGetProperty("context_usage", out var context))
-            {
-                var window = context.GetProperty("raw_max_tokens").GetInt32();
-                if (window <= 0) throw new JsonException();
-                reports.Add(new Fill(Turn.Number, context.Count("total_tokens"), window, model));
-            }
+            Count(model, message);
         }
         foreach (var block in message.GetProperty("content").EnumerateArray().Skip(skip))
         {
@@ -250,7 +268,10 @@ public sealed partial class Codec
 
     void Evidence(string? model = null)
     {
-        var ran = new Ran(Turn.Number, "claude", null, model ?? Turn.Evidence?.Model, null);
+        model ??= Turn.Evidence?.Model;
+        // No reply names an effort. The settings did, for the model they name.
+        var effort = model is not null && state.InForce is { Model: { } set } now && Plain(set) == Plain(model) ? now.Effort : null;
+        var ran = new Ran(Turn.Number, "claude", null, model, effort);
         if (Turn.Evidence != ran)
         {
             reports.Add(ran);

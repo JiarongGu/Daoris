@@ -9,7 +9,7 @@ table. Slice 1 makes the act data; it changes no decision. It lands in three bra
 
 ## 1a: what was built
 
-- **`Act`** (`src/Daoris.Kernel/Acts/Act.cs`): an immutable record: `Kind` (`run`, `land`, `ask.part`, a held act), `Role`,
+- **`Act`** (`src/Core/Daoris.Kernel/Acts/Act.cs`): an immutable record: `Kind` (`run`, `land`, `ask.part`, a held act), `Role`,
   `Actor`, `Place`, `Session`, for a `run` its `Command` (`ActCommand`: the parts, each a raw argv, the `Cwd` the ask says
   or none, the work area's `Root`), for a `land` its `Paths`. A `run` that cannot be lowered carries no command and
   matches no rule: root answers (unmatched). Fields no decision reads (act id, cause, door, deadline, effect class, the tool it came

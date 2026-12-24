@@ -10,32 +10,8 @@ namespace Daoris.Host.Tests;
 
 // One request in the person's words, through the Host's own window, Copies, Runtime and Work: no repository, role or title.
 // Two scripted makers stand in for the agents; everything between them is the product.
-public sealed partial class LifetimeTests
+public sealed class PlainWorkTests : WorkFixture
 {
-    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。\n3. 请带一本读过的书，或带一份手写摘录来分享。";
-    const string Change = "推迟半小时。改成两句话的群公告，别把内部记录写进去，也别发出去。";
-    const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
-    const string Pass = """{"verdict":"pass","findings":"时间、地点与改口一致，没有内部记录。"}""";
-
-    Scripted alpha => driver;
-    Scripted beta = null!;
-
-    // The writer's maker is alpha; the person's settings name beta as the next cast, so a reader avoiding alpha gets beta.
-    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null, bool handsBack = true, Task? writerStall = null)
-    {
-        var settings = home.Path / Scope.Machine.File(grants: false);
-        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine ?? """
-            { "version": 1,
-              "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
-            """));
-        driver = new("alpha", writerStall, handsBack: handsBack, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
-        beta = new("beta", readerStall, restrictable: true, model: "beta-model") { HandBackText = () => Pass };
-        host = WithDriver(FakeClock.Lease, beta);
-        return await Open();
-    }
-
-    static string Said(Scripted driver) => string.Join("\n", driver.Turns.Select(t => t.Input.Text));
-
     [Fact]
     public async Task The_site_assignment_opens_on_the_editors_registered_line_and_keeps_the_original_request()
     {
@@ -194,11 +170,47 @@ public sealed partial class LifetimeTests
         Assert.True(read.Refusal is null, read.Refusal?.Words.Key + " " + read.Refusal?.Text);
         var judged = read.History!.Entries.Where(e => e.Result?.Verdict is not null).Select(e => (e.Result!.Text, e.Result.Changes,
             e.Result.Verdict!.Key, e.Result.Reader!.Provider)).ToArray();
-        Assert.Equal([(Notice, 0, "views.review.pass", "beta"), (Again, 1, "views.review.pass", "beta")], judged);
+        Assert.Equal([(Again, 1, "views.review.pass", "beta"), (Notice, 0, "views.review.pass", "beta")], judged);
     }
 
-    Task<Views.Row> Shown(HostWindow window, string row, Func<Views.BoardTask, bool> seen) =>
-        Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task is { } t && seen(t)));
+    [Fact]
+    public async Task The_team_works_in_the_folder_the_person_names_and_a_conversation_that_names_none_gets_an_empty_one()
+    {
+        var kept = FilePath.Parse("/work/club/list.md");
+        await files.CreateFolderAsync(kept.Parent!.Value);
+        await files.WriteWholeAsync(kept, "three names"u8.ToArray());
+        var window = await TwoMakers();
+        Assert.Equal("views.badFolder", (await Press(window, "home", "folder", new { path = "/work/none" })).Refusal?.Words.Key);
+        var folder = (await Press(window, "home", "folder", new { path = "/work/club" })).Folder;
+        Assert.Equal("/work/club", folder);
+
+        var opened = await Press(window, "home", "open", new { brief = Words, folder });
+        Assert.Null(opened.Refusal);
+        var done = await Shown(window, "task/" + opened.TaskId, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal(("", folder, folder), (done.Task!.Repository, done.Task.Folder, done.Groups?.Repository));
+        Assert.Equal(folder, Assert.Single(alpha.Starts).Folder);
+        Assert.NotEqual(folder, Assert.Single(beta.Starts).Folder);
+        // Only the room that held the lease goes back.
+        await Written("copies.removed@1");
+        Assert.NotNull(await files.StatAsync(kept));
+
+        var talk = await Press(window, "home", "start", new { role = "writer", folder = "", text = Change });
+        Assert.Null(talk.Refusal);
+        var row = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == "session/" + talk.Session));
+        var own = row.Evidence.Request!.Folder;
+        Assert.EndsWith("/conversations/" + talk.Session, own);
+        Assert.Equal(EntryKind.Folder, (await files.StatAsync(FilePath.Parse(own)))?.Kind);
+        Assert.Null(row.Groups?.Repository);
+        // A project named without its folder is not quietly left out.
+        Assert.Equal("views.needFolder", (await Press(window, "home", "start", new { role = "writer", repository = "lib", text = Change })).Refusal?.Words.Key);
+
+        // An agent asked from Settings goes by the project and leaves its folder alone.
+        var asked = await Press(window, "settings", "start", new { role = "writer", repository = "lib", text = Change });
+        Assert.Null(asked.Refusal);
+        row = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == "session/" + asked.Session));
+        Assert.EndsWith("/conversations/" + asked.Session, row.Evidence.Request!.Folder);
+        Assert.Equal("lib", row.Evidence.Request.Place.Repository);
+    }
 
     [Fact]
     public async Task A_change_while_the_old_draft_is_read_restarts_the_writer_and_survives_quitting_twice_without_repeating_work()
@@ -257,7 +269,7 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
-    public async Task Quitting_while_the_writer_works_starts_it_again_after_reopening_and_the_reader_never_gets_the_writer_s_instructions()
+    public async Task Quitting_while_the_writer_works_lets_it_finish_after_reopening_and_the_reader_never_gets_the_writer_s_instructions()
     {
         const string Private = "Keep your working notes in notes.md and judge your own draft before handing back.";
         var writing = new TaskCompletionSource();
@@ -274,6 +286,7 @@ public sealed partial class LifetimeTests
         var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
         Assert.Equal((Notice, "beta"), (done.Task!.Result!.Text, done.Task.Result.Reader!.Provider));
         Assert.Equal(2, alpha.Starts.Count);
+        Assert.Single(alpha.Starts.Select(s => s.Session).Distinct());
         Assert.Contains(alpha.Starts, s => s.Plain?.Contains(Private) == true || s.Window.Any(e => e.Text.Contains(Private)));
         var reader = Assert.Single(beta.Starts);
         Assert.DoesNotContain(Private, (reader.Plain ?? "") + string.Join("\n", reader.Window.Select(e => e.Text)) + Said(beta));
@@ -306,21 +319,21 @@ public sealed partial class LifetimeTests
         window = await Open();
         await Until(window, () => alpha.Turns.Count > 1 || beta.Turns.Count > 1);
         Assert.Single(alpha.Turns);
-        Assert.Contains(Note, beta.Turns.Last().Input.Text);
+        Assert.Equal(beta.Starts.First().Session, beta.Starts.Last().Session);
+        Assert.Contains(beta.Starts.Last().Window, e => e.Text.Contains(Note));
         Assert.Equal(beta.Starts.First().Folder, beta.Starts.Last().Folder);
         Assert.DoesNotContain(Session.HandOver, beta.Starts.Last().Doors.Keys);
 
-        // The role changes before another restart. Only the current role can select a model.
+        // The role changes before another restart. It decides who takes new work. What the second agent has under way stays with it.
         await Quit();
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
             { "version": 1, "defaults": { "cast": { "provider": "alpha" } } }
             """));
-        alpha.Tools = [];
-        alpha.BeforeTurn = writing.Task;
         window = await Open();
         await Until(window, () => alpha.Turns.Count > 1 || beta.Turns.Count > 2);
-        Assert.Equal(2, alpha.Turns.Count);
-        Assert.Contains(Note, alpha.Turns.Last().Input.Text);
+        Assert.Single(alpha.Turns);
+        Assert.Equal(beta.Starts.First().Session, beta.Starts.Last().Session);
+        Assert.Contains(beta.Starts.Last().Window, e => e.Text.Contains(Note));
     }
 
     // A writer that stopped to ask the person for something only they can give holds no run when Daoris quits. Its task keeps the
@@ -352,7 +365,4 @@ public sealed partial class LifetimeTests
         // The reader reads the person's answer with the request.
         Assert.Contains($"[{Runtime.Protocol.RuntimeProtocol.Person}]\n{Signature}", Said(beta));
     }
-
-    // Each driver step is followed by a fact the window shows, so a predicate on the drivers is read at each change.
-    Task Until(HostWindow window, Func<bool> seen) => Observe(window, rows => seen() ? rows : null);
 }

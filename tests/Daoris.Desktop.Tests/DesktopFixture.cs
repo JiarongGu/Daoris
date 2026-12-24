@@ -31,11 +31,11 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
 
         public Machine() => Programs = new(Files);
 
-        public Home Profile(string? folder = null) => Home.Resolve(new Hal.Windows.WindowsPlatform
-            { Files = Files, Processes = Programs, Load = new FakeLoad(Files, Programs.Clock) }, folder);
+        public Home Profile(string? folder = null) => Home.Resolve(new MemoryPlatform(Files, Programs, new Hal.Windows.WindowsPaths()),
+            folder ?? Environment.GetEnvironmentVariable("DAORIS_HOME"));
 
         public HostRuntime Host(Home profile) =>
-            HostRuntime.Create(profile, Drivers.Installed.Models(Programs.Clock), Programs.Clock);
+            HostRuntime.Create(profile, Drivers.Installed.Extensions, Programs.Clock);
     }
 
     protected async Task Visit(Func<Task> visit, Action<CancellationToken>? starting = null)

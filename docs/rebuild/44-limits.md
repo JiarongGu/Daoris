@@ -89,7 +89,8 @@ the session. Only listing a cast permits an automatic change of agent or model.
 | `stop` | Leave a top-level session resumable or return a helper failure with reason `limited` |
 
 `LimitPolicy.cs` supplies driver cards and explain replies to the pure `MovePlan.Choose`
-in [Moves.cs](../../src/Daoris.Runtime/Moves.cs). `RunPlan.cs` resolves the model window.
+in [Moves.cs](../../src/Daoris.Runtime/Moves.cs), and what is known of [the models on an account](192-model-window.md).
+A cast is measured as it stands and again once explain has named its account. One too small there is asked for again without that account.
 Skip a missing driver, unusable model, window too small for the pins and continuation,
 refused explain or ineligible account. For each candidate, try now and consider any earlier
 future resets if necessary. The first ready choice beats a future one. `Input.LimitDecided`
@@ -104,7 +105,7 @@ wait it says “it is not waiting at a limit”.
 ## Moving and measuring
 
 `run.opened` carries the prepared account's `accountId`, a fingerprint of the effective home
-and the identity the provider reported, if known. A wait keeps the fingerprint of the account
+and the identity the provider reported, if known, and of [its site](102-execution.md) if it has one. A wait keeps the fingerprint of the account
 it probes. Replay, live usage and clears follow this key within the provider. A new name
 for the same home and identity keeps its allowance. Reusing a name for another home or login
 cannot transfer it. Resolve each candidate's current name before sending exclusions to Configuration.
@@ -119,7 +120,8 @@ the bus. Quota warnings alone exclude nothing.
 
 Automatic `account` and `agent` choices skip accounts still spent at the time under
 consideration. Preparation checks that provider's configured accounts again on start, retry,
-recovery, wake and move. An automatic choice can leave a spent account for a ready one.
+recovery, wake and move. An automatic choice can leave a spent account for a ready one. It passes over an account
+the same cast just failed on, as a move does, unless the work has gone back to it.
 A pin keeps its account. With none ready, an ordinary new start tries its role's permitted
 alternatives, then waits for the earliest usable reset or stops as configured. This consumes
 no run. A message can wake the session early. The first turn still carries the original request
@@ -132,7 +134,8 @@ that account until its summary limit clears or its next probe or reset arrives.
 `LimitState` on the session keeps the pending report, turn history, override, wait and
 destination. A move records `from`, `to`, the reason (`account` or `agent`), pin status
 and exclusions, and whether the person (`byPerson`) or the agent through `hand_over` (`byAgent`,
-[note 41](41-runtime.md)) asked for it; a move at a limit has neither. Close the old run, then prepare the next attempt and open cold from the
+[note 41](41-runtime.md)) asked for it; a move at a limit has neither. The person can [name the cast](194-directed-move.md). A cast that failed rather than ran out leaves by the
+same choice, with the reason in `failed` ([note 41](41-runtime.md#failures)). Close the old run, then prepare the next attempt and open cold from the
 same entries. `Preparation.cs` reuses the live consumer so its children and calls survive.
 Configuration replaces its provider and account attributes.
 
@@ -163,7 +166,8 @@ and recorded due time and carry `continue`. `LimitState.ProbeScope` captures the
 and account when the wait is recorded, including an unnamed home or the destination of an
 `onReset` move. Reset decisions for that scope run one at a time through commit. The
 first committed reset entry claims the probe. Other timers on that account are acknowledged
-without starting turns. A failed write leaves the next timer free to try.
+without starting turns. A failed write leaves the next timer free to try. A timer the session gets to
+only after its lease [still counts, once](43-once.md#one-step-one-unit).
 
 The [session table](../../src/Daoris.Runtime/SessionTable.cs) folds each probe and answer
 and decides whom to wake. The work turn must run on the waiting provider and account.

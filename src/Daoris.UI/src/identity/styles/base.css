@@ -1,0 +1,122 @@
+/* 身份与接入共用的样子：成块的面板、列表里的一行、处境、倒数、报错。颜色和尺寸都取自共享变量。 */
+.du-identity {
+  container: du-identity / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  color: var(--du-ink);
+  font-size: var(--du-text-md);
+  line-height: var(--du-leading);
+}
+/* 小部件会单独用，也会出现在弹窗里，所以认的是类名开头，不要求外面有 .du-identity。权重放低，好让各处盖过。 */
+:where([class*="du-identity"]) :is(h2, h3, h4, p, ul, ol, blockquote) { margin: 0; }
+:where([class*="du-identity"]) :is(ul, ol) { padding: 0; list-style: none; }
+:where([class*="du-identity"]) small { color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-identity [tabindex="-1"]:focus { outline: none; }
+
+.du-identity-panel { display: grid; gap: var(--du-space-3); align-content: start; }
+.du-identity-panel > * { min-width: 0; }
+.du-identity-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--du-space-2) var(--du-space-4); }
+.du-identity-head > :first-child { flex: 1 1 220px; min-width: 0; }
+.du-identity-head :is(h2, h3, h4) { font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); line-height: var(--du-leading-tight); }
+.du-identity-head p { margin-top: 2px; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-identity-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
+
+.du-identity-group { display: grid; gap: var(--du-space-2); }
+.du-identity-group > header { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-xs); }
+.du-identity-group > header h4 { font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); color: var(--du-subtle); }
+.du-identity-group > header small { flex: 1; color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-identity-group > header > button:last-child { margin-inline-start: auto; }
+
+/* ---- 列表 ---- */
+.du-identity-list { border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background: var(--du-surface); }
+.du-identity-list > li + li { border-top: 1px solid var(--du-line); }
+.du-identity-list:empty { display: none; }
+.du-identity-item { position: relative; display: flex; align-items: center; gap: var(--du-space-2) var(--du-space-3); min-width: 0; padding: 11px 14px; }
+.du-identity-item[data-quiet] > :is(.du-identity-item-mark, .du-identity-item-main) { opacity: 0.68; }
+.du-identity-item-mark { display: inline-flex; flex: none; align-self: flex-start; margin-top: 2px; }
+.du-identity-item-main { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.du-identity-item-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; font-weight: var(--du-weight-medium); }
+.du-identity-item-detail { display: flex; flex-wrap: wrap; align-items: center; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-identity-item-detail > :not(:last-child)::after { margin-inline: 6px; color: var(--du-faint); content: "·"; }
+.du-identity-item-side { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--du-space-2); }
+.du-identity-item-extra { margin-top: var(--du-space-2); }
+.du-identity-glyph { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--du-muted); color: var(--du-subtle); }
+.du-identity-glyph:is([data-tone="warning"]) { background: var(--du-warning-soft); color: var(--du-warning-ink); }
+.du-identity-glyph:is([data-tone="danger"]) { background: var(--du-danger-soft); color: var(--du-danger-ink); }
+.du-identity-glyph:is([data-tone="success"]) { background: var(--du-success-soft); color: var(--du-success-ink); }
+
+/* 拖动时，要落下的那一边画一条线 */
+.du-identity-grip { display: grid; flex: none; place-items: center; width: 20px; height: 28px; margin-inline: -8px -6px; padding: 0; border: 0; border-radius: var(--du-radius-xs); background: none; color: var(--du-faint); cursor: grab; touch-action: none; }
+span.du-identity-grip { cursor: default; }
+.du-identity-grip:not(span):hover { background: var(--du-hover); color: var(--du-ink); }
+.du-identity-grip:active { cursor: grabbing; }
+.du-identity-grip:focus-visible { outline: 2px solid var(--du-accent); }
+.du-identity-item[data-held] { background: var(--du-selected); }
+.du-identity-item[data-drop]::after { position: absolute; z-index: 1; inset-inline: 0; height: 2px; background: var(--du-accent); content: ""; }
+.du-identity-item[data-drop="before"]::after { top: -1px; }
+.du-identity-item[data-drop="after"]::after { bottom: -1px; }
+
+/* ---- 小部件 ---- */
+.du-identity-handle { overflow-wrap: anywhere; }
+.du-identity-handle-hidden { display: inline-flex; align-items: center; gap: 4px; padding: 0 3px; border: 0; border-radius: var(--du-radius-xs); background: none; color: inherit; cursor: pointer; font: inherit; }
+.du-identity-handle-hidden:hover { background: var(--du-hover); }
+.du-identity-handle-hidden:focus-visible { outline: 2px solid var(--du-accent); }
+.du-identity-managed { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--du-radius-xs); color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); }
+.du-identity-managed:focus-visible { outline: 2px solid var(--du-accent); }
+.du-identity-time { color: var(--du-subtle); font-size: var(--du-text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.du-identity-note { color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-identity-note[data-tone="warning"], :where([class*="du-identity"]) small[data-tone="warning"] { color: var(--du-warning-ink); }
+.du-identity-note[data-tone="danger"] { display: flex; align-items: center; gap: 6px; color: var(--du-danger-ink); }
+.du-identity-trouble { display: flex; align-items: center; gap: 4px; font-size: var(--du-text-sm); }
+.du-identity-problem { color: var(--du-danger-ink); font-size: var(--du-text-sm); }
+.du-identity-problem[data-tone="warning"] { color: var(--du-warning-ink); }
+.du-identity-problem strong { font-weight: var(--du-weight-medium); }
+.du-identity-problem summary { width: fit-content; cursor: pointer; }
+.du-identity-problem pre { max-height: 160px; margin: 4px 0 0; padding: 8px 10px; overflow: auto; border-radius: var(--du-radius-sm); background: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); white-space: pre-wrap; }
+.du-identity-tail { color: var(--du-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); }
+.du-identity-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--du-space-2); font-size: var(--du-text-sm); }
+.du-identity-line > svg { color: var(--du-warning); }
+.du-identity-line[data-tone="danger"] > svg { color: var(--du-danger); }
+.du-identity-banner { flex-wrap: wrap; }
+.du-identity-banner > :nth-child(2) { flex: 1 1 230px; }
+.du-identity-banner > :last-child { flex: 0 1 auto; flex-wrap: wrap; }
+.du-identity-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
+
+.du-identity-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-3) var(--du-space-4); }
+.du-identity-hero > div:not(.du-identity-acts) { flex: 1 1 180px; min-width: 0; }
+.du-identity-hero strong { display: block; font-size: var(--du-text-lg); line-height: var(--du-leading-tight); overflow-wrap: anywhere; }
+
+/* ---- 表单 ---- */
+.du-identity-fields { container: du-identity / inline-size; display: grid; gap: var(--du-space-4); min-width: 0; }
+.du-identity-fields h4 { margin-bottom: var(--du-space-2); font-size: var(--du-text-sm); }
+.du-identity-secret { display: grid; gap: 5px; }
+.du-identity-secret-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--du-space-3); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-identity-secret-notes > span { display: inline-flex; align-items: center; gap: 4px; }
+.du-identity-secret-notes > [data-tone="warning"] { color: var(--du-warning-ink); }
+.du-identity-secret-notes > [data-tone="success"] { color: var(--du-success-ink); }
+.du-identity-secret-kept { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-md); padding-inline: 11px 4px; border: 1px dashed var(--du-line-strong); border-radius: var(--du-radius); color: var(--du-subtle); }
+.du-identity-secret-kept code { flex: 1; font-family: var(--du-font-mono); font-size: var(--du-text-sm); }
+.du-identity-pairs { display: grid; justify-items: start; gap: 6px; }
+.du-identity-pairs > [data-pair] { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto auto; align-items: center; gap: 6px; width: 100%; }
+.du-identity-inline-form { display: grid; gap: var(--du-space-2); max-width: 460px; margin-top: var(--du-space-2); }
+.du-identity-once { display: grid; gap: var(--du-space-2); padding: var(--du-space-4); border: 1px solid color-mix(in srgb, var(--du-warning) 40%, transparent); border-radius: var(--du-radius-lg); background: var(--du-surface); }
+.du-identity-once p { color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-identity-once-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); padding: 8px 8px 8px 12px; border-radius: var(--du-radius); background: var(--du-code-bg); }
+.du-identity-once-value code { flex: 1 1 180px; font-family: var(--du-font-mono); font-size: var(--du-text-sm); overflow-wrap: anywhere; user-select: all; }
+.du-identity-once > .du-identity-acts { justify-content: space-between; }
+
+.du-identity-qr { display: inline-flex; flex: none; padding: 6px; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-ink); }
+
+@container du-identity (max-width: 560px) {
+  .du-identity-item { flex-wrap: wrap; }
+  .du-identity-item-main { flex-basis: 50%; }
+  /* 只有一个控件就留在右边，两个以上才换到下面 */
+  .du-identity-item-side:has(> :nth-child(2)) { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .du-identity-item-mark + .du-identity-item-main + .du-identity-item-side:has(> :nth-child(2)) { padding-inline-start: 46px; }
+  .du-identity-pairs > [data-pair] { grid-template-columns: minmax(0, 1fr) auto auto; padding-bottom: 6px; }
+  .du-identity-pairs > [data-pair] > :first-child { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) { .du-identity-grip { width: 32px; height: 40px; } }
+@media (forced-colors: active) { .du-identity-item[data-drop]::after { background: Highlight; } }

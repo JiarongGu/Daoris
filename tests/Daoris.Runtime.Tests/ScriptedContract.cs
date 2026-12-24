@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime.Tests;
 
@@ -20,10 +21,12 @@ public sealed class ScriptedContract : DriverContract, IMachine
 
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) => throw new NotSupportedException();
     public Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct) => throw new NotSupportedException();
+    public Task<IReadOnlyList<(string Name, bool Folder)>> ListAsync(string folder, CancellationToken ct) => throw new NotSupportedException();
+    public Task<byte[]?> ReadFileAsync(string path, CancellationToken ct) => throw new NotSupportedException();
     public Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new CallResult<ProgramEnvironment>(null, Value: new(ImmutableDictionary<string, string>.Empty)));
+        Task.FromResult(new CallResult<ProgramEnvironment>(null, Value: new(ImmutableDictionary<string, string>.Empty, StringComparison.Ordinal)));
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
-        IReadOnlyDictionary<string, string> env, CancellationToken ct)
+        IReadOnlyDictionary<string, string> env, ProgramGrace grace, CancellationToken ct)
     {
         launches.Add(args);
         live = true;
@@ -31,7 +34,6 @@ public sealed class ScriptedContract : DriverContract, IMachine
         var started = new ProgramStarted("tree", 1) { Streams = new(Stream.Null, Stream.Null, Stream.Null, () => live = false) };
         return Task.FromResult(new CallResult<ProgramStarted>(null, Value: started));
     }
-    public Task<CallResult> StopAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
     public Task<int> EndedAsync(string tree, CancellationToken ct) => Task.FromResult(0);
-    public Task<CallResult> KillAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
+    public Task EndAsync(string tree, CancellationToken ct) => throw new NotSupportedException();
 }

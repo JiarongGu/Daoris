@@ -1,147 +1,130 @@
 // Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
-import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { acquireLock } from "./receipt.ts";
+import { buildOptions, doctrineDll, type Run } from "./rebuild-checks.ts";
 import { census, format, isProductionFile, loadConfig } from "./size-census.ts";
+import { runTimed } from "./timed.mjs";
 import { copyCarried } from "./worktree-setup.mjs";
-import { acquireLock, checksVersion, findReceipt, mergeBase, treeOf } from "./receipt.ts";
-import { doctrineDll } from "./rebuild-checks.ts";
 
 type Expected = { candidate: string; tree: string; head: string; line: string };
-export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean; expected?: Expected };
+/** lockToken: the hold Delivery took for this land, which its command may use and leaves in place. start: how a command runs. */
+export type Options = { main: string; dryRun?: boolean; push?: boolean; waiveTestsFirst?: string; recheck?: boolean; expected?: Expected; lockToken?: string; start?: Run };
+type Landing = { ok: boolean; message: string };
 
-export function land(branch: string, o: Options): { ok: boolean; message: string } {
-  const main = resolve(o.main);
+export async function land(branch: string, o: Options): Promise<Landing> {
+  const main = resolve(o.main), { expected, start = runTimed } = o;
   mkdirSync(join(main, "local", "land"), { recursive: true });
   const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
-  const run = (cmd: string[], cwd: string, timeout = 120_000) => {
-    // A fast-forward that deletes thousands of files prints a line each; the default 1 MB buffer killed git mid-checkout.
-    // Local ref and object queries have no program tree to supervise. Keep the tree timer for hooks, transport and checks.
-    const spawn = cmd[0] === "git" && ["rev-parse", "symbolic-ref", "merge-base", "log", "diff-tree"].includes(cmd[1]) ? spawnSync : spawnTimed;
-    const r = spawn(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024,
-      env: { ...process.env, DAORIS_LAND_LOCK: undefined } });
-    const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
-    appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out.replaceAll("\0", "\n")}\n`);
-    return { ok: r.status === 0, out, stdout: r.stdout ?? "" };
-  };
+  const log = (text: string) => appendFileSync(logFile, text + "\n");
+  async function run(cmd: string[], cwd: string, timeout = 120_000) {
+    const r = await start(cmd[0], cmd.slice(1), { cwd, timeout, env: { ...process.env, DAORIS_LAND_LOCK: undefined } });
+    const out = (r.stdout + r.stderr).trim();
+    log(`$ ${cmd.join(" ")}\n${out.replaceAll("\0", "\n")}`);
+    return { ok: r.status === 0, out, stdout: r.stdout };
+  }
   const git = (cwd: string, ...args: string[]) => run(["git", ...args], cwd);
-  const refuse = (message: string) => ({ ok: false, message });
-
-  if (git(main, "rev-parse", "--abbrev-ref", "HEAD").out !== "main") return refuse("the main checkout is not on main");
-  if (git(main, "status", "--porcelain").out !== "") return refuse("the main checkout has uncommitted changes");
-
-  const listing = git(main, "worktree", "list", "--porcelain").out.split(/\r?\n\r?\n/);
-  const block = listing.find((b) => b.split(/\r?\n/).includes(`branch refs/heads/${branch}`));
-  const worktree = block?.match(/^worktree (.+)$/m)?.[1];
-  if (!worktree) return refuse(`branch ${branch} has no worktree`);
-  if (git(worktree, "status", "--porcelain").out !== "") return refuse(`the worktree ${worktree} has uncommitted changes; the checks would judge files main never gets`);
+  /** Where a checkout stands, read at once: its branch, its commit and whether it holds anything uncommitted. */
+  async function standing(cwd: string) {
+    const { ok, stdout } = await git(cwd, "status", "--porcelain=v2", "--branch");
+    const named = (key: string) => stdout.match(new RegExp(`^# branch\\.${key} (.+)$`, "m"))?.[1] ?? "";
+    return { branch: named("head"), head: named("oid"), dirty: !ok || /^[^#\r\n]/m.test(stdout) };
+  }
+  const refuse = (message: string): Landing => ({ ok: false, message });
 
   // One land at a time: the checks' lock by another name, so a killed land's lock is taken over and a live one refuses at once.
   let release: () => void;
-  try {
-    release = acquireLock(main, { name: "land", branch, waitMs: 0, token: o.expected && process.env.DAORIS_LAND_LOCK });
-  } catch (e) { return refuse((e as Error).message); }
-  try { return landLocked(); } finally { release(); }
+  try { release = acquireLock(main, { name: "land", branch, waitMs: 0, token: expected && o.lockToken }); } catch (e) { return refuse((e as Error).message); }
+  try { return await landLocked(); } finally { release(); }
 
-  // Check the named refs as well as both checkouts. Checks can move a branch
-  // even without changing a single file in the checked tree.
-  function matches(proof: Expected) {
-    const same = (cwd: string, value: string, ...args: string[]) => {
-      const result = git(cwd, ...args);
-      return result.ok && result.out.replaceAll("\r\n", "\n") === value;
-    };
-    const base = git(main, "rev-parse", "HEAD^{tree}");
-    return base.ok && base.out !== proof.tree && proof.line === "main" && branch !== "main" &&
-      [proof.candidate, proof.tree, proof.head].every(id => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) &&
-      same(worktree!, "refs/heads/" + branch, "symbolic-ref", "HEAD") &&
-      same(worktree!, proof.candidate + "\n" + proof.tree, "rev-parse", "HEAD", "HEAD^{tree}") &&
-      same(main, "refs/heads/main", "symbolic-ref", "HEAD") &&
-      same(main, proof.head, "rev-parse", "HEAD") &&
-      same(main, "", "status", "--porcelain") && same(worktree!, "", "status", "--porcelain") &&
-      git(main, "merge-base", "--is-ancestor", proof.head, proof.candidate).ok &&
-      git(main, "diff", "--no-renames", "--quiet", proof.head, proof.candidate, "--", ":(icase)daoris.json", ":(icase)daoris.lock").ok;
+  async function landLocked(): Promise<Landing> {
+    const home = await standing(main);
+    if (home.branch !== "main") return refuse("the main checkout is not on main");
+    if (home.dirty) return refuse("the main checkout has uncommitted changes");
+    const listed = (await git(main, "worktree", "list", "--porcelain")).out.split(/\r?\n\r?\n/);
+    const worktree = listed.find((block) => block.split(/\r?\n/).includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+    const work = worktree && await standing(worktree);
+    if (!work || work.branch !== branch) return refuse(`branch ${branch} has no worktree`);
+    if (work.dirty) return refuse(`the worktree ${worktree} has uncommitted changes; the checks would judge files main never gets`);
+    if (expected && !(await matches(expected, home.head, work.head, worktree))) return refuse("expected candidate, tree or destination changed, or requires a person");
+
+    if (o.push) {
+      if (!(await git(main, "fetch", "origin", "main")).ok) return refuse(`could not fetch origin; see ${logFile}`);
+      if (!(await git(main, "merge-base", "--is-ancestor", "origin/main", "main")).ok) return refuse("origin/main has commits main lacks; bring main up to date first");
+    }
+    // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
+    let tip = work.head;
+    if (!expected && !(await git(worktree, "merge-base", "--is-ancestor", home.head, tip)).ok) {
+      if (!(await git(worktree, "rebase", home.head)).ok) {
+        const files = (await git(worktree, "diff", "--name-only", "--diff-filter=U")).out.split(/\r?\n/).filter(Boolean);
+        await git(worktree, "rebase", "--abort");
+        return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
+      }
+      tip = (await git(worktree, "rev-parse", "HEAD")).out;
+    }
+
+    // Read each message once, the opening commit last. The same bodies go to the name check, without the commit ids.
+    const history = await git(worktree, "log", "-z", "--format=%H%x00%B", `${home.head}..${tip}`);
+    if (!history.ok) return refuse(history.out);
+    const fields = history.stdout.split("\0"), commits: { sha: string; body: string; subject: string }[] = [];
+    for (let i = 0; i + 1 < fields.length; i += 2) commits.push({ sha: fields[i], body: fields[i + 1], subject: fields[i + 1].split(/\r?\n/, 1)[0] });
+    const bare = commits.find(({ body }) => !/^Co-Authored-By:/im.test(body));
+    if (bare) return refuse(`commit ${bare.sha.slice(0, 10)} (${bare.subject}) has no Co-Authored-By line`);
+
+    // Only a production change in the opening commit can violate tests first.
+    const first = commits.at(-1)?.sha;
+    if (first && existsSync(join(main, "tools", "units.json"))) {
+      const files = await git(worktree, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--root", first);
+      if (!files.ok) return refuse(files.out);
+      const touched = files.stdout.split("\0").filter(isProductionFile(loadConfig(main)));
+      if (touched.length && !o.waiveTestsFirst)
+        return refuse(`tests first: the branch's first commit touches production files (${touched.join(", ")}); commit the tests alone first, or land with --waive-tests-first "<why>"`);
+      if (touched.length) log(`tests first waived: ${o.waiveTestsFirst}`);
+    }
+
+    // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
+    log(copyCarried(main, worktree));
+    // The checks know what is green on this content already and run the rest.
+    const judged = await run([process.execPath, join(import.meta.dirname, "rebuild-checks.ts"), "--dir", worktree, "--verdicts", join(main, "local", "land", "verdicts.jsonl"),
+      ...(o.recheck ? ["--recheck"] : [])], main, 30 * 60_000);
+    if (!judged.ok) return refuse(`checks are red; see ${logFile}`);
+    // A leak in a commit message needs a history rewrite: the branch's messages go through the private-name scan as well.
+    if (commits.length && existsSync(join(worktree, "src", "Daoris.Doctrine"))) {
+      if (!existsSync(join(worktree, doctrineDll)) && !(await run(["dotnet", "build", join("src", "Daoris.Doctrine"), ...buildOptions()], worktree, 300_000)).ok)
+        return refuse(`the commit messages' name check did not build; see ${logFile}`);
+      const messages = join(worktree, "local", "land-messages.txt");
+      mkdirSync(join(worktree, "local"), { recursive: true });
+      writeFileSync(messages, commits.map(({ body }) => body).join("\n"));
+      if (!(await run(["dotnet", doctrineDll, "check", "names", "--message", messages], worktree)).ok) return refuse(`a commit message names something private; see ${logFile}`);
+    }
+    // Checks can move a branch without changing a file: both ends stand where they were judged, or nothing lands.
+    if (expected && ![[await standing(main), home], [await standing(worktree), work]].every(([now, then]) => !now.dirty && now.branch === then.branch && now.head === then.head))
+      return refuse("expected candidate, tree or destination changed during checks");
+    if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
+
+    if (expected) {
+      // Compare the named line in Git's ref transaction. A rewind can still be an ancestor.
+      if (!(await git(main, "update-ref", "--no-deref", "refs/heads/main", tip, home.head)).ok) return refuse(`main changed at the fast-forward; see ${logFile}`);
+      // Refresh only the old checkout. A two-tree update refuses to overwrite intervening edits.
+      const now = await standing(main);
+      if (now.branch !== "main" || now.head !== tip || !(await git(main, "read-tree", "-u", "-m", home.head, tip)).ok)
+        return refuse(`main moved but its checkout needs attention; see ${logFile}`);
+    } else if (!(await git(main, "merge", "--ff-only", "--quiet", tip)).ok) return refuse(`main would not fast-forward; see ${logFile}`);
+    if (o.push && !(await git(main, "push", "origin", "main")).ok) return refuse(`landed locally, push failed; see ${logFile}`);
+    let rows = "(no census)";
+    try { const c = census(main); rows = format(c.rows, c.total); } catch { /* a checkout without units.json */ }
+    const range = commits.map(({ sha, subject }) => `${sha.slice(0, 10)} ${subject}`).join("\n");
+    return { ok: true, message: `checks: ${judged.out.split(/\r?\n/).at(-1)}\nlanded:\n${range}\n${rows}` };
   }
 
-  function landLocked() {
-  const expected = o.expected;
-  if (expected && !matches(expected)) return refuse("expected candidate, tree or destination changed, or requires a person");
-  if (o.push) {
-    if (!git(main, "fetch", "origin", "main").ok) return refuse(`could not fetch origin; see ${logFile}`);
-    if (!git(main, "merge-base", "--is-ancestor", "origin/main", "main").ok) return refuse("origin/main has commits main lacks; bring main up to date first");
-  }
-
-  const holdsMain = !!expected || git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
-  // A fast-forward can reuse the builder's run only from the same merge base and with the same checks.
-  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, {
-    tree: treeOf(worktree), base: mergeBase(worktree), version: checksVersion(main),
-  }) : null;
-  if (!holdsMain && !git(worktree, "rebase", "main").ok) {
-    const files = git(worktree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
-    git(worktree, "rebase", "--abort");
-    return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
-  }
-  // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
-  const tip = expected?.candidate ?? git(worktree, "rev-parse", "HEAD").out;
-
-  // Read each message once. The same bodies go to the name check, without the commit ids.
-  const history = git(worktree, "log", "-z", "--format=%H%x00%B", `main..${tip}`);
-  if (!history.ok) return refuse(history.out);
-  const fields = history.stdout.split("\0");
-  const bodies: string[] = [];
-  let first: string | undefined;
-  for (let i = 0; i + 1 < fields.length; i += 2) {
-    const body = fields[i + 1];
-    first = fields[i];
-    if (!/^Co-Authored-By:/im.test(body))
-      return refuse(`commit ${first.slice(0, 10)} (${body.split(/\r?\n/, 1)[0]}) has no Co-Authored-By line`);
-    bodies.push(body);
-  }
-
-  // Only a production change in the opening commit can violate tests first.
-  if (first && existsSync(join(main, "tools", "units.json"))) {
-    const files = git(worktree, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--root", first);
-    if (!files.ok) return refuse(files.out);
-    const touched = files.stdout.split("\0").filter(isProductionFile(loadConfig(main)));
-    if (touched.length && !o.waiveTestsFirst)
-      return refuse(`tests first: the branch's first commit touches production files (${touched.join(", ")}); commit the tests alone first, or land with --waive-tests-first "<why>"`);
-    if (touched.length) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
-  }
-
-  // Land already decided whether to reuse. A rebase or --recheck must reach the actual checks.
-  const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts"), "--recheck"];
-  const verdicts = join(main, "local", "land", "verdicts.jsonl");
-  // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
-  appendFileSync(logFile, copyCarried(main, worktree) + "\n");
-  const reused = receipt ? `checks: reused the receipt made ${receipt.madeAt} on ${receipt.branch}` : "";
-  appendFileSync(logFile, reused + "\n");
-  if (!receipt && !run([...checks, "--dir", worktree, "--verdicts", verdicts], main, 30 * 60_000).ok) return refuse(`checks are red; see ${logFile}`);
-  // A leak in a commit message needs a history rewrite: the branch's messages go through the private-name scan as well.
-  const doctrine = join(worktree, doctrineDll);
-  if (!o.checks && existsSync(doctrine)) {
-    const messages = join(worktree, "local", "land-messages.txt");
-    mkdirSync(join(worktree, "local"), { recursive: true });
-    writeFileSync(messages, bodies.join("\n"));
-    if (!run(["dotnet", doctrine, "check", "names", "--message", messages], worktree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
-  }
-  if (expected && !matches(expected)) return refuse("expected candidate, tree or destination changed during checks");
-  if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
-
-  const before = expected?.head ?? git(main, "rev-parse", "HEAD").out;
-  if (expected) {
-    // Compare the named line in Git's ref transaction. A rewind can still be an ancestor.
-    if (!git(main, "update-ref", "--no-deref", "refs/heads/main", tip, before).ok)
-      return refuse(`main changed at the fast-forward; see ${logFile}`);
-    // Refresh only the old checkout. A two-tree update refuses to overwrite intervening edits.
-    if (git(main, "symbolic-ref", "HEAD").out !== "refs/heads/main" || git(main, "rev-parse", "HEAD").out !== tip ||
-        !git(main, "read-tree", "-u", "-m", before, tip).ok)
-      return refuse(`main moved but its checkout needs attention; see ${logFile}`);
-  } else if (!git(main, "merge", "--ff-only", "--quiet", tip).ok) return refuse(`main would not fast-forward; see ${logFile}`);
-  if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
-  const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
-  let rows = "(no census)";
-  try { const c = census(main); rows = format(c.rows, c.total); } catch { /* a checkout without units.json */ }
-  return { ok: true, message: `${reused ? reused + "\n" : ""}landed:\n${range}\n${rows}` };
+  // What Delivery proved is what stands here. Commits do not change, so this is asked once, however long the checks run.
+  async function matches(proof: Expected, head: string, candidate: string, worktree: string) {
+    if (proof.line !== "main" || branch === "main" || proof.head !== head || proof.candidate !== candidate) return false;
+    const trees = await git(worktree, "rev-parse", `${candidate}^{tree}`, `${head}^{tree}`);
+    const [tree, base] = trees.out.split(/\r?\n/);
+    return trees.ok && tree === proof.tree && base !== tree && (await git(main, "merge-base", "--is-ancestor", head, candidate)).ok &&
+      (await git(main, "diff", "--no-renames", "--quiet", head, candidate, "--", ":(icase)daoris.json", ":(icase)daoris.lock")).ok;
   }
 }
 
@@ -171,7 +154,7 @@ if (import.meta.main) {
   const p = parseArgs(process.argv.slice(2));
   if ("usage" in p) { console.log(p.usage); process.exit(2); }
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
-  const r = land(p.branch, { main: root || process.cwd(), expected: p.expected, dryRun: p.dryRun, push: p.push, recheck: p.recheck, waiveTestsFirst: p.waive });
+  const r = await land(p.branch, { main: root || process.cwd(), expected: p.expected, dryRun: p.dryRun, push: p.push, recheck: p.recheck, waiveTestsFirst: p.waive, lockToken: process.env.DAORIS_LAND_LOCK });
   console.log(r.message);
   process.exit(r.ok ? 0 : 1);
 }

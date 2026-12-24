@@ -1,8 +1,11 @@
 using Daoris.Hal;
+using Daoris.Hal.Git;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
+using Daoris.Passages;
+using Daoris.Repositories;
 using Daoris.Testing;
 using Xunit;
 
@@ -41,7 +44,7 @@ public sealed class GitTests
             var clock = TimeProvider.System;
             await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
                 [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct);
+            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()));
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
             var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
@@ -130,10 +133,13 @@ public sealed class GitTests
     [InlineData("relative")]
     [InlineData("tracked")]
     [InlineData("untracked")]
+    [InlineData("new folder with ignored files")]
     [InlineData("linked root")]
     [InlineData("held deletion")]
     [InlineData("partial deletion")]
     [InlineData("setup")]
+    [InlineData("line endings")]
+    [InlineData("another system")]
     [InlineData("submodule")]
     [InlineData("deinitialized")]
     public async Task Real_worktrees_keep_the_candidate_and_the_work_they_hold(string scenario)
@@ -141,7 +147,8 @@ public sealed class GitTests
         using var scratch = new Scratch("git ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "main";
-        var system = new SystemProcesses();
+        IProcesses system = new SystemProcesses();
+        if (scenario == "another system") system = Told.WritesCrlf(system, scratch.Path);
         var holds = new OnHold();
         var files = new SystemFiles(holds);
         var span = TimeSpan.FromMinutes(2);
@@ -165,9 +172,10 @@ public sealed class GitTests
             await Git(repo, "commit", "-m", "base");
             using var store = new SqliteStore(":memory:");
             var clock = TimeProvider.System;
-            await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
+            var owner = scenario == "new folder with ignored files" ? Attrs.None.With("service", "work") : Attrs.None;
+            await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, owner],
                 [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct);
+            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()));
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
             var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable);
@@ -220,7 +228,7 @@ public sealed class GitTests
                     Assert.EndsWith("a", (await Read(first.Next.Value, first.Stamp)).Text);
                     var blob = await Git(repo, "hash-object", "--no-filters", "evidence");
                     Assert.Contains(blob, first.Stamp);
-                    Assert.Equal(blob, await client.BlobAsync(repo.Text, await File.ReadAllBytesAsync(path, ct), by, ct));
+                    Assert.Equal(blob, GitBlob.Id(await File.ReadAllBytesAsync(path, ct)));
                     return;
                 }
                 if (scenario == "held deletion")
@@ -250,8 +258,44 @@ public sealed class GitTests
                     await Assert.ThrowsAsync<CopyRefusedException>(() => client.ProofAsync(ask, tip, "changed", by, ct));
                     return;
                 }
+                if (scenario == "another system")
+                {
+                    await File.WriteAllTextAsync($"{repo}/.gitattributes", "*.txt text eol=crlf\n*.md text=auto\n", ct);
+                    foreach (var file in new[] { "plain", "note.md" }) await File.WriteAllTextAsync($"{repo}/{file}", "one\ntwo\n", ct);
+                    await Git(repo, "add", ".");
+                    await Git(repo, "commit", "-m", "text");
+                }
+                var config = await File.ReadAllTextAsync($"{repo}/.git/config", ct);
                 var held = await client.TakeAsync(ask, "build", by, ct);
                 var work = FilePath.Parse(held.Path);
+                if (scenario == "another system")
+                {
+                    // Git of Linux reads no drive letter and no setting of this system's Git. What it needs is in the checkout and the repository.
+                    Assert.Equal($"gitdir: ../../main/.git/worktrees/{held.Id}\n", await File.ReadAllTextAsync($"{work}/.git", ct));
+                    Assert.Equal($"{held.Path}/.git", (await File.ReadAllTextAsync($"{repo}/.git/worktrees/{held.Id}/gitdir", ct)).TrimEnd());
+                    Assert.Equal(config, await File.ReadAllTextAsync($"{repo}/.git/config", ct));
+                    foreach (var file in new[] { "plain", "note.md" })
+                        Assert.Equal("one\ntwo\n", await File.ReadAllTextAsync($"{work}/{file}", ct));
+                    Assert.Equal("base\r\n", await File.ReadAllTextAsync($"{work}/{name}", ct));
+                    Assert.Empty(await Git(work, "status", "--porcelain"));
+                    await File.WriteAllTextAsync($"{work}/plain", "one\nthree\n", ct);
+                    var back = await Return(held.Id);
+                    Assert.True(back.Pending is null, back.Pending);
+                    Assert.Equal("one\nthree", await Git(repo, "show", $"{back.Save}:plain"));
+                    Assert.False(Directory.Exists($"{repo}/.git/worktrees/{held.Id}"));
+                    return;
+                }
+                if (scenario == "new folder with ignored files")
+                {
+                    await files.CreateFolderAsync(work / "fresh");
+                    await File.WriteAllTextAsync($"{work}/fresh/note", "keep in save", ct);
+                    await File.WriteAllTextAsync($"{work}/fresh/.env", "keep here", ct);
+                    var pending = await Return(held.Id);
+                    Assert.Equal(["fresh/.env"], pending.AtRisk);
+                    Assert.Equal("keep here", await File.ReadAllTextAsync($"{work}/fresh/.env", ct));
+                    Assert.Equal("keep in save", await Git(repo, "show", $"{pending.Save}:fresh/note"));
+                    return;
+                }
                 if (scenario == "partial deletion")
                 {
                     var aside = FilePath.Parse(held.Path + ".trash");
@@ -299,6 +343,28 @@ public sealed class GitTests
                     Assert.Equal("edit", await File.ReadAllTextAsync($"{work}/nested/unique", ct));
                     return;
                 }
+                if (scenario == "line endings")
+                {
+                    // Git for Windows' own default: a file with bare line feeds draws a warning from every scan, on a clean exit.
+                    await Git(repo, "config", "core.autocrlf", "true");
+                    await File.WriteAllTextAsync($"{work}/plain", "one\ntwo\n", ct);
+                    await Git(work, "add", "plain");
+                    await Git(work, "commit", "-m", "plain");
+                    await File.WriteAllTextAsync($"{work}/plain", "one\nthree\n", ct);
+                    await Git(work, "mv", name, "moved.txt");
+                    await File.WriteAllTextAsync($"{work}/new file", "new\n", ct);
+                    var source = ask with { Branch = held.Branch! };
+                    var left = (await client.CandidateAsync(source, "main", "left", by, ct, held.Id)).Left!;
+                    Assert.Equal((null, false), (left.Elsewhere, left.Empty));
+                    Assert.Equal(["moved.txt", "plain"], left.Changed.Order());
+                    Assert.Equal(["new file"], left.Untracked);
+                    var page = await client.BrowseAsync(new(held.Path, held.Id, null, "main", new("plain", Mode: "changes")), by, ct);
+                    Assert.Contains("+three", page.Text);
+                    var kept = await Return(held.Id);
+                    Assert.Null(kept.Pending);
+                    Assert.Equal("one\nthree", await Git(repo, "show", $"{kept.Save}:plain"));
+                    return;
+                }
                 Assert.NotNull(held.Branch);
                 Assert.Equal("daoris/test", await Git(work, "branch", "--show-current"));
                 Assert.Equal("base\r\n", await File.ReadAllTextAsync($"{work}/{name}", ct));
@@ -321,7 +387,8 @@ public sealed class GitTests
                 var changes = await Browse("", "changes");
                 Assert.Null(changes.Issue);
                 Assert.Equal((held.Commit, candidate), (changes.Base, changes.Candidate));
-                Assert.Contains(changes.Items!, i => i.Untracked && i.Path == "new file");
+                Assert.Contains(changes.Items!, i => i.Untracked && i.Path == "new file" && i.Added is null);
+                Assert.Contains(changes.Items!, i => i.Path == name && (i.Added, i.Removed) == (1, 1));
                 Assert.Contains("+disk", (await Browse(name, "changes")).Text);
                 Assert.Contains("+candidate", (await Browse(name, "committed")).Text);
                 Assert.Contains("+untracked", (await Browse("new file", "changes")).Text);

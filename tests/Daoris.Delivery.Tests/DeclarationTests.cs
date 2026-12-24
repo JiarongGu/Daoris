@@ -13,6 +13,9 @@ public sealed class DeclarationTests
     [InlineData("""{"checks":[{"name":"x","run":"fast"},{"name":"x","role":"review"}]}""", "twice")]
     [InlineData("""{"checks":[{"name":"x","run":"fast","minutes":0}]}""", "minutes")]
     [InlineData("""{"checks":[{"name":"x","run":"bad \"quote"}]}""", "quote")]
+    [InlineData("""{"checks":[{"name":"x","run":"npm test && npm run lint"}]}""", "x cannot run as written. `&&`")]
+    [InlineData("""{"checks":[{"name":"x","run":"node a.mjs; node b.mjs"}]}""", "powershell -NoProfile -Command \"node a.mjs; node b.mjs\"")]
+    [InlineData("""{"delivery":{"land":"ship | tee log"}}""", "delivery.land cannot run as written. `|`")]
     [InlineData("""{"delivery":{"tries":0}}""", "tries")]
     [InlineData("""{"delivery":{"land":" "}}""", "land")]
     [InlineData("""{"delivery":{"generated":["!bad"]}}""", "generated")]
@@ -35,6 +38,9 @@ public sealed class DeclarationTests
         Assert.Equal(["reader", "verify", "design", "design"], rules.Checks.Select(c => c.Name));
         var check = rules.Checks[1];
         Assert.Equal(["tool", "two words", ""], check.Arguments());
+        // A symbol that parts no two commands, and a path with its quotes inside, are the arguments they look like.
+        Assert.Equal(["find", ".", "-exec", "grep", "x", "{}", ";"], new Check("x", "find . -exec grep x {} ;", 1).Arguments());
+        Assert.Equal([@"C:\Program Files\x\tool.exe", "a"], new Check("x", @"C:\""Program Files""\x\tool.exe a", 1).Arguments());
         Assert.Equal(15, check.Minutes);
     }
 }

@@ -6,11 +6,11 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-/// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
-/// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
+/// <summary>Configuration's settings folder at `path`, read through its lease (note 39): every settings file in it and in each folder in it, a file named
+/// as no scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders,
+sealed class Folder(Handle handle, string path, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders,
     StringComparer variables)
 {
     readonly HalClient hal = new(handle);
@@ -35,25 +35,26 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         if (ReadFailure is not null) issues[Scope.Folder] = ReadFailure;
         var choices = inForce.Keys.Concat(problems.Keys).Append(name).Append(Scope.Machine.File(false))
             .Distinct().Select(Scope.Choice).OrderBy(c => c.Id, StringComparer.Ordinal).ToArray();
-        var groups = Enum.GetValues<ScopeKind>().Select(kind => new ScopeGroup(kind, kind != ScopeKind.Person,
+        var groups = Enum.GetValues<ScopeKind>().Where(kind => kind != ScopeKind.Plugin).Select(kind => new ScopeGroup(kind, kind != ScopeKind.Person,
             [.. choices.Where(c => c.Kind == kind)])).ToArray();
-        var workspaces = scope.Depth == 2 ? choices.Where(c => c.Kind == ScopeKind.Workspace).Select(c => c.Name!)
-            .Append(place.Workspace).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray() : [];
+        var workspaces = scope.Depth == 2 ? choices.Where(c => c.Kind == ScopeKind.Workspace).Select(c => c.Name)
+            .Concat(choices.Select(c => c.Workspace)).Append(place.Workspace).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray() : [];
         var selected = Scope.Choice(name);
         var casts = new List<RoleCast>();
         RolePermissions? permissions = null;
-        var rows = SettingHistory.Read(selected, sources, chain, place, permissionRole, (role, profile) =>
+        var rows = SettingHistory.Read(selected, sources, chain, Files.Select(f => f.Plugin).OfType<Plugin>(), place, permissionRole, (role, profile) =>
         {
             casts.Add(new(role, profile.Pinned ? profile.Cast : profile.Cast with { Account = null }, profile.Next));
             if ((role ?? "") == permissionRole)
                 permissions = RolePermissions.Inspect(Services, profile, place, permissionRole, Revision,
                     Scope.Stem(scope.File(!selected.Grants)), chain, request);
         }, Variables);
-        return new(selected, workspace, groups, workspaces,
+        var machine = inForce.GetValueOrDefault(Scope.Machine.File(false)).File;
+        return new(selected, scope.Owner ?? workspace, groups, workspaces,
             bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
             bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), issues,
-            inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(),
-            rows, casts, Revision, permissions);
+            machine?.General ?? new(), rows, casts, Revision, permissions)
+            { Companions = [.. machine?.Companions.Values ?? []], Regulars = RegularPlace.All(Files) };
     }
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
@@ -152,14 +153,22 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         {
             var root = JsonElement.Parse(SettingsFile.Content(bytes));
             return root.ValueKind == JsonValueKind.Object &&
-                root.EnumerateObject().Any(p => p.Name is "plugins" or "outsideRules" or "repositoryFolder");
+                root.EnumerateObject().Any(p => p.Name is "outsideRules" or "repositoryFolder");
         }
         catch (JsonException) { return false; }
     }
 
+    /// <summary>Write the file whole and return its text. No text removes a plugin's registration: a scope's file is never removed.</summary>
     public async Task<string> ReplaceAsync(string name, string text, string replaces, byte[]? disk, CancellationToken until,
         bool editor = false, bool checkCancellation = false)
     {
+        if (text.Length == 0 && Scope.Of(name)!.Value.Scope.Kind == ScopeKind.Plugin)
+        {
+            SettingsFile.CheckReplaced(name, replaces, disk);
+            if (disk is null) return text;
+            var gone = await hal.DeleteAsync($"{path}/{Path(name)}", writes.Deadline, cancel: until).ConfigureAwait(false);
+            return gone.Fault is { } fault ? throw new HalFault(fault, gone.Reason) : text;
+        }
         var (file, replacement) = SettingsFile.Replacing(Services, text, name, replaces, disk, editor);
         var peers = Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth);
         await ExtendAsync(file, peers, until).ConfigureAwait(false);
@@ -172,19 +181,30 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     {
         var root = file.RepositoryFolder?.TrimEnd('/');
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
-        if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
-            && other.At(mine.Folder, folders))?.Registration is { } taken)
-            throw new TakenFolderException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
+        var peers = file.Registration is { } mine ? others.Where(o => o.Registration is { } other && other.Name != mine.Name).ToArray() : [];
+        void Refuse(Repository taken, string at = "") =>
+            throw new TakenFolderException($"{file.Name} is refused: {file.RepositoryFolder} is already registered as {taken.Name}{at}");
+        if (peers.FirstOrDefault(o => o.Registration!.At(file.RepositoryFolder!, folders))?.Registration is { } same) Refuse(same);
+        // The peer's identity is from when it was read. Its letter can stand for another share since, or its folder be moved.
+        async Task IdentifyAsync(ILease source)
+        {
+            if ((await source.StatAsync("").ConfigureAwait(false))?.Identity is not { } identity) return;
+            foreach (var peer in peers.Where(o => o.FolderIdentity == identity))
+                if ((await hal.StatAsync(peer.RepositoryFolder!, writes.Deadline, until).ConfigureAwait(false)).Value?.Identity == identity)
+                    Refuse(peer.Registration!, $" at {peer.RepositoryFolder}");
+            file = file with { FolderIdentity = identity };
+        }
         async Task Include(string path, bool repository)
         {
             var split = path.LastIndexOf('/');
             if (split < 0 || split == path.Length - 1) throw new FormatException($"{path} needs a folder and file name");
-            var folder = path[..(split == 0 || path[split - 1] == ':' ? split + 1 : split)];
+            var folder = path[..(split + 1)];
             try
             {
                 var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: until), until,
                     repeat: result => result.Fault is Fault.Busy or Fault.Interrupted or Fault.TimedOut).ConfigureAwait(false);
                 using var source = opened.Value ?? throw new FormatException($"{path} cannot be read: {opened.Reason}");
+                if (repository) await IdentifyAsync(source).ConfigureAwait(false);
                 var bytes = await source.ReadAsync(path[(split + 1)..], until).ConfigureAwait(false);
                 if (bytes is null) throw new FormatException($"{path} is missing");
                 file = file.Include(Services, path, bytes, repository);
@@ -260,6 +280,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     {
         var telling = Hashed;
         var repositories = JsonSerializer.Serialize(Files.Select(f => f.Registration).OfType<Repository>(), JsonSerializerOptions.Web);
+        var plugins = JsonSerializer.Serialize(Files.Select(f => f.Plugin).OfType<Plugin>(), JsonSerializerOptions.Web);
         // A load also catches removals made between runs. Report the approvals themselves,
         // including ones currently shadowed by another scope or a different declaration.
         if (includeGrants)
@@ -269,18 +290,20 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                          select new StandingGrant(file.Scope.Name, role.Key, door.Key, door.Value.Approved!);
             more += $$""","grants":{{JsonSerializer.Serialize(grants, Given.Wire)}}""";
         }
-        await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}},"repositories":{{repositories}}{{more}}}""" })
+        await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}},"repositories":{{repositories}},"plugins":{{plugins}}{{more}}}""" })
             .ConfigureAwait(false);
         told = telling;
     }
 
-    /// <summary>What the lease's folder holds, and what each folder in it holds, each path under it.</summary>
+    /// <summary>The files in the lease's folder and in each folder there that scopes' files are kept in, each path under it.</summary>
     async Task<List<string>> Listed()
     {
         var paths = new List<string>();
-        foreach (var (path, entry) in await lease.ListAsync().ConfigureAwait(false))
-            if (!entry.Folder) paths.Add(path);
-            else paths.AddRange((await lease.ListAsync(path).ConfigureAwait(false)).Where(e => !e.Entry.Folder).Select(e => e.Path));
+        var folders = new Queue<string>([""]);
+        while (folders.TryDequeue(out var folder))
+            foreach (var (path, entry) in await lease.ListAsync(folder).ConfigureAwait(false))
+                if (!entry.Folder) paths.Add(path);
+                else if (Scope.Holds(path)) folders.Enqueue(path);
         return paths;
     }
 }

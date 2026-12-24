@@ -10,6 +10,18 @@ namespace Daoris.Driver.Claude.Tests
     public sealed partial class CaptureTests
     {
         [Fact]
+        public void The_seed_and_first_message_survive_a_capture_together()
+        {
+            var step = Captures.Codex.Step.Cold.First();
+            var text = new Runtime.Entry(1, Runtime.Entry.Message, step.Prompt, From: Runtime.Protocol.RuntimeProtocol.Person).AfterPlain(ProbeStep.Seed);
+            var wire = JsonSerializer.Serialize(new { method = "turn/start", @params = new { input = new[] { new { type = "text", text } } } });
+            var scrub = new Captures.Codex.CodexScrub("/work", "/account", _ => false);
+            var (data, _) = scrub.Clean(new([new("test", [new(Side.In, wire, "sample")])], [], true));
+            var sent = JsonElement.Parse(data.Runs[0].Lines[0].Wire);
+            Assert.Equal(text, sent.GetProperty("params").GetProperty("input")[0].GetProperty("text").GetString());
+        }
+
+        [Fact]
         public void Escalation_checks_the_decoded_shell_and_exact_script()
         {
             var step = Captures.Codex.Step.Cold.Single(s => s.Target == "ran.txt");
@@ -135,7 +147,8 @@ namespace Daoris.Driver.Claude.Tests
             Assert.DoesNotContain(result.Report, line => line.Contains("scope unknown"));
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
-            Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains("production accept"));
+            Assert.Equal(fault == "disabled" ? 5 : 4, result.Report.Count(line =>
+                line.StartsWith("PASS") && line.Contains("driver held the approval")));
             var shell = fault == "disabled" ? "command" : "escalation";
             foreach (var fact in new[] { "patch allow", "patch decline", shell + " allow", shell + " decline",
                 "hand_back", fault == "historical completion" ? "replay during first turn" : "replay before thread/resume",

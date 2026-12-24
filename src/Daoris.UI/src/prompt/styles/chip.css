@@ -1,0 +1,48 @@
+.du-prompt-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  outline: none;
+  background-color: transparent;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--du-text-sm);
+  line-height: 1.2;
+  white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease);
+}
+
+.du-prompt-chip > svg:first-child { flex: none; }
+.du-prompt-chip:hover { background-color: var(--du-hover); color: var(--du-ink); }
+.du-prompt-chip:is(:active, [aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--du-active); color: var(--du-ink); }
+.du-prompt-chip:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+
+.du-prompt-chip:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--du-disabled); cursor: not-allowed; }
+
+.du-prompt-chip[data-tone="accent"] { background-color: var(--du-accent-soft); color: var(--du-accent-ink); }
+.du-prompt-chip[data-tone="warning"] { background-color: var(--du-warning-soft); color: var(--du-warning-ink); }
+.du-prompt-chip[data-tone="danger"] { background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
+.du-prompt-chip:is([data-tone="accent"], [data-tone="warning"], [data-tone="danger"]):hover { background-image: linear-gradient(var(--du-hover), var(--du-hover)); }
+
+.du-prompt-chip-label { min-width: 0; overflow: hidden; padding-block: 2px; text-overflow: ellipsis; }
+.du-prompt-chip-extra { flex: none; color: var(--du-faint); }
+.du-prompt-chip[data-tone]:not([data-tone="neutral"]) .du-prompt-chip-extra { color: inherit; opacity: 0.8; }
+.du-prompt-chip-arrow { flex: none; margin-inline: -1px -2px; opacity: 0.7; }
+.du-prompt-chip-bare { flex: none; justify-content: center; width: 32px; padding: 0; }
+
+@media (pointer: coarse) {
+  .du-prompt-chip { height: 36px; }
+  .du-prompt-chip-bare { width: 38px; }
+}

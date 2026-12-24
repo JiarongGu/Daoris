@@ -12,9 +12,9 @@ function command(run: (window: WindowCommands) => Promise<unknown>): void {
 
 const kinds: readonly CaptionButtonKind[] = ["minimize", "maximize", "close"];
 
-/// Whether a press landed on the strip's own space (a group's or the mark's, marked `data-strip`) rather than on a control inside it.
+/// Whether a press landed on the strip's own space (a group's or the mark's, marked `data-strip`) rather than on a control or a menu inside it.
 function own(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("[data-strip], button, a")?.hasAttribute("data-strip") === true;
+  return target instanceof Element && target.closest("[data-strip], button, a, [role=menu]")?.hasAttribute("data-strip") === true;
 }
 
 /// Tells the window where the strip reserved its caption buttons (CSS px, the window converts) and the colours it paints them in, read from the tokens; and

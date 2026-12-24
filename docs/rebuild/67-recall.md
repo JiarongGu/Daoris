@@ -52,19 +52,22 @@ deliberately retained practice. Last month's admission card is evidence for this
 request. It does not establish a practice for future exhibitions. We chose to
 let the team consult the original record ([D52](../decisions/D52.md)).
 
-The person can look up the same work in the board filter or quick search. Both
-match the project, title, request, visible notes, current result, material names
-and contents. Use words from different fields together to distinguish two cards.
-Open the matching task for the versions and readings.
+The person can look up the same work in quick search. It matches the project,
+title, request, visible notes, current result, material names and contents. Use
+words from different fields together to distinguish two cards. It also reads
+[what was said and done](91-history.md) in every conversation, and leads to the
+line. Open the matching task for the versions and readings.
 
 ## Reading the original
 
 With the role's permission, the writer and reader can independently use
 `record`. For example, start with `{"about":"风标展","kind":"drafts"}`.
-A match says where to look. Read `{"task":"146"}` through the last page to
-see what happened after a match. A later withdrawal or correction might
-contain none of the words used in the search. The first request in a sequence
-of pages fixes its boundary. A new request sees later changes.
+A match says where to look. Read `{"task":"146"}` to see what happened after a
+match. Words said in a conversation with no task are found the same way and read
+on by `session` ([note 150](150-what-the-person-said.md)). Pages run from the newest back ([D60](../decisions/D60.md)), so the first
+entries are the latest and tell whether the match still holds. A later withdrawal
+or correction might contain none of the words used in the search. The first
+request in a sequence of pages fixes its boundary. A new request sees later changes.
 
 A session's workspace and repository travel with the session. A task started
 with neither can consult other ordinary work in that same unnamed place. A

@@ -1,0 +1,17 @@
+.du-foundation-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.16em;
+}
+
+.du-foundation-icon-spin {
+  animation: du-foundation-turn 0.9s linear infinite;
+}
+
+@keyframes du-foundation-turn {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-foundation-icon-spin { animation-duration: 4s; animation-timing-function: steps(8); }
+}

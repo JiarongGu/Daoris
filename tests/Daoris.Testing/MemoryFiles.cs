@@ -1,3 +1,4 @@
+using System.Text;
 using Daoris.Hal;
 
 namespace Daoris.Testing;
@@ -14,7 +15,10 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     readonly Dictionary<FilePath, Node> nodes = [];
     readonly List<(FilePath Folder, Watching Watch)> watches = [];
 
-    sealed record Node(byte[]? Content, DateTimeOffset Modified)
+    // No two writes share a change time, as a disk's own clock has it for writes far enough apart. So a stat finds the time of the last one over.
+    long writes;
+
+    sealed record Node(byte[]? Content, DateTimeOffset Modified, DateTimeOffset? Changed = null)
     {
         public bool IsFolder => Content is null;
         public string? Identity { get; } = Content is null ? Guid.NewGuid().ToString("N") : null;
@@ -47,18 +51,20 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         }
     }
 
-    public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content)
+    /// <summary>One process runs in this machine, the test's own.</summary>
+    public ValueTask<(IDisposable? Hold, string? Holder)> TryHoldAsync(FilePath path, IReadOnlyDictionary<string, string> says)
     {
         List<Action> told = [];
         Node held;
         lock (gate)
         {
-            if (nodes.ContainsKey(path)) return null;
-            Write(path, content, told);
+            if (nodes.GetValueOrDefault(path)?.Content is { } there && Encoding.UTF8.GetString(there) is var holder && HeldFile.Pid(holder) == Environment.ProcessId)
+                return new((null, holder));
+            Write(path, HeldFile.By(Environment.ProcessId, says), told);
             held = nodes[path];
         }
         Tell(told);
-        return new Hold(this, path, held);
+        return new((new Hold(this, path, held), null));
     }
 
     sealed class Hold(MemoryFiles files, FilePath path, Node held) : IDisposable
@@ -91,7 +97,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         if (!IsFolder(folder)) throw NotFound(folder, "is not a folder");
         if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw Taken(path, "is a folder");
         ClearTemps(path);
-        nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
+        nodes[path] = new Node(content.ToArray(), time.GetUtcNow(), time.GetUtcNow().AddTicks(++writes));
         Changing(path, told);
     }
 
@@ -103,7 +109,10 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         {
             Entry? entry = path.IsRoot ? new Entry(path, EntryKind.Folder, 0, default)
                 : nodes.TryGetValue(path, out var node) ? Of(path, node) : null;
-            return entry is { Kind: EntryKind.Folder } folder ? folder with { Resolved = ResolveFolder?.Invoke(path) } : entry;
+            if (entry is not { Kind: EntryKind.Folder } folder) return entry;
+            // Another name for a folder shows the folder it leads to, where that one is here.
+            var real = ResolveFolder?.Invoke(path);
+            return folder with { Resolved = real, Identity = real is { } there && nodes.GetValueOrDefault(there)?.Identity is { } identity ? identity : folder.Identity };
         }
     }
 
@@ -246,5 +255,5 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     IEnumerable<FilePath> Children(FilePath folder) => nodes.Keys.Where(k => k.Parent == folder);
 
     static Entry Of(FilePath path, Node node) =>
-        node.IsFolder ? new(path, EntryKind.Folder, 0, node.Modified, Identity: node.Identity) : new(path, EntryKind.File, node.Content!.Length, node.Modified);
+        node.IsFolder ? new(path, EntryKind.Folder, 0, node.Modified, Identity: node.Identity) : new(path, EntryKind.File, node.Content!.Length, node.Modified, Changed: node.Changed, Now: node.Changed?.AddMinutes(1));
 }

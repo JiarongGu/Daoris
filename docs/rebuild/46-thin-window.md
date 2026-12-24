@@ -2,8 +2,8 @@
 
 | Message | Sender and result | What orders it | What survives host replacement |
 |---|---|---|---|
-| `OPEN` | Page first requests `workspace` to restore the place. It opens `settings`, Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
-| `CHANGE` | Host sends whole rows to upsert and versioned ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
+| `OPEN` | Page first requests `workspace` to restore the place. It opens `settings`, Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. It names the stream and sequence it holds. Host returns status and a snapshot or refusal. The snapshot is the whole place, or only the rows and removed ids after that sequence. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
+| `CHANGE` | Host sends whole rows to upsert and a list of ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
 | `STATUS` | Host sends readiness, all live asks and restart notices. | A rising revision independent of the watch orders whole replacements, including the status in an open reply. | The feed keeps its revision and last eight notices. The page remembers dismissals. The stream number advances and cards must be taken afresh. |
 | `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. An answer names the displayed take. A task steer names the previewed subtree revision. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
 | `CONTEXT` | Page requests the selected session's current model window from the runtime. | Each expansion reads the runtime fold at the time of the call. | The record rebuilds the window. Reopen the disclosure to read it again. |
@@ -15,7 +15,7 @@ runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/Views
 routes and emits the two events. The [console](51-surface.md#3-console) uses the same
 [feed](../../src/Daoris.Host/WindowFeed.cs) in its own process when the desktop is closed.
 [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
-so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
+so the [host tests](../../tests/Daoris.Host.Tests/HostFixture.cs) can use SQLite, fake programs and a
 controlled clock. Host registers [Codex](45-codex-driver.md) and [Claude](42-claude-driver.md) for either seat
 with [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
@@ -30,13 +30,13 @@ defaults to five minutes.
 2. **Store compatibility.** The record's versions and the purge rule are [note 36's](36-microkernel.md#store-compatibility).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
-   starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission, [Plugins](49-layer-5.md#plugins-and-map) and the window. Each open observes the claim's cancellation
+   starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission and the window. None of these reads the record's history. Each open observes the claim's cancellation
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
    It clears that deadline before replay, which can span many renewals.
-   [Copies](49-layer-5.md#copies) replays its facts and resumes cleanup first so it can
-   name a helper result retained during runtime recovery. Once the runtime is running,
+   Once the runtime is running, [Plugins](49-layer-5.md#plugins-and-map) folds what it last told from the whole record,
+   which can take longer than that write deadline. [Copies](49-layer-5.md#copies) then replays its facts and finishes the returns the last run left.
    [Map](49-layer-5.md#map) restores the latest snapshots and corrections and watches the registered lines.
    [Delivery](49-layer-5.md#delivery) recovers pending proofs. [Work](49-layer-5.md#work)
    then rebuilds the board and follows the runtime's sessions. Start the window history
@@ -56,13 +56,15 @@ Quitting sends no Stop.
 ## First Codex turn
 
 Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In Settings open Accounts,
-add a dedicated home and tool path, save and sign in. In Roles cast `builder` to a model that
+add a dedicated home and tool path, save and sign in. Without them the account is [the sign-in and the program
+you already have](197-independent-desktop.md). In Roles cast `builder` to a model that
 account offers. In Permissions set `hand_back` to Ask for `builder`. Every role already has
 `hand_back` and `status`, allowed unless a setting asks for or refuses them and replaced by a file's own
 declaration ([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
 [`Profile.BuiltInDoors`](../../src/Daoris.Configuration/Profile.cs)), so declare no built-in door.
 [Hal](45-codex-driver.md#the-launch) offers `SystemRoot` on Windows (its `RequiredEnvironment`, which the
-service building a start adds), and an agent gets no other desktop environment than its account's `env`.
+service building a start adds). An agent gets its account's `env` over that and, where no setting names a `PATH`,
+[the person's own](197-independent-desktop.md). Nothing else of the desktop's environment reaches it.
 The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`. Other tools an agent runs may
 need additional variables there. The programs the repository or the person declares (Copies' setup, Delivery's
 checks and landing command, plugins and the terminal) get, over Hal's, the host's own `PATH` and the profile
@@ -126,14 +128,17 @@ closing token immediately before sending. An empty paint costs no sequence.
 Sparse watch positions version rows, even when they return to the tail. A queued session
 also advances its header version for a live [room reading](50-admission.md). The next
 fact advances past that version. Evidence names the original
-kernel sequence. The [page store](../../src/Daoris.Page/src/core/store.ts) buffers changes during each open,
-applies them in order after the snapshot and ignores superseded versions, including removals. A gap,
-timeout or refusal needs another open before changes can apply. Coalesce renders per animation frame.
+kernel sequence. The [page store](../../src/Daoris.Page/src/core/store.ts) holds one stream and sequence.
+It applies the change that follows at once, ignores one it already has and opens again after a gap.
+A new ready status that overtakes an open can call for a fresh snapshot. If the host keeps answering from the old
+stream, the page holds the last complete view until a new status arrives or the person retries.
+A change further ahead waits for an open already in flight. After a failed open the reader decides when
+to ask again. Each [part of the page](../../src/Daoris.Page/src/core/view.ts) redraws when a value it read changes. Coalesce renders per animation frame.
 
 | Row | What the person can inspect |
 |---|---|
 | Terminal | One live session command, its arguments, output tail and exit. Stop, input and end of input address the current operation. Host replacement drains the program and drops the output. The window remembers accepted Run keys through replacement. |
-| Usage | Home groups completed turns by UTC day, provider, account, repository, role and observed model. Each report retains its own time and amount. Machine and disk readings travel in query replies. [Controls and bounds](51-surface.md#commands-machine-and-usage-slice-8). |
+| Usage | Home groups completed turns by UTC day, provider, account, repository, role and observed model. Each report retains its own time and amount. The machine reading is a row, sent only while an open of Home asks for it. Disk readings travel in query replies. [Controls and bounds](51-surface.md#commands-machine-and-usage-slice-8). |
 | Dependencies | On Home expand a registered repository for paged uses, users, unmatched consumes, ambiguous candidates and coverage. Distinguish pending and failed reads from zero counts. Disclose each edge for pages of locations, freshness and correction history. Refresh, add, pin, reject and restore through [Map](49-layer-5.md#map). The gallery's `dependencies` fixture shows both languages and the narrow layout. |
 | Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the fall-back explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, Ready to land requires passing checks and a fresh confirmation of the tip. |
 | Task history | Expand the record to page through dated changes in admission order, including evidence from replaced candidates. Follow a [retrospective](49-layer-5.md#running-a-retrospective) to its proposal task and back to the source. Its brief gives the source query. |
@@ -166,8 +171,8 @@ as root. Neither names an actor in a request. Agents publish through their sessi
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
 Both seats check new presses against the current offer in Views. The seat binds an operation id
 to its row and verb across host replacements, including local controls and calls still in flight.
-Machine load samples and draft impact previews check for a conflicting id but leave no binding.
-Each poll or draft edit reads fresh data.
+Draft impact previews check for a conflicting id but leave no binding.
+Each settled draft edit reads fresh data.
 Each message a press sends names the [seat](53-press-seat.md) the entry started, never one its payload names.
 For a committed id, Host compares the original request, with its own seat, before asking the kernel for its
 ending. A different act receives a refusal. A matching retry can retrieve the original
@@ -193,9 +198,9 @@ the request or retrieve its recorded ending. A late definite reply can still set
 
 A Send keeps its draft through hand-back. Seeing its operation id on a message entry in a
 snapshot or change confirms recording, even if the bridge never replies. Confirmation
-clears only the unchanged submitted draft. Discard keeps the words because the Send
-may never have reached the host. Discard or a page reload loses the page's key.
-The message may still appear. Sending the words again uses a new key and can repeat them.
+clears what was submitted and leaves what was typed since. Discard keeps the words because the Send
+may never have reached the host, and lets go of the page's key. A reload keeps the key and asks what became of it
+([note 92](92-writing.md)). After Discard the message may still appear. Sending the words again uses a new key and can repeat them.
 Session Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
 - **Settings** reads the selected scope through `config.read@1` on the first snapshot, a scope switch,
@@ -275,7 +280,7 @@ Show the actual verdict, including another ask or denial after Once. The separat
 and whether reload confirmed it in force, even on withdrawal. Show an unconfirmed effect when
 that check fails. A late reply advances evidence without reordering
 endings. Home shows the latest receipt. A session shows pending answers and eight resolutions,
-newest beside the draft and older ones under Session evidence. Settings opens the latest fifty
+newest beside the draft and all of them under Session evidence in the Context pane. Settings opens the latest fifty
 receipts across sessions. Earlier extends that history by fifty at a time.
 
 ## What appears where
@@ -284,8 +289,11 @@ Follow [Orca's session list and conversation](../entries/orca-index.md#sessions-
 Home puts live asks above the new session form. Every place shows live asks, including during replay.
 The [sidebar](51-surface.md#session-navigation-slice-1) owns the session list. After pins, the default
 groups are Needs you, Active and Earlier. A limit wait stays active. Stopped, failed and done sessions
-go under Earlier. Follow the transcript foot until the reader scrolls away. Short disclosures
-share a line and expand to the column width. Dock the queue above the draft and show reset and next
+go under Earlier. A session that stopped because [nothing here can run its cast](41-runtime.md#failures)
+says so on its row and what brings it back. Its mark is at rest, as after a person's stop. Only a failed session has the
+failure mark. Its evidence, a refused Resume and the role preview name the obstacle in the same catalogue words. A
+provider's own words stay as written. Follow the transcript foot until the reader scrolls away. [Note 94](94-reading.md)
+says how a conversation reads. Dock the queue above the draft and show reset and next
 attempt or probe to the second. Keep refused drafts and clear only the submitted edit on success.
 
 The [component check](../../src/Daoris.Page/check-css.ts) reserves token definitions to `tokens.css`.
@@ -295,11 +303,12 @@ handling. Ignore repeats and IME composition. Shift+Enter inserts a line in a dr
 [MainForm](../../src/Daoris.Desktop/MainForm.cs) temporarily copies ground and edge colours and caption
 sizes until Shenora carries them.
 
-Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html).
+Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html), which
+[opens on a window to try](98-gallery.md).
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
 Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3)
 and [Permissions and history](51-surface.md#permissions-and-history-slice-4). Tasks show
 [delivery evidence](51-surface.md#delivery-evidence-slice-6), Map's selection and paged history.
-Sessions have one [inspection pane](51-surface.md#session-inspection-slice-7) for files,
-changes, plans, artifacts and previews.
+Sessions and tasks have one [desk](51-surface.md#session-inspection-slice-7) for results,
+materials, files, changes and plans.

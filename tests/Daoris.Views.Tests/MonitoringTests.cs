@@ -174,7 +174,7 @@ public sealed class MonitoringTests
         views.Command(command with { Operation = "previous", Phase = CommandPhase.Exited, Code = 0 });
         var row = views.Open(new("session/s")).Rows.Single(r => r.Kind == "terminal");
         Assert.Equal(clock.Now, row.At);
-        Assert.True(row.Terminal!.Truncated);
+        Assert.Equal(2, row.Terminal!.Start);
         Assert.Equal(new string('a', 65535), row.Text);
         Assert.Equal(["cancel", "eof", "input"], row.Acts.Order());
         views.Command(command with { Phase = CommandPhase.Running, InputClosed = true });

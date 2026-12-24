@@ -1,0 +1,88 @@
+import { useState, type HTMLAttributes, type ReactNode } from "react";
+import { Collapse } from "./disclosure.tsx";
+import { IconButton } from "./button.tsx";
+import { Icon, renderIcon, type IconName, type IconSource } from "./icon.tsx";
+import { cx, type Tone } from "./utils.ts";
+import { useWords } from "./words.tsx";
+import "./feedback.css";
+
+export const toneIcon: Record<Tone, IconName> = {
+  neutral: "info", accent: "sparkle", success: "success", warning: "warning", danger: "alert", info: "info",
+};
+
+export interface CalloutProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
+  tone?: Tone;
+  title?: ReactNode;
+  /** 换掉默认图标；false 不要图标。 */
+  icon?: IconSource | false;
+  /** 可以做的事，放在文字下面。 */
+  actions?: ReactNode;
+  /** 给了就能关掉。 */
+  onDismiss?: () => void;
+  /** 默认收起的细节，例如错误原文。 */
+  details?: ReactNode;
+  detailsLabel?: string;
+  /** 出现时让读屏念出来。页面打开时就在的不要开。 */
+  live?: boolean;
+}
+
+/** 放在内容当中的一段提醒。 */
+export function Callout({ tone = "neutral", title, icon, actions, onDismiss, details, detailsLabel, live, className, children, ...rest }: CalloutProps) {
+  const words = useWords();
+  const [open, setOpen] = useState(false);
+  return (
+    <div {...(live ? { role: tone === "danger" ? "alert" : "status" } : { role: "note" })} {...rest} className={cx("du-foundation-callout", `du-foundation-status-${tone}`, className)}>
+      {icon !== false && <span className="du-foundation-callout-icon">{renderIcon(icon ?? toneIcon[tone], 18)}</span>}
+      <div className="du-foundation-callout-body">
+        {title && <div className="du-foundation-callout-title">{title}</div>}
+        {children && <div className="du-foundation-callout-words">{children}</div>}
+        {details && (
+          <>
+            <button type="button" className="du-foundation-callout-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {detailsLabel ?? words.details}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+            </button>
+            <Collapse open={open} lazy><div className="du-foundation-callout-details">{details}</div></Collapse>
+          </>
+        )}
+        {actions && <div className="du-foundation-callout-actions">{actions}</div>}
+      </div>
+      {onDismiss && <IconButton icon="close" label={words.close} size="xs" className="du-foundation-callout-close" onClick={onDismiss} />}
+    </div>
+  );
+}
+
+export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
+  tone?: Tone;
+  icon?: IconSource | false;
+  actions?: ReactNode;
+  onDismiss?: () => void;
+}
+
+/** 横在窗口顶上的一条，说的是整个应用的处境，例如断网、有新版本。 */
+export function Banner({ tone = "info", icon, actions, onDismiss, className, children, ...rest }: BannerProps) {
+  const words = useWords();
+  return (
+    <div role={tone === "danger" ? "alert" : "status"} {...rest} className={cx("du-foundation-banner", `du-foundation-status-${tone}`, className)}>
+      {icon !== false && renderIcon(icon ?? toneIcon[tone], 16)}
+      <div className="du-foundation-banner-words">{children}</div>
+      {actions && <div className="du-foundation-banner-actions">{actions}</div>}
+      {onDismiss && <IconButton icon="close" label={words.close} size="xs" onClick={onDismiss} />}
+    </div>
+  );
+}
+
+export interface InlineMessageProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: Tone;
+  icon?: IconSource | false;
+  live?: boolean;
+}
+
+/** 控件旁边的一句结果，例如“已保存”。 */
+export function InlineMessage({ tone = "neutral", icon, live = true, className, children, ...rest }: InlineMessageProps) {
+  return (
+    <span {...(live ? { role: tone === "danger" ? "alert" : "status" } : {})} {...rest} className={cx("du-foundation-message", `du-foundation-status-${tone}`, className)}>
+      {icon !== false && renderIcon(icon ?? toneIcon[tone], 15)}
+      <span>{children}</span>
+    </span>
+  );
+}

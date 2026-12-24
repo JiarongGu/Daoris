@@ -1,0 +1,34 @@
+/* 对话里：一次回复交出了什么。一块细边，和正文、表格、输入框一样宽，里面一样一行。 */
+.du-outputs-reply { display: grid; justify-items: start; gap: var(--du-space-2); min-width: 0; padding-block-end: 6px; color: var(--du-ink); font-size: var(--du-text-sm); line-height: 1.5; container: du-outputs-reply / inline-size; }
+/* 没有产出的那次回复，会话流里也不留空行。 */
+.du-conversation-flow-row[data-kind="custom"]:has([data-custom$=":outputs"]:empty) { display: none; }
+.du-outputs-made { width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); }
+.du-outputs-made :is(.du-outputs-row-line, .du-outputs-more) { border-radius: 0; }
+.du-outputs-made > header, .du-outputs-made > ul > li:not(:last-child) { border-bottom: 1px solid var(--du-line); }
+.du-outputs-made > header { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 6px 4px 12px; color: var(--du-subtle); }
+.du-outputs-made > header > svg { flex: none; }
+.du-outputs-made > header > .du-outputs-ellipsis { flex: 1; }
+/* 几样东西叠着也不占多少正文，手指按的时候才放高。 */
+.du-outputs-made .du-outputs-row-open { padding-block: 6px; padding-inline-start: 12px; }
+@media (pointer: coarse) { .du-outputs-made .du-outputs-row-open { padding-block: 11px; } }
+.du-outputs-made .du-outputs-row-line { padding-inline-end: 6px; }
+.du-outputs-made .du-outputs-acts { position: relative; z-index: 1; color: var(--du-subtle); }
+.du-outputs-made .du-outputs-more { min-height: 32px; padding-inline-start: 13px; }
+.du-outputs-rest { display: flex; align-items: center; }
+.du-outputs-rest > .du-outputs-more { flex: 1; min-width: 0; }
+.du-outputs-rest > .du-foundation-text-button { flex: none; margin-inline: 6px 12px; font-size: var(--du-text-xs); }
+.du-outputs-made > header + ul .du-outputs-count > span:last-child { display: none; }
+
+/* 后台任务：贴在输入框上沿 */
+.du-outputs-tasks { min-width: 0; padding: 3px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background: var(--du-surface); font-size: var(--du-text-sm); }
+.du-outputs-tasks > ul > li { border-radius: calc(var(--du-radius-lg) - 4px); }
+.du-outputs-tasks > ul > li[data-active] { background: var(--du-selected); }
+.du-outputs-tasks > ul > li > div { display: flex; align-items: center; gap: 6px; padding-inline-end: 4px; }
+button.du-outputs-task { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; min-height: 32px; padding: 3px 9px; border-radius: calc(var(--du-radius-lg) - 4px); }
+.du-outputs-task-title { flex: 0 1 auto; max-width: 50%; overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-outputs-tasks li[data-state="failed"] .du-outputs-task-line { color: var(--du-danger-ink); font-family: inherit; font-size: var(--du-text-xs); }
+.du-outputs-task > :last-child:not(.du-outputs-ellipsis) { flex: none; margin-inline-start: auto; color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
+.du-outputs-tasks > .du-foundation-text-button { padding: 3px 10px 5px; font-size: var(--du-text-xs); }
+.du-outputs-tasks .du-outputs-problem { padding: 0 10px 6px; }
+
+@container du-outputs-reply (max-width: 380px) { .du-outputs-made .du-outputs-row .du-outputs-count > span:last-child { display: none; } }

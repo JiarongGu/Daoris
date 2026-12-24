@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
-using Daoris.Hal;
 using Daoris.Views;
 
 namespace Daoris.Host;
@@ -25,6 +24,7 @@ public sealed class ConsoleSeat
         var seat = new ConsoleSeat(output);
         if (args is not ["serve", "--seat", "console"])
         {
+            if (args is ["extension", .. var edit] && await ExtendAsync(edit, create, seat.current.Language, output, error, quit) is { } exit) return exit;
             await error.WriteLineAsync(seat.current.Language["console.usage"]);
             return 2;
         }
@@ -32,7 +32,6 @@ public sealed class ConsoleSeat
         try
         {
             var host = create();
-            seat.paths = host.Paths;
             var running = seat.feed.RunAsync(host, Daoris.Configuration.PressSeat.Console, stop.Token);
             try
             {
@@ -58,9 +57,40 @@ public sealed class ConsoleSeat
         }
     }
 
+    /// <summary>Edit the home's native plugins with nothing started and none of them loaded, so one that stops a start can still go.</summary>
+    static async Task<int?> ExtendAsync(string[] edit, Func<HostRuntime> create, Catalogue language, TextWriter output, TextWriter error, CancellationToken quit)
+    {
+        try
+        {
+            var extensions = create().Extensions;
+            if (edit is ["list"])
+            {
+                var entries = await extensions.ListAsync(quit);
+                foreach (var entry in entries) await output.WriteLineAsync($"{entry.Name}  {entry.Version}  {string.Join(' ', entry.Extends)}");
+                if (entries.Count == 0) await output.WriteLineAsync(language["extensions.none"]);
+                return 0;
+            }
+            var done = edit switch
+            {
+                ["install", var folder] => await extensions.InstallAsync(Path.GetFullPath(folder), quit),
+                ["remove", var name] => await extensions.RemoveAsync(name, quit),
+                ["enable" or "disable", var name] => await extensions.SwitchAsync(name, edit[0] == "enable", quit),
+                _ => null,
+            };
+            if (done is null) return null;
+            await extensions.TidyAsync(quit);
+            await output.WriteLineAsync(language.Say(new($"extensions.done.{edit[0]}", new Dictionary<string, string> { ["name"] = done.Name })));
+            return 0;
+        }
+        catch (Exception e) when (Extensions.Refuses(e))
+        {
+            await error.WriteLineAsync($"{language["extensions.refused"]} {e.Message}");
+            return 1;
+        }
+    }
+
     readonly TextWriter output;
     readonly WindowFeed feed;
-    IPaths paths = null!;
     readonly Channel<object> events = Channel.CreateUnbounded<object>();
     ConsoleLayout current = new(new());
     OpenRequest place = new("workspace");
@@ -135,8 +165,8 @@ public sealed class ConsoleSeat
                     data = new Words("console.unwatch");
                     break;
                 case "open" or "watch" or "evidence":
-                    data = Open(command is { Place: null, Tail: null, Pages: null, Anchor: null } ? place :
-                        new(command.Place ?? place.Place, command.Tail, command.Pages, command.Anchor));
+                    data = Open(command is { Place: null, Tail: null, Pages: null, Anchor: null, Machine: null } ? place :
+                        new(command.Place ?? place.Place, command.Tail, command.Pages, command.Anchor, command.Machine));
                     if (name == "watch") watchJson = json;
                     break;
                 case "context" when !string.IsNullOrWhiteSpace(command.Session):
@@ -145,13 +175,10 @@ public sealed class ConsoleSeat
                 case "press" when !string.IsNullOrWhiteSpace(command.Row) && !string.IsNullOrWhiteSpace(command.Verb):
                     key = command.OperationId ?? Guid.NewGuid().ToString("N");
                     var press = new PressRequest(command.Row, command.Version, command.Verb, command.Payload, key);
-                    string? path = null;
-                    if (press is { Row: "home", Verb: "folder" })
-                    {
-                        try { path = paths.Folder(press.Field("path") ?? ""); }
-                        catch (ArgumentException) { return new(json, name, PressReply.Denied("console.path"), key, layout); }
-                    }
-                    var call = feed.PressAsync(press, () => Task.FromResult(path));
+                    // A console has no dialog to open, so it always names the folder.
+                    if (press is { Row: "home", Verb: "folder" } && press.Value("path") is null)
+                        return new(json, name, PressReply.Denied("console.path"), key, layout);
+                    var call = feed.PressAsync(press, () => Task.FromResult<string?>(null));
                     // These calls can outlive the seat. Detach only the wait,
                     // leaving a committed operation available to the next seat.
                     data = press.Verb is "stop" or "interrupt" or "resume" or "move"

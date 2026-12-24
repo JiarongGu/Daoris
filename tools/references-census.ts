@@ -3,9 +3,9 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { projectItems } from "./rebuild-checks.ts";
-import { loadConfig, type Config, type Unit } from "./size-census.ts";
+import { loadConfig, under, type Config, type Unit } from "./size-census.ts";
 
-type Scope = Pick<Unit, "id" | "references" | "paths" | "tests">;
+type Scope = Pick<Unit, "id" | "references" | "testReferences" | "paths" | "tests">;
 
 const projectOf = (folder: string) => folder.replaceAll("\\", "/").replace(/\/$/, "").split("/").at(-1)!;
 
@@ -28,7 +28,7 @@ const csprojs = (root: string, dir: string) => filesOf(root, dir, ".csproj");
 // it, whatever its row lists.
 export function violations(root: string, config: { units: Scope[]; testStub?: string; core?: string[]; system?: string }): string[] {
   const { units, testStub, core = [], system } = config;
-  const named = new Map(units.filter((u) => u.paths.length).map((u) => [projectOf(u.paths[0]), u.id]));
+  const named = new Map(units.flatMap(u => u.paths.map(path => [projectOf(path), u.id] as const)));
   const layer = [...named].find(([, id]) => id === system)?.[0];
   const found: string[] = [];
   for (const unit of units) {
@@ -37,19 +37,20 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
       found.push(`the ${unit.id} unit declares no references in tools/units.json: list the units it may reference, or "any" for one that composes the others`);
       continue;
     }
-    const mine = unit.paths.length ? projectOf(unit.paths[0]) : undefined;
-    const may = new Set(unit.references.flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
+      const ids = new Set(isTest ? [...unit.references, ...unit.testReferences ?? []] : unit.references);
+      const may = new Set([...named].filter(([, id]) => ids.has(id)).map(([project]) => project));
       for (const file of csprojs(root, dir)) {
         const name = file.replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, "");
         const project = relative(root, file).replaceAll("\\", "/");
+        if (!isTest && unit.tests.some(folder => under(project, folder))) continue;
         for (const path of projectItems(root, project).references) {
           const ref = basename(path, ".csproj");
           if (ref === layer && core.includes(unit.id)) {
             found.push(`${name} references ${ref}, the system layer, which no project or test project of a core unit references (core in tools/units.json)`);
             continue;
           }
-          if (ref === name || ref === testStub && isTest || isTest && ref === mine || isTest && ref === layer || may.has(ref)) continue;
+          if (named.get(ref) === unit.id || isTest && (ref === testStub || ref === layer) || may.has(ref)) continue;
           found.push(`${name} references ${ref}, which the ${unit.id} unit may not (it may reference: ${[...may].join(", ") || "nothing"})`);
         }
       }

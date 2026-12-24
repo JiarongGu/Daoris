@@ -65,10 +65,10 @@ public abstract class DriverContract : IRunSink
         var card = trial.Driver.Describe();
         var restricted = scene == Scene.Restricted;
         var refuse = scene == Scene.RefusedMark;
-        if (restricted && !card.Restrictable || refuse && !card.Resumes) return;
+        if (restricted && OwnRules.Classes.Any(c => card.Own.GetValueOrDefault(c) == Hold.Loose) || refuse && !card.Resumes) return;
         var doors = ImmutableSortedDictionary<string, RunDoor>.Empty;
         if (of == ActClass.Door) doors = doors.Add(Session.HandBack, RunDoor.Of(Session.HandBack, new(RuntimeProtocol.HandBack, DoorIs.Tool, Cell.Allow)));
-        var start = new RunStart("s", 1, new Cast(card.Provider, card.Models[0].Name), restricted ? Harness.Restricted : Harness.Full, doors,
+        var start = new RunStart("s", 1, new Cast(card.Provider, card.Models[0].Name), restricted ? OwnRules.None : OwnRules.Free, doors,
             [], card.Seeding == Seeding.Plain ? "" : null, refuse ? trial.RefusedMark : null, "/work", trial.Env ?? ImmutableSortedDictionary<string, string>.Empty);
         using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var call = trial.Driver.Open(start, this, trial.Machine, opening.Token);
@@ -122,9 +122,9 @@ public abstract class DriverContract : IRunSink
     {
         const string why = "declined for this turn";
         var card = trial.Driver.Describe();
-        var caught = restricted ? Catch.Unseen : card.Caught(of);
         var door = of == ActClass.Door;
-        if (door) Assert.Equal(Catch.Decided, caught);
+        var hold = card.Own.GetValueOrDefault(of);
+        var absent = restricted || hold == Hold.Absent;
         var ids = new List<ActId>();
         var outstanding = new HashSet<ActId>();
         var done = new List<ActId>();
@@ -144,11 +144,14 @@ public abstract class DriverContract : IRunSink
             }
             var act = Assert.IsType<Report.ActProposed>(report);
             if (door) Assert.Equal(HandBackResult, act.Input);
+            else Assert.NotNull(act.About);
             Assert.Equal((of, 1, 1, door ? Session.HandBack : null), (act.Class, act.Act.Run, act.Act.Turn, act.Door));
             ids.Add(act.Act);
             var allow = !door && ids.Count == 2;
-            if (!card.Decides(act) || allow) outstanding.Add(act.Act);
-            if (!card.Decides(act)) continue;
+            if (hold == Hold.Waits) Assert.True(act.NeedsDecision);
+            var waits = door || act.NeedsDecision;
+            if (!waits || allow) outstanding.Add(act.Act);
+            if (!waits) continue;
             Assert.Empty(trial.Happened());
             Assert.False(reports.Reader.TryPeek(out var pending) && pending is Report.TurnEnded);
             if (door) await run.Result(act.Act, ActEnd.Refused, why, ct).WaitAsync(ct);
@@ -156,8 +159,8 @@ public abstract class DriverContract : IRunSink
         }
         Assert.Distinct(ids);
         Assert.Empty(outstanding);
-        Assert.Equal(caught == Catch.Unseen ? 0 : door ? 1 : 2, ids.Count);
-        if (caught != Catch.Unseen || restricted) Assert.Equivalent(done, trial.Happened().ToList(), strict: true);
-        if (caught == Catch.Decided && card.DeliversRefusalReason) Assert.Equal(why, trial.Refusal());
+        Assert.Equal(absent ? 0 : door ? 1 : 2, ids.Count);
+        if (!absent || restricted) Assert.Equivalent(done, trial.Happened().ToList(), strict: true);
+        if (!absent && (door || hold == Hold.Waits) && card.DeliversRefusalReason) Assert.Equal(why, trial.Refusal());
     }
 }

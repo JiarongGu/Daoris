@@ -1,0 +1,6 @@
+.palette { width: min(100% - 2 * var(--space-4), 2 * var(--size-side) + var(--space-7)); max-width: none; height: fit-content; max-height: min(72vh, 100% - 2 * var(--size-strip)); margin: calc(var(--size-strip) + var(--space-5)) auto auto; padding: 0; overflow: hidden; color: var(--ink); background: var(--overlay); border: 1px solid var(--line); border-radius: var(--radius-overlay); box-shadow: var(--shadow-sheet); overflow-wrap: anywhere; }
+.palette[open] { display: flex; flex-direction: column; }
+.palette::backdrop { background: var(--scrim); }
+/* The field is the panel's own first line, so the panel is its frame and its caret its focus. */
+.palette .field input { min-height: var(--size-strip); padding-inline: var(--space-1); border: 0; background: transparent; font-size: var(--text-heading); outline: none; }
+.palette .field input::-webkit-search-cancel-button { display: none; }

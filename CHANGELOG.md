@@ -7,6 +7,336 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Type @ or use the plus menu in chat to find another conversation by title, project or participant.
+  Choosing one starts an editable request.
+- Send questions into another busy conversation. They survive a restart, identify the sender
+  and keep different versions of a file distinct at the receiving end.
+- A task's writer can pick up its own conversation after Daoris closes, with the same model,
+  reasoning effort, files and open questions.
+- Reopen a conversation where you stopped reading, find unfinished drafts and see who took over
+  a task or returned a result.
+- Keep the same Codex thread through a change of reasoning effort and a restart. Existing Codex
+  conversations from the preceding build replay once when first reopened.
+- Drop files onto the desktop conversation. When another conversation has the selected folder,
+  open that conversation or keep drafting without its folder.
+- A late reminder can still wake a conversation, resume it after a quota reset or close an idle program.
+- Open the model catalogue with Ctrl+Shift+M and search for a model and effort together. Drafts survive the choice.
+  A complete set of attachment cards replaces the duplicate material blocks in a message.
+- Change the reasoning effort between turns on a live conversation when its driver supports it. The program keeps its
+  context. The next answer records what ran.
+- Connect a first account from the composer, give it a separate login or use the program's own. Claude Code and the
+  example Claude ACP extension now give the window the link that returns to the waiting program.
+- Change a model, effort or account below the draft without leaving the conversation. A choice can wait for the
+  current work or be cancelled. Answers identify what ran.
+- The desktop can start with one maker. Local accounts can use the program's own login and search path. An ACP
+  extension example connects Claude Agent ACP, including model discovery and permission requests.
+- Opening a conversation during a long host update leaves the window responsive.
+
+- The model picker distinguishes the current usable context from the model limit. The context panel shows how the
+  size was determined and distinguishes the startup settings from the maker's report of the turn.
+- Claude, Codex, Grok and ACP drivers expose capabilities and effort choices for the selected login. When another
+  agent takes over, the new message has its own label after the previous reply.
+- Pick a recipient from search with Enter, then press it again to return to the draft. A role's duty stays visible
+  even while its account needs attention.
+
+- Start with one box. Find companions and roles by name, duty, maker or model, choose roles for each companion and
+  preview a role in the chosen project. Tasks and permissions use the same cards. The project list leaves space for
+  conversations and offers to open a project when empty.
+- A handoff to a registered project now shows the roles of its workspace. Its suggestion is independent of which
+  settings were last open.
+- Settings has a way back that is always in sight and says where it leads: the conversation, Members, the inbox or Home. One press or
+  Escape returns there however many pages were read, with the words, the reading place and what stood beside them as they were. Back
+  and Forward now go page by page in Settings too, also with the side buttons of a mouse. A change that was not saved stays open and is
+  marked beside Settings in the list.
+- Choose among hundreds of models in one catalogue, in the chat and for a role. Search it, look through it by maker or
+  use the keys. For makers with several accounts, search by which accounts listed the model. Nothing changes until you take a model.
+- A conversation uses the context size its model has on the account at work: what was measured there, then what the
+  maker lists for that account, then the usual size. Moving to another account or signing in as somebody else no longer
+  carries the old size along, and an account where the model is too small for the conversation is passed over.
+- See what a model can do before you choose it: context, what it reads, and its levels of effort by name, as your account reports
+  them. A new direction in a chat now takes effort and account with the model, and a role offers the levels its model has. Nothing
+  goes along to another maker. Where levels are not reported you can still write one.
+- Drop many files into the composer at once. Two with the same name now keep both contents. A compact list in the
+  draft and the conversation shows which files are there and which still need attention.
+- Open a returned file from the question or from Outputs. Replies with the same filename keep their own originals.
+  A restart between the answer and delivery no longer loses the session to ask next.
+- Reading hundreds of files in turn reuses the indexes of earlier files. An edit on a drive with a different
+  clock no longer counts as an old version just because its clock runs behind.
+- A long conversation can give an earlier file reading less room while keeping its original available. When another
+  maker takes over, it can look up just the lines it needs. An agent unable to open originals keeps the text.
+- A batch of files gives the common directory once. An agent can distinguish versions, givers and extracted texts
+  without reading a second list. Mentioning a longer file name no longer hides a shorter one.
+- A branch points back to the words, calls and results as they stood when it opened. Starting a new direction no
+  longer writes out all earlier files again. This changes the record format. Use a new home for this build.
+
+- An agent can give files to a colleague or to another project's companion with its question. It names them as it was given them, an earlier version too, and
+  whoever is asked finds exactly those in their own folder. Long lists and tables no longer have to be copied into the conversation. Files come back with the
+  answer in the same way, also from a helper, and can be handed on by name. A companion at work on something else can give a file back and goes on with its
+  own conversation. The next writer and the reader see which versions an answer was about.
+- A conversation keeps its place on the computer when it goes on with another model. Others that wait for room no longer slip in between.
+- Each project's checks and agents are planned by what they took in that project. A small project no longer waits because another one's check
+  of the same name is large. What was measured before is learned again.
+- When many agents ask for room at once, the computer is looked at once for all of them. Work in a WSL distribution is no longer
+  planned by the small helper on Windows that passes it on, and Daoris no longer calls it idle when it cannot see.
+- An agent given only the beginning of a long output, of an earlier entry or of a colleague's answer can go back to the original and read the lines it needs,
+  or look for words there. It opens what its conversation has and what its brief gives it, and nothing an address in somebody's words points to. Long files in the
+  window open and page faster: each version of a file is read whole once, not twice for every page.
+- Paging and searching a long file kept in WSL or on a network drive takes half the time or less. A file saved from the window in parts is refused where
+  somebody edited it between two of them and put its time back.
+- The context panel identifies the source of each entry's token count. Opening a summary shows the records it covers.
+- Changing models while waiting for a colleague preserves the wait. A reply or a new message starts the next turn.
+- Follow-up questions carry earlier compactions forward. What was summed up for one question is not read and summed up again for the
+  next, and a long exchange no longer ends with a colleague that cannot be opened. The questions and the last answer stay in their own words. A conversation
+  you open from the last line of a long one starts the same way, and one from an earlier line starts with what stood there. Use a fresh home.
+- Change the model of a conversation while colleagues, helpers or handed-out parts are still at work for it. Whoever goes on is told what is still out,
+  whom it was asked of, which answers are already back and who waits for its own. Each answer reaches it and nothing is asked twice. An agent that is
+  answering a colleague and hands the work over no longer sends its half-finished words as the answer.
+- See what happens before a companion goes on with another model. One window says who stays, which model is at work, who is asked next and in what order, what
+  goes along and every change so far. Open it from *Change model* under the box or from the conversation's menu. Until the next model has started, the
+  conversation names whom it waits for, and a change that failed says which model could not take it. Handing a part to somebody else and choosing a model
+  yourself are told apart from it there.
+- An agent at work can look up who works in your other projects, in what role and what for, also when you gave somebody a project after it began. Each
+  companion appears once, with their assignments and any exceptions for a room or repository. Settings show the permissions to consult and to assign
+  work separately. Opening instructions describe the actions available to that role.
+- An agent can ask the same colleague or companion more. The answer names the session it came from, and a question to that session goes on with all the
+  two said before, after a restart and with another maker too. Asking by role or companion again still brings someone who starts fresh. A conversation
+  opened from a line of a long one makes room for itself instead of failing where it does not fit.
+- Follow what a companion asks others from the conversation where you spoke to them. Each question says whom it went to, what for, how it stands and what came back,
+  and opens the line it was answered on. The one that was asked says who asked, and leads back. A question asked on, or asked in turn to find the answer, stands under
+  the one it belongs to. Somebody further down the line who waits for you can be answered there and then. Helpers are told the same way.
+- Give a companion a project from their own card in Settings. It shows each place they work, their role and purpose there and what they have under way, and
+  changes any of it without going to that project's settings. A room or a repository can differ from its workspace or follow it again. Take them out of one
+  place, or of all to keep them in the assistant alone. Work under way goes on.
+  Name a new project in the same picker to start it with them. Picking companions before the place gives them their roles there too. A role picked
+  by hand stays with that companion in the opening.
+- Take somebody along from a project's conversation. *More* beside its title opens a conversation with that companion alone, in no project, and each leads
+  back to the other. An agent that had only a role can be kept as a companion there: give a name and a few habits, add what was learned in that
+  conversation, or have a draft written from it. The project's rules, permissions and words stay where they are. An older build refuses a companion's
+  new `met` key.
+- A normal reply to a request for a role or a companion's habits fills in the draft even after the conversation moves to earlier work.
+- An agent behind an ACP program can call its next tool while an earlier one still waits for a person or a colleague. It can give the first one up and
+  go on. Programs that speak an earlier version of MCP are answered in it.
+- Offer tools over MCP, or use those of another program, from any .NET program with the Daoris.Driver.Protocol package. Rebuild and reinstall native
+  extensions that use `McpServer` from Daoris.Driver, whose part for an agent's doors is now `DoorServer`.
+- See the images and APIs of real compose and OpenAPI files among a project's dependencies. A list, an anchor or a merge key no longer makes the whole file
+  unreadable. Another host or a plugin can ask whom a change reaches with the Daoris.Map.Analysis package, from any folder and with a reader of its own,
+  or follow the registered repositories with Daoris.Map.Facts.
+- Give companions their own pictures in Settings. Open a card by its name or picture, then frame, replace or remove the image.
+- Choose a role without first opening Accounts. An account still to be checked no longer shows up as signed out.
+- Read large sets of files together on a network drive. A folder already registered by its drive letter is
+  no longer taken a second time by the share's name, or the other way round.
+- Start a conversation with somebody. Your companions have a seat under the box, with their face, their role and what they are
+  there for. One press talks to them, and a plus asks another one too. One list beside Send has the team, every companion and
+  every role, and what each comes as stands next to it. Turn on *Have it checked* to make a companion's work a task that
+  another agent reads. In the conversation every line, the heading and the list on the left show whose it is.
+- See the right window while a conversation changes hands: it is the one of the agent that comes, and the last count stays after an agent's program has
+  ended. Another host can explain a context the same way with the Daoris.Runtime.Context package: whose words are in it, what was counted, what fits.
+- A plugin or another host can follow the shared work with the Daoris.Work.Facts package: who has each part, what is still out in which project and what came
+  back. When you take back a file in a conversation, its record and the work given away from it now count the versions of that file alike.
+- See what changed a companion's mind. A lesson can name the lines it came from, in the exact words and under the name of whoever said them, also another
+  companion in the same chat. It goes with them to every role, project and model, and they can read back what was said around it. Keep one from any line of a
+  conversation, choose whose it is, and correct or withdraw it there. What a companion learned for themselves is no longer shown to other agents.
+- Keep a project inside WSL and its scripts run, its links lead and its checkouts are cleared. Setup, checks and local landing
+  run in that distribution, which needs Git. On a Windows drive both systems now treat a link alike.
+- Say whom you usually work with at a project, in what role and what for, under Settings › Roles or from the column beside the work. They come first
+  when work starts there, is handed on or someone is asked in, and a press gives them a part. Agents there know them too, see a change when they look, and
+  can ask one of them by name. A part that comes back says whom it was given to. Everyone else can still be chosen, and roles still decide what is allowed.
+- Ask several companions the same thing in one chat, with or without a project. Each answers alone, under their own name and in their own role. Go on with
+  one of them, some or all, and ask someone else in at any time. Whoever you call next hears what the others said since. A late answer shows the words it is to.
+- Choose companions in Settings, at the start of work and when handing it on. Agents can also name a colleague when
+  opening work or handing on a part. A companion stays the same in every role,
+  project and model and takes along what they learned for themselves. What the role and the project learned stays with them,
+  and a companion permits nothing.
+- An ACP program now gets its configured environment during sign-in and account checks. Checking the account handles stray
+  output and requests from the program the same way as starting a conversation.
+- An agent with the record tool can find what you told another agent in a conversation with no task, in the same project, and
+  see what you changed, took back or said another way since.
+- When you change or take back a waiting message to a task's agent, the task, its files and whoever goes on with it or checks it
+  follow, and the task's page shows it.
+- Start and end programs from any .NET program on Windows with the Daoris.Hal.Windows.Processes package.
+- Disposing a program started through Daoris.Hal on Windows now waits until everything it started is gone, so its files are free.
+- Open a file while an agent is still writing it in a room for plain work, also on a computer without Git.
+- Read commits, compare checkouts and change a repository from any service on the bus with the Daoris.Repositories package.
+- Dependencies follow a repository whose `.git` was replaced, by a fresh clone for one. Registering or changing one repository no longer reads
+  the other workspaces again, and a repository only Git can read, such as a partial clone, is read with a few programs instead of one per file.
+- Registering a linked worktree says where its repository is kept.
+- Find, sign in to and read provider accounts from any .NET program with the Daoris.Accounts package and the drivers it needs.
+- Build a service, dashboard or session reader from packages and test it with an embedded kernel.
+  Rebuild and reinstall native extensions that use the moved session, settings or display types or
+  `RecordWrites`, which now lives in Daoris.Kernel.
+- When a service schedules a message, it gets its receipt even if delivery is due later.
+- Drivers can report a quota period with the allowance or model it applies to. The desktop uses these
+  details for both the account and the reset timeline. It shows the original name for an unknown period.
+- Read command output in the same viewer in chat, in the terminal and beside a file. It keeps the
+  selection and the first visible line as more output arrives.
+
+- Tell an unreported figure, a zero and a partly known total apart in usage charts, the calendar and rankings. Usage by day now
+  runs to today, a limit at 99.6% no longer reads as full, and the overview and the model menu agree on how full the context is.
+- Keep settings page names visible in narrow windows. Show overridden permission choices first in their group.
+- Read the same Markdown in a reply and in a delivered document, including numbered lists and footnotes.
+- Show a connector that exited normally at the end of a session as stopped.
+- Install Claude, Codex and Grok drivers independently. Build a plugin format from packages with the Paper example.
+- Install a native extension that uses another driver or format without registering its dependencies as extra extensions.
+- Rebuild and reinstall native plugin formats against Daoris.Plugins.Protocol. Existing plugin.json folders are unchanged.
+
+- Keep one document attachment and let each receiving agent open a text rendition beside the original.
+- Build a driver from the SDK packages without the kernel. Rebuild and reinstall native extensions against this release.
+- Let an ACP program reach the host's tools even when its own environment has no `dotnet` on PATH.
+
+- Hand off a linked checkout between Windows and WSL across drives, including a home reached through a junction.
+- Use the Windows platform as a package, install the offline doctrine tool and consume the React kit with NodeNext types.
+
+- Find the kernel and platform contracts under Core. Git, WSL and command lines now have individual packages and test projects.
+- Read common Git objects in process. Share new checkouts between Windows and WSL, including repositories in a distribution's own home.
+- Stop processes with large working sets, skip the console helper for window programs and release cancelled environment requests promptly.
+
+- Windows Git can follow a repository on a WSL or network share, make a working copy and
+  deliver changes locally without editing the person's Git settings. A program started in the
+  chosen folder gets the same permission for that folder.
+- Pick the team or an agent beside Send and the project or folder below the message. See the
+  participating conversations together, read a returned file beside the request and search the
+  results by their contents. The context panel can show the entries behind an estimate.
+
+- The conversation list brings questions, running work and unread replies within reach. Short replies
+  share a line with the action to hand work on. Open the folder or branch below the box.
+- A part can finish without shifting the rest of the conversation. Replies and files lead back to
+  the right task even when two answers from the same room have identical words and file names.
+- Windows can watch a WSL distribution's own folders through its Python 3 and Linux file events.
+  Empty arguments now reach programs in WSL, including a model driver's choice of settings.
+
+- Returning a task checkout keeps ignored files beside new work even in a new folder. A later build
+  of another project no longer makes a hand-edited .NET output look safe to remove.
+
+- The overview lines up members, tasks and their previews. Use the arrow keys to walk a group and
+  expand or collapse a branch. The output list includes replies and files handed back from other projects,
+  even when the conversation itself has written no files. Open one to read it in its own task.
+- Code and changes share one reader. Pick several ranges to copy or send together. A selection that
+  crosses folded lines includes them when available and marks gaps when the patch omits them.
+- Hand work out from a direct conversation and follow each answer back to that conversation. Use a room
+  in a project to keep related conversations and results together. Rooms of the same name in different
+  projects have separate instructions, grants and histories.
+- Conversations outside a repository no longer make Daoris read every registered repository again. A session that
+  ends has only its own repository checked, commits made outside Daoris are still found as they land, and an
+  unchanged repository is not written to the record again. A registered checkout that is missing no longer
+  makes its whole workspace be read. Refreshing or correcting a dependency works again from the console.
+- Writers that finish an answer between interruptions recover again. A short-lived checkout failure gives
+  the same chance to retry to a writer and a reader. Saving a large tool result no longer waits behind Git.
+- Open a saved result, a given file, a task's files or a file in a direct conversation's folder at once, even while Daoris
+  prepares or clears a checkout. None of these needs Git any more. A long history no longer uses up the time sessions have to recover at start.
+- Work that goes back to its first account after another one could not start waits for that account's reset. It no longer tries
+  the failing account again. A session waiting at a limit keeps its account when Daoris is restarted.
+
+- Conversations open grouped by project. Start with the assistant or use the plus by Projects to name a project or pick a folder.
+  A team can give work to another project and bring the result back to the original request. The receiving project keeps the conversation.
+- Follow a long answer by section, open the files it names in a table, and page through its results beside the conversation.
+  Files with the same name in different folders need a path to open unambiguously.
+- Capture now answers a provider's permission request when the decision is recorded. Previously a replay could wait for an answer that never came.
+- The context panel shows the provider's breakdown when available. Deferred tools stand apart from
+  occupied space. You can still inspect Daoris's estimates of the conversation's contents.
+- Open the context bar beside the model to compact a conversation by hand. The transcript stays available.
+- The bar and automatic compaction use the active model's reported window. A capacity can arrive before a count.
+  The new compaction subscription requires a fresh format 43 store. Keep a format 42 store with its previous build.
+- See the files changing while a reply is written. Read a command with its output and return to the precise step.
+  An ordinary reply stays in recent conversations without asking for a decision.
+- Tell files with the same name apart, see the lines changed and trace a result back to the turn that produced it.
+- Open the bar beside the model to see its context window, the estimated size of each part and how much room
+  remains. After a handover the next agent gets its own reading. Finished conversations keep theirs.
+- Pick the instructions, skills, plugins, servers and settings a role brings. The conversation shows what its
+  program found and what changed when another agent took over.
+- A conversation and its task now share a side column. Open the working folder, people, context or results there.
+  Move or hide groups, preview files beside their changes and return to the message each came from.
+- Agents can ask a colleague or start a helper while they work. A successor and an independent reader receive the
+  replies and tool results with their sources. Task history shows who helped and who took over in a conversation.
+- The conversation leaves more room for the answer. A successful review folds to one line, a short reply shares
+  a line with its controls, and the side columns start narrower. Chosen widths stay as they were.
+- When the window is in the background, a Windows reminder can take you to a pending question, permission or decision.
+  Choose a suggested answer in the inbox, type your own or leave the decision to the agent. Muted conversations stay quiet.
+
+- An agent already on this computer that speaks ACP can join the team. A folder with a short `acp.json` says how it starts, and
+  is added under Extensions. It then has accounts, models, permissions and Daoris's tools like the others. OpenCode is the example.
+
+- Return to a conversation where you left it, with the step you were reading still open. New replies wait below.
+  The message box stops suggesting that the agent is still working when the reply is complete.
+
+- File, Edit, View and Help share the title bar with navigation. Ctrl+O chooses a working folder, Ctrl+Tab switches
+  between recent conversations and tasks, and F1 lists the shortcuts.
+- The sidebar distinguishes projects with the same name and remembers how the list was arranged. The conversation
+  groups the work leading up to an answer. Deliveries appear under the answer and open in a reader beside it.
+
+- The desktop sidebar opens the inbox, team and plugins directly. The conversation stays beside its files and results.
+  Settings groups accounts by provider on request, shows usage and login state, and lets an agent draft an editable role.
+  Role, permission and plugin settings share a scope picker. The inbox keeps unconfirmed actions available after a restart.
+
+- New work for the team or one agent can start in a project, in any folder of this computer, or with neither. The list
+  has the registered projects and the folders used lately, takes a typed path, and opens the system's own dialog. A
+  conversation without a folder gets an empty one of its own. Switching never leaves the last project behind.
+- The desktop now uses the independent components to start work, switch conversations, follow an agent and
+  open results. A spreadsheet attached to a conversation opens in the output pane alongside its source message.
+  The interactive preview runs the same window with a local host.
+
+- An account can run in WSL. Sign-in, model discovery and work use the chosen installation. Changing where an agent
+  runs keeps the conversation and leaves the old program's resume token behind.
+- Give the team a file with a request. Each agent gets its own working copy of the original, including when a
+  different agent takes over. A replacement writer also sees which actions have receipts and which need checking.
+- The standalone `@daoris/ui` library has a local catalog, type declarations and 21 component families. The desktop
+  examples let you switch conversations, find the source of a result and compare versions without signing in.
+  The page gallery includes an assistant preview fed by Daoris view events. Its local host demonstrates permission
+  requests, handovers and reconnecting after a restart. Start from the plus in the conversation list to
+  ask the team or choose a role. A project is optional when asking the team.
+- A person can keep an ordinary result even after a reader requested changes. Files named by the writer
+  stay with the result when the room closes. A later writer gets the previous draft and the reader's comments.
+- A draft, an edit to a queued message and a reason on a permission card survive a restart. A rejected
+  message stays available for recovery while the person writes another one.
+- Direct conversations and tasks use the same project and role guidance. History starts with the newest entries
+  and distinguishes current decisions from ones the person revised or withdrew.
+- A provider outage can pass work to another eligible agent or wait and retry. Sessions and their tasks show
+  when a retry is pending. A full context no longer puts an entire Claude account on hold.
+- The desktop reads plugin folders with skills and local MCP programs. The reading-list example in
+  `examples/plugins` can be installed and used with Node. Slow panels keep their last display.
+- An unavailable plugin service can reopen. Requests still waiting keep their original deadlines. A repeated
+  press is recognized by its original content even after an interceptor has changed it.
+- Starter teams can delegate at the place where they work. The person's account choices govern who can take
+  over. A role no available driver can fill stays unassigned, including a reader with no read-only driver.
+- Conversation search also finds the outputs of a reply. Permission cards show the gate's decision alongside
+  the person's answer. Stopped parts no longer count as completed, and a stopped reader loses its live mark.
+- A project delivery says what is not in it. Uncommitted changes, untracked files or commits on another branch go back to
+  the agent before any check runs, and a branch with nothing committed is no longer offered as ready to land.
+- Landing a checked change reads it again only if the change, the request or the project's checks differ. A main line that
+  moved on, a program that had not finished or a new dependency scan no longer repeats a review.
+- A changed request starts with a full set of attempts. When a copy for a check cannot be made, the task stops with the
+  reason, and a check that runs out of time twice goes back to the agent with its output.
+- No agent that wrote on a change can review it, also after several of them took turns.
+- On Windows, files with Unix line endings no longer keep a finished copy from being saved, returned or shown.
+- Search can find a match inside a collapsed activity, an attachment or an output and show it in context.
+- In the output reader, a narrow pane gives the actions their own row. Log and table excerpts show whole rows,
+  and the card below keeps its distance as delayed content appears.
+- System extensions show which messages a running plugin service handles, what is waiting and what it has
+  processed since startup, including for plugins without a panel.
+- When a restart leaves an old snapshot in flight, the window keeps the last complete view without repeatedly reopening it.
+- A plugin can now act as a layer of service, as HAL and the drivers do, with or without a display. Besides following and
+  taking work, it can stand before another service's requests to let them on, change, delay, refuse or answer them. It
+  can also open further readers of its own while it runs. A changed request still needs the sender's permission.
+- Requests to a service whose plugin was removed are refused at once. They used to wait for a reader that never came.
+- A conversation whose driver was removed stops and says which driver is missing, in the window's language. Resume continues
+  the interrupted turn and the waiting messages once the driver is back. It used to fail for good if its provider had
+  accounts, and otherwise to lose the interrupted turn. The same holds where changed settings no longer fit the driver.
+- A role preview and a refused Resume say in the window's language what keeps an agent from running. Part of it used to be
+  English.
+- The record format is now 41. Use a new home and keep any older home for the version that wrote it.
+- This repository's checks keep a green result for each project, page and tool test by the content it read. A later run,
+  a rebase or a land repeats only what a change since then reaches. One run names every failure and keeps what passed.
+  Setting up a worktree that is already in use keeps its packages and skips a restore that nothing changed.
+  Removing a page file now rebuilds the desktop's page.
+- The list, the page and what stands beside it now make one desktop. Each column keeps its width and gives way on a small
+  window. Ctrl+K searches the whole history, settings and commands from any place. Alt+Left and Alt+Right go back and
+  forward, and Ctrl+Tab steps through recent places.
+- One editor writes every request, message and answer. Pick, paste or drop files, quote a passage, or open it wide for long
+  text. Drafts and their files come back after a restart; a file too large to keep is asked for again by name. Words leave
+  the editor only once they are accepted.
+
+- The window reads as one surface. A conversation and a task share a heading, a writing box and a desk beside them for
+  results, files, changes, context and materials. Work between answers folds into one line, and Markdown, code, tables and
+  changes are drawn the same way wherever they are read.
 - Grok Build can take over an ordinary session. Drivers share stream handling outside the session core.
   At a limit a reader keeps its read-only requirement, and a change of account preserves evidence of a fallback.
 
@@ -235,8 +565,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   revoke standing access. Explain a request to see the deciding rules and their sources. Permission
   history distinguishes an interrupted card from a gate verdict and shows who answered and when.
   A removed grant stays marked effective for any session still using it, with the reason.
-  Settings refuses stale drafts across scopes. Change outside references and plugin rules at their
-  source. Record version 22 adds live switch evidence to version 21's approval history.
+  Settings refuses stale drafts across scopes. Edit outside references at their source. A scope can
+  switch a registered plugin on or off. Record version 22 adds live switch evidence to version 21's approval history.
   Purge an incompatible home before opening it with this build.
 
 - Add and sign in to Codex and Claude accounts in Settings. Cancel a login, check available

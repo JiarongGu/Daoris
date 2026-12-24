@@ -121,6 +121,8 @@ public sealed class CompactionTests
         var view = await View(rig, id);
         Assert.Null(view["live"]);
         Assert.Equal(510, view["limit"]!.GetValue<int>());
+        Assert.Equal(510 + Budget.Reserve, view["window"]!.GetValue<int>());
+        Assert.Equal(510 * Budget.Threshold / 100, view["compactAt"]!.GetValue<int>());
     }
 
     [Theory]
@@ -204,10 +206,10 @@ public sealed class CompactionTests
         var opened = new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], 500, 0);
         var first = Rig.Fold(new Session("s"), opened, new SessionFact.Filled("s", 1, new(1, 80, 900, "asked")));
         var card = new Scripted(other.Provider!).Describe();
-        Assert.Equal(card.Resolve(other.Model)!.Window, first.LimitFor(other, 0, card));
+        Assert.Equal(card.Resolve(other.Model)!.Window, first.Readings.SizeFor(other, card, 0).Whole);
         var both = Rig.Fold(first, opened with { Run = 2, Cast = other }, new SessionFact.Filled("s", 2, new(2, 30, 400, "asked")));
-        Assert.Equal(400, both.LimitFor(other, 0, card));
-        Assert.Equal(900, both.LimitFor(cast, 0, driver.Describe()));
+        Assert.Equal(400, both.Readings.SizeFor(other, card, 0).Whole);
+        Assert.Equal(900, both.Readings.SizeFor(cast, driver.Describe(), 0).Whole);
     }
 
     [Fact]
@@ -218,7 +220,7 @@ public sealed class CompactionTests
         var opened = new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], 500, 0);
         var actual = new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "replacement" });
         var reading = new SessionFact.Filled("s", 1, new(1, 80, 900, "replacement"));
-        int? Limit(Session s) => RunPlan.Resolve(s, card, cast, 10)?.Limit;
+        int? Limit(Session s) => s.Readings.SizeFor(cast, card, 10).Limit;
         var before = Rig.Fold(new Session("s"), opened, new SessionFact.TurnRan("s", 1, 1, Ran), SessionFact.Read(reading.ToMessage()));
         Assert.Null(before.Live);
         var measured = Rig.Fold(before, actual, actual, new SessionFact.Filled("s", 1, new(1, 10, 100, "asked")));
@@ -240,7 +242,7 @@ public sealed class CompactionTests
     {
         var second = new Scripted("second", new TaskCompletionSource().Task);
         var settings = $$"""
-            { "version": 1, "accounts": {{Rig.Accounts}}, "defaults": {
+            { "version": 1, "accounts": {{Rig.Accounts}}, "roles": { "builder": {} }, "defaults": {
               "onLimit": ["stop"], "compaction": { "threshold": 60, "retain": 1, "cast": { "provider": "second" } } } }
             """;
         await using var rig = await Rig.Open(settings, Budget, driver, second);
@@ -261,7 +263,7 @@ public sealed class CompactionTests
     public async Task A_refused_summary_tries_again_when_an_account_becomes_ready_in_the_same_attempt()
     {
         var second = new Scripted("second", new TaskCompletionSource().Task);
-        var settings = $$"""{"version":1,"accounts":{{Rig.Accounts}} }""";
+        var settings = $$"""{"version":1,"accounts":{{Rig.Accounts}},"roles":{"builder":{ } } }""";
         var disabled = JsonNode.Parse(settings)!;
         disabled["accounts"]!["second"]![1]!["enabled"] = false;
         await using var rig = await Rig.Open(disabled.ToJsonString(), Budget with { CompactionCast = new("second"), Retain = 1 }, driver, second);
@@ -303,15 +305,15 @@ public sealed class CompactionTests
     }
 
     [Theory]
-    [InlineData(Seeding.Plain, "道衍道衍道", true)]
-    [InlineData(Seeding.Plain, "12345678901", false)]
-    [InlineData(Seeding.Native, "12345678901", true)]
-    public void A_head_and_its_reference_must_save_tokens_in_the_seed(Seeding seeding, string tail, bool shorter)
+    [InlineData(Seeding.Plain, "道衍", 30, true)]
+    [InlineData(Seeding.Plain, "ab", 20, false)]
+    [InlineData(Seeding.Native, "ab", 60, true)]
+    public void A_head_and_the_place_of_the_whole_must_save_tokens_in_the_seed(Seeding seeding, string text, int times, bool shorter)
     {
         var budget = WindowLimit with { Seeding = seeding, Head = 2 };
-        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
-        var plan = budget.Plan(session, session.Assemble(seeding));
-        Assert.Equal(shorter, plan.Changes.Any(t => t.Step == "heads"));
+        var session = Session.Fold(WithOldResult(string.Concat(Enumerable.Repeat(text, times))), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
+        var plan = budget.Plan(session);
+        Assert.Equal(shorter, plan.Trims.Any(t => t.Step == "heads"));
     }
 
     [Fact]
@@ -321,8 +323,8 @@ public sealed class CompactionTests
             new SessionFact.Entered("s", new(5, Entry.Message, "small", From: Person), 2),
             new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900), From: Person), 2),
             new SessionFact.Deferred("s", 6));
-        var plan = WindowLimit.Plan(session, session.Assemble());
-        Assert.Equal(225, Assert.Single(plan.Changes).Why.Next);
+        var plan = WindowLimit.Plan(session);
+        Assert.Equal(225, Assert.Single(plan.Trims).Why.Next);
         Assert.Equal([6], Session.Fold(session, new SessionFact.RunClosed("s", 1, "compact", RunCause.Runtime)).Waiting);
     }
 
@@ -331,15 +333,16 @@ public sealed class CompactionTests
     {
         var offer = new Entry(5, Entry.Message, new string('m', 800), From: Person);
         var session = Session.Fold(WithOldResult(new string('r', 600), 250), new SessionFact.Entered("s", offer, 2));
-        Assert.Equal("heads", Assert.Single(WindowLimit.Plan(session, session.Assemble()).Changes).Step);
+        Assert.Equal("heads", Assert.Single(WindowLimit.Plan(session).Trims).Step);
         session = Session.Fold(session, new SessionFact.Deferred("s", offer.N));
-        var (trims, summary) = WindowLimit.Plan(session, session.Assemble());
+        var plan = WindowLimit.Plan(session);
+        var trims = plan.Written(session);
         Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
         Assert.All(trims, t => Assert.Equal(200L, t.Why.Next));
         var closed = Rig.Fold(session, [new SessionFact.RunClosed("s", 1, "compact", RunCause.Runtime), .. trims]);
         Assert.Equal(offer.N, Assert.Single(closed.Waiting));
         Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);
-        Assert.Null(summary);
+        Assert.Null(plan.Summary);
     }
 
     [Theory]
@@ -366,7 +369,7 @@ public sealed class CompactionTests
             new SessionFact.TurnStarted("s", 2, 3, 5),
             new SessionFact.TurnRan("s", 2, 3, Ran), new SessionFact.Filled("s", 2, new(3, 450, 32_000, "asked")));
 
-        var (changes, summary) = WindowLimit.Plan(session, session.Assemble());
+        var (changes, summary) = WindowLimit.Plan(session);
         Assert.Empty(changes);
         Assert.Equal(new EntrySpan(2, 2), Assert.Single(summary!.Source));
     }
@@ -386,10 +389,10 @@ public sealed class CompactionTests
                 : new SessionFact.Requested("child", "builder", new(), "work", "review", null, new("s", act)),
             new SessionFact.Entered("s", new(3, Entry.Said, "old")),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
-            new SessionFact.Entered("s", new(4, Entry.Message, "next", From: Person)),
+            new SessionFact.Entered("s", new(4, Entry.Message, "next", From: "session:9")),
             new SessionFact.TurnStarted("s", 1, 2, 4),
             new SessionFact.TurnRan("s", 1, 2, Ran), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
-        var plan = WindowLimit.Plan(s, s.Assemble());
+        var plan = WindowLimit.Plan(s);
         Assert.Equal(new EntrySpan(3, 3), Assert.Single(plan.Summary!.Source));
     }
 
@@ -405,6 +408,75 @@ public sealed class CompactionTests
         var close = Rig.Body((await rig.Until(Rig.Written(Closed, id)))[^1]);
         if (handingBack) Assert.Equal("built", close["result"]?.ToString());
         else Assert.Contains("limit", close["failed"]?.ToString());
+    }
+
+    // Three turns leave nothing old enough for an ordinary compaction, and so does a first one. The provider's refusal reaches into them.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task A_context_the_provider_refused_is_summarised_and_the_same_cast_goes_on_with_the_turn(int turns)
+    {
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        for (var turn = 2; turn <= turns; turn++) await Queue(rig, id, driver, $"turn {turn}");
+        driver.Current.Text("old", 200);
+        driver.Current.End("overflow");
+        var refused = (await rig.Until(m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["reason"]!.ToString() == "overflow"))[^1];
+
+        var summary = (await Next(rig, id, refused.Seq))[^1];
+        Assert.True(summary.Message.Kind == TurnRan, summary.Message.Body);
+        Assert.Equal(Entry.Summarise, driver.Turns.Last().Input.Kind);
+        driver.Current.Text("recap", 5);
+        driver.Current.End("yielded");
+        var next = (await Next(rig, id, summary.Seq))[^1];
+
+        Assert.True(next.Message.Kind == TurnRan, next.Message.Body);
+        Assert.Equal(Entry.Continue, driver.Turns.Last().Input.Kind);
+        var window = driver.Starts.Last().Window.Select(e => e.Text).ToArray();
+        Assert.Contains("recap", window);
+        Assert.DoesNotContain("old", window);
+        Assert.DoesNotContain(rig.Record(), m => Rig.Written(Moved, id)(m) || Rig.Became(id, SessionState.WaitingOnPerson)(m));
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_refused_context_with_nothing_to_shorten_goes_only_to_a_cast_with_more_room(bool roomier)
+    {
+        var other = new Scripted("second", new TaskCompletionSource().Task);
+        var settings = $$"""
+            { "version": 1, "defaults": { "cast": { "provider": "scripted", "model": "asked",
+              "next": [{ "provider": "second", "model": "{{(roomier ? "model-that-ran" : "asked")}}" }] } }, "roles": { "builder": {} } }
+            """;
+        await using var rig = await Rig.Open(settings, Budget, driver, other);
+        var id = await rig.Running();
+        driver.Current.End("overflow");
+        if (!roomier)
+        {
+            await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+            Assert.Empty(other.Starts);
+            return;
+        }
+        Assert.Equal("overflow", Rig.Body(await WaitFixture.Decision(rig, id, Moved))["failed"]!.ToString());
+        await rig.Ran(id, 2);
+        Assert.Equal(Entry.Continue, Assert.Single(other.Turns).Input.Kind);
+        Assert.Single(driver.Starts);
+    }
+
+    [Fact]
+    public void A_cast_that_goes_on_refusing_the_context_is_given_up_after_the_third_time()
+    {
+        var s = Rig.Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+            new SessionFact.Entered("s", new(1, Entry.Brief, "build", Tokens: 300)), new SessionFact.TurnStarted("s", 1, 1, 1),
+            new SessionFact.Entered("s", new(2, Entry.Said, "old", Tokens: 100)));
+        foreach (var turn in Enumerable.Range(1, 3))
+        {
+            var step = Machine.On(s, null, new Input.FromRun(1, new SessionFact.TurnEnded("s", 1, turn, null, "overflow")), budget: WindowLimit);
+            s = step.After(s);
+            Assert.Equal(turn < 3 ? SessionState.Starting : SessionState.WaitingOnPerson, s.State);
+            Assert.Equal(turn == 3, step.Stranded is not null);
+            // The summary in between shortened nothing.
+            if (turn < 3)
+                s = Rig.Fold(s, new SessionFact.TurnStarted("s", 1, turn + 1, s.Entries[^1].N), new SessionFact.Became("s", SessionState.Working));
+        }
     }
 
     [Fact]
@@ -468,10 +540,11 @@ public sealed class CompactionTests
         var driver = Held(plain: true);
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
-        var old = new string('a', 1250);
+        string old = new('a', 1250), later = new('b', 500);
         driver.Current.Text(old);
         driver.Current.Report(new Report.ActProposed(new(1, 1, "lost"), ActClass.Other, null, "inspect"));
         await Queue(rig, id, driver, "second");
+        driver.Current.Text(later);
         await Queue(rig, id, driver, "third");
         var queued = new string('z', 800);
         var summary = (await Queue(rig, id, driver, queued))[^1];
@@ -489,7 +562,7 @@ public sealed class CompactionTests
         Assert.Null(next.Mark);
         Assert.Contains("[summary]\nrecap", next.Plain);
         Assert.DoesNotContain(old, next.Plain);
-        Assert.Contains(Machine.CutOffNote, next.Plain);
+        Assert.Contains(SessionFact.CutOff.Unknown, next.Plain);
         Assert.Equal(queued, driver.Turns.Last().Input.Text);
         var end = Assert.Single(resumed, m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == start.Run);
         Assert.Equal("actual", Rig.Body(end)["ran"]!["model"]!.GetValue<string>());
@@ -497,7 +570,144 @@ public sealed class CompactionTests
 
         driver.Current.Fill(450, 32_000);
         await Queue(rig, id, driver, "fifth");
-        Assert.Equal("[message]\nsecond", driver.Starts.Last().Plain);
+        Assert.Equal($"[message]\nsecond\n\n[text]\n{later}", driver.Starts.Last().Plain);
+    }
+
+    // Fill the window, queue a message, and let the summary it needs end before that message's turn. What the summary read.
+    static async Task<string> Summarised(Rig rig, string id, Scripted driver, string input, string recap)
+    {
+        driver.Current.Fill(450, 32_000);
+        var asked = (await Queue(rig, id, driver, input))[^1];
+        Assert.Equal(Entry.Summarise, driver.Turns.Last().Input.Kind);
+        var read = driver.Starts.Last().Plain!;
+        driver.Current.Text(recap);
+        driver.Current.End("yielded");
+        await Next(rig, id, (await rig.Until(Rig.Written(TurnEnded, id), asked.Seq))[^1].Seq);
+        return read;
+    }
+
+    // The incident: after a summary, the first request still stood whole while everything the person had since said about it came
+    // back as an agent's account of it. The person's words, and the question a short one answers, are not the summary's to retell.
+    [Fact]
+    public async Task What_the_person_said_and_what_it_answered_stand_word_for_word_after_every_summary()
+    {
+        const string Change = "Use the small hall.", Question = "Red or blue?", Short = "The second.", Passed = "Only if it rains.";
+        string first = new('a', 600), second = new('b', 600);
+        var driver = Held(plain: true);
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Text(first);
+        await Queue(rig, id, driver, Change);
+        driver.Current.Text(Question);
+        await Queue(rig, id, driver, Short);
+        driver.Current.Text(second);
+        // The person's change to the task, brought by the service that keeps it.
+        await rig.Work.CallAsync(new Message(Say, id)
+            { Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = Passed, Attrs = Attrs.None.With("author", Person) }).WaitAsync(Patience.Token);
+        driver.Current.End("yielded");
+        await rig.Ran(id, 4);
+
+        Assert.Contains(Change, await Summarised(rig, id, driver, "third", "recap one"));
+        var words = $"[message]\n{Change}\n\n[text]\n{Question}\n\n[message]\n{Short}";
+        Assert.Contains($"[summary]\nrecap one\n\n{words}", driver.Starts.Last().Plain);
+        Assert.DoesNotContain(first, driver.Starts.Last().Plain);
+
+        await Queue(rig, id, driver, "fourth");
+        await Summarised(rig, id, driver, "fifth", "recap two");
+        var after = driver.Starts.Last().Plain!;
+        // Each summary stands where the work it tells of stood: after the words that came before it.
+        Assert.Contains($"{words}\n\n[summary]\nrecap two\n\n[message]\n[from person, passed on by service:work]\n{Passed}", after);
+        foreach (var gone in new[] { "recap one", second }) Assert.DoesNotContain(gone, after);
+    }
+
+    // At rest, and far below the point where it would happen by itself. A summary that fails costs nothing, and the same act is there again.
+    [Fact]
+    public async Task The_person_makes_room_between_turns_tries_again_after_a_failure_and_goes_on_from_the_last_question()
+    {
+        const string Change = "Use the small hall.", Question = "Red or blue?";
+        string first = new('a', 1200);
+        var driver = Held(plain: true);
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Text(first);
+        await Queue(rig, id, driver, Change);
+        await rig.Yield(id, driver.Current, Question);
+
+        async Task<(JsonNode Ended, string Read)> Ask(string recap, string end)
+        {
+            var asked = (await rig.Call(RuntimeProtocol.Compact, id)).Reply!;
+            Assert.Equal(CarriedOut, asked.Message.Kind);
+            await Next(rig, id, asked.Seq);
+            Assert.Equal(Entry.Summarise, driver.Turns.Last().Input.Kind);
+            Assert.Equal(Refused, (await rig.Call(RuntimeProtocol.Compact, id)).Reply!.Message.Kind);
+            var read = driver.Starts.Last().Plain!;
+            driver.Current.Text(recap);
+            driver.Current.End(end);
+            var told = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), asked.Seq);
+            return (Rig.Body(Assert.Single(told, m => m.Seq > asked.Seq && Rig.Written(CompactEnded, id)(m))), read);
+        }
+
+        var (failed, _) = await Ask("cut short", "providerFailed");
+        Assert.NotNull(failed["failed"]);
+        Assert.Equal(failed["before"]!.GetValue<long>(), failed["after"]!.GetValue<long>());
+        Assert.Contains(first, driver.Starts.Last().Plain);
+
+        var (made, source) = await Ask("recap", "yielded");
+        Assert.Null(made["failed"]);
+        Assert.InRange(made["after"]!.GetValue<long>(), 1, made["before"]!.GetValue<long>() - 250);
+        Assert.Contains(first, source);
+
+        var nothing = (await rig.Call(RuntimeProtocol.Compact, id)).Reply!.Message;
+        Assert.Equal((Refused, "nothing"), (nothing.Kind, (nothing.Attrs["compact"] as Value.Text)?.V));
+
+        var starts = driver.Starts.Count();
+        var said = (await rig.Call(Say, id, "Red.")).Reply!;
+        await Next(rig, id, said.Seq);
+        Assert.Equal((starts, "Red."), (driver.Starts.Count(), driver.Turns.Last().Input.Text));
+        var goesOn = driver.Starts.Last().Plain!;
+        Assert.DoesNotContain(first, goesOn);
+        foreach (var kept in new[] { "build", "recap", Change, Question }) Assert.Contains(kept, goesOn);
+    }
+
+    [Fact]
+    public async Task Words_too_long_to_keep_are_summarised_and_the_person_s_shorter_ones_still_stand()
+    {
+        const string Change = "Use the small hall.";
+        var pasted = new string('z', 1000);
+        var driver = Held(plain: true);
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        await Queue(rig, id, driver, Change);
+        await Queue(rig, id, driver, pasted);
+        await Queue(rig, id, driver, "third");
+        await Queue(rig, id, driver, "fourth");
+        Assert.Contains(pasted, await Summarised(rig, id, driver, "fifth", "recap"));
+        Assert.Contains($"[message]\n{Change}\n\n[summary]\nrecap", driver.Starts.Last().Plain);
+        Assert.DoesNotContain(pasted, driver.Starts.Last().Plain);
+    }
+
+    // Four short messages and nothing else to shorten. They stay while the window has room, and give way before the session would fail.
+    [Theory]
+    [InlineData(100, null)]
+    [InlineData(150, 4)]
+    public void The_person_s_words_give_way_only_when_the_window_would_pass_its_limit(int next, int? through)
+    {
+        var s = Rig.Fold(new Session("s") { State = SessionState.Working, Resident = true, Run = 1 },
+            new SessionFact.Entered("s", new(1, Entry.Brief, "build", Tokens: 300)), new SessionFact.TurnStarted("s", 1, 1, 1));
+        foreach (var n in Enumerable.Range(2, 4))
+            s = Rig.Fold(s, new SessionFact.TurnEnded("s", 1, n - 1, Ran, "yielded"),
+                new SessionFact.Entered("s", new(n, Entry.Message, $"words {n}", Tokens: 20, From: Person)), new SessionFact.TurnStarted("s", 1, n, n));
+        s = Rig.Fold(s, new SessionFact.TurnEnded("s", 1, 5, Ran, "yielded"),
+            new SessionFact.Entered("s", new(6, Entry.Message, "next", Tokens: next, From: Person)));
+        var (changes, summary) = WindowLimit.Plan(s);
+        Assert.Empty(changes);
+        Assert.Equal(through is { } last ? new EntrySpan(2, last) : null, summary?.Source.Single());
+        if (summary is null) return;
+        s = Rig.Fold(s, new SessionFact.RunClosed("s", 1, "compaction", RunCause.Runtime),
+            new SessionFact.RunOpened("s", 2, new("recap"), null, Opening.Cold, Seeding.Native, summary.Source, 500, 5) { Summary = summary.Why },
+            new SessionFact.Entered("s", new(7, Entry.Summarise, "summarise")), new SessionFact.TurnStarted("s", 2, 6, 7),
+            new SessionFact.Entered("s", new(8, Entry.Summary, "recap")));
+        Assert.Equal(new EntrySpan(2, 4, 8), WindowLimit.Finish(s, s.Runs[^1], new("s", 2, 6, Ran, "yielded")).Dropped.Single());
     }
 
     static Session Summarising(Session work, string text) => Rig.Fold(work,
@@ -564,7 +774,7 @@ public sealed class CompactionTests
     static async Task<(string Id, long Ran)> StartSummary(Rig rig, Scripted driver)
     {
         var id = await Begin(rig);
-        driver.Current.Text("old");
+        driver.Current.Text("old", 110);
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
         driver.Current.Fill(450, 32_000);

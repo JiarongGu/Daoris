@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Passages;
+using Daoris.Repositories;
 using Daoris.Testing;
 using Xunit;
 
@@ -14,7 +17,8 @@ public sealed class CopiesTests : IAsyncLifetime
     static readonly string Tip = new('a', 40), Earlier = new('b', 40);
     static readonly CopyRequest Ask = new("/work", "T1", "main");
     readonly FakeClock clock = new();
-    readonly MemoryFiles files = new();
+    readonly MemoryFiles files = new(new Ticking());
+    IFiles? served;
     readonly Record record = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     readonly List<ProgramIo> runs = [];
@@ -46,6 +50,13 @@ public sealed class CopiesTests : IAsyncLifetime
         }
     }
 
+    // Each file is written after the one before it.
+    sealed class Ticking : TimeProvider
+    {
+        long writes;
+        public override DateTimeOffset GetUtcNow() => new FakeClock().Now.AddSeconds(Interlocked.Increment(ref writes));
+    }
+
     public Task InitializeAsync()
     {
         files.CreateFolder(FilePath.Parse("/work/.git/worktrees"));
@@ -53,13 +64,14 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     Handle delivery = null!;
-    async Task Open(long budget = 1024, bool work = false, string home = "/agent-home")
+    async Task Open(long budget = 1024, bool work = false, string home = "/agent-home", bool native = false)
     {
         var owner = work ? Attrs.None.With("service", "work") : Attrs.None;
         kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner, Attrs.None.With("service", "delivery")],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
         processes = new FakeProcesses(files)
         {
+            Sites = native ? new FakeSites() : null,
             Clock = clock,
             RequiredEnvironment = new Dictionary<string, string> { ["git_dir"] = "/work/other", ["GIT_INDEX_FILE"] = "/work/index" },
         };
@@ -71,9 +83,10 @@ public sealed class CopiesTests : IAsyncLifetime
             if (duringSetup is not null) await duringSetup(io.WorkingFolder);
             return 0;
         });
-        var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, processes, null, 2, FakeClock.Lease, clock, Until);
+        var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), served ?? files, processes, null, 2, FakeClock.Lease, clock, Until);
         var platform = hal.RunAsync();
-        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), home, budget, FakeClock.Lease, clock, Until, new(Handed), path => path);
+        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), home, budget, FakeClock.Lease, clock, Until,
+            new(Handed, StringComparison.Ordinal), path => path, native ? _ => FakeSites.Garden : null);
         services = Task.WhenAll(platform, copies.RunAsync());
         caller = kernel.Attach(kernel.Members[2]);
         delivery = kernel.Attach(kernel.Members[3]);
@@ -96,11 +109,78 @@ public sealed class CopiesTests : IAsyncLifetime
     Task<CopyLease> Take(string task = "T1") => client.TakeAsync(Ask with { Task = task }, task, By, Until).WaitAsync(Until);
 
     [Fact]
+    public async Task A_site_keeps_its_native_checkout_in_its_own_home_but_the_same_budget_pays_for_it_until_return()
+    {
+        await Open(work: true, native: true);
+        var copy = await Take();
+        Assert.Equal($"{FakeSites.Kept}{FakeSites.Home}/.daoris/copies/{copy.Id}", copy.Path);
+        // Git of this system registers it and that of the site writes its files.
+        Assert.Contains("--no-checkout", Assert.Single(runs, r => r.Arguments.Contains("worktree")).Arguments);
+        Assert.Equal((FakeSites.Garden, $"{FakeSites.Home}/.daoris/copies/{copy.Id}"), Assert.Single(runs, r => r.Arguments.Contains("checkout")) is var wrote ? (wrote.Site, wrote.WorkingFolder.Text) : default);
+        Assert.True((await client.UsageAsync(By, Until)).Bytes > 0);
+        await Close();
+        await Open(work: true, native: true);
+        Assert.True((await client.UsageAsync(By, Until)).Bytes > 0);
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+    }
+
+    [Fact]
     public async Task A_worktree_under_a_home_with_a_literal_backslash_keeps_its_git_directory()
     {
         await Open(home: @"/work/draft\notes");
         var copy = await Take();
         Assert.StartsWith(@"/work/draft\notes/copies/", copy.Path);
+    }
+
+    /// <summary>The calls that put an entry in an index. A refresh changes no entry.</summary>
+    IEnumerable<ProgramIo> Entered => runs.Where(r => r.Arguments.Contains("update-index") && !r.Arguments.Contains("--refresh"));
+
+    async Task<string> Text(FilePath file) => Encoding.UTF8.GetString((await files.ReadAsync(file))!);
+
+    /// <summary>Without a <paramref name="way"/> there is none between the two roots, and the checkout stays as Git made it.</summary>
+    [Theory]
+    [InlineData("/work", "../../../work")]
+    [InlineData("/drive/team/work", "../../../drive/team/work")]
+    [InlineData("//server/team/work", null)]
+    public async Task A_copy_on_the_repositorys_own_root_names_the_way_there_and_no_other_does(string leads, string? way)
+    {
+        files.ResolveFolder = path => path.IsUnder(FilePath.Parse("/work")) ? FilePath.Parse(leads + path.Text["/work".Length..]) : path;
+        await Open(work: true);
+        var copy = await Take();
+        var folder = FilePath.Parse(copy.Path);
+        Assert.Equal($"gitdir: {(way is null ? "/work" : way)}/.git/worktrees/{copy.Id}\n", await Text(folder / ".git"));
+        Assert.Equal($"{folder}/.git\n", await Text(admin / "gitdir"));
+        var add = Assert.Single(runs, r => r.Arguments.Contains("add") && r.Arguments.Contains("worktree"));
+        Assert.Contains("worktree.useRelativePaths=false", add.Arguments);
+        // The settings both systems share are there before Git writes a file, and only for a link the other system can follow.
+        var settings = FilePath.Parse(copy.Path + ".gitconfig");
+        Assert.Equal(way is not null, await files.StatAsync(settings) is not null);
+        Assert.Contains(add.Arguments, a => a.StartsWith("includeIf.", StringComparison.Ordinal) && a.EndsWith("=" + settings, StringComparison.Ordinal));
+        await Close();
+        await Open(work: true);
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Null(await files.StatAsync(admin));
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+    }
+
+    // Git writes the whole path, and so does its own repair. A checkout made before the link was shortened has it too.
+    [Theory]
+    [InlineData("/work/.git/worktrees/{0}", true)]
+    [InlineData("../../../work/.git/worktrees/other", false)]
+    public async Task A_restart_leaves_a_checkouts_link_as_it_is_and_only_its_own_registration_lets_it_go(string link, bool own)
+    {
+        files.ResolveFolder = path => path;
+        await Open(work: true);
+        var copy = await Take();
+        var folder = FilePath.Parse(copy.Path);
+        var written = $"gitdir: {string.Format(link, copy.Id)}\n";
+        await Write((folder / ".git").Text, written);
+        await Close();
+        await Open(work: true);
+        Assert.Equal(written, await Text(folder / ".git"));
+        Assert.Equal(own, (await Give(copy)).Pending is null);
+        Assert.Equal(own, await files.StatAsync(folder) is null);
     }
 
     async Task<CopyLease> OpenCopy(bool work = false)
@@ -182,17 +262,159 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("preview", "image.png")]
     public async Task Browse_delivers_the_page_only_to_its_caller_and_records_the_reference(string mode, string name)
     {
-        await Open();
+        var copy = await OpenCopy();
         const string content = "Only the inspecting window needs these bytes.";
-        await Write("/work/" + name, content);
+        await Write($"{copy.Path}/{name}", content);
         var replies = new List<Message>();
         record.Writing = changes => replies.AddRange(changes.Messages.Select(m => m.Message).Where(m => m.Kind == CopiesService.Done));
-        var page = await client.BrowseAsync(new("/work", null, null, null, new(name, Mode: mode)), By, Until);
+        var page = await client.BrowseAsync(new(copy.Path, copy.Id, null, null, new(name, Mode: mode)), By, Until);
         var payload = mode == "file" ? content : Convert.ToBase64String(Encoding.UTF8.GetBytes(content));
         Assert.Contains(payload, page.Text ?? page.Image);
         var recorded = Assert.Single(replies);
         Assert.DoesNotContain(payload, recorded.Body);
         Assert.Contains(page.Stamp!, recorded.Body);
+    }
+
+    // A program that puts the time back after each write. When the system changed the file stays.
+    sealed class PutBack(IFiles inner) : FilesThrough(inner)
+    {
+        public override async ValueTask<Entry?> StatAsync(FilePath path) => await base.StatAsync(path) is { } entry ? entry with { Modified = DateTimeOffset.UnixEpoch } : null;
+    }
+
+    [Fact]
+    public async Task A_file_of_any_size_is_taken_in_parts_of_one_version()
+    {
+        served = new PutBack(files);
+        await Open();
+        var text = new string('a', 3 << 20) + "\0end";
+        await Write("/work/report.pdf", text);
+        Task<CopyPage> Read(CopyRead read) => client.BrowseAsync(new("/work", null, null, null, read), By, Until);
+        static byte[] Bytes(CopyPage page) => Convert.FromBase64String(page.Data![(page.Data!.IndexOf(',') + 1)..]);
+        var request = new CopyRead("report.pdf", Mode: "save");
+        var first = await Read(request);
+        Assert.Equal<long?>(3 << 20, first.Next);
+        Assert.Equal<long?>(text.Length, first.Bytes);
+        var rest = await Read(request with { Offset = first.Next!.Value, Stamp = first.Stamp });
+        Assert.Null(rest.Next);
+        Assert.Equal(text, Encoding.UTF8.GetString([.. Bytes(first), .. Bytes(rest)]));
+        // At the same length and time it is another file as well: its two parts would make one that never was.
+        await Write("/work/report.pdf", new string('b', 3 << 20) + "\0end");
+        Assert.Equal("changed", (await Read(request with { Offset = first.Next!.Value, Stamp = first.Stamp })).Issue);
+        await Write("/work/report.pdf", text + "more");
+        Assert.Equal("changed", (await Read(request with { Offset = first.Next!.Value, Stamp = first.Stamp })).Issue);
+    }
+
+    // Another system keeps the file, and writes it again within the tick of its clock, which here is 50 ms from the first look at it. Whoever opens it sooner still
+    // has the first text, and the next one the second.
+    sealed class WrittenTwice(IFiles inner, byte[] second) : FilesThrough(inner)
+    {
+        long looked;
+        bool written;
+        public override async ValueTask<Entry?> StatAsync(FilePath path)
+        {
+            var entry = await base.StatAsync(path);
+            if (entry is { Kind: EntryKind.File } && looked == 0) looked = Stopwatch.GetTimestamp();
+            return entry is { } told ? told with { Now = null } : null;
+        }
+        public override Stream OpenRead(FilePath path)
+        {
+            if (written || Stopwatch.GetElapsedTime(looked).TotalMilliseconds >= 50) return new MemoryStream(second, writable: false);
+            written = true;
+            return base.OpenRead(path);
+        }
+    }
+
+    [Fact]
+    public async Task A_file_written_twice_in_one_tick_is_never_taken_as_a_part_of_each()
+    {
+        served = new WrittenTwice(files, [.. Enumerable.Repeat((byte)'b', (3 << 20) + 1)]);
+        await Open();
+        await Write("/work/report.pdf", new string('a', (3 << 20) + 1));
+        static byte Last(CopyPage page) => Convert.FromBase64String(page.Data![(page.Data!.IndexOf(',') + 1)..])[^1];
+        Task<CopyPage> Read(CopyRead read) => client.BrowseAsync(new("/work", null, null, null, read), By, Until);
+        var request = new CopyRead("report.pdf", Mode: "save");
+        var first = await Read(request);
+        Assert.Equal(Last(first), Last(await Read(request with { Offset = first.Next!.Value, Stamp = first.Stamp })));
+    }
+
+    // What a caller takes from the disk, whichever way it reads.
+    sealed class Counting(IFiles inner) : FilesThrough(inner)
+    {
+        long bytes;
+        int opened;
+        public long Bytes => Interlocked.Read(ref bytes);
+        public int Opened => Volatile.Read(ref opened);
+        public override Stream OpenRead(FilePath path)
+        {
+            Interlocked.Increment(ref opened);
+            return new Counted(base.OpenRead(path), count => Interlocked.Add(ref bytes, count));
+        }
+
+        sealed class Counted(Stream inner, Action<int> read) : Stream
+        {
+            public override bool CanRead => true;
+            public override bool CanSeek => true;
+            public override bool CanWrite => false;
+            public override long Length => inner.Length;
+            public override long Position { get => inner.Position; set => inner.Position = value; }
+            public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+            public override void Flush() { }
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                var taken = inner.Read(buffer, offset, count);
+                read(taken);
+                return taken;
+            }
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+            {
+                var taken = await inner.ReadAsync(buffer, ct);
+                read(taken);
+                return taken;
+            }
+        }
+    }
+
+    // A log of many pages is gone through page by page. Every page used to cost two readings of the whole file.
+    [Fact]
+    public async Task Reading_on_through_a_long_file_takes_the_whole_of_it_once_and_a_change_is_still_noticed()
+    {
+        var disk = new Counting(files);
+        served = disk;
+        await Open();
+        var text = string.Concat(Enumerable.Range(1, 10_000).Select(n => $"{n,8} {new string('x', 90)}\n"));
+        await Write("/work/build.log", text);
+        Task<CopyPage> Read(CopyRead read) => client.BrowseAsync(new("/work", null, null, null, read), By, Until);
+        var request = new CopyRead("build.log");
+        var page = await Read(request);
+        Assert.Equal(2, disk.Opened);   // once for the whole, once for the page: on a share or in a distribution an opening costs more than a part
+        var (first, joined, pages) = (page, page.Text, 1);
+        for (; page.Next is { } next; pages++)
+        {
+            page = await Read(request with { Offset = next, Stamp = first.Stamp });
+            joined += page.Text;
+        }
+        Assert.Equal(text, joined);
+        Assert.StartsWith("    9001 ", (await Read(request with { Line = 9001 })).Text);
+        Assert.True(disk.Bytes < 3 * text.Length, $"{pages} pages of {text.Length} bytes took {disk.Bytes} from the disk");
+        // The same length again, and other words.
+        await Write("/work/build.log", text.Replace('x', 'y'));
+        Assert.Equal("changed", (await Read(request with { Offset = first.Next!.Value, Stamp = first.Stamp })).Issue);
+    }
+
+    [Theory]
+    [InlineData("b84e2a731a0747f103e4fc4f39cd022b8106d2d8")]
+    [InlineData("7cd72b0390e1cdbc098beec4b451a8ec40d8056e943954f92a17851791dd5ee1")]
+    public async Task What_Daoris_kept_opens_under_the_ID_on_record_in_either_format_without_Git(string id)
+    {
+        await Open();
+        await Write("/work/kept.txt", "枝\n");
+        Task<CopyPage> Read() => client.BrowseAsync(new("/work", null, null, null, new("kept.txt"), id), By, Until);
+        Assert.Equal("枝\n", (await Read()).Text);
+        await Write("/work/kept.txt", "叶\n");
+        Assert.Equal("changed", (await Read()).Issue);
+        Assert.Empty(runs);
     }
 
     [Theory]
@@ -250,6 +472,17 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Setup_can_ask_Git_about_the_new_copy_and_no_other_folder()
+    {
+        await Open();
+        var copy = await Take();
+        // The second setting holds in this copy alone: Git reads it while the copy's own registration is open.
+        Assert.Equal([("GIT_CONFIG_COUNT", "2"), ("GIT_CONFIG_KEY_0", "safe.directory"), ("GIT_CONFIG_KEY_1", $"includeIf.gitdir:worktrees/{copy.Id}.path"),
+                ("GIT_CONFIG_VALUE_0", copy.Path), ("GIT_CONFIG_VALUE_1", copy.Path + ".gitconfig")],
+            setupEnvironment!.Where(v => v.Key.StartsWith("GIT_CONFIG_", StringComparison.Ordinal)).OrderBy(v => v.Key).Select(v => (v.Key, v.Value)));
+    }
+
+    [Fact]
     public async Task A_detached_task_reads_the_branch_tip_without_creating_a_writer_branch()
     {
         await Open();
@@ -288,8 +521,10 @@ public sealed class CopiesTests : IAsyncLifetime
             }).WaitAsync(Until);
         }
         await Open();
-        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        var why = await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Empty(branches);
+        // Its successor's own request is another one.
+        Assert.False(why.Settles(1));
     }
 
     [Theory]
@@ -308,6 +543,25 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Null(await files.StatAsync(path));
         Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path + ".trash")));
         if (room) Assert.Empty(runs);
+    }
+
+    // The window opens a session's files by the lease its folder has. A room is no repository, and nothing here may need one.
+    [Fact]
+    public async Task What_a_writer_is_making_in_a_room_opens_without_Git_and_only_while_it_is_that_room()
+    {
+        await Open(work: true);
+        var room = await client.TakeRoomAsync("T1", "room", By, Until);
+        await Write(room.Path + "/letter.md", "Dear reader");
+        Task<CopyPage> Read(string path, string mode = "file") =>
+            client.BrowseAsync(new(room.Path, room.Id, null, null, new(path, Mode: mode)), By, Until);
+        Assert.Equal((null, "Dear reader"), ((await Read("letter.md")).Issue, (await Read("letter.md")).Text));
+        Assert.Equal(["letter.md"], (await Read("")).Items!.Select(i => i.Path));
+        foreach (var mode in new[] { "changes", "committed" }) Assert.Equal("noBase", (await Read("", mode)).Issue);
+        Assert.Empty(runs);
+        await files.DeleteAsync(FilePath.Parse(room.Path), tree: true, Until);
+        files.CreateFolder(FilePath.Parse(room.Path));
+        await Write(room.Path + "/letter.md", "Someone else's");
+        Assert.Equal("changed", (await Read("letter.md")).Issue);
     }
 
     [Fact]
@@ -482,6 +736,27 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_Git_call_vouches_for_the_exact_folder_it_starts_in_by_the_name_that_folder_resolves_to()
+    {
+        files.ResolveFolder = path => path.Text == "/work" ? FilePath.Parse("//server/team/work") : null;
+        await Open();
+        var copy = await Take();
+        // Git would read this name as every folder beside it.
+        const string wide = "/any/*";
+        files.CreateFolder(FilePath.Parse(wide));
+        await client.BrowseAsync(new(wide, null, null, null, new("", Mode: "changes")), By, Until);
+        await Give(copy);
+        foreach (var run in runs)
+        {
+            string[] folders = run.WorkingFolder.Text switch { "/work" => ["//server/team/work"], wide => [], var folder => [folder] };
+            // The hook of a new checkout starts in it.
+            if (run.Arguments.Contains("add") && run.Arguments.Contains("worktree")) folders = [.. folders, copy.Path];
+            Assert.Equal(folders.Select(f => $"safe.directory=%(prefix)/{f}"), run.Arguments.Where(a => a.Contains("safe.directory")));
+        }
+        Assert.Superset(new HashSet<string> { "/work", copy.Path, copy.Path + ".trash", wide }, runs.Select(r => r.WorkingFolder.Text).ToHashSet());
+    }
+
+    [Fact]
     public async Task A_setup_that_switches_branches_at_the_same_commit_cannot_hand_out_the_wrong_checkout()
     {
         await Open();
@@ -535,7 +810,10 @@ public sealed class CopiesTests : IAsyncLifetime
         await Write(copy.Path + "/config/same", "abc");
         await Write(copy.Path + "/config/different", "def");
         await Write(copy.Path + "/config/node_modules/dep", "generated");
-        ignored = "config/\0";
+        // Copies of files Daoris keeps itself (note 103).
+        files.CreateFolder(path / ".daoris/attachments/1");
+        await Write(copy.Path + "/.daoris/attachments/1/plan.docx", "given");
+        ignored = "config/\0.daoris/\0";
         var done = await Give(copy);
         Assert.Equal(["config/different"], done.AtRisk);
         Assert.NotNull(done.Pending);
@@ -871,6 +1149,121 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.NotNull(await files.StatAsync(FilePath.Parse(copy.Path)));
     }
 
+    async Task<List<FilePath>> Tree(FilePath folder)
+    {
+        var found = new List<FilePath>();
+        await foreach (var entry in files.ListAsync(folder))
+            if (entry.Kind == EntryKind.Folder) found.AddRange(await Tree(entry.Path));
+            else found.Add(entry.Path);
+        return found;
+    }
+
+    async Task Put(string path, string text)
+    {
+        files.CreateFolder(FilePath.Parse(path).Parent!.Value);
+        await Write(path, text);
+    }
+
+    const string App = "src/app/", Out = App + "bin/Debug/net10.0/", Made = App + "obj/Debug/net10.0/";
+    static readonly string[] Written = [Out + "app.dll", Out + "app.pdb", Out + "app.deps.json", Out + "app.runtimeconfig.json", Out + "settings.json",
+        Made + "app.dll", Made + "app.AssemblyInfo.cs", Made + "app.csproj.CoreCompileInputs.cache"];
+
+    // What `dotnet build` leaves: its output, MSBuild's list of what it wrote, and NuGet's account of the restore.
+    async Task Build(CopyLease copy, string? from = null)
+    {
+        from ??= copy.Path;
+        var at = copy.Path + "/";
+        await Put(at + App + "obj/project.assets.json", JsonSerializer.Serialize(new { version = 3, project = new { restore = new {
+            projectPath = $"{from}/{App}app.csproj", outputPath = $"{from}/{App}obj/" } } }));
+        foreach (var name in new[] { "project.nuget.cache", "app.csproj.nuget.dgspec.json", "app.csproj.nuget.g.props", "app.csproj.nuget.g.targets" })
+            await Put(at + App + "obj/" + name, "restored");
+        await Put(at + App + "settings.json", "{}");
+        foreach (var path in Written) await Put(at + path, path.EndsWith("settings.json", StringComparison.Ordinal) ? "{}" : "built");
+        await Put(at + Made + "app.assets.cache", "built");
+        await Put(at + Made + "app.GlobalUsings.g.cs", "built");
+        await Put(at + Made + ".NETCoreApp,Version=v10.0.AssemblyAttributes.cs", "built");
+        await Put(at + Made + "app.csproj.FileListAbsolute.txt", string.Join("\r\n", Written.Select(w => $"{from}/{w}")) + "\r\n");
+    }
+
+    [Fact]
+    public async Task What_a_dotnet_build_says_it_wrote_does_not_keep_a_task_copy()
+    {
+        await Open(1 << 20, work: true);
+        // A package's file keeps the time it was packed, before this checkout was made.
+        await Put("/work/packed.json", "from a package");
+        var copy = await Take();
+        ignored = $"{App}bin/\0{App}obj/\0";
+        await Put($"{copy.Path}/{App}app.csproj", "<Project/>");
+        await Build(copy);
+        await files.MoveAsync(FilePath.Parse("/work/packed.json"), FilePath.Parse($"{copy.Path}/{Out}settings.json"));
+        await Write($"{copy.Path}/{Made}app.dll", "built again, with the list as it was");
+        var result = await Give(copy);
+        Assert.Empty(result.AtRisk);
+        Assert.Null(result.Pending);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path + ".trash")));
+    }
+
+    [Fact]
+    public async Task Compiling_again_does_not_vouch_for_edits_to_the_previous_outputs()
+    {
+        await Open(1 << 20, work: true);
+        var copy = await Take();
+        ignored = $"{App}bin/\0{App}obj/\0";
+        await Put($"{copy.Path}/{App}app.csproj", "<Project/>");
+        await Build(copy);
+        await Write($"{copy.Path}/{Out}app.runtimeconfig.json", """{"mine":true}""");
+        await Write($"{copy.Path}/{Out}app.dll", "local change");
+        await Write($"{copy.Path}/{Made}app.dll", "another compile, same file list");
+        var result = await Give(copy);
+        Assert.Equal([Out + "app.dll", Out + "app.runtimeconfig.json"], result.AtRisk);
+        Assert.NotNull(result.Pending);
+    }
+
+    [Fact]
+    public async Task A_writers_own_files_among_build_output_keep_the_copy_even_where_a_build_once_wrote()
+    {
+        await Open(1 << 20, work: true);
+        var copy = await Take();
+        ignored = $"{App}bin/\0{App}obj/\0";
+        await Put($"{copy.Path}/{App}app.csproj", "<Project/>");
+        await Build(copy);
+        // The next build leaves a newer copied file as it is, so an edit there outlives it.
+        await Write($"{copy.Path}/{Out}settings.json", """{"mine":true}""");
+        await Write($"{copy.Path}/{Made}app.dll", "built again");
+        await Write($"{copy.Path}/{Made}app.csproj.FileListAbsolute.txt", string.Join("\n", Written.Select(w => $"{copy.Path}/{w}")));
+        await Put($"{copy.Path}/{Out}mine.dll", "not on the list");
+        await Put($"{copy.Path}/{Out}app.pdb", "put here after the last build");
+        await Put($"{copy.Path}/{App}obj/notes.txt", "mine");
+        var result = await Give(copy);
+        Assert.Equal(new[] { Out + "app.pdb", Out + "mine.dll", Out + "settings.json", App + "obj/notes.txt" }.Order(StringComparer.Ordinal), result.AtRisk);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        Assert.NotNull(await files.StatAsync(FilePath.Parse($"{copy.Path}/{Out}app.dll")));
+    }
+
+    [Theory]
+    [InlineData("no list")]
+    [InlineData("no project")]
+    [InlineData("ignored project")]
+    [InlineData("another checkout")]
+    public async Task Output_that_no_kept_project_here_accounts_for_stays_at_risk(string why)
+    {
+        await Open(1 << 20, work: true);
+        var copy = await Take();
+        ignored = $"{App}bin/\0{App}obj/\0" + (why == "ignored project" ? $"{App}app.csproj\0" : "");
+        if (why != "no project") await Put($"{copy.Path}/{App}app.csproj", "<Project/>");
+        if (why == "no list")
+        {
+            await Put($"{copy.Path}/{Out}app.dll", "mine");
+            await Put($"{copy.Path}/{App}obj/app.dll", "mine");
+        }
+        else await Build(copy, why == "another checkout" ? "/elsewhere" : null);
+        var result = await Give(copy);
+        Assert.Contains(Out + "app.dll", result.AtRisk);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        if (why != "no list") Assert.Contains(App + "obj/project.assets.json", result.AtRisk);
+    }
+
     [Fact]
     public async Task A_proof_must_name_a_commit_reachable_from_its_source_branch()
     {
@@ -928,6 +1321,8 @@ public sealed class CopiesTests : IAsyncLifetime
     {
         var copy = await OpenCopy(work: true);
         changed = "src/a";
+        // Git merges only what the line moved away from.
+        merged = "moved";
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var killed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -938,7 +1333,7 @@ public sealed class CopiesTests : IAsyncLifetime
             try { await new TaskCompletionSource().Task.WaitAsync(wait.Token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { killed.TrySetResult(); throw; }
         };
-        var preparing = new CopyClient(delivery).PrepareAsync(copy.Id, Change, Tip, new([], []), "cancel", By, stop.Token);
+        var preparing = new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([], []), "cancel", By, stop.Token);
         await started.Task.WaitAsync(Until);
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => preparing);
@@ -950,8 +1345,9 @@ public sealed class CopiesTests : IAsyncLifetime
     Dictionary<string, string>? entries;
 
     const string Generated = "docs/decisions/README.md";
+    static string Blob(string text) => GitBlob.Id(Encoding.UTF8.GetBytes(text));
 
-    // An entry is the blob a revision holds at the generated path; "" is absence.
+    // An entry is the text a revision holds at the generated path; "" is absence.
     // The line has moved when its entry differs from the merge base's.
     [Theory]
     [InlineData("a", "a", "t", false, false)]   // only the task changed it: the task's entry
@@ -978,10 +1374,10 @@ public sealed class CopiesTests : IAsyncLifetime
         basis = mergeBase;
         entries = new() { [mergeBase] = before, [moved ? Earlier : Tip] = line, [Change] = task };
         var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, moved ? Earlier : Tip, new([Generated], []), "prepare", By, Until);
-        var updated = runs.Where(r => r.Arguments.Contains("update-index")).ToList();
+        var updated = Entered.ToList();
         Assert.Equal(takesLine, updated.Count > 0);
         if (takesLine) Assert.Equal(line == "", updated.Any(r => r.Arguments.Contains("--force-remove")));
-        if (takesLine && line != "") Assert.Contains(updated, r => r.Arguments.Contains(line));
+        if (takesLine && line != "") Assert.Contains(updated, r => r.Arguments.Contains(Blob(line)));
         if (!moved) Assert.DoesNotContain(runs, r => r.Arguments.Contains("commit-tree"));
         Assert.True(result.State == "ready", result.State + ": " + result.Reason);
     }
@@ -1002,9 +1398,9 @@ public sealed class CopiesTests : IAsyncLifetime
         entries = new() { [Tip] = before, [Earlier] = line, [Change] = task };
         var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([Generated], []), "prepare", By, Until);
         Assert.True(result.State == "ready", result.State + ": " + result.Reason);
-        var updated = runs.Single(r => r.Arguments.Contains("update-index"));
+        var updated = Entered.Single();
         Assert.Equal(task == "", updated.Arguments.Contains("--force-remove"));
-        if (task != "") Assert.Contains(task, updated.Arguments);
+        if (task != "") Assert.Contains(Blob(task), updated.Arguments);
     }
 
     [Fact]
@@ -1084,7 +1480,16 @@ public sealed class CopiesTests : IAsyncLifetime
         switch (args)
         {
             case ["hash-object", ..]: return await processes.HashObject(io, killed);
-            case ["rev-parse", ..] when changed is not null && !args.Contains("--abbrev-ref") && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
+            case ["config", "--show-scope", "--name-only", "--list"]: return 0;   // nothing set
+            case ["config", "--type=bool", "core.symlinks"]: return 1;
+            case ["config", "--global", ..]: return 1;
+            case ["checkout", "--quiet", "--force", ..]: break;
+            case ["rev-parse", "--revs-only", ..]:
+                var made = runs.Last(r => r.Arguments.Contains("worktree") && r.Arguments.Contains("add")).Arguments;
+                output = $"{(changed is not null ? Change : made.Contains("--detach") ? made[^1] : Tip)}\n" +
+                    (switched is null && made.Contains("--detach") ? "HEAD" : $"refs/heads/{switched ?? made[^1]}");
+                break;
+            case ["rev-parse", ..] or ["show-ref", "--verify", "--hash", ..] when changed is not null && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
                 var value = args[^1];
                 output = value.Contains("daoris/T1") || value == "HEAD" ? Change :
                     value.Contains("refs/heads/main") ? merged is null ? Tip : Earlier :
@@ -1093,7 +1498,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["merge-base", "--is-ancestor", ..] when changed is not null: return 1;
             case ["merge-base", ..] when changed is not null: output = basis ?? Tip; break;
             case [.., "ls-tree", _, var rev, "--", var entryPath] when entries is not null:
-                output = entries.GetValueOrDefault(rev, "") is { Length: > 0 } sha ? $"100644 blob {sha}\t{entryPath}" : "";
+                output = entries.GetValueOrDefault(rev, "") is { Length: > 0 } text ? $"100644 blob {Blob(text)}\t{entryPath}\0" : "";
                 break;
             case [.., "update-index", _] or [.., "update-index", _, _] or [.., "update-index", _, _, _] or ["update-index", ..]: break;
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
@@ -1115,15 +1520,11 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["worktree", "remove", ..]:
                 await files.DeleteAsync(admin, true, killed);
                 break;
-            case ["rev-parse", "--abbrev-ref", "HEAD"]:
-                var made = runs.Last(r => r.Arguments.Contains("worktree") && r.Arguments.Contains("add")).Arguments;
-                output = switched ?? (made.Contains("--detach") ? "HEAD" : made[^1]);
-                break;
             case ["rev-parse", ..] when args[^1].StartsWith("refs/daoris/saves/", StringComparison.Ordinal):
                 if (!saves.TryGetValue(args[^1].Split('^')[0], out var saved)) return 1;
                 output = lostSave ? Tip : saved;
                 break;
-            case ["rev-parse", ..]:
+            case ["rev-parse", ..] or ["show-ref", "--verify", "--hash", ..]:
                 output = args.Contains("HEAD") && runs.LastOrDefault(r => r.Arguments.Contains("--detach")) is { } detached
                     ? detached.Arguments[^1] : Tip;
                 break;
@@ -1132,24 +1533,34 @@ public sealed class CopiesTests : IAsyncLifetime
                 output = "patch id";
                 break;
             case ["diff", ..]: output = patchText; break;
-            case ["ls-tree", ..]: output = "daoris.json"; break;
-            case ["show", ..]:
+            case ["--literal-pathspecs", "ls-tree", ..]: output = $"100644 blob {Tip}\t{args[^1]}\0"; break;
+            case ["cat-file", "blob", ..]:
                 output = $$$"""{"copies":{"carry":["{{{declared}}}","source","../outside"],"setup":["prepare"]}}""";
                 break;
-            case ["check-ignore", ..]: return args[^1] == declared ? 0 : 1;
-            case ["ls-files", ..] when args.Contains("--ignored"):
-                output = ignored;
+            case ["check-ignore", "--stdin", "-z"]:
+                using (var input = new StreamReader(io.Input, leaveOpen: true))
+                {
+                    var names = (await input.ReadToEndAsync(killed)).Split('\0');
+                    if (!names.Contains(declared)) return 1;
+                    output = declared + "\0";
+                }
+                break;
+            case ["status", ..] when args.Contains("--ignored=matching"):
+                output = (dirty ? "?? file\0" : "") + string.Concat(ignored.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(path => $"!! {path}\0"));
                 if (beforeMove is not null) await beforeMove();
                 break;
+            case ["ls-files", ..] when args.Contains("--cached"):
+                output = string.Concat((await Tree(io.WorkingFolder)).Select(path => path.RelativeTo(io.WorkingFolder))
+                    .Where(path => !ignored.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                        .Any(entry => entry == path || entry.EndsWith('/') && path.StartsWith(entry, StringComparison.Ordinal))).Select(path => path + "\0"));
+                break;
             case ["ls-files", ..] when args.Contains("--stage"):
-                if (await files.StatAsync(io.WorkingFolder / "nested/.git") is not null)
+                if (conflict) output = $"M 100644 {Tip} 1\tfile\0M 100644 {Tip} 2\tfile\0";
+                else if (await files.StatAsync(io.WorkingFolder / "nested/.git") is not null)
                     output = $"H 160000 {Tip} 0\tnested\0";
                 break;
-            case ["ls-files", ..] when args.Contains("--unmerged"):
-                if (conflict) output = $"100644 {Tip} 1\tfile\0";
-                break;
             case ["status", ..]: output = dirty ? "?? file\0" : ""; break;
-            case ["show-ref", "--verify", "--quiet", ..]: return branches.ContainsKey(args[^1]) ? 0 : 1;
             case ["for-each-ref", .., var pattern]:
                 output = string.Join('\n', branches.Keys.Where(k => k == pattern || k.StartsWith(pattern + "/", StringComparison.Ordinal)));
                 if (appears == pattern) (branches[pattern], appears) = ("another writer", null);

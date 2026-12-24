@@ -1,0 +1,19 @@
+.du-navigation-dock { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; background: var(--du-surface); }
+.du-navigation-dock-group { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.du-navigation-dock-group > .du-navigation-tabs { flex: none; }
+/* Which half of the window the keys go to: its tab in front keeps the full ink and the others step back. */
+.du-navigation-dock-group:not([data-focused]) .du-navigation-tabs-item[data-on] > .du-navigation-tabs-tab { color: var(--du-subtle); }
+.du-navigation-dock-group:only-child .du-navigation-tabs-item[data-on] > .du-navigation-tabs-tab { color: var(--du-ink); }
+.du-navigation-dock > .du-navigation-dock-group .du-navigation-tabs-item[data-on] > .du-navigation-tabs-tab { color: var(--du-ink); }
+.du-navigation-dock-group[data-focused] .du-navigation-tabs-item[data-on]::after { content: ""; position: absolute; inset: 0 8px auto; height: 2px; border-radius: 0 0 2px 2px; background: var(--du-accent); }
+.du-navigation-dock-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--du-surface); }
+.du-navigation-dock-outlet, .du-navigation-dock-page { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.du-navigation-dock-empty { display: grid; place-items: center; height: 100%; padding: 24px; color: var(--du-subtle); text-align: center; }
+.du-navigation-dock-drop {
+  position: absolute; inset: 6px; z-index: 5; border: 1.5px solid var(--du-accent); border-radius: var(--du-nav-r-md); background: var(--du-nav-accent-soft); pointer-events: none;
+  transition: inset var(--du-fast) var(--du-ease);
+}
+.du-navigation-dock-drop[data-edge="left"] { right: 50%; }
+.du-navigation-dock-drop[data-edge="right"] { left: 50%; }
+.du-navigation-dock-drop[data-edge="top"] { bottom: 50%; }
+.du-navigation-dock-drop[data-edge="bottom"] { top: 50%; }

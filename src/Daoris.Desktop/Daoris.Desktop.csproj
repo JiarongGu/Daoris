@@ -20,15 +20,19 @@
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
-    <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Hal\Daoris.Hal.csproj" />
     <ProjectReference Include="..\Daoris.Drivers\Daoris.Drivers.csproj" />
   </ItemGroup>
   <!-- The Views generator runs independently of this shell. -->
   <ItemGroup>
-    <PageInput Include="..\Daoris.Page\src\**;..\Daoris.Page\locales\**;..\Daoris.Page\package.json;..\Daoris.Page\package-lock.json;..\Daoris.Page\vite.config.ts;..\Daoris.Page\tsconfig.json;$(TargetPath)" />
+    <PageInput Include="..\Daoris.Page\src\**;..\Daoris.Page\locales\**;..\Daoris.Page\package.json;..\Daoris.Page\package-lock.json;..\Daoris.Page\vite.config.ts;..\Daoris.Page\apart.ts;..\Daoris.Page\tsconfig.json;..\Daoris.Page\tsconfig.components.json;..\Daoris.UI\tsconfig.json;..\Daoris.UI\src\**;..\Packages\Daoris.Documents\package.json;..\Packages\Daoris.Documents\src\**;$(TargetPath)" />
   </ItemGroup>
-  <!-- Inputs and Outputs: a page that nothing has changed since its last copy is not built again. -->
-  <Target Name="BuildPage" AfterTargets="Build" Inputs="@(PageInput)" Outputs="$(OutDir)page\index.html">
+  <!-- The names of what the page is built from, rewritten only when they change: no file's time says that another one is gone. -->
+  <Target Name="ListPage">
+    <WriteLinesToFile File="$(IntermediateOutputPath)page.inputs" Lines="@(PageInput)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <!-- Inputs and Outputs: a page that nothing has changed since its last copy is not built again. The page's type check is this one. -->
+  <Target Name="BuildPage" AfterTargets="Build" DependsOnTargets="ListPage" Inputs="@(PageInput);$(IntermediateOutputPath)page.inputs" Outputs="$(OutDir)page\index.html">
     <Exec Command="npm run typecheck --silent" WorkingDirectory="$(MSBuildProjectDirectory)\..\Daoris.Page" />
     <Exec Command="npm run build --silent" WorkingDirectory="$(MSBuildProjectDirectory)\..\Daoris.Page" />
     <ItemGroup>

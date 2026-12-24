@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 
 namespace Daoris.Driver.Claude.Tests;
@@ -17,6 +18,10 @@ static partial class Recordings
     public static Line Exit(int code) => new(Side.Exit, code.ToString(), Inferred);
 
     public static Line Deferred => Out(Ready.Wire.Replace("\"claude_code_version\":\"2.1.346\"", "\"resumes_deferred_tool\":true"));
+    /// <summary>The question before Ready, and an older program's answer. A tape spells them out where the program goes on by itself afterwards: the
+    /// replay answers only while it waits for the driver's next line.</summary>
+    public static readonly Line[] Settings = [In("""{"type":"control_request","request_id":"$settings","request":{"subtype":"get_settings"}}"""),
+        Out("""{"type":"control_response","response":{"subtype":"error","request_id":"$settings","error":"unknown request"}}""")];
     public static readonly Line Yield = Out("""{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed"}""", Sdk);
     public static readonly Line Ran = Out("""{"type":"assistant","message":{"model":"actual","content":[]}}""", Sdk);
     public static Line User(string text = "go", int turn = 1) =>
@@ -40,9 +45,10 @@ static partial class Recordings
     public static Recording Contract(DriverContract.Scene scene, ActClass? act)
     {
         if (scene == DriverContract.Scene.Cancel) return Tape(Initialize);
-        if (scene is DriverContract.Scene.RefusedMark or DriverContract.Scene.Restricted) return Tape();
+        if (scene == DriverContract.Scene.RefusedMark) return Tape();
         Line[] open = [Initialize, .. McpInitialize, Ready, User(), .. Initialized, List, act == ActClass.Door ? Doors : Empty];
         if (scene == DriverContract.Scene.Broken) return Tape([.. open, Init(), Ran, Out("{?"), Exit(17)]);
+        if (scene == DriverContract.Scene.Restricted) return Tape([.. open, Init(), Ran, Yield]);
         if (scene == DriverContract.Scene.Interrupt)
         {
             Line[] Round(int n) => [
@@ -57,32 +63,22 @@ static partial class Recordings
                 Ask("check", "d", "mcp__daoris__hand_back", """{"result":"built, and the checks pass"}"""),
                 Reply("check", """{"behavior":"allow","updatedInput":{"result":"built, and the checks pass"}}"""), Call,
                 Answer("call", """{"jsonrpc":"2.0","id":"rpc","result":{"content":[{"type":"text","text":"declined for this turn"}],"isError":true}}"""), Yield]);
-        if (act == ActClass.Write)
-            return Tape([.. open, Init("\"Write\",\"Edit\""), Ran,
-                Ask("first", "a", "Write", """{"file_path":"one"}"""),
-                Reply("first", """{"behavior":"deny","message":"declined for this turn"}"""),
-                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"declined for this turn"}]}}"""),
-                Out("""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"b","name":"Edit","input":{"file_path":"./two"}}]}}""", Sdk),
-                Ask("second", "b", "Edit", """{"file_path":"two"}"""),
-                Reply("second", """{"behavior":"allow","updatedInput":{"file_path":"two"}}"""),
-                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"written"}]}}""", Sdk), Yield])
-                with { Effects = [new(open.Length + 8, new(1, 1, "b"))] };
-        var tool = act switch
+        // The launch has every own tool ask, so an act of each class is declined once and then allowed once.
+        var (first, second, field) = act switch
         {
-            ActClass.Read => "Read", ActClass.Run => "Bash", ActClass.Fetch => "WebFetch",
-            ActClass.Helper => "Agent", ActClass.Other => "TodoWrite", _ => throw new ArgumentException()
+            ActClass.Read => ("Read", "Read", "file_path"), ActClass.Write => ("Write", "Edit", "file_path"), ActClass.Run => ("Bash", "PowerShell", "command"),
+            ActClass.Fetch => ("WebFetch", "WebFetch", "url"), ActClass.Helper => ("Agent", "Task", "description"), ActClass.Other => ("Skill", "Skill", "skill"),
+            _ => throw new ArgumentException()
         };
-        if (act == ActClass.Read)
-            return Tape([.. open, Init("\"Read\""), Ran,
-                Ask("first", "a", tool, """{"file_path":"one"}"""),
-                Reply("first", """{"behavior":"allow","updatedInput":{"file_path":"one"}}"""),
-                Ask("second", "b", tool, """{"file_path":"two"}"""),
-                Reply("second", """{"behavior":"allow","updatedInput":{"file_path":"two"}}"""),
-                Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"two"},{"type":"tool_result","tool_use_id":"a","content":"one"}]}}""", Sdk), Yield])
-                with { Effects = [new(open.Length + 4, new(1, 1, "a")), new(open.Length + 6, new(1, 1, "b"))] };
-        return Tape([.. open, Init($"\"{tool}\""),
-            Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"a","name":"{{{tool}}}","input":{}},{"type":"tool_use","id":"b","name":"{{{tool}}}","input":{}}]}}""", Sdk),
-            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"one"},{"type":"tool_result","tool_use_id":"b","content":"two"}]}}""", Sdk), Yield])
-            with { Effects = [new(open.Length + 2, new(1, 1, "a")), new(open.Length + 2, new(1, 1, "b"))] };
+        string Input(string value) => $$"""{"{{field}}":"{{value}}"}""";
+        return Tape([.. open, Init($"\"{first}\",\"{second}\""), Ran,
+            Ask("first", "a", first, Input("one")),
+            Reply("first", """{"behavior":"deny","message":"declined for this turn"}"""),
+            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"declined for this turn"}]}}"""),
+            Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"tool_use","id":"b","name":"{{{second}}}","input":{{{Input("./two")}}}}]}}""", Sdk),
+            Ask("second", "b", second, Input("two")),
+            Reply("second", $$"""{"behavior":"allow","updatedInput":{{Input("two")}}}"""),
+            Out("""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"done"}]}}""", Sdk), Yield])
+            with { Effects = [new(open.Length + 8, new(1, 1, "b"))] };
     }
 }

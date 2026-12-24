@@ -1,56 +1,79 @@
-// A green run of the checks, kept by tree, and the one-run-at-a-time lock. See docs/rebuild/00-loop-kit.md.
-// Both live in the repository's common git directory, which every worktree shares and git never tracks.
+// A checkout's content, the green runs kept by it, and the one-run-at-a-time lock. See docs/rebuild/00-loop-kit.md.
+// Receipts and locks live in the repository's common git directory, which every worktree shares and git never tracks.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { carriedFiles } from "./worktree-setup.mjs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { runTimed } from "./timed.mjs";
 
-type ReceiptKey = { tree: string; base: string; version: string; all?: boolean };
-export type Receipt = ReceiptKey & { madeAt: string; branch: string; steps: { name: string; ms: number }[] };
-
-const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
-const home = (dir: string) => join(resolve(dir, git(dir, "rev-parse", "--git-common-dir")), "daoris-checks");
-
-/** The tool's version: a hash of the tool files the checks and the land run (not their tests). */
-export function toolVersion(): string {
-  const hash = createHash("sha1");
-  for (const f of readdirSync(import.meta.dirname).filter((n) => /\.(ts|mjs)$/.test(n) && !/\.test\./.test(n)).sort())
-    hash.update(f + "\0").update(readFileSync(join(import.meta.dirname, f)));
-  return hash.digest("hex").slice(0, 12);
+const common = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+async function git(dir: string, ...args: string[]): Promise<string | null> {
+  const r = await runTimed("git", args, { cwd: dir, timeout: 60_000 });
+  return r.status === 0 ? r.stdout : null;
 }
 
-/** What the checks read besides the tree and the tools: the files the repository declares carried (the private-name list), by content. */
-export function checksVersion(dir: string): string {
-  const hash = createHash("sha1").update(toolVersion());
-  for (const path of carriedFiles(dir)) if (existsSync(join(dir, path))) hash.update(path + "\0").update(readFileSync(join(dir, path)));
-  return hash.digest("hex").slice(0, 12);
+// A checkout's repository does not move while a command runs: it is asked for once.
+const commons = new Map<string, string>();
+function home(dir: string): string {
+  const found = commons.get(dir) ?? spawnSync("git", common, { cwd: dir, encoding: "utf8", timeout: 60_000, windowsHide: true }).stdout?.trim();
+  if (!found) throw new Error(`${dir} is not in a git repository`);
+  commons.set(dir, found);
+  return join(found, "daoris-checks");
 }
 
-export const treeOf = (dir: string) => git(dir, "rev-parse", "HEAD^{tree}");
-export const mergeBase = (dir: string) => git(dir, "merge-base", "main", "HEAD");
-export const isClean = (dir: string) => git(dir, "status", "--porcelain") === "";
+export const hash = (...parts: string[]) => parts.reduce((sum, part) => sum.update(part).update("\0"), createHash("sha1")).digest("hex");
+/** A file's hash as git would store it: line endings are git's to set (.gitattributes), so an editor's or a checkout's are no change. */
+export function contentHash(path: string): string {
+  const content = readFileSync(path, "latin1");
+  return createHash("sha1").update(content.includes("\0") ? content : content.replaceAll("\r\n", "\n"), "latin1").digest("hex");
+}
 
-/** Only the tree and base used to select the run can be certified. Main may have advanced in the meantime. */
-export function writeReceipt(dir: string, { tree, base, version, all = false }: ReceiptKey, steps: Receipt["steps"]): string | null {
-  if (!base || !isClean(dir) || treeOf(dir) !== tree) return null;
-  const file = receiptFile(dir, tree);
-  mkdirSync(join(home(dir), "receipts"), { recursive: true });
-  const receipt: Receipt = { tree, base, version, all, madeAt: new Date().toISOString(), branch: git(dir, "rev-parse", "--abbrev-ref", "HEAD"), steps };
+/** Every file git does not ignore, by the hash of its content, and those among them no commit would hold yet: a check that asks git for its files does not see these. */
+export type Listing = { files: Map<string, string>; untracked: Set<string> };
+export async function listing(dir: string): Promise<Listing> {
+  const files = new Map<string, string>(), untracked = new Set<string>();
+  const listed = await git(dir, "ls-files", "-z", "-t", "--cached", "--others", "--exclude-standard");
+  if (listed === null) throw new Error(`git could not list the files of ${dir}`);
+  for (const entry of listed.split("\0").filter(Boolean)) {
+    const path = entry.slice(2);
+    try { files.set(path, contentHash(join(dir, path))); }
+    catch (e) { if (["ENOENT", "EISDIR"].includes((e as NodeJS.ErrnoException).code!)) continue; throw e; }   // deleted, or a repository of its own
+    if (entry[0] === "?") untracked.add(path);
+  }
+  return { files, untracked };
+}
+
+/** A checkout read once. `branch` is "HEAD" in a detached copy. `changed` names what differs from where the branch left main, both names of a rename
+ *  and files git does not track yet among them, and is null when git cannot say. */
+export type Tree = Listing & { head: string; branch: string; changed: string[] | null };
+export async function readTree(dir: string): Promise<Tree> {
+  const [held, said, differs] = await Promise.all([listing(dir), git(dir, ...common, "HEAD", "--abbrev-ref", "HEAD"),
+    git(dir, "diff", "--name-only", "-z", "--no-renames", "--merge-base", "main")]);
+  const [shared, head = "", branch = ""] = said?.split(/\r?\n/) ?? [];
+  if (shared) commons.set(dir, shared);
+  return { ...held, head, branch, changed: differs === null ? null : [...differs.split("\0").filter(Boolean), ...held.untracked] };
+}
+
+/** One green verdict of a suite: the hash of all it read, and when and where it ran. */
+export type Green = { key: string; madeAt: string; branch: string };
+const KEPT_MS = 7 * 24 * 60 * 60_000;   // an SDK or another program of the machine changes under a receipt unseen: none is believed for longer
+const byProof = (green: Green) => green.branch === "HEAD";
+
+export const greensFile = (dir: string, suite: string) => join(home(dir), "greens", `${suite}.json`);
+function greens(dir: string, suite: string): Green[] {
+  try { return JSON.parse(readFileSync(greensFile(dir, suite), "utf8")).filter((g: Green) => Date.now() - Date.parse(g.madeAt) < KEPT_MS); } catch { return []; }
+}
+
+/** The green run of a suite on this very content. A proof's copy takes only another proof's: a builder's checkout can hold ignored files no commit carries. */
+export const findGreen = (dir: string, suite: string, key: string, proof: boolean) => greens(dir, suite).find((g) => g.key === key && (!proof || byProof(g)));
+
+export function keepGreen(dir: string, suite: string, green: Green) {
+  const file = greensFile(dir, suite);
+  const others = greens(dir, suite).filter((g) => g.key !== green.key || byProof(g) !== byProof(green));
+  mkdirSync(dirname(file), { recursive: true });
   const part = `${file}.${process.pid}.tmp`;   // written whole, then put in place: a reader never sees half
-  writeFileSync(part, JSON.stringify(receipt, null, 2));
+  writeFileSync(part, JSON.stringify([...others, green], null, 1));
   renameSync(part, file);
-  return file;
-}
-
-export const receiptFile = (dir: string, tree: string) => join(home(dir), "receipts", `${tree}.json`);
-
-/** A full run covers every selection from its base. A selection cannot certify a full run. */
-export function findReceipt(dir: string, { tree, base, version, all }: ReceiptKey): Receipt | null {
-  try {
-    const r: Receipt = JSON.parse(readFileSync(receiptFile(dir, tree), "utf8"));
-    return base && r.tree === tree && r.base === base && r.version === version && (!all || r.all) ? r : null;
-  } catch { return null; }
 }
 
 export type LockOptions = { name?: string; branch: string; waitMs: number; token?: string; say?: (line: string) => void; now?: () => number; sleep?: (ms: number) => void };

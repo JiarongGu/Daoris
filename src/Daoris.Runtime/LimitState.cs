@@ -3,13 +3,6 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
-/// <summary>Configured homes carry their prepared fingerprint across replay and renames.
-/// A provider can also report an independent account outside the configured list.</summary>
-public readonly record struct AccountScope(string Provider, string? Reported, string? Id = null)
-{
-    public static AccountScope Of(string provider, string? account, string? id) => new(provider, id is null ? account : null, id);
-}
-
 public sealed record Limit(string? Provider, string? Account, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
     public string? AccountId { get; init; }
@@ -53,6 +46,11 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal long WaitSequence { get; private init; }
     internal AccountScope ProbeScope { get; private init; }
     internal SessionFact.Moved? Moving { get; private init; }
+    /// <summary>The last move the person asked for, until a turn of its cast ends well.</summary>
+    internal SessionFact.Moved? Unproven { get; private init; }
+    /// <summary>The casts that failed this work, until a turn ends well: those a move went to that never opened and those the work left because they
+    /// could not go on. No automatic move tries them again, so failing casts cannot pass the work round.</summary>
+    internal ImmutableArray<Cast> Failed { get; private init; } = [];
 
     // Capture the scope once, before a move or a new run replaces the waiting cast.
     bool UnknownReset { get; init; }
@@ -87,6 +85,7 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
         {
             Last = hit?.End(UnknownReset && AnswersProbe(end, hit)),
             LimitedAt = end.LimitedAt.GetValueOrDefault(), Reported = null, UnknownReset = false,
+            Failed = end.SuccessfulYield ? [] : Failed, Unproven = end.SuccessfulYield ? null : Unproven,
         };
     }
 
@@ -99,8 +98,13 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
 
     internal LimitState Move(SessionFact.Moved move) => this with
     {
-        Moving = move, Wait = null, Last = null, Reported = null,
+        Moving = move, Wait = null, Last = null, Reported = null, Unproven = move is { ByPerson: true, Back: null } ? move : null,
+        Failed = move.Back is null && move.Failed is null ? Failed : Failed.Add(move.From),
     };
+
+    /// <summary>The run at work goes on, so nothing opens. What last worked is still the cast before the first change nobody has seen work.</summary>
+    internal LimitState Adjust(SessionFact.Moved move) =>
+        (Unproven?.From ?? move.From) is var worked && worked == move.To ? this with { Unproven = null } : this with { Unproven = move with { From = worked } };
 
     internal LimitState Cancel(bool keepWake = false) => this with { Moving = null, Wait = keepWake ? Wait : null };
 }

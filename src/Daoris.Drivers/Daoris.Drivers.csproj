@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
+    <ProjectReference Include="..\Daoris.Plugins.Packages\Daoris.Plugins.Packages.csproj" />
   </ItemGroup>
 </Project>

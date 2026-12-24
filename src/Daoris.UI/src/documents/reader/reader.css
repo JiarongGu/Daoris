@@ -1,0 +1,200 @@
+.du-documents-reader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--du-bg);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+}
+
+.du-documents-reader-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--du-space-1);
+  min-height: 48px;
+  padding: 0 var(--du-space-3);
+  border-bottom: 1px solid var(--du-line);
+}
+
+.du-documents-reader-title {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  padding-inline: var(--du-space-1);
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-documents-reader > .du-documents-progress {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  margin-top: -2px;
+}
+
+.du-documents-reader-review {
+  flex: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.du-documents-reader-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.du-documents-reader-outline {
+  flex: 0 0 244px;
+  box-sizing: border-box;
+  padding: var(--du-space-6) var(--du-space-3) var(--du-space-6) var(--du-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.du-documents-reader-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.du-documents-reader-scroll {
+  flex: 1;
+  container-type: inline-size;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.du-documents-reader-notice {
+  max-width: 760px;
+  margin: var(--du-space-4) auto 0;
+  padding-inline: var(--du-space-5);
+}
+
+.du-documents-reader-page {
+  display: grid;
+  box-sizing: border-box;
+  justify-content: center;
+  gap: 0 var(--du-space-8);
+  min-height: 100%;
+  padding: var(--du-space-10) clamp(20px, 5cqi, 56px) 96px;
+  grid-template-columns: minmax(0, max-content);
+}
+
+.du-documents-reader-page[data-margin] { grid-template-columns: minmax(0, max-content) 292px; }
+
+.du-documents-reader-text { min-width: 0; }
+/* 短文章也占满该有的行宽，写着写着不会左右晃 */
+.du-documents-reader-text > .du-documents-article { width: var(--_line); max-width: 100%; outline: none; }
+.du-documents-reader-text > .du-documents-state { padding-top: 12dvh; }
+.du-documents-reader-text > .du-documents-skeleton { width: 672px; max-width: 100%; }
+
+.du-documents-reader[data-room="mid"] .du-documents-reader-page { padding-inline-start: 60px; }
+
+.du-documents-reader-rail {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  inset-inline-start: var(--du-space-2);
+  translate: 0 -50%;
+}
+
+.du-documents-reader-find {
+  position: absolute;
+  z-index: 3;
+  top: var(--du-space-3);
+  inset-inline-end: var(--du-space-4);
+}
+
+.du-documents-reader-top {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: var(--du-space-5);
+  bottom: var(--du-space-5);
+}
+
+.du-documents-reader-paged {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--du-space-3);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--du-space-6) var(--du-space-4) var(--du-space-3);
+}
+
+.du-documents-reader-paged > .du-documents-book { flex: 1; }
+.du-documents-reader:not([data-room="narrow"]) .du-documents-reader-paged { padding-inline: 48px var(--du-space-4); }
+
+.du-documents-reader-panel {
+  display: flex;
+  flex: 0 0 320px;
+  flex-direction: column;
+  gap: var(--du-space-2);
+  box-sizing: border-box;
+  padding: var(--du-space-3) var(--du-space-4) var(--du-space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--du-line);
+}
+
+.du-documents-reader-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: var(--du-text-md);
+}
+
+.du-documents-reader-panel > header > strong { font-weight: var(--du-weight-strong); }
+
+/* 窄处面板盖在正文上，正文不再被挤成一条 */
+.du-documents-reader-main { position: relative; }
+
+.du-documents-reader[data-over] .du-documents-reader-panel {
+  position: absolute;
+  z-index: 4;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(340px, 100%);
+  background-color: var(--du-bg);
+  box-shadow: var(--du-shadow-3);
+}
+
+.du-documents-reader[data-room="narrow"] .du-documents-reader-page { padding: var(--du-space-6) var(--du-space-5) 80px; }
+.du-documents-reader[data-room="narrow"] .du-documents-reader-find { inset-inline: var(--du-space-2); top: var(--du-space-2); }
+
+.du-documents-reader-card {
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(60dvh, 520px);
+}
+
+/* 浮层自己有边框，里面那张卡就不再套一层 */
+.du-documents-reader-card > :is(.du-documents-thread, .du-documents-revision, .du-documents-suggestion) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media print {
+  .du-documents-reader { display: block; height: auto; overflow: visible; }
+  .du-documents-reader-bar,
+  .du-documents-reader-outline,
+  .du-documents-reader-panel,
+  .du-documents-reader-rail,
+  .du-documents-reader-top,
+  .du-documents-reader-find,
+  .du-documents-reader-review,
+  .du-documents-reader > .du-documents-progress { display: none; }
+  .du-documents-reader-scroll { overflow: visible; }
+}

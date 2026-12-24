@@ -1,37 +1,19 @@
 import type { ReactNode } from "react";
-import type { Row } from "../gen/views.ts";
-import { say } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Icon } from "../atoms/icon.tsx";
-import { Text } from "../atoms/text.tsx";
-import { Time } from "../atoms/time.tsx";
 import "./facts.css";
-
-export function fill(tokens: number, limit?: number) {
-  return limit == null ? String(tokens) : `${tokens} / ${limit}`;
-}
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return <Box as="dl" data-facts="">{items.map(([label, value], index) => value != null && value !== false &&
     <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
 }
 
-/// Adjacent short disclosures share a line until one opens.
-export function DetailRow({ id, kind, shape, children }: {
-  id: string; kind: string; shape?: "compact" | "bubble"; children: ReactNode;
+/// `open` gives the disclosure to whoever remembers it. A `lazy` one draws what it holds only while it is open.
+export function Fold({ summary, children, onToggle, open, lazy }: {
+  summary: ReactNode; children: ReactNode; onToggle?: (open: boolean) => void; open?: boolean; lazy?: boolean;
 }) {
-  return <Box as="article" data={id} data-kind={kind} data-detail={shape ?? ""}>
-    {children}
-  </Box>;
-}
-
-export function Fold({ summary, children, onToggle }: { summary: ReactNode; children: ReactNode; onToggle?: (open: boolean) => void }) {
-  return <Box as="details" data-disclosure="" onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
+  return <Box as="details" data-disclosure="" open={open} onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
     <Box as="summary"><Icon name="chevron" />{summary}</Box>
-    <Box data-disclosed="">{children}</Box>
+    {(!lazy || open) && <Box data-disclosed="">{children}</Box>}
   </Box>;
-}
-
-export function Wait({ row }: { row: Row }) {
-  return row.wait && <Text tone="wait">{say(row.wait)}{row.until && <> · <Time iso={row.until} /></>}</Text>;
 }

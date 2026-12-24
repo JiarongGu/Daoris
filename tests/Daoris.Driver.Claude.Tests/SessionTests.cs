@@ -33,6 +33,13 @@ public sealed class SessionTests
         return rig;
     }
 
+    // A run whose tape the driver left is tried again after a pause, on a clock that only the test moves.
+    static async Task<List<Stored>> Playing(Task<List<Stored>> wait, params Replay[] tapes)
+    {
+        await await Task.WhenAny([wait, .. tapes.Select(tape => tape.Strayed)]);
+        return await wait;
+    }
+
     static async Task<string> ThroughExit(Rig rig)
     {
         var first = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\ngo"), .. Initialized, List, Doors,
@@ -55,7 +62,7 @@ public sealed class SessionTests
         var launches = 0;
         rig.Processes.Register("claude", (io, ct) => (++launches == 1 ? replay : next).Play(io, ct));
         var (id, _) = await rig.Start("go");
-        await rig.Until(m => m.Message.Kind == Closed || Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        await Playing(rig.Until(m => m.Message.Kind == Closed || Rig.Became(id, SessionState.WaitingOnPerson)(m)), replay, next);
         replay.Verify();
         next.Verify();
         var record = rig.Record();
@@ -70,7 +77,7 @@ public sealed class SessionTests
             Assert.Contains("CLAUDE_CONFIG_DIR=/homes/night", Assert.IsType<Value.Texts>(launch.Message.Attrs[HalProtocol.AttrNames.Env]).V);
         }
         await using var again = await rig.Restart();
-        var account = again.Service.Accounts[new("claude", null, Configuration.Account.Id("/homes/day", null))];
+        var account = again.Service.Accounts[new("claude", null, Account.Id("/homes/day", null))];
         Assert.Equal(ClaudeReset, account.LimitedUntil);
     }
 
@@ -80,7 +87,7 @@ public sealed class SessionTests
         var retry = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\n[brief]\ngo\n\ncontinue"), Ran, Yield]));
         rig.Processes.Register("claude", retry.Play);
         await rig.Advance(Policy.Backoff);
-        var ready = await rig.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind == Closed);
+        var ready = await Playing(rig.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind == Closed), retry);
         retry.Verify();
         Assert.Equal(Became, ready[^1].Message.Kind);
         return id;
@@ -124,7 +131,7 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public async Task Hal_ends_the_resident_tree_and_two_restarts_record_one_loss_without_a_kill()
+    public async Task Hal_ends_the_resident_tree_and_two_restarts_record_one_loss()
     {
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
@@ -141,7 +148,6 @@ public sealed class SessionTests
         await using var twice = await again.Restart();
         record = twice.Record();
         Assert.Single(record.Where(Rig.Written(RunClosed, id)), m => Rig.Body(m)["reason"]!.GetValue<string>() == "lost");
-        Assert.DoesNotContain(record, m => m.Message.Kind == HalProtocol.KillTree);
     }
 
     [Fact]
@@ -150,7 +156,7 @@ public sealed class SessionTests
         await using var rig = await Open();
         var id = await ThroughRetry(rig);
         await using var again = await rig.Restart();
-        var next = new Replay(Tape([.. Handshake, User(@"[instructions]\n\n\n[brief]\ngo\n\n[continue]\ncontinue\n\nagain"), Ran, Yield]));
+        var next = new Replay(Tape([.. Handshake, User(@"[Conversation history including previous requests and replies]\n[instructions]\n\n\n[brief]\ngo\n\n[continue]\ncontinue\n\n[End of history. The current message to answer follows.]\nagain"), Ran, Yield]));
         again.Processes.Register("claude", next.Play);
 
         var answer = await again.Call(Say, id, "again");

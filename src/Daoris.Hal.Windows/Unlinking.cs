@@ -16,7 +16,7 @@ static class Unlinking
         using (root)
         {
             if (root.IsInvalid) Note(Marshal.GetLastPInvokeError());
-            else if (identity is not null && SystemFiles.FolderId(root) != identity) return Changed;
+            else if (identity is not null && SystemFiles.EntryId(root) != identity) return Changed;
             else if (Kind(root, out _) is { } kind && !kind.Attributes.HasFlag(FileAttributes.Directory)) return Changed;
             else Visit(root);
             try
@@ -32,6 +32,12 @@ static class Unlinking
                     }
                     var listed = next.Attributes.HasFlag(FileAttributes.Directory);
                     var entry = Relative(level.Folder, next.Name, listed ? Listing : Leaf, out var error);
+                    if (error == AccessDenied && listed && next.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        // A link can refuse to be listed, as this system's own and Daoris's do. It goes as itself, which asks for no listing.
+                        entry.Dispose();
+                        entry = Relative(level.Folder, next.Name, Leaf, out error);
+                    }
                     if (error != 0)
                     {
                         entry.Dispose();
@@ -219,7 +225,7 @@ static class Unlinking
     const uint OpenExisting = 1, OpenAsItself = 0x00200000 | 0x00000020 | 0x00004000;   // FILE_OPEN; FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, FILE_OPEN_FOR_BACKUP_INTENT
     const uint DontReparse = 0x1000, NameSurrogate = 0x20000000;
     const int InvalidParameterStatus = unchecked((int)0xC000000D), NoMoreFiles = 18, DirNotEmpty = 145;
-    const int FileBasicInfo = 0, FileStandardInfo = 1, FileDispositionInfo = 4, FileAttributeTagInfo = 9, FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, FileDispositionInfoEx = 21;
+    const int FileDispositionInfo = 4, FileAttributeTagInfo = 9, FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, FileDispositionInfoEx = 21;
     const int DispositionDelete = 0x1, DispositionPosix = 0x2, DispositionIgnoreReadOnly = 0x10;
 
     [StructLayout(LayoutKind.Sequential)]

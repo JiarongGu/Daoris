@@ -1,208 +1,217 @@
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Configuration;
-using Daoris.Copies;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Repositories;
 using Daoris.Runtime.Protocol;
-using static Daoris.Map.RepositoryMap;
 
 namespace Daoris.Map;
 
-/// <summary>The reader orders configuration, corrections and replies. One worker reads
-/// files while new requests and branch moves collect into the next batch.</summary>
+/// <summary>Follows the main line of each registered repository, puts what the analysis reads there on the record and answers the doors. The reader orders
+/// configuration, corrections and replies. One worker reads files while new requests and moves of the lines collect into the next batch.</summary>
 public sealed partial class MapService
 {
     readonly RecordWrites writes;
     readonly RepositoryMap state = new();
     readonly CancellationTokenSource closing = new();
-    sealed record Move(Repository Repo, CancellationToken Registration, string? Failure = null);
-    readonly Channel<Move> moves = Channel.CreateUnbounded<Move>();
-    readonly Dictionary<string, string> failures = [];
-    readonly List<Task> watchers = [];
-    CancellationTokenSource watching = new();
+    // Why nothing tells of a line for now.
+    readonly Dictionary<(string Folder, string Line), string> failures = [];
     Task subscribed = Task.CompletedTask;
     readonly HashSet<string> pending = [];
+    // The registered name each open session works under. A conversation outside every repository has none.
+    readonly Dictionary<string, string> working = [];
     readonly List<(string Name, Read Request)> waiting = [];
     Handle Handle => writes.Handle;
-    readonly GitReader git;
-    MapService(RecordWrites writes, ProgramEnvironment? handed) => (this.writes, git) = (writes, new(writes, handed));
+    readonly CommitReader git;
+    readonly ProjectAnalysis analysis;
+    MapService(RecordWrites writes, ProgramEnvironment? handed) =>
+        (this.writes, git, analysis) = (writes, new(writes, handed), new(new(Readers.Starters), writes.Clock));
 
     public static IReadOnlyDictionary<string, Door> Doors => field ??= SettingsFile.ReadDoors(typeof(MapService), new(Member));
 
     public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, ProgramEnvironment? handed = null)
     {
         var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed);
-        const string facts = "map.facts";
-        var through = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(facts,
-            [.. Watched, RuntimeProtocol.Closed], fromStart: true, until), until);
+        string[] kinds = [.. RepositoryMap.Watched.Append(RuntimeProtocol.Opened).Append(RuntimeProtocol.Closed).Order(StringComparer.Ordinal)];
+        // A group keeps the kinds it was made with, so what it reads is part of its name, as with the window's.
+        var facts = "map.facts/" + Hashes.Over(kinds);
+        var through = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(facts, kinds, fromStart: true, until), until);
         while (await handle.ReadThroughAsync(facts, through).WaitAsync(until) is { } row)
-            service.state.Apply(row.Message.Message);
+            if (!service.Follow(row.Message.Message)) service.state.Apply(row.Message.Message);
         await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, int.MaxValue, lease, until: until), until);
         return service;
     }
 
-    void Register()
+    // A close looks again only where its session worked. The branch watch finds what anyone else did.
+    bool Follow(Message message)
     {
-        watching.Cancel();
-        watching.Dispose();
-        watching = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
-        watchers.RemoveAll(t => t.IsCompletedSuccessfully);
-        pending.Clear();
-        failures.Clear();
-        var subscriptions = new List<Task>();
-        foreach (var repo in state.Registered)
+        if (message.Kind == RuntimeProtocol.Opened)
         {
-            pending.Add(repo.Name);
-            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            subscriptions.Add(ready.Task);
-            watchers.Add(WatchAsync(repo, ready, watching.Token));
+            if (JsonElement.Parse(message.Body).GetProperty("place").Deserialize<Place>(MapProtocol.Json)!.Repository is { } repository)
+                working[message.Subject] = repository;
         }
-        subscribed = Task.WhenAll(subscriptions);
+        else if (message.Kind != RuntimeProtocol.Closed) return false;
+        else if (working.Remove(message.Subject, out var worked) && state.Registered.Any(r => r.Name == worked)) pending.Add(worked);
+        return true;
     }
 
-    // The initial batch follows the first subscription attempts, even on failure.
-    // After a lost watch, recheck on both loss and recovery to cover the gap.
-    async Task WatchAsync(Repository repo, TaskCompletionSource ready, CancellationToken ct)
+    // What one reading is for. A registration that changes one of its workspaces ends it, and what it was for is read anew.
+    sealed class Batch(HashSet<string> names, (string Name, Read Request)[] calls, HashSet<string?> workspaces, CancellationToken closing)
     {
-        var hal = new HalClient(Handle);
-        var seconds = 5;
-        try
+        public HashSet<string> Names => names;
+        public (string Name, Read Request)[] Calls => calls;
+        public CancellationTokenSource Stop { get; } = CancellationTokenSource.CreateLinkedTokenSource(closing);
+        public Task<Snapshot[]> Results { get; set; } = null!;
+        public bool Replaced { get; private set; }
+
+        public void Replace(HashSet<string?> changed)
         {
-            while (!ct.IsCancellationRequested)
-            {
-                string reason;
-                try
-                {
-                    var path = repo.Folder.TrimEnd('/') + "/.git";
-                    using var watch = (await hal.WatchAsync(path, 64, writes.Deadline, cancel: ct)).OrThrow()!;
-                    if (!ready.TrySetResult()) moves.Writer.TryWrite(new(repo, ct));
-                    seconds = 5;
-                    await foreach (var change in watch.WithCancellation(ct))
-                        if (change.Rescan || change.Path == "packed-refs" || change.Path == "refs/heads/" + repo.Line)
-                            moves.Writer.TryWrite(new(repo, ct));
-                    reason = "the subscription ended";
-                }
-                catch (Exception e) when (e is HalFault or TimeoutException || Handle.IsTransient(e)) { reason = e.Message; }
-                ct.ThrowIfCancellationRequested();
-                moves.Writer.TryWrite(new(repo, ct, $"Branch watch unavailable: {reason}"));
-                ready.TrySetResult();
-                await Task.Delay(TimeSpan.FromSeconds(seconds), writes.Clock, ct);
-                seconds = Math.Min(seconds * 2, 60);
-            }
+            if (!workspaces.Overlaps(changed)) return;
+            Replaced = true;
+            Stop.Cancel();
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (ObjectDisposedException) { }
-        finally { ready.TrySetResult(); }
     }
 
-    async Task PublishAsync(Snapshot[] results)
+    static (string Folder, string Line) LineOf(Repository repo) => (repo.Folder, repo.Line);
+
+    // A workspace that gained, lost or changed a repository is looked at whole, for its kinds and candidates are others now. The rest keep
+    // their watches, what is known of them and a reading under way.
+    void Register(Repository[] before, Batch? batch)
     {
-        for (int i = 0; i < results.Length; i++)
+        var changed = before.Except(state.Registered).Concat(state.Registered.Except(before)).Select(r => r.Workspace).ToHashSet();
+        pending.IntersectWith(state.Registered.Select(r => r.Name));
+        pending.UnionWith(state.Registered.Where(r => changed.Contains(r.Workspace)).Select(r => r.Name));
+        var lines = state.Registered.Select(LineOf).ToHashSet();
+        foreach (var gone in failures.Keys.Where(line => !lines.Contains(line)).ToArray()) failures.Remove(gone);
+        subscribed = git.Lines.Follow(lines);
+        batch?.Replace(changed);
+    }
+
+    // Record what changed. A refresh somebody asked for also records when it looked.
+    async Task PublishAsync(Snapshot[] results, params string[] asked)
+    {
+        bool News(Snapshot item)
         {
-            var item = results[i];
-            if (failures.TryGetValue(item.Repository.Name, out var reason))
-                results[i] = item with { Coverage = item.Coverage with { Failure = reason } };
+            if (state.Kept.GetValueOrDefault(item.Repository.Name) is not { } kept) return true;
+            if (!asked.Contains(item.Repository.Name)) item = item with { Coverage = item.Coverage with { At = kept.Coverage.At } };
+            return JsonSerializer.Serialize(item, MapProtocol.Json) != JsonSerializer.Serialize(kept, MapProtocol.Json);
         }
-        var fact = new Message(Scanned, Member.Name) { Body = JsonSerializer.Serialize(results, Wire) };
+        results = [.. results.Select(item => failures.TryGetValue(LineOf(item.Repository), out var reason)
+            ? item with { Coverage = item.Coverage with { Failure = reason } } : item).Where(News)];
+        if (results.Length == 0) return;
+        var fact = new Message(MapProtocol.Scanned, Member.Name) { Body = JsonSerializer.Serialize(results, MapProtocol.Json) };
         await writes.RetryAsync(() => Handle.SendAdmittedAsync(fact), closing.Token);
         state.Apply(fact);
     }
 
-    async Task MovedAsync(Move move)
+    async Task MovedAsync(LineMove move)
     {
-        if (move.Registration.IsCancellationRequested) return;
-        var name = move.Repo.Name;
-        if (move.Failure is null)
+        var line = (move.Folder, move.Branch);
+        var repos = state.Registered.Where(r => LineOf(r) == line).Select(r => r.Name).ToArray();
+        if (move.Lost is null)
         {
-            failures.Remove(name);
-            pending.Add(name);
+            failures.Remove(line);
+            pending.UnionWith(repos);
         }
-        else if (failures.GetValueOrDefault(name) != move.Failure)
+        else if ($"Branch watch unavailable: {move.Lost}" is var failure && failures.GetValueOrDefault(line) != failure)
         {
-            failures[name] = move.Failure;
+            failures[line] = failure;
             // Invalidate the last read immediately, even during another repository's scan.
-            if (state.Kept.TryGetValue(name, out var prior)) await PublishAsync([prior]);
+            await PublishAsync([.. repos.Select(name => state.Kept.GetValueOrDefault(name)).OfType<Snapshot>()]);
         }
     }
 
     // A background trigger owns its scan. A requested batch lasts only while
-    // somebody still wants it. Replacing registrations cancels either kind.
-    async Task<Snapshot[]> BatchAsync(HashSet<string> names, (string Name, Read Request)[] calls)
+    // somebody still wants it.
+    Batch Begin()
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(watching.Token);
-        var remaining = calls.Length;
-        var releases = names.Count == 0 ? calls.Select(call => call.Request.Ended.Register(() =>
+        var calls = waiting.ToArray();
+        waiting.Clear();
+        var background = pending.Count > 0;
+        var names = new HashSet<string>(pending);
+        pending.Clear();
+        names.UnionWith(calls.Where(call => !call.Request.Ended.IsCancellationRequested).Select(call => call.Name));
+        var batch = new Batch(names, calls, [.. state.Registered.Where(r => names.Contains(r.Name)).Select(r => r.Workspace)], closing.Token);
+        batch.Results = ReadAsync(batch, background);
+        return batch;
+    }
+
+    async Task<Snapshot[]> ReadAsync(Batch batch, bool background)
+    {
+        var stop = batch.Stop;
+        var remaining = batch.Calls.Length;
+        var releases = background ? [] : batch.Calls.Select(call => call.Request.Ended.Register(() =>
         {
             if (Interlocked.Decrement(ref remaining) == 0) stop.Cancel();
-        })).ToArray() : [];
+        })).ToArray();
         try
         {
-            foreach (var (name, call) in calls)
-                if (!call.Ended.IsCancellationRequested) names.Add(name);
-            var scan = new Refresh(writes, git, state.Registered, new(state.Kept), stop.Token);
+            // The reader goes on folding meanwhile, so the worker has what stood at the start.
+            var workspaces = state.Registered.GroupBy(r => r.Workspace).Where(w => w.Any(r => batch.Names.Contains(r.Name))).Select(w => w.ToDictionary(r => r.Name)).ToArray();
+            var kept = state.Kept.ToDictionary(k => k.Key, ProjectRead (k) => k.Value);
             await subscribed.WaitAsync(stop.Token);
-            return await Task.Run(() => scan.ReadAsync(names), stop.Token);
+            return await Task.Run(async () =>
+            {
+                var results = new List<Snapshot>();
+                foreach (var workspace in workspaces)
+                    results.AddRange((await analysis.ReadAsync(workspace.ToDictionary(r => r.Key, IProjectFiles (r) => new CommitFiles(writes, git, r.Value)),
+                        kept, batch.Names, stop.Token)).Select(read => Snapshot.Of(workspace[read.Coverage.Repo], read)));
+                return results.ToArray();
+            }, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return []; }
-        finally { foreach (var release in releases) release.Dispose(); }
+        finally
+        {
+            git.Release();
+            foreach (var release in releases) release.Dispose();
+        }
     }
 
     public async Task RunAsync()
     {
-        Task<Snapshot[]>? batch = null;
-        (string Name, Read Request)[] answering = [];
-        Repository[]? registrations = null;
+        Batch? batch = null;
         try
         {
-            Register();
-            var moved = moves.Reader.WaitToReadAsync(closing.Token).AsTask();
+            Register([], null);
+            var moved = git.Lines.WaitAsync(closing.Token).AsTask();
             Task RenewAt() => Task.Delay(writes.Lease / 2, writes.Clock, closing.Token);
             var renew = RenewAt();
             Task<Read?>? next = null;
             while (true)
             {
-                if (batch is null && (pending.Count > 0 || waiting.Count > 0))
-                {
-                    answering = [.. waiting];
-                    waiting.Clear();
-                    var names = new HashSet<string>(pending);
-                    pending.Clear();
-                    registrations = state.Registered;
-                    batch = BatchAsync(names, answering);
-                }
+                if (batch is null && (pending.Count > 0 || waiting.Count > 0)) batch = Begin();
                 next ??= Handle.ReadAsync();
-                var done = batch is null ? await Task.WhenAny(renew, next, moved) : await Task.WhenAny(renew, next, moved, batch);
+                var done = batch is null ? await Task.WhenAny(renew, next, moved) : await Task.WhenAny(renew, next, moved, batch.Results);
                 if (done == renew)
                 {
-                    foreach (var (_, request) in answering.Concat(waiting))
+                    foreach (var (_, request) in (batch?.Calls ?? []).Concat(waiting))
                         if (!request.Ended.IsCancellationRequested) await writes.RetryAsync(() => Handle.Renew(request.Receipt));
                     renew = RenewAt();
                     continue;
                 }
-                if (done == batch)
+                if (batch is not null && done == batch.Results)
                 {
-                    var results = await batch!;
+                    var (finished, results) = (batch, await batch.Results);
                     batch = null;
-                    var replaced = registrations != state.Registered;
-                    if (!replaced && results.Length > 0) await PublishAsync(results);
-                    foreach (var (name, request) in answering)
+                    if (finished.Replaced) pending.UnionWith(finished.Names.Where(name => state.Registered.Any(r => r.Name == name)));
+                    else await PublishAsync(results, [.. finished.Calls.Select(call => call.Name)]);
+                    foreach (var (name, request) in finished.Calls)
                     {
                         if (Refusal(request, name) is { } reason) await ReplyAsync(request, null, reason);
-                        else if (replaced) waiting.Add((name, request));
+                        else if (finished.Replaced) waiting.Add((name, request));
                         else
                         {
-                            var coverage = state.Kept.GetValueOrDefault(name)?.Coverage ?? Empty(name);
+                            var coverage = state.Kept.GetValueOrDefault(name)?.Coverage ?? ProjectRead.None(name).Coverage;
                             await ReplyAsync(request, coverage, coverage.Failure);
                         }
                     }
-                    answering = [];
+                    finished.Stop.Dispose();
                     continue;
                 }
                 if (done == moved)
                 {
-                    while (moves.Reader.TryRead(out var move)) await MovedAsync(move);
-                    moved = moves.Reader.WaitToReadAsync(closing.Token).AsTask();
+                    while (git.Lines.TryTake(out var move)) await MovedAsync(move);
+                    moved = git.Lines.WaitAsync(closing.Token).AsTask();
                     continue;
                 }
                 if (await next is not { } read) break;
@@ -211,12 +220,13 @@ public sealed partial class MapService
                 var message = read.Message.Message;
                 if (read.Receipt == 0)
                 {
-                    if (message.Kind == RuntimeProtocol.Closed) pending.UnionWith(state.Registered.Select(r => r.Name));
-                    else if (message.Kind is ConfigurationService.Loaded or ConfigurationService.Changed && state.Apply(message)) Register();
+                    var before = state.Registered;
+                    if (!Follow(message) && message.Kind is ConfigurationService.Loaded or ConfigurationService.Changed && state.Apply(message))
+                        Register(before, batch);
                 }
                 else if (!read.Request)
                 {
-                    if (message.Kind == HalProtocol.ProcEnded) git.Exited(message);
+                    if (message.Kind == HalProtocol.ProcEnded) git.Told(message);
                     await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
                 }
                 else await ServeAsync(read);
@@ -226,12 +236,11 @@ public sealed partial class MapService
         finally
         {
             closing.Cancel();
-            git.Dispose();
-            if (batch is not null) watchers.Add(batch);
-            try { await Task.WhenAll(watchers); }
-            catch (OperationCanceledException) { }
-            catch (ObjectDisposedException) { }
-            watching.Dispose();
+            await git.DisposeAsync();
+            if (batch is not null)
+                try { await batch.Results; }
+                catch (OperationCanceledException) { }
+                catch (ObjectDisposedException) { }
             closing.Dispose();
         }
     }
@@ -255,9 +264,9 @@ public sealed partial class MapService
             string Field(string key) => input.GetProperty(key).GetString() is { } text && !string.IsNullOrWhiteSpace(text)
                 ? text : throw new JsonException($"Give a nonblank {key}.");
             var name = Field("repository");
-            Place.RequireRepository(read.Sender!, name);
+            Places.RequireRepository(read.Sender!, name);
             if (Refusal(read, name) is { } reason) throw new JsonException(reason);
-            if (request.Kind == Query)
+            if (request.Kind == MapProtocol.Query)
             {
                 int Page(string key) => !input.TryGetProperty(key, out var value) ? 0 :
                     value.TryGetInt32(out var page) ? page : throw new JsonException($"Give an integer {key}.");
@@ -265,20 +274,13 @@ public sealed partial class MapService
                     Page("page"), Page("locationPage")));
                 return;
             }
-            if (request.Kind == Refresh) { waiting.Add((name, read)); return; }
-            var report = state.Full(name)!;
+            if (request.Kind == MapProtocol.Refresh) { waiting.Add((name, read)); return; }
             var edge = new EdgeKey(name, Field("provider"), new(Field("kind"), Field("key")));
-            if (edge.Surface.Problem() is { } problem) throw new JsonException(problem);
             var act = Enum.Parse<CorrectionAct>(Field("action"), true);
-            if (!report.Others.Contains(edge.Provider)) throw new JsonException("Name another repository in this workspace.");
-            var prior = report.Uses.FirstOrDefault(e => e.Key == edge);
-            if (act != CorrectionAct.Restore && !report.Kinds.Contains(edge.Surface.Kind, StringComparer.OrdinalIgnoreCase))
-                throw new JsonException("Use a workspace surface kind.");
-            if (prior is null ? act != CorrectionAct.Add : !prior.Actions().Contains(Field("action")))
-                throw new JsonException("This correction is not available.");
+            if (state.Full(name)!.Refusal(edge, act) is { } refusal) throw new JsonException(refusal);
             var correction = new Correction(act, edge, Field("reason"), Services.From(read.Sender!), Services.Seat(read));
-            var body = JsonSerializer.Serialize(correction, Wire);
-            var fact = new Message(Corrected, name) { Body = body, Re = read.Message.Seq };
+            var body = JsonSerializer.Serialize(correction, MapProtocol.Json);
+            var fact = new Message(MapProtocol.Corrected, name) { Body = body, Re = read.Message.Seq };
             var committed = await writes.RetryAsync(() =>
             {
                 using var unit = Handle.BeginUnit();
@@ -297,5 +299,5 @@ public sealed partial class MapService
     Task ReplyAsync(Read read, object? value, string? failure = null) => writes.RetryAsync(() =>
         Handle.Acknowledge(read.Receipt, read.Ended.IsCancellationRequested ? null :
             new(failure is null ? RuntimeProtocol.Done : RuntimeProtocol.Refused, read.Message.Message.Subject)
-            { Text = failure ?? JsonSerializer.Serialize(value, Wire) }));
+            { Text = failure ?? JsonSerializer.Serialize(value, MapProtocol.Json) }));
 }

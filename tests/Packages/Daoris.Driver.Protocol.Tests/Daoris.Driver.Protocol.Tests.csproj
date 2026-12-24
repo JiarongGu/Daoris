@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
+    <ProjectReference Include="..\..\..\src\Packages\Daoris.Driver.Protocol\Daoris.Driver.Protocol.csproj" />
+  </ItemGroup>
+</Project>

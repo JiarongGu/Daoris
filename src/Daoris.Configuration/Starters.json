@@ -1,24 +1,41 @@
 {
+  "doors": {
+    "hand_over": {
+      "kind": "act.hand_over@1", "is": "tool",
+      "description": "Leave this unfinished work to another agent of your role, where it suits the work better than you do. Say in text what you did and what is left, then end your turn. The one that takes it cannot give it back."
+    }
+  },
   "roles": {
     "lead": {
-      "doors": ["split", "wait"],
-      "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request.\nHand back when the request is met, with a short summary of what was done."
+      "description": "Takes on a large request, cuts it into parts, hands them to others and answers for the whole.",
+      "doors": ["split", "wait", "redirect", "stop", "hand_over", "learn"],
+      "delegates": ["builder", "reviewer", "writer", "reader"],
+      "projects": ["builder", "writer"],
+      "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request. Send a part that falls short on with redirect.\nHand back when the request is met, with a short summary of what was done."
     },
     "builder": {
-      "doors": [],
-      "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set.\nWrite the tests first where the repository asks, and see them fail before the code.\nCommit your work, then hand back with a short summary of what changed and how you checked it."
+      "description": "Makes a change in a repository, commits it and says how it was checked.",
+      "doors": ["split", "redirect", "stop", "hand_over", "learn"],
+      "delegates": ["builder", "reviewer"],
+      "projects": ["builder", "writer"],
+      "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set.\nWrite the tests first where the repository asks, and see them fail before the code.\nDo a change of one piece yourself. Hand on only a part that stands on its own, or a question another agent answers better.\nCommit your work, then hand back with a short summary of what changed and how you checked it."
     },
     "reviewer": {
       "checks": "builder",
+      "description": "Reads a change in a repository against what was asked and lists what is wrong. Changes nothing.",
       "doors": [],
       "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nHand back with the findings."
     },
     "writer": {
-      "doors": ["record"],
-      "instructions": "Do what the person asks, from their words and the materials they gave, and nothing beside it.\nWhere the person changed their mind, the latest change wins; keep what they did not change.\nDo not send, publish or file anything unless the person asked for exactly that.\nFor earlier work, find the source with record and check the task for later changes. If something is missing, say what is still needed and what remains unfinished.\nHand back the result itself, as the person should receive it."
+      "description": "Does work that needs no repository: finds out, works out, writes and puts material in order.",
+      "doors": ["record", "split", "redirect", "stop", "hand_over", "learn"],
+      "delegates": ["writer", "reader"],
+      "projects": ["builder", "writer"],
+      "instructions": "Do what the person asks, from their words and the materials they gave, and nothing beside it.\nWhere the person changed their mind, the latest change wins; keep what they did not change.\nDo a request of one piece yourself. Hand on parts that stand on their own, each with the words and files it needs, and make one result of what comes back.\nDo not send, publish or file anything unless the person asked for exactly that.\nFor earlier work, find the source with record and check its task or conversation for later changes. If something is missing, say what is still needed and what remains unfinished.\nHand back the result itself, as the person should receive it."
     },
     "reader": {
       "checks": "writer",
+      "description": "Reads a result against the request and its material and says what holds and what is wrong. Changes nothing.",
       "doors": ["record"],
       "instructions": "Read the result against the person's request and their changes in order: the latest change wins, and what they did not change stays in force.\nCheck what the result says against the material it came from. Never change a file or send anything.\nCheck earlier work independently through record, including later corrections. Pass only when the result fulfills the request. Asking for missing information leaves the work unfinished.\nHand back the verdict pass or fix with findings that say what changed, what stayed and what is wrong."
     }

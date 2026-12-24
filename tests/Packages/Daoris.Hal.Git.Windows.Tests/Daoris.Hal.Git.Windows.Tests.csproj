@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <VSTestBlameHangTimeout>5min</VSTestBlameHangTimeout>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <Compile Include="..\..\Daoris.Testing\Scratch.cs" Link="Scratch.cs" />
+    <Compile Include="..\..\Daoris.Copies.Windows.Tests\GitFixture.cs" Link="GitFixture.cs" />
+    <ProjectReference Include="..\..\..\src\Packages\Daoris.Hal.Git\Daoris.Hal.Git.csproj" />
+    <ProjectReference Include="..\..\..\src\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+    <ProjectReference Include="..\..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+  </ItemGroup>
+</Project>

@@ -7,6 +7,142 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## Two files received with a question looked alike and were absent from the materials list
+
+The list collected briefs and messages only. A question had the right file addresses but the page
+had no recipient versions to distinguish their cards. The runtime and the view now use the same
+numbers and the page refreshes the list when a question arrives. See [the three sheets](rebuild/208-a-report-after-restart.md).
+
+## A question waiting in a busy conversation could disappear on restart
+
+An unread request died with the receiving process. Its sender was told the other agent had
+stopped. The runtime now distinguishes that case from a question already taken up. It can send
+the unread question again and reserve distinct numbers for revisions on the way to the same
+recipient. See [the exchange between projects](rebuild/205-between-conversations.md).
+
+## Closing the desktop could replace the writer and eventually stop the task
+
+Closing Daoris counted against the same retry limit as losing an agent. Each attempt began from
+the request, leaving behind the writer's messages and unanswered questions. Recovery now keeps
+the writer's session and records the continuation once. See [the restart cases](rebuild/204-the-same-writer-after-a-restart.md).
+
+## The window reopened at the end of a conversation and lost an unsent plan
+
+Reading positions and the form for distributing work lived only in the window. The desktop saves
+the line and draft with the recent places on this machine. A handover now points back to the
+lines where the work left and returned. See [going on tomorrow](rebuild/206-going-on-tomorrow.md).
+
+## A Codex conversation lost its thread on restart after changing effort
+
+The description of `helper.start` included the current effort. Changing it changed the fingerprint for
+the tools in the thread. The same inputs reproduced both recorded fingerprints. The description now
+keeps the stable model identity. See the [thread check](rebuild/207-a-thread-found-again.md) and
+[the live run](rebuild/208-a-report-after-restart.md). A separate test of a real fallback exposed an
+ambiguous join between earlier requests and the current one. The plain drivers now mark the history
+at both ends when a new message follows it.
+
+## A file dropped into the desktop never arrived in the draft
+
+The Windows host had already prevented navigation. The desktop page took that to mean another editor
+had accepted the files. Editors that take a drop now stop its propagation. A cancelled default action
+leaves the draft eligible to take the files. See [the desktop run](rebuild/208-a-report-after-restart.md).
+
+## An overdue reset could leave the conversation waiting indefinitely
+
+A busy session or a sleeping computer could outlast the lease on a reminder. The kernel then rejected the
+acknowledgement and rolled back the action. Since the notice was delivered only once, there might be nothing
+left to wake the conversation. The same loss could keep an idle program open or leave a message unanswered.
+
+The runtime now puts the notice at the front of the session's existing inbox without its expired receipt.
+The session reconsiders it after releasing the account lock. The original pending move test passes. The four
+expired notice cases in [NoticeTests](../tests/Daoris.Runtime.Tests/NoticeTests.cs) failed with the change
+removed and passed when restored. See [delivery](rebuild/43-once.md).
+
+## A completed draft of a companion or a role appeared to have failed
+
+The drafting window looked only for a question from the agent. A normal answer in a free conversation goes under earlier
+conversations with the state Replied. Its text is in Latest. The host had a complete draft, yet the window said the conversation
+had ended without one. The shared reader now takes that answer and still treats a stopped or failed conversation as ended.
+The companion test reproduced the failure with a Replied row. Both drafting tests passed after the change. Reopening the desktop
+then filled in the name and habits from the original model answer without starting another conversation.
+
+## An opening kept the wrong duties after a change of project
+
+The opening resolved a role when a companion was chosen. Moving the draft to a different project or changing the assignment
+left the old role in the box. The opening now resolves everyone at the destination and remembers whom the person explicitly
+assigned in the draft. The two cases failed before the fix in the tests for usual companions. See [note 166](rebuild/166-where-a-companion-works.md).
+
+## A project on a network drive could be registered twice and took seconds for each commit
+
+A folder registered by its mapped letter was taken again by the share's name, so the map had two repositories and a task two destinations.
+A commit of 41 manifests there took seven seconds to show, against a few milliseconds on a drive.
+
+Configuration compared the two names. It now compares the identities of the two folders, which it reads through a lease it opens anyway. The time
+went into the library, which opens a repository again for each file. On a share that is over a hundred milliseconds each, so Git now reads a
+commit's list and more than three files there, and the library stays the way where Git does not run.
+`Either_name_is_one_repository_and_a_commit_by_one_is_seen_by_the_other` waited ten seconds in vain for the refusal on the old code.
+[Note 160](rebuild/160-repositories-on-a-share.md) has the measurements and what was not tried.
+
+## A checkout in WSL lost its scripts and links and could not be cleared
+
+A repository in a distribution's own files had its checkout written by Git for Windows, through the share. The share takes no executable bit
+and no link, so scripts answered `Permission denied`, links were text files, and Git in Linux reported each as changed. A declared setup
+script was `NotRunnable` on Windows, which refused the whole take. Deleting through the share left links that lead nowhere and folders
+closed to writing, so such a return stayed pending for good.
+
+The cause was one: a system worked on files another one keeps. Checkout files, declared programs and tree deletes now run in the
+distribution that serves the folder. References stay here. On a drive, where Windows does keep the files, both Gits are told the same about
+links. `Scripts_and_links_work_there_are_saved_as_they_are_and_only_what_was_made_is_cleared` failed at the take before.
+[Note 154](rebuild/154-wsl-files.md) has the measurements and what stays different.
+## A repository whose `.git` was replaced was never followed again
+
+Rename a broken `.git`, put a fresh clone's in its place and commit: the dependencies stayed at the old commit, and nothing said so.
+Asking for a refresh read the new commit once and left the watch where it was, so the next commit was missed again.
+
+Windows follows a watched folder by its handle. The subscription went on, on the renamed folder, and only a watch that ended was ever
+opened again. The watch now tells a rescan when its folder leaves the name or another comes to it, and
+[LineWatches](../src/Packages/Daoris.Repositories/LineWatches.cs) compares the identity each look meets with the one its watch began on.
+`Each_line_is_followed_by_itself_through_a_linked_checkout_a_new_neighbour_and_another_git_folder` waited 20 seconds in vain on the old
+code. [Note 155](rebuild/155-following-lines.md) has the rest of that path.
+
+## A disposed program's children still ran and held its folder
+
+`ITree.DisposeAsync` on Windows waited for the program itself. What it had started was being ended by then and was not yet gone,
+so a caller that deleted the folder next could be refused. In a probe of 25 rounds with three children each, every round found a
+child alive and its file held after a program had ended by itself, and 3 rounds found one after a kill. A group was not affected,
+as its end already checked every program in it.
+
+The cause was that the end of the job was taken for the end of its processes. The tree now lists the job's members just before it
+ends the job, and the disposal waits for each of them and then for a count of zero, within the ten seconds an end has. Both cases
+are 0 of 25 since. `A_tree_is_released_only_after_what_its_program_started_is_gone` failed in both variants on the old code.
+[What each end promises](rebuild/148-ending-programs.md#what-each-end-promises) now says it for every caller.
+
+## A file being written in a room said it had changed
+
+Plain work has a room, which is a folder with an identity and no repository. The window opens a conversation's files by the
+lease of its folder. Copies then asked every leased folder for its registration and commit, so a room's file answered `changed`
+and Git was needed to say even that. The room's result opened, because a kept file has no lease.
+
+Copies now checks a room by its folder's identity before and after the read, starts no program, and answers `noBase` where changes
+are asked for. `What_a_writer_is_making_in_a_room_opens_without_Git_and_only_while_it_is_that_room` failed with
+`("changed", null)` before, and holds a replaced folder to `changed`. The cause was one path for two kinds of place, so
+[the folder and the registration](rebuild/146-repositories.md) are now separate.
+
+## Host's tests were cut off and read as a run that would not exit
+
+The caller stopped Host's tests at 80 seconds while a new case was starting. VSTest printed
+`Passed: 100` along with `Test Run Aborted`. The original file name filter matched no tests and
+exited 0. Retrying with the class name picked up 13 files sharing one partial class, `LifetimeTests`.
+xUnit ran all its cases in series.
+
+Each subject now has its own class named after its file. The classes share fixtures. If the host
+fails, a wait reports the cause immediately. Previously it reported a cancellation after 20 seconds.
+If a process ends before it can clean up, the next run removes only folders with a scratch marker
+and the ID of a process that has ended. This also covers folders locked by a loaded extension.
+
+`FixtureTests` covers all three waits and cleanup. In a monitored run of 67 cases the test host
+exited within a second of the last case. Check the exit code and the number of matching tests.
+
 ## Copies never returned a check or reading copy
 
 Defect: no consumer copy (Delivery's checks and readings, a proof) was ever returned, and a copy that failed

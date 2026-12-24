@@ -3,17 +3,20 @@
   "doors": {
     "record": {
       "kind": "act.record@1", "is": "tool",
-      "description": "Read the project's task history. Leave the project out for your own. Search using about (words in the title, brief, file, note, result or findings). Use kind drafts for successive results and verdicts. Follow a match by task without about or kind to check later changes, including a replacement after a pass. Read entries in order. Repeat the query with the returned cursor while present, even after an empty page. Up to 64 entries per page. Times are ISO 8601 with offset, from inclusive and until exclusive. The kind stepIns counts the person's interventions by seat and cause.",
+      "description": "Read the project's history, newest first: what was decided or changed last comes before what it replaced. Leave the project out for your own. A room is a named line of work inside a workspace: name one to read what was done in it alone. Search using about (words in the title, brief, file, note, result, findings or lesson). Use kind lessons for the guidance and conventions recorded here: state says whether each is inForce now, and endedBy names what replaced or withdrew it. Give lesson with the number of a lesson to read every version of it, latest first, each with around: what was said around the words it came from, with who said each line and quoted on those it names. What you learned for yourself is yours to read this way from any project, and what a companion learned for themselves is shown to nobody else. Use kind drafts for successive results and verdicts. What the person said in a conversation with no task is here too, as a note with the question it answers: state is said, or replaced, withdrawn or reworded where the person changed it, and endedBy names the entry with the words said instead. Words on a task that the person changed or took back before its writer had them say replaced or withdrawn too. If you are checking a piece of work, reads on the page names it: of that work you find what was asked, said and answered, and its drafts, findings, checks and notes are left out. A match says where to look, not what holds now: read its task, or its session where it has no task, without about or kind and let the first entries, which are the latest, correct it. A cursor means that older matches remain. Repeat the query with it to go further back. Up to 64 entries per page. Times are ISO 8601 with offset, from inclusive and until exclusive. The kind stepIns counts the person's interventions by seat and cause.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
           "repository": { "type": "string", "minLength": 1 },
           "workspace": { "type": "string", "minLength": 1 },
+          "room": { "type": "string", "minLength": 1 },
           "about": { "type": "string", "minLength": 1 },
           "task": { "type": "string", "minLength": 1 },
+          "session": { "type": "string", "minLength": 1 },
+          "lesson": { "type": "string", "minLength": 1 },
           "limit": { "type": "integer", "minimum": 1, "maximum": 64 },
           "cursor": { "type": "string", "minLength": 1, "maxLength": 39 },
-          "kind": { "type": "string", "enum": ["notes", "findings", "requirements", "verdicts", "landings", "drafts", "stepIns"] },
+          "kind": { "type": "string", "enum": ["notes", "findings", "requirements", "verdicts", "landings", "drafts", "lessons", "stepIns"] },
           "from": { "type": "string" },
           "until": { "type": "string" }
         }

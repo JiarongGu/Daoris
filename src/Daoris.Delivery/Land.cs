@@ -3,18 +3,24 @@ using System.Text;
 using System.Text.Json;
 using Daoris.Copies;
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
+using Daoris.Repositories;
+using static Daoris.Delivery.DeliveryProtocol;
 
 namespace Daoris.Delivery;
 
 public sealed partial class DeliveryService
 {
+    const string LocalGit = "git:local";
+
     // The task outcome and its terminal proof are one fact pair. A crash
     // cannot turn a failed merged-tree check into an unanswered landing.
     async Task ConcludeAsync(Job job, LandingProof? proof, string outcome, string? notes, CancellationToken ct,
-        Requirement[]? errors = null)
+        Requirement[]? errors = null, IReadOnlyList<string>? untracked = null)
     {
         var attrs = errors is null ? Kernel.Attrs.None :
             Kernel.Attrs.None.With("checks", JsonSerializer.Serialize(errors.Select(r => r.Check), Wire));
+        if (untracked is not null) attrs = attrs.With(LeftUntracked, JsonSerializer.Serialize(untracked, Wire));
         await writes.RetryAsync(async () =>
         {
             ct.ThrowIfCancellationRequested();
@@ -50,14 +56,33 @@ public sealed partial class DeliveryService
         return ConcludeAsync(job, new("stale", job.Source.Line, pin.Commit, latest.Head, pin.Tree, [], reason), "stale", reason, ct);
     }
 
-    async Task ReadyAsync(Job job, CopyRequest ask, CancellationToken ct)
+    // A line that moved on leaves the candidate ready: the press that lands it reads the line and its rules again. Only other rules
+    // there owe other checks first, and the candidate comes back pinned to them.
+    async Task<Selection?> ReadyAsync(Job job, CopyRequest ask, CancellationToken ct)
     {
         var pin = job.Candidate!;
         var latest = await CurrentAsync(job, ask, ct);
-        if (latest.Commit != pin.Commit || latest.Tree != pin.Tree || latest.Head != pin.Head)
+        if (latest.Commit != pin.Commit || latest.Tree != pin.Tree)
+        {
             await StaleAsync(job, latest, ct);
-        else if (job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", null, ct);
-        else await RecordAsync(job, Finished, "readyToLand", until: ct);
+            return null;
+        }
+        if (latest.Head != pin.Head)
+        {
+            Declaration rules;
+            try { rules = Declaration.Parse(latest.Declaration); }
+            catch (Exception e) when (e is JsonException or DeclarationRefused)
+            {
+                await RecordAsync(job, Finished, "blocked", $"daoris.json at {latest.Head}: {e.Message}", ct);
+                return null;
+            }
+            var disabled = job.Disabled(rules);
+            if (!rules.Checks.SequenceEqual(pin.Checks) || rules.Land != pin.Land || disabled != pin.Disabled)
+                return pin with { Head = latest.Head, Checks = rules.Checks, Tries = rules.Tries, Land = rules.Land, Rules = rules.Rules, Disabled = disabled };
+        }
+        if (job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", LeftOutOf(pin), ct);
+        else await RecordAsync(job, Finished, "readyToLand", LeftOutOf(pin), ct);
+        return null;
     }
 
     // Copies requires the main checkout. Its .git is shared across homes and worktrees.
@@ -70,12 +95,30 @@ public sealed partial class DeliveryService
         await files.CreateFolderAsync();
         var line = source.Line.ToUpperInvariant();
         var name = line == "MAIN" ? "land" : "land-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(line)));
-        var owner = JsonSerializer.SerializeToUtf8Bytes(new { pid = Environment.ProcessId, source.Branch, token }, Wire);
-        return (await writes.RetryAsync(async () =>
+        var says = new Dictionary<string, string> { ["branch"] = source.Branch, ["token"] = token };
+        (IDisposable? Hold, string? Holder) last = default;
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            return await files.TryHoldAsync(name + ".lock", owner);
-        }, ct, writes.Clock.GetUtcNow().AddMinutes(30), held => held is null))!;
+            await writes.RetryAsync(async () =>
+            {
+                ct.ThrowIfCancellationRequested();
+                return last = await files.TryHoldAsync(name + ".lock", says);
+            }, ct, writes.Clock.GetUtcNow().AddMinutes(30), attempt => attempt.Hold is null);
+        }
+        catch (RecordWrites.Expired) when (Holder(last.Holder) is { } holder) { throw new IOException($"{holder} still holds it."); }
+        return last.Hold!;
+    }
+
+    // Name who holds it, never the token that lends the hold.
+    static string? Holder(string? file)
+    {
+        try
+        {
+            var holder = JsonElement.Parse(file ?? "null");
+            return holder.ValueKind != JsonValueKind.Object ? null : string.Join(' ', new[] { "branch", "pid" }
+                .Where(name => holder.TryGetProperty(name, out _)).Select(name => $"{name} {holder.GetProperty(name)}"));
+        }
+        catch (JsonException) { return null; }
     }
 
     async Task LandAsync(Job job, CopyRequest ask, Requirement[] passed, CancellationToken ct)
@@ -148,7 +191,7 @@ public sealed partial class DeliveryService
                 {
                     candidate = new(prepared.Commit, prepared.Tree, line, checks, tries, command, rules,
                         prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)], disabled,
-                        Merged: prepared.Commit != candidate.Commit);
+                        Merged: prepared.Commit != candidate.Commit) { Untracked = candidate.Untracked };
                     job.Pin(candidate, (await RecordAsync(job, Pinned, candidate, until: ct)).Seq);
                     await Waiting(candidate.Merged ? "mergedChecks" : "checks");
                     if (await RequirementsAsync(job, ask, ct) is not { } verified) return;
@@ -156,7 +199,8 @@ public sealed partial class DeliveryService
                 }
                 if (disabled || command is null)
                 {
-                    await ReadyAsync(job, ask, ct);
+                    // The rules changed twice while this landing ran. Submitting again reads the newest.
+                    if (await ReadyAsync(job, ask, ct) is not null) await StaleAsync(job, await CurrentAsync(job, ask, ct), ct);
                     return;
                 }
 
@@ -181,10 +225,9 @@ public sealed partial class DeliveryService
                 try
                 {
                     // Git's local receiver advances only the named line and updates a checked-out destination when it is clean.
-                    string[] arguments = command == "git:local"
-                        ? ["git", "push", "--no-recurse-submodules", "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack",
-                            $"--force-with-lease=refs/heads/{source.Line}:{line}", ".", $"{candidate.Commit}:refs/heads/{source.Line}"]
-                        : [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
+                    Func<string, string[]> arguments = command == LocalGit
+                        ? root => GitRoot.Publish(root, source.Line, line, candidate.Commit)
+                        : _ => [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
                             "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line];
                     result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
                         ct, Launch, arguments, token);
@@ -212,7 +255,8 @@ public sealed partial class DeliveryService
                 Task<LandResult> Prepare() => Call(CopiesService.Prepare, $"{job.PinSequence}/{round}/{line}", line, ct,
                     (key, token) => copies.PrepareAsync(source.Lease, candidate.Commit, line, rules, key, writes.Deadline, token));
             }
-            await Finish(Fact("unknown", reason: "The task or destination moved during landing."));
+            // A line that keeps moving says nothing against the candidate, so it waits for a press rather than for its writer.
+            await UnlaunchedAsync(job, "readyToLand", $"{source.Line} kept moving during landing. {LeftOutOf(candidate)}".TrimEnd(), ct);
         }
         await LandHeldAsync();
 
@@ -238,8 +282,18 @@ public sealed partial class DeliveryService
         async Task Witness(string? diagnostic)
         {
             // Stopping the command cannot undo a change to the line. Keep the lock through proof and recording.
-            var proof = await Call(CopiesService.Landed, $"{job.PinSequence}", candidate.Head, closing.Token,
-                (key, token) => copies.LandedAsync(source.Lease, candidate.Commit, candidate.Head, key, writes.Deadline, token));
+            LandResult proof;
+            try
+            {
+                proof = await Call(CopiesService.Landed, $"{job.PinSequence}", candidate.Head, closing.Token,
+                    (key, token) => copies.LandedAsync(source.Lease, candidate.Commit, candidate.Head, key, writes.Deadline, token));
+            }
+            catch (GivenUp e)
+            {
+                // Nobody knows what reached the line. The next submission of this commit finds out before it lands anything.
+                await Finish(Fact("unknown", reason: $"{e.Message}\n{diagnostic}".TrimEnd()), witnessed: true, unproven: true);
+                return;
+            }
             await Finish(Fact(proof.State, proof, diagnostic), witnessed: true);
         }
 
@@ -247,15 +301,15 @@ public sealed partial class DeliveryService
             new(state, source.Line, candidate.Commit, result?.Head ?? candidate.Head, candidate.Tree,
                 result?.Paths ?? [], string.Join('\n', new[] { result?.Reason, reason }.Where(s => s is not null)), result?.Proof);
 
-        Task Finish(LandingProof fact, bool witnessed = false)
+        Task Finish(LandingProof fact, bool witnessed = false, bool unproven = false)
         {
             // A local receiver can refuse a dirty destination. Keep the proven draft for a land press.
             // Sending the same draft back to its writer cannot repair the destination.
-            var held = witnessed && candidate.Land == "git:local" && fact.State == "notLanded" && fact.Head == candidate.Head;
+            var held = witnessed && candidate.Land == LocalGit && fact.State == "notLanded" && fact.Head == candidate.Head;
             var outcome = fact.State is "landed" or "person" ? fact.State :
                 witnessed && job.Stop.IsCancellationRequested ? "stopped" :
-                held ? "readyToLand" : job.Attempt < candidate.Tries ? "fix" : "blocked";
-            var notes = outcome == "landed" ? null :
+                held ? "readyToLand" : !unproven && job.Attempt < candidate.Tries ? "fix" : "blocked";
+            var notes = outcome == "landed" ? LeftOutOf(candidate) :
                 $"Landing {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{fact.Reason}\n{string.Join('\n', fact.Paths)}".TrimEnd();
             return ConcludeAsync(job, fact, outcome, notes, witnessed ? closing.Token : ct);
         }

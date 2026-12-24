@@ -1,21 +1,13 @@
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Views;
 using Xunit;
 
 namespace Daoris.Host.Tests;
 
-public sealed partial class LifetimeTests
+public sealed class AccountsTests : HostFixture
 {
-    AccountReport report = new(AccountPhase.SignedIn, "Day", ["asked"]);
-
-    static string Homes(string folder) => $$$"""[{"name":"day","env":{"HOME":"/agent-home/{{{folder}}}"}}]""";
-
-    static string Machine(string folder) => $$$$"""
-        {"version":1,"accounts":{"scripted":{{{{Homes(folder)}}}}},
-         "defaults":{"cast":{"provider":"scripted","model":"asked","account":"day"}}}
-        """;
-
     async Task<HostWindow> WithAccounts(string? machine = null, AccountAccess? access = null)
     {
         await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), System.Text.Encoding.UTF8.GetBytes(machine ?? Machine("day")));
@@ -113,8 +105,8 @@ public sealed partial class LifetimeTests
         await Account(window, "scripted", a => a.Ready);
         await StartSession(window);
         await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
+        // Somebody looked at the accounts once. The replacement is read without being asked for again.
         await ReplaceAccounts(window, Homes("new"));
-        await Press(window, "accounts", "inspect");
         await Account(window, "scripted", a => a.Ready);
         driver.Current.Report(new Report.Quota("allowed", Window: "week"));
         driver.Current.End("limited");
@@ -142,7 +134,10 @@ public sealed partial class LifetimeTests
         var window = await WithAccounts(machine, new("HOME", async (process, _, _, ct) =>
         {
             var code = await process.RunAsync(["discover"], (_, exit, _) => exit(), ct);
-            return new(AccountPhase.SignedIn, "Day", [code switch { 1 => "asked", 2 => "small", _ => "wrong" }]);
+            return new(AccountPhase.SignedIn, "Day")
+            {
+                Catalog = [code switch { 1 => new("asked", 65000) { Efforts = ["careful"] }, 2 => new("small", 4000), _ => new("wrong", 8000) }],
+            };
         }));
         async Task<IReadOnlyList<CastVerdict>> Verdict(string? pin, string? fallback = null, string? model = "small")
         {
@@ -162,6 +157,12 @@ public sealed partial class LifetimeTests
                 Assert.Equal("accounts.notOffered", pinned[1].Problem);
                 Assert.True(pinned[1].CanSave);
                 Assert.Equal("day", pinned[1].Account);
+                var scoped = pinned[1].ScopedAccounts!["day"];
+                Assert.Equal(AccountPhase.SignedIn, scoped.Phase);
+                var model = Assert.Single(scoped.Catalog!);
+                Assert.Equal("asked", model.Name);
+                Assert.Equal(65000, model.Window);
+                Assert.Equal(["careful"], model.Efforts);
                 Assert.NotNull(Assert.Single(pinned[1].Models, m => m.Name == "small").Unavailable);
                 break;
             }
@@ -243,5 +244,43 @@ public sealed partial class LifetimeTests
         await Press(window, "accounts", "refresh", target);
         Assert.False((await Account(window, "scripted", a => a.Phase == AccountPhase.Expired)).Ready);
         Assert.Empty(driver.Starts);
+    }
+
+    [Fact]
+    public async Task A_second_account_signs_in_right_after_it_is_added_and_leaves_the_first_alone()
+    {
+        var login = new TaskCompletionSource<string>();
+        var release = new TaskCompletionSource();
+        string folder = "";
+        programs.Register("where", (io, _) =>
+        {
+            folder = io.Environment.Single(p => p.Key.Equals("HOME", StringComparison.OrdinalIgnoreCase)).Value;
+            return Task.FromResult(0);
+        });
+        var window = await WithAccounts(access: new("HOME", async (process, signing, prompt, ct) =>
+        {
+            await process.RunAsync(["where"], (_, exit, _) => exit(), ct);
+            if (!signing) return folder.EndsWith("/day", StringComparison.Ordinal) ? report : new(AccountPhase.SignedOut);
+            login.TrySetResult(folder);
+            prompt(new("https://example.org/login"));
+            await release.Task.WaitAsync(ct);
+            return new(AccountPhase.SignedIn, "Night", ["asked"]);
+        }));
+        AccountView[] Read() => [.. window.Open(new("settings")).Snapshot!.Rows.Single(r => r.Id == "accounts").Providers!.Single().Accounts];
+        Task<AccountView> Named(string name, Func<AccountView, bool> ready) => Observe(window, _ => Read().SingleOrDefault(a => a.Name == name) is { } item && ready(item) ? item : null);
+        var homes = window.Open(new("settings")).Snapshot!.Rows.Single(r => r.Id == "accounts").Providers!.Single().Homes!;
+        Assert.StartsWith(home.Path.Text, homes);
+        await Press(window, "accounts", "inspect");
+        await Named("day", a => a.Ready);
+        var apart = homes + "/0a1b2c3d";
+        await ReplaceAccounts(window, $$$"""[{"name":"day","env":{"HOME":"/agent-home/day"}},{"name":"night","env":{"HOME":"{{{apart}}}"}}]""");
+        Assert.Null((await Press(window, "accounts", "login", new { provider = "scripted", account = "night" })).Refusal);
+        Assert.Equal(apart, await login.Task.WaitAsync(bound.Token));
+        var waiting = await Named("night", a => a.Prompt is not null);
+        Assert.Equal((SignInStep.Waiting, false, apart), (waiting.Step, waiting.Local, waiting.Home));
+        release.SetResult();
+        Assert.Equal("Night", (await Named("night", a => a.Ready)).Identity);
+        var day = Read()[0];
+        Assert.Equal(("Day", true, (SignInStep?)null), (day.Identity, day.Ready, day.Step));
     }
 }

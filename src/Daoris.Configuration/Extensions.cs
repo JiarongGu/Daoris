@@ -5,18 +5,22 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
 
-public sealed record Plugin(string Id, string Tool, string Folder, ImmutableArray<string> Command);
-public sealed record Repository(string Name, string Folder, string Line, string? Workspace)
-{
-    public bool At(string folder, StringComparer folders) => folders.Equals(Folder.TrimEnd('/'), folder.TrimEnd('/'));
-}
+/// <summary>An installed plugin as its registration tells it. Package belongs to the plugin service: Configuration keeps it and never reads it.
+/// Enabled holds where no scope says otherwise.</summary>
+public sealed record Plugin(string Id, string Title, bool Enabled, JsonElement Package);
 
 public sealed partial record SettingsFile
 {
     internal sealed record Addition(Door Door, Origin Origin);
     internal ImmutableDictionary<string, Addition> Additions { get; init; } = ImmutableDictionary<string, Addition>.Empty;
     internal Repository? Registration { get; init; }
+    internal Plugin? Plugin { get; init; }
+    /// <summary>The plugins this scope turns on or off, by id. One not installed waits for its installation.</summary>
+    internal ImmutableSortedDictionary<string, bool> Plugins { get; init; } = ImmutableSortedDictionary<string, bool>.Empty;
     internal string? RepositoryFolder => Registration?.Folder;
+    /// <summary>The identity of the registered folder as it was read, which every name that leads to it shares: a mapped drive letter, the share's own name, a
+    /// link. None where it could not be read or its file system gives none, and then only its name tells it.</summary>
+    internal string? FolderIdentity { get; init; }
     internal sealed record OutsideList(string File, ImmutableArray<string> Paths);
     internal ImmutableArray<OutsideList> Outside { get; init; } = [];
     internal ImmutableDictionary<string, string> Sources { get; init; } = ImmutableDictionary<string, string>.Empty;
@@ -71,22 +75,22 @@ public sealed partial record SettingsFile
         public SettingsFile Extend(SettingsFile settings, Dictionary<string, JsonElement> top)
         {
             if (top.TryGetValue("repositoryFolder", out var folder))
-                settings = settings with { Registration = new(settings.Scope.Name["repositories/".Length..],
+                settings = settings with { Registration = new(settings.Scope.Member,
                     Required(folder, "repositoryFolder"),
                     top.TryGetValue("mainLine", out var line) ? Required(line, "mainLine") : "main",
                     top.TryGetValue("workspace", out var workspace) ? Required(workspace, "workspace") : null) };
             else if (top.ContainsKey("mainLine") || top.ContainsKey("workspace"))
                 throw Refused("mainLine and workspace need a repositoryFolder", "a registered repository");
-            return Extensions(settings, top, "", false);
+            return Extensions(settings, top, false);
         }
 
         public SettingsFile Include(SettingsFile settings, JsonElement root, bool repository)
         {
             var fields = Fields(root, "", repository ? null : ["doors", "rules"]);
-            return Extensions(settings, fields, "", true);
+            return Extensions(settings, fields, true);
         }
 
-        SettingsFile Extensions(SettingsFile settings, Dictionary<string, JsonElement> fields, string at, bool external)
+        SettingsFile Extensions(SettingsFile settings, Dictionary<string, JsonElement> fields, bool external)
         {
             var added = settings.Additions.ToBuilder();
             void Add(string name, Door door, string path)
@@ -94,69 +98,49 @@ public sealed partial record SettingsFile
                 if (settings.Doors.ContainsKey(name) || !added.TryAdd(name, new(door, new(file, path))))
                     throw Refused($"{path} would replace {name}", "a new action");
             }
-            void RulesAndDoors(Dictionary<string, JsonElement> parts, string prefix)
+            if (external)
             {
-                var doors = Join(prefix, "doors");
-                foreach (var (name, value) in Fields(parts.GetValueOrDefault("doors"), doors))
+                foreach (var (name, value) in Fields(fields.GetValueOrDefault("doors"), "doors"))
                 {
-                    var key = Join(doors, name);
-                    var door = Declaration(value, key, doors + ".");
+                    var key = Join("doors", name);
+                    var door = Declaration(value, key, "doors.");
                     if (door.Is is DoorIs.Own or DoorIs.Plugin || Glob.Wild(door.Kind) || door.Kind != RuntimeProtocol.Act(name)
                         || name.StartsWith("own.", StringComparison.Ordinal) || name.StartsWith("plugin.", StringComparison.Ordinal)
                         || name is RuntimeProtocol.AskDoor or RuntimeProtocol.HelperDoor or RuntimeProtocol.HandOverDoor || Profile.BuiltInDoors.ContainsKey(name))
                         throw Refused(key, "a new, exact tool action without a reserved name");
                     Add(name, door, key);
                 }
-                var rules = Join(prefix, "rules");
-                foreach (var (kind, value) in Fields(parts.GetValueOrDefault("rules"), rules))
+                foreach (var (kind, value) in Fields(fields.GetValueOrDefault("rules"), "rules"))
                 {
-                    var key = Join(rules, kind);
+                    var key = Join("rules", kind);
                     var cell = One(Cells, value, key);
                     if (cell == Cell.Allow || string.IsNullOrWhiteSpace(kind))
                         throw Refused($"{key} is {Shown(value)}", "a kind narrowed with ask or false");
                     Add($"outside/{settings.Scope.Name}/{added.Count}", new(kind, DoorIs.Own, cell), key);
                 }
             }
-            if (external) RulesAndDoors(fields, at);
-            foreach (var (id, element) in Fields(fields.GetValueOrDefault("plugins"), "plugins"))
-            {
-                var path = $"plugins.{id}";
-                CheckName(id, path);
-                var plugin = Fields(element, path, ["command", "folder", "tools", "doors", "rules"]);
-                var command = List(plugin.GetValueOrDefault("command"), $"{path}.command", (e, p) => Text(e, p, "text"));
-                if (command.IsEmpty || string.IsNullOrWhiteSpace(command[0])) throw Refused($"{path}.command", "a program and its arguments");
-                var folder = plugin.TryGetValue("folder", out var dir) ? Required(dir, $"{path}.folder") :
-                    settings.RepositoryFolder ?? throw Refused($"{path}.folder is missing", "a working folder");
-                var tools = Fields(plugin.GetValueOrDefault("tools"), $"{path}.tools");
-                if (tools.Count == 0) throw Refused($"{path}.tools is empty", "at least one tool");
-                foreach (var (tool, item) in tools)
-                {
-                    var key = $"{path}.tools.{tool}";
-                    CheckName(tool, key);
-                    var parts = Fields(item, key, ["description", "input"]);
-                    var name = $"plugin.{id}.{tool}";
-                    var description = Required(parts.GetValueOrDefault("description"), $"{key}.description");
-                    if (!parts.TryGetValue("input", out var input)) throw Refused($"{key}.input is missing", "an argument schema");
-                    try
-                    {
-                        Add(name, new(RuntimeProtocol.Act(name), DoorIs.Plugin, Cell.Allow)
-                        {
-                            Description = description, Input = input, Plugin = new(id, tool, folder, command),
-                        }, key);
-                    }
-                    catch (JsonException e) { throw Refused($"{key}.input: {e.Message}", "an argument schema"); }
-                }
-                RulesAndDoors(plugin, path);
-            }
             var outside = settings.Outside;
             if (fields.TryGetValue("outsideRules", out var paths)) outside = outside.Add(new(file, List(paths, "outsideRules", Required)));
             return settings with { Additions = added.ToImmutable(), Outside = outside };
         }
 
-        void CheckName(string name, string key)
+        ImmutableSortedDictionary<string, bool> Switches(Dictionary<string, JsonElement> top) => Map(top.GetValueOrDefault("plugins"), "plugins",
+            (value, path) => Scope.IsPlugin(path["plugins.".Length..]) ? One(Booleans, value, path) : throw Refused(path, "a plugin's id"));
+
+        // A registration declares its own plugin's tools and how each starts out. Everything else stays with the scopes.
+        SettingsFile Registered(SettingsFile settings, string id, Dictionary<string, JsonElement> top)
         {
-            if (name.Length == 0 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
-                throw Refused(key, "letters, digits, '-' or '_'");
+            var plugin = Fields(top.GetValueOrDefault("plugin"), "plugin", ["title", "enabled", "package"]);
+            foreach (var (name, door) in settings.Doors)
+                if (!name.StartsWith($"plugin.{id}.", StringComparison.Ordinal) || door.Is != DoorIs.Plugin || door.Kind != RuntimeProtocol.Act(name))
+                    throw Refused($"doors.{name}", $"a tool of plugin.{id}");
+            Fields(top.GetValueOrDefault("defaults"), "defaults", ["doors"]);
+            return settings with
+            {
+                Plugin = new(id, Required(plugin.GetValueOrDefault("title"), "plugin.title"),
+                    !plugin.TryGetValue("enabled", out var enabled) || One(Booleans, enabled, "plugin.enabled"),
+                    plugin.TryGetValue("package", out var package) ? package.Clone() : throw Refused("plugin.package is missing", "the plugin's package")),
+            };
         }
     }
 }

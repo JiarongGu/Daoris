@@ -41,16 +41,44 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         var path = root / "land.lock";
-        using var first = files.TryHold(path, Bytes("first"));
+        var (first, _) = await files.TryHoldAsync(path, Says("first"));
         Assert.NotNull(first);
-        Assert.Null(files.TryHold(path, Bytes("other")));
-        Assert.Equal(Bytes("first"), await files.ReadAsync(path));
+        var written = Encoding.UTF8.GetString((await files.ReadAsync(path))!);   // open to a reader while it is held
+        Assert.Equal((null, written), await files.TryHoldAsync(path, Says("other")));
+        Assert.Equal(Environment.ProcessId, HeldFile.Pid(written));
+        Assert.Contains("\"branch\":\"first\"", written);
         first.Dispose();
         Assert.Null(await files.StatAsync(path));
-        using var next = files.TryHold(path, Bytes("next"));
+        using var next = (await files.TryHoldAsync(path, Says("next"))).Hold;
         Assert.NotNull(next);
         first.Dispose();
-        Assert.Equal(Bytes("next"), await files.ReadAsync(path));
+        Assert.Contains("next", Encoding.UTF8.GetString((await files.ReadAsync(path))!));
+    }
+
+    static Dictionary<string, string> Says(string branch) => new() { ["branch"] = branch };
+
+    [Theory]
+    [InlineData("""{"pid":2147483647,"branch":"killed"}""")]   // no system gives a process this id
+    [InlineData("")]                                            // its writer died before the first byte
+    public async Task A_file_whose_holder_is_gone_is_no_hold(string left)
+    {
+        var (files, root) = Open();
+        await files.WriteWholeAsync(root / "land.lock", Bytes(left));
+        using var next = (await files.TryHoldAsync(root / "land.lock", Says("next"))).Hold;
+        Assert.NotNull(next);
+        Assert.Contains("next", Encoding.UTF8.GetString((await files.ReadAsync(root / "land.lock"))!));
+    }
+
+    [Fact]
+    public async Task A_file_a_running_program_left_closed_is_still_its_hold_and_a_folder_is_none()
+    {
+        var (files, root) = Open();
+        var written = Encoding.UTF8.GetString(HeldFile.By(Environment.ProcessId, Says("tool")));   // as a tool outside Daoris holds one: no handle kept
+        await files.WriteWholeAsync(root / "land.lock", Bytes(written));
+        Assert.Equal((null, written), await files.TryHoldAsync(root / "land.lock", Says("next")));
+        Assert.Equal(Bytes(written), await files.ReadAsync(root / "land.lock"));
+        await files.CreateFolderAsync(root / "folder");
+        await Refused(FileFaultKind.Taken, async () => await files.TryHoldAsync(root / "folder", Says("next")));
     }
 
     [Fact]

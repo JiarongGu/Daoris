@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <PropertyGroup>
-    <!-- Grok starts the doors' MCP server as a stdio child: `dotnet` runs this assembly with GrokDoors.Main as its entry. -->
-    <OutputType>Exe</OutputType>
+    <Description>Daoris driver for Grok Build.</Description>
   </PropertyGroup>
+  <Import Project="..\Package.props" />
   <ItemGroup>
-    <ProjectReference Include="..\Daoris.Driver\Daoris.Driver.csproj" />
+    <ProjectReference Include="..\Daoris.Driver.Acp\Daoris.Driver.Acp.csproj" />
     <InternalsVisibleTo Include="Daoris.Driver.Grok.Tests" />
   </ItemGroup>
 </Project>

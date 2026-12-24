@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Configuration.ConfigurationService;
 
@@ -17,9 +19,12 @@ public sealed class StarterTests
 
     static string Maker(JsonNode roles, string role) => roles[role]!["cast"]!["provider"]!.GetValue<string>();
 
-    static async Task<JsonNode> CopiedRoles(string machine)
+    static string[] Following(JsonNode roles, string role) =>
+        [.. (roles[role]!["cast"]!["next"]?.AsArray() ?? new JsonArray()).Select(c => string.Join('/', c!.AsObject().Select(p => p.Value!.GetValue<string>())))];
+
+    static async Task<JsonNode> CopiedRoles(string machine, IAccountCatalog? accounts = null)
     {
-        await using var rig = await Rig.WithSettings((Machine, machine));
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine))), accounts: accounts);
         await rig.Served(Prepare, Builder);
         return JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!;
     }
@@ -69,7 +74,9 @@ public sealed class StarterTests
         var roles = file["roles"]!.AsObject();
         Assert.Equal(["builder", "lead", "reader", "reviewer", "writer"], roles.Select(r => r.Key).Order());
         Assert.Equal("beta", roles["reviewer"]!["cast"]!["provider"]!.GetValue<string>());
-        Assert.Equal("x1", roles["reviewer"]!["cast"]!["account"]!.GetValue<string>());
+        // The person fixed no account, so none is fixed for them: each maker's other accounts can take the work.
+        Assert.All(roles, r => Assert.False(r.Value!["cast"]!["account"]!.GetValue<bool>()));
+        Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["description"]!.GetValue<string>())));
         Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["instructions"]!.GetValue<string>())));
         Assert.NotNull(file["accounts"]);
     }
@@ -103,20 +110,114 @@ public sealed class StarterTests
         Assert.Null(reader.Cast.Effort);
     }
 
-    // Only the writer and reader get record to read past work on a new piece of plain work.
+    // Who takes over is the person's own order where they gave one, and otherwise each other maker they signed in. The maker whose work is checked is a
+    // checking role's last resort.
+    [Theory]
+    [InlineData(ThreeMakers, "beta,gamma", "gamma,alpha")]
+    [InlineData("""{ "version": 1, "accounts": { "alpha": [{"name":"a1","env":{}}] } }""", "", "")]
+    [InlineData("""{ "version": 1, "accounts": { "alpha": [{"name":"a1","env":{}}], "beta": [{"name":"b1","env":{},"enabled":false}] } }""", "", "")]
+    [InlineData("""{ "version": 1, "defaults": { "cast": { "provider": "alpha", "next": [] } }, "accounts": { "alpha": [{"name":"a1","env":{}}], "beta": [{"name":"b1","env":{}}] } }""", "", "")]
+    [InlineData("""{ "version": 1, "defaults": { "cast": { "provider": "alpha", "next": [{"provider":"gamma","model":"m","account":"g1"}] } }, "accounts": { "gamma": [{"name":"g1","env":{}}], "alpha": [{"name":"a1","env":{}}], "beta": [{"name":"b1","env":{}}] } }""", "gamma/m/g1", "alpha")]
+    public async Task A_starter_is_followed_by_the_persons_order_or_by_each_other_maker_ready(string machine, string writer, string reader)
+    {
+        static string[] Names(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var roles = await CopiedRoles(machine);
+        Assert.Equal(Names(writer), Following(roles, "writer"));
+        Assert.Equal(Names(reader), Following(roles, "reader"));
+    }
+
+    [Fact]
+    public async Task An_account_the_person_fixed_is_neither_replaced_nor_followed_by_one_they_did_not_list()
+    {
+        const string accounts = """ "accounts": { "alpha": [{"name":"a1","env":{}},{"name":"a2","env":{}}], "beta": [{"name":"b1","env":{}}] } }""";
+        const string pin = """{ "version": 1, "defaults": { "cast": { "provider": "alpha", "account": "a1" } }""";
+        var roles = await CopiedRoles(pin + "," + accounts);
+        Assert.All([.. Working, .. Checking], role =>
+        {
+            Assert.Equal(("alpha", "a1"), (Maker(roles, role), roles[role]!["cast"]!["account"]!.GetValue<string>()));
+            Assert.Empty(Following(roles, role));
+        });
+        Assert.Null(await CopiedRoles(pin + "," + accounts, new SignedOut("a1")));
+        // Fixed in one workspace, it would take the machine's order there, so the templates give none.
+        await using var rig = await Rig.WithSettings((Machine, """{ "version": 1,""" + accounts), ("settings/workspaces/w.json", pin + " }"));
+        await rig.Served(Prepare, Builder);
+        Assert.Empty(Following(JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!, "writer"));
+    }
+
+    // The makers cannot read without writing, all but the ones named.
+    sealed class Readers(params string[] able) : IAccountCatalog
+    {
+        public void Configure(AccountSettings settings) { }
+        public AccountCheck Check(string provider, Account account, string? model) => new(null, null, null);
+        public bool Carries(Cast cast, OwnRules own, bool readOnly) => !readOnly || able.Contains(cast.Provider!);
+    }
+
+    [Theory]
+    [InlineData("gamma", "gamma", "")]
+    [InlineData("gamma,alpha", "gamma", "alpha")]
+    [InlineData("alpha", "alpha", "")]
+    public async Task A_checking_role_is_given_only_makers_that_can_read_without_writing(string able, string maker, string next)
+    {
+        var roles = await CopiedRoles(ThreeMakers, new Readers(able.Split(',')));
+        Assert.All(Checking, role => Assert.Equal((maker, next), (Maker(roles, role), string.Join(',', Following(roles, role)))));
+        Assert.Equal(["beta", "gamma"], Following(roles, "writer"));
+    }
+
+    [Fact]
+    public async Task No_read_only_maker_leaves_the_readings_unfilled_without_losing_the_workers()
+    {
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(TwoMakers))), accounts: new Readers([]));
+        await rig.Served(Prepare, Builder);
+        var roles = JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!.AsObject();
+        Assert.Equal(Working, roles.Select(r => r.Key));
+        Assert.All(roles, role => Assert.All(role.Value!["delegates"]!.AsArray(),
+            link => Assert.True(roles.ContainsKey(link!["role"]!.GetValue<string>()))));
+        var cause = JsonNode.Parse((await rig.Told()).Body)!["cause"]!;
+        Assert.Equal(Checking, cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+    }
+
+    // They are signed in, so the person is not sent to sign in again.
+    [Fact]
+    public async Task Makers_that_are_ready_and_can_take_no_role_are_named_with_what_to_try()
+    {
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(TwoMakers))), accounts: new Unable());
+        await rig.Served(Prepare, Builder);
+        var reason = JsonNode.Parse((await rig.Told()).Body)!["cause"]!["reason"]!.GetValue<string>();
+        Assert.Equal("alpha and beta are ready but cannot take one as the settings stand, which most often means a model has to be named for them", reason);
+    }
+
+    sealed class Unable : IAccountCatalog
+    {
+        public void Configure(AccountSettings settings) { }
+        public AccountCheck Check(string provider, Account account, string? model) => new(null, null, null);
+        public bool Carries(Cast cast, OwnRules own, bool readOnly) => false;
+    }
+
+    [Fact]
+    public async Task The_starters_hand_parts_to_one_another_where_they_work_and_to_any_project()
+    {
+        await using var rig = await Rig.WithSettings((Machine, TwoMakers));
+        var given = Given.FromBody((await rig.Served(Prepare, "session=w attempt=1 role=writer workspace=garden")).Body);
+        Assert.Equal(["garden/writer", "garden/reader", Delegate.ProjectsTarget(null, "builder")!, Delegate.ProjectsTarget(null, "writer")!],
+            ((Daoris.Kernel.Value.Texts)rig.Opened().Single(c => c.Ended is null).Attrs["delegates"]!).V.ToArray());
+        Assert.Contains("- reader in garden: Reads a result against the request", given.Instructions);
+        Assert.DoesNotContain("(no description)", given.Instructions);
+    }
+
+    // Only the writer and reader get record to read past work on a new piece of plain work. A role that checks hands nothing on.
     [Theory]
     [InlineData("lead", Cell.Allow, Cell.Refused)]
-    [InlineData("builder", Cell.Refused, Cell.Refused)]
+    [InlineData("builder", Cell.Allow, Cell.Refused)]
     [InlineData("reviewer", Cell.Refused, Cell.Refused)]
-    [InlineData("writer", Cell.Refused, Cell.Allow)]
+    [InlineData("writer", Cell.Allow, Cell.Allow)]
     [InlineData("reader", Cell.Refused, Cell.Allow)]
     public async Task A_starter_gets_its_own_doors_and_keeps_the_built_ins(string role, Cell delegation, Cell record)
     {
         await using var rig = await Rig.WithSettings((Machine, TwoMakers));
         await rig.Served(Prepare, Builder);
         var given = Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body);
-        Assert.Equal(delegation, given.Doors["split"].Cell);
-        Assert.Equal(delegation, given.Doors["wait"].Cell);
+        Assert.All(["split", "redirect", "stop", "hand_over", "learn"], door => Assert.Equal(delegation, given.Doors[door].Cell));
+        Assert.Equal(role == "lead" ? Cell.Allow : Cell.Refused, given.Doors["wait"].Cell);
         Assert.Equal(Cell.Allow, given.Doors["hand_back"].Cell);
         Assert.Equal(Cell.Allow, given.Doors["status"].Cell);
         Assert.Equal(record, given.Doors["record"].Cell);
@@ -142,10 +243,11 @@ public sealed class StarterTests
         const string onlyAlpha = """{ "version": 1, "accounts": { "alpha": [{"name":"off","env":{},"enabled":false},{"name":"c2","env":{}}], "beta": [{"name":"x1","env":{},"enabled":false}] } }""";
         var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(signedOut ? TwoMakers : onlyAlpha)));
         await using var rig = await Rig.Open(files, accounts: signedOut ? new SignedOut("c1") : null);
-        await rig.Served(Prepare, Builder);
-        var roles = JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!;
         foreach (var role in new[] { "lead", "builder", "reviewer" })
-            Assert.Equal((provider, account), (roles[role]!["cast"]!["provider"]!.GetValue<string>(), roles[role]!["cast"]!["account"]!.GetValue<string>()));
+        {
+            var cast = Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body).Cast;
+            Assert.Equal((provider, account), (cast.Provider, cast.Account));
+        }
     }
 
     /// <summary>The driver's evidence about each home: the named ones are signed out.</summary>
@@ -314,7 +416,8 @@ public sealed class StarterTests
         Assert.Equal(Changed, (await rig.Told()).Kind);
         var given = Given.FromBody((await rig.Served(Prepare, "session=u attempt=1 role=reviewer")).Body);
         Assert.Null(given.Cast.Provider);
-        Assert.Equal("Mine.", Given.FromBody((await rig.Served(Prepare, "session=v attempt=1 role=builder")).Body).Instructions);
+        // The person's words stand whole, and the colleagues the role still names follow them.
+        Assert.StartsWith("Mine.\n\nYou may hand parts", Given.FromBody((await rig.Served(Prepare, "session=v attempt=1 role=builder")).Body).Instructions);
         Assert.Equal(edited, await rig.OnDisk(Machine));
     }
 

@@ -42,7 +42,7 @@ The missing behaviour was to honour them through to the result.
 
 The same `learn` operation covers writing, replacing and withdrawing. The holder of a task
 can correct the current project entry or its own role's practice there, including a version
-the person recorded. A role can ask first, act directly or lack the tool. The window test
+the person recorded, and a [companion](151-companions.md) what that one learned anywhere. A role can ask first, act directly or lack the tool. The window test
 uses a single approval for an edit. Earlier versions, their authors and the sessions sent
 each one stay on the board. Scope chooses the audience. Authorship says whose experience
 this is. An independent reader gets the project's shared experience, including contributions

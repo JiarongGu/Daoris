@@ -5,17 +5,19 @@
   "description": "The desktop's page: React components in atomic layers, through @shenora/react. Built into the desktop's embedded resources.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b",
     "build": "vite build",
     "dev": "vite",
     "capture": "node capture.ts"
   },
   "dependencies": {
+    "@daoris/documents": "file:../Packages/Daoris.Documents",
     "@shenora/react": "0.25.0",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
   "devDependencies": {
+    "@types/node": "22.20.1",
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.6",
     "@vitejs/plugin-react": "4.6.0",

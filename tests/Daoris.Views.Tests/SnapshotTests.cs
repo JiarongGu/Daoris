@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
@@ -5,6 +6,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
+using Daoris.Views.Display;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
 using static Daoris.Views.Tests.TaskFacts;
@@ -13,14 +15,35 @@ namespace Daoris.Views.Tests;
 
 public sealed class SnapshotTests
 {
+    /// <summary>A contribution draws on a worker of its own, so a test waits for the paint that brings what it expects.</summary>
+    static async Task<Row[]> Panels(ViewService views, Func<Row[], bool> drawn)
+    {
+        while (true)
+        {
+            Row[] here = [.. views.Open(new("home")).Rows.Where(r => r.Panel is not null)];
+            if (drawn(here)) return here;
+            await views.Changed.WaitAsync(Patience.Token);
+        }
+    }
+
+    static async Task<ChangeMsg> Painted(ViewService views)
+    {
+        while (true)
+        {
+            await views.Changed.WaitAsync(Patience.Token);
+            if (views.Paint() is { } change) return change;
+        }
+    }
+
     [Fact]
-    public void An_extension_follows_its_kinds_on_replay_and_replaces_or_withdraws_its_panel_in_the_same_watch()
+    public async Task An_extension_follows_its_kinds_on_replay_and_replaces_or_withdraws_its_panel_in_the_same_watch()
     {
         const string said = "gallery.said@1";
         const string clear = "gallery.clear@1";
-        var gallery = new DisplaySource("gallery", [said, clear], (prior, read) =>
-            read.Message.Message.Kind == clear ? null : new("Album", (prior?.Text ?? "") + read.Message.Message.Text,
-                Place: "home", Target: "session/s"));
+        var gallery = DisplaySource.Follow("gallery", [said, clear], (string?)null,
+            (text, read) => read.Message.Message.Kind == clear ? null : text + read.Message.Message.Text,
+            text => text is null ? null : new("Album", Show.Text(text)) { Place = "home", Target = "session/s" });
+        static string? Words(Row row) => row.Panel?.Blocks[0].Text?.Text;
         using var views = new ViewService((_, _, _) => [], displays: [gallery]);
         long pos = 0;
         void Send(Message message)
@@ -30,15 +53,83 @@ public sealed class SnapshotTests
         }
         Send(new(said, "item") { Text = "First" });
         views.Watch.CaughtUp(pos);
-        var first = Assert.Single(views.Open(new("home")).Rows, r => r.Panel is not null);
-        Assert.Equal("First", first.Panel!.Text);
+        var first = Assert.Single(await Panels(views, here => here.Length > 0));
+        Assert.Equal("First", Words(first));
         Send(new(said, "item") { Text = " edition" });
-        var next = Assert.Single(views.Paint()!.Upsert);
-        Assert.Equal((first.Id, "First edition", "session/s"), (next.Id, next.Panel?.Text, next.Panel?.Target));
+        var next = Assert.Single((await Painted(views)).Upsert);
+        Assert.Equal((first.Id, "First edition", "session/s"), (next.Id, Words(next), next.Panel?.Target));
         Assert.DoesNotContain(views.Open(new("settings")).Rows, r => r.Panel is not null);
-        Assert.Contains(views.Open(new("home")).Rows, r => r.Panel?.Text == "First edition");
+        Send(new(said, "item") { Text = "!" });
+        await Panels(views, here => here.Any(r => Words(r) == "First edition!"));
         Send(new(clear, "item"));
-        Assert.Equal(["panels", first.Id], views.Paint()!.Remove.Select(r => r.Id));
+        Assert.Equal([first.Id, "panels"], (await Painted(views)).Remove.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_display_keeps_a_panel_for_each_place_and_one_that_fails_stops_alone_with_what_it_last_showed()
+    {
+        const string said = "gallery.said@1";
+        var bySession = DisplaySource.Follow("notes", [said], ImmutableList<string>.Empty,
+            (notes, read) => notes.Add(read.Message.Message.Text!),
+            notes => new("Notes", Show.List([.. notes.Select(note => new Item(note))]), DisplayBlock.Of("gallery.wall", new { hung = notes.Count }, "On the wall"))
+                { Place = "home", Summary = notes[^1] },
+            read => read.Message.Message.Subject);
+        var brittle = DisplaySource.Follow("brittle", [said], 0,
+            (count, read) => read.Message.Message.Text == "break" ? throw new InvalidOperationException("Out of frames.") : count + 1,
+            count => new("Count", Show.Stats(new Stat("Pictures", count))) { Place = "home" });
+        using var views = new ViewService((_, _, _) => [], displays: [bySession, brittle]);
+        long pos = 0;
+        void Send(string subject, string text) =>
+            views.Watch.Row(new(new(++pos, null, default, new(said, subject) { Text = text }), pos, 0, 0, null, false, default, false));
+        Send("a", "First");
+        Send("b", "Second");
+        views.Watch.CaughtUp(pos);
+        Assert.Equal(["panel/notes/a", "panel/notes/b", "panel/brittle"], (await Panels(views, here => here.Length == 3)).Select(r => r.Id));
+
+        Send("a", "break");
+        Send("a", "Third");
+        var after = await Panels(views, here => here[0].Panel!.Summary!.Text == "Third" && here[2].Panel!.Trouble is not null);
+        Assert.Equal(3, after[0].Panel!.Blocks[1].Data!.Value.GetProperty("hung").GetInt32());
+        Assert.Equal("Second", after[1].Panel!.Summary!.Text);
+        Assert.Equal("Out of frames.", after[2].Panel!.Trouble);
+        Assert.Equal(2, after[2].Panel!.Blocks[0].Data!.Value.GetProperty("stats")[0].GetProperty("value").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_display_that_takes_long_is_late_alone_and_one_that_never_returns_is_stopped_with_what_it_last_showed()
+    {
+        const string said = "gallery.said@1";
+        using var entered = new SemaphoreSlim(0);
+        using var leave = new ManualResetEventSlim();
+        DisplaySource Count(string id, Action before) => DisplaySource.Follow(id, [said], 0, (count, _) => { before(); return count + 1; },
+            count => new("Count", Show.Text($"{count} so far")) { Place = "home" });
+        static string? Words(Row row) => row.Panel!.Blocks[0].Text?.Text;
+        var clock = new FakeClock();
+        using var views = new ViewService((_, _, _) => [], clock, [Count("slow", () => { entered.Release(); leave.Wait(); }), Count("quick", () => { })]);
+        long pos = 0;
+        void Send() => views.Watch.Row(new(new(++pos, null, default, new(said, "item")), pos, 0, 0, null, false, default, false));
+        try
+        {
+            Send();
+            await entered.WaitAsync(Patience.Token);
+            views.Watch.CaughtUp(pos);
+            Assert.Equal("panel/quick", Assert.Single(await Panels(views, here => here.Length > 0)).Id);   // The window opens while the other is still at it.
+            leave.Set();
+            Assert.Equal(["1 so far", "1 so far"], (await Panels(views, here => here.Length == 2)).Select(Words));
+
+            leave.Reset();
+            while (entered.Wait(0)) { }
+            Send();
+            await entered.WaitAsync(Patience.Token);
+            await Panels(views, here => Words(here[1]) == "2 so far");
+            clock.Now += TimeSpan.FromMinutes(1);
+            var stopped = await Panels(views, here => here[0].Panel!.Trouble is not null);
+            Assert.Equal("1 so far", Words(stopped[0]));
+            leave.Set();
+            Send();
+            Assert.Equal("1 so far", Words((await Panels(views, here => Words(here[1]) == "3 so far"))[0]));
+        }
+        finally { leave.Set(); }
     }
 
     [Fact]
@@ -100,7 +191,7 @@ public sealed class SnapshotTests
         Assert.All(changes, row => Assert.Equal(["restore"], row.Acts));
         fold(new(ConfigurationService.Changed, "settings") { Body = """{"repositories":[]}""" });
         var removed = views.Paint()!.Remove;
-        Assert.All(changes, row => Assert.Contains(removed, gone => gone.Id == row.Id));
+        Assert.All(changes, row => Assert.Contains(row.Id, removed));
     }
 
     [Fact]
@@ -175,31 +266,34 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Home_grafts_children_in_order_and_clears_the_wait_on_the_wake()
+    public void Home_grafts_parts_in_order_and_each_return_clears_the_waits_on_it()
     {
         var history = new History();
         var (views, fold) = Watch(history: history);
         fold(Open("a"));
         fold(Open("b"));
         views.Open(new("home"));
-        fold(Open("c", "a"));
-        fold(Open("d", "a", "c"));
-        fold(new("task.waiting@1", "a") { Body = """["c","d"]""" });
+        fold(Open("c", "a", within: true, title: "Words first"));
+        fold(Open("d", "a", ["c"], within: true));
         var change = views.Paint()!.Upsert;
-        Assert.Equal(["task/a", "task/b"], change.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/a", "task/b"], change.Single(r => r.Id == "sessions").Children);
         var parent = change.Single(r => r.Id == "task/a");
         Assert.Equal(["task/c", "task/d"], parent.Children);
+        Assert.Equal("views.task.waiting", parent.State!.Key);
         var sibling = change.Single(r => r.Id == "task/d");
         Assert.Equal("views.task.waiting", sibling.State!.Key);
-        Assert.Equal("Same (#d)", sibling.Text);
         Assert.Equal(parent.Children, parent.Task!.Blockers.Select(b => b.Target));
-        Assert.Equal("Same (#c)", change.Single(r => r.Id == "task/c").Text);
-        Assert.Equal("Same (#c)", sibling.Task!.After!.Args!["task"]);
-        fold(new("task.woken@1", "a"));
-        Assert.Empty(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!.Blockers);
-        var entries = history.Read().Entries;
-        Assert.Equivalent(parent.Task.Blockers, entries[^2].WaitingFor, strict: true);
-        Assert.Null(entries[^1].WaitingFor);
+        Assert.Equal("Words first", change.Single(r => r.Id == "task/c").Text);
+        Assert.Equal("task/c", Assert.Single(sibling.Task!.Blockers).Target);
+        fold(new("task.claimed@1", "c") { Body = "12" });
+        fold(new("task.returning@1", "c") { Body = "done" });
+        fold(new("task.returned@1", "c"));
+        var back = views.Paint()!.Upsert.ToDictionary(r => r.Id);
+        Assert.Equal(("task/d", "views.task.waiting"), (Assert.Single(back["task/a"].Task!.Blockers).Target, back["task/a"].State!.Key));
+        Assert.Empty(back["task/d"].Task!.Blockers);
+        Assert.Equal("views.task.ready", back["task/d"].State!.Key);
+        fold(new("task.noted@1", "a") { Body = """{"author":"service:work","text":"Task c","action":"reply","task":"c"}""" });
+        Assert.Equal("task/d", Assert.Single(history.Read().Entries[^1].WaitingFor!).Target);
         Assert.Equal(parent.Children, views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Children);
     }
 
@@ -209,28 +303,28 @@ public sealed class SnapshotTests
         var (views, fold) = Watch();
         fold(Open("a"));
         fold(Open("b"));
-        Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "sessions").Children);
         fold(new("task.claimed@1", "a") { Body = "12" });
-        Assert.Equal(["task/a", "task/b"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/a", "task/b"], views.Paint()!.Upsert.Single(r => r.Id == "sessions").Children);
         fold(new("task.noted@1", "b") { Body = """{"author":"person","text":"intervening"}""" });
-        Assert.Equal(["task/b", "task/a"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/b", "task/a"], views.Paint()!.Upsert.Single(r => r.Id == "sessions").Children);
         fold(new("task.noted@1", "a") { Body = """{"author":"session:14","text":"check {this}"}""" });
         var paint = views.Paint()!.Upsert;
-        Assert.Equal(["task/a", "task/b"], paint.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/a", "task/b"], paint.Single(r => r.Id == "sessions").Children);
         var row = Assert.Single(paint, r => r.Kind == "task");
         Assert.Equal("views.task.working", row.State?.Key);
-        Assert.Equal("12", row.Detail!.Args!["name"]);
+        Assert.Equal("session/12", row.Task!.Holder);
         var note = Assert.Single(row.Task!.Notes);
         Assert.Equal(("14", "check {this}"), (note.Author.Args!["name"], note.Text));
         Assert.Equal(row.Version, views.Open(new("home")).Rows.Single(r => r.Id == row.Id).Version);
         fold(new("task.returning@1", "a") { Body = "done" });
         var returning = views.Paint()!.Upsert.Single(r => r.Id == row.Id);
         Assert.Equal("views.task.returning", returning.State?.Key);
-        Assert.Null(returning.Detail);
+        Assert.Equal("views.now.finishing", returning.Detail?.Key);
         fold(new("task.noted@1", "b") { Body = """{"author":"person","text":"later"}""" });
         fold(new("task.retrying@1", "a") { Re = returning.Evidence.Seq });
         var home = views.Open(new("home")).Rows;
-        Assert.Equal(["task/b", "task/a"], home.Single(r => r.Id == "board").Children);
+        Assert.Equal(["task/b", "task/a"], home.Single(r => r.Id == "sessions").Children);
         Assert.Equal(returning.Evidence, home.Single(r => r.Id == row.Id).Evidence);
     }
 
@@ -240,7 +334,7 @@ public sealed class SnapshotTests
         var views = new ViewService((_, _, _) => throw new InvalidOperationException());
         views.Watch.CaughtUp(0);
         var empty = views.Open(new("home")).Rows.Single(r => r.Kind == "page");
-        Assert.Equal("empty", empty.Detail?.Key);
+        Assert.Equal("home.hint", empty.Detail?.Key);
         var start = new Requested("s", "builder", new(), "/work", "build", null);
         views.Watch.Row(new(new(1, null, default, start.ToMessage()), 1, 0, 0, null, false, default, false));
         var changes = views.Paint()!.Upsert;
@@ -261,11 +355,11 @@ public sealed class SnapshotTests
             Assert.Equal(Verdict.Denied, (await window.SendAsync(new(kind, "work")).WaitAsync(Patience.Token)).Verdict);
     }
 
-    static Stored Card(long seq, string session = "s") => new(seq, 2, default,
+    internal static Stored Card(long seq, string session = "s") => new(seq, 2, default,
         new(ConfigurationService.Ask, "work") { Re = seq + 100, Request = true,
             Body = $$"""{"session":"{{session}}","kind":"publish","subject":"work","doors":["post"],"refuse":true,"always":["machine"],"held":1,"input":"held"}""" });
 
-    static Message End(long seq, string word = "", Attrs? attrs = null) => new(Kinds.RequestClosed, "work")
+    internal static Message End(long seq, string word = "", Attrs? attrs = null) => new(Kinds.RequestClosed, "work")
         { Re = seq, Body = word, Attrs = attrs ?? Attrs.None };
 
     [Theory]
@@ -335,7 +429,7 @@ public sealed class SnapshotTests
         Assert.Equal([13L, 12, 11, 10, 9, 8, 7, 6], Shown("session/s"));
         Fold(End(4, Kinds.Ended));
         var change = views.Paint()!;
-        Assert.Equal("receipt/6", Assert.Single(change.Remove).Id);
+        Assert.Equal("receipt/6", Assert.Single(change.Remove));
         Assert.Equal("receipt/4", Assert.Single(change.Upsert).Id);
         Fold(new(Kinds.RequestLate, "work") { Re = 8, Body = "90" });
         Assert.Equal(90, Assert.Single(views.Paint()!.Upsert).Receipt!.Late);
@@ -364,7 +458,7 @@ public sealed class SnapshotTests
         }
         Fold(End(4, attrs: Attrs.None.With("answer", "refuse")));
         Fold(End(102, attrs: Attrs.None.With("answer", "refuse")));
-        Assert.Equal("views.declined", views.Open(new("home")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
+        Assert.Equal("views.declined", views.Open(new("settings")).Rows.Where(r => r.Receipt != null).MaxBy(r => r.Evidence.Seq)!.Receipt!.Outcome.Key);
     }
 
     [Fact]
@@ -389,18 +483,25 @@ public sealed class SnapshotTests
     public void A_receipt_waits_for_the_gate_and_reports_the_rejudged_act_and_recorded_grant(string? verdict, string outcome, string? applied, string? grant)
     {
         var (views, Fold) = Watch();
-        views.Open(new("home"));
+        views.Open(new("settings"));
         Fold(Card(1).Message);
         Assert.False(views.Changed.IsCompleted);
         var choice = applied is null ? Attrs.None.With("answer", "once") : Attrs.None.With("answer", "always").With("scope", "machine");
         Fold(End(1, attrs: choice));
         var pending = Assert.Single(views.Paint()!.Upsert).Receipt!;
-        Assert.Equal("views.pending", pending.Outcome.Key);
+        Assert.Equal((PermissionState.Pending, "views.pending"), (pending.State, pending.Outcome.Key));
         if (verdict is null) Fold(End(101, Kinds.Ended));
         if (applied is not null) Fold(new(ConfigurationService.Grant, "work") { Re = 1, Attrs = Attrs.None.With("grant", "workspaces/w").With("inForce", applied) });
         if (verdict is not null) Fold(End(101, attrs: Attrs.None.With("answer", "once").With("verdict", verdict)));
         var receipt = Assert.Single(views.Paint()!.Upsert).Receipt!;
         Assert.Equal((outcome, applied is null ? null : "machine", "held"), (receipt.Outcome.Key, receipt.Choice?.Args?["scope"], receipt.Card.Input));
+        Assert.Equal(verdict switch
+        {
+            "Admitted" => PermissionState.Allowed,
+            "Denied" => PermissionState.Refused,
+            "Held" => PermissionState.Pending,
+            _ => PermissionState.Ended,
+        }, receipt.State);
         Assert.Equal(grant, receipt.Grant?.Key);
         if (grant is not null) Assert.Equal("workspaces/w", receipt.Grant?.Args?["scope"]);
         Fold(new(Kinds.RequestLate, "work") { Re = 101, Body = "7" });
@@ -426,7 +527,7 @@ public sealed class SnapshotTests
         new(views.Open(new("home")).Rows.Single(r => r.Kind == "session").Latest!);
 
     [Fact]
-    public void Only_switching_sessions_reads_the_record_and_stops_at_the_watch_position()
+    public void Only_an_unfamiliar_session_reads_the_record_and_stops_at_the_watch_position()
     {
         var reads = new List<(string Session, long Position)>();
         var record = new List<(long Pos, Stored Message)>();
@@ -441,9 +542,9 @@ public sealed class SnapshotTests
             record.Add((pos, message));
             if (observed) views.Watch.Row(new(message, pos, 0, 0, null, false, default, false));
         }
-        Append(2, new Requested("a", "builder", new(), "work", "ask", null));
-        Append(4, new Streamed("a", "draft"));
-        Append(7, new Requested("b", "reader", new(), "work", "read", null));
+        Append(1, new Requested("a", "builder", new(), "work", "ask", null));
+        Append(2, new Streamed("a", "draft"));
+        foreach (var (index, id) in new[] { "b", "c", "d", "e" }.Index()) Append(4 + index, new Requested(id, "reader", new(), "work", "read", null));
         views.Watch.CaughtUp(8);
         Append(10, new Streamed("a", " later"), observed: false);
         views.Open(new("home"));
@@ -453,7 +554,13 @@ public sealed class SnapshotTests
         views.Open(new("session/b"));
         views.Watch.Row(new(record[^1].Message, 10, 0, 0, null, false, default, false));
         Assert.Equal("draft later", views.Open(new("session/a")).Rows.Single(r => r.Kind == "stream").Text);
-        Assert.Equal([("a", 8L), ("b", 8L), ("a", 10L)], reads);
+        Assert.Equal([("a", 8L), ("b", 8L)], reads);
+        // Only the last few conversations stay folded.
+        foreach (var id in new[] { "c", "d", "e" }) views.Open(new("session/" + id));
+        Assert.Equal("draft later", views.Open(new("session/a")).Rows.Single(r => r.Kind == "stream").Text);
+        Assert.Equal("c", reads[2].Session);
+        views.Open(new("session/b"));
+        Assert.Equal([("d", 10L), ("e", 10L), ("b", 10L)], reads[3..]);
     }
 
     [Fact]
@@ -482,7 +589,7 @@ public sealed class SnapshotTests
         Send(new Taken("a", 3)); // A contradictory receipt cannot undo the queue.
         var change = views.Paint()!;
         Assert.DoesNotContain(change.Upsert, r => r.Kind == "entry" || r.Id == header.Id);
-        var rows = views.Open(new("session/a", 2)).Rows;
+        var rows = views.Open(new("session/a", 3)).Rows;
         Assert.Same(header, rows.Single(r => r.Id == header.Id));
         Assert.Equal(["status.steered", "status.queued"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
         Assert.Equal(rows.Single(r => r.Text == "second").State, Assert.Single(rows.Single(r => r.Id == "session/a").Queue!).State);
@@ -505,7 +612,8 @@ public sealed class SnapshotTests
         ];
         foreach (var fact in facts) fold(fact.ToMessage());
         var rows = views.Open(new("session/s")).Rows;
-        Assert.Equal(["status.taken", "status.notDelivered", "status.unconfirmed"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
+        Assert.Equal([("build", "status.taken"), ("offered", "status.unconfirmed"), ("queued", "status.notDelivered")],
+            rows.Where(r => r.Kind == "entry").Select(r => (r.Text!, r.State!.Key)).Order());
         Assert.Empty(rows.Single(r => r.Kind == "session").Queue!);
     }
 
@@ -516,7 +624,7 @@ public sealed class SnapshotTests
         void Send(SessionFact fact) => fold(fact.ToMessage());
         Send(new Requested("s", "writer", new(), "room", "draft", new("p", "requested", "high")));
         Send(new Entered("s", new(1, Entry.Brief, "draft")));
-        Send(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Site = "hill" });
         Send(new TurnStarted("s", 1, 1, 1));
         Send(new TurnEnded("s", 1, 1, new(1, "p", null, "previous", "low"), "yielded"));
         Send(new Entered("s", new(2, Entry.Message, "later", From: RuntimeProtocol.Person)));
@@ -525,7 +633,9 @@ public sealed class SnapshotTests
         Send(new RunClosed("s", 1, "finished", RunCause.Runtime));
         Send(new Closed("s", "announcement"));
         Send(new Became("s", SessionState.Done));
-        var report = views.Open(new("home")).Rows.Single(r => r.Id == "session/s").Evidence.Ran;
+        var evidence = views.Open(new("home")).Rows.Single(r => r.Id == "session/s").Evidence;
+        Assert.Equal("hill", evidence.LastSite);
+        var report = evidence.Ran;
         Assert.Equal("actual", report?.Model);
         Assert.Null(report!.Effort);
     }
@@ -583,7 +693,7 @@ public sealed class SnapshotTests
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
             ("send", new Verb.Say("wake", RuntimeProtocol.Person)), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
-            ("move", new Verb.Move()),
+            ("move", new Verb.Move(new Cast())), ("compact", new Verb.Compact()),
         ];
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "/work/s", "build", null),
@@ -627,11 +737,58 @@ public sealed class SnapshotTests
                 Assert.Null(row.Limit);
                 Assert.Equal("wake", Assert.Single(row.Queue!).Text);
             }
-            var accepted = presses.Where(p => !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse))
-                .Select(p => p.Name).ToHashSet();
+            // Whether the cast a move names can go on is only known once it is asked.
+            var accepted = presses.Where(p => p.Verb is Verb.Move ? Machine.Refusal(session, p.Verb) is null
+                : !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse)).Select(p => p.Name).ToHashSet();
             if (!accepted.Contains("send")) accepted.Remove("interrupt");
+            // Work can be handed out from a direct conversation for as long as its answer can come back there.
+            if (session.State is not (SessionState.Done or SessionState.Failed)) accepted.Add("split");
             Assert.Equal(accepted.Order(), row.Acts.Order());
         }
+    }
+
+    // It is housekeeping of the conversation, so it stands as one line, and neither the question nor what is read and unread moves with it.
+    [Fact]
+    public void Room_the_person_asked_for_is_one_line_from_the_ask_to_what_came_of_it_and_leaves_the_question_standing()
+    {
+        var (views, fold) = Watch();
+        void Send(params SessionFact[] facts) { foreach (var fact in facts) fold(fact.ToMessage()); }
+        Row Session() => views.Open(new("home")).Rows.Single(r => r.Id == "session/s");
+        (Row Last, IReadOnlyList<string> Lines) Talk()
+        {
+            var rows = views.Open(new("session/s")).Rows;
+            var lines = rows.Single(r => r.Id == "place/session/s").Children;
+            return (rows.Single(r => r.Id == lines[^1]), lines);
+        }
+        var full = new Pressure(9000, 0, 100, null);
+        Send(new Requested("s", "builder", new(), "work", "build", null) { Task = "7" }, new Entered("s", new(1, Entry.Brief, "build")),
+            new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0), new TurnStarted("s", 1, 1, 1), new Became("s", SessionState.Working),
+            new CompactAsked("s"));
+        Assert.Equal(CompactionStage.Turn, Session().Compaction!.Stage);
+        Send(new Entered("s", new(2, Entry.Said, "Red or blue?")), new TurnEnded("s", 1, 1, new(1, "p", null, "worker", null), "yielded"),
+            new Became("s", SessionState.Starting), new RunClosed("s", 1, "summary", RunCause.Runtime),
+            new RunOpened("s", 2, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0) { Summary = full },
+            new Entered("s", new(3, Entry.Summarise, "sum up")), new TurnStarted("s", 2, 2, 3), new Became("s", SessionState.Working));
+        var (running, reply) = (Session(), Session().Navigation!.Completed);
+        Assert.Equal((CompactionStage.Running, "views.compact.running"), (running.Compaction!.Stage, running.Detail!.Key));
+        Send(new Entered("s", new(4, Entry.Summary, "short")), new TurnEnded("s", 2, 2, new(2, "p", null, "summariser", null), "yielded"),
+            new Trimmed("s", 2, 2, "summary", full, [new(2, 2, 4)]), new CompactEnded("s", 9000, 40) { Window = 10_000 },
+            new Became("s", SessionState.Starting), new RunClosed("s", 2, "work", RunCause.Runtime),
+            new RunOpened("s", 3, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0), new Became("s", SessionState.WaitingOnPerson));
+        var rest = Session();
+        Assert.Equal((CompactionStage.Done, 9000L, 40L, 10_000), (rest.Compaction!.Stage, rest.Compaction.Before!.Value, rest.Compaction.After!.Value, rest.Compaction.Window!.Value));
+        Assert.Equal(("Red or blue?", reply, "worker"), (rest.Question, rest.Navigation!.Completed, rest.Evidence.Ran!.Model));
+        Assert.Equal("Red or blue?", rest.Latest);
+        Assert.Equal("p · worker", rest.Who);
+        var (line, lines) = Talk();
+        Assert.Equal(("compaction", "views.compact.done", rest.Compaction), (line.Kind, line.Words.Key, line.Compaction));
+        Assert.NotNull(line.Evidence.Trim);
+        Assert.Equal(["session/s/run/2", "session/s/run/3", "session/s/turn/2"], line.Children.Where(c => !c.Contains("/entry/")).Order());
+        Send(new Entered("s", new(5, Entry.Message, "Red.", From: RuntimeProtocol.Person)), new TurnStarted("s", 3, 3, 5), new Became("s", SessionState.Working));
+        var (next, after) = Talk();
+        Assert.Equal(("turn", lines.Count + 2), (next.Kind, after.Count));
+        Send(new TurnEnded("s", 3, 3, null, "yielded"));
+        Assert.Null(Session().Compaction);
     }
 
     [Fact]
@@ -653,10 +810,10 @@ public sealed class SnapshotTests
             new RunOpened("a", 1, ask, null, Opening.Refused, Seeding.Native, [], 100, 0) { Pinned = true },
             new TurnStarted("a", 1, 1, 1), new Became("a", SessionState.Working),
             new TurnRan("a", 1, 1, new(1, "provider", null, "actual", null)),
-            new TurnRan("a", 1, 1, new(1, "provider", null, null, "high")),
+            new TurnRan("a", 1, 1, new(1, "provider", null, "actual", "high")),
             new Used("a", 1, 1, new(1, 100, 20)),
             new ActIntended("a", act, ActClass.Other, null, "input", Catch.Seen),
-            new ActEnded("a", act, ActEnd.Done, new(2, Entry.ActResult, "result", "kept")),
+            new ActEnded("a", act, ActEnd.Done, new(2, Entry.ActResult, "result", "kept") { Blob = "digest" }),
             new Entered("a", new(3, Entry.Thought, "thinking")),
             new Entered("a", new(4, Entry.Message, "next", From: RuntimeProtocol.Person), 1), new Deferred("a", 4),
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
@@ -684,7 +841,8 @@ public sealed class SnapshotTests
         Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
         var report = Only("turn").Detail!;
         Assert.Equal(("views.ran", turn.Ran.Model, turn.Ran.Effort), (report.Key, report.Args!["model"], report.Args["effort"]));
-        Assert.Equal(("input", "kept"), (Only("act").Evidence.Intent!.Input, Only("act").Evidence.Entry!.Kept));
+        var detail = views.Inspect("session/a", new(Only("act").Id, Mode: "act"))!.Reply!.Act!;
+        Assert.Equal(("input", "result", Only("act").Evidence.Seq), (detail.Input, detail.Output, detail.Kept));
         Assert.Empty(Only("act").Acts);
         Assert.Equal("next", rows.Single(r => r.Id == "session/a").Latest);
         Assert.Equal("status.queued", rows.Single(r => r.Text == "next").State?.Key);
@@ -696,9 +854,11 @@ public sealed class SnapshotTests
         Assert.Single(shortPage.Rows, r => r.Kind == "earlier");
         Assert.Equal(Only("page").Children, views.Open(new("session/a", rows.Count)).Rows.Single(r => r.Kind == "page").Children);
         Assert.DoesNotContain(views.Open(new("home")).Rows, r => r.Kind == "entry");
+        string[] did = ["changed", "read", "searched", "ran", "web", "delegated", "used", "planned", "thought", "unreadable", "failed"];
         Type[] statuses = [typeof(Opening), typeof(RunCause), typeof(InterruptSource), typeof(ActClass), typeof(Catch), typeof(ActEnd), typeof(LimitStep)];
         var keys = rows.Select(r => r.Words.Key).Concat(Enum.GetNames<SessionState>().Select(s => $"views.state.{s}"))
-            .Concat(statuses.SelectMany(Enum.GetNames).Select(s => $"status.{JsonNamingPolicy.CamelCase.ConvertName(s)}"));
+            .Concat(statuses.SelectMany(Enum.GetNames).Select(s => $"status.{JsonNamingPolicy.CamelCase.ConvertName(s)}"))
+            .Concat(Enum.GetNames<Deed>().Select(d => $"act.{JsonNamingPolicy.CamelCase.ConvertName(d)}")).Concat(did.SelectMany(d => new[] { $"did.{d}", $"did.{d}.one" }));
         foreach (var language in new[] { "en", "zh-Hans" })
         {
             var file = Path.Combine(AppContext.BaseDirectory, "locales", $"{language}.json");

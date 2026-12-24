@@ -2,5 +2,6 @@
   "paths": { "decisions": "docs/decisions", "backlog": "TASKS.md" },
   "brief": { "path": "AGENTS.md", "words": 900 },
   "names": { "list": "local/sensitive-patterns.txt" },
-  "entries": "docs/entries"
+  "entries": "docs/entries",
+  "consumes": [{ "kind": "asset", "key": "chunk-format" }]
 }

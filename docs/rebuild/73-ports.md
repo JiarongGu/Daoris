@@ -24,7 +24,8 @@ with Git, but the notice uses neither a repository nor a check command.
 
 ## Adding a model driver
 
-- Implement [IDriver](../../src/Daoris.Runtime/Driver.cs) and wire it at
+- For a program that speaks ACP, [describe it](120-acp-programs.md) instead.
+- Implement [IDriver](../../src/Daoris.Runtime.Protocol/Driver.cs) and wire it at
   [installation](72-drivers.md). Give models their family where several
   providers serve it. Describe the accepted model names, seed form, launch
   variables, permissions and run capabilities on the card.
@@ -33,12 +34,13 @@ with Git, but the notice uses neither a repository nor a check command.
   selected, pinned or limited. An explicitly chosen driver that needs no
   account can fill starter roles. An empty account list still means the
   person has made none eligible.
-- For discovery or login supply [AccountAccess](../../src/Daoris.Runtime/AccountProcess.cs).
+- For discovery or login supply [AccountAccess](../../src/Daoris.Runtime.Protocol/AccountProcess.cs).
   A driver that stores login state in a directory names its variable. A driver
   without that variable can read the resolved account environment. An absent
   driver, a missing directory and a driver with no sign-in have separate
   meanings. The editor combines the card and discovered names, and explains
-  availability using the same account choices as a run.
+  availability using the same account choices as a run. Say where the login lives
+  by default at a [site](102-execution.md) if the program can run at one.
 - Carry private resume details in the driver's mark. For instance Codex reads
   its effective Windows sandbox level from the same mark in its probe and on
   resume. The shared opening carries the mark, tree and seed confirmation.
@@ -58,7 +60,7 @@ name and folds case at a folder boundary. A provider's own configuration
 reply follows the platform reported by that provider.
 
 The system also says how to compare environment names. That choice is
-independent of file names. [ProgramEnvironment](../../src/Daoris.Hal.Protocol/ProgramEnvironment.cs)
+independent of file names. [ProgramEnvironment](../../src/Daoris.Hal.Calls/ProgramEnvironment.cs)
 combines the layers for each start. Which variables to pass belongs to the
 caller. A declared program gets the person's program environment, a session
 gets its attempt's settings and the driver's adjustments, and Copies uses

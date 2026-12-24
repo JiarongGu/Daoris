@@ -1,0 +1,40 @@
+.du-artifacts-templates { display: flex; flex-direction: column; gap: 16px; min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); }
+.du-artifacts-template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+
+.du-artifacts-template { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); transition: border-color var(--du-fast), box-shadow var(--du-normal); }
+.du-artifacts-template:hover { border-color: var(--du-line-strong); box-shadow: var(--du-shadow-2); }
+.du-artifacts-template:has(.du-artifacts-template-text > button:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 2px; }
+.du-artifacts-template-face { display: grid; aspect-ratio: 16 / 9; overflow: hidden; place-items: center; background-color: var(--du-sunken); }
+.du-artifacts-template-face > :is(img, svg:not(.du-foundation-icon)) { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform var(--du-slow) var(--du-ease); }
+.du-artifacts-template:hover .du-artifacts-template-face > :is(img, svg:not(.du-foundation-icon)) { transform: scale(1.025); }
+.du-artifacts-template[data-featured] .du-artifacts-template-face { background-color: var(--du-accent-soft); }
+.du-artifacts-template-text { display: flex; flex: 1; flex-direction: column; gap: 3px; padding: 12px 14px; }
+.du-artifacts-template-text > button { padding: 0; border: 0; outline: none; background: none; color: inherit; cursor: pointer; font: inherit; font-size: var(--du-text-md); font-weight: var(--du-weight-medium); text-align: start; }
+.du-artifacts-template-text > button::after { position: absolute; inset: 0; content: ""; }
+.du-artifacts-template-text p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--du-subtle); line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.du-artifacts-template-text footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; margin-top: auto; padding-top: 6px; }
+.du-artifacts-template-text footer small { color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-artifacts-template-text footer .du-foundation-button { z-index: 1; }
+
+.du-artifacts-template-body { display: flex; flex-wrap: wrap; gap: 24px; }
+.du-artifacts-template-view { display: grid; flex: 2 1 380px; min-width: 0; min-height: 320px; overflow: hidden; place-items: center; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-sunken); }
+.du-artifacts-template-view > * { max-width: 100%; }
+.du-artifacts-template-view > iframe { min-height: 320px; }
+.du-artifacts-template-side { display: flex; flex: 1 1 240px; flex-direction: column; gap: 20px; min-width: 0; }
+.du-artifacts-template-side dl { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.du-artifacts-template-side dl > div { display: flex; gap: 12px; }
+.du-artifacts-template-side dt { flex: none; min-width: 52px; color: var(--du-faint); }
+.du-artifacts-template-side dd { margin: 0; }
+
+.du-artifacts-start { display: flex; flex-direction: column; gap: 18px; width: min(100%, 680px); margin: 0 auto; padding: 28px 0; color: var(--du-ink); font-size: var(--du-text-sm); }
+.du-artifacts-start .du-artifacts-composer-foot { flex-wrap: wrap; }
+.du-artifacts-start h2 { margin: 0; font-family: var(--du-font-display); font-size: var(--du-text-3xl); font-weight: var(--du-weight-normal); line-height: 1.35; text-align: center; }
+.du-artifacts-start > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.du-artifacts-start li > button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 12px 14px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background: none; color: var(--du-ink); cursor: pointer; font: inherit; text-align: start; transition: background-color var(--du-fast), border-color var(--du-fast); }
+.du-artifacts-start li > button:hover { border-color: var(--du-line-strong); background-color: var(--du-surface); }
+.du-artifacts-start li > button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-artifacts-start li > button > svg:first-child { color: var(--du-accent); }
+.du-artifacts-start li > button > svg:last-child { color: var(--du-faint); opacity: 0; transition: opacity var(--du-fast); }
+.du-artifacts-start li > button:is(:hover, :focus-visible) > svg:last-child { opacity: 1; }
+.du-artifacts-start li span { flex: 1; min-width: 0; }
+.du-artifacts-start li small { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); }

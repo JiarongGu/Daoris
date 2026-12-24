@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Programs of Windows from their start to the end of everything they started (docs/rebuild/148-ending-programs.md), in the words of the
+       contract in Daoris.Hal, its one reference. Files, repositories and the distributions beside Windows are not its business:
+       Daoris.Hal.Windows puts them together. -->
+  <Import Project="..\..\Rebuild.props" />
+  <PropertyGroup>
+    <RootNamespace>Daoris.Hal.Windows</RootNamespace>
+    <Description>Windows process trees and groups for the Daoris HAL: start, ask, end and prove the end.</Description>
+    <PackageGuide>148-ending-programs.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Daoris.Hal\Daoris.Hal.csproj" />
+    <InternalsVisibleTo Include="Daoris.Hal.Windows.Processes.Tests" />
+  </ItemGroup>
+</Project>

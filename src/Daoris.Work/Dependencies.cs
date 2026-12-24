@@ -3,306 +3,240 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Kernel;
-using Daoris.Delivery;
+using Daoris.Runtime;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
+using static Daoris.Work.WorkProtocol;
 
 namespace Daoris.Work;
 
-public sealed partial class WorkService
+public sealed partial class Team
 {
-    // One way to hand work on. A child of a project's task that names neither a workspace nor a repository stays on the parent's
-    // line: the parent's brief and directions before its own words, the parent's copy branch, its own claim, waits and order. Every
-    // other child, and every child of plain work, is a part: a role at a place the sender's setting names (Configuration carries it
-    // on the session as `delegates`, each a Delegate.Target, which the part's target is compared by), in a room or in a checkout of
-    // a repository as registered, started at once with only its own words. The parent waits for every part, whatever its kind.
-    Task SplitAsync(Read read, BoardItem parent, JsonElement input)
+    // One way to hand work on. Every child is a part: a role at a place, started by itself with its own words, the files it names and the results it
+    // needs, its own result owed to this task. A child of a project's task that names neither a workspace nor a repository works within its lead's
+    // line and is given the request it serves there (Grounds.Within). Any other place is one the sender's setting names (Configuration carries it on
+    // the session as `delegates`, each a Delegate.Target, which the part's target is compared by): a room, or a checkout of a repository as
+    // registered. What was asked here goes there only in the words the sender chose. Files are those the names stand for that this task does not hold.
+    internal Message[] HandOut(BoardItem lead, JsonElement input, long seq, IReadOnlyList<string> named, string author, IReadOnlyDictionary<string, KeptFile> files)
     {
+        var person = SessionOf(author) is null;
         // A stop on record ends the request though its session is still going: nothing it sends starts more work.
-        if (parent.Stopping) throw new Refusal("The task is being stopped; nothing more is handed out.", "stopping");
+        if (lead.Stopping) throw new Refusal("The task is being stopped; nothing more is handed out.", "stopping");
         var children = input.GetProperty("children").EnumerateArray().ToArray();
-        bool IsPart(JsonElement child) => parent.Plain || child.TryGetProperty("workspace", out _) || child.TryGetProperty("repository", out _);
-        var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
-        if (ordered && children.Any(IsPart)) throw new Refusal("Parts are handed out together; leave ordered out.");
-        IReadOnlyList<string> named = read.Sender!.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
-        IReadOnlyList<string>? allowed = read.Sender.Parent is null ? null : named;
-        var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
+        var ids = children.Select((_, at) => FormattableString.Invariant($"{seq}.{at + 1}")).ToArray();
+        var needs = Needed(lead, children, ids, input.TryGetProperty("ordered", out var flag) && flag.GetBoolean());
+        // What came with the request itself goes to the parts that name it.
+        var along = Supplied(input, lead, files) ?? [];
         var changes = new List<Message>();
-        var parts = new List<string>();
-        var requests = new HashSet<(string Target, string Brief)>();
-        string? after = null;
-        foreach (var (child, at) in children.Select((c, i) => (c, i + 1)))
+        var requests = new HashSet<(string? Workspace, string? Room, string Role, string? Companion, string Repository, string Words)>();
+        foreach (var (child, at) in children.Select((c, i) => (c, i)))
         {
-            string Field(string name) => child.GetProperty(name).GetString()!;
-            var (id, title, brief, role) = (FormattableString.Invariant($"{read.Message.Seq}.{at}"), Field("title"), Field("brief"), Field("role"));
+            string? Given(string name) => child.TryGetProperty(name, out var value) ? value.GetString() : null;
+            var (title, brief, role) = (Given("title")!, Given("brief")!, Given("role")!);
             var create = child.TryGetProperty("create", out var made) && made.ValueKind == JsonValueKind.True;
-            if (create && !child.TryGetProperty("repository", out _)) throw new Refusal("Name the new repository in the part.");
-            var partRequest = IsPart(child);
-            var files = Handed(parent, child, partRequest);
-            if (!partRequest)
-            {
-                var line = new BoardItem(parent.Repository, parent.Folder, branch, title, Directions(parent) + "\n\n" + brief, role,
-                    parent.Workspace, parent.Id, after) { Materials = files };
-                // The parent will depend on this child. Validate every edge before
-                // committing any opening, including dependencies through other trees.
-                if (child.TryGetProperty("tasks", out var tasks)) line = line with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
-                // The inherited brief may contain another agent's words. Only this child's came from the caller.
-                changes.Add(Opening(id, line) with { Attrs = Attrs.None.With("partBrief", brief) });
-                if (ordered) after = id;
-                continue;
-            }
-            if (child.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
-            var given = child.TryGetProperty("workspace", out _) ? Field("workspace") : null;
-            var name = child.TryGetProperty("repository", out _) ? Field("repository") : null;
-            var repository = name is not null && map.Repositories.Contains(name) ? map.Registration(name) : null;
-            var workspace = given ?? (repository is null ? parent.Workspace : repository.Workspace);
-            var projects = workspace is null ? null : Daoris.Configuration.Delegate.ProjectsTarget(workspace, role);
-            var reaches = projects is not null && named.Contains(projects);
-            var making = name is not null && repository is null;
-            if (making && !(create && reaches && Scope.IsName(name!) && CopyClient.IsProjectName(name!)))
-                throw Unregistered(name!, workspace, reaches, create);
-            var to = To(role, workspace, name);
-            var target = Daoris.Configuration.Delegate.Target(workspace, role, name)
-                ?? throw new Refusal($"No one can be handed work as {to}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
-            // Only a repository registered in the workspace named is one of its projects: the grant reaches no other workspace's registration.
-            var covered = reaches && (making || repository is not null && repository.Workspace == workspace);
-            if (!covered && allowed is not null && !allowed.Contains(target))
-                throw new Refusal($"Your role's setting does not let you hand work to {to}."
-                    + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
-
-            var request = Asked(brief, files);
-            if (!requests.Add((target, request)))
+            var (name, room) = (Given("repository"), Given("room")?.Trim());
+            if (create && name is null) throw new Refusal("Name the new repository in the part.");
+            var part = !lead.Plain && !lead.Talks && name is null && room is null && Given("workspace") is null
+                ? new BoardItem(lead.Repository, lead.Folder, Base(lead), title, brief, role, lead.Workspace, lead.Id) { Within = true }
+                : Placed(lead, title, brief, role, Given("workspace"), room, name ?? (lead.Talks && !lead.Plain && room is null && Given("workspace") is null ? lead.Repository : null), create, named, person);
+            part = part with { Companion = Given("companion"), Materials = Handed(lead, child, along, files), Needs = needs[at] };
+            // A conversation is no task to be a part of, so the part names it instead.
+            if (lead.Talks) part = part with { Parent = null, Conversation = lead.Conversation };
+            var (to, words) = (Grounds.To(part), Asked(brief, part.Materials));
+            if (!requests.Add((part.Workspace, part.Room, role, part.Companion, part.Repository, words)))
                 throw new Refusal($"This list gives {to} the same request twice. Nothing was handed out. Send it once.", "unmoved");
-            if (Unmoved(parent, workspace, role, name ?? "", request) is { } why) throw new Refusal(why, "unmoved");
-            // A repository to be made has no folder until Copies makes it and Configuration registers it, as its part is staffed.
-            var part = new BoardItem(name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
-                { Part = true, Create = making, Materials = files };
-            changes.Add(Opening(id, part));
-            changes.Add(new(Staffing, id) { Text = "open" });
-            parts.Add(id);
+            if (Unmoved(lead, part, to, words) is { } why) throw new Refusal(why, "unmoved");
+            changes.Add(Opening(ids[at], part, author));
+            // What it needs may be back already, from a part handed out before.
+            changes.AddRange(part.Needs.Where(n => Board.Find(n) is { Settled: true }).Select(n => Noting(ids[at], Grounds.Reply(Board[n], part with { Id = ids[at] }))));
         }
-        if (parts.Count > 0) changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. parts]));
-        return AnswerAsync(read, changes.Where(c => c.Kind == Opened).Select(board.After), [.. changes]);
+        return [.. changes];
+    }
+
+    /// <summary>The branch a task's checkout starts from. A part within its lead's line starts from what the lead has committed.</summary>
+    internal string Base(BoardItem task) => jobs[task.Id].Copy?.Branch ?? From(task);
+    internal string From(BoardItem task) => task.Within ? Base(Board[task.Parent!]) : task.Branch;
+
+    // What each part starts with: the part before it where the list is ordered, and those it names, a part of the same list by its title and any
+    // other task by its id.
+    ImmutableList<string>[] Needed(BoardItem lead, JsonElement[] children, string[] ids, bool ordered)
+    {
+        var titles = children.Select(c => c.GetProperty("title").GetString()!).ToArray();
+        var behind = Board.Behind(lead.Id);
+        var needs = children.Select((child, at) =>
+        {
+            var named = child.TryGetProperty("tasks", out var tasks) ? Names(tasks).Select(One) : [];
+            return ImmutableList.CreateRange((ordered && at > 0 ? named.Prepend(ids[at - 1]) : named).Distinct());
+        }).ToArray();
+        for (var at = 0; at < needs.Length; at++)
+        {
+            var seen = new HashSet<string>();
+            var next = new Stack<string>(needs[at]);
+            while (next.TryPop(out var id))
+                if (id == ids[at]) throw Cycle();
+                else if (seen.Add(id) && Array.IndexOf(ids, id) is >= 0 and var other) foreach (var need in needs[other]) next.Push(need);
+        }
+        return needs;
+
+        string One(string name)
+        {
+            var same = ids.Where((_, i) => titles[i] == name).ToArray();
+            if (same.Length > 1) throw new Refusal($"Two parts in this list are titled {name}. Give each a title of its own.");
+            if (same.Length == 1) return same[0];
+            var task = OnBoard(lead, name, behind);
+            return task.Status == "abandoned" && task.Settled
+                ? throw new Refusal($"Task {name} ({task.Title}) came back without an answer. Send it on with redirect first, or leave it out.") : name;
+        }
+    }
+
+    // A task this one can wait for: a part it handed out, or another request on its repository's board that does not wait for it in turn.
+    BoardItem OnBoard(BoardItem task, string id, HashSet<string> behind) =>
+        Board.Find(id) is not { } other || (task.Talks ? other.Conversation != task.Conversation
+                : other.Parent != task.Id && (task.Plain || other.Repository != task.Repository))
+            ? throw new Refusal(task.Plain || task.Talks ? $"No part {id}: name another part of this list by its title, or one handed out before by its id."
+                : $"No task {id} on this board.")
+        : behind.Contains(id) ? throw Cycle() : other;
+
+    static Refusal Cycle() => new("The task would wait on itself.", "cycle");
+
+    // A part's place: where the sender's setting lets it reach, in a room or a registered repository, or one to be made where the setting allows.
+    // The person needs no setting for either.
+    BoardItem Placed(BoardItem lead, string title, string brief, string role, string? given, string? room, string? name, bool create, IReadOnlyList<string> named, bool person)
+    {
+        var repository = name is not null && Map.Repositories.Contains(name) ? Map.Registration(name) : null;
+        var workspace = given ?? (repository is null ? lead.Workspace : repository.Workspace);
+        // A part that names no place stays in the room it is handed out from.
+        if (given is null && name is null && (room ?? lead.Room) == lead.Room) room = lead.Room;
+        else if (NoRoom(room, workspace, name) is { } amiss) throw amiss;
+        bool Projects(string? at) => Daoris.Configuration.Delegate.ProjectsTarget(at, role) is { } all && named.Contains(all);
+        var any = Projects(null);
+        var reaches = any || workspace is not null && Projects(workspace);
+        var making = name is not null && repository is null;
+        if (making && !(create && (reaches || person) && workspace is not null && Scope.IsName(name!) && CopyClient.IsProjectName(name!)))
+            throw Unregistered(name!, workspace, reaches || person, create);
+        var to = Grounds.To(role, workspace, name, room);
+        var target = Daoris.Configuration.Delegate.Target(workspace, role, name, room)
+            ?? throw new Refusal($"No one can be handed work as {to}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
+        // Only a repository registered in the workspace named is one of its projects: the grant reaches no other workspace's registration.
+        // A workspace is a project without one too, where the grant is for any.
+        var covered = reaches && (making || repository is not null && repository.Workspace == workspace || any && name is null && workspace is not null)
+            // A room is part of its workspace, so whoever may be handed work there may be handed it in any of its rooms.
+            || room is not null && named.Contains(Daoris.Configuration.Delegate.Target(workspace, role)!);
+        if (!covered && !person && !named.Contains(target))
+            throw new Refusal($"Your role's setting does not let you hand work to {to}."
+                + (named.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", named.Select(Daoris.Configuration.Delegate.Reads))}."), "delegates");
+        // A repository to be made has no folder until Copies makes it and Configuration registers it, as its part is staffed.
+        return new(name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, lead.Id) { Create = making, Room = room };
+    }
+
+    /// <summary>Why work cannot go to the room named, or null where it can or none is.</summary>
+    internal static Refusal? NoRoom(string? room, string? workspace, string? repository)
+    {
+        const string code = "delegates";
+        return room is null ? null
+            : repository is not null ? new($"Room {room} takes no repository. Name the room or the repository, not both.", code)
+            : workspace is null ? new($"Name the workspace that room {room} is in. A new name opens one.", code)
+            : new[] { room, workspace }.FirstOrDefault(name => !Scope.IsName(name)) is { } wrong
+                ? new($"\"{wrong}\" names no room or workspace: a name is not blank, holds no / or \\ and does not end .grants.", code) : null;
     }
 
     // A part's repository no registration bears: refused with the names registered in its workspace, and how to make one where the grant allows.
     Refusal Unregistered(string name, string? workspace, bool reaches, bool create)
     {
         if (!reaches) return new($"{name} is not a registered repository. Register it in Settings (its repositoryFolder) first.", "delegates");
-        var there = map.Repositories.Where(r => map.Registration(r).Workspace == workspace).Order(StringComparer.Ordinal).ToArray();
+        var there = Map.Repositories.Where(r => workspace is null || Map.Registration(r).Workspace == workspace).Order(StringComparer.Ordinal)
+            .Select(r => workspace is null && Map.Registration(r).Workspace is { } at ? $"{r} in {at}" : r).ToArray();
+        var where = workspace is null ? "" : $" in {workspace}";
         return new($"{name} is not a registered repository."
-            + (there.Length == 0 ? $" None is registered in {workspace}." : $" Registered in {workspace}: {string.Join(", ", there)}.")
-            + (create ? " Choose a valid repository name." : " To make a new one there, add \"create\": true to the part."),
+            + (there.Length == 0 ? $" None is registered{where}." : $" Registered{where}: {string.Join(", ", there)}.")
+            + (workspace is null ? " A new one needs the workspace it belongs to and \"create\": true in the part."
+                : create ? " Choose a valid repository name." : " To make a new one there, add \"create\": true to the part."),
             "delegates");
     }
 
-    static string To(string role, string? workspace, string? repository) =>
-        role + (repository is null or "" ? "" : $" of {repository}") + (workspace is null ? "" : $" in {workspace}");
+    static ImmutableList<Material> Handed(BoardItem lead, JsonElement child, ImmutableList<Material> along, IReadOnlyDictionary<string, KeptFile> files) => !child.TryGetProperty("materials", out var names) ? []
+        : Once(names.EnumerateArray().Select(n => n.GetString()!).Distinct(StringComparer.Ordinal).Select(name => along.Find(m => m.Name == name) ?? File(lead, name, files)
+            ?? throw new Refusal(NoFile(lead, name) + " Nothing was handed out.")), "Nothing was handed out.");
 
-    static ImmutableList<Material> Handed(BoardItem parent, JsonElement child, bool part)
+    // The files of one batch, each under a name of its own.
+    static ImmutableList<Material> Once(IEnumerable<Material> materials, string nothing)
     {
-        if (!child.TryGetProperty("materials", out var names)) return part ? [] : parent.Materials;
-        var picked = ImmutableList<Material>.Empty;
-        foreach (var name in names.EnumerateArray().Select(n => n.GetString()!).Distinct(StringComparer.Ordinal))
-        {
-            picked = picked.Add(parent.Materials.Find(m => m.Name == name)
-                ?? throw new Refusal($"Task {parent.Id} has no material named {name}. " + (parent.Materials.IsEmpty ? "It has none."
-                    : $"It has: {string.Join(", ", parent.Materials.Select(m => m.Name))}.") + " Nothing was handed out."));
-        }
-        return picked;
+        ImmutableList<Material> given = [.. materials];
+        return given.GroupBy(f => f.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice
+            ? throw new Refusal($"Two materials in this batch are named {twice.Key}. {nothing} Give each file once, under a name of its own.") : given;
     }
+
+    // What a name stands for: a file that came with this request, else one of the task's own in its current version, else the newest an answer brought
+    // it. The words an agent was given also say where each is, so that place names it too.
+    static Material? File(BoardItem? task, string name, IReadOnlyDictionary<string, KeptFile>? files = null) =>
+        files?.GetValueOrDefault(name) is { } given ? Whole(given)
+        : task?.Materials.Find(m => m.Name == name || m.File?.Place == name) ?? task?.Notes.Where(n => n.Files is not null && Grounds.Newest(task, n))
+            .SelectMany(n => n.Files!.Where(f => f.Name == name || f.Place == name).Select(f => Whole(f) with { From = n.Session is { } run ? SessionPrefix + run : n.Author }))
+            .FirstOrDefault();
+
+    // A file from an agent's folder goes under its own name, as the person's do, so a new version replaces the one it was made from.
+    static Material Whole(KeptFile file) => new(file.Name[(file.Name.LastIndexOf('/') + 1)..], "") { File = file };
+
+    internal static bool Holds(BoardItem? task, string name) => File(task, name) is not null;
+
+    internal static string NoFile(BoardItem task, string name) => $"{(task.Talks ? "This conversation" : $"Task {task.Id}")} has no material named {name}. " + (task.Materials.IsEmpty ? "It has none."
+        : $"It has: {string.Join(", ", task.Materials.Select(m => m.Name))}.");
 
     // A request is its words and its files: the same words with other files, or another version of one, ask something else.
     static string Asked(string words, IEnumerable<Material> files) =>
-        words + string.Concat(files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"\0{f.Name}\0{f.Text}"));
+        words + string.Concat(files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"\0{f.Name}\0{f.Content}"));
 
     // A role can take another question. Compare the destination and the request on the same assignment.
-    string? Unmoved(BoardItem parent, string? workspace, string role, string repository, string request)
+    string? Unmoved(BoardItem lead, BoardItem part, string to, string words)
     {
-        var to = To(role, workspace, repository);
-        bool Same(BoardItem earlier) => earlier.Role == role && earlier.Workspace == workspace
-            && earlier.Repository == repository && Asked(earlier.Request, earlier.Materials) == request;
-        if (board.Lineage(parent).Any(Same))
+        bool Same(BoardItem earlier) => earlier.Role == part.Role && earlier.Companion == part.Companion
+            && earlier.Workspace == part.Workspace && earlier.Room == part.Room
+            && earlier.Repository == part.Repository && Asked(earlier.Request, earlier.Materials) == words;
+        if (Board.Lineage(lead).Any(Same))
             return $"Handing {to} this request word for word sends it back up the chain it came by, where it would only come round "
                 + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
-        foreach (var earlier in parent.Children.Select(c => board[c]))
+        foreach (var earlier in lead.Children.Select(c => Board[c]).Where(Same))
         {
-            if (!earlier.Part || !Same(earlier)) continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
-            if (earlier.Answers(parent))
-                return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
-                    + "nothing was handed out. Use that answer, or ask something else or do it another way.";
+            if (earlier.Answered && !Board.Outdated(earlier))
+                return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your {(lead.Talks ? "conversation" : "brief")}; "
+                    + "nothing was handed out. Use that answer. For more from the same work, send that task on with redirect.";
         }
         return null;
     }
 
-    static string[] Names(JsonElement names) => names.EnumerateArray().Select(t => t.GetString()!).Distinct().ToArray();
+    static string[] Names(JsonElement names) => [.. names.EnumerateArray().Select(t => t.GetString()!).Distinct()];
 
-    Task WaitAsync(Read read, BoardItem task, JsonElement input)
+    /// <summary>A wait on other requests of the same repository's board, or null where all of them are done. Parts are waited for already.</summary>
+    internal Message? Wait(BoardItem task, JsonElement input)
     {
-        // Plain work waits on the parts it hands out, which split already waits for; another request is not its to wait on.
         if (task.Plain) throw new Refusal("Plain work waits only for the parts it hands out, and split already waits for them.");
-        // Its parts are already waited for; by default it waits for the children on its line.
-        var ids = input.TryGetProperty("tasks", out var names) ? Names(names) : task.Children.Where(c => !board[c].Part).ToArray();
-        if (ids.Length == 0) throw new Refusal("Name tasks or split this task first.");
-        var remaining = Outstanding(task, ids);
-        if (remaining.Length == 0) return AnswerAsync(read, task);
-        var change = WaitFor(task.Id, remaining);
-        return AnswerAsync(read, board.After(change), change);
+        var behind = Board.Behind(task.Id);
+        var left = Names(input.GetProperty("tasks")).Where(id => !OnBoard(task, id, behind).Settled).Except(task.WaitingFor).ToArray();
+        return left.Length == 0 ? null : new(WorkProtocol.Waiting, task.Id) { Body = JsonSerializer.Serialize(left, Wire) };
     }
-
-    string[] Outstanding(BoardItem task, string[] ids)
-    {
-        var targets = board.Targets(task);
-        foreach (var id in ids)
-        {
-            if (targets.Contains(id)) continue;
-            if (board.Find(id)?.Repository != task.Repository)
-                throw new Refusal($"No task {id} on this board.");
-            throw new Refusal("The task would wait on itself.", "cycle");
-        }
-        return ids.Where(id => !board[id].Settled).ToArray();
-    }
-
-    static Message WaitFor(string id, IEnumerable<string> remaining) =>
-        new(Waiting, id) { Body = JsonSerializer.Serialize(remaining, Wire) };
-
-    const string Stale = "The request this part was handed out for has changed, so it was stopped; its lead starts again with the change.";
-    const string Ended = "The request this part was handed out for was stopped, so it was stopped too.";
-
-    static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
     // One path for every steer: signed by whoever gave it, the person or a lead's session, whose words are never the person's.
-    Task SteerAsync(Read read, BoardItem task, string action, JsonElement input, string author)
+    // A lead passes on a file of its own task by name alone, as it now stands.
+    internal Message[] Steer(BoardItem task, string action, JsonElement input, string author, string? seat, BoardItem? lead, IReadOnlyDictionary<string, KeptFile> files)
     {
-        var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
-        var note = new Note(author, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read))
-            { Materials = action == "redirect" ? Supplied(input) : null };
-        var body = JsonSerializer.Serialize(note, Wire);
-        var targets = subtree ? board.SteeringTargets(task) : [task];
-        var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
-        if (changes.Length == 0)
-            throw action == "resume" && targets.Any(t => t.Paused && t.Settling)
-                ? HelpersBusy() : new Refusal("There is no matching task to steer.", "changed");
-        return AnswerAsync(read, changes.Select(board.After), changes);
+        var redirect = action == "redirect";
+        var body = JsonSerializer.Serialize(new Note(author, redirect ? input.GetProperty("text").GetString()! : "", action, seat)
+            { Materials = redirect ? Supplied(input, lead, files) : null }, Wire);
+        BoardItem[] targets = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean() ? [.. Board.SteeringTargets(task)] : [task];
+        var changes = targets.Where(t => Board.Accepts(t, action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
+        if (changes.Length > 0) return changes;
+        throw action == "resume" && targets.Any(t => t.Paused && t.Settling) ? HelpersBusy()
+            : new Refusal(redirect && task is { Part: true, Settled: true }
+                ? $"Task {task.Id} is over, and the task it answered can use no more from it. Change task {task.Parent} instead."
+                : "There is no matching task to steer.", "changed");
     }
 
-    static Message Offer(string task, string session, string? text = null) =>
-        new(Offered, task) { Body = session, Text = text };
+    internal static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
-    // Whether the writer left first or the last reply arrived first, continue once on the current input.
-    static IEnumerable<Message> ContinueWriter(BoardItem task)
-    {
-        if (task.Stopping || task.Paused || !task.WaitingFor.IsEmpty) yield break;
-        if (task.Holder is { } holder)
-            yield return Offer(task.Id, holder, "All your parts have returned. Continue the request with their replies."
-                + BriefNotes(task, repliesOnly: true)) with { Re = task.Handed };
-        else if (task.LastSession is not null)
-            yield return new(Staffing, task.Id) { Re = task.Claim, Text = "woken" };
-    }
-
-    // When a request ends or changes, cancel only the work still owed to it. A nested assignment
-    // receives the same stop as any other, including cancellation of checks already under way.
-    IEnumerable<Message> WithdrawParts(BoardItem task, Message change, string reason)
-    {
-        var stop = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, reason, "stop"), Wire);
-        foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
-            foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re, Body = stop }))
-                yield return effect;
-    }
-
-    IEnumerable<Message> Effects(Message change)
-    {
-        yield return change;
-        if (change is { Kind: Changed or Returning, Body: "abandoned" })
-            foreach (var effect in WithdrawParts(board[change.Subject], change, Ended))
-                yield return effect;
-        if (change.Kind == Claimed)
-        {
-            var before = board[change.Subject];
-            // The start may have won the race with withdrawal. A direction
-            // received after dispatch was not in the brief Runtime accepted.
-            if (before.Stopping) yield return Offer(before.Id, change.Body);
-            else
-            {
-                var later = before.Notes.Take(before.Notes.Count - dispatch[before.Id].Owed.Single().Notes);
-                foreach (var redirect in later.Reverse().Where(n => n.Action == "redirect"))
-                    yield return Offer(before.Id, change.Body, Directed(redirect));
-            }
-        }
-        if (change.Kind == Noted)
-        {
-            var task = board.After(change);
-            var note = task.Notes[0];
-            // A steer that restarts a writer staffs as Resume does. A redirect sends back a
-            // claimable task its last writer left ready, ready to land or with the person.
-            if (note.Action == "resume" && task.RestartWriter && task.Claimable
-                || note.Action == "redirect" && !task.Paused && task.LastSession is not null &&
-                    (task.Claimable || task.Plain && !task.Stopping && task.Status is "checking" or "done"))
-                yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
-            if (note.Action is "redirect" or "stop")
-                foreach (var effect in WithdrawParts(task, change, note.Action == "stop" ? Ended : Stale))
-                    yield return effect;
-            // No live session can finish a yielded plain lead: its room goes back. A part with no session comes back once the stop
-            // is on record (SettleAsync); a project's checkout stays with its task.
-            if (note.Action == "stop" && task is { Plain: true, Part: false, Yielding: true, Holder: null, Status: "waiting" or "ready" }
-                && dispatch[task.Id].Copy is not null)
-            {
-                yield return new(Released, task.Id);
-                yield return new(Returning, task.Id) { Body = "ready" };
-            }
-            var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
-            if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
-                yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
-            // A change while Delivery checks a project's old request withdraws that check by the stop's own path; the writer
-            // starts again with the change once Delivery has let go, at once if it never had the submission.
-            else if (task.Redirecting && !board[task.Id].Redirecting)
-            {
-                yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
-                if (unsent) yield return new(Staffing, task.Id) { Re = change.Re, Text = "redirect" };
-            }
-            if (task.Holder is not { } holder) yield break;
-            // Runtime ends the root's helpers on Stop. A Say reaches just its
-            // addressee, so offer the words to each live member separately.
-            if (note.Stops) yield return Offer(task.Id, holder);
-            else if (note.Action == "redirect" && !task.Stopping)
-            {
-                yield return Offer(task.Id, holder, Directed(note));
-                foreach (var session in board.Helpers(holder))
-                    yield return Offer(task.Id, session, Directed(note));
-            }
-        }
-        if (change.Kind is not (Changed or Returned) || board.After(change) is not { Settled: true } ended) yield break;
-        foreach (var waiter in board.All.Where(t => t.WaitingFor.Contains(ended.Id)))
-        {
-            var left = waiter.WaitingFor.Remove(ended.Id);
-            var replied = waiter;
-            if (ended.Part && ended.Parent == waiter.Id)
-            {
-                var reply = Reply(ended, waiter);
-                replied = waiter with { Notes = waiter.Notes.Insert(0, reply) };
-                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(reply, Wire) };
-            }
-            // Abandoning a sibling before its turn can leave an earlier
-            // predecessor outstanding. A named wait owes only the named tasks.
-            if (board[ended.Id].Status == "waiting")
-            {
-                var prior = waiter.After;
-                while (prior is not null && (prior == ended.Id || board[prior].Settled)) prior = board[prior].After;
-                if (prior is not null && !left.Contains(prior)) left = left.Add(prior);
-            }
-            if (!left.IsEmpty) yield return WaitFor(waiter.Id, left);
-            else
-            {
-                yield return new(Woken, waiter.Id) { Body = ended.Id };
-                if (waiter.Yielding)
-                {
-                    foreach (var next in ContinueWriter(replied with { WaitingFor = [] })) yield return next;
-                }
-                else if (!waiter.Stopping && waiter.Holder is { } session)
-                    yield return Offer(waiter.Id, session,
-                        $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");
-            }
-        }
-    }
+    // The files an open or a change hands over, each under a name of its own within the batch; their source is whoever sent them.
+    internal static ImmutableList<Material>? Supplied(JsonElement input, BoardItem? from, IReadOnlyDictionary<string, KeptFile> files) =>
+        !input.TryGetProperty("materials", out var given) ? null
+        : Once(given.Deserialize<Material[]>(Wire)!.Select(f => f.Text is not null ? f : File(from, f.Name, files)
+            ?? throw new Refusal((from is null ? $"Give {f.Name} itself, or its text." : NoFile(from, f.Name)) + " Nothing was changed.")), "Nothing was changed.");
 }

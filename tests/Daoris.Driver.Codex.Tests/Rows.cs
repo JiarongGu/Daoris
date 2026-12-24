@@ -31,7 +31,7 @@ public abstract class Rows : Testing.CodexRows
     protected static Reading RawReply(Reading request, object result) => Codec.Read(request.State,
         JsonSerializer.Serialize(new { id = JsonElement.Parse(request.Lines.Last()).GetProperty("id"), result }));
 
-    protected internal static readonly RunStart Start = new("session", 4, new("codex", "requested", "high"), Harness.Full,
+    protected internal static readonly RunStart Start = new("session", 4, new("codex", "requested", "medium"), OwnRules.Free,
         ImmutableSortedDictionary<string, RunDoor>.Empty.Add("hand.back", new("return", "Finish", "result"))
             .Add("hand_back", new("send", "Send", "input")), [], "seed", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("codex_home", "/cast").Add("PATH", "given"));
@@ -47,9 +47,18 @@ public abstract class Rows : Testing.CodexRows
     {
         object config = level is null ? new { } : new { windows = new { sandbox = level } };
         object[] layers = [Layer(new { type = "user", file = "/cast/config.toml" }), Layer(new { type = "project", dotCodexFolder = "/work/.codex" })];
-        var folders = Reply(Initialized(launch, os), new { config, origins = new { }, layers });
-        return Codec.Rules(folders.State, folders.RuleFolders.ToDictionary(f => f, _ => Array.Empty<string>()));
+        return Listed(Ruled(Reply(Initialized(launch, os), new { config, origins = new { }, layers })));
     }
+
+    /// <summary>Every folder of command rules read, with nothing in any.</summary>
+    protected static Reading Ruled(Reading folders) => Codec.Rules(folders.State, folders.RuleFolders.ToDictionary(f => f, _ => Array.Empty<string>()));
+
+    /// <summary>The skills Codex found, by name, place and scope.</summary>
+    protected static Reading Listed(Reading ruled, params (string Name, string Path, string Scope)[] skills) => Reply(ruled, new
+    {
+        data = new[] { new { cwd = "/work", errors = Array.Empty<object>(),
+            skills = skills.Select(s => new { name = s.Name, path = s.Path, scope = s.Scope, enabled = true, description = "" }) } }
+    });
 
     protected static Reading Thread(Reading start, string reviewer = "user", object? policy = null, string sandbox = "readOnly",
         string cwd = "/work", string threadCwd = "/work", object? profile = null, params string[] sources) =>

@@ -212,13 +212,15 @@ public sealed class SessionTests
             { "harness": "{{harness}}", "doors": { "a": { "kind": "act.*", "is": "tool", "cell": "allow" },
               "k": { "kind": "act.k@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "act.n@1", "is": "plugin", "cell": "refused" } },
               "env": { "A": "1" }, "cast": { "provider": "p" }, "pinned": false, "onLimit": ["account", "agent", "wait"], "next": [],
+              "own": { "cells": { "read": "allow", "write": "allow", "run": "allow", "fetch": "allow", "helper": "allow", "other": "allow" } },
+              "setup": { "personal": ["instructions", "skills", "plugins", "mcp", "settings"], "project": ["instructions", "skills"] }, "readerSetup": { "personal": [], "project": [] },
               "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}", "askSeconds": {{profile.AskSeconds}},
               "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }
             """);
         foreach (var (name, door) in JsonNode.Parse(Given.BuiltIn.ToBody())!["doors"]!.AsObject()) expected!["doors"]![name] = door!.DeepClone();
         Assert.Equal(Prepared, reply.Kind);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(reply.Body)), reply.Body);
-        Assert.Equal(Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "rooms/m"])).With("session", "s")
+        Assert.Equal(Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "rooms/w/m"])).With("session", "s")
             .With("profile", profile.ProfileHash).With("provider", "p").With("revision", Given.FromBody(reply.Body).Revision), consumer.Attrs);
         await using var session = rig.Kernel.Attach(consumer.Id);
         await using var helper = by == "helper"

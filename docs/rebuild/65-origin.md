@@ -47,6 +47,12 @@ workspace setting covers those repositories and allows a new one. Naming an indi
 repository in a contact keeps the authority limited to that target. A workspace override on
 an assignment cannot move a repository under the wider grant.
 
+The person can also give a colleague responsibility for work across projects with
+`{ "role": "editor", "projects": "any" }`. The assignment then names the destination.
+The person can request a new repository directly in the same form. Its workspace and
+the new repository name are both required. [Note 134](134-projects-at-the-left.md) follows
+a request through two new workspaces without a repository.
+
 For example, the writer can give `split` the following assignment.
 
 ```json

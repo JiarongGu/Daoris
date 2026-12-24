@@ -65,6 +65,12 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     CancellationTokenRegistration withdrawn;
     public Given? Given { get; set; } = previous?.Given;
     public Given? Summary { get; set; }
+
+    /// <summary>The last question on its way to each session it asks. The next one to the same session follows it.</summary>
+    public Dictionary<string, Task> Asking { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The files already put in the session's folder in this life, by where Daoris keeps them.</summary>
+    public HashSet<string> Placed { get; } = new(StringComparer.Ordinal);
     public (IDriver? Driver, Card? Card) Provider { get; set; }
 
     /// <summary>The session's run, while one is open or opening.</summary>
@@ -74,8 +80,8 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
 
     public bool Post(object item) => inbox.Writer.TryWrite(item);
 
-    // Notice a stop during preparation without overtaking earlier items.
-    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do action, Func<CancellationToken, Task<T>> open, bool atLimit = false)
+    // Notice a stop during preparation without overtaking earlier items. A stop that is taken back repeats the action, where there is one to repeat.
+    public async Task<(T Result, bool Stopped)> PrepareAsync<T>(Do? action, Func<CancellationToken, Task<T>> open, bool atLimit = false)
     {
         bool Stops(object item) => item is Input.ParentEnded || item is Asked { Verb: Verb.Stop }
             && !(atLimit && deferred.TakeWhile(v => v != item).Any(v => v is Asked { Verb: Verb.ChangeLimit }));
@@ -133,7 +139,12 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         HeldWork = receipt;
         var read = receipt.Read;
         withdrawn = read.Ended.Register(() => Post(new Input.Withdrawn(read.Receipt)));
-        return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group));
+        var from = read.Sender is { } sender ? Services.From(sender) : null;
+        return new(read.Message.Message.Body, Work: new(read.Message.Seq, read.Group))
+        {
+            Files = RuntimeService.FilesOf(read.Message.Message),
+            From = from?.StartsWith(Protocol.RuntimeProtocol.SessionPrefix, StringComparison.Ordinal) == true ? from : null,
+        };
     }
 
     public void SeedRead(Receipt pending)
@@ -141,6 +152,9 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         Reading = Task.FromResult<Receipt?>(pending);
         Seed(new FromAttempt(Agent!, pending));
     }
+
+    /// <summary>What a notice to this attempt said, ahead of everything else and with nothing left to acknowledge.</summary>
+    public void Repeat(object said) => Seed(new FromAttempt(Agent!, said));
 
     public void StartWork() => HeldWork = HeldWork! with { Read = Work! with { Started = true } };
 
@@ -293,18 +307,24 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         public RunPlan.Seed? Cold { get; private set; }
         public RunMachine Machine { get; }
         public Card Card { get; }
+        public RunStart Start { get; }
+        public bool ReadsSources { get; }
 
         public Running(Life life, RunPlan.Seed seed, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
         {
             this.life = life;
-            Card = card;
+            (Card, Start, Opened) = (card, seed.Start, seed.Opened);
+            ReadsSources = seed.Window.SourceDoor is not null;
             closed = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
             Machine = machine(Send);
             opening = new RunOpening(seed.Opened, Send, Machine);
             launched = Task.Run(() => opening.StartAsync(seed, driver, closed.Token));
         }
 
-        public SessionFact.RunOpened Opened => opening.Opened;
+        /// <summary>How it was opened, at the effort it has since taken in place.</summary>
+        public SessionFact.RunOpened Opened { get; private set; }
+        public void Adjusted(SessionFact.Moved move) => Opened = Opened.At(move);
+        public Task<bool> SetEffort(string? effort, CancellationToken ct) => opening.Run is IEffortRun run ? run.SetEffort(effort, ct) : Task.FromResult(false);
         public CancellationToken Token => closed.Token;
         public Report.RunEnded? End => opening.End;
 
@@ -361,7 +381,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
                     opening.Detach();
                     Send(new SessionFact.RunWaiting(Opened.Session, Opened.Run));
                     expired.TrySetResult();
-                }, null, policy.Ending, Timeout.InfiniteTimeSpan);
+                }, null, policy.Ending + Machine.Grace, Timeout.InfiniteTimeSpan);
                 await Task.WhenAny(Task.Run(EndAsync), expired.Task).ConfigureAwait(false);
                 opening.Detach();
                 if (!until.IsCancellationRequested) await Machine.SettleAsync().ConfigureAwait(false);

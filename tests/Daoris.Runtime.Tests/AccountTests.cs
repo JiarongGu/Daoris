@@ -1,42 +1,51 @@
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Testing;
 
 namespace Daoris.Runtime.Tests;
 
-/// <summary>What a driver declares about accounts decides what Daoris checks: none for a driver with no sign-in, a home for one that keeps its login
-/// in a folder, and the account's whole environment for one that signs in without a home.</summary>
+/// <summary>What a driver declares about accounts decides what may run on them: the card alone for a driver with no sign-in, and what the account itself
+/// said for one that signs in, with a home or without.</summary>
 public sealed class AccountTests
 {
+    /// <summary>The drivers here answer without a program.</summary>
+    sealed class NoPrograms : IAccountHost
+    {
+        public StringComparer VariableNames => StringComparer.Ordinal;
+        public string Folder => "/home";
+        public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<T> RunAsync<T>(AccountStart start, Func<ProgramStreams, Func<Task<double?>>, CancellationToken, Task<T>> exchange, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
+
     const string Plain = "plain", Open = "open", Absent = "absent";
     readonly Scripted open = new(Open) { Accounts = new(null, (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, "Me", ["small"]))) };
     IReadOnlyList<ProviderReading> published = [];
-    readonly TaskCompletionSource signedIn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly TaskCompletionSource checkedAccount = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    ProviderAccounts Accounts(string accounts, StringComparer? variables = null)
+    ProviderAccounts Accounts(string accounts, Scripted? program = null)
     {
-        var drivers = new IDriver[] { new Scripted(Plain), open, new Scripted("local") { Accounts = open.Accounts! with { HomeVariable = "HOME" } } }.ToDictionary(d => d.Describe().Provider, d => (d, d.Describe()));
-        var catalog = new ProviderAccounts(drivers, null!, new FakeClock(), "/home", readings =>
+        var drivers = new IDriver[] { new Scripted(Plain), program ?? open }.ToDictionary(d => d.Describe().Provider, d => (d, d.Describe()));
+        var catalog = new ProviderAccounts(drivers, new NoPrograms(), new FakeClock(), readings =>
         {
             published = readings;
-            if (readings.SelectMany(p => p.Accounts).Any(a => a.Report.Phase == AccountPhase.SignedIn)) signedIn.TrySetResult();
+            if (readings.SelectMany(p => p.Accounts).Any(a => a.Report.Phase == AccountPhase.SignedIn || a.Problem == AccountProblem.NoProgram)) checkedAccount.TrySetResult();
         }, CancellationToken.None);
-        catalog.Configure(new([SettingsFile.Read(new(), """{"version":1,"accounts":""" + accounts + "}", Scope.Machine)], variables));
+        catalog.Configure(new([SettingsFile.Read(new(), """{"version":1,"accounts":""" + accounts + "}", Scope.Machine)], StringComparer.Ordinal));
         return catalog;
     }
 
     ProviderReading Provider(string name) => published.Single(p => p.Provider == name);
     static Account Named(string name) => new(name, System.Collections.Immutable.ImmutableSortedDictionary<string, string>.Empty, true);
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task The_home_and_editor_follow_the_platforms_variable_names(bool fold)
+    [Fact]
+    public async Task A_missing_program_is_not_a_check_still_in_progress()
     {
-        await using var catalog = Accounts("""{"local":[{"name":"day","env":{"Home":"/profile"}}]}""",
-            fold ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        var provider = Provider("local");
-        Assert.Equal(fold, provider.IgnoreCase);
-        Assert.Equal(fold, Assert.Single(provider.Accounts).CanConnect);
+        var missing = new Scripted(Open) { Accounts = new(null, (_, _, _, _) => throw new HalFault(Fault.NotFound, Open)) };
+        await using var catalog = Accounts("""{"open":[{"name":"me","env":{}}]}""", missing);
+        Assert.True(catalog.Book.Press("inspect", "inspect", null, null, null));
+        await checkedAccount.Task.WaitAsync(Patience.Token);
+        Assert.Contains("is not installed", catalog.Check(Open, Named("me"), "small").Refusal);
     }
 
     [Fact]
@@ -65,8 +74,8 @@ public sealed class AccountTests
         Assert.Null(me.Problem);
         Assert.True(me.CanConnect);
 
-        Assert.True(catalog.Press("inspect", "inspect", null, null, null));
-        await signedIn.Task.WaitAsync(Patience.Token);
+        Assert.True(catalog.Book.Press("inspect", "inspect", null, null, null));
+        await checkedAccount.Task.WaitAsync(Patience.Token);
         me = Assert.Single(Provider(Open).Accounts);
         Assert.True(me.Ready(me.Report.Phase));
         var verdict = Assert.Single(catalog.Judge("machine", null, new("builder", new(Open, "small"), []), "judge"));

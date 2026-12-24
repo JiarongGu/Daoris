@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What a caller of Hal holds: a program's streams, a lease on files, the environment a program starts in, and how a call came out. It
+       references nothing. The acts and the handle that carry a call are Daoris.Hal.Protocol's, so a driver can hold these and start nothing itself. -->
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Streams, file leases, environments and results of calls to the Daoris HAL.</Description>
+  </PropertyGroup>
+  <Import Project="..\Package.props" />
+</Project>

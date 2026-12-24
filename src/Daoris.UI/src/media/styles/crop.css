@@ -1,0 +1,262 @@
+.du-media-crop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--du-space-3);
+  min-width: 0;
+}
+
+.du-media-crop-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 340px;
+  overflow: hidden;
+  border-radius: var(--du-radius);
+  background: var(--du-sunken);
+}
+
+.du-media-crop-sheet {
+  position: relative;
+}
+
+.du-media-crop-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.du-media-crop-view > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  opacity: 0;
+  user-select: none;
+}
+
+.du-media-crop-view > img[data-ready] {
+  opacity: 1;
+}
+
+.du-media-crop-shade {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgb(24 21 17 / 0.56);
+  pointer-events: none;
+}
+
+.du-media-crop-shade[data-round] {
+  border-radius: 50%;
+}
+
+.du-media-crop-box {
+  position: absolute;
+}
+
+.du-media-crop-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(24 21 17 / 0.4), inset 0 0 0 1.5px #faf7f1;
+  cursor: move;
+  touch-action: none;
+}
+
+.du-media-crop-body[data-round] {
+  box-shadow: 0 0 0 1px rgb(250 247 241 / 0.5);
+}
+
+.du-media-crop-body[data-round]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #faf7f1;
+  border-radius: 50%;
+}
+
+.du-media-crop-body:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 2px;
+}
+
+/* 三分线，拖的时候才清楚 */
+.du-media-crop-body > i {
+  position: absolute;
+  background: #faf7f1;
+  opacity: 0.28;
+  transition: opacity var(--du-fast) var(--du-ease);
+}
+
+.du-media-crop-body[data-round] > i {
+  display: none;
+}
+
+.du-media-crop-box:active i {
+  opacity: 0.7;
+}
+
+.du-media-crop-body > i:nth-child(-n + 2) {
+  top: 0;
+  bottom: 0;
+  left: 33.33%;
+  width: 1px;
+}
+
+.du-media-crop-body > i:nth-child(2) {
+  left: 66.66%;
+}
+
+.du-media-crop-body > i:nth-child(n + 3) {
+  right: 0;
+  left: 0;
+  top: 33.33%;
+  height: 1px;
+}
+
+.du-media-crop-body > i:nth-child(4) {
+  top: 66.66%;
+}
+
+.du-media-crop-handle {
+  appearance: none;
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.du-media-crop-handle::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgb(24 21 17 / 0.35);
+  border-radius: 50%;
+  background: #faf7f1;
+}
+
+.du-media-crop-handle:focus-visible {
+  outline: none;
+}
+
+.du-media-crop-handle:hover::after,
+.du-media-crop-handle:focus-visible::after {
+  background: var(--du-accent);
+  box-shadow: 0 0 0 2px #faf7f1;
+}
+
+.du-media-crop-handle[data-handle*="n"] {
+  top: 0;
+}
+
+.du-media-crop-handle[data-handle*="s"] {
+  top: 100%;
+}
+
+.du-media-crop-handle[data-handle*="w"] {
+  left: 0;
+}
+
+.du-media-crop-handle[data-handle*="e"] {
+  left: 100%;
+}
+
+.du-media-crop-handle:is([data-handle="n"], [data-handle="s"]) {
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.du-media-crop-handle:is([data-handle="e"], [data-handle="w"]) {
+  top: 50%;
+  cursor: ew-resize;
+}
+
+.du-media-crop-handle:is([data-handle="nw"], [data-handle="se"]) {
+  cursor: nwse-resize;
+}
+
+.du-media-crop-handle:is([data-handle="ne"], [data-handle="sw"]) {
+  cursor: nesw-resize;
+}
+
+/* 边上的把手画成短横，和角上的分得开 */
+.du-media-crop-handle:is([data-handle="n"], [data-handle="s"])::after {
+  inset: 11px 4px;
+  border-radius: 3px;
+}
+
+.du-media-crop-handle:is([data-handle="e"], [data-handle="w"])::after {
+  inset: 4px 11px;
+  border-radius: 3px;
+}
+
+.du-media-crop-tools,
+.du-media-crop-foot,
+.du-media-crop-adjust,
+.du-media-crop-size,
+.du-media-crop-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-2);
+}
+
+.du-media-crop-tools,
+.du-media-crop-foot {
+  justify-content: space-between;
+}
+
+.du-media-crop-adjust {
+  gap: var(--du-space-half);
+}
+
+.du-media-crop-tilt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  width: 190px;
+}
+
+.du-media-crop-tilt output {
+  flex: none;
+  min-width: 3.6em;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.du-media-crop-size {
+  color: var(--du-subtle);
+}
+
+.du-media-measure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-1h);
+  height: var(--du-control-md);
+  padding-inline: var(--du-space-2);
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-surface);
+  font-size: var(--du-text-sm);
+}
+
+.du-media-measure:focus-within {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field);
+}
+
+.du-media-measure input {
+  width: 4.2em;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--du-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}

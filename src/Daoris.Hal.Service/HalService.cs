@@ -3,16 +3,16 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads through its handle, in read order, what its two groups read, its acts (`hal`) and the
-/// kernel's broadcasts of consumers' ends (`hal.ends`), takes each as it reads it, and carries it out, renewing its take's lease while it runs
+/// <summary>The one holder of the platform on the bus: it reads through its handle, in read order, what its two groups read, its acts (`hal`) and the ends
+/// of groups and of consumers (`hal.ends`), takes each as it reads it, and carries it out, renewing its take's lease while it runs
 /// (`38-hal-service.md`, sections 3, 5, 6 and 8).</summary>
 public sealed class HalService
 {
-    /// <summary>Its groups: its acts, under its limit of how many it carries out at once, and the consumers' ends apart, so an end never waits behind a long
-    /// act.</summary>
+    /// <summary>Its groups: its acts, under its limit of how many it carries out at once, and the ends apart, as many as there are. An end never waits
+    /// behind a long act, and the time it gives a program to finish holds up no act.</summary>
     public const string Acts = "hal", Ends = "hal.ends";
     public static Kernel.Service Member { get; } = new(Acts,
-        [HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded],
+        [HalProtocol.ProcEnded, HalProtocol.LeaseEnded, HalProtocol.WatchEnded],
         [.. HalProtocol.FileActs, .. HalProtocol.ProgramActs, .. HalProtocol.LeaseAndWatchActs], []);
 
     readonly Handle handle;
@@ -23,23 +23,24 @@ public sealed class HalService
     readonly TimeSpan lease;
     readonly TimeProvider clock;
 
-    HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, TimeSpan lease, TimeProvider clock)
+    HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, IRepositories? repositories, TimeSpan lease, TimeProvider clock)
     {
         (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
-        (programs, leases) = (new Programs(table, processes, load, clock), new Leases(files, table));
+        (programs, leases) = (new Programs(table, processes, load, clock), new Leases(files, repositories, table));
     }
 
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
     /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
-    /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup.</summary>
+    /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup. Without <paramref name="repositories"/>
+    /// every Git repository is Git's to read.</summary>
     public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, ILoad? load, int many, TimeSpan lease, TimeProvider clock,
-        CancellationToken until = default)
+        CancellationToken until = default, IRepositories? repositories = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
-        await handle.DeclareAndJoinAsync(Acts, ["file.*", "group.*", "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
-        await handle.DeclareAndJoinAsync(Ends, [Kinds.ConsumerEnded], many, lease, until: until).ConfigureAwait(false);
-        return new HalService(handle, files, processes, load, lease, clock);
+        await handle.DeclareAndJoinAsync(Acts, ["file.*", HalProtocol.OpenGroup, "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Ends, [HalProtocol.EndGroup, Kinds.ConsumerEnded], int.MaxValue, lease, until: until).ConfigureAwait(false);
+        return new HalService(handle, files, processes, load, repositories, lease, clock);
     }
 
     /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how
@@ -55,9 +56,10 @@ public sealed class HalService
                 flight.Add(([], End(holder, read)));
                 continue;
             }
-            var reach = Reach(read.Message);
+            var reach = Reach(read.Message.Message);
             Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => Overlap(p, q)))).Select(a => a.Finished)];
-            flight.Add((reach, Carry(read, earlier)));
+            // A group's end waits for what was asked of it before. Nothing waits for the end: the table refuses what comes after it at once.
+            flight.Add((read.Message.Message.Kind == HalProtocol.EndGroup ? [] : reach, Carry(read, earlier)));
         }
         await Task.WhenAll(flight.Select(a => a.Finished)).ConfigureAwait(false);
         await table.Stop().ConfigureAwait(false);
@@ -125,22 +127,14 @@ public sealed class HalService
     static long? EndOf(Stored row) =>
         row.From is null && row.Message.Kind == Kinds.ConsumerEnded && row.Message.Attrs["consumer"] is Value.Number id ? (long)id.V : null;
 
-    /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
-    /// none.</summary>
-    static object[] Reach(Stored row)
-    {
-        var m = row.Message;
-        if (!HalProtocol.ProgramActs.Contains(m.Kind)) return Files.Reach(m);
-        var reach = Programs.Reach(m);
-        return m.Kind == HalProtocol.Start && reach.Length == 0 ? [Table.Generated(row.Seq)] : reach;
-    }
+    /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of its group; none where it names none.</summary>
+    static object[] Reach(Message m) => HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : Files.Reach(m);
 
-    /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`launch/~5133` under `launch`); a path and a name never.</summary>
+    /// <summary>Two paths overlap where one is the other or under it, two groups where they are one; a path and a group never.</summary>
     static bool Overlap(object a, object b) => (a, b) switch
     {
         (FilePath p, FilePath q) => p.IsUnder(q) || q.IsUnder(p),
-        (string m, string n) => Programs.Within(m, n) || Programs.Within(n, m),
-        _ => false,
+        _ => a.Equals(b),
     };
 
     /// <summary>Acknowledges the take with the answer, which the kernel makes about the asker, then tells the act whether the answer was accepted; an

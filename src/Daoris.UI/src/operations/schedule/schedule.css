@@ -1,0 +1,57 @@
+.du-operations-schedules-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.du-operations-schedules { container: du-operations-schedules / inline-size; }
+.du-operations-schedule { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; padding: 8px 8px 8px 12px; border-radius: var(--du-radius); }
+.du-operations-schedule:hover { background-color: var(--du-hover); }
+.du-operations-schedule + .du-operations-schedule { border-top: 1px solid var(--du-line); border-start-start-radius: 0; border-start-end-radius: 0; }
+.du-operations-schedule-open { display: grid; gap: 1px; min-width: 0; padding: 2px 4px; border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
+.du-operations-schedule-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
+.du-operations-schedule[data-off] .du-operations-schedule-title { color: var(--du-subtle); }
+.du-operations-schedule-when { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-operations-schedule-when > [data-bad] { color: var(--du-danger-ink); }
+.du-operations-schedule-end { display: inline-flex; align-items: center; gap: 6px; }
+.du-operations-schedule-problem { grid-column: 1 / -1; padding-top: 8px; }
+
+.du-operations-outcomes { display: flex; gap: 3px; }
+.du-operations-outcomes > li > * { display: grid; place-items: center; width: 14px; height: 18px; padding: 0; border: 0; border-radius: 4px; background-color: var(--_soft); color: var(--_ink); }
+.du-operations-outcomes > li > button { cursor: pointer; transition: transform var(--du-fast); }
+.du-operations-outcomes > li > button:hover { transform: translateY(-1px); }
+.du-operations-outcomes [data-state="failed"] { background-color: var(--du-danger); color: var(--du-on-danger); }
+
+@container du-operations-schedules (max-width: 560px) {
+  .du-operations-schedule { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .du-operations-schedule > .du-operations-outcomes { grid-row: 2; grid-column: 2; padding: 5px 4px 0; }
+}
+
+/* ---- 接下来 ---- */
+.du-operations-upcoming { display: grid; gap: 10px; }
+.du-operations-axis { position: relative; height: 38px; margin-inline: 2px 26px; border-bottom: 1.5px solid var(--du-line-strong); }
+.du-operations-axis::before { position: absolute; bottom: -4.5px; inset-inline-start: -3px; width: 7px; height: 7px; border-radius: 50%; background-color: var(--du-ink); content: ""; }
+.du-operations-axis > span { position: absolute; top: 0; padding-inline-start: 5px; border-inline-start: 1px solid var(--du-line); height: 100%; color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.du-operations-axis > i { position: absolute; bottom: 3px; width: 3px; height: 13px; margin-inline-start: -1.5px; border-radius: 2px; background-color: var(--du-accent); opacity: 0.78; }
+.du-operations-upcoming > ol { display: grid; }
+.du-operations-upcoming h4 { padding: 8px 6px 2px; color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
+.du-operations-upcoming li > :is(button, div) { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; font: inherit; text-align: start; }
+.du-operations-upcoming li > button { cursor: pointer; }
+.du-operations-upcoming li > button:hover { background-color: var(--du-hover); }
+.du-operations-upcoming li time { font-variant-numeric: tabular-nums; font-weight: var(--du-weight-medium); }
+.du-operations-upcoming li span:not(.du-operations-time) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-operations-upcoming li small { color: var(--du-subtle); }
+
+/* ---- 编辑 ---- */
+.du-operations-editor { container: du-operations-editor / inline-size; display: grid; gap: 18px; }
+.du-operations-rule { display: grid; gap: 12px; }
+.du-operations-rule-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.du-operations-rule-line > span { color: var(--du-subtle); }
+.du-operations-rule-line > .du-forms-number { width: 116px; }
+.du-operations-rule-time { display: inline-flex; align-items: center; gap: 2px; }
+.du-operations-rule-time > :first-child { width: 128px; }
+.du-operations-days { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px !important; }
+.du-operations-days > button { justify-content: center; min-width: 0; padding-inline: 2px !important; font-variant-numeric: tabular-nums; }
+.du-operations-days > :last-child { grid-column: span 2; }
+.du-operations-next { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--du-radius); background-color: var(--du-sunken); }
+.du-operations-next h4 { margin-bottom: 4px; color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
+.du-operations-next ol { display: flex; flex-wrap: wrap; gap: 4px 18px; font-variant-numeric: tabular-nums; }
+.du-operations-next li > small { margin-inline-start: 6px; color: var(--du-subtle); }
+.du-operations-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.du-operations-editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.du-operations-editor-foot > div:first-child { flex: 1; }

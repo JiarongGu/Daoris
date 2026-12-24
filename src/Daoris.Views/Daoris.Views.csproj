@@ -1,13 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
+    <ProjectReference Include="..\Packages\Daoris.Views.Display\Daoris.Views.Display.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Delivery.Facts\Daoris.Delivery.Facts.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Work.Facts\Daoris.Work.Facts.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Runtime.Context\Daoris.Runtime.Context.csproj" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
-    <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Admission.Scheduling\Daoris.Admission.Scheduling.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
-    <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Extension.Services\Daoris.Extension.Services.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Map.Facts\Daoris.Map.Facts.csproj" />
+    <ProjectReference Include="..\Daoris.Plugins\Daoris.Plugins.csproj" />
   </ItemGroup>
 </Project>

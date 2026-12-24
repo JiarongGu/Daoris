@@ -73,6 +73,17 @@ test("each theme twin holds the same colours as the palette it copies", () => {
   assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort());
 });
 
+test("the page and the independent components name the same colour alike, by day and by night", () => {
+  const { light, dark } = palettes(readFileSync(join(src, "tokens.css"), "utf8"));
+  const theirs = new Map(Array.from(readFileSync(join(import.meta.dirname, "../Daoris.UI/src/foundation/tokens.css"), "utf8")
+    .matchAll(/--du-([\w-]+): light-dark\((#[\da-f]{6}), (#[\da-f]{6})\)/g), ([, name, day, night]) => [name, { day, night }]));
+  const pairs = [["raised", "bg"], ["overlay", "surface"], ["page", "sunken"], ["ink", "ink"], ["ink-disabled", "disabled"],
+    ...[["accent", "accent"], ["fail", "danger"], ["ok", "success"], ["you", "warning"]].flatMap(([own, their]) =>
+      [[own, their], [own + "-ink", their + "-ink"], [own + "-soft", their + "-soft"], ...own === "ok" ? [] : [["on-" + own, "on-" + their]]])];
+
+  for (const [own, their] of pairs) assert.deepEqual({ day: light[own!], night: dark[own!] }, theirs.get(their!), `${own} is ${their}`);
+});
+
 test("every ink holds 4.5:1 on every surface and every edge and mark 3:1, in both themes", () => {
   const css = readFileSync(join(src, "tokens.css"), "utf8");
   const { light, dark } = palettes(css);
@@ -81,7 +92,7 @@ test("every ink holds 4.5:1 on every surface and every edge and mark 3:1, in bot
   for (const field of ["close", "close-pressed"])
     assert.ok(close["on-close"] && close[field] && contrast(close["on-close"], close[field]) >= 4.5, field);
   for (const [name, p] of Object.entries({ light, dark })) {
-    for (const surface of ["page", "raised", "sunken"]) {
+    for (const surface of ["page", "raised", "sunken", "overlay", "hover", "selected"]) {
       for (const ink of ["ink", "ink-soft", "ink-faint", "accent-ink", "you-ink", "fail-ink", "ok-ink"])
         assert.ok(contrast(p[ink], p[surface]) >= 4.5, `${name}: ${ink} on ${surface} is ${contrast(p[ink], p[surface]).toFixed(2)}`);
       assert.ok(contrast(p["line-strong"], p[surface]) >= 3, `${name}: line-strong on ${surface}`);
@@ -89,7 +100,15 @@ test("every ink holds 4.5:1 on every surface and every edge and mark 3:1, in bot
     }
     assert.ok(contrast(p["on-accent"], p["accent"]) >= 4.5, `${name}: on-accent`);
     assert.ok(contrast(p["on-you"], p["you"]) >= 4.5, `${name}: on-you`);
-    assert.ok(contrast(p["accent-ink"], p["accent-soft"]) >= 4.5 && contrast(p["you-ink"], p["you-soft"]) >= 4.5, `${name}: ink on soft`);
+    for (const [ink, soft] of [["accent-ink", "accent-soft"], ["you-ink", "you-soft"], ["fail-ink", "fail-soft"], ["ok-ink", "ok-soft"], ["ink", "you-soft"], ["ink", "fail-soft"], ["ink", "ok-soft"]])
+      assert.ok(contrast(p[ink], p[soft]) >= 4.5, `${name}: ${ink} on ${soft}`);
+    // The white reading surface stands clear of the light rail. Dark mode preserves that hierarchy.
+    assert.ok(contrast(p.raised, "#000000") > contrast(p.page, "#000000"), name);
+    if (name === "light") assert.equal(p.raised, "#ffffff");
+    for (const grey of ["page", "raised", "sunken", "overlay", "hover", "selected", "line", "ink", "ink-soft", "ink-faint"]) {
+      const [red, green, blue] = [1, 3, 5].map(i => parseInt(p[grey].slice(i, i + 2), 16));
+      assert.ok(Math.max(red, green, blue) - Math.min(red, green, blue) <= 18, `${name}: ${grey} is a quiet grey`);
+    }
   }
 });
 

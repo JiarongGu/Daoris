@@ -5,6 +5,7 @@ using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Hal;
+using Daoris.Records;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Tests;
@@ -113,7 +114,7 @@ public sealed class ReadingTests : IAsyncLifetime
         rig = await Rig.Open(settings, [new Repository("lib", "/work", "main", null)], null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
         await rig.Window.DeclareAndJoinAsync("board", ["task.*", "delivery.*"], false, until);
         await Copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: until);
-        var work = await WorkService.OpenAsync(rig.Work, Lease, rig.Clock, until);
+        var work = await WorkService.OpenAsync(rig.Work, Lease, rig.Clock, StringComparer.Ordinal, until);
         var delivery = await DeliveryService.OpenAsync(rig.Delivery, Lease, rig.Clock, until);
         workLoop = work.RunAsync();
         deliveryLoop = delivery.RunAsync();
@@ -186,6 +187,10 @@ public sealed class ReadingTests : IAsyncLifetime
             Assert.True(sessions.Add(start.Session));
             Assert.Equal(i == 0 ? wide : close, start.Folder);
             Assert.Equal(["hand_back"], start.Doors.Keys);
+            // Its account names the request it judges by and ends with the commit it reads.
+            var asked = (SessionFact.Requested)SessionFact.Read(rig.Record().Single(Rig.Written(Requested, start.Session)).Message);
+            Assert.Equal<Source>([new("request", Person, task), new("result", "session:" + maker.Session, "abc")], asked.Sources);
+            Assert.Equal(task, asked.Reads);
             var review = checks[i].GetProperty("review");
             Assert.Equal(start.Session, review.GetProperty("session").GetString());
             Assert.Equal(i == 0 ? wideFamily : closeFamily, review.GetProperty("model").GetString());
@@ -227,9 +232,9 @@ public sealed class ReadingTests : IAsyncLifetime
         await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == "readyToLand").WaitAsync(until);
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
-        recordsLoop = (await TaskHistory.OpenAsync(rig.Records, rig.Store, Lease, rig.Clock, until)).RunAsync();
+        recordsLoop = (await RecordService.OpenAsync(rig.Records, rig.Store, TaskHistory.Watched, TaskHistory.Project(), Lease, rig.Clock, until)).RunAsync();
         var checks = (await Ask("record", new { repository = "lib", task, kind = "requirements" })).GetProperty("entries");
-        Assert.Equal(["abc", "def"], checks.EnumerateArray().Select(r => r.GetProperty("commit").GetString()).Distinct());
+        Assert.Equal(["def", "abc"], checks.EnumerateArray().Select(r => r.GetProperty("commit").GetString()).Distinct());
         var findings = (await Ask("record", new { repository = "lib", task, kind = "findings" })).GetProperty("entries");
         var earlier = Assert.Single(findings.EnumerateArray(), r => r.GetProperty("commit").GetString() == "abc"
             && r.TryGetProperty("checks", out _));
@@ -242,14 +247,14 @@ public sealed class ReadingTests : IAsyncLifetime
     public async Task A_read_only_retrospective_must_read_its_source_before_a_separate_writer_proves_and_lands_the_proposal()
     {
         var settings = JsonNode.Parse(Settings)!;
-        foreach (var (name, door) in WorkService.Doors.Where(p => p.Key is "status" or "note")
+        foreach (var (name, door) in Team.Doors.Where(p => p.Key is "status" or "note")
             .Append(new("record", Records.RecordService.Door)))
         {
             settings["doors"]![name] = JsonSerializer.SerializeToNode(new { door.Kind, @is = "tool", door.Input }, Wire);
             settings["defaults"]!["doors"]![name] = name == "record" ? "ask" : "allow";
         }
         await StartServices(settings.ToJsonString(), false);
-        recordsLoop = (await TaskHistory.OpenAsync(rig.Records, rig.Store, Lease, rig.Clock, until)).RunAsync();
+        recordsLoop = (await RecordService.OpenAsync(rig.Records, rig.Store, TaskHistory.Watched, TaskHistory.Project(), Lease, rig.Clock, until)).RunAsync();
         rig.Files.CreateFolder(FilePath.Parse("/work"));
         rig.Processes.Register("ship", (_, _) => Task.FromResult(0));
         const string repository = "lib";
@@ -273,7 +278,6 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Contains(source, builder.Turns.Single().Input.Text);
         var reader = Assert.Single(builder.Starts);
         Assert.True(reader.ReadOnly);
-        Assert.Equal(Harness.Restricted, reader.Harness);
         Assert.True(reader.Doors.Keys.ToHashSet().SetEquals(["hand_back", "record", "status"]));
         Assert.Equal(reading, reader.Folder);
         builder.Tools = [];
@@ -477,7 +481,7 @@ public sealed class ReadingTests : IAsyncLifetime
         await rig.Work.DisposeAsync();
         await workLoop.WaitAsync(until);
         var replacement = rig.Attach(rig.Work.Consumer);
-        var work = await WorkService.OpenAsync(replacement, Lease, rig.Clock, until);
+        var work = await WorkService.OpenAsync(replacement, Lease, rig.Clock, StringComparer.Ordinal, until);
         workLoop = work.RunAsync();
         try
         {

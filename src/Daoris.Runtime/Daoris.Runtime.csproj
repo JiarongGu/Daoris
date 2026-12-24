@@ -4,10 +4,15 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Runtime.Tests" />
+    <ProjectReference Include="..\Packages\Daoris.Accounts\Daoris.Accounts.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Passages\Daoris.Passages.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Runtime.Context\Daoris.Runtime.Context.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Runtime.Facts\Daoris.Runtime.Facts.csproj" />
     <ProjectReference Include="..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Commands\Daoris.Commands.csproj" />
   </ItemGroup>
 </Project>

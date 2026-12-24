@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Git repositories read inside this process, by LibGit2Sharp: the contract in Daoris.Hal, its one reference. No other project names the library. A
+       platform whose files are this system's own composes it, as Daoris.Hal.Windows does. -->
+  <Import Project="..\..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Read Git repositories and objects in process through the Daoris HAL.</Description>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
+    <ProjectReference Include="..\..\Core\Daoris.Hal\Daoris.Hal.csproj" />
+  </ItemGroup>
+</Project>

@@ -9,8 +9,10 @@
     <EmbeddedResource Include="..\Daoris.Work\Doors.json" LogicalName="Daoris.Configuration.WorkDoors.json" />
     <EmbeddedResource Include="..\Daoris.Records\Doors.json" LogicalName="Daoris.Configuration.RecordDoors.json" />
     <InternalsVisibleTo Include="Daoris.Configuration.Tests" />
+    <ProjectReference Include="..\Packages\Daoris.Accounts\Daoris.Accounts.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Configuration.Protocol\Daoris.Configuration.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
   </ItemGroup>
 </Project>

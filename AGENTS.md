@@ -76,8 +76,8 @@ Declared in `daoris.json`; look here before searching.
 - Build changed projects with `dotnet build`. `node tools/rebuild-checks.ts --plan` names the suites depending
   on the changes; run those as you work (`dotnet test` or `node --test`). Before finishing, run
   `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a step's end.
-  Checks (including `daoris check`) run serially; they and fast-forward lands reuse green receipts for the same
-  tree, base and tool version unless given `--recheck`.
+  Runs take turns. A suite (`daoris check` included) that was green on the same content and tool version is not
+  run again, by a later run or a land, unless given `--recheck`.
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#, with its checks; D6, D39). It writes no rules: it
   installs `canon/`'s help entries (`.claude/skills/` and the block's "Read when") and runs the checks as
   `daoris check`, which this repository registers in `daoris.json`. After a change to `canon/` or `daoris.json`,

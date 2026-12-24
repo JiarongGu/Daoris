@@ -251,11 +251,13 @@ public sealed class QuestionTests
         return (id, q, target);
     }
 
+    static string Answerer(Rig rig, string id) => rig.Record().Last(m => m.Message.Kind == Opened && m.Message.Subject != id).Message.Subject;
+
     async Task AnsweredOnce(Rig rig, string id, long q, string kind = Role, bool alreadyReplied = false, Scripted? answering = null)
     {
         if (!alreadyReplied) Checked(answering);
         await rig.Ran(id, 2);
-        Assert.Equal(["build", $"Answer to {q}\nchecked"], builder.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", $"Answer to {q} (for more, ask session \"{Answerer(rig, id)}\")\nchecked"], builder.Turns.Select(t => t.Input.Text));
         Assert.Single(reviewer.Turns, t => t.Input.Kind == Entry.Question);
         var record = rig.Record();
         Assert.Equal(q, Assert.Single(record, Rig.Written(Answered, id).Invoke).Message.Re);
@@ -287,11 +289,13 @@ public sealed class QuestionTests
     }
 
     [Fact]
-    public void The_ask_door_requires_exactly_one_target_and_an_absolute_deadline()
+    public void The_ask_door_requires_exactly_one_target_and_takes_only_an_absolute_deadline()
     {
         var door = RunDoor.Of(Session.Ask, new(RuntimeProtocol.Ask, DoorIs.Tool, Cell.Allow));
         var deadline = DateTimeOffset.UnixEpoch;
         const string text = "check?", session = "1";
+        Assert.Equal(new Question(text, null, null, session), Question.Read(door.ReadInput(JsonSerializer.SerializeToElement(new { text, session = SessionPrefix + session }))));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text = " ", session })));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline })));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline, role = "r", session })));
         Assert.Throws<JsonException>(() => door.ReadInput(JsonSerializer.SerializeToElement(new { text, deadline, role = (string?)null, session })));
@@ -333,7 +337,7 @@ public sealed class QuestionTests
         var outcome = (await rig.Until(m => Rig.Written(ActOutcome, id)(m) || Rig.Written(Closed, id)(m)))[^1];
         Assert.Equal("refused", Rig.Body(outcome)["end"]?.GetValue<string>());
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        Assert.Contains("deadline", driver.Refusal);
+        Assert.Contains("text", driver.Refusal);
     }
 
     [Theory, ClassData(typeof(Both))]
@@ -347,7 +351,7 @@ public sealed class QuestionTests
         await rig.Ran(review, 2);
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
         Assert.Equal((Consumer(rig, id), q), (work.From, work.Message.Re));
-        Assert.Equal("what changed?", reviewer.Turns.Last().Input.Text);
+        Assert.Equal(Rig.From(id, "what changed?"), reviewer.Turns.Last().Input.Text);
         await rig.PastLease(review, direct ? Rig.DirectLease : Rig.QueueLease);
         reviewer.Current.Text("draft");
         reviewer.Current.Text("a new test");
@@ -357,7 +361,7 @@ public sealed class QuestionTests
         Assert.Equal(q, answer.Message.Re);
         builder.Current.End("yielded");
         await rig.Ran(id, 3);
-        Assert.Equal(["build", "keep building", $"Answer to {q}\na new test"], builder.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", "keep building", $"Answer to {q} (for more, ask session \"{review}\")\na new test"], builder.Turns.Select(t => t.Input.Text));
     }
 
     [Fact]
@@ -370,11 +374,12 @@ public sealed class QuestionTests
         Assert.Equal((Consumer(rig, target), Attrs.None), (ready.About, ready.Attrs));
         var deadline = rig.Clock.Now + Rig.Ending;
         var (id, q) = await Ask(rig, deadline, target);
+        await rig.Until(Rig.Written(QuestionSent, id));
         await rig.Advance(Rig.Ending);
         await rig.Ran(id, 2);
         var work = rig.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(rig, target), deadline, q), (work.Message.About, work.Message.Deadline, work.Message.Re));
-        Assert.Equal($"Answer to {q}\n{Kinds.TimedOut}", builder.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Question.Late}", builder.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -427,13 +432,13 @@ public sealed class QuestionTests
         var target = await Reviewer(rig);
         await Park(rig, target);
         var (id, q) = await Ask(rig, rig.Clock.Now + FakeClock.Lease, kind == Direct ? target : null);
-        Assert.Equal("what changed?", (await rig.Input(target, 2, reviewer)).Text);
+        Assert.Equal(Rig.From(id, "what changed?"), (await rig.Input(target, 2, reviewer)).Text);
         await rig.Call(Stop, target);
         var interrupted = Assert.Single(rig.Store.Commits, c => c.Messages.Any(m => m.Message.Kind == WorkInterrupted));
         Assert.Contains(interrupted.Messages, Rig.Written(TurnEnded, target).Invoke);
         await rig.Ran(id, 2);
         Assert.Equal(q, rig.Record().Single(Rig.Written(Answered, id)).Message.Re);
-        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", builder.Turns.Last().Input.Text);
+        Assert.Equal($"Answer to {q}\n{Question.Gone}", builder.Turns.Last().Input.Text);
     }
 
     [Fact]
@@ -444,11 +449,11 @@ public sealed class QuestionTests
         var (id, q, target) = await Reviewing(rig);
         await rig.Call(Say, target, "next");
         reviewer.Current.Report(new Report.RunEnded("fell"));
-        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", (await rig.Input(id, 2, builder)).Text);
+        Assert.Equal($"Answer to {q}\n{Question.Gone}", (await rig.Input(id, 2, builder)).Text);
         var due = rig.Clock.Now + policy.Backoff;
         await rig.Advance(policy.Backoff);
         Assert.Equal(due, (await rig.Ran(target, 3)).At);
-        Assert.Equal(["review", "what changed?", "next"], reviewer.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["review", Rig.From(id, "what changed?"), "next"], reviewer.Turns.Select(t => t.Input.Text));
         reviewer.Current.Report(new Report.RunEnded("again"));
         await rig.Until(Rig.Became(target, SessionState.Failed));
     }
@@ -601,6 +606,8 @@ public sealed class QuestionTests
             Checked();
             await rig.RuntimeEnded;
             Assert.Contains(rig.Store.Commits, c => c.Messages.Any(Rig.Written(TurnEnded, target)) && c.Messages.Any(m => m.Message.Kind == WorkAnswer));
+            var answer = Assert.Single(rig.Record(), m => m.Message.Kind == WorkAnswer);
+            Assert.Equal(target, Assert.IsType<Value.Text>(answer.Message.Attrs[AnsweredByAttr]).V);
             Assert.DoesNotContain(rig.Record(), Rig.Written(Answered, id).Invoke);
         }
         await using var again = await rig.Restart();
@@ -666,7 +673,7 @@ public sealed class QuestionTests
         Assert.Empty(Rig.Body(context)["waiting"]!.AsArray());
         Assert.DoesNotContain(again.Record(), Rig.Written(Answered, id).Invoke);
         again.Clock.Now += Rig.QueueLease;
-        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", (await again.Input(id, 2, builder)).Text);
+        Assert.Equal($"Answer to {q}\n{Question.Gone}", (await again.Input(id, 2, builder)).Text);
         Assert.Single(again.Record(), m => m.Message.Kind == Role);
         Assert.Equal(2, reviewer.Turns.Count);
     }
@@ -737,14 +744,17 @@ public sealed class QuestionTests
     [InlineData(SessionState.Failed)]
     public async Task A_refused_withdrawal_still_commits_the_askers_terminal_step(SessionState end)
     {
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Kinds.Withdraw }, Settings, null, [builder]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = Kinds.Withdraw }, Settings, new(Rig.Ending, Retries: 0), [builder]);
         var (id, _) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
         await rig.Until(m => m.Message.Kind == Role);
         if (end == SessionState.Stopped) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
-        else if (end == SessionState.Failed) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
         else
         {
             await rig.SayAndRun(id, "finish", 2);
+        }
+        if (end == SessionState.Failed) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
+        if (end == SessionState.Done)
+        {
             builder.Current.Report(new Report.ActProposed(new(1, 2, "finish"), ActClass.Door, Session.HandBack, "built"));
         }
         await builder.Disposed.Task.WaitAsync(Patience.Token);
@@ -773,7 +783,7 @@ public sealed class QuestionTests
         var successor = Consumer(rig, id);
         await rig.Until(m => Rig.Written(Answered, id)(m) || m.Message.Kind == Role && m.From == successor);
         Assert.Equal(q, Assert.Single(rig.Record(), m => m.Message.Kind == Role).Message.Re);
-        Assert.Equal($"Answer to {q}\n{Kinds.Interrupted}", (await rig.Input(id, 2, builder)).Text);
+        Assert.Equal($"Answer to {q}\n{Question.Gone}", (await rig.Input(id, 2, builder)).Text);
     }
 
     async Task<(string Target, string Busy)> ParkAndFill(Rig rig)
@@ -873,7 +883,7 @@ public sealed class QuestionTests
         await AnsweredOnce(again, id, q, Direct);
         var work = again.Record().Single(m => m.Message.Kind == Direct);
         Assert.Equal((Consumer(again, target), q), (work.Message.About, work.Message.Re));
-        Assert.Equal(["review", "what changed?"], reviewer.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["review", Rig.From(id, "what changed?")], reviewer.Turns.Select(t => t.Input.Text));
         Assert.Equal(2, builder.Starts.Count);
     }
 
@@ -891,7 +901,7 @@ public sealed class QuestionTests
         Assert.Equal((q, deadline), (work.Message.Re, work.Message.Deadline));
         again.Clock.Now = deadline;
         await again.Ran(id, 2);
-        Assert.Equal(["build", $"Answer to {q}\n{Kinds.TimedOut}"], builder.Turns.Select(t => t.Input.Text));
+        Assert.Equal(["build", $"Answer to {q}\n{Question.Late}"], builder.Turns.Select(t => t.Input.Text));
         await using var last = await again.Restart(new Scripted(Rig.Provider), Rig.Machine());
         await last.Until(Rig.Became(id, SessionState.Done));
         Assert.Single(last.Record(), m => m.Message.Kind == Role);

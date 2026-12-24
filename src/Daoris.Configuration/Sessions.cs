@@ -3,12 +3,18 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Daoris.Kernel;
+using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
-public sealed record LaunchCheck(bool HarnessSupported, bool ModelAvailable, string[] MissingVariables);
+/// <summary>One cast of a role checked for a launch without one (note 80): why its driver cannot carry the role, why no account of it is ready, and the
+/// variables its launch still lacks.</summary>
+public sealed record LaunchCheck(Cast Cast, Unfit? Unfit, string? Refusal, string[] MissingVariables)
+{
+    public bool Ready => Unfit is null && Refusal is null && MissingVariables.Length == 0;
+}
 
 /// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast, limit policy, compaction and
 /// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
@@ -23,18 +29,29 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     public string[]? Asking { get; init; }
     public IReadOnlyDictionary<string, Cell>? Effective { get; init; }
-    public LaunchCheck? Launch { get; init; }
+    /// <summary>The role's rules on the provider's own acts, in force when this was read.</summary>
+    public OwnRules Own { get; init; } = OwnRules.None;
+    /// <summary>The cast given and then each cast that may follow it, in order, as an explain checks them.</summary>
+    public ImmutableArray<LaunchCheck>? Launch { get; init; }
     public bool Pinned { get; init; }
     public string? AccountId { get; init; }
+    /// <summary>The site the chosen account lives at, whose spelling <see cref="Env"/> is in. None for the system Daoris runs on.</summary>
+    public string? Site { get; init; }
     public int AskSeconds { get; init; } = Profile.DefaultAskSeconds;
     public string? Refusal { get; init; }
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
     public ImmutableArray<Cast> Next { get; init; } = [];
     public string? Instructions { get; init; }
+    /// <summary>The companion who takes the role up, by the name the settings give them.</summary>
+    public string? Named { get; init; }
     /// <summary>Whether the session may take a reader's fix of its result back once (D43). Off unless the role sets it.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReviseOnce { get; init; }
+    /// <summary>What a session brings of the setup its maker's program already has, and what a reader brings (note 117).</summary>
+    public Setup Setup { get; init; } = Setup.Usual;
+    public Setup ReaderSetup { get; init; } = Setup.None;
     [System.Text.Json.Serialization.JsonIgnore] public ImmutableArray<Delegate> Delegates { get; init; } = [];
+    [System.Text.Json.Serialization.JsonIgnore] internal ImmutableArray<Mate> Mates { get; init; } = [];
     public string GivenHash => Hashes.Given(this);
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
     public ImmutableSortedDictionary<string, string>? Files { get; init; }
@@ -80,6 +97,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
             ["cast.account"] = Json(Cast.Account),
             ["askSeconds"] = Json(AskSeconds),
             ["reviseOnce"] = Json(ReviseOnce),
+            ["setup.personal"] = Json(Setup.Personal),
+            ["setup.project"] = Json(Setup.Project),
         };
         foreach (var (name, value) in Env) values[$"env.{name}"] = Json(value);
         foreach (var (name, door) in Doors)
@@ -104,10 +123,12 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     }
 
     /// <summary>The attributes with `delegates` as this given holds them, whatever they held before: each target's <see cref="Delegate.Target"/>,
-    /// and none where the role names no one, so a reload that revokes or narrows them reaches the consumer Work judges a split by.</summary>
+    /// and none where the role names no one, so a reload that revokes or narrows them reaches the consumer Work judges a split by. The companions there are
+    /// go the same way.</summary>
     public Attrs Delegating(Attrs attrs)
     {
-        var kept = attrs.All.Where(a => a.Key != "delegates").Aggregate(Attrs.None, (all, a) => all.With(a.Key, a.Value));
+        var kept = attrs.All.Where(a => a.Key is not ("delegates" or Mate.Attr)).Aggregate(Attrs.None, (all, a) => all.With(a.Key, a.Value));
+        if (!Mates.IsDefaultOrEmpty) kept = kept.With(Mate.Attr, Mate.Carried(Mates));
         return Delegates.IsDefaultOrEmpty ? kept
             : kept.With("delegates", Value.List([.. Delegates.Select(d => d.Carried).OfType<string>()]));
     }
@@ -115,13 +136,14 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>Keep the attempt's permissions and queues when binding a separately resolved cast.</summary>
     public Given WithCastFrom(Given choice) => this with
     {
-        Cast = choice.Cast, Env = choice.Env, AccountId = choice.AccountId, Pinned = choice.Pinned, Refusal = choice.Refusal,
+        Cast = choice.Cast, Env = choice.Env, AccountId = choice.AccountId, Site = choice.Site, Pinned = choice.Pinned, Refusal = choice.Refusal,
     };
 
     public static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
-            { Pinned = profile.Pinned, AccountId = profile.AccountId, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
-                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates, ReviseOnce = profile.ReviseOnce };
+            { Pinned = profile.Pinned, AccountId = profile.AccountId, Site = profile.Selected?.Site, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
+                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Named = profile.Named, Delegates = profile.Delegates, Mates = profile.Mates, ReviseOnce = profile.ReviseOnce,
+                Setup = profile.Setup, ReaderSetup = profile.ReaderSetup };
 }
 
 /// <summary>An attempt keeps its role and place for reload, the consumer attributes and the reply given to the runtime.
@@ -154,10 +176,12 @@ sealed record Session(string Role, Place Place, Attrs Attrs, Given Given, Accoun
 /// retire after the last consumer leaves. A refused join ends the new consumer and undoes only its own registration.
 /// The queues the settings declare are declared as they are read. Its requests, the asks and the reloads come one at a time, as configuration
 /// reads them. <paramref name="lease"/> is how long a take of a queue holds unrenewed.</summary>
-sealed class Sessions(Handle handle, TimeSpan lease)
+sealed class Sessions(Handle handle, Services services, TimeSpan lease)
 {
     readonly Dictionary<Key, Session> live = [];
     public StringComparer Variables { get; init; } = StringComparer.Ordinal;
+    /// <summary>The person's own search path as it is now (<see cref="Profile.Found"/>).</summary>
+    public Func<string?>? SearchPath { get; init; }
 
     // Only sessions left on older profiles can still hold a grant absent from the listing.
     public SwitchFailure[] Failures => [.. live.Where(p => p.Value.SwitchError is not null)
@@ -209,7 +233,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             if (!live.TryGetValue(key, out session!))
             {
                 var profile = Profile.Resolve(settings, place, role, ConfigurationService.RequestedCast(m), except,
-                    Text(m, "selection") == "automatic", load, Variables);
+                    Text(m, "selection") == "automatic", load, Variables).Found(SearchPath);
+                if (Text(m, "companion") is { } who) profile = Companion.Of(settings, who).Take(profile);
                 session = await OpenAsync(key, m, role, place, profile, revision, reuse).ConfigureAwait(false);
             }
             else if (reuse is not null && Text(m, "kind") != "helper") live.Remove((key.Session, key.Attempt - 1));
@@ -256,8 +281,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             {
                 var was = live[key];
                 if (was.Given.Revision == revision) { was.SwitchError = null; continue; }
-                var profile = Profile.Reload(settings, was, Variables);
-                var given = Plans.ForRun(was.Consumer, profile, revision);
+                var profile = Profile.Reload(settings, was, Variables).Found(SearchPath);
+                var given = Plans.ForRun(was.Consumer, profile, revision, was.Role, was.Place, services);
                 var attrs = given.Delegating(was.Attrs.With("profile", given.ProfileHash).With("revision", revision));
                 var next = was.WithRules(profile) with { Attrs = attrs, Given = given };
                 await RegisterFirstAsync(profile).ConfigureAwait(false);
@@ -279,13 +304,13 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             }
     }
 
-    public Asking Ask(JsonNode ask, Folder settings) => Plans.Ask(settings.Services, live, sets, settings.Files, ask);
+    public Asking Ask(JsonNode ask, Folder settings) => Plans.Ask(services, live, sets, settings.Files, ask);
 
     public bool InForce(Asking asked) => live.Values.Any(s => s.Consumer == asked.Session!.Consumer && asked.Matches(s.Doors, Cell.Allow));
 
     async Task<Session> OpenAsync(Key key, Message request, string role, Place place, Profile profile, string revision, long? reuse)
     {
-        var given = Plans.ForRun(reuse, profile, revision);
+        var given = Plans.ForRun(reuse, profile, revision, role, place, services);
         if (reuse is not null && Text(request, "kind") == "helper")
         {
             var child = given.ConsumerAttrs("helper", key.Session, place).With("role", role);
@@ -295,6 +320,8 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
 
         var attrs = Plans.Agent(given, key.Session, role, place);
+        // Records answers an independent reader by the work it checks. Each attempt of the session keeps the mark.
+        if (Text(request, "reads") is { } reads) attrs = attrs.With("reads", reads);
         var session = new Session(role, place, attrs, given, profile.Selected).WithRules(profile);
         if (reuse is not null)
         {

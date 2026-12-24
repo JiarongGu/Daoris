@@ -1,0 +1,109 @@
+/* ---------- 勾选与单选 ---------- */
+
+.du-forms-option-line { display: inline-flex; align-items: flex-start; gap: 9px; min-width: 0; max-width: 100%; cursor: pointer; }
+.du-forms-option-line[data-size="sm"] { font-size: var(--du-text-sm); gap: 8px; }
+.du-forms-option-line[data-size="lg"] { font-size: calc(var(--du-text-md) + 1px); gap: 10px; }
+.du-forms-option-line.is-disabled { color: var(--du-disabled); cursor: not-allowed; }
+.du-forms-option-line.is-disabled .du-forms-about { color: var(--du-disabled); }
+.du-forms-option-words { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.du-forms-choice-title { display: inline-flex; align-items: center; gap: 7px; }
+
+.du-forms-box {
+  flex: none;
+  position: relative;
+  display: inline-grid;
+  place-content: center;
+  width: 17px;
+  height: 17px;
+  margin: calc((1.5em - 17px) / 2) 0 0;
+  padding: 0;
+  border: 1.5px solid var(--du-line-strong);
+  border-radius: 5px;
+  background: var(--du-surface);
+  color: var(--du-on-accent);
+  appearance: none;
+  cursor: inherit;
+  transition: background var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
+}
+
+.du-forms-box.is-round { border-radius: 50%; }
+.du-forms-box.is-drawn { margin-top: 0; pointer-events: none; }
+:is(.du-forms-option-line:hover .du-forms-box, .du-forms-item:hover .du-forms-box):not(:checked, .is-on, .is-some, :disabled) { border-color: var(--du-subtle); }
+.du-forms-box:is(:checked, :indeterminate, .is-on, .is-some) { border-color: var(--du-accent); background: var(--du-accent); }
+.du-forms-box:focus-visible { outline: none; box-shadow: var(--du-focus); }
+.du-forms-box:active:not(:disabled) { box-shadow: 0 0 0 4px var(--du-hover); }
+.du-forms-option-line[data-tone="danger"] .du-forms-box:not(:checked),
+[data-tone="danger"] > .du-forms-choices-body .du-forms-box:not(:checked) { border-color: var(--du-danger); }
+.du-forms-box:disabled { border-color: var(--du-line); background: var(--du-muted); }
+.du-forms-box:disabled:is(:checked, :indeterminate) { border-color: transparent; background: var(--du-disabled); }
+
+.du-forms-box::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: currentcolor;
+  clip-path: polygon(14% 47%, 4% 58%, 39% 92%, 97% 23%, 85% 12%, 38% 68%);
+  transform: scale(0.4);
+  opacity: 0;
+  transition: transform var(--du-fast) var(--du-ease-spring), opacity var(--du-fast);
+}
+
+.du-forms-box:is(:checked, .is-on)::after { opacity: 1; transform: none; }
+.du-forms-box:is(:indeterminate, .is-some)::after { clip-path: inset(4px 0.5px round 1px); opacity: 1; transform: none; }
+.du-forms-box.is-round::after { width: 7px; height: 7px; border-radius: 50%; clip-path: none; }
+
+.du-forms-choices { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.du-forms-choices-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.du-forms-choices > .is-all { padding-bottom: 9px; border-bottom: 1px solid var(--du-line); align-self: stretch; }
+.du-forms-choices[data-look="inline"] > .du-forms-choices-body { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
+.du-forms-choices[data-look="cards"] > .du-forms-choices-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+
+.du-forms-card { padding: 11px 13px; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); transition: border-color var(--du-fast) var(--du-ease), background var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease); }
+.du-forms-card:hover:not(.is-disabled) { border-color: var(--du-line-strong); }
+.du-forms-card:has(input:checked) { border-color: var(--du-accent); background: color-mix(in srgb, var(--du-accent) 5%, var(--du-surface)); box-shadow: inset 0 0 0 1px var(--du-accent); }
+.du-forms-card:has(input:focus-visible) { box-shadow: var(--du-focus); }
+.du-forms-card .du-forms-box:focus-visible { box-shadow: none; }
+.du-forms-card.is-disabled { background: var(--du-sunken); }
+.du-forms-card .du-forms-choice-title { font-weight: var(--du-weight-medium); }
+
+/* ---------- 开关 ---------- */
+
+.du-forms-switch { flex: none; position: relative; width: 34px; height: 20px; margin-top: calc((1.5em - 20px) / 2); border-radius: 10px; background: color-mix(in srgb, var(--du-ink) 24%, var(--du-surface)); transition: background var(--du-normal) var(--du-ease); }
+.du-forms-switch.is-on { background: var(--du-accent); }
+.du-forms-switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.du-forms-switch i { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #fff; color: var(--du-accent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.22); transition: transform var(--du-normal) var(--du-ease), width var(--du-fast) var(--du-ease); }
+.du-forms-switch.is-on i { transform: translateX(14px); }
+/* 按下时圆钮拉长一点，松开前就知道会动 */
+.du-forms-option-line:active .du-forms-switch:not(.is-busy) i { width: 19px; }
+.du-forms-option-line:active .du-forms-switch.is-on:not(.is-busy) i { transform: translateX(11px); }
+.du-forms-switch:has(input:focus-visible) { box-shadow: var(--du-focus); }
+.is-disabled > .du-forms-switch { background: var(--du-line-strong); }
+.is-disabled > .du-forms-switch i { background: var(--du-surface); box-shadow: none; }
+.du-forms-option-line.is-trailing { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 24px; }
+
+/* ---------- 分段 ---------- */
+
+.du-forms-segments { position: relative; isolation: isolate; display: inline-flex; max-width: 100%; height: var(--du-control-md); padding: 3px; border-radius: var(--du-radius); background: var(--du-muted); overflow: auto hidden; scrollbar-width: none; }
+.du-forms-segments[data-size="sm"] { height: var(--du-control-sm); padding: 2px; border-radius: calc(var(--du-radius) - 2px); font-size: var(--du-text-sm); }
+.du-forms-segments[data-size="lg"] { height: var(--du-control-lg); }
+.du-forms-segments.is-fill { display: flex; }
+.du-forms-field-body > .du-forms-segments:not(.is-fill) { align-self: flex-start; }
+.du-forms-segment { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: calc(var(--du-radius) - 3px); color: var(--du-subtle); font-weight: var(--du-weight-medium); white-space: nowrap; cursor: pointer; transition: color var(--du-fast) var(--du-ease); }
+.is-fill > .du-forms-segment { flex: 1 1 0; min-width: 0; }
+.du-forms-segments[data-size="sm"] > .du-forms-segment { padding: 0 9px; }
+.du-forms-segment input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.du-forms-segment:hover, .du-forms-segment.is-on { color: var(--du-ink); }
+.du-forms-segment.is-disabled, .is-disabled > .du-forms-segment { color: var(--du-disabled); cursor: not-allowed; }
+.du-forms-segment:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--du-accent); }
+.du-forms-segment-thumb { position: absolute; z-index: -1; inset-block: 3px; left: 0; border-radius: calc(var(--du-radius) - 3px); background: light-dark(var(--du-raised), color-mix(in srgb, var(--du-ink) 14%, var(--du-muted))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--du-ink) 6%, transparent), var(--du-shadow-1); transition: transform var(--du-normal) var(--du-ease), width var(--du-normal) var(--du-ease); }
+.du-forms-segments[data-size="sm"] > .du-forms-segment-thumb { inset-block: 2px; }
+
+/* ---------- 点亮的小块 ---------- */
+
+.du-forms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.du-forms-chip-choice { display: inline-flex; align-items: center; gap: 5px; height: var(--du-control-sm); padding: 0 11px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-full); background: transparent; color: var(--du-ink); font-size: var(--du-text-sm); cursor: pointer; transition: background var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease); }
+.du-forms-chips[data-size="sm"] .du-forms-chip-choice { height: var(--du-control-xs); padding: 0 9px; font-size: var(--du-text-xs); }
+.du-forms-chips[data-size="lg"] .du-forms-chip-choice { height: var(--du-control-md); padding: 0 14px; font-size: var(--du-text-md); }
+.du-forms-chip-choice:hover:not([aria-disabled]) { background: var(--du-hover); }
+.du-forms-chip-choice.is-on { border-color: var(--du-accent-line); background: var(--du-accent-soft); color: var(--du-accent-ink); font-weight: var(--du-weight-medium); }
+.du-forms-chip-choice[aria-disabled] { border-color: var(--du-line); color: var(--du-disabled); cursor: not-allowed; }

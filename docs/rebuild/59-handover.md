@@ -97,7 +97,8 @@ own rules for corrections and restarts.
   for the role and give the role's cast a `next` list. The trial used Claude followed by Codex
   with Claude also listed as a possible return. The [runtime](41-runtime.md) chooses an unused
   provider and resolved model, ignoring account changes. The receiver keeps the conversation,
-  the role's permissions and the caller's note. A failed choice tells the sender to finish.
+  the role's permissions and the caller's note, and is told [what is still out](171-taking-over.md).
+  A failed choice tells the sender to finish.
   One accepted transfer per sender prevents that failure from triggering another transfer.
 - The [window](51-surface.md) distinguishes an agent's handover, a person's intervention and a
   [limit](44-limits.md) switch. The latter two have separate reasons for choosing a cast.

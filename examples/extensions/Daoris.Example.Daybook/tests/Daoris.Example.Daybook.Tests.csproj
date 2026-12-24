@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The service on a real kernel, with the real Hal over a folder of this machine. The Daoris host is not here. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <!-- The service's own output holds none of these, so the tests name what they run it on. -->
+  <ItemGroup Condition="'$(DaorisVersion)' != ''">
+    <PackageReference Include="Daoris.Extension.Services" Version="$(DaorisVersion)" />
+    <PackageReference Include="Daoris.Runtime.Facts" Version="$(DaorisVersion)" />
+    <PackageReference Include="Daoris.Hal.Service" Version="$(DaorisVersion)" />
+    <PackageReference Include="Daoris.Hal.Windows" Version="$(DaorisVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DaorisVersion)' == ''">
+    <ProjectReference Include="..\..\..\..\src\Daoris.Extension.Services\Daoris.Extension.Services.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Packages\Daoris.Runtime.Facts\Daoris.Runtime.Facts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Example.Daybook.csproj" />
+  </ItemGroup>
+</Project>

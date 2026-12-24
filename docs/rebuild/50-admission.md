@@ -5,16 +5,19 @@
 Hal and before recovery. The kernel judges the request and each Hal call. A grant
 does not give permission to start a program.
 
+The queue, the judge, the ticket and the costs are [a package of their own](176-sharing-a-machine.md) that any host
+can use. The service brings it the bus: asks, a reading through Hal, a file in the home and the end of a consumer.
+
 ## One door
 
 Send `admission.ask@1` through `AdmissionService.AskAsync` with the family
 (`session` or `program`), cost key, repository, session and optional first estimate
 and span. The request's deadline is for taking it. Admission answers the take with
-a queued [ticket](../../src/Daoris.Admission/Ticket.cs) before any Hal call.
+a queued [ticket](../../src/Packages/Daoris.Admission.Scheduling/Ticket.cs) before any Hal call.
 If the answer fails, the taker retires the ticket and gives the take back at once.
 If shutdown closes the queue before the ticket reaches it, the taker retires it.
-One loop applies arrivals, releases, samples and beats in posting order while the
-taker keeps answering. A caller can await `FirstLook` for the initial decision or
+One loop applies the arrivals, releases, samples and beats posted since its last look, in their order, and then
+looks once for all of them. The taker keeps answering meanwhile. A caller can await `FirstLook` for the initial decision or
 load fault, or keep doing other work while awaiting `Granted`. Each [program check](49-layer-5.md#delivery)
 uses its declared name as cost key, the task repository and the builder session.
 Its run bound starts at the grant and uses the adjusted minutes.
@@ -44,8 +47,10 @@ and uses the provider as cost key. Recovery after restart asks again in record o
 the recorded assignment, including a queued session's, or the role if no provider
 is known yet. Recovery waits only for tickets. Each life bounds its first look
 by the runtime lease, including a parked reader's try.
-If preparation resolves a different provider the runtime releases
-the old ticket and asks under that provider's key, losing its age. A parked reader
+If another provider goes on with the session, by a move or because preparation resolved
+a different one, the runtime asks under that provider's key and lets the new ticket
+[take over](176-sharing-a-machine.md#what-holds-in-every-host) the place, the position in the queue and its age.
+A session that has to wait out a limit instead gives its place up. A parked reader
 tries with `NoWait` for role work. A miss at the first look returns the work
 without keeping or displaying a wait. Direct work can wait. Cancellation of a
 queued ticket's `Granted` posts a failure to the life still holding it.
@@ -57,8 +62,8 @@ preparation, the replacement listens for the grant in its own inbox.
 
 ## What fits
 
-[Headroom](../../src/Daoris.Admission/Headroom.cs) looks on each ask and on release
-if anyone waits. One in-memory timer wakes at the earlier of the next one-second
+[Headroom](../../src/Packages/Daoris.Admission.Scheduling/Headroom.cs) looks after asks and releases
+if anyone waits. What arrived together shares a look. One in-memory timer wakes at the earlier of the next one-second
 beat and the first patience span due. Later looks cannot postpone it. A span
 crossed while publishing the judgement calls for another look immediately.
 Each look makes one [load call](38-hal-service.md#6-groups-and-programs).
@@ -120,31 +125,30 @@ wait already in progress. A new stream starts with no old readings.
 
 [Delivery](../../src/Daoris.Delivery/Programs.cs) tracks the program's Hal group from
 opening to settlement. After recording the outcome and ending the group, teach the
-peak bytes and processor seconds per elapsed second only on a pass with a final
-reading. Measure from group open through group end, excluding the result write.
+peak bytes and processor seconds per elapsed second only on a pass with a complete
+final reading. Measure from group open through group end, excluding the result write.
 The ticket wait and proof copy preparation are outside the sample.
 
 [RunMachine](../../src/Daoris.Runtime/RunMachine.cs) tracks each group as it opens.
 It sums its own run's final peaks and processor times from `group.end@1` and
 measures wall time on the host clock from the first successful group open through
 the end of `SettleAsync`, including time spent collecting all group end replies.
-`Input.Settled` carries those totals. After the settlement commits,
-[Commit](../../src/Daoris.Runtime/Commit.cs) alone teaches the peak sum and
-processor seconds per wall second under the provider that ran. A successful
+`Cost.Of` turns them into the cost that `Input.Settled` carries. After the settlement commits,
+[Commit](../../src/Daoris.Runtime/Commit.cs) alone teaches it under the provider that ran. A successful
 compaction teaches its own provider even while the work ticket stays held.
-Skip failures, unexpected deaths, lost runs, incomplete readings, zero elapsed
-time and empty runs. Without a place there is no ticket to teach, so the run
+Skip failures, unexpected deaths, lost runs, zero elapsed time, empty runs and readings that are missing or
+cover [only part](176-sharing-a-machine.md#what-holds-in-every-host) of the programs. Without a place there is no ticket to teach, so the run
 still settles and contributes no sample. The settlement commit and later writes
 take no part in the measured time.
 
-[Costs](../../src/Daoris.Admission/Costs.cs) keeps only the last three successful
-samples per family and key in `admission/costs.json` under the home. On the first
-arrival the judge opens a Hal write lease and reads the file before looking at
-load. The lease covers subsequent whole-file replacements. This keeps the file
+[Costs](../../src/Packages/Daoris.Admission.Scheduling/Costs.cs) keeps only the last three successful
+samples per family, key and repository. [CostFile](../../src/Daoris.Admission/CostFile.cs) has them in
+`admission/costs.json` under the home. On the first arrival it opens a Hal write lease and
+reads the file before the first look at the load. The lease covers subsequent whole-file replacements. This keeps the file
 out of the host recovery deadline. A failed open or read retires that ticket
-and the next arrival tries again. Estimate each dimension separately at
-110 percent of its largest sample, rounding bytes up. For a new key use the
-caller's estimate or a starting estimate of 512 MiB and half a processor for a
+and the next arrival tries again. A file that opens but cannot be understood is reported and learned again.
+Estimate each dimension separately at 110 percent of its largest sample from this repository, rounding bytes up.
+For work new to the repository use the caller's estimate, then the last samples of that key elsewhere, then a starting estimate of 512 MiB and half a processor for a
 session, 1 GiB and one processor for a program. There is no user setting.
 
 The service catches faults each turn and runs until its handle ends. A failed cost

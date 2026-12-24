@@ -129,11 +129,11 @@ window while the native picker is visible and checks that both processes exit.
    > Call hand_back now with the result violet. Use no other tools.
 
    The receipt settles to **Allowed once**. The action reads **Done**, the
-   session moves to **Earlier** and the composer goes away. Check **Output**
-   under **Session evidence** for `violet`. Reopen once more and select the same
+   session moves to **Earlier** and the composer goes away. Open **Context** beside
+   the title and check **Output** under **Session evidence** for `violet`. Reopen once more and select the same
    brief to confirm the result and both receipts. **Allowed once** stays at the
-   foot of the session. Expand **Session evidence** to see **Refused** above the
-   session fields. Scroll within that panel if needed. Close the window.
+   foot of the session. **Session evidence**, at the end of **Context**, shows
+   **Refused** above the session fields. Close the window.
 
 If a turn's tools fail, check the launch environment first. With the single
 directory above, Windows gives the CLI only `SystemRoot`, `CODEX_HOME` and a
@@ -141,7 +141,7 @@ one-directory `PATH`. The steward verified `codex --version` and `codex login st
 in that environment. The signed-in turns used only `hand_back`. Whether other
 tools need `TEMP`, more directories on `PATH` or other variables remains open.
 
-If a turn fails to open, expand its run and **Session evidence** for the exit
+If a turn fails to open, expand its run, and **Session evidence** in **Context**, for the exit
 and reason. Record the CLI version and the first step that differed. Keep
 machine paths, account data and raw provider traffic out of tracked files.
 

@@ -25,20 +25,12 @@ static class HandOffs
         return worked;
     }
 
-    // Reapply today's role, including its account and effort. Yesterday's resolved account grants no pin.
-    internal static Cast? Recipient(Cast target, Given role, Func<Cast, Card?> describe)
-    {
-        bool Same(Cast cast) => describe(cast) is { } card && Used(cast, card) == Used(target, card);
-        if (Same(role.Cast)) return null;
-        return role.Cast.Following(role.Next, role.Pinned).FirstOrDefault(Same);
-    }
-
-    /// <summary>The role's next casts a hand-over may name: with a driver, never one that has worked on the session.</summary>
+    /// <summary>The role's next casts a hand-over may name: one whose driver can carry the role, never one that has worked on the session.</summary>
     internal static ImmutableArray<Cast> Left(Session s, Given given, Cast current, Func<Cast, Card?> describe)
     {
         var worked = Worked(s, current, describe);
-        return [.. given.Next.Where(cast => (given.Pinned ? current.Binding(cast) : cast) is { } bound
-            && describe(bound) is { } card && !worked.Contains(Used(bound, card)))];
+        return [.. given.Next.Where(cast => (given.Pinned ? current.Binding(cast) : cast) is { } bound && describe(bound) is var card
+            && Fitness.Of(bound, card, given.Own, s.ReadOnly) is null && !worked.Contains(Used(bound, card)))];
     }
 
     // A cast that already gave up the work must finish if the move fell through. It cannot offer it again,
@@ -78,9 +70,4 @@ static class HandOffs
         try { return JsonElement.Parse(input).GetProperty("text").GetString(); }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
     }
-
-    /// <summary>The next input the receiving agent gets: its own word to go on with the note, which carries even where a provider
-    /// cannot replay another's tool calls.</summary>
-    internal static string Continue(Cast from, string text) =>
-        $"continue\n\nThe agent before you ({from.Provider}{(from.Model is null ? "" : "/" + from.Model)}) handed this work over to you:\n{text}";
 }

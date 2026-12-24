@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Work;
 using Xunit;
 using static Daoris.Views.Tests.TaskFacts;
@@ -16,7 +17,7 @@ public sealed class LessonTests
         new(id, task, null, repository, role, author, text, why, replaces, withdrawn, Day);
 
     static Message Learned(Lesson lesson) =>
-        new(WorkService.Learned, lesson.Task) { Body = JsonSerializer.Serialize(lesson, Messages.Json) };
+        new(RuntimeProtocol.Learned, lesson.Task) { Body = JsonSerializer.Serialize(lesson, Messages.Json) };
 
     [Fact]
     public void A_finished_task_shows_its_scopes_lessons_with_their_history_and_repaints_when_another_task_learns()
@@ -77,5 +78,24 @@ public sealed class LessonTests
         var used = Assert.Single(rows.Single(r => r.Id == "task/b").Task!.Lessons);
         Assert.Equal(["session/42"], used.Sessions);
         Assert.Empty(rows.Single(r => r.Id == "task/c").Task!.Lessons);
+    }
+
+    [Fact]
+    public void A_lesson_from_a_direct_conversation_shows_at_its_place_and_names_who_received_a_change_with_the_persons_words()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("a", repository: ""));
+        fold(new SessionFact.Requested("50", "b", new(), "/work", "talk", null).ToMessage());
+        var lesson = Lesson("5", "", "Write the byline", "Settled there", repository: "") with { Session = "50" };
+        fold(new(RuntimeProtocol.Learned, "50") { Body = JsonSerializer.Serialize(lesson, Messages.Json) });
+        BoardLesson Shown() => Assert.Single(views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Task!.Lessons);
+        Assert.Equal(("session/50", 0), (Shown().Source, Shown().Sessions.Count));
+
+        fold(new SessionFact.Entered("50", new(1, Entry.Brief, "talk")).ToMessage());
+        fold(new SessionFact.RunOpened("50", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0).ToMessage());
+        fold(new SessionFact.Entered("50", new Entry(3, Entry.Message, "Go on", From: "person") { Lessons = [lesson] }).ToMessage());
+        Assert.Empty(Shown().Sessions);
+        fold(new SessionFact.TurnStarted("50", 1, 1, 3).ToMessage());
+        Assert.Equal(["session/50"], Shown().Sessions);
     }
 }

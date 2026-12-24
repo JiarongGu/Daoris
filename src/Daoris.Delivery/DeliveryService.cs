@@ -5,14 +5,20 @@ using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using static Daoris.Delivery.DeliveryProtocol;
 
 namespace Daoris.Delivery;
-
-public readonly record struct DependencyCoverage(bool Analysed, string? Failure);
 
 public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease,
     string? Brief = null, IReadOnlyList<string>? Affected = null, DependencyCoverage Coverage = default, string? Expected = null)
 {
+    /// <summary>Where each part of the brief came from, as whoever wrote it accounts for it. Delivery passes it on with a reading and reads nothing in it.</summary>
+    public string? Sources { get; init; }
+    /// <summary>When the request's words were last given. The attempts at one wording never count against the next.</summary>
+    public long Asked { get; init; }
+    /// <summary>Every session that wrote on what is submitted, the latest first. None of them can judge it.</summary>
+    public IReadOnlyList<string>? Authors { get; init; }
+
     public static string Dependencies(DependencyCoverage coverage, IReadOnlyList<string> affected)
     {
         var status = coverage switch
@@ -25,17 +31,13 @@ public sealed record Submission(string Repository, string Folder, string Branch,
         return $"Dependency coverage: {status}\nAffected repositories: {string.Join(", ", affected)}";
     }
 }
-public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
-    Requirement[]? Replay = null, bool Disabled = false, bool Merged = false)
+/// <summary>The candidate as Delivery took it up, with the rules its merge and its attempts go by.</summary>
+sealed record Selection(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
+    Requirement[]? Replay = null, bool Disabled = false, bool Merged = false) : Candidate(Commit, Tree, Head, Checks, Land, Disabled, Merged)
 {
-    public string? Hold => Disabled ? "disabled" : Land is null ? "missing" : null;
+    /// <summary>Files the writer left untracked in its checkout after it was told of them. They are no part of the candidate.</summary>
+    public IReadOnlyList<string>? Untracked { get; init; }
 }
-public sealed record LandingProof(string State, string Line, string Commit, string Head, string? Tree, string[] Paths,
-    string? Reason = null, string? Proof = null, string? Wait = null);
-public sealed record Carry(string Commit, string Tree, string Reason);
-public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
-    string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1,
-    Carry? CarriedTo = null);
 
 /// <summary>Accept Work's hand-back and follow the resulting facts. No service call,
 /// admission wait, program or cleanup runs on the reader.</summary>
@@ -54,14 +56,16 @@ public sealed partial class DeliveryService
         internal Requirement? Result;
     }
 
-    sealed class Job(string id, long claim, Submission source, int attempt)
+    sealed class Job(string id, long claim, Submission source, int attempt, string[] told)
     {
         internal readonly string Id = id;
         internal readonly long Claim = claim;
         internal readonly Submission Source = source;
         internal readonly int Attempt = attempt;
+        /// <summary>The untracked files its writer was already told of. Leaving them again is its decision.</summary>
+        internal readonly string[] Told = told;
         internal readonly CancellationTokenSource Stop = new();
-        internal Candidate? Candidate;
+        internal Selection? Candidate;
         internal long PinSequence;
         internal LandingProof? Landing;
         internal string? LandGroup;
@@ -81,7 +85,7 @@ public sealed partial class DeliveryService
             if (result.Check.Run is not null) Programs[result.Check.Name] = result;
         }
 
-        internal void Pin(Candidate candidate, long seq)
+        internal void Pin(Selection candidate, long seq)
         {
             Candidate = candidate;
             PinSequence = seq;
@@ -96,9 +100,11 @@ public sealed partial class DeliveryService
     readonly HalClient hal;
     readonly ProgramRunner programs;
     readonly ProgramEnvironment? handed;
+    readonly Func<string, string?>? nativeSite;
     readonly CancellationTokenSource closing = new();
     readonly Dictionary<long, Job> jobs = [];
-    readonly Dictionary<string, int> failures = [];
+    readonly Dictionary<string, (long Asked, int Count)> failures = [];
+    readonly Dictionary<string, (long Asked, string[] Files)> told = [];
     readonly HashSet<long> accepted = [];
     readonly HashSet<long> withdrawn = [];
     readonly HashSet<string> sentCopies = [];
@@ -110,9 +116,10 @@ public sealed partial class DeliveryService
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     Handle Handle => writes.Handle;
 
-    DeliveryService(RecordWrites writes, ProgramEnvironment? handed)
+    DeliveryService(RecordWrites writes, ProgramEnvironment? handed, Func<string, string?>? nativeSite)
     {
         this.writes = writes;
+        this.nativeSite = nativeSite;
         this.handed = handed;
         copies = new(Handle);
         hal = new(Handle);
@@ -120,9 +127,9 @@ public sealed partial class DeliveryService
     }
 
     public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, ProgramEnvironment? handed = null)
+        CancellationToken until, ProgramEnvironment? handed = null, Func<string, string?>? nativeSite = null)
     {
-        var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed);
+        var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed, nativeSite);
         const string watch = "delivery.facts";
         var through = await handle.DeclareAndJoinAsync(watch,
             [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof, CopiesService.Prepare, CopiesService.Landed,
@@ -160,7 +167,10 @@ public sealed partial class DeliveryService
         if (message.Kind == Opened)
         {
             accepted.Add(claim);
-            var opened = jobs[claim] = new(id, claim, Read<Submission>(), failures.GetValueOrDefault(id) + 1);
+            var source = Read<Submission>();
+            var (past, heard) = (failures.GetValueOrDefault(id), told.GetValueOrDefault(id));
+            var opened = jobs[claim] = new(id, claim, source, past.Asked == source.Asked ? past.Count + 1 : 1,
+                heard.Asked == source.Asked ? heard.Files ?? [] : []);
             if (withdrawn.Remove(claim)) opened.Stop.Cancel();
             if (!replay) programs.Track(CarryAsync(opened));
             return;
@@ -177,7 +187,7 @@ public sealed partial class DeliveryService
                 job.Stop.Cancel();
                 break;
             case Pinned when replay:
-                job.Pin(Read<Candidate>(), row.Seq);
+                job.Pin(Read<Selection>(), row.Seq);
                 break;
             case Held when replay:
                 var proof = job.Proofs[message.Text!];
@@ -210,11 +220,14 @@ public sealed partial class DeliveryService
                     else job.Proofs[result.Check.Key].Result = result;
                     job.RecordProgram(result);
                 }
-                if (result.CarriedTo is null && result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
+                // Only what ran is evidence. A set-up that failed before the check says nothing about it.
+                if (result.CarriedTo is null && result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested
+                    && (result.Output is not null || result.Review is not null))
                     evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;
             case Finished:
-                if (message.Body is "fix" or "abandoned") failures[id] = job.Attempt;
+                if (message.Body is "fix" or "abandoned") failures[id] = (job.Source.Asked, job.Attempt);
+                if (message.Attrs[LeftUntracked] is Value.Text names) told[id] = (job.Source.Asked, [.. job.Told.Union(JsonSerializer.Deserialize<string[]>(names.V, Wire)!)]);
                 jobs.Remove(claim);
                 job.Stop.Dispose();
                 break;

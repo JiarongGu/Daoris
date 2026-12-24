@@ -47,6 +47,24 @@ public sealed class HelperTests
         }
     }
 
+    /// <summary>A thread keeps the words it was offered while its effort changes, so they must be true at every level (note 207).</summary>
+    [Fact]
+    public void What_the_helper_door_tells_of_the_agents_does_not_follow_the_effort_at_work()
+    {
+        const string both = """[{"provider":"p","model":"m","effort":"high"},{"provider":"q"}]""";
+        static string Told(string? effort, string model = "m", string next = both)
+        {
+            var settings = SettingsFile.Read(Host.Wiring.Core, $$$"""{"version":1,"roles":{"builder":{"cast":{"provider":"p","model":"m","next":{{{next}}} } } } }""", Scope.Machine);
+            return RunDoor.Offered(Given.Of(null, Profile.Resolve([settings], new(), "builder", new("p", model, effort)), "revision"))[Door].Description;
+        }
+
+        var told = Assert.Single(new[] { null, "medium", "high" }.Select(effort => Told(effort)).Distinct());
+        // The same model at a level the role names stays a choice, also while the agent is at that level itself.
+        Assert.Contains("p m high", told);
+        Assert.NotEqual(told, Told("medium", model: "other"));
+        Assert.NotEqual(told, Told("medium", next: """[{"provider":"q"}]"""));
+    }
+
     [Fact]
     public void A_stopped_root_waits_for_its_own_helper_to_settle_before_resuming()
     {
@@ -301,6 +319,15 @@ public sealed class HelperTests
         Assert.Equal("night", Rig.Body(rig.Record().Single(Rig.Written(RunOpened, helper)))["cast"]!["account"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task A_helper_s_request_is_its_parent_session_s_and_not_the_person_s()
+    {
+        await using var rig = await Rig.Open(Settings, null, parent, child);
+        var (id, helper) = await StartHelper(rig, running: true);
+        var entries = Rig.Body((await rig.Call(Context, helper)).Reply!)["entries"]!.AsArray();
+        Assert.Equal($"session:{id}", entries.Single(e => e!["source"]!.ToString() == "brief")!["author"]!.ToString());
+    }
+
     [Theory]
     [InlineData("providerFailed", false)]
     [InlineData("limited", false)]
@@ -425,13 +452,13 @@ public sealed class HelperTests
         var start = Assert.Single(child.Starts);
         var original = Assert.Single(parent.Starts);
         Assert.Equal(new Cast("second", child.Ran.Model, "high"), start.Cast);
-        Assert.Equal((original.Folder, original.Harness), (start.Folder, start.Harness));
+        Assert.Equal((original.Folder, original.Own), (start.Folder, start.Own));
         Assert.Equal(original.Env, start.Env);
         Assert.Equal(original.Doors.Keys, start.Doors.Keys);
         Assert.Equal(Entry.Instructions, Assert.Single(start.Window).Kind);
         Assert.Equal("Follow the plan.", start.Window.Single().Text);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
-        child.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
+        child.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit") { NeedsDecision = true });
         var denied = (await rig.Until(Rig.Written(ActOutcome, helper)))[^1];
         Assert.Equal("refused", Rig.Body(denied)["end"]!.GetValue<string>());
     }

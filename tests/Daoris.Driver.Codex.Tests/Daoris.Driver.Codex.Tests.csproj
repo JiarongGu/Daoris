@@ -13,10 +13,12 @@
     <Content Include="Schema\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\Daoris.Capture\Machine.cs" Link="Machine.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
+    <Compile Include="..\Daoris.Runtime.Tests\AccountStage.cs" Link="AccountStage.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Rig.cs" Link="Rig.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
   </ItemGroup>
 </Project>

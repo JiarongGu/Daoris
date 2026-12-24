@@ -1,0 +1,48 @@
+{
+  "name": "@daoris/ui",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Independent React components for a desktop agent workspace.",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "types": "./dist/index.d.ts",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./*": {
+      "types": "./dist/*/index.d.ts",
+      "import": "./dist/*/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build --mode library && node emit-types.ts && node pack.mjs",
+    "prepack": "node -e \"throw new Error('Pack ./dist, which npm run build writes.')\"",
+    "test:package": "tsc --noEmit --strict --module nodenext --target es2022 --types react,react-dom --noUncheckedSideEffectImports dist/index.d.ts",
+    "gallery": "vite build && node catalog/portable.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@daoris/documents": "file:../Packages/Daoris.Documents"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "typescript": "5.9.2",
+    "vite": "7.0.0"
+  }
+}

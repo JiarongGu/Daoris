@@ -6,11 +6,11 @@ namespace Daoris.Configuration;
 /// <summary>The seat a press came through (note 53). Root acts through either with the same authority.</summary>
 public enum PressSeat { Desktop, Console }
 
-/// <summary>Compile the host's ordered members into the kernel's charter and the queue reservations (note 39).</summary>
+/// <summary>Compile the host's ordered members into the kernel's charter, with the product's own rules after it, and the queue reservations (note 39).</summary>
 public sealed class Services(params Service[] members)
 {
     // Identities used by the attribute, continuation and withdrawal rules below.
-    public const string Attr = "service", Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window",
+    public const string Attr = Service.Attr, Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window",
         SeatAttr = "seat";
 
     /// <summary>The attributed input stamp shared by messages, notes and corrections.</summary>
@@ -45,35 +45,25 @@ public sealed class Services(params Service[] members)
     internal string? Conflict(string pattern) => direct.Contains(pattern)
         ? pattern : reserved.FirstOrDefault(kind => Glob.Overlap(pattern, kind));
 
+    /// <summary>These services and one more, attached after them. The kernel refuses one that claims what is taken (<see cref="Service.After"/>).</summary>
+    public Services With(Service member) => new([.. member.After(members)]);
+
     internal Conditions Firm => field ??= new(Charter.NumberedRules());
 
     public IReadOnlyDictionary<string, Handle> Attach(Microkernel kernel) =>
         Charter.Members.Zip(kernel.Members).ToDictionary(pair => ((Value.Text)pair.First[Attr]!).V, pair => kernel.Attach(pair.Second));
 
-    public Charter Charter { get; } = new([.. members.Select(m => Attrs.None.With(Attr, m.Name))], [
-        .. members.Select(m => new Condition(0, Effect.Allow, new Match("*",
-            [new("consumer.charter", Op.Eq, Value.Of("true")), new($"consumer.{Attr}", Op.Eq, Value.Of(m.Name))]))),
-        .. from service in members
-           from kind in service.Publications.Concat(service.Direct)
-           from test in NotService("consumer", service.Name)
-           select new Condition(0, Effect.Deny, new(kind, [test])),
-        .. NotService("consumer", Config).Select(test => new Condition(0, Effect.Deny, new(Kinds.ConsumerAttrs, [test]))),
-        .. NotService("consumer", Runtime).Select(test => new Condition(0, Effect.Deny,
+    // Gate.Read and Core.Previous both supply charter from parentage.
+    public Charter Charter { get; } = Charter.Of(members, [
+        .. Service.Not(Config).Select(test => new Condition(0, Effect.Deny, new(Kinds.ConsumerAttrs, [test]))),
+        .. Service.Not(Runtime).Select(test => new Condition(0, Effect.Deny,
             new(ConfigurationService.Prepare, [new("msg.reuse", Op.Exists), test]))),
         .. Continuation(Effect.Deny, new("consumer.session", Op.Missing), new("msg.previous.session", Op.Missing),
             new("consumer.session", Op.Ne, Other: "msg.previous.session")),
-        new(0, Effect.Allow, new(Kinds.Withdraw, [])),   // A sender can withdraw only its own waits, even when stopping.
-        .. NotService("consumer", Runtime).Concat([
+        .. Service.Not(Runtime).Concat([
             new("msg.previous.session", Op.Missing), new("msg.previous.session", Op.Ne, Other: "msg.subject"),
         ]).Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
-    ]) { RequestScope = "place", RequestRevision = "revision" };
-
-    // Gate.Read and Core.Previous both supply charter from parentage. Service is optional.
-    static Test[] NotService(string who, string service) => [
-        new($"{who}.charter", Op.Ne, Value.Of("true")),
-        new($"{who}.{Attr}", Op.Missing),
-        new($"{who}.{Attr}", Op.Ne, Value.Of(service)),
-    ];
+    ]) with { RequestScope = "place", RequestRevision = "revision" };
 
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests)
     {
@@ -82,7 +72,7 @@ public sealed class Services(params Service[] members)
         foreach (var test in tests)
         {
             if (effect == Effect.Allow) yield return new(0, effect, new(kind, [sender, test]));
-            else foreach (var other in NotService("consumer", service).Concat(NotService("msg.previous", service)))
+            else foreach (var other in Service.Not(service).Concat(Service.Not(service, "msg.previous")))
                 yield return new(0, effect, new(kind, [sender, test, other]));
         }
     }

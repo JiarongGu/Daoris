@@ -1,0 +1,685 @@
+/*
+  文件目录的底层样式：字、勾选、菜单、进度、图形。按钮、图标、空态来自 foundation。
+  颜色与尺寸全部取自 foundation 的变量。每个取值后面的备用值，只在单独打开本目录时起作用。
+*/
+
+.du-files-root {
+  box-sizing: border-box;
+  color: var(--du-ink);
+  font-family: var(--du-font, system-ui, sans-serif);
+  font-size: var(--du-text-sm, 13px);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(.du-files-root) *,
+:where(.du-files-root) *::before,
+:where(.du-files-root) *::after {
+  box-sizing: border-box;
+}
+
+:where(.du-files-root) p,
+:where(.du-files-root) h2,
+:where(.du-files-root) h3,
+:where(.du-files-root) h4,
+:where(.du-files-root) ul,
+:where(.du-files-root) ol,
+:where(.du-files-root) dl,
+:where(.du-files-root) dd,
+:where(.du-files-root) figure {
+  margin: 0;
+  padding: 0;
+}
+
+:where(.du-files-root) ul,
+:where(.du-files-root) ol {
+  list-style: none;
+}
+
+:where(.du-files-root) button,
+:where(.du-files-root) input,
+:where(.du-files-root) textarea {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+:where(.du-files-root) button {
+  touch-action: manipulation;
+}
+
+.du-files-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.du-files-checkbox:focus-visible,
+.du-files-segment:focus-visible {
+  outline: none;
+  box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
+}
+
+/* ---------- 输入 ---------- */
+
+.du-files-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--du-control-md, 34px);
+  padding: 0 10px;
+  border: 1px solid var(--du-line-strong, var(--du-line));
+  border-radius: var(--du-radius-sm, 6px);
+  background: var(--du-surface);
+  outline: none;
+  transition: border-color var(--du-fast, 110ms), box-shadow var(--du-fast, 110ms);
+}
+
+.du-files-input::placeholder {
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-input:focus {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field, none);
+}
+
+.du-files-input[aria-invalid="true"] {
+  border-color: var(--du-danger);
+}
+
+.du-files-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent);
+}
+
+.du-files-rename {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.du-files-rename-input {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  user-select: text;
+}
+
+.du-files-rename-note {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 5px);
+  left: 0;
+  width: max-content;
+  max-width: 240px;
+  padding: 5px 9px;
+  border-radius: var(--du-radius-sm, 6px);
+  background: var(--du-warning-soft, var(--du-muted));
+  color: var(--du-warning-ink, var(--du-ink));
+  font-size: var(--du-text-xs, 12px);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--du-shadow-2, 0 4px 12px rgb(0 0 0 / 0.15));
+}
+
+.du-files-rename-note[data-tone="danger"] {
+  background: var(--du-danger-soft, var(--du-muted));
+  color: var(--du-danger-ink, var(--du-danger));
+}
+
+/* ---------- 勾选 ---------- */
+
+.du-files-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--du-line-strong, var(--du-subtle));
+  border-radius: 4.5px;
+  background: var(--du-surface);
+  color: var(--du-on-accent);
+  transition: background-color var(--du-fast, 110ms), border-color var(--du-fast, 110ms);
+}
+
+.du-files-check[data-state="on"],
+.du-files-check[data-state="mixed"] {
+  border-color: var(--du-accent);
+  background: var(--du-accent);
+}
+
+.du-files-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: default;
+}
+
+.du-files-checkbox:hover .du-files-check[data-state="off"] {
+  border-color: var(--du-subtle);
+}
+
+.du-files-checkbox:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- 并排的选择 ---------- */
+
+.du-files-segments {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--du-muted);
+}
+
+.du-files-segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  height: calc(var(--du-control-md, 34px) - 6px);
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--du-subtle);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--du-fast, 110ms), color var(--du-fast, 110ms);
+}
+
+.du-files-segment:hover {
+  color: var(--du-ink);
+}
+
+.du-files-segment[aria-checked="true"] {
+  background: var(--du-raised, var(--du-surface));
+  color: var(--du-ink);
+  box-shadow: 0 0 0 0.5px var(--du-line), var(--du-shadow-1, none);
+}
+
+.du-files-segment-count {
+  color: var(--du-faint, var(--du-subtle));
+  font-size: var(--du-text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+/* ---------- 图形与名字 ---------- */
+
+.du-files-glyph {
+  flex: none;
+  display: block;
+}
+
+.du-files-glyph-line {
+  fill: none;
+  stroke: var(--du-files-hue);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.du-files-glyph-back {
+  fill: color-mix(in srgb, var(--du-files-hue) 62%, var(--du-surface));
+}
+
+.du-files-glyph-front {
+  fill: color-mix(in srgb, var(--du-files-hue) 38%, var(--du-surface));
+}
+
+.du-files-glyph-sheet {
+  fill: var(--du-surface);
+  opacity: 0.9;
+}
+
+.du-files-glyph-page {
+  fill: var(--du-raised, var(--du-surface));
+  stroke: var(--du-line-strong, var(--du-line));
+  stroke-width: 1;
+}
+
+.du-files-glyph-fold {
+  fill: var(--du-files-hue-soft);
+  stroke: var(--du-line-strong, var(--du-line));
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.du-files-glyph-motif {
+  fill: none;
+  stroke: var(--du-files-hue);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.du-files-glyph-ext {
+  fill: var(--du-files-hue);
+  font-family: var(--du-font, system-ui, sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.du-files-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: var(--du-radius-sm, 6px);
+}
+
+.du-files-thumb[data-state="ready"],
+.du-files-thumb[data-state="waiting"] {
+  background: var(--du-muted);
+}
+
+.du-files-thumb img,
+.du-files-thumb-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.du-files-thumb img {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--du-normal, 180ms) var(--du-ease, ease);
+}
+
+.du-files-thumb[data-fit="contain"] img {
+  object-fit: contain;
+}
+
+.du-files-thumb[data-state="ready"] img {
+  opacity: 1;
+}
+
+.du-files-thumb[data-state="ready"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--du-ink) 9%, transparent);
+  pointer-events: none;
+}
+
+.du-files-thumb-play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgb(20 18 14 / 0.58);
+  color: #fff;
+  backdrop-filter: blur(4px);
+}
+
+.du-files-thumb-clock {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(20 18 14 / 0.66);
+  color: #fff;
+  font-size: var(--du-text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.du-files-name {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.du-files-name-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.du-files-name-tail {
+  flex: none;
+  white-space: pre;
+}
+
+.du-files-name-two {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.du-files-name mark {
+  border-radius: 2px;
+  background: var(--du-found);
+  color: var(--du-on-found);
+}
+
+.du-files-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ---------- 菜单 ---------- */
+
+.du-files-menu-frame {
+  display: contents;
+}
+
+.du-files-menu {
+  position: fixed;
+  inset: auto;
+  z-index: var(--du-z-popover, 300);
+  min-width: 188px;
+  max-width: 320px;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  border: 0.5px solid var(--du-line-strong, var(--du-line));
+  border-radius: var(--du-radius, 10px);
+  outline: none;
+  background: var(--du-raised, var(--du-surface));
+  color: var(--du-ink);
+  font-family: var(--du-font, system-ui, sans-serif);
+  font-size: var(--du-text-sm, 13px);
+  font-weight: 400;
+  text-align: left;
+  box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.2));
+  overscroll-behavior: contain;
+}
+
+.du-files-menu:popover-open {
+  animation: du-files-rise var(--du-fast, 110ms) var(--du-ease, ease);
+}
+
+@keyframes du-files-rise {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+.du-files-menu-header {
+  padding: 6px 9px 7px;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-menu-none {
+  padding: 8px 10px;
+  color: var(--du-subtle);
+}
+
+.du-files-menu-slot[data-separated]:not(:first-child) {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--du-line);
+}
+
+.du-files-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 9px 4px 7px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.du-files-menu-item:focus,
+.du-files-menu-item[aria-expanded="true"] {
+  background: var(--du-hover, var(--du-muted));
+}
+
+.du-files-menu-item:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--du-accent-line, var(--du-accent));
+}
+
+.du-files-menu-item[data-danger] {
+  color: var(--du-danger);
+}
+
+.du-files-menu-item[data-danger]:focus {
+  background: var(--du-danger-soft, var(--du-muted));
+}
+
+.du-files-menu-item[aria-disabled] {
+  color: var(--du-disabled, var(--du-subtle));
+}
+
+.du-files-menu-lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--du-subtle);
+}
+
+.du-files-menu-item[data-danger] .du-files-menu-lead,
+.du-files-menu-item[aria-disabled] .du-files-menu-lead {
+  color: inherit;
+}
+
+.du-files-menu-item[aria-checked="true"] .du-files-menu-lead {
+  color: var(--du-accent);
+}
+
+.du-files-menu-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-menu-hint {
+  flex: none;
+  padding-left: 14px;
+  color: var(--du-faint, var(--du-subtle));
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-menu-more {
+  margin-right: -3px;
+  color: var(--du-faint, var(--du-subtle));
+}
+
+/* ---------- 跟着鼠标的一小叠 ---------- */
+
+.du-files-dragcard {
+  position: fixed;
+  top: -400px;
+  left: -400px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 7px 11px;
+  border: 1px solid var(--du-line-strong, var(--du-line));
+  border-radius: 8px;
+  background: var(--du-raised, var(--du-surface));
+  color: var(--du-ink);
+  font: 500 13px/1.4 var(--du-font, system-ui, sans-serif);
+}
+
+.du-files-dragcard[data-stack="2"] {
+  box-shadow: 4px 4px 0 -1px var(--du-muted), 4px 4px 0 0 var(--du-line-strong, var(--du-line));
+}
+
+.du-files-dragcard[data-stack="3"] {
+  box-shadow: 4px 4px 0 -1px var(--du-muted), 4px 4px 0 0 var(--du-line-strong, var(--du-line)),
+    8px 8px 0 -1px var(--du-muted), 8px 8px 0 0 var(--du-line-strong, var(--du-line));
+}
+
+.du-files-dragcard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-dragcard-count {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--du-accent);
+  color: var(--du-on-accent);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ---------- 占位 ---------- */
+
+.du-files-bone {
+  display: block;
+  border-radius: 5px;
+  background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--du-ink) 5%, transparent) 50%,
+      transparent 70%
+    )
+    0 0 / 220% 100% var(--du-muted);
+  animation: du-files-shimmer 1.6s linear infinite;
+}
+
+@keyframes du-files-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+.du-files-bones > div {
+  display: flex;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.du-files-bones > div > span:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 3px;
+}
+
+/* ---------- 标签 ---------- */
+
+.du-files-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--du-files-hue-soft, var(--du-muted));
+  color: var(--du-files-hue, var(--du-subtle));
+  font-size: var(--du-text-xs, 12px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.du-files-tag > span {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.du-files-tag > button {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  opacity: 0.7;
+}
+
+.du-files-tag > button:hover,
+.du-files-tag > button:focus-visible {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  opacity: 1;
+  outline: none;
+}
+
+.du-files-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--du-files-hue, var(--du-subtle));
+}
+
+.du-files-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--du-files-hue-soft, var(--du-muted));
+  color: var(--du-files-hue, var(--du-subtle));
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.du-files-avatar[data-agent] {
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-files-bone,
+  .du-files-menu:popover-open {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .du-files-check[data-state="on"] {
+    background: Highlight;
+  }
+
+  .du-files-menu-item:focus {
+    outline: 2px solid Highlight;
+  }
+}

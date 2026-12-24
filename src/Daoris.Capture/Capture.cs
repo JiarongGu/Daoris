@@ -67,7 +67,7 @@ static class Capture
             await using var monitor = provider.Prepare(home, scratch.Text, work.Text, env, watch);
             for (var number = 1; number <= 2; number++)
             {
-                await using var machine = new Machine(files, platform.Processes, paths);
+                await using var machine = new Machine(files, platform.Processes, paths, clock ?? TimeProvider.System);
                 var run = provider.Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
                 try { await run.Play(machine, mark, env.ToImmutable(), ct, clock); }
                 catch (MarkRefusedException)

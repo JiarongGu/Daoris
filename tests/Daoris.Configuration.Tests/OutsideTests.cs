@@ -165,8 +165,7 @@ public sealed class OutsideTests
     public async Task An_invalid_install_cannot_discard_a_personal_denial_or_replace_a_valid_install(string preamble)
     {
         const string bad = """
-            {"version":1,"plugins":{"p":{"command":["pick"],"folder":"/work","tools":{"x":{"description":"Use","input":{}}},
-            "rules":{"act.publish@1":"allow"}}},"defaults":{"doors":{"publish":false}}}
+            {"version":1,"outsideRules":["/work/missing.json"],"defaults":{"doors":{"publish":false}}}
             """;
         var bytes = preamble + bad;
         await using var rig = await Rig.Open(await Rig.Holding((Repo, Encoding.UTF8.GetBytes(bytes))));
@@ -202,6 +201,30 @@ public sealed class OutsideTests
         Assert.Contains("outsideRules", outside.Text);
         var own = await Save("garden", """{"version":1,"repositoryFolder":"/work","mainLine":"trunk"}""", Rig.Sha(Config));
         Assert.Equal(Written, own.Kind);
+    }
+
+    // A mapped drive letter and the share's own name lead to one folder, and so does a link.
+    [Fact]
+    public async Task A_registered_folder_is_refused_by_any_other_name_that_leads_to_it_and_taken_again_once_it_does_not()
+    {
+        var files = await Files("""{"rules":{}}""");
+        foreach (var name in new[] { "/drive/app", "/server/app", "/server/other" })
+        {
+            files.CreateFolder(FilePath.Parse(name));
+            await files.WriteWholeAsync(FilePath.Parse(name + "/daoris.json"), "{}"u8.ToArray());
+        }
+        files.ResolveFolder = path => path.Text == "/drive/app" ? FilePath.Parse("/server/app") : path;
+        await using var rig = await Rig.Open(files);
+        Task<Message> Save(string name, string folder) =>
+            rig.Served(Write, $"scope=repositories/{name} replaces= editor=settings", $$"""{"version":1,"repositoryFolder":"{{folder}}"}""");
+        Assert.Equal(Written, (await Save("studio", "/drive/app")).Kind);
+        var again = await Save("alias", "/server/app");
+        Assert.Equal(Refused, again.Kind);
+        Assert.Contains("/server/app is already registered as studio at /drive/app", again.Text);
+        Assert.Equal(Written, (await Save("other", "/server/other")).Kind);
+        // The letter was given to another share since, and nothing read the settings again.
+        files.ResolveFolder = path => path;
+        Assert.Equal(Written, (await Save("alias", "/server/app")).Kind);
     }
 
     [Fact]
@@ -260,19 +283,6 @@ public sealed class OutsideTests
     }
 
     [Fact]
-    public async Task Independent_repositories_can_use_the_same_tool_name_without_blocking_machine_edits()
-    {
-        const string plugin = """
-            {"version":1,"plugins":{"p":{"command":["pick"],"folder":"/work","tools":{"x":{"description":"Use","input":{}}}}}}
-            """;
-        await using var rig = await Rig.Open(await Rig.Holding((Repo, Encoding.UTF8.GetBytes(plugin)),
-            ("settings/repositories/studio.json", Encoding.UTF8.GetBytes(plugin))));
-        var reply = await rig.Served(Write, "scope=machine", Machine);
-        Assert.Equal(Written, reply.Kind);
-        Assert.Contains("plugin.p.x", Given.FromBody((await rig.Served(Explain, "role=writer repository=garden")).Body).Doors.Keys);
-    }
-
-    [Fact]
     public async Task A_checkout_adds_a_typed_action_and_its_outside_file_binds_only_that_repository()
     {
         var files = await Files("""
@@ -326,7 +336,6 @@ public sealed class OutsideTests
     [InlineData("""{"rules":{"act.publish@1":"allow"}}""", "allow")]
     [InlineData("""{"rules":{"act.publish@1":"ask"}}""", "publish")]
     [InlineData("""{"doors":{"all":{"is":"tool","kind":"*"}}}""", "all")]
-    [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"description":"Use","input":{}}},"rules":{"*":"allow"}}}}""", "allow")]
     [InlineData("""{"outsideRules":["missing.json"]}""", "missing.json")]
     public async Task Reject_a_bad_extension_with_its_reason_before_preparing_a_session(string declaration, string why)
     {
@@ -338,8 +347,6 @@ public sealed class OutsideTests
     }
 
     [Theory]
-    [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"input":{}}}}}}""", "description")]
-    [InlineData("""{"plugins":{"p":{"command":["pick"],"tools":{"x":{"description":"Use","input":{"type":"array"}}}}}}""", "input")]
     [InlineData("""{"queues":{"steal":"act.plugin.p.x@1"}}""", "steal")]
     public void Refuse_an_incomplete_tool_or_competing_queue_on_read(string fields, string key)
     {

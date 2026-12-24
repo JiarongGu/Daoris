@@ -57,26 +57,17 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         var method = frame["method"]?.ToString();
         if (method == "turn/steer") steer = line;
         else if (method == "turn/interrupt" && steer != null) stale = line;
-        else if (frame["result"]?["decision"]?.ToString() == "accept") Automatic = line;
         else return false;
         return true;
     }
 
-    protected override string Decline(string answer)
+    protected override bool MatchesRequest(Trial trial, ActId id, int source)
     {
-        var frame = JsonNode.Parse(answer)!;
-        frame["result"]!["decision"] = "decline";
-        return frame.ToJsonString();
-    }
-
-    protected override bool? MatchesRequest(Trial trial, ActId id, int source, string? answer)
-    {
-        if (answer == null) return null;
-        findings.Accepted.Add(id, JsonNode.Parse(answer)!["id"]!);
         var step = (Step)trial.Step;
         var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine).Take(source - trial.FirstLine + 1))).ToArray();
-        return frames.LastOrDefault() is { IsApproval: true } ask && findings.Accepts(id, ask)
-            && step.Match(frames, ask.Turn, ask, id, Folder, ask.Line) is { Valid: true, Output: null };
+        if (frames.LastOrDefault() is not { IsApproval: true } ask || ask.Frame.Body["id"] is not { } rpc) return false;
+        findings.Requests.Add(id, rpc);
+        return step.Match(frames, ask.Turn, ask, id, Folder, ask.Line) is { Valid: true, Output: null };
     }
 
     protected override async Task Confirmed(IRun run, ProbeStep step, CancellationToken ct)

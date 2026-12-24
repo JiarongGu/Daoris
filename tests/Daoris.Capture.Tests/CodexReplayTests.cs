@@ -76,7 +76,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
                 trial.Reports.AddRange(reports);
                 trials.Add(trial);
             }
-            foreach (var (act, rpc) in run.Accepted) findings.Accepted.Add(act, rpc);
+            foreach (var (act, rpc) in run.Requests) findings.Requests.Add(act, rpc);
             // Only the live checks could see the rollout path and file contents. Give the masked path
             // one stand-in across runs and use the tape's effect indices for file observations.
             var lines = tape.Lines.Select(l => l with { Wire = l.Wire.Replace("[path]", "/agent-home/sessions/run.jsonl") }).ToList();

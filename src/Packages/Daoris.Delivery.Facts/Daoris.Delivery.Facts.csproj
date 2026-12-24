@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>What the Daoris record says of checking, reading and landing a submission.</Description>
+    <PackageGuide>161-work-facts.md</PackageGuide>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
+  </ItemGroup>
+</Project>

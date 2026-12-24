@@ -15,7 +15,7 @@ the purpose and takes one complete responsibility at a time (D42). Paths are rel
 |`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save a repository scope named for it from Settings (or the console's settings press) with its `repositoryFolder` and, optionally, `mainLine` and `workspace`; it is written to `settings/repositories/<name>.json` in Daoris's home and in force at once. Put a pinned account, `roles.<role>.cast.account`, in that scope too, never in the tracked file (note 39)
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
 |`areas/glossary.md`|One word, one thing: the code's decided names, the kept words and why (D19)
-|`../examples/README.md`|Two example repositories adopted by the same command in a test
+|`../examples/README.md`|How to write, install and remove a plugin, with an example of each kind; and two example repositories adopted by the same command in a test
 
 ## The rebuild's design notes (`rebuild/`)
 
@@ -66,6 +66,117 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/73-ports.md`|How a third provider can take a reading and how the system supplies paths and variable names (D58)
 |`rebuild/72-drivers.md`|Where a provider and platform enter the program and how starter roles choose providers (D57)
 |`rebuild/71-relay.md`|How a question returns to the desk and the independent reader checks the answer (D56)
+|`rebuild/81-checkwork.md`|What the checks of this repository run, keep and need not repeat
+|`rebuild/99-independent-ui.md`|How to try the standalone UI, follow a conversation to its outputs and connect the controls to Daoris
+|`rebuild/100-plugin-services.md`|How a plugin follows, schedules, registers and intercepts as a layer of service
+|`rebuild/101-results-kept.md`|How a result and its files outlast the room, and how the person takes a version or sends it back
+|`rebuild/102-execution.md`|Where an account runs, how sign-in reaches it and when a session can resume there
+|`rebuild/103-materials.md`|How a file reaches each agent and can be kept with the result
+|`rebuild/104-recovery.md`|How the next writer learns which actions already happened and which ones need checking
+|`rebuild/105-desktop.md`|How the desktop uses the independent components with the live window and its controls
+|`rebuild/106-members.md`|Who the team is made of, what each member has in hand, and whose hands a task went through
+|`rebuild/107-waiting.md`|What waits for the person, how each kind is answered where it stands, and why nothing is asked twice
+|`rebuild/108-settings-at-work.md`|How a person changes a setting, a role, a permission or an account, and what holds a save back
+|`rebuild/109-extensions-at-work.md`|How a person adds and changes plugins, and sees what each one does now
+|`rebuild/110-where-work-starts.md`|How the person chooses a project, a folder or neither, and how that place reaches the agent
+|`rebuild/111-drafting-a-role.md`|How an agent drafts a role from a sentence, and how the person changes and adopts it
+|`rebuild/112-window-layout.md`|How the list, reading column, results and settings share one desktop
+|`rebuild/113-application-menus.md`|The window menus, editing and keyboard shortcuts
+|`rebuild/114-reading-a-reply.md`|Reading an answer, its steps and what needs attention
+|`rebuild/115-what-a-reply-hands-over.md`|Deliveries below a reply and the list and reader beside it
+|`rebuild/116-finding-a-conversation.md`|Project names, keyboard navigation and how the window remembers the list
+|`rebuild/117-your-own-setup.md`|Which instructions, skills, plugins, servers and settings the agent actually brought
+|`rebuild/118-asking-a-colleague.md`|Asking someone on duty, starting a colleague or a helper, and getting the answer
+|`rebuild/119-coming-back.md`|How a question or a decision calls the person back to the waiting conversation
+|`rebuild/120-acp-programs.md`|How an agent already on the computer that speaks ACP becomes a provider by a description
+|`rebuild/121-sources-in-a-handover.md`|What a successor or a reader can check against replies and tool results
+|`rebuild/122-overview-beside.md`|What the conversation or task shows beside the work and how to get to the full record
+|`rebuild/123-results-at-a-glance.md`|Reading results, files, changes and the evidence behind them
+|`rebuild/124-arranging-the-overview.md`|Moving, hiding and bringing back groups of information in the overview
+|`rebuild/125-results-worth-a-look.md`|Which results to preview, when to read them and where to return afterwards
+|`rebuild/126-context-beside-the-model.md`|Opening the model's window reading, its estimated contents and room for the answer
+|`rebuild/127-compacting-by-hand.md`|Asking for room in an ongoing conversation without losing the transcript
+|`rebuild/128-work-inside-a-reply.md`|Following work in progress and returning from its output to the step that produced it
+|`rebuild/129-which-file-which-change.md`|Recognising files, tracing changes and keeping a place in a growing list
+|`rebuild/130-model-window.md`|Reading the active model's context capacity independently of its token count
+|`rebuild/131-context-details.md`|Showing a driver's breakdown of the current window alongside Daoris's own estimates
+|`rebuild/132-reading-back.md`|Telling whose words are whose, going through a long answer by its parts and finding a turn's results at its end
+|`rebuild/133-looking-through-what-was-made.md`|One reader for the outputs beside a conversation and the results column, with previews in the list
+|`rebuild/134-projects-at-the-left.md`|Begin with the assistant or a project, give work to another project and follow its answer home
+|`rebuild/135-rooms-and-replies.md`|Hand work out from a direct conversation, address a room in its project and receive each reply there
+|`rebuild/136-following-work.md`|Find a reply and its files beside the conversation that asked for them, follow a nested task, and refresh only the relevant repositories
+|`rebuild/137-conversation-and-place.md`|Keep a conversation in place as projects reply and follow files on Windows, WSL and network shares
+|`rebuild/138-chosen-folders-and-conversations.md`|Use a chosen Git checkout across ownership boundaries and read replies, sources and files without leaving the conversation
+|`rebuild/139-wsl.md`|Build the WSL package separately and pass one checkout between systems
+|`rebuild/140-packages.md`|Find the core and independent packages, run one package's tests or consume its build
+|`rebuild/141-package-boundaries.md`|Decide what to reuse independently and what stays with the host
+|`rebuild/142-independent-consumers.md`|Give an agent a readable document or connect a new driver through packages
+|`rebuild/143-drivers-and-formats.md`|Use a built-in driver, supply a plugin format or share a document with chat
+|`rebuild/144-extension-consumers.md`|Build and install services and panels outside this checkout
+|`rebuild/145-accounts.md`|Discover accounts, sign in and read an allowance in a host with no scheduler
+|`rebuild/146-repositories.md`|Read, compare and change repositories through one package and use ordinary rooms without Git
+|`rebuild/147-one-line-for-an-output.md`|Find and open the same results in a conversation, the overview and the outputs panel
+|`rebuild/148-ending-programs.md`|Start programs through the Windows process package and wait for their descendants to exit
+|`rebuild/149-following-what-you-gave-away.md`|Follow work across projects, answer in the original conversation and see which results came back
+|`rebuild/150-what-the-person-said.md`|Find the person’s original words in a conversation and see what they changed or withdrew
+|`rebuild/151-companions.md`|Work with a named companion across roles and projects, and hand a part to a colleague
+|`rebuild/152-several-in-one-chat.md`|Ask several companions together and follow up with one or more in the same conversation
+|`rebuild/153-what-changed-their-mind.md`|See whose words a lesson came from, read what was said around them and carry both to later work
+|`rebuild/154-wsl-files.md`|Run, link, save and clear the files of a project kept in WSL, and see what stays different on a drive
+|`rebuild/155-following-lines.md`|Follow the branches of many repositories, and read many files where only Git can
+|`rebuild/156-usual-companions.md`|Choose usual companions for a place, ask them for help and receive their results
+|`rebuild/157-lesson-history.md`|Follow the same lesson history from a session, the desktop or an independent service
+|`rebuild/158-commands.md`|Read, show and run commands and scripts on Windows and WSL
+|`rebuild/159-who-to-talk-to.md`|Choose companions and roles for a new conversation or a task
+|`rebuild/160-repositories-on-a-share.md`|Keep repositories on a network drive, by its letter or the share’s name, and try it on a share of your own
+|`rebuild/161-work-facts.md`|Read who has each part of a job, what is outstanding and what has come back in another host or plugin
+|`rebuild/162-a-face-for-a-companion.md`|Give a companion a picture and see them by it throughout the window
+|`rebuild/163-context-package.md`|Read a conversation's sources, estimate what fits and hand the context to another agent
+|`rebuild/164-project-dependencies.md`|Find which projects a change reaches using their files or the facts on the record
+|`rebuild/165-mcp-tools.md`|Offer tools over MCP or use those of another program from a driver, a plugin or an application
+|`rebuild/166-where-a-companion-works.md`|Give a companion work in several projects, change their duties or bring them back to the assistant
+|`rebuild/167-taking-somebody-along.md`|Go on alone with somebody from a project's conversation, or keep an agent who had only a role as a companion
+|`rebuild/168-asking-on.md`|Ask a colleague again with the earlier answers in view or seek an independent opinion
+|`rebuild/169-following-a-question.md`|Follow a question from a conversation to the answer and back
+|`rebuild/170-who-works-where.md`|Find who works in another project and as what, also when they were given it after the work began
+|`rebuild/171-taking-over.md`|Keep pending questions, helpers and replies when another model takes over
+|`rebuild/172-going-on-from-a-long-exchange.md`|Ask the same colleague again and again without having the past summed up each time
+|`rebuild/173-another-model.md`|Change the model behind a companion in the desktop window
+|`rebuild/174-entry-counts.md`|See who counted an entry and which records a summary covers
+|`rebuild/175-files-already-read.md`|Keep earlier file readings available across a long exchange
+|`rebuild/176-sharing-a-machine.md`|Share the computer across projects and changes of maker
+|`rebuild/177-going-back-to-the-original.md`|Read the lines behind a short result
+|`rebuild/178-batches-of-files.md`|Send many files with their names, versions and sources
+|`rebuild/179-told-once.md`|Open another direction from the words as they stood
+|`rebuild/180-files-between-colleagues.md`|Ask another project about specific versions and get files back
+|`rebuild/181-long-files-in-wsl-and-on-a-share.md`|Read a long file in WSL or on a network drive
+|`rebuild/182-many-files-at-once.md`|Keep a large selection together from the composer to the message
+|`rebuild/183-many-files-at-once.md`|Reuse file indexes across hundreds of files and notice a new version
+|`rebuild/184-starting-a-conversation.md`|Start with a conversation and find companions and roles
+|`rebuild/185-back-to-work.md`|Return from Settings to the work that led there
+|`rebuild/186-roles-at-work.md`|Read roles where the work will start
+|`rebuild/187-session-list.md`|Browse the project and conversation list
+|`rebuild/188-model-catalogue.md`|Find and choose one of hundreds of models
+|`rebuild/189-native-models.md`|Learn what a Claude or Codex sign-in can run, how hard and with how large a window
+|`rebuild/190-agent-models.md`|See what each Grok or ACP model can do, and get the effort that was chosen
+|`rebuild/191-model-choices.md`|See what a model can do and set its effort and account
+|`rebuild/192-model-window.md`|How much a model holds on the account it runs on, before and after it starts
+|`rebuild/193-choosing-and-running.md`|Trace a choice from the account and project to the run and the handoff
+|`rebuild/194-directed-move.md`|How a conversation goes on with a model the person names
+|`rebuild/195-live-choice.md`|Change the model, effort or account under the draft
+|`rebuild/196-acp-desktop.md`|Connect a desktop agent through the generic ACP driver
+|`rebuild/197-independent-desktop.md`|Start with one maker and the person's own programs
+|`rebuild/198-conversations-without-codex.md`|Follow a file, a draft and a handoff across makers without Codex|
+|`rebuild/199-effort-in-place.md`|Keep the conversation open across effort changes|
+|`rebuild/200-effort-between-turns.md`|How each driver applies and confirms a reasoning effort|
+|`rebuild/201-signing-in-another-account.md`|Separate accounts, sign-in progress and retry|
+|`rebuild/202-changing-effort.md`|Pick the next model and distinguish its requested and reported effort|
+|`rebuild/203-browser-sign-in.md`|Connect a first account and follow a conversation through the desktop|
+|`rebuild/204-the-same-writer-after-a-restart.md`|Continue interrupted work with the original writer and its open questions|
+|`rebuild/205-between-conversations.md`|Send questions and file revisions between two existing conversations|
+|`rebuild/206-going-on-tomorrow.md`|Return to a draft, a line or the colleague who took work over|
+|`rebuild/207-a-thread-found-again.md`|Keep the same Codex thread after changing effort and reopening|
+|`rebuild/208-a-report-after-restart.md`|Finish a report through two makers and follow a six-turn Codex conversation|
 
 ## The rebuild's old notes (history)
 

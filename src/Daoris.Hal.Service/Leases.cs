@@ -8,23 +8,29 @@ namespace Daoris.Hal.Service;
 /// <summary>A service's own leases and watches (`38-hal-service.md`, section 8): each open judged and recorded once, what it opens handed beside the reply
 /// and held in the table under its opener; a lease's uses are its holder's own calls into the platform and a watch's changes the platform's channel, never
 /// asked or recorded.</summary>
-sealed class Leases(IFiles files, Table table)
+sealed class Leases(IFiles files, IRepositories? repositories, Table table)
 {
     public async Task<Reply> Act(Read taken, long asker)
     {
         var (m, seq) = (taken.Message.Message, taken.Message.Seq);
         try
         {
-            var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), Table.Generated(seq), m.Kind == HalProtocol.OpenLease);
+            var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), Table.Generated(seq), m.Kind != HalProtocol.OpenWatch);
             var named = lease ? HalProtocol.AttrNames.Lease : HalProtocol.AttrNames.Watch;
             var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, name)
             {
-                About = Told(m, asker), Re = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
+                About = asker, Re = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
             };
-            var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
+            var kept = m.Kind switch
+            {
+                HalProtocol.OpenWatch => Watch(m, path, ended),
+                HalProtocol.OpenRepository => await Read(m, path, ended).ConfigureAwait(false),
+                _ => await Lease(m, path, ended).ConfigureAwait(false),
+            };
             table.Hold(name, asker, kept);
             return new(null, "", kept.Hand(), kept.Answered);
         }
+        catch (Unread e) { return new(null, HalProtocol.ToBody(new { why = e.Message.ReplaceLineEndings(" ") })); }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
@@ -33,9 +39,23 @@ sealed class Leases(IFiles files, Table table)
     /// <summary>The folder need not be there: a first run makes it through the lease.</summary>
     async Task<Kept> Lease(Message m, FilePath folder, Message ended)
     {
-        var write = Text(m, HalProtocol.AttrNames.Write) switch { null => false, "true" => true, _ => throw new ArgumentException("write is the text `true`, or absent") };
+        var write = Writes(m);
         if (await files.StatAsync(folder).ConfigureAwait(false) is { Kind: EntryKind.File }) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
         return new Leased(files, folder, write, table, ended);
+    }
+
+    static bool Writes(Message m) =>
+        Text(m, HalProtocol.AttrNames.Write) switch { null => false, "true" => true, _ => throw new ArgumentException("write is the text `true`, or absent") };
+
+    /// <summary>A repository that cannot be read here is no fault of the act: it is answered done, with the reason and no lease.</summary>
+    sealed class Unread(string why) : Exception(why);
+
+    async Task<Kept> Read(Message m, FilePath folder, Message ended)
+    {
+        var write = Writes(m);
+        if (repositories is null) throw new Unread("This platform reads no repository itself.");
+        try { return new Repository(await Task.Run(() => repositories.Open(folder)).ConfigureAwait(false), write, table, ended); }
+        catch (Exception e) { throw new Unread(e.Message); }
     }
 
     Kept Watch(Message m, FilePath folder, Message ended)
@@ -49,7 +69,7 @@ sealed class Leases(IFiles files, Table table)
     /// whose answer reached no one is forgotten untold. A start keeps the same rule in its `Reply.After`, awaiting its tree's one source of an end, the
     /// platform's `Exited`, once the answer is accepted; a lease's or a watch's end comes from many (its holder, its consumer's end, the stop, the watch's
     /// reader) at any time, so it is kept here beside the acceptance and told by whichever of the two comes second.</summary>
-    abstract class Kept(Table table, Message ended) : IAsyncDisposable
+    internal abstract class Kept(Table table, Message ended) : IAsyncDisposable
     {
         readonly object gate = new();
         (LeaseOrWatchEnd How, string? Why)? end;
@@ -112,14 +132,7 @@ sealed class Leases(IFiles files, Table table)
 
         public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default) => Use(path, false, at => files.ReadAsync(at, ct));
 
-        public ValueTask<int> ReadRangeAsync(string path, long offset, Memory<byte> buffer, CancellationToken ct = default) =>
-            Use(path, false, async at =>
-            {
-                ct.ThrowIfCancellationRequested();
-                using var stream = files.OpenRead(at);
-                stream.Position = offset;
-                return await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
-            });
+        public ValueTask<Stream> OpenReadAsync(string path) => Use(path, false, at => new ValueTask<Stream>(files.OpenRead(at)));
 
         public ValueTask<FileEntry?> StatAsync(string path) =>
             Use<FileEntry?>(path, false, async at => await files.StatAsync(at).ConfigureAwait(false) is { } e ? Files.Of(e) : null);
@@ -131,8 +144,8 @@ sealed class Leases(IFiles files, Table table)
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
             Use(path, true, at => files.WriteWholeAsync(at, content, ct));
 
-        public ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content) =>
-            Use(path, true, at => ValueTask.FromResult(files.TryHold(at, content)));
+        public ValueTask<(IDisposable? Hold, string? Holder)> TryHoldAsync(string path, IReadOnlyDictionary<string, string> says) =>
+            Use(path, true, at => files.TryHoldAsync(at, says));
 
         public ValueTask CreateFolderAsync(string path = "") => Use(path, true, files.CreateFolderAsync);
 

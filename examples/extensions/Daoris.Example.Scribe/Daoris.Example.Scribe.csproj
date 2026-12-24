@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="FindDaoris">
+  <!-- An ordinary class library, whose build output is what a person installs. In this repository the contracts are the source beside it. Anywhere else
+       they are packages: set DaorisVersion, as a property or an environment variable, to the version you took (README.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <Version>1.0.0</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Daoris.Driver" Version="$(DaorisVersion)" Condition="'$(DaorisVersion)' != ''" />
+    <ProjectReference Include="..\..\..\src\Daoris.Driver\Daoris.Driver.csproj" Condition="'$(DaorisVersion)' == ''" />
+    <None Update="agent\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="FindDaoris" Condition="'$(DaorisVersion)' == '' And !Exists('..\..\..\src\Daoris.Driver\Daoris.Driver.csproj')">
+    <Error Text="Set DaorisVersion to the version of the Daoris.Driver package to build with (README.md)." />
+  </Target>
+</Project>

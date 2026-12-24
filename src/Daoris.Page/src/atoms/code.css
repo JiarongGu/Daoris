@@ -1,0 +1,5 @@
+/* The room a reader of code or changes has: it grows with what it holds, and past this it scrolls inside. Beside a conversation it has the column. */
+.content-reader { display: flex; flex-direction: column; min-width: 0; max-height: var(--code-most); }
+@container du-outputs-pane (min-height: 1px) {
+  .content-reader { max-height: max(var(--code-most), calc(100cqh - 3 * var(--size-pane-head))); }
+}

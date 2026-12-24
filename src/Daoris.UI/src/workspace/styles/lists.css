@@ -1,0 +1,282 @@
+/* 检查清单与投票 */
+
+.du-workspace-checklist {
+  display: grid;
+  gap: var(--du-space-2);
+}
+
+.du-workspace-progress {
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--du-active);
+}
+
+.du-workspace-progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--du-accent);
+  transition: inline-size var(--du-slow) var(--du-ease), background-color var(--du-slow) var(--du-ease);
+}
+
+.du-workspace-progress[data-complete] > span {
+  background: var(--du-success);
+}
+
+.du-workspace-check-list {
+  position: relative;
+}
+
+.du-workspace-check-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--du-space-2);
+  padding: var(--du-space-1h) var(--du-space-1);
+  border-radius: var(--du-radius-sm);
+}
+
+.du-workspace-check-row:hover {
+  background: var(--du-hover);
+}
+
+.du-workspace-check-row[data-active] {
+  z-index: 1;
+  background: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
+}
+
+.du-workspace-check-list[data-sorting],
+.du-workspace-check-list[data-sorting] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.du-workspace-check-row > .du-workspace-check {
+  margin-block-start: 2px;
+}
+
+.du-workspace-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 22px;
+  margin-inline-end: calc(var(--du-space-1) * -1);
+  border-radius: var(--du-radius-xs);
+  color: var(--du-faint);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.du-workspace-check-row:is(:hover, :focus-within, [data-active]) > .du-workspace-grip {
+  opacity: 1;
+}
+
+.du-workspace-check-body {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.du-workspace-check-body > label {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: color var(--du-normal) var(--du-ease);
+}
+
+.du-workspace-check-body > small {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-1);
+  color: var(--du-subtle);
+}
+
+.du-workspace-check-row[data-done] label {
+  color: var(--du-subtle);
+  text-decoration: line-through;
+  text-decoration-color: var(--du-line-strong);
+}
+
+.du-workspace-check-row:has(input:disabled) label {
+  cursor: default;
+}
+
+.du-workspace-check-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--du-space-1h);
+  min-block-size: 22px;
+}
+
+.du-workspace-input.du-workspace-check-edit {
+  flex: 1;
+  inline-size: auto;
+  min-block-size: 28px;
+  margin-block: -3px;
+}
+
+.du-workspace-check-empty {
+  padding: var(--du-space-3) var(--du-space-1);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-check-add {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  min-block-size: var(--du-control-md);
+  padding-inline: var(--du-space-2) var(--du-space-1);
+  border: 1px dashed var(--du-line-strong);
+  border-radius: var(--du-radius-sm);
+  color: var(--du-subtle);
+}
+
+.du-workspace-check-add:focus-within {
+  border-style: solid;
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field);
+}
+
+.du-workspace-check-add > input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: none;
+  color: var(--du-ink);
+  font-size: var(--du-text-sm);
+  outline: none;
+}
+
+@media (hover: none) {
+  .du-workspace-grip {
+    opacity: 1;
+  }
+}
+
+/* ---------- 投票 ---------- */
+.du-workspace-poll-head {
+  display: grid;
+  gap: var(--du-space-1);
+}
+
+.du-workspace-poll-head > p {
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+}
+
+.du-workspace-poll-options {
+  display: grid;
+  gap: var(--du-space-1h);
+  min-inline-size: 0;
+}
+
+.du-workspace-poll-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  min-block-size: var(--du-control-lg);
+  padding: var(--du-space-1h) var(--du-space-3);
+  overflow: hidden;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-sm);
+  isolation: isolate;
+  transition: border-color var(--du-fast) var(--du-ease);
+}
+
+.du-workspace-poll-option[data-choosing] {
+  cursor: pointer;
+}
+
+.du-workspace-poll-option[data-choosing]:hover {
+  border-color: var(--du-line-strong);
+}
+
+.du-workspace-poll-option[data-mine] {
+  border-color: var(--du-accent);
+}
+
+.du-workspace-poll-option:has(input:focus-visible) {
+  box-shadow: var(--du-focus);
+}
+
+.du-workspace-poll-option input {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--du-accent);
+}
+
+.du-workspace-root .du-workspace-poll-option input:focus-visible {
+  box-shadow: none;
+}
+
+.du-workspace-poll-option:has(input:disabled) {
+  color: var(--du-subtle);
+  cursor: not-allowed;
+}
+
+.du-workspace-poll-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: -1;
+  background: var(--du-hover);
+  transition: inline-size var(--du-slow) var(--du-ease);
+}
+
+.du-workspace-poll-option[data-mine] .du-workspace-poll-bar,
+.du-workspace-poll-option[data-leading] .du-workspace-poll-bar {
+  background: var(--du-accent-soft);
+}
+
+.du-workspace-poll-option[data-leading] .du-workspace-poll-text > span {
+  font-weight: var(--du-weight-strong);
+}
+
+.du-workspace-poll-mine {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 16px;
+  color: var(--du-accent);
+}
+
+.du-workspace-poll-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.du-workspace-poll-text > small {
+  color: var(--du-subtle);
+}
+
+.du-workspace-poll-votes {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  min-inline-size: 40px;
+  font-size: var(--du-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.du-workspace-poll-votes > span {
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs);
+}
+
+.du-workspace-poll-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--du-space-2);
+}

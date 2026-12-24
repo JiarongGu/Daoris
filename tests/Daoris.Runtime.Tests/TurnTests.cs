@@ -71,6 +71,29 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task A_context_breakdown_can_follow_the_answer_without_becoming_another_turn()
+    {
+        await using var rig = await Rig.Open(drivers: driver);
+        var id = await rig.Running();
+        var sink = driver.Current;
+        sink.Fill(140, 32_000);
+        await rig.Yield(id, sink, "ready");
+        var details = new Report.Fill(1, 149, 32_000, driver.Ran.Model!)
+        {
+            Categories = [new("Messages", 149), new("Tools", 90, "tools", true)]
+        };
+        sink.Report(details);
+        sink.Report(details with { Model = "another", Tokens = 999 });
+        await rig.SayAndRun(id, "again", 2);
+        var read = rig.Record();
+        Assert.Equal(2, read.Count(Rig.Written(Filled, id).Invoke));
+        Assert.Single(read, Rig.Written(TurnEnded, id).Invoke);
+        var live = Rig.Body((await rig.Call(Context, id)).Reply!)["live"]!;
+        Assert.Equal(149, live["tokens"]!.GetValue<int>());
+        Assert.True(live["categories"]![1]!["deferred"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task Late_reports_cannot_finish_or_add_text_or_usage_to_the_next_turn()
     {
         await using var rig = await Rig.Open(drivers: driver);
@@ -88,6 +111,7 @@ public sealed class TurnTests
         sink.Report(new Report.Thought(1, "old"));
         sink.Report(new Report.Usage(1, 10, 5));
         sink.Report(new Report.Fill(1, 20, 100, "old"));
+        sink.Report(new Report.Fill(1, 20, 100, driver.Ran.Model!) { Categories = [new("Messages", 20)] });
         sink.End("yielded");
 
         var read = await rig.Until(Rig.Written(TurnEnded, id), second.Seq);
@@ -166,7 +190,8 @@ public sealed class TurnTests
         var read = await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var end = Rig.Body(read.Single(Rig.Written(TurnEnded, id)));
         Assert.Equal(("providerFailed", "busy"), (end["reason"]!.GetValue<string>(), end["detail"]!.GetValue<string>()));
-        Assert.Equal(actual, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
+        // A report names what runs as a whole. An effort the provider leaves out is not one it named before.
+        Assert.Equal(actual with { Effort = null }, end["ran"].Deserialize<Report.Ran>(JsonSerializerOptions.Web));
         Assert.Equal(new Report.Usage(0, 20, 4), Rig.Body(read.Last(Rig.Written(Used, id)))["usage"].Deserialize<Report.Usage>(JsonSerializerOptions.Web));
         Assert.Null(end["usage"]);
         var view = Rig.Body((await rig.Call(Context, id)).Reply!);
@@ -238,7 +263,8 @@ public sealed class TurnTests
     {
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = deny }, Rig.Machine(), null, []);
         var request = rig.Starting("build");
-        if (deny is null) request = request with { Attrs = Attrs.None.With("role", "builder") };
+        // A conversation that names no folder gets its own. A task's checkout has to be named.
+        if (deny is null) request = request with { Attrs = Attrs.None.With("role", "builder").With("lease", "checkout") };
         var start = await rig.Window.CallAsync(request).WaitAsync(Patience.Token);
         Assert.Equal(Refused, start.Reply?.Message.Kind);
         Assert.Equal(Refused, (await rig.Call(Context, start.Seq.ToString())).Reply?.Message.Kind);
@@ -359,14 +385,14 @@ public sealed class TurnTests
     }
 
     [Theory]
-    [InlineData("a cast with no provider", Opened + " " + Entered + " " + Entered + " " + Closed, "no provider is cast for it")]
-    [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "no driver serves the provider nobody")]
-    [InlineData("unknown model", Opened + " " + Entered + " " + Entered + " " + Closed, "no window for model missing")]
+    [InlineData("a cast with no provider", Opened + " " + Entered + " " + Entered + " " + Closed, "names no provider")]
+    [InlineData("an unknown driver", Opened + " " + Entered + " " + Entered + " " + Closed, "nobody has no driver here")]
+    [InlineData("unknown model", Opened + " " + Entered + " " + Entered + " " + Closed, "missing is not a model its driver offers")]
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "its run's first report was not Ready")]
     [InlineData(Scripted.OpenThrows, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "died")]
     [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
-    [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot switch its provider's own tools off")]
+    [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot be kept from using its other tools")]
     public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
     {
         await using var rig = await Rig.Open(Rig.Machine(restricted: failure == Restricted), drivers: new Scripted(Rig.Provider, breaks: failure,

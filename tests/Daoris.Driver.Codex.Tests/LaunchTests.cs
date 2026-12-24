@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -35,7 +37,9 @@ public sealed class LaunchTests : Rows
         Assert.Contains("hooks.PreToolUse=[]", settings);
         var card = new CodexDriver([new("m", 2048)], TimeProvider.System).Describe();
         Assert.Equal(("codex", Seeding.Plain, false, true), (card.Provider, card.Seeding, card.DeliversRefusalReason, card.MidTurn));
-        foreach (var act in Enum.GetValues<ActClass>()) Assert.Equal(act == ActClass.Door ? Catch.Decided : Catch.Seen, card.Caught(act));
+        Assert.Equal((Hold.Waits, Hold.Absent, Hold.Omits), (card.Own[ActClass.Write], card.Own[ActClass.Helper], card.Own[ActClass.Run]));
+        Assert.DoesNotContain("web_search=\"disabled\"", settings);
+        Assert.Contains("web_search=\"disabled\"", Launch.For(Start with { Own = OwnRules.Free.With(Cell.Refused, ActClass.Fetch) }, Required).Arguments);
     }
 
     [Theory]
@@ -91,22 +95,33 @@ public sealed class LaunchTests : Rows
     [Fact]
     public void Every_enabled_file_layer_needs_a_rules_read_even_with_no_config_file()
     {
-        var scan = Config(new { }, Layer(new { type = "system", file = "/system/config.toml" }),
+        object[] layers = [Layer(new { type = "system", file = "/system/config.toml" }),
             Layer(new { type = "packagedDefaults", file = "/package/defaults.toml" }),
             Layer(new { type = "project", dotCodexFolder = "/outer/.codex" }),
             Layer(new { type = "project", dotCodexFolder = "/off/.codex" }, new { instructions = "ignored" }, "disabled"),
-            Layer(new { type = "sessionFlags" }));
+            Layer(new { type = "sessionFlags" })];
+        Reading Scan(RunStart start) => Reply(Initialized(Launch.For(start, Required)), new { config = new { }, origins = new { }, layers });
+        var scan = Scan(Start);
         Assert.Empty(scan.Lines);
         Assert.Equal(["/cast/rules", "/outer/.codex/rules", "/package/rules", "/system/rules", "/work/.codex/rules"], scan.RuleFolders.Order());
         var files = scan.RuleFolders.ToDictionary(f => f, _ => new[] { "# allow\nprefix_rule(pattern=['a'], decision='prompt')" });
-        Request(Codec.Rules(scan.State, files), "ThreadStartParams");
+        Request(Codec.Rules(scan.State, files), "SkillsListParams");
+        var (asked, reader) = (Scan(Start with { Own = OwnRules.Free.With(Cell.Ask, ActClass.Write) }), Scan(Start with { ReadOnly = true }));
         foreach (var folder in scan.RuleFolders)
         {
             var changed = new Dictionary<string, string[]>(files);
             changed.Remove(folder);
-            Broken(Codec.Rules(scan.State, changed));
+            Check(changed);
             changed[folder] = [.. files[folder], "prefix_rule(\npattern=['b'],\ndecision = \"allow\",\n)"];
-            Broken(Codec.Rules(scan.State, changed));
+            Check(changed);
+        }
+
+        // What the person already lets Codex run unasked is no wider than what a role that allows everything lets it.
+        void Check(Dictionary<string, string[]> changed)
+        {
+            Request(Codec.Rules(scan.State, changed), "SkillsListParams");
+            Broken(Codec.Rules(asked.State, changed));
+            Broken(Codec.Rules(reader.State, changed));
         }
     }
 
@@ -159,8 +174,7 @@ public sealed class LaunchTests : Rows
     {
         Broken(Config(new { developer_instructions = "change" }));
         Broken(Config(new { features = new { hooks = true } }));
-        Broken(Config(new { mcp_servers = new { extra = new { command = "extra" } } }));
-        Broken(Config(new { }, Layer(new { type = "user", file = "/cast/config.toml" }, new { instructions = "change" })));
+        Broken(Config(new { notify = new[] { "program" } }));
         Broken(Config(new { windows = new { sandbox = "unrecognised" } }));
         var start = Checked();
         Broken(Thread(start, sources: ["/work/instructions"]));
@@ -169,20 +183,56 @@ public sealed class LaunchTests : Rows
         Broken(Thread(start, reviewer: "auto_review"));
     }
 
+    static string? Mark(RunStart start) => Assert.IsType<Ready>(Assert.Single(Open(launch: Launch.For(start, Required)).Reports)).Mark;
+
     [Fact]
     public void The_mark_binds_the_thread_to_the_settings_and_the_authored_door_mapping()
     {
-        string? Mark(RunStart start)
-        {
-            var launch = Launch.For(start, Required);
-            var ready = Open(launch: launch);
-            return Assert.IsType<Ready>(Assert.Single(ready.Reports)).Mark;
-        }
         var mark = Mark(Start);
         Assert.Contains(threadId, mark);
         Assert.Equal(mark, Mark(Start with { Run = 5, Plain = "other seed" }));
-        Assert.NotEqual(mark, Mark(Start with { Cast = Start.Cast with { Effort = "low" } }));
+        Assert.NotEqual(mark, Mark(Start with { Cast = Start.Cast with { Model = "another" } }));
         Assert.NotEqual(mark, Mark(Start with { Doors = Start.Doors.Remove("hand.back").Add("hand-back", Start.Doors["hand.back"]) }));
+    }
+
+    static RunStart Split(string description = "Split a task.", string input = """
+        {"type":"object","required":["brief"],"properties":{"brief":{"type":"string","minLength":1},"parts":{"type":"integer"}}}
+        """) => Start with
+        {
+            Doors = Start.Doors.Add("split", new("act.split", description, JsonElement.Parse(input), _ => { })),
+            Setup = new([SetupPart.Instructions, SetupPart.Skills], [SetupPart.Skills]),
+        };
+
+    /// <summary>What a next process puts together in another order is the same offer. Whatever differs in it still opens a new thread (note 207).</summary>
+    [Fact]
+    public void A_thread_goes_on_with_the_same_offer_in_any_order_and_with_no_other()
+    {
+        var before = Split();
+        var mark = Mark(before);
+        var backwards = Comparer<string>.Create((a, b) => string.CompareOrdinal(b, a));
+        RunStart[] same =
+        [
+            before with { Doors = before.Doors.WithComparers(backwards) },
+            before with { Env = before.Env.WithComparers(backwards) },
+            before with { Setup = new([SetupPart.Skills, SetupPart.Instructions], [SetupPart.Skills]) },
+            Split(input: """{"properties":{"parts":{"type":"integer"},"brief":{"minLength":1,"type":"string"}},"required":["brief"],"type":"object"}"""),
+        ];
+        Assert.All(same, start => Assert.Null(Record.Exception(() => Launch.For(start with { Mark = mark }, Required))));
+
+        RunStart[] others =
+        [
+            Split(description: "Split it."),
+            Split(input: """{"type":"object","required":["brief"],"properties":{"brief":{"type":"string","minLength":2},"parts":{"type":"integer"}}}"""),
+            Split(input: """{"type":"object","required":["brief"],"properties":{"brief":{"type":"string","minLength":1}}}"""),
+            before with { Doors = before.Doors.Remove("split") },
+            before with { Doors = before.Doors.SetItem("split", new("act.other", "Split a task.", before.Doors["split"].InputSchema, _ => { })) },
+            before with { Env = before.Env.SetItem("PATH", "other") },
+            before with { Setup = new([SetupPart.Instructions], [SetupPart.Skills]) },
+            before with { Setup = new([SetupPart.Skills], [SetupPart.Instructions, SetupPart.Skills]) },
+            before with { Folder = "/other" },
+            before with { ReadOnly = true },
+        ];
+        Assert.All(others, start => Assert.Throws<MarkRefusedException>(() => Launch.For(start with { Mark = mark }, Required)));
     }
 
     [Fact]

@@ -44,6 +44,28 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void A_whole_role_is_saved_at_once_with_its_cast_as_the_cast_editor_writes_it_and_the_others_untouched()
+    {
+        var cast = new RoleCast(null, new("new", "exact"), [new("other")]);
+        string Save(object role) => Replace(new
+        {
+            kind = "role", text = JsonSerializer.Serialize(role, Messages.Json), path = new[] { "roles", "release.notes" },
+            source = """{"version":1,"doors":{"split":{"kind":"act.split@1","is":"tool"}},"roles":{"builder":{"instructions":"keep"}}}""",
+        });
+        var file = SettingsFile.Read(Host.Wiring.Core, Save(new
+        {
+            description = "Writes release notes.", instructions = "Read the changes.\nSay what a user notices.", delegates = new[] { new { role = "builder" } },
+            doors = new { split = "allow" }, cast = new { cast.Cast, cast.Next },
+        }), Scope.Machine);
+        var role = file.Roles["release.notes"];
+        Assert.Equal(("Writes release notes.", "Read the changes.\nSay what a user notices.", true), (role.Description, role.Instructions, role.Automatic));
+        Assert.Equal(cast.Cast, role.Cast);
+        Assert.Equal(cast.Next, role.Next!.Value);
+        Assert.Equal("keep", file.Roles["builder"].Instructions);
+        Assert.Throws<JsonException>(() => Save("words"));
+    }
+
+    [Fact]
     public async Task Clearing_a_roles_model_survives_a_scope_write_and_reread_without_changing_the_wider_choice()
     {
         await using var rig = await Rig.Open("""
@@ -319,6 +341,32 @@ public sealed class SettingsTests
             .GetProperty("doors").GetProperty("post"), approval));
     }
 
+    [Theory]
+    [InlineData("defaults.harness", "full restricted")]
+    [InlineData("roles.reader.reviseOnce", "true false")]
+    [InlineData("roles.reader.doors.post", "allow ask false")]
+    public async Task A_key_with_a_few_values_offers_each_of_them_and_its_file_takes_every_one(string key, string values)
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}},"roles":{"reader":{"instructions":"first"}}}
+            """);
+        async Task<(SettingsView View, ResolvedSetting Row)> Now(string scope)
+        {
+            var view = await Read(rig, scope);
+            return (view, view.Settings.Single(r => r.Key == key));
+        }
+        Assert.Equal(values.Split(' '), (await Now("machine")).Row.Choices);
+        foreach (var value in values.Split(' '))
+        {
+            var (view, row) = await Now("machine");
+            var text = Replace(new { source = view.Text, path = row.Path, text = bool.TryParse(value, out _) ? value : $"\"{value}\"" });
+            Assert.Equal(ConfigurationService.Written, (await Press(rig, "machine", text, view.Hash)).Kind);
+            Assert.Equal(value, (await Now("machine")).Row.Effective.Value);
+        }
+        // A grants file holds the declaration a person approved, never a choice.
+        Assert.Null((await Now("machine.grants")).Row.Choices);
+    }
+
     [Fact]
     public async Task Outside_constraints_stay_read_only_and_an_override_shows_the_builtin_it_will_reset_to()
     {
@@ -330,7 +378,7 @@ public sealed class SettingsTests
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w", text)).Kind);
         await rig.Files.WriteWholeAsync(Hal.FilePath.Parse("/work/room.json"), """{"rules":{"act.send@1":"ask"}}"""u8.ToArray());
         const string room = """{"version":1,"outsideRules":["/work/room.json"]}""";
-        Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/m", room)).Kind);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/w/m", room)).Kind);
         var view = await Read(rig, "rooms/m");
         var constraints = view.Settings.Single(r => r.Key == "outsideRules");
         Assert.Null(constraints.Path);

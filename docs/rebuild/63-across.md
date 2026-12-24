@@ -14,6 +14,11 @@ empty repository also left the board unable to link a publication to its request
 
 ## What a project supplies
 
+The working place and the request an assignment answers are available even away from the board.
+The [window](134-projects-at-the-left.md) uses these to show the conversation in the receiving
+project and lead back to its sender. A [direct conversation](135-rooms-and-replies.md) can itself be
+that sender. A room in another workspace is addressed by both `workspace` and `room`.
+
 A role that has the `split` tool describes who can help in its existing settings.
 For example, the following entries belong to the activities writer.
 

@@ -1,0 +1,91 @@
+.du-documents-zoom,
+.du-documents-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--du-subtle);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.du-documents-zoom-value {
+  min-width: 4.2em;
+  height: var(--du-control-sm);
+  padding: 0 var(--du-space-1);
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  background: none;
+  color: var(--du-ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+.du-documents-zoom-value:is(:hover, [aria-expanded="true"]) { background-color: var(--du-hover); }
+
+.du-documents-zoom-value:focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+.du-documents-jump > input {
+  box-sizing: content-box;
+  height: calc(var(--du-control-sm) - 4px);
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-xs);
+  outline: none;
+  background-color: var(--du-surface);
+  color: var(--du-ink);
+  font: inherit;
+  text-align: center;
+}
+
+.du-documents-jump > input:focus {
+  border-color: var(--du-accent);
+  box-shadow: var(--du-focus-field);
+}
+
+.du-documents-jump > span { padding-inline: var(--du-space-1); }
+
+/* ---------- 菜单 ---------- */
+
+.du-documents-menu {
+  min-width: 168px;
+  padding: var(--du-space-1);
+  border-radius: var(--du-radius);
+}
+
+.du-documents-menu > button {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  width: 100%;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 var(--du-space-3) 0 var(--du-space-2);
+  border: 0;
+  border-radius: var(--du-radius-sm);
+  outline: none;
+  background: none;
+  color: var(--du-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.du-documents-menu > button:is(:hover, :focus-visible) { background-color: var(--du-hover); }
+.du-documents-menu > button > svg { color: var(--du-accent); }
+.du-documents-menu > button[aria-checked="false"] > svg { visibility: hidden; }
+
+.du-documents-menu > hr {
+  height: 1px;
+  margin: var(--du-space-1) var(--du-space-2);
+  border: 0;
+  background-color: var(--du-line);
+}

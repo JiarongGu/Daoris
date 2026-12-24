@@ -1,0 +1,46 @@
+.du-documents-popup {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius-lg);
+  outline: none;
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-3);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  font-style: normal;
+  font-weight: var(--du-weight-normal);
+  line-height: var(--du-leading);
+  text-align: start;
+  text-indent: 0;
+  white-space: normal;
+  opacity: 1;
+  transition: opacity var(--du-fast) var(--du-ease), translate var(--du-normal) var(--du-ease), display var(--du-fast) allow-discrete;
+}
+
+.du-documents-popup:not(:popover-open) {
+  display: none;
+}
+
+@starting-style {
+  .du-documents-popup:popover-open {
+    opacity: 0;
+    translate: 0 4px;
+  }
+
+  .du-documents-popup[data-side="top"]:popover-open {
+    translate: 0 -4px;
+  }
+}
+
+.du-documents-popup[data-away="true"] {
+  visibility: hidden;
+}

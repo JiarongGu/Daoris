@@ -1,0 +1,354 @@
+.du-foundation-button {
+  --_fill: transparent;
+  --_ink: var(--du-ink);
+  --_edge: transparent;
+  --_over: 6%;
+  --_down: 11%;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  max-width: 100%;
+  height: var(--du-control-md);
+  padding: 0 14px;
+  border: 1px solid var(--_edge);
+  border-radius: var(--du-radius);
+  outline: none;
+  background-color: var(--_fill);
+  color: var(--_ink);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-medium);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease),
+    color var(--du-fast) var(--du-ease), transform var(--du-fast) var(--du-ease);
+}
+
+.du-foundation-button:hover {
+  background-color: color-mix(in srgb, var(--_fill), var(--du-ink) var(--_over));
+}
+
+.du-foundation-button:active,
+.du-foundation-button[aria-expanded="true"] {
+  background-color: color-mix(in srgb, var(--_fill), var(--du-ink) var(--_down));
+}
+
+.du-foundation-button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--du-accent);
+  outline-offset: 2px;
+}
+
+/* ---- 尺寸 ---- */
+.du-foundation-button-xs {
+  gap: 4px;
+  height: var(--du-control-xs);
+  padding: 0 8px;
+  border-radius: var(--du-radius-sm);
+  font-size: var(--du-text-xs);
+}
+
+.du-foundation-button-sm {
+  gap: 6px;
+  height: var(--du-control-sm);
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: var(--du-text-sm);
+}
+
+.du-foundation-button-lg {
+  gap: 8px;
+  height: var(--du-control-lg);
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: calc(15px * var(--du-scale, 1));
+}
+
+/* 有图标的一侧少留一点，视觉上才居中 */
+.du-foundation-button-md:has(> svg:first-child) { padding-inline-start: 11px; }
+.du-foundation-button-sm:has(> svg:first-child) { padding-inline-start: 8px; }
+.du-foundation-button-lg:has(> svg:first-child) { padding-inline-start: 16px; }
+.du-foundation-button-md:has(> .du-foundation-button-trailing) { padding-inline-end: 10px; }
+.du-foundation-button-sm:has(> .du-foundation-button-trailing) { padding-inline-end: 7px; }
+.du-foundation-button-lg:has(> .du-foundation-button-trailing) { padding-inline-end: 15px; }
+
+/* ---- 样式与语气 ---- */
+.du-foundation-button-outline {
+  --_fill: var(--du-surface);
+  --_edge: var(--du-line-strong);
+  --_over: 4%;
+  --_down: 8%;
+}
+
+.du-foundation-button-outline.du-foundation-button-accent {
+  --_ink: var(--du-accent-ink);
+  --_edge: var(--du-accent-line);
+}
+
+.du-foundation-button-outline.du-foundation-button-danger {
+  --_ink: var(--du-danger);
+  --_edge: color-mix(in srgb, var(--du-danger) 40%, transparent);
+}
+
+.du-foundation-button-soft { --_fill: var(--du-muted); }
+
+.du-foundation-button-soft.du-foundation-button-accent {
+  --_fill: var(--du-accent-soft);
+  --_ink: var(--du-accent-ink);
+}
+
+.du-foundation-button-soft.du-foundation-button-danger {
+  --_fill: var(--du-danger-soft);
+  --_ink: var(--du-danger-ink);
+}
+
+.du-foundation-button-ghost.du-foundation-button-neutral { --_ink: var(--du-subtle); }
+.du-foundation-button-ghost.du-foundation-button-neutral:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) { --_ink: var(--du-ink); }
+.du-foundation-button-ghost.du-foundation-button-accent { --_ink: var(--du-accent-ink); }
+.du-foundation-button-ghost.du-foundation-button-danger { --_ink: var(--du-danger); }
+
+.du-foundation-button-solid {
+  --_over: 11%;
+  --_down: 20%;
+}
+
+.du-foundation-button-solid.du-foundation-button-accent { --_fill: var(--du-accent); --_ink: var(--du-on-accent); }
+.du-foundation-button-solid.du-foundation-button-danger { --_fill: var(--du-danger); --_ink: var(--du-on-danger); }
+
+.du-foundation-button-solid.du-foundation-button-neutral {
+  --_fill: var(--du-ink);
+  --_ink: var(--du-bg);
+}
+
+.du-foundation-button-solid.du-foundation-button-neutral:hover { background-color: color-mix(in srgb, var(--du-ink) 86%, var(--du-bg)); }
+.du-foundation-button-solid.du-foundation-button-neutral:active { background-color: color-mix(in srgb, var(--du-ink) 74%, var(--du-bg)); }
+
+.du-foundation-button-solid:active:not([aria-disabled="true"]) { transform: scale(0.98); }
+
+/* ---- 打开的状态 ---- */
+.du-foundation-button[aria-pressed="true"] {
+  background-color: var(--du-selected);
+  color: var(--du-ink);
+}
+
+.du-foundation-button-toggle[aria-pressed="true"],
+.du-foundation-button-accent[aria-pressed="true"]:not(.du-foundation-button-solid) {
+  border-color: var(--du-accent-line);
+  background-color: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+}
+
+/* ---- 不能按 ---- */
+.du-foundation-button:disabled,
+.du-foundation-button[aria-disabled="true"]:not([aria-busy="true"]) {
+  border-color: transparent;
+  background-color: var(--du-muted);
+  color: var(--du-disabled);
+  cursor: not-allowed;
+}
+
+.du-foundation-button-ghost:disabled,
+.du-foundation-button-ghost[aria-disabled="true"]:not([aria-busy="true"]) {
+  background-color: transparent;
+}
+
+.du-foundation-button[aria-busy="true"] {
+  background-color: var(--_fill);
+  cursor: progress;
+}
+
+/* ---- 里面的几块 ---- */
+.du-foundation-button-block { display: flex; width: 100%; }
+
+.du-foundation-button-label {
+  min-width: 0;
+  overflow: hidden;
+  padding-block: 2px;
+  text-overflow: ellipsis;
+}
+
+.du-foundation-button-swap { display: grid; min-width: 0; }
+.du-foundation-button-swap > * { grid-area: 1 / 1; }
+.du-foundation-button-swap > [data-away] { visibility: hidden; }
+
+.du-foundation-button-trailing { display: inline-flex; opacity: 0.72; }
+.du-foundation-button-shortcut { margin-inline-start: 2px; opacity: 0.62; }
+
+.du-foundation-button-covered > :not(.du-foundation-button-cover) { opacity: 0; }
+.du-foundation-button-cover { position: absolute; inset: 0; display: grid; place-items: center; }
+
+/* ---- 只有图标 ---- */
+.du-foundation-button-sole {
+  width: var(--du-control-md);
+  padding: 0 !important;
+}
+
+.du-foundation-button-sole.du-foundation-button-xs { width: var(--du-control-xs); }
+.du-foundation-button-sole.du-foundation-button-sm { width: var(--du-control-sm); }
+.du-foundation-button-sole.du-foundation-button-lg { width: var(--du-control-lg); }
+.du-foundation-button-round { border-radius: var(--du-radius-full); }
+
+.du-foundation-button-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--du-radius-full);
+  background-color: var(--du-accent);
+  box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg));
+}
+
+.du-foundation-button-count {
+  top: -3px;
+  right: -3px;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  color: var(--du-on-accent);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--du-weight-strong);
+  line-height: 16px;
+}
+
+/* ---- 文字按钮 ---- */
+.du-foundation-text-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--du-accent-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--du-weight-medium);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: text-decoration-color var(--du-fast), color var(--du-fast);
+}
+
+.du-foundation-text-button-neutral { color: var(--du-subtle); font-weight: inherit; }
+.du-foundation-text-button-danger { color: var(--du-danger-ink); }
+.du-foundation-text-button:hover { text-decoration-color: currentColor; }
+.du-foundation-text-button-neutral:is(:hover, [aria-expanded="true"]) { color: var(--du-ink); }
+.du-foundation-text-button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 2px; }
+
+.du-foundation-text-button:disabled,
+.du-foundation-text-button[aria-disabled="true"]:not([aria-busy="true"]) {
+  color: var(--du-disabled);
+  cursor: not-allowed;
+  text-decoration-color: transparent;
+}
+
+/* 字很矮，手指按的范围往外放一点 */
+@media (pointer: coarse) {
+  .du-foundation-text-button::after { position: absolute; content: ""; inset: -8px -4px; }
+}
+
+/* ---- 成组 ---- */
+.du-foundation-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--du-space-2);
+  max-width: 100%;
+}
+
+.du-foundation-group-vertical { flex-direction: column; align-items: stretch; }
+.du-foundation-group-attached { gap: 0; }
+
+/* 用 of 选择器数按钮，打开着的提示不算在内 */
+.du-foundation-group-attached:not(.du-foundation-group-vertical) > .du-foundation-button:not(:nth-child(1 of .du-foundation-button)) {
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.du-foundation-group-attached:not(.du-foundation-group-vertical) > .du-foundation-button:not(:nth-last-child(1 of .du-foundation-button)) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.du-foundation-group-vertical.du-foundation-group-attached > .du-foundation-button:not(:nth-child(1 of .du-foundation-button)) {
+  margin-block-start: -1px;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.du-foundation-group-vertical.du-foundation-group-attached > .du-foundation-button:not(:nth-last-child(1 of .du-foundation-button)) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.du-foundation-group-attached > .du-foundation-button[aria-pressed="true"] { z-index: 1; }
+.du-foundation-group-attached > .du-foundation-button:active { transform: none; }
+
+.du-foundation-group-attached > .du-foundation-button-solid:not(:nth-child(1 of .du-foundation-button)) {
+  margin-inline-start: 0;
+  border-inline-start-color: color-mix(in srgb, var(--_ink) 28%, transparent);
+}
+
+/* ---- 复制：两个图标叠在一起换 ---- */
+.du-foundation-copy {
+  display: inline-grid;
+  flex: none;
+  width: var(--_size);
+  height: var(--_size);
+}
+
+.du-foundation-copy > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--du-fast), transform var(--du-normal) var(--du-ease-spring);
+}
+
+.du-foundation-copy > :last-child { opacity: 0; transform: scale(0.5); }
+.du-foundation-copy:not([data-state="idle"]) > :first-child { opacity: 0; transform: scale(0.5); }
+.du-foundation-copy:not([data-state="idle"]) > :last-child { opacity: 1; transform: none; }
+.du-foundation-copy[data-state="copied"] { color: var(--du-success); }
+.du-foundation-copy[data-state="failed"] { color: var(--du-danger); }
+
+/* ---- 按住：从左往右填满 ---- */
+.du-foundation-button-hold { overflow: hidden; isolation: isolate; }
+
+.du-foundation-button-hold::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  background-color: color-mix(in srgb, currentColor 22%, transparent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--du-normal) var(--du-ease);
+}
+
+.du-foundation-button-hold[data-holding]::before {
+  transform: scaleX(1);
+  transition: transform var(--_hold) linear;
+}
+
+@media (forced-colors: active) {
+  .du-foundation-button { border-color: ButtonText; }
+  .du-foundation-button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .du-foundation-button:disabled { border-color: GrayText; color: GrayText; }
+}

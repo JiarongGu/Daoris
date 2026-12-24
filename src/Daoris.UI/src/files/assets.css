@@ -1,0 +1,455 @@
+/* 素材排序板与拖放区。 */
+
+.du-files-board {
+  position: relative;
+  min-width: 0;
+}
+
+.du-files-board-tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--du-files-asset, 148px)), 1fr));
+  gap: 14px 12px;
+}
+
+.du-files-asset {
+  position: relative;
+  min-width: 0;
+}
+
+.du-files-asset-grab {
+  position: relative;
+  border-radius: var(--du-radius, 10px);
+  outline: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+
+.du-files-board[data-disabled] .du-files-asset-grab {
+  cursor: default;
+}
+
+.du-files-board[data-lifting="pointer"],
+.du-files-board[data-lifting="pointer"] * {
+  cursor: grabbing;
+}
+
+.du-files-asset-grab .du-files-thumb,
+.du-files-asset-ghost .du-files-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: inherit;
+}
+
+.du-files-asset-grab .du-files-thumb[data-state="glyph"],
+.du-files-asset-ghost .du-files-thumb[data-state="glyph"] {
+  background: var(--du-muted);
+}
+
+.du-files-asset-grab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: box-shadow var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+}
+
+.du-files-asset-grab:hover::after {
+  background: color-mix(in srgb, var(--du-ink) 5%, transparent);
+}
+
+.du-files-asset[data-selected] .du-files-asset-grab::after {
+  box-shadow: 0 0 0 2px var(--du-accent);
+}
+
+.du-files-asset-grab:focus-visible::after {
+  box-shadow: var(--du-focus, 0 0 0 3px var(--du-accent));
+}
+
+.du-files-asset-number {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: rgb(20 18 14 / 0.62);
+  color: #fff;
+  font-size: var(--du-text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+.du-files-asset:first-child .du-files-asset-number {
+  background: var(--du-accent);
+  color: var(--du-on-accent);
+  font-weight: 600;
+}
+
+.du-files-asset-grab .du-files-thumb-clock {
+  bottom: 8px;
+}
+
+.du-files-asset-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.du-files-asset-remove.du-foundation-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border-radius: 50%;
+  background: rgb(20 18 14 / 0.62);
+  color: #fff;
+  opacity: 0;
+}
+
+.du-files-asset-remove.du-foundation-button:hover {
+  background: var(--du-danger);
+  color: var(--du-on-danger);
+}
+
+.du-files-asset:is(:hover, :focus-within) .du-files-asset-remove {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .du-files-asset-remove.du-foundation-button {
+    opacity: 1;
+  }
+}
+
+.du-files-asset-text {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 2px 0;
+}
+
+.du-files-asset-text .du-files-name {
+  font-weight: 500;
+}
+
+.du-files-asset-text small {
+  overflow: hidden;
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-files-asset-caption {
+  width: 100%;
+  height: 28px;
+  margin-top: 5px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background: none;
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-asset-caption::placeholder {
+  color: var(--du-faint, var(--du-subtle));
+}
+
+.du-files-asset-caption:hover:not(:disabled) {
+  border-color: var(--du-line);
+}
+
+.du-files-asset-caption:focus {
+  border-color: var(--du-accent);
+  background: var(--du-surface);
+}
+
+/* 鼠标拿走后留下的空格。 */
+.du-files-asset[data-lifted="pointer"] > * {
+  opacity: 0;
+}
+
+.du-files-asset[data-lifted="pointer"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed var(--du-accent-line, var(--du-accent));
+  border-radius: var(--du-radius, 10px);
+  background: color-mix(in srgb, var(--du-accent) 6%, transparent);
+}
+
+.du-files-asset[data-lifted="keyboard"] {
+  z-index: 2;
+}
+
+.du-files-asset[data-lifted="keyboard"] .du-files-asset-grab {
+  box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.25));
+  transform: scale(1.04);
+  transition: transform var(--du-fast, 110ms);
+}
+
+.du-files-asset[data-slot]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--du-accent);
+}
+
+.du-files-asset[data-slot="before"]::before {
+  left: -7.5px;
+}
+
+.du-files-asset[data-slot="after"]::before {
+  right: -7.5px;
+}
+
+.du-files-asset-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--du-radius, 10px);
+  background: none;
+  pointer-events: none;
+}
+
+.du-files-asset-ghost .du-files-thumb {
+  box-shadow: var(--du-shadow-3, 0 18px 40px rgb(0 0 0 / 0.3));
+}
+
+.du-files-asset-ghost .du-files-dragcard-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  line-height: 18px;
+}
+
+.du-files-asset-new button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 1.5px dashed var(--du-line-strong, var(--du-line));
+  border-radius: var(--du-radius, 10px);
+  background: none;
+  color: var(--du-subtle);
+  transition: border-color var(--du-fast, 110ms), color var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+}
+
+.du-files-asset-new button:hover:not(:disabled) {
+  border-color: var(--du-accent);
+  background: color-mix(in srgb, var(--du-accent) 5%, transparent);
+  color: var(--du-accent-ink, var(--du-accent));
+}
+
+.du-files-asset-new button:focus-visible {
+  outline: none;
+  box-shadow: var(--du-focus, 0 0 0 3px var(--du-accent));
+}
+
+.du-files-asset-new button:disabled {
+  opacity: 0.6;
+}
+
+.du-files-asset-new small {
+  color: var(--du-faint, var(--du-subtle));
+}
+
+/* ---------- 拖放区 ---------- */
+
+.du-files-drop {
+  position: relative;
+  min-width: 0;
+}
+
+.du-files-drop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 168px;
+  padding: 24px;
+  border: 1.5px dashed var(--du-line-strong, var(--du-line));
+  border-radius: var(--du-radius-lg, 14px);
+  outline: none;
+  background: color-mix(in srgb, var(--du-muted) 40%, transparent);
+  color: var(--du-ink);
+  text-align: center;
+  transition: border-color var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+}
+
+.du-files-drop-area:hover:not([aria-disabled="true"]) {
+  border-color: var(--du-subtle);
+}
+
+.du-files-drop-area:focus-visible {
+  box-shadow: var(--du-focus, 0 0 0 3px var(--du-accent));
+}
+
+.du-files-drop-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--du-surface);
+  color: var(--du-accent);
+  box-shadow: inset 0 0 0 1px var(--du-line);
+  transition: transform var(--du-normal, 180ms) var(--du-ease-spring, ease);
+}
+
+.du-files-drop-title {
+  font-size: var(--du-text-md, 14px);
+  font-weight: 600;
+}
+
+.du-files-drop-title u {
+  color: var(--du-accent-ink, var(--du-accent));
+  text-decoration-color: var(--du-accent-line, currentColor);
+  text-underline-offset: 3px;
+}
+
+.du-files-drop-hint {
+  color: var(--du-subtle);
+  font-size: var(--du-text-xs, 12px);
+}
+
+.du-files-drop[data-variant="strip"] .du-files-drop-area {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 0;
+  padding: 10px 14px;
+  border-radius: var(--du-radius, 10px);
+  text-align: left;
+}
+
+.du-files-drop[data-variant="strip"] .du-files-drop-mark {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 8px;
+}
+
+.du-files-drop[data-variant="strip"] .du-files-drop-title {
+  font-size: var(--du-text-sm, 13px);
+}
+
+.du-files-drop[data-variant="strip"] .du-files-drop-hint {
+  margin-left: auto;
+}
+
+.du-files-drop[data-over="yes"] .du-files-drop-area {
+  border-color: var(--du-accent);
+  background: var(--du-accent-soft, var(--du-muted));
+}
+
+.du-files-drop[data-over="yes"] .du-files-drop-mark {
+  transform: translateY(-3px);
+}
+
+.du-files-drop[data-over="no"] .du-files-drop-area {
+  border-color: var(--du-danger);
+  background: var(--du-danger-soft, var(--du-muted));
+}
+
+.du-files-drop[data-over="no"] .du-files-drop-mark {
+  color: var(--du-danger);
+}
+
+.du-files-drop-area[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+.du-files-drop-cover {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px dashed var(--du-accent);
+  border-radius: var(--du-radius-lg, 14px);
+  background: color-mix(in srgb, var(--du-surface) 88%, transparent);
+  text-align: center;
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+  animation: du-files-fade var(--du-fast, 110ms);
+}
+
+.du-files-drop-cover[data-tone="danger"] {
+  border-color: var(--du-danger);
+}
+
+.du-files-drop-cover[data-tone="danger"] .du-files-drop-mark {
+  color: var(--du-danger);
+}
+
+@keyframes du-files-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.du-files-drop-refused {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--du-radius, 10px);
+  background: var(--du-danger-soft, var(--du-muted));
+}
+
+.du-files-drop-refused > header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--du-danger-ink, var(--du-danger));
+  font-weight: 600;
+}
+
+.du-files-drop-refused > header .du-foundation-button {
+  margin: -4px -4px -4px auto;
+}
+
+:where(.du-files-root) .du-files-drop-refused ul {
+  margin-top: 5px;
+}
+
+.du-files-drop-refused li {
+  display: flex;
+  gap: 10px;
+  padding: 2px 0 2px 23px;
+}
+
+.du-files-drop-refused li > span:last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--du-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .du-files-drop-mark,
+  .du-files-drop-cover {
+    animation: none;
+    transition: none;
+  }
+}

@@ -16,10 +16,29 @@ public static class SessionActs
         ("interrupt", new Verb.Interrupt(), RuntimeProtocol.Interrupt),
         ("stop", new Verb.Stop(), RuntimeProtocol.Stop),
         ("resume", new Verb.Resume(), RuntimeProtocol.Resume),
-        ("move", new Verb.Move(), RuntimeProtocol.Move),
+        // A press can name whom to go on with, which more sessions take than the role's own order.
+        ("move", new Verb.Move(new Cast()), RuntimeProtocol.Move),
+        ("compact", new Verb.Compact(), RuntimeProtocol.Compact),
     ];
 
-    public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind;
+    // Each of these is about one waiting message, so the message offers them and the header does not.
+    static readonly (string Name, Func<int, Verb> Verb, string Kind)[] queued =
+    [
+        ("advance", n => new Verb.Advance(n), RuntimeProtocol.Advance),
+        ("revise", n => new Verb.Revise(n, ""), RuntimeProtocol.Revise),
+        ("unsay", n => new Verb.Unsay(n), RuntimeProtocol.Unsay),
+    ];
+
+    public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind ?? queued.FirstOrDefault(s => s.Name == name).Kind;
+
+    /// <summary>Whether the act is about one waiting message, which its press names.</summary>
+    public static bool OnQueue(string name) => queued.Any(s => s.Name == name);
+
+    internal static IReadOnlyList<string> Queued(Session session, int number) => [.. queued
+        .Where(act => Machine.Refusal(session, act.Verb(number)) is null && (act.Name != "advance" || Behind(session, number))).Select(act => act.Name)];
+
+    static bool Behind(Session session, int number) =>
+        session.Waiting.FirstOrDefault(n => session.EntryAt(n).Kind == Entry.Message) is var first && first != 0 && first != number;
 
     internal static IEnumerable<string> Offered(Session session, bool covered)
     {
@@ -30,21 +49,120 @@ public static class SessionActs
 
 /// <summary>The session list needs the latest fold even when its conversation is closed.
 /// Keep the original request across attempts and the close across later outcomes.</summary>
-sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IReadOnlyDictionary<string, RoomWait> waiting)
+sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, long begun, IReadOnlyDictionary<string, RoomWait> waiting)
 {
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
     Report.Ran? lastTurn;
+    string? lastSite;
     Cast? resolved;
+    // The move whose recipient has not told of itself yet.
+    Handover? relay;
     AttemptHashes? hashes;
-    (Row Row, Words? Wait)? painted;
+    (Row Row, Row Own, Words? Wait, bool Asks)? painted;
     bool covered;
     bool waitingForTasks;
-    string? task;
+    // What was handed out from this conversation (Requests.Follow), who works on it, whether any of it is still out, and one of those that waits for the person.
+    IReadOnlyList<string> handed = [];
+    IReadOnlyList<string> theirs = [];
+    bool awaiting;
+    Standing? needs;
+    string? title;
+    // The folder the person chose. One Daoris made, for a conversation or a task's checkout, is nobody's project.
+    string? chosen = start.Own ? null : start.Folder;
+    readonly Voices voices = new(start.Role);
+    // The agent's last words in this turn, and whether the person cut the turn short: what a stop to wait for the person is about.
+    string? said;
+    CompactionView? compaction;
+    readonly List<string> helpers = [];
+    readonly List<BranchEnd> branches = [];
+    readonly List<SessionHeader> seats = [], started = [];
 
-    public void SetTaskTitle(string? name)
+    public SessionFact.Requested Start => start;
+    public string Id => start.Session;
+    /// <summary>The task this conversation works on: the one its start named, the one it claimed, or the one of the writer it helps.</summary>
+    public string? Task { get; private set; }
+    public ModelVoice Voice => voices.Now;
+    public Handover? Handed { get; private set; }
+    public bool Interrupted { get; private set; }
+    /// <summary>A live permission card stands over the conversation. Only that card can move it on.</summary>
+    public bool Covered => covered;
+    /// <summary>It calls for the person's attention itself, beyond a normal unread reply. A part it handed out asks in its own name.</summary>
+    public bool Asks => !covered && Header.Asks;
+    /// <summary>The person opened it themselves: it works on no task and helps nobody.</summary>
+    public bool Direct => Task is null && start is { Task: null, Parent: null, Lease: null };
+    public bool HasHandedOut => handed.Count > 0;
+
+    public bool HandOut(string[] parts, string[] workers, bool awaited, Standing? asking)
     {
-        task = name;
+        if (handed.SequenceEqual(parts) && theirs.SequenceEqual(workers) && awaiting == awaited && (needs is null ? asking is null : needs.Same(asking))) return false;
+        (handed, theirs, awaiting, needs) = (parts, workers, awaited, asking);
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Something came of what it handed out while it can say nothing itself.</summary>
+    public void News(long pos)
+    {
+        Navigation = Navigation.Observe(pos, news: true);
+        Refresh();
+    }
+    public string? Failed => close?.Failed;
+    public DateTimeOffset At => latest.At;
+    /// <summary>What the person or its agent said last, by its line.</summary>
+    public string? LastLine { get; private set; }
+    /// <summary>The position it began at, so the conversations of a request read in the order they started.</summary>
+    public long Since => begun;
+
+    public void Join(string task, string title, string? folder)
+    {
+        (Task, this.title, chosen) = (task, title, folder);
+        Refresh();
+    }
+
+    /// <summary>Someone the person asked into this chat (note 152). To the person both are one conversation, and this one's row is its entry.</summary>
+    public void Seat(SessionHeader other)
+    {
+        seats.Add(other);
+        helpers.Add($"session/{other.Id}");
+        Refresh();
+    }
+
+    public IReadOnlyList<string> Members => [Id, .. seats.Select(s => s.Id)];
+
+    /// <summary>Something moved with one of the others in the chat.</summary>
+    public void Stir(long? news = null)
+    {
+        if (news is { } pos) Navigation = Navigation.Observe(pos, news: true);
+        Refresh();
+    }
+
+    /// <summary>What this session itself can be asked, whatever its chat's row offers for all of them.</summary>
+    public IReadOnlyList<string> Acts => Header.Own.Acts;
+
+    public void Help(SessionHeader session)
+    {
+        // A helper can use the conversation folder without having chosen it as a project.
+        if (start.Own && start.Folder == session.Start.Folder)
+        {
+            session.chosen = null;
+            session.Refresh();
+        }
+        started.Add(session);
+        helpers.Add($"session/{session.Id}");
+        Refresh();
+    }
+
+    /// <summary>The colleagues and helpers whoever is in this conversation started, oldest first.</summary>
+    public IReadOnlyList<SessionHeader> Helpers => started;
+
+    static BranchEnd End(string place, BranchPoint from) =>
+        new($"session/{place}", $"session/{from.Session}/entry/{from.Instead ?? from.Entry}", from.Instead is not null);
+
+    /// <summary>The person opened another conversation from a line of this one.</summary>
+    public void Branch(string session, BranchPoint from)
+    {
+        branches.Add(End(session, from));
         Refresh();
     }
 
@@ -56,13 +174,13 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         Refresh();
         return true;
     }
-    // The last real progress the record shows; readings of usage and fill are not progress.
-    DateTimeOffset progress;
     bool quiet;
 
-    public readonly LinkedListNode<string> Link = new(start.Session);
     public Session Current => latest.Session;
-    public SessionNavigation Navigation { get; private set; } = new();
+    /// <summary>The provider whose driver has this conversation at work, none while it waits or rests.</summary>
+    public string? Driving => latest.Session is { State: SessionState.Starting or SessionState.Working or SessionState.Acting, ExitWait: false, LimitWait: null }
+        ? resolved?.Provider : null;
+    public EntryNavigation Navigation { get; private set; } = new();
 
     public void Edit(NavigationEdit edit, long pos)
     {
@@ -71,26 +189,62 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         painted = null;
     }
 
-    public void Observe(Observation read)
+    // While only its text arrives, the time beside a session may lag by this much.
+    static readonly TimeSpan Lag = TimeSpan.FromSeconds(30);
+    DateTimeOffset told;
+
+    /// <summary>True when its row has to be painted again. Text and readings leave the folded status as it was,
+    /// so they move nothing but the time beside it.</summary>
+    public bool Observe(Observation read)
     {
         var (fact, version, seq, re, at) = read;
-        var session = Session.FoldStatus(latest.Session, fact, seq);
-        Navigation = Navigation.Observe(read);
+        var changed = latest.Session is null || Session.MovesStatus(fact) || at - told >= Lag;
+        var session = Session.FoldStatus(latest.Session, fact, seq, at);
+        // The turn that writes a summary is the runtime's own. It answers nobody, and what the agent last said to the person still stands.
+        var summary = session.Runs is [.., { Summary: not null }];
+        if (fact is SessionFact.TurnEnded && !summary && compaction is { Open: false }) compaction = null;
+        compaction = CompactionView.Next(compaction, fact, session);
+        var own = fact is SessionFact.TurnEnded ? summary : compaction is not null && fact is SessionFact.Became { State: SessionState.WaitingOnPerson };
+        Navigation = Navigation.Observe(read.Pos, !own && EntryNavigation.News(fact));
+        Handed = voices.Observe(fact, session, version);
+        if (Handed is { Move.InPlace: false }) relay = Handed;
+        else if (fact is SessionFact.TurnRan or SessionFact.TurnEnded or SessionFact.Closed) relay = null;
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
-        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled)) (progress, quiet) = (at, false);
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
-        if (fact is SessionFact.TurnStarted) lastTurn = null;
-        if (fact is SessionFact.TurnEnded ended) lastTurn = ended.Ran;
-        if (fact is SessionFact.RunOpened { Summary: null } run) resolved = run.Cast;
+        if (fact is SessionFact.TurnStarted && !summary) (lastTurn, said, Interrupted) = (null, null, false);
+        if (fact is SessionFact.TurnEnded ended && !summary) (lastTurn, Interrupted) = (ended.Ran, ended.InterruptedBy == InterruptSource.Person);
+        if (fact is SessionFact.Entered { Entry: { Kind: Entry.Said } words }) said = words.Text;
+        if (fact is SessionFact.Entered { Entry: { Kind: Entry.Brief or Entry.Message or Entry.Said } line }) LastLine = $"session/{Id}/entry/{line.N}";
+        if (fact is SessionFact.RunOpened { Summary: null } run) (resolved, lastSite) = (run.Cast, run.Site ?? "");
         if (fact is SessionFact.Moved move) resolved = move.To;
         painted = null;
+        if (changed) told = at;
+        return changed;
     }
 
     // A burst of fragments can change the session many times before the next paint.
     // Read its preview and guards once for the version the person actually sees.
-    (Row Row, Words? Wait) Header => painted ??= Compose();
+    (Row Row, Row Own, Words? Wait, bool Asks) Header => painted ??= Compose() is var (own, wait, asks) ? (seats.Count == 0 ? own : Whole(own), own, wait, asks) : default;
     public Row Row => Header.Row;
+    /// <summary>What this session's row says of itself alone, whoever else its chat has.</summary>
+    public Row Own => Header.Own;
+
+    // Whoever needs the person speaks for the chat, then whoever is at work. While all of them rest, one that could not go on does not hide the others' answers.
+    Row Whole(Row own)
+    {
+        Row[] all = [own, .. seats.Select(s => s.Header.Own)];
+        var lead = all.FirstOrDefault(r => r.Section == SessionSection.NeedsYou) ?? all.FirstOrDefault(r => r.Section == SessionSection.Active)
+            ?? all.FirstOrDefault(r => r.Signal is not Views.Signal.Fail && r.Acts.Contains("send")) ?? own;
+        var latest = all.Where(r => r.Latest is not null).MaxBy(r => r.At) ?? own;
+        return own with
+        {
+            Seats = [ChatSeat.Of(own, Current), .. seats.Select(s => ChatSeat.Of(s.Header.Own, s.Current))],
+            Section = lead.Section, Signal = lead.Signal, Detail = lead.Detail, Until = lead.Until, Quiet = lead.Quiet, Question = lead.Question,
+            Latest = latest.Latest, At = all.Max(r => r.At),
+            Acts = own.Acts.Contains("send") || !all.Any(r => r.Acts.Contains("send")) ? own.Acts : [.. own.Acts, "send"],
+        };
+    }
 
     public bool RefreshRoom()
     {
@@ -105,18 +259,29 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         Refresh();
     }
 
-    // Working and waiting on nothing: no act or colleague in flight, no question, no limit or exit.
-    // Every other wait already names its reason, and an ended session is never quiet.
-    static bool Unexplained(Session s) => s.State is SessionState.Starting or SessionState.Working or SessionState.Acting
-        && s.Open.IsEmpty && s.Questions.IsEmpty && !s.ExitWait && s.LimitWait is null;
+    // Since when it owes a sign of life, and when its row says so (note 77). Every other wait already names its reason. A program or a door it
+    // runs may rightly take longer, unless the runtime has looked at the programs and put the silence on record.
+    (DateTimeOffset Since, DateTimeOffset Due)? Owes
+    {
+        get
+        {
+            var session = latest.Session;
+            if (covered || session.ExitWait || session.State is not (SessionState.Starting or SessionState.Working or SessionState.Acting)) return null;
+            var now = Runtime.Standing.Of(session);
+            if (now is { Stalled: true, Since: { } silent }) return (silent, silent);
+            if (now.Is != Stand.Progressing) return null;
+            var sign = session.Vitals.Sign > session.Vitals.Since ? session.Vitals.Sign : session.Vitals.Since;
+            return (sign, sign + (now.Reason is "act" or "door" ? ViewService.QuietAtWork : ViewService.QuietAfter));
+        }
+    }
 
     /// <summary>When the silence would begin to show, while it is unexplained and not yet showing.</summary>
-    public DateTimeOffset? QuietDue => !quiet && Unexplained(latest.Session) ? progress + ViewService.QuietAfter : null;
+    public DateTimeOffset? QuietDue => quiet ? null : Owes?.Due;
 
     /// <summary>Show or clear the silence at this time. True when the row changed.</summary>
     public bool Tick(DateTimeOffset now)
     {
-        var next = Unexplained(latest.Session) && now - progress >= ViewService.QuietAfter;
+        var next = Owes is { } owes && now >= owes.Due;
         if (next == quiet) return false;
         quiet = next;
         Refresh();
@@ -129,11 +294,13 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         painted = null;
     }
 
-    Words? Wait(Session session, SessionFact.Waiting? limit)
+    Words? Wait(Session session, SessionFact.Waiting? limit, bool silent)
     {
-        if (quiet && Unexplained(session)) return Quiet;
+        if (silent) return Quiet;
         if (session.ExitWait) return Words.ExitWait;
         if (limit is not null) return Words.Waiting(limit);
+        if (session.State == SessionState.Starting && Runtime.Standing.Of(session).Reason == "outage")
+            return new("views.outage");
         if (session.State is not (SessionState.WaitingOnPerson or SessionState.Queued)) return null;
         if (session.State != SessionState.Queued || !waiting.TryGetValue(session.Id, out var room))
             return new($"views.state.{session.State}");
@@ -152,44 +319,84 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         });
     }
 
-    (Row, Words?) Compose()
+    (Row, Words?, bool) Compose()
     {
         var (session, version, at, source) = latest;
         var wait = session.ExitWait ? null : session.LimitWait;
-        var reason = Wait(session, wait);
-        var team = session.State == SessionState.WaitingOnPerson && wait is null && !session.ExitWait
-            && (waitingForTasks || !session.Questions.IsEmpty);
+        var silence = quiet ? Owes?.Since : null;
+        var silent = silence is not null;
+        // A reply can arrive a paint before the next turn. During that gap the agent owes the next move.
+        var waitingOnPerson = session.State == SessionState.WaitingOnPerson && wait is null && !session.ExitWait;
+        var answering = waitingOnPerson && session.Waiting is [var next, ..] && session.EntryAt(next).Kind == Entry.Answer;
+        var reason = answering && !silent ? null : Wait(session, wait, silent);
+        var state = answering ? SessionState.Working : session.State;
+        var listening = waitingOnPerson && !answering;
+        var team = listening && (waitingForTasks || awaiting || !session.Questions.IsEmpty || Runtime.Standing.Of(session).Is == Stand.Colleague);
+        // A free conversation is open for another message after every reply. That alone asks for no decision.
+        // An unfinished assignment still needs a handback. Explicit holds, approvals and team waits stand on their own.
+        var replied = listening && !covered && !team && session.Why is null && session.Replied
+            && Task is null && start is { Task: null, Parent: null };
+        var section = session.State switch
+        {
+            _ when covered => SessionSection.NeedsYou,
+            _ when replied => SessionSection.Earlier,
+            _ when listening && !team => SessionSection.NeedsYou,
+            SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
+            _ => SessionSection.Active,
+        };
+        var asks = section == SessionSection.NeedsYou;
+        // The one that waits for the person speaks for the whole, while the conversation has nothing to ask itself.
+        var part = asks ? null : needs;
+        if (part is not null) section = SessionSection.NeedsYou;
         var evidence = source with
         {
-            Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
-            // A result links to a closed session. Its last turn may differ from the requested cast.
-            Ran = close is null ? null : lastTurn,
+            Request = start, Close = close, Why = session.Why, Reason = session.Unfit is { } found ? Words.Needs(found) : null, Waiting = session.Limits.Wait,
+            // What its last turn ran on may differ from the requested cast. A turn that has begun has yet to say.
+            Ran = lastTurn,
             Requested = session.Asked, AttemptNumber = session.Attempt,
             Resolved = resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash,
             Opening = session.Resident ? session.Runs[^1] : null,
+            LastSite = lastSite,
         };
         return (new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
         {
-            Text = Navigation.Name ?? task ?? WorkService.TitleOf(start.Brief),
+            Text = Navigation.Name ?? title ?? Team.TitleOf(start.Brief),
+            Who = Voice.Name, Within = Task is null ? null : $"task/{Task}", Sessions = helpers.Count + theirs.Count == 0 ? null : [.. helpers, .. theirs],
+            Groups = new(start.Place.Repository ?? chosen, start.Role) { Workspace = start.Place.Workspace, Room = start.Place.Room },
+            Circle = start.Circle is { } circle ? $"session/{circle}" : null, Named = start.Circle is null && seats.Count == 0 ? null : session.Named,
+            From = start.Origin is { } from ? End(from.Session, from) : null, Branches = branches.Count == 0 ? null : [.. branches],
             Navigation = Navigation,
-            Latest = session.Entries.FindLast(e => e.Reference is null && !e.Pinned)?.Text,
-            Section = session.State switch
+            Latest = session.Entries.FindLast(e => e.Reference is null && !e.Pinned
+                && e.Kind is not (Entry.Summarise or Entry.Summary or Entry.Thought))?.Text ?? said,
+            Children = handed,
+            Question = asks && !covered && !Interrupted ? said : null,
+            Section = section,
+            Signal = section == SessionSection.NeedsYou ? Views.Signal.You : state switch
             {
-                SessionState.WaitingOnPerson when wait is null && !session.ExitWait && !team => SessionSection.NeedsYou,
-                SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
-                _ => SessionSection.Active,
+                SessionState.Done => Views.Signal.Ok,
+                SessionState.Failed => Views.Signal.Fail,
+                SessionState.Starting or SessionState.Working or SessionState.Acting when reason is null => Views.Signal.Live,
+                _ => Views.Signal.Rest,
             },
-            Detail = team ? new("views.state.WaitingOnTeam") : reason ?? new($"views.state.{session.State}"),
+            Compaction = compaction,
+            // Nobody asked for this stop, so the row itself says why. It is no failure: the work is kept and can go on.
+            Detail = part is not null ? part.Words : replied ? new("views.state.Replied")
+                : team ? new("views.state.WaitingOnTeam")
+                : session is { State: SessionState.Stopped, Unfit: { } unfit } ? Words.Stopped(unfit)
+                // A model that was asked to take over is not at work before it has started.
+                : reason ?? (session.Shortening ? new("views.compact.running") : state == SessionState.Starting && relay is not null ? relay.Awaited : new($"views.state.{state}")),
             Until = wait?.Next,
-            Quiet = quiet && Unexplained(session) ? progress : null,
+            Quiet = silence,
             Limit = wait,
             Queue = [.. PendingInput.States(session).Select(input =>
             {
                 var entry = session.EntryAt(input.Number);
-                return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From, entry.Seat), input.State);
+                return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From, entry.Seat), input.State)
+                    { Acts = SessionActs.Queued(session, entry.N), Files = entry.Files, Round = entry.Round };
             })],
-            Acts = [.. SessionActs.Offered(session, covered)],
-        }, team ? null : reason);
+            // Work goes out from a conversation of the person's own while its answer can still come back there.
+            Acts = Direct && session.State is not (SessionState.Done or SessionState.Failed) ? [.. SessionActs.Offered(session, covered), "split"] : [.. SessionActs.Offered(session, covered)],
+        }, team || replied ? null : reason, asks);
     }
 
     public IEnumerable<BoardBlocker> Blockers(IEnumerable<long> asks)
@@ -200,8 +407,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
             asked = true;
             yield return new(new("tasks.wait.ask"), $"ask/{ask}", null, null);
         }
-        var (row, reason) = Header;
-        var person = row.Section == SessionSection.NeedsYou;
+        var (_, row, reason, person) = Header;
         if (reason is not null && !(person && asked))
             yield return new(reason, row.Id, person ? row.Evidence.Why : row.Limit?.Account, row.Until);
     }

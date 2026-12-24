@@ -1,0 +1,21 @@
+.popup { display: inline-flex; min-width: 0; }
+/* The control keeps its place lit while what it opened stands beside it. */
+.popup > .button[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
+.floating { position: fixed; z-index: var(--z-float); width: max-content; min-width: min(var(--size-menu), 90vw); max-width: min(var(--size-menu-max), 90vw); overflow: auto; overscroll-behavior: contain; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--overlay); color: var(--ink); box-shadow: var(--shadow-popover); overflow-wrap: anywhere; animation: arrive var(--duration-quick) ease-out; }
+.floating.dialog { padding: var(--space-3); }
+.floating:focus-visible { outline: none; }
+@keyframes arrive { from { opacity: 0; } }
+.item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--size-control-sm); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font-size: var(--text-small); text-align: start; }
+.item .icon { color: var(--ink-faint); }
+.item > .lead { flex: none; display: inline-flex; width: var(--size-icon); }
+.item > .words { flex: 1; min-width: 0; }
+.item > .trail { flex: none; max-width: 60%; color: var(--ink-faint); font-size: var(--text-caption); }
+/* The pointer and the arrows move one mark between them, so there are never two rows lit. */
+.item:focus { outline: none; background: var(--selected); }
+.item:focus-visible { outline: 1px solid var(--line-strong); outline-offset: -1px; }
+.item.danger, .item.danger .icon { color: var(--fail-ink); }
+.item.danger:focus { background: var(--fail-soft); }
+.item:disabled { color: var(--ink-disabled); cursor: default; }
+.group { display: grid; }
+.group + .group { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--line-subtle); }
+.group > .name { padding: var(--space-1) var(--space-2); color: var(--ink-faint); font-size: var(--text-caption); line-height: var(--leading-caption); }

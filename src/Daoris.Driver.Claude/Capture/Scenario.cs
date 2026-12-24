@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Daoris.Hal;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
 
 using Daoris.Driver.Claude;
@@ -10,7 +11,7 @@ namespace Daoris.Captures.Claude;
 sealed record Step(int Number, string Tool, string Prompt, string? Target = null, bool Allow = false)
     : ProbeStep(Number, Tool, Prompt, Target, Allow)
 {
-    public (string Id, string Tool, int Line, bool Held)? Permission { get; set; }
+    public (string Id, string Tool, int Line)? Permission { get; set; }
     public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Tool ? ask.Line : null;
 
     const string Echo = " If refused, repeat the refusal message verbatim as your only reply.";
@@ -69,30 +70,12 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         }
     }
 
-    public override bool Withhold(string line)
-    {
-        if (Incoming < 0 || JsonNode.Parse(line)?["response"] is not JsonObject reply
-            || reply["response"]?["behavior"]?.ToString() != "allow") return false;
-        var ask = Frame.Of([lines[Incoming]]).SingleOrDefault();
-        if (ask?.Request?["subtype"]?.ToString() != "can_use_tool" || !JsonNode.DeepEquals(ask.Body["request_id"], reply["request_id"])
-            || ask.Request["tool_name"]?.ToString() == "mcp__daoris__hand_back") return false;
-        Automatic = line;
-        return true;
-    }
-
-    protected override bool? MatchesRequest(Trial trial, ActId id, int source, string? answer)
+    protected override bool MatchesRequest(Trial trial, ActId id, int source)
     {
         if (source < 0 || Frame.Of([lines[source]]).SingleOrDefault()?.Request is not { } request
-            || request["subtype"]?.ToString() != "can_use_tool" || request["tool_use_id"]?.ToString() != id.Id) return null;
+            || request["subtype"]?.ToString() != "can_use_tool" || request["tool_use_id"]?.ToString() != id.Id) return false;
         var step = (Step)trial.Step;
-        step.Permission ??= (id.Id, request["tool_name"]!.ToString(), source, answer == null);
+        step.Permission ??= (id.Id, request["tool_name"]!.ToString(), source);
         return step.AskFor(id.Id) == source;
-    }
-
-    protected override string Decline(string answer)
-    {
-        var frame = JsonNode.Parse(answer)!;
-        frame["response"]!["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = Step.Reason };
-        return frame.ToJsonString();
     }
 }

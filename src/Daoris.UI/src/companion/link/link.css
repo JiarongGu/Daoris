@@ -1,0 +1,22 @@
+.du-companion-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-sm); line-height: 1.5; }
+.du-companion-link-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.du-companion-link-note { margin: 0; color: var(--du-subtle); }
+
+.du-companion-face { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.du-companion-face > .du-foundation-state { flex: none; margin-top: 2px; }
+.du-companion-face-words { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.du-companion-face-words > b { overflow: hidden; font-size: var(--du-text-md); font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.du-companion-face-words > p { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--du-subtle); overflow-wrap: anywhere; }
+.du-companion-face-words > small { color: var(--du-subtle); font-size: var(--du-text-xs); }
+
+.du-companion-link-gate > header { display: flex; align-items: flex-start; gap: 10px; color: var(--du-accent); }
+.du-companion-link-gate:not([data-state="ask"], [data-state="opening"], [data-state="checking"]) > header { color: var(--du-warning); }
+.du-companion-link-gate > header > svg, .du-companion-link-gate > header > .du-foundation-spinner { flex: none; margin-top: 2px; }
+.du-companion-link-gate > header > div { min-width: 0; color: var(--du-ink); overflow-wrap: anywhere; }
+.du-companion-link-gate > header span { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-companion-link-gate h3 { margin: 0; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
+.du-companion-link-gate > .du-companion-face { padding: 9px 11px; border-radius: var(--du-radius); background-color: var(--du-sunken); }
+.du-companion-link-draft { display: grid; gap: 5px; min-width: 0; }
+.du-companion-link-draft > span { color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-companion-link-draft > blockquote { max-height: 132px; margin: 0; padding: 8px 11px; overflow: auto; overscroll-behavior: contain; border-inline-start: 2px solid var(--du-line-strong); outline: none; background-color: var(--du-sunken); overflow-wrap: anywhere; unicode-bidi: plaintext; white-space: pre-wrap; }
+.du-companion-link-draft > blockquote:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }

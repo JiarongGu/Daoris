@@ -1,6 +1,7 @@
 import type { RolePreview } from "../gen/views.ts";
 import { cast, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
+import { CodeBlock } from "../atoms/code.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
 
@@ -38,7 +39,7 @@ export function Preview({ preview }: { preview: RolePreview }) {
             <Text tone="state">{say(tool.permission)}</Text>
           </Box>
           <Text>{tool.description}</Text>
-          <Fold summary={ui("argumentSchema")}><Text tone="soft">{tool.schema}</Text></Fold>
+          <Fold summary={ui("argumentSchema")}><CodeBlock language="json" text={tool.schema} /></Fold>
         </Box>)}
       </Box>)}
     </Fold>}

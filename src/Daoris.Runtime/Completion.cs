@@ -9,12 +9,14 @@ public static partial class Machine
     static Step Returned(Session at, Verb? held, Input.Returned r, bool attached) =>
         at.Open.GetValueOrDefault(r.Act)?.Child != r.Close.Session ? Nothing :
             Then(at, held, new SessionFact.ActEnded(at.Id, r.Act, r.Close.Failed is null ? ActEnd.Done : ActEnd.Refused,
-                Next(at, Entry.Answer, $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act }) { Re = r.Seq }, attached);
+                Next(at, Entry.Answer, at.Open[r.Act].Intent.Door == Session.Ask
+                    ? Question.Headed(r.Close.Session, r.Close.Failed is null ? r.Close.Session : null, Question.From(r.Close))
+                    : $"Helper {r.Close.Session}\n{r.Close.Failed ?? r.Close.Result}") with { Act = r.Act, Files = r.Close.Files }) { Re = r.Seq }, attached);
 
     static SessionFact.Closed? HandBack(Session s)
     {
         if (s.Ended) return null;
-        if (s.Result is not null) return new(s.Id, s.Result, Reader: s.Reader);
+        if (s.Result is not null) return new(s.Id, s.Result, Reader: s.Reader) { Files = s.ResultFiles };
         if (s.Parent is null || s.EndReason is null or "limited" || s.HeldByPerson || s.Inactive
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || s.OpenOffers.Any()) return null;
         if (s.EndReason == "yielded") return new(s.Id, s.LastText);

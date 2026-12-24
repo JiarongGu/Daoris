@@ -1,5 +1,8 @@
+using System.Text;
 using System.Text.Json;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Repositories;
 
 namespace Daoris.Copies;
 
@@ -23,8 +26,8 @@ public sealed partial class CopiesService
             new(status, head, commit, "", paths, reason);
         try
         {
-            var tip = await trees.ResolveAsync(repo, copy.Branch!, null, ct);
-            head = await trees.ResolveAsync(repo, copy.Source, null, ct);
+            var tip = await repositories.ResolveAsync(repo, copy.Branch!, null, ct);
+            head = await repositories.ResolveAsync(repo, copy.Source, null, ct);
             if (tip != commit) return Result(message.Kind == Prepare ? "moved" : "unknown", "The task branch moved.");
             if (message.Kind == Prepare)
             {
@@ -36,7 +39,7 @@ public sealed partial class CopiesService
                     await RecordAsync(Held, state with { Prepared = plan, Proven = null });
                 if (plan.State == "landed")
                 {
-                    if (head != await trees.ResolveAsync(repo, copy.Source, null, ct))
+                    if (head != await repositories.ResolveAsync(repo, copy.Source, null, ct))
                         return Result("moved", "The destination moved during proof.");
                     await RecordAsync(Held, state with { Proven = commit, Prepared = null });
                 }
@@ -46,7 +49,7 @@ public sealed partial class CopiesService
             if (state.Prepared is not { } prepared || prepared.Commit != commit || prepared.Head != ask.Head)
                 return Result("unknown", "No matching prepared landing.");
             if (prepared.Tree == await Tree(repo, ask.Head, ct)) return Result("notLanded", "The candidate is empty.");
-            var reachable = await programs.Matches(repo, ct, "merge-base", "--is-ancestor", commit, head);
+            var reachable = await repositories.AskAsync(repo, r => r.IsAncestorAsync(commit, head, ct), ct);
             if (!reachable)
             {
                 // A squash or replay has no ancestry proof. Reconstruct the checked change from the old line.
@@ -54,34 +57,28 @@ public sealed partial class CopiesService
                 if (conflicts.Length > 0) return Result("unknown", "Conflicts comparing the landing.", conflicts);
                 if (tree != await Tree(repo, head, ct)) return Result("notLanded", "The change would still add content.");
             }
-            if (head != await trees.ResolveAsync(repo, copy.Source, null, ct))
+            if (head != await repositories.ResolveAsync(repo, copy.Source, null, ct))
                 return Result("unknown", "The destination moved during proof.");
             await RecordAsync(Held, state with { Proven = commit });
             return prepared with { State = "landed", Head = head, Proof = reachable ? "ancestry" : "content" };
         }
-        catch (Exception e) when (e is IOException or ArgumentException)
+        catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
             return Result("unknown", e.Message);
         }
     }
 
     Task<string> Tree(string repo, string commit, CancellationToken ct) =>
-        programs.Git(repo, ct, "rev-parse", "--verify", $"{commit}^{{tree}}");
+        repositories.AskAsync(repo, r => r.TreeAsync(commit, ct), ct);
 
-    async Task<(string Tree, string[] Conflicts)> MergeAsync(string repo, string basis, string head, string commit, CancellationToken ct)
-    {
-        var (code, output) = await programs.Merge(repo, ct, "merge-tree", "--write-tree", "--name-only", "--no-messages",
-            "-z", $"--merge-base={basis}", head, commit);
-        var fields = output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length == 0 || fields[0].Length != head.Length || !fields[0].All(char.IsAsciiHexDigit) ||
-            (code == 0) != (fields.Length == 1)) throw new IOException("Git returned an incomplete merge result.");
-        return (fields[0], fields[1..]);
-    }
+    // Against its own base a change is the whole result. Only two that both moved are merged.
+    async Task<(string Tree, string[] Conflicts)> MergeAsync(string repo, string basis, string head, string commit, CancellationToken ct) =>
+        basis == head ? (await Tree(repo, commit, ct), []) : await new RepositoryChanges(git, repo).MergeAsync(basis, head, commit, ct);
 
     // Generated text is not merged line by line, so the line's entry stands wherever the line changed it. A path only the task
     // changed is the task's, even where Git reports a conflict on it: the line has no entry of its own to put against it.
-    Task<string> EntryAsync(string repo, string revision, string path, CancellationToken ct) =>
-        programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path);
+    Task<(string Path, string Mode, string Id)?> EntryAsync(string repo, string revision, string path, CancellationToken ct) =>
+        repositories.AskAsync(repo, r => r.EntryAsync(revision, path, ct), ct);
 
     async Task<bool> LineChangedAsync(string repo, string basis, string head, string path, CancellationToken ct) =>
         await EntryAsync(repo, basis, path, ct) != await EntryAsync(repo, head, path, ct);
@@ -90,7 +87,8 @@ public sealed partial class CopiesService
     {
         var copy = state.Copy;
         var repo = copy.Repository;
-        var basis = await programs.Git(repo, ct, "merge-base", head, commit);
+        var basis = await repositories.AskAsync(repo, r => r.MergeBaseAsync(head, commit, ct), ct)
+            ?? throw new IOException("The task branch and the destination have no commit in common.");
         // A stop can lose the witness after the ref moved. A new, untouched copy
         // also starts on the line, but it has never contributed a change.
         if (basis == commit)
@@ -103,8 +101,7 @@ public sealed partial class CopiesService
         }
         var (tree, conflicts) = await MergeAsync(repo, basis, head, commit, ct);
         // Git may carry an edit across a rename made only on the destination.
-        var changes = (await programs.Git(repo, ct, "diff", "--no-renames", "--name-only", "-z", head, tree, "--"))
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Union(conflicts).ToArray();
+        var changes = (await repositories.AskAsync(repo, r => r.ChangesAsync(head, tree, false, ct), ct)).Select(c => c.Path).Union(conflicts).ToArray();
         var config = changes.Where(p => p.Equals("daoris.json", StringComparison.OrdinalIgnoreCase) ||
             p.Equals("daoris.lock", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (config.Length > 0) return new("person", head, commit, "", config, "Configuration needs the person.");
@@ -128,65 +125,39 @@ public sealed partial class CopiesService
             // Advance only the task, keeping both parents and a clean builder checkout.
             // Checks and the repository command must see this same named commit.
             await trees.CheckAsync(copy with { Commit = commit }, state.Identity!, ct);
-            if ((await programs.Git(copy.Path, ct, "status", "--porcelain", "-z")).Length != 0)
+            // Delivery has already told the writer of any file left untracked. Only one in the way of the merge matters here.
+            if ((await new Checkout(git, copy.Path).StatusAsync(Untracked.No, ct, overlook: true)).Count != 0)
                 return new("unknown", head, commit, tree, [], "Commit changes before preparing the task branch.");
-            var prepared = await programs.Git(repo, ct, "-c", "user.name=Daoris", "-c", "user.email=daoris@daoris.invalid",
-                "commit-tree", tree, "-p", commit, "-p", head, "-m", "Prepare the checked tree for landing\n\nCo-Authored-By: Daoris <daoris@daoris.invalid>");
-            ct.ThrowIfCancellationRequested();
-            // Pin both refs in one Git transaction. A destination rewind must
-            // leave even the prepared task branch untouched. Finish checkout on stop.
-            using var settle = new CancellationTokenSource(writes.Lease, writes.Clock);
-            try
-            {
-                await programs.Feed(copy.Path, $"verify refs/heads/{copy.Source}\0{head}\0update refs/heads/{copy.Branch}\0{prepared}\0{commit}\0",
-                    settle.Token, "update-ref", "--no-deref", "--stdin", "-z");
-            }
-            catch (IOException)
-            {
-                var latest = await trees.ResolveAsync(repo, copy.Source, null, ct);
-                if (latest != head) return new("moved", latest, commit, "", [], "The destination moved during preparation.");
-                throw;
-            }
-            await programs.Git(copy.Path, settle.Token, "read-tree", "-u", "-m", commit, prepared);
+            var parent = commit;
+            var prepared = await repositories.AddAsync(repo, Registration.Of(copy), r => r.AddCommitAsync(tree, [parent, head],
+                "Prepare the checked tree for landing\n\nCo-Authored-By: Daoris <daoris@daoris.invalid>", Worktrees.By(writes.Clock), ct), ct);
+            if (await trees.AdvanceAsync(copy, head, commit, prepared, ct) is { } latest)
+                return new("moved", latest, commit, "", [], "The destination moved during preparation.");
             commit = prepared;
         }
         return new("ready", head, commit, tree, [], Resolved: conflicts.Length > 0);
     }
 
-    // Resolve in a private index. Never stage a conflict marker, edit the line
+    // Resolve in a tree of its own. Never stage a conflict marker, edit the line
     // or ask Git to guess the identity of a record by its position.
     async Task<string> ResolveAsync(CopyLease copy, MergeRules rules, string[] paths, HashSet<string> tasks, List<string> unresolved,
         string basis, string head, string commit, string tree, CancellationToken ct)
     {
         var repo = copy.Repository;
-        var index = $"{repo.TrimEnd('/')}/.git/worktrees/{copy.Id}/daoris-index-{Guid.NewGuid():N}";
-        Task<string> Index(params string[] args) => programs.WithIndex(repo, index, ct, args);
-        Task<string> Blob(string revision, string path) => programs.Git(repo, ct, "cat-file", "blob", $"{revision}:{path}");
-        try
+        // None where the revision has no such file, or one too long to be a table a person reads.
+        async Task<string?> Text(string revision, string path) => await EntryAsync(repo, revision, path, ct) is { } entry &&
+            await repositories.AskAsync(repo, r => r.BlobAsync(entry.Id, 32 << 20, ct), ct) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+        Task<T> Add<T>(Func<IRepositoryLease, ValueTask<T>> add) => repositories.AddAsync(repo, Registration.Of(copy), add, ct);
+        var entries = new List<(string, string?, string?)>();
+        foreach (var path in paths)
         {
-            await Index("read-tree", tree);
-            foreach (var path in paths)
-            {
-                var entry = await EntryAsync(repo, tasks.Contains(path) ? commit : head, path, ct);
-                var parts = entry.Split([' ', '\t'], 4);
-                if (rules.Records.TryGetValue(path, out var column))
-                {
-                    try
-                    {
-                        var rows = MergeRules.Rows(column, await Blob(basis, path), await Blob(head, path), await Blob(commit, path));
-                        if (rows is null || parts[0] is not ("100644" or "100755")) { unresolved.Add(path); continue; }
-                        parts[2] = await programs.Feed(repo, rows, ct, "hash-object", "-w", "--stdin");
-                    }
-                    catch (IOException) { unresolved.Add(path); continue; }
-                }
-                if (entry.Length == 0) await Index("--literal-pathspecs", "update-index", "--force-remove", "--", path);
-                else await Index("update-index", "--add", "--cacheinfo", parts[0], parts[2], path);
-            }
-            return await Index("write-tree");
+            var entry = await EntryAsync(repo, tasks.Contains(path) ? commit : head, path, ct);
+            if (!rules.Records.TryGetValue(path, out var column)) entries.Add((path, entry?.Mode, entry?.Id));
+            else if (entry is { Mode: "100644" or "100755" } && await Text(basis, path) is { } before && await Text(head, path) is { } line &&
+                await Text(commit, path) is { } change && MergeRules.Rows(column, before, line, change) is { } rows)
+                entries.Add((path, entry.Value.Mode, await Add(r => r.AddBlobAsync(Encoding.UTF8.GetBytes(rows), ct))));
+            else unresolved.Add(path);
         }
-        finally
-        {
-            Programs.Check(await programs.Hal.DeleteAsync(index, writes.Deadline));
-        }
+        return unresolved.Count > 0 ? tree : await Add(r => r.AddTreeAsync(tree, entries, ct));
     }
 }

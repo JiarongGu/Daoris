@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Daoris.Delivery;
 using Daoris.Runtime;
 using Daoris.Work;
@@ -60,9 +61,9 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
     public static BoardPage Read(string body)
     {
         var page = JsonSerializer.Deserialize<Page>(body, Messages.Json)!;
-        return new([.. page.Entries.Select(e => new BoardEvent(e.Seq, e.At, new($"views.task.{e.State}"),
-            e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author, e.Seat), e.Session,
-            e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
+        return new([.. page.Entries.Select(e => new BoardEvent(e.Seq, e.At, new($"views.{(e.Lesson is not null ? "lesson" : e.Task.Length > 0 && e.State is not ("replaced" or "withdrawn") ? "task" : "said")}.{e.State}"),
+            e.Author is null || (e.Note ?? Said(e.Lesson)) is not null ? null : Words.Author(Entry.Message, e.Author, e.Seat), e.Session,
+            (e.Note ?? Said(e.Lesson)) is { } note ? BoardNote.Of(note) : null, e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
             e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim)
             {
@@ -70,11 +71,17 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
                 Result = e.Draft is { } draft ? BoardResult.Of(draft) : null,
             })],
             page.Start, page.Cursor) { Counts = page.Counts };
+
+        // A lesson reads as the words it is, under whoever recorded it. A withdrawal has none.
+        static Note? Said(Lesson? lesson) => lesson is null ? null : new(lesson.Author, lesson.Text, Seat: lesson.Seat);
     }
 }
 
 /// <summary>Who read a result and what actually ran for them; a fall-back means no other maker was ready.</summary>
 public sealed record BoardReader(string Session, string? Provider, string? Model, string? Effort, string? Family, bool Fallback);
+
+/// <summary>A file handed back with a result, by its name there.</summary>
+public sealed record BoardFile(string Name, long Bytes);
 
 /// <summary>Plain work's result as it came back, its writer, the number of changes it answered and its reading.
 /// Sessions are bare ids, as a check's reader is; the window makes the link.</summary>
@@ -82,7 +89,11 @@ public sealed record BoardResult(string Text, string Writer, int Changes, BoardR
 {
     internal static BoardResult Of(Draft d) => new(d.Text, d.Writer, d.Changes,
         d.Reader is null ? null : new(d.Reader, d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
-        d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings);
+        d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings)
+        { Files = d.Files is { Count: > 0 } files ? [.. files.Select(f => new BoardFile(f.Name, f.Bytes))] : null };
+
+    /// <summary>The files that are part of it, which Daoris keeps after the room they were made in is gone.</summary>
+    public IReadOnlyList<BoardFile>? Files { get; init; }
 
     /// <summary>A reader is reading the lead's result now.</summary>
     public bool Reading { get; init; }
@@ -94,22 +105,27 @@ public sealed record BoardResult(string Text, string Writer, int Changes, BoardR
 public sealed record BoardLesson(string Id, Words Audience, string? Role, string Source, Words Author, string Text, string Why,
     DateTimeOffset At, Words State, string? Replaces, string? ReplacedBy, IReadOnlyList<string> Sessions)
 {
-    /// <summary>Newest first: the scope's whole history for the task's writer, since an in-force entry can only be read beside what it ended.</summary>
-    internal static BoardLesson[] For(BoardItem task, IReadOnlyList<Lesson> all, IReadOnlyDictionary<string, string[]> used)
+    /// <summary>The companion who learned it, which goes with that one from place to place.</summary>
+    public string? Companion { get; init; }
+
+    /// <summary>What was said that it came from, and by whom.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Quote>? Quotes { get; init; }
+
+    /// <summary>Newest first: the scope's whole history for whoever works there, since an in-force entry can only be read beside what it ended.</summary>
+    internal static BoardLesson[] For((string? Workspace, string Repository, string? Role, string? Companion) at, Guidance guidance, IReadOnlyDictionary<string, string[]> used)
     {
-        var scope = all.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository &&
-            (l.Role is null || l.Role == task.Role)).ToArray();
-        var after = scope.Where(l => l.Replaces is not null).GroupBy(l => l.Replaces!).ToDictionary(g => g.Key, g => g.Last());
+        var scope = guidance.HistoryAt(at.Workspace, at.Repository, at.Role, at.Companion);
         return [.. scope.Reverse().Select(l =>
         {
-            var next = after.GetValueOrDefault(l.Id);
-            var state = l.Withdrawn ? "withdrawal" : next is null ? "inForce" : next.Withdrawn ? "withdrawn" : "replaced";
-            var audience = l.Role is not null ? "role"
+            var next = guidance.EndOf(l);
+            var state = TaskHistory.StateOf(l, next);
+            var audience = l.Companion is not null ? "companion" : l.Role is not null ? "role"
                 : l.Withdrawn || l.Author == Runtime.Protocol.RuntimeProtocol.Person ? "project"
                 : l.PersonSaid ? "quoted" : "shared";
-            return new BoardLesson(l.Id, new($"views.lesson.{audience}"), l.Role, $"task/{l.Task}",
+            return new BoardLesson(l.Id, new($"views.lesson.{audience}"), l.Role, l.Session is { } talk ? $"session/{talk}" : $"task/{l.Task}",
                 Words.Author(Entry.Message, l.Author, l.Seat), l.Text, l.Why, l.At, new($"views.lesson.{state}"), l.Replaces, next?.Id,
-                used.GetValueOrDefault(l.Id) ?? []);
+                used.GetValueOrDefault(l.Id) ?? []) { Companion = l.Companion, Quotes = l.Quotes };
         })];
     }
 
@@ -118,21 +134,32 @@ public sealed record BoardLesson(string Id, Words Audience, string? Role, string
             p.First.ReplacedBy == p.Second.ReplacedBy && p.First.Sessions == p.Second.Sessions);
 }
 
-/// <summary>A file handed over with the request, in its current version: its text as given, its revision from 1, one more for each new text under its name.</summary>
-public sealed record BoardMaterial(string Name, string Text, int Revision);
+/// <summary>A file handed over with the request, in its current version: its text as given or the file itself, its revision from 1, one more for each
+/// new version under its name.</summary>
+public sealed record BoardMaterial(string Name, string Text, int Revision, KeptFile? File = null)
+{
+    internal static BoardMaterial Of(Material m) => new(m.Name, m.Text, m.Revision, m.File);
+}
 
-public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
-    TaskPin? Pin, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
+/// <summary>Where words typed on a request go: an answer to the conversation that waits for the person, or a change of the request.</summary>
+public sealed record Talk(string Row, string Verb);
+
+public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, TaskPin? Pin,
+    IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
 {
     public required long Revision { get; init; }
     public required string Branch { get; init; }
     public required string Folder { get; init; }
     public string? Workspace { get; init; }
+    /// <summary>The room of that workspace: the two together say which one.</summary>
+    public string? Room { get; init; }
+    /// <summary>Who writes it, by the id the settings name them by. The window shows the name they have now.</summary>
+    public string? Companion { get; init; }
     public string? Holder { get; init; }
-    public string? Predecessor { get; init; }
-    /// <summary>The request this assignment owes a result, including while it is still in progress.</summary>
+    /// <summary>The request or the conversation this assignment owes a result, including while it is still in progress.</summary>
     public string? Answers { get; init; }
     public IReadOnlyList<Steer> Steering { get; init; } = [];
+    public Talk? Talk { get; init; }
     public IReadOnlyList<string> Targets { get; init; } = [];
     public IReadOnlyList<BoardBlocker> Blockers { get; init; } = [];
     public int Passed { get; init; }
@@ -153,15 +180,14 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public IReadOnlyList<BoardLesson> Lessons { get; init; } = [];
     public IReadOnlyList<BoardMaterial> Materials { get; init; } = [];
 
-    internal static BoardTask Of(BoardItem task, Words? after) =>
-        new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], after, task.Pin,
+    internal static BoardTask Of(BoardItem task) =>
+        new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], task.Pin,
             task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(BoardCheck.Of)],
             task.Landings.IsEmpty ? null : [BoardLanding.Of(task.Landings[0])],
             task.Retrospective is null ? null : new("views.record.retrospective"))
         {
-            Revision = task.Version, Folder = task.Folder, Branch = task.Branch, Workspace = task.Workspace,
+            Revision = task.Version, Folder = task.Folder, Branch = task.Branch, Workspace = task.Workspace, Room = task.Room, Companion = task.Companion,
             Holder = task.Holder is null ? null : $"session/{task.Holder}",
-            Predecessor = task.After is null ? null : $"task/{task.After}",
             Passed = task.Requirements.Count(r => r.State == "passed"),
             Previous = task.Previous, Fix = task.Fix,
             Outcome = task.Delivery is { } outcome ? new($"views.record.{outcome}") : null,
@@ -171,9 +197,10 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             Affected = task.Affected,
             Coverage = MapRows.Status(task.Coverage.Analysed, task.Coverage.Failure),
             CoverageFailure = task.Coverage.Failure,
-            Answers = task.Part ? $"task/{task.Parent}" : null,
-            Materials = [.. task.Materials.Select(m => new BoardMaterial(m.Name, m.Text, m.Revision))],
-            Result = task.Draft is { } draft ? BoardResult.Of(draft) with
+            Answers = task.Answers,
+            Materials = [.. task.Materials.Select(BoardMaterial.Of)],
+            // The version in hand stays on show while the next writer corrects it.
+            Result = task.Latest is { } draft ? BoardResult.Of(draft) with
             {
                 Reading = task is { Part: false, Status: "checking", Paused: false, Delivery: null } && draft.Reader is null
             } : null,

@@ -1,0 +1,24 @@
+.du-context-demo { display: grid; gap: var(--du-space-5); max-width: 1180px; margin-inline: auto; container-type: inline-size; }
+.du-context-demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-3); }
+.du-context-demo > nav { display: flex; gap: var(--du-space-1); overflow-x: auto; border-bottom: 1px solid var(--du-line); scrollbar-width: none; }
+.du-context-demo > nav button { flex: none; padding: 8px 12px 10px; border-bottom: 2px solid transparent; color: var(--du-subtle); }
+.du-context-demo > nav button:hover { color: var(--du-ink); }
+.du-context-demo > nav button[aria-current] { border-color: var(--du-accent); color: var(--du-ink); font-weight: var(--du-weight-medium); }
+.du-context-demo > nav button:focus-visible { outline-offset: -3px; }
+.du-context-demo-pieces { display: grid; gap: var(--du-space-6) var(--du-space-5); }
+.du-context-demo-piece { min-width: 0; }
+.du-context-demo-piece > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--du-space-3); margin-bottom: var(--du-space-2); color: var(--du-faint); font-size: var(--du-text-xs); }
+.du-context-demo-piece > header code { color: var(--du-subtle); font-family: var(--du-font-mono); font-weight: var(--du-weight-medium); }
+.du-context-demo-piece > div { padding: var(--du-space-5); border: 1px solid var(--du-line); border-radius: var(--du-radius-xl); background-color: var(--du-bg); }
+.du-context-demo-steps { grid-column: 1 / -1; }
+.du-context-demo-events { position: sticky; z-index: var(--du-z-sticky); bottom: 0; display: flex; align-items: center; gap: var(--du-space-3); overflow: hidden; padding: 8px var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius) var(--du-radius) 0 0; background-color: var(--du-raised); box-shadow: var(--du-shadow-2); font-size: var(--du-text-xs); white-space: nowrap; }
+.du-context-demo-events code { color: var(--du-subtle); font-family: var(--du-font-mono); }
+.du-context-demo-events code + code { opacity: 0.55; }
+@container (min-width: 920px) {
+  .du-context-demo-pieces { grid-template-columns: 1fr 1fr; align-items: start; }
+  .du-context-demo-piece[data-wide] { grid-column: 1 / -1; }
+}
+@container (max-width: 520px) {
+  .du-context-demo-piece > div { padding: var(--du-space-3); }
+}
+.du-context-demo-side { max-width: 320px; margin-top: var(--du-space-5); padding: var(--du-space-4); border: 1px solid var(--du-line); border-radius: var(--du-radius); background-color: var(--du-surface); }

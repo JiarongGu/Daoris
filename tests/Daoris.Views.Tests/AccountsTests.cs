@@ -25,9 +25,10 @@ public sealed class AccountsTests
     {
         var (views, _) = SnapshotTests.Watch();
         views.Accounts([new("first", "HOME", [
-            new("night", true, new(AccountPhase.SignedIn, "Night", ["large", "shared"])),
+            new("night", true, new(AccountPhase.SignedIn, "Night") { Catalog = [
+                new("large", 50000) { Efforts = ["low", "high"], DefaultEffort = "low", Inputs = ["text", "image"] }, new("shared", null)] }),
             new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared", "small"]), Home: "/day") { CanConnect = true },
-            new("off", false, new(AccountPhase.Expired))])]);
+            new("off", false, new(AccountPhase.Expired))]) { Catalog = [new("standard", 9000)] }]);
         var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
         Assert.Equal(["night", "day", "off"], provider.Accounts.Select(a => a.Name));
         var day = provider.Accounts[1];
@@ -35,7 +36,33 @@ public sealed class AccountsTests
         Assert.True(day.CanConnect);
         Assert.False(provider.Accounts[2].CanConnect);
         Assert.Equal(["small", "shared"], day.Models);
+        Assert.Null(day.Catalog);
+        Assert.Equal(9000, Assert.Single(provider.Catalog!).Window);
+        var night = provider.Accounts[0];
+        Assert.Equal(["large", "shared"], night.Models);
+        var large = night.Catalog![0];
+        Assert.Equal(50000, large.Window);
+        Assert.Equal(["low", "high"], large.Efforts);
+        Assert.Equal("low", large.DefaultEffort);
+        Assert.Equal(["text", "image"], large.Inputs);
+        Assert.Null(night.Catalog[1].Efforts);
         Assert.False(provider.Accounts[2].Ready);
+    }
+
+    [Fact]
+    public void An_account_says_whose_sign_in_it_uses_and_how_far_a_sign_in_is()
+    {
+        var (views, _) = SnapshotTests.Watch();
+        var until = DateTimeOffset.UnixEpoch;
+        views.Accounts([new("first", "HOME", [
+            new("mine", true, new(AccountPhase.SignedIn, "Night"), Home: "/me") { Local = true, Was = "Day" },
+            new("other", true, new(AccountPhase.SignedOut), Operation: "a", Prompt: new("https://example.org") { Pastes = true, Until = until }, Home: "/homes/1")
+                { Step = SignInStep.Waiting }]) { Homes = "/homes" }]);
+        var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
+        Assert.Equal("/homes", provider.Homes);
+        var (mine, other) = (provider.Accounts[0], provider.Accounts[1]);
+        Assert.Equal((true, "/me", "Day", (SignInStep?)null), (mine.Local, mine.Home, mine.Was, mine.Step));
+        Assert.Equal((false, SignInStep.Waiting, true, until), (other.Local, other.Step, other.Prompt!.Pastes, other.Prompt.Until));
     }
 
     [Fact]

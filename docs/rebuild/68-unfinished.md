@@ -59,10 +59,9 @@ Work already carries what the person said into the independent reading.
 This is a wait for input. The next message can also be a batch of replies
 from colleagues. [Work](49-layer-5.md) still knows who owes the answers and
 sends them to the current holder. Recovery has no reason to interpret the
-writer's text or attribute it to a person. Active turns, queued input, open
-actions, helpers, pending offers, questions to other agents, account waits
-and read-only sessions retain their existing recovery. A stop still ends
-access. A stale start still fails.
+writer's text or attribute it to a person. A writer in the middle of a turn,
+or waiting for a helper, another agent or an account, [goes on as well](204-the-same-writer-after-a-restart.md).
+A session that only reads ends. A stop still ends access. A stale start still fails.
 
 The ordinary writer's brief explains how to ask in the conversation when
 only the person can help. The reader checks whether the requested work

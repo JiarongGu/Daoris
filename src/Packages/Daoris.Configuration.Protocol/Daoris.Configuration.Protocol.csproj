@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Rebuild.props" />
+  <PropertyGroup>
+    <Description>Names and scopes of the places an agent works in, and why a cast may be unavailable.</Description>
+  </PropertyGroup>
+  <Import Project="..\..\Package.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Configuration" />
+    <InternalsVisibleTo Include="Daoris.Configuration.Tests" />
+    <ProjectReference Include="..\..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
+  </ItemGroup>
+</Project>

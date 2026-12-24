@@ -10,7 +10,7 @@ can precede a commit. A request has one ending across all groups.
 
 ## One step, one unit
 
-In [the kernel](../../src/Daoris.Kernel/Unit.cs), `Unit` collects a handling's facts,
+In [the kernel](../../src/Core/Daoris.Kernel/Unit.cs), `Unit` collects a handling's facts,
 disposition of the input and outgoing messages. `Microkernel.cs` commits them in order.
 Each member keeps its handle's permissions, even across service and consumer handles.
 Later members see earlier ones. A refusal leaves only the evidence the refusing member
@@ -43,7 +43,13 @@ A refused settlement leaves its unmatched openings for
 into the proposed step and records the refusal before telling the driver. A refused withdrawal
 retries the terminal unit once without withdrawals. A prior ending stands. For a stale receipt,
 `Work.cs` releases the lost work or reservation. A stop, including a policy change that stops,
-can retry without a work reply lost to withdrawal. An offer, notice or lost verb is not replayed.
+can retry without a work reply lost to withdrawal. An offer or lost verb is not replayed.
+
+What a notice said is kept. A session gets three: `work.reset`, `runtime.park` and `work.ready`. The kernel gives each out once, for one lease that nobody
+renews. A session with something else in hand, or a machine that slept, can outlast it. The stale receipt then undoes the
+step it belongs to, but what the notice said still holds. Without it the session would wait for a reset that is over, keep a program
+open, or leave the person's words unread. So `Life.Repeat` puts it first in the inbox again, with nothing left to
+acknowledge, and the session decides anew. It is not decided on the spot, because the refused write can still hold the account's reset.
 
 ## One key for the life of a request
 
@@ -54,7 +60,8 @@ approval or ending. See [the bus contract](40-bus.md#requests-answers-and-notice
 - A door uses `act/<session>/<run>/<turn>/<id>`. At preparation the replacement consumer
   rejoins each unsettled door without a child, even to settle an inactive session. Match the
   original subject, intent sequence, key, door and input. Settle a recorded answer before
-  admission. An ending without a reply leaves a cut-off. Own permissions end with the run.
+  admission. A request that ended after a service took it, with no reply, leaves a cut-off. One that
+  nobody took is a refusal ([note 104](104-recovery.md)). Own permissions end with the run.
 - A question uses `question/<id>`. Only a question without a recorded send still needs routing.
   The gate judges the recorded request and takeover. The asker can rejoin before or after
   the reply, even when a direct reply was invisible to its replay watch. Only an open question
@@ -104,7 +111,8 @@ with that decision and its state change.
 - A wait records `session.waiting` and a due `work.reset` about that consumer. Kernel open
   ends old timers. A listening attempt's opening re-arms an outstanding reset at the recorded
   `next`, even without queues.
-- Accepting the timer commits its acknowledgement with the reset entry and any move.
+- Accepting the timer commits its acknowledgement with the reset entry and any move. Where its
+  receipt has lapsed by then, [the entry and the move commit without it](#one-step-one-unit).
   A parked session enters `Starting` in that commit. If the limited run is still resident,
   the runtime starts closing it after the commit and waits for `run.closed` before seeking
   admission. The accepted input survives a crash during close or in the queue. No further

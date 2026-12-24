@@ -128,7 +128,7 @@ export function violations(src: string): string[] {
         found.push(`${name} cannot use @${rule.name} ${rule.params}`);
     });
     root.walkRules(rule => {
-      if (name === "atoms/box.css" && rule.selectors.some(s => !/^\[data-[\w-]+(?:="[^"]+")?\](?::focus-visible)?$/.test(s)))
+      if (name === "atoms/box.css" && rule.selectors.some(s => !/^\[data-[\w-]+(?:="[^"]+")?\](?::focus-visible|:first-child)?$/.test(s)))
         found.push(`${name} must select a Box attribute (${rule.selector})`);
       if (surface && (rule.parent?.type === "rule" || rule.selectors.some(s => owners.get(s) !== file))) {
         found.push(`${name} must select only its own regions (${rule.selector})`);

@@ -18,7 +18,7 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ```json
 {
   "units": [
-    { "id": "kernel", "references": [], "paths": ["src/Daoris.Kernel/"], "tests": ["tests/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
+    { "id": "kernel", "references": [], "paths": ["src/Core/Daoris.Kernel/"], "tests": ["tests/Core/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
   ],
   "cutOvers": [{ "unit": "agents", "at": "<commit>", "total": 1637000 }]
 }
@@ -35,6 +35,10 @@ private members, durations or a second copy of the same behaviour.
 The Windows job test verifies the CPU caps Daoris sets. The operating system enforces them under load.
 **End-to-end tests** start the desktop and exercise its main window in `.E2E.Tests` projects, only with `--e2e`
 or with `--all` at a step's end.
+
+xunit runs the tests of one class in series and up to three classes side by side, so each subject is a class of its own
+and its file carries the class's name. A run that its caller's own timeout ended still prints `Passed!` over the tests it
+had reached. It finished only if it exited 0 without `Test Run Aborted`; a filter that matches no test exits 0 too.
 
 ## `tools/size-census.ts`
 
@@ -73,91 +77,99 @@ the units' row sources repeating one feed, left it when the rows came to be made
 
 ## `tools/rebuild-checks.ts`
 
-Run `node tools/rebuild-checks.ts --plan` to see each step and suite with the reason it runs or skips. Planning
-uses the same selection as execution and takes no lock, starts no checks and writes no filter, verdict or receipt.
-Use `--dir <checkout>` to inspect or check a different tree.
+Use `node tools/rebuild-checks.ts --help` or `-h` for the options. Help and invalid arguments return before a checkout is read.
+Run `node tools/rebuild-checks.ts --plan` to see what a run would do and why. Planning uses the same selection as a
+run. It takes no lock, starts no check and writes nothing. Use `--dir <checkout>` to plan or check a different tree.
+[Note 81](81-checkwork.md) says why the work is kept by suite.
 
-The default check and the land select unit and integration suites by files changed since the merge base with
-`main`. Uncommitted and untracked files count, and a rename counts under both names. The selector in
-`tools/rebuild-checks.ts` resolves parent directories and treats both separators alike in project paths and
-changed files. On Windows it ignores case.
+A **suite** is the smallest thing with a verdict of its own: the build of one project, the tests of one project, the
+page's tests, one test file of the tools, or one check of the whole tree. It runs when a file it reads differs from
+where the branch left `main` and no earlier run was green on what those files hold now. Uncommitted and untracked
+files count, and a rename counts under both names. Parent directories are resolved and both separators are alike in
+project paths and changed files. On Windows case is ignored.
 
-- A .NET test project takes its own folder, the files and patterns it includes (linked source, resources and test
-  data), including links in directly imported props such as [the test charter](../../tests/Wiring.props),
-  and the same inputs of every project reached through `ProjectReference`. A missing project contributes
-  just its folder. A kernel change travels out through its consumers. A desktop-only change leaves the inner layers alone.
-- `page-tests` takes `src/Daoris.Page/`, the capture helper `tools/timed.mjs` and the inputs of
-  `Daoris.Views.Generator`, including Views and its dependencies.
-- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`, and the six project files
-  the lean-build suite evaluates or builds (Kernel, Capture, Desktop, Host, and the Kernel and Desktop tests). Its planted project
-  exercises both `src/Banned.props` and `src/BannedSymbols.txt` among the shared inputs.
-- The real Git test in `Daoris.Copies.Windows.Tests` runs for changes to Copies, Hal or the test's own
-  files, including its linked fixture. A kernel or shared build change alone runs the ordinary in-memory
-  Copies suite. The separate `Daoris.Land.Windows.Tests` real Git test runs on changes
-  to the landing code in Copies or Delivery, `tools/land.ts`, Hal or that test project.
-  The real process in `Daoris.Plugins.Windows.Tests` runs for changes to Plugins, Hal or
-  that test project. The committed tree in `Daoris.Map.Windows.Tests` runs for changes to
-  Map, Copies, Hal or that test project. The shared [Git fixture](../../tests/Daoris.Copies.Windows.Tests/GitFixture.cs)
-  selects Copies, Land and Map on Windows. All four suites follow their linked test inputs, including
-  [Scratch.cs](../../tests/Daoris.Testing/Scratch.cs). With no change list or with `--all`, all these suites run.
+- **A project's build** reads its own folder, the files and patterns it includes (linked source, resources and test
+  data), including links in directly imported props such as [the test charter](../../tests/Wiring.props), and the same
+  inputs of every project reached through `ProjectReference`. It also reads what MSBuild, NuGet and the compiler look
+  for above a project: the solution, `.props`, `.targets`, `.rsp` and `.runsettings` files at the root and directly in
+  `src/` and `tests/`, `.editorconfig`, `nuget.config`, `global.json`, `src/BannedSymbols.txt` and
+  `src/xunit.runner.json`. The desktop's build compiles the page, which is the page's type check.
+- **A project's tests** read what its build reads. A kernel change travels out through its consumers. A desktop-only
+  change leaves the inner layers alone.
+- **The four suites that start real programs** follow the code that meets those programs and their own tests,
+  including the linked [Git fixture](../../tests/Daoris.Copies.Windows.Tests/GitFixture.cs) and
+  [Scratch.cs](../../tests/Daoris.Testing/Scratch.cs). `Daoris.Copies.Windows.Tests` runs for Hal and Copies,
+  `Daoris.Land.Windows.Tests` for Hal and the landing code in Copies, `Daoris.Map.Windows.Tests` for Hal, Copies and
+  Map, and `Daoris.Plugins.Windows.Tests` for Hal and Plugins. Their builds follow everything they link.
+- **`page-tests`** reads `src/Daoris.Page/` and what its tests import. One of those tests holds the page to its layers.
+- **A tool's test file** reads what it imports, however far, and `package.json`. A file it opens or starts itself shows
+  in no import, so the test names it in a `// reads:` line.
+- **The checks of the whole tree** (`page-version`, the four censuses, `decisions` and `doctrine`) run for any change.
 
-Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
-input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,
-`tests/*.props`, `src/BannedSymbols.txt` and `global.json`. A build can succeed even when a change to host
-timeouts or runtime assets breaks a test run. An unavailable change list (including no merge base) also selects
-every ordinary suite. Projects ending in `.E2E.Tests` always require an explicit request. Add `--e2e` to run
-them alongside the usual selection, or `--all` to run every suite at a layer's end.
+Projects ending in `.E2E.Tests` always require an explicit request. Add `--e2e` to run them alongside the usual
+selection, or `--all` to take every suite at a layer's end. An unavailable change list (including no merge base) selects
+every other suite.
 
-The steps below run in order, stopping at the first red. Each prints its wall time. Only the `test` step
-compares its time with the 300 s target. Steps with missing inputs are skipped.
+The steps run in this order, the quickest first:
 
-1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror --disable-build-servers`, so no build server outlives the check.
-   When `DOTNET_PROCESSOR_COUNT` names a positive worker count, build, test and the lean output checks also pass it to MSBuild as `-m:N`.
-2. `test` runs `dotnet test --no-build --disable-build-servers` on the solution or one solution filter for a partial selection. Projects
-   run side by side. An empty selection starts no test host. The time account names every skipped project and why.
-   After a run, green or red, it reads only that run's trx files under `_fixtures/test-timing/`. It shows wall time
-   against the target, each project's run (slowest first, including hosts that ended without results) and the ten
-   slowest tests. These times are signals only.
-3. The page runs `page-version` (the Shenora version), `page` (the compiler), `layers` and, when selected, `page-tests`.
-4. The censuses cover size, references, sleeps and duplicates.
-5. `decisions` runs `tools/decision-status.ts --check`.
-6. `doctrine` runs `daoris check` from the solution's build (D6) and requires `passed names:`.
-7. When selected, `kit-tests` runs `node --test tools/rebuild/`. Its timeout is fifteen minutes, including the builds that exercise output layout.
+1. `page-version` (the Shenora version), `census`, `references`, `sleeps`, `duplicates` and `decisions`
+   (`tools/decision-status.ts --check`).
+2. `build` runs `dotnet build -warnaserror --disable-build-servers` on one solution filter over the projects due, so no
+   build server outlives the check. A project whose tests are due is built in this checkout even when another checkout
+   proved that it compiles.
+3. `doctrine` runs `daoris check` from that build (D6) and requires `passed names:`.
+4. `test` runs `dotnet test --no-build --disable-build-servers` on one solution filter. Projects run side by side, and
+   each is judged by its own trx file, so one red project costs the others nothing. The time account reads only that
+   run's files under `_fixtures/test-timing/`. It shows wall time against the 300 s target, each project's run (slowest
+   first, including hosts that ended without results) and the ten slowest tests. These times are signals only.
+5. `page-tests` runs `node --test src/Daoris.Page/`.
+6. `kit-tests` runs one process a test file, side by side.
 
-A run writes one line to `local/land/verdicts.jsonl` with the commit, steps, wall time and verdict.
+When `DOTNET_PROCESSOR_COUNT` names a positive worker count, MSBuild gets it as `-m:N` and the node tests run no more
+files at once than that.
+
+A red step does not stop the next: one run names everything there is to mend. Only `doctrine` and `test` wait on the
+build they run from. Every command's bound is twenty minutes, which guards a hang only. A run writes one line to
+`local/land/verdicts.jsonl` with the commit, each step's time, the wall time and the verdict.
 
 Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
 (`tools/receipt.ts`; the lock is `daoris-checks/run.lock` in the repository's common git directory, holding pid and
-branch). The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_MS` (default 20 minutes), after which the
+branch). A run that waited plans again before it starts, so it does not repeat what the first one proved. A run with
+nothing to do takes no lock. The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_MS` (default 20 minutes), after which the
 run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (one waiter at a time
 takes over under a guard file, reads the lock again inside it and removes it only if it is the stale one it judged, so a fresh lock is never deleted; a takeover
 that cannot be done waits out the deadline like a live holder). Windows may reuse a
 dead holder's pid for another program. In that case the lock waits out its bound and then says so.
 
-A green run that began and ended on a clean worktree with the same tree writes a receipt in
-`daoris-checks/receipts/<tree hash>.json` in the common Git directory. The receipt records the tree, the merge
-base used for the diff, whether this was a full run, the checks' version, time, branch and each step's time. The version
-hashes the tools and carried files, so a new private name forces a run. The writer renames a complete file into
-place. An unreadable receipt counts as none. A selective run needs a nonempty diff to write a receipt.
-A full run needs only the merge base to identify the comparison, even on a clean main.
+A suite that was green writes a receipt in `daoris-checks/greens/<step>/<suite>.json` in the common Git directory,
+which every worktree shares. Its key hashes what decided the verdict: the content of every file the suite reads, Node's
+version and the runner with all it imports. For a check of the whole tree it also hashes every tool, the carried files
+(a new private name forces a run) and which files Git does not track yet. Line endings are Git's to set and do not count. The same
+tree under the same tools therefore has nothing left to run, on any branch and whether or not it is committed yet.
 
-The check and a fast-forward land reuse a receipt only for the same tree, version and base. The base matters
-because moving `main` can expose a deletion relative to the new base even when the branch tree stays identical.
-A green `--all` covers the ordinary checks and a fast-forward land from that base. A selective run cannot
-satisfy `--all`. `--recheck` forces a fresh run. An explicit `--e2e` also runs fresh because the default selection omits windows.
+- The files are hashed again before a receipt is written. A suite whose files changed during the run gets none.
+- A receipt counts for seven days, because an SDK can change under it unseen. An unreadable one counts as none.
+- A suite passed over as unchanged since `main` has proved nothing. If `main` moves so that the branch does change what
+  it reads, it runs.
+- A detached checkout, as Delivery's proof is, accepts only what another detached checkout proved: a builder's checkout
+  can hold ignored files that no commit carries. A branch accepts either's.
+- `--recheck` runs the selected suites again. An explicit `--e2e` always opens the windows.
+
 Orca's index covers profile locks and has no equivalent for check receipts.
 
 ## `tools/land.ts <branch>`
 
 Lands one branch on `main` in the main checkout:
 
-1. Refuses unless the main checkout is on `main` with nothing uncommitted, takes the same lock mechanism under its own file (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over; it does not wait for a builder's checks, which hold `run.lock`), and the branch has a worktree (found by
-   `git worktree list --porcelain`).
+1. Takes the same lock mechanism under its own file (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over; it does not wait for a builder's checks, which hold `run.lock`). Refuses unless the main checkout is on `main` with nothing uncommitted and the branch has a worktree (found by
+   `git worktree list --porcelain`) with nothing uncommitted.
 2. In ordinary mode rebase onto `main` if the branch lacks it. On conflict abort the rebase and name the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
-4. On a fast-forward with a matching receipt as above, says when the receipt was made. Otherwise, including after
-   a rebase or with `--recheck`, runs `tools/rebuild-checks.ts --dir <worktree> --recheck`. Red refuses the land
-   with the step and its log path.
+4. Runs `tools/rebuild-checks.ts --dir <worktree>`, which leaves out every suite with a receipt for this content. What
+   the builder or the proof ran is not run again. After a rebase the suites that read both the branch's change and
+   `main`'s run again, and the checks of the whole tree. `--recheck` is passed on. Red refuses the land with its log
+   path. Then the branch's commit messages go through `daoris check names`, built first where this worktree has no
+   build of it.
 5. In the main checkout, `git merge --ff-only <checked commit>` lands the exact commit judged. With `--push`,
    `git push origin main` follows.
 6. Prints the landed range and the census rows.
@@ -170,7 +182,8 @@ Supply the full ids together in that order. This mode runs the same checks. A st
 invocation takes the same lock. Under Delivery the branch and `DAORIS_LAND_LOCK` must match
 its live hold. The tool leaves that hold to Delivery through proof and outcome recording.
 It requires a nonempty change and a clean fast-forward to the exact candidate. Verify both named branches, both checkouts,
-the candidate tree and the main head before and after checks. Refuse configuration changes.
+the candidate tree and the main head before checks, and that both branches still stand there with nothing uncommitted after them.
+Refuse configuration changes.
 Replace step 5 with `git update-ref --no-deref refs/heads/main <commit> <head>` so even a
 rewind to another ancestor loses the comparison. Only after success refresh the index
 and checkout with `git read-tree -u -m <head> <commit>`. Report a checkout that needs
@@ -179,12 +192,22 @@ There is no rebase or waiver in this mode. A push follows only if the declared c
 
 ## Tests
 
-`tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers', and `lean-bin.test.mjs`, which evaluates the repository's own projects with and without an `OS` variable, and builds Capture (only with none, into a fresh artifacts folder) and checks its output, bounds every staged path (150 from the tree root, room for a copy root of 100) and publishes the host, so a break in `src/LeanBin.props` fails the kit) with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
-is marked and passes; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
-one gone fails), land's refusals (a dirty main, a commit without the line, a
-conflict) on a scratch repository made under `_fixtures/`, the time account read from trx text, and the test step's
-selection (the changed paths in, the projects that run out). Each test registers its fresh scratch folder for
-removal before setup continues. The cleanup runs on success and failure. No test waits on time.
+`tools/rebuild/*.test.ts` and `*.test.mjs` with `node:test`. Each file runs alone as `node <file>`, names in a `// reads:`
+line what it opens or starts itself, and registers its scratch folder under `_fixtures/` for removal before setup continues.
+No test waits on time.
+
+- The runner and the land are tested on real scratch repositories. Git makes one main checkout and worktree a file, and
+  each case copies them. The commands they would start are answered by the test: no build, test host or check runs, and
+  the case asserts which suites were asked for. One case asks the SDK whether it can read a filter. One runs both tools as
+  programs, two runs at once and a land after them, and counts that the work was done once.
+- The selection is a table: the changed paths in, the suites that run out. It also reads the real projects for the four
+  boundaries.
+- The censuses run on a fixture tree (a unit over its ceiling is marked and passes; `--cut-over` refuses a total that did
+  not fall; a block two files share is reported unless listed, and a listed one gone fails). The time account is read from trx text.
+- `lean-bin.test.mjs` and `bans.test.ts` start the SDK, whose behaviour is what they judge. The first asks every
+  question of the repository's own projects in one MSBuild process: with and without an `OS` variable, what each would
+  copy, that every staged path stays within 150 of the tree root (room for a copy root of 100), one planted build and the
+  host's publish. A break in `src/LeanBin.props` fails it. The second plants a project under `src/Banned.props`.
 
 ## Out of this slice
 

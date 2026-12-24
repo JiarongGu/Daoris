@@ -13,21 +13,19 @@ public sealed partial class RuntimeService
 {
     // The request loop starts sessions while other inboxes resume them. Reserve under
     // the fold's lock through the first commit. A refused or lost attempt leaves no writer.
-    async Task WithFolderAsync(string folder, string id, Func<Do.Refuse?, Task> act)
+    async Task WithFolderAsync(string folder, string id, Func<Do.Refuse?, Task> act, string? from = null)
     {
         Do.Refuse? refusal;
         lock (gate)
         {
-            refusal = Machine.Refusal(table, folder, id);
-            if (refusal is null) table = table with { Writers = table.Writers.Add(folder, new(id, 0)) };
+            refusal = Machine.Refusal(table, folder, id, from);
+            if (refusal is null) table = table.Hold(folder, id, from);
         }
         if (refusal is not null) { await act(refusal).ConfigureAwait(false); return; }
         try { await act(null).ConfigureAwait(false); }
         finally
         {
-            lock (gate)
-                if (table.Writers.TryGetValue(folder, out var writer) && writer == new SessionTable.Writer(id, 0))
-                    table = table with { Writers = table.Writers.Remove(folder) };
+            lock (gate) table = table.Unhold(folder, id);
         }
     }
 
@@ -45,21 +43,39 @@ public sealed partial class RuntimeService
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
-        var folder = Text(m, "folder")?.Trim();
-        if (string.IsNullOrEmpty(folder))
+        var (branch, unknown) = Branch.Read(m, Table());
+        if (unknown is not null)
+        {
+            await AnswerAsync(read, Refusal(m, unknown)).ConfigureAwait(false);
+            return;
+        }
+        // One of several in a chat goes where the first one is, by the runtime's own word (note 152).
+        var circle = Passed(read) ? Table().GetValueOrDefault(Text(m, CircleAttr) ?? "") : null;
+        // One that takes nothing along leaves the first one's folder, place and people there as well.
+        var taken = branch is { Alone: false } ? branch : null;
+        var folder = Text(m, "folder")?.Trim() is { Length: > 0 } named ? named : taken?.Folder;
+        // A conversation needs no project. One that names no folder gets an empty one of its own, by its id, so a start read twice finds the same.
+        // A direction out of a task's checkout still has to say where it goes on, and so does whoever holds a lease.
+        var own = folder is null && taken is null && Text(m, "lease") is null;
+        if (own) folder = $"{home}/{Conversations}/{id}";
+        if (folder is null)
         {
             await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
             return;
         }
         var copies = $"{home}/copies";
         string requested, root;
+        string? other = null;
         FileEntry? directory;
         try
         {
             requested = canonicalFolder(folder);
+            if (own) (await writes.RetryAsync(() => new HalClient(handle).CreateFolderAsync(requested, writes.Deadline, stop.Token), stop.Token).ConfigureAwait(false)).Check();
             directory = await FolderStatAsync(requested).ConfigureAwait(false);
             folder = directory?.Resolved ?? requested;
             root = (await FolderStatAsync(copies).ConfigureAwait(false))?.Resolved ?? copies;
+            if (otherCopies is not null)
+                other = await otherCopies(new HalClient(handle), folder, writes.Deadline, stop.Token).ConfigureAwait(false);
         }
         catch (Exception e) when (e is ArgumentException or HalFault)
         {
@@ -67,22 +83,28 @@ public sealed partial class RuntimeService
             return;
         }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
+        var names = table.Writers.KeyComparer;
+        // The first conversation's project comes along only while the new one stays where that one works.
+        var stays = taken is not null && names.Equals(folder, taken.From.Folder);
+        if (stays && place == new Place()) place = taken!.From.Place;
+        var start = new SessionFact.Requested(id, (Text(m, "role") ?? taken?.From.Role)!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         {
             Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", Avoid = m.Attrs["avoid"] is Value.Texts avoid ? avoid.V : [],
-            FolderIdentity = directory?.Identity, Task = Text(m, "lease") is null ? null : m.Subject,
+            FolderIdentity = directory?.Identity, Own = own || stays && taken!.From.Own || circle is { Own: true }, Task = Text(m, "lease") is null ? null : m.Subject,
             ReaderDoors = m.Attrs["readerDoors"] is Value.Texts extra ? extra.V : [],
-            ReaderMay = m.Attrs["readerMay"] is Value.Texts may ? may.V : [],
+            ReaderMay = m.Attrs["readerMay"] is Value.Texts may ? may.V : [], From = circle is null ? Services.From(read.Sender!) : Person,
+            Circle = circle?.Id, Round = circle is null ? null : RoundOf(m), Heard = circle is null ? null : Carried<Heard>(m, HeardAttr),
+            Files = FilesOf(m), Origin = branch?.Origin, Companion = Text(m, "companion") ?? taken?.From.Companion,
         };
         // The managed tree includes setup, idle copies and trash, even with no writer.
-        // Only Work can present a lease, and only for that exact checkout.
-        var names = table.Writers.KeyComparer;
+        // Only Work can present a lease, for that exact checkout or for a writer in a folder of the person's own outside the tree.
         bool Under(string path, string tree) => path.Length >= tree.Length && names.Equals(path[..tree.Length], tree)
             && (path.Length == tree.Length || path[tree.Length] == '/');
+        if (other is not null && Under(folder, other)) root = other;
         var managed = Under(requested, copies) || Under(folder, root);
         if ((managed || start.Lease is not null || start.ReadOnly) &&
             (start.Lease is not { Length: > 0 } lease || lease.Contains('/') ||
-             !names.Equals(folder, $"{root}/{lease}") || Services.From(read.Sender!) != ServicePrefix + "work"))
+             (managed || start.ReadOnly) && !names.Equals(folder, $"{root}/{lease}") || Services.From(read.Sender!) != ServicePrefix + "work"))
         {
             await AnswerAsync(read, Refusal(m, "a managed checkout needs its task lease from Work")).ConfigureAwait(false);
             return;
@@ -92,24 +114,37 @@ public sealed partial class RuntimeService
             await AnswerAsync(read, Refusal(m, Protocol.RuntimeProtocol.LeaseEnded)).ConfigureAwait(false);
             return;
         }
-        if (start.Lease is not null && Text(m, "lessons") is { } lessons)
-            start = start with { Lessons = JsonSerializer.Deserialize<ImmutableArray<Lesson>>(lessons, SessionFact.Wire) };
-        // Work identifies the lost writer. Runtime alone knows which move actually happened, and which model can
-        // continue it under the current role. Readers and fresh assignments always start from their own brief.
-        if (start is { Lease: not null, ReadOnly: false } && Text(m, "previous") is { } previous
-            && Table().TryGetValue(previous, out var writer) && writer.Close?.Fact.Failed == Protocol.RuntimeProtocol.LeaseEnded
-            && names.Equals(writer.Folder, folder) && writer.Role == start.Role && writer.Handed is { } handed)
+        // Only Work holds a lease, and only Work can say what it made a brief of, what guidance goes with it and which work its reader checks.
+        ImmutableArray<T> Listed<T>(string name) =>
+            Text(m, name) is { } text ? JsonSerializer.Deserialize<ImmutableArray<T>>(text, SessionFact.Wire) : [];
+        if (start.Lease is not null) start = start with { Lessons = Listed<Lesson>("lessons"), Sources = Listed<Source>("sources"), Reads = Text(m, "reads") };
+        // A conversation the person opens directly has the same place and the same role, so it goes by the same guidance.
+        else lock (gate) start = start with { Lessons = guidance.At(place.Workspace, place.Repository, start.Role, start.Companion) };
+        // Everybody the person asks at once begins with the same words. Whoever is named beside the first one is started in the same commit.
+        Message[] joining = [];
+        if (Text(m, OthersAttr) is not null)
         {
-            var (role, _) = await ExplainAsync(Session.Fold(null, start), null, null, stop.Token).ConfigureAwait(false);
-            start = start with { Previous = previous, Asked = role is null ? null : HandOffs.Recipient(handed.To, role, Describe) };
+            if (start is not { From: Person, Lease: null } || taken is not null) { await AnswerAsync(read, Refusal(m, "only the person asks several at once, in a conversation of its own")).ConfigureAwait(false); return; }
+            var (opener, unnamed) = await NameAsync(new(start.Companion, start.Role), id, place).ConfigureAwait(false);
+            var (others, absent) = opener is null ? ([], unnamed) : await CalledAsync(Carried<Called[]>(m, OthersAttr)!, id, place, [start.Companion]).ConfigureAwait(false);
+            if (absent is not null) { await AnswerAsync(read, Refusal(m, absent)).ConfigureAwait(false); return; }
+            string[] called = [opener!, .. others.Select(o => o.Name)];
+            Heard With(int at) => new(0) { Also = [.. called.Where((_, i) => i != at)] };
+            if (others.Length > 0) start = start with { Round = read.Message.Seq, Heard = With(0) };
+            joining = [.. others.Select((o, i) => Joins(read, i, o.Who, id, place, folder, read.Message.Seq, With(i + 1)))];
         }
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
+        if (taken is not null) step = taken.Open(step, id, m.Body, Services.From(read.Sender!), Services.Seat(read), FilesOf(m));
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
             await WithFolderAsync(folder, id, denied => denied is null
-                ? WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask))
-                : AnswerAsync(read, Refusal(m, denied))).ConfigureAwait(false);
+                ? WriteAsync(step, (u, on) =>
+                {
+                    on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask);
+                    foreach (var other in joining) on(u.Send(other), () => AnswerAsync(read, Refusal(m, "the runtime could not pass it on")));
+                })
+                : AnswerAsync(read, Refusal(m, denied)), branch?.Origin.Session ?? circle?.Id).ConfigureAwait(false);
         }
         catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
     }
@@ -154,7 +189,7 @@ public sealed partial class RuntimeService
     {
         var session = Table()[id];
         (Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback, (SessionFact.Waiting Wait, bool Waits)? Spent) opened;
-        if (session.Parent is { } parent && life.Agent is null)
+        if (session is { Borrows: true, Parent: { } parent } && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
                 atLimit: session.LimitWait is not null).ConfigureAwait(false);
@@ -188,7 +223,7 @@ public sealed partial class RuntimeService
         if (opened.Why is { } why)
         {
             // A parked session owes no turn to a terminal press. Refuse just that Run.
-            if (!forCommand) await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
+            if (!forCommand) await StepAsync(id, life, await TurnedDownAsync(session, life, p, why).ConfigureAwait(false)).ConfigureAwait(false);
             return;
         }
         life.Prepared = p.Attempt;
@@ -196,8 +231,8 @@ public sealed partial class RuntimeService
         var agent = life.Agent = opened.Agent!;
         var given = opened.Given!;
         // A helper takes its first pin from its parent's record. Later preparations use its own.
-        var pin = session.Instructions ?? (session.Parent is { } owner ? Table()[owner.Session].Instructions
-            : Lesson.Include(given.Instructions, session.Lessons));
+        var pin = session.Instructions ?? (session is { Borrows: true, Parent: { } owner } ? Table()[owner.Session].Instructions
+            : Lesson.Include(given.Instructions, session.Lessons) + (session.Parent is { } asker ? Colleague.Told(asker.Session, again: session.Origin is not null) : ""));
         given = given with { Instructions = pin };
         life.Given = given;
         if (life.Work is null && p.Work is { } entered)
@@ -214,10 +249,20 @@ public sealed partial class RuntimeService
         {
             Re = opened.Prepare,
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash, given.Revision),
-            Resolved = given.Cast, Fallback = opened.Fallback, ReviseOnce = given.ReviseOnce,
+            Resolved = given.Cast, Named = given.Named, Fallback = opened.Fallback, ReviseOnce = given.ReviseOnce,
         };
-        await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin, opened.Spent?.Wait, opened.Spent?.Waits ?? true))
+        await StepAsync(id, life, new Input.Prepared(attempt, session.Uninstructed ? pin : null, opened.Spent?.Wait, opened.Spent?.Waits ?? true))
             .ConfigureAwait(false);
+    }
+
+    // Configuration turns down a provider's accounts before the cast itself is judged. Where the cast could not run on any of them, the session
+    // hears what it hears without accounts. A helper's cast is its parent's to judge, and a reading with none of its own was turned down for each it tried.
+    async Task<Input> TurnedDownAsync(Session session, Life life, Do.Prepare p, string why)
+    {
+        if (session.Borrows || session is { ReadOnly: true, Selected: null }) return new Input.Unprepared(why);
+        var (choice, _) = await ExplainAsync(session, session.Selected?.Cast ?? p.Asked, null, life.Token).ConfigureAwait(false);
+        return choice is not null && Fitness.Of(choice.Cast, Describe(choice.Cast), choice.Own, session.ReadOnly) is { } unfit
+            ? new Input.Unserved(unfit) : new Input.Unprepared(why);
     }
 
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening, bool resume)
@@ -265,21 +310,28 @@ public sealed partial class RuntimeService
             }
             var cast = selected?.Cast ?? p.Asked;
             var automatic = selected is { Pinned: false, Cast.Account: not null };
-            ImmutableArray<string> except = session.Limits.Moving?.Except ?? [];
+            // Nor does an automatic choice take an account the same cast just failed on, unless the work has gone back to it.
+            ImmutableArray<string> except = [.. (session.Limits.Moving?.Except ?? []).Union(automatic
+                ? MovePlan.Fell(session.Limits.Failed, cast! with { Account = null }).Where(a => a != cast.Account) : [])];
             Task<Answer> Prepare(Cast? asked, ImmutableArray<string> excluded, bool chosen) => Configured(ConfigurationService.Prepare, id, p.Attempt,
-                p.Role, p.Place, ct, asked, excluded, reuse?.Consumer, session.Parent is not null, chosen);
+                p.Role, p.Place, ct, asked, excluded, reuse?.Consumer, session.Borrows, chosen, session.Reads,
+                // Who it is was pinned with its first instructions, so a conversation outlasts the settings that named them.
+                session.Uninstructed ? session.Companion : null);
             bool Ready() => prepared.Reply?.Message.Kind == ConfigurationService.Prepared;
-            // Every attempt rechecks the latest record. An automatic choice leaves a spent account when another is ready.
-            var spent = await SpentAsync(session, cast, ct).ConfigureAwait(false);
+            // Every attempt rechecks the latest record. An automatic choice leaves a spent account when another is ready, but a waiter that comes
+            // back from a restart keeps the account it waits for until something wakes it.
+            var spent = session.Limits.Wait is not null && session.Waiting.IsEmpty ? []
+                : await SpentAsync(session, cast, ct).ConfigureAwait(false);
             ImmutableArray<string> names = [.. spent.Select(a => a.Account)];
             var avoided = automatic && names.Contains(cast!.Account!) ? cast with { Account = null } : cast;
             prepared = await Prepare(avoided, [.. except.Union(names)], automatic && avoided == cast).ConfigureAwait(false);
             if (spent.IsEmpty || Ready() || prepared.Word == Kinds.Ended)
                 return Ready() ? Given.FromBody(prepared.Reply!.Message.Body) : null;
             // None is ready. The account that frees first, or the pin, is known spent: onLimit decides on it before anything
-            // is prepared or admitted. A person's resume, an existing wait, a move and a settling reopen go on as chosen.
+            // is prepared or admitted, as it does again where the cast it moved to never opened. A person's resume, an existing wait,
+            // a move and a settling reopen go on as chosen.
             AccountUsage.Reset? Known(Cast c) => spent.FirstOrDefault(a => a.Reset.Last.Provider == c.Provider && a.Account == c.Account).Reset;
-            var decides = session.Limits.Wait is null && session.Limits.Moving is null && !session.Inactive
+            var decides = session.Limits.Wait is null && session.Limits.Moving is null or { Back: not null } && !session.Inactive
                 && life.InHand?.Verb is not Verb.Resume && !session.Waiting.Any(n => session.EntryAt(n).Kind == Entry.Message);
             SessionFact.Waiting? earlier = null;
             (Cast? Cast, ImmutableArray<string> Except, bool Automatic) target = (automatic ? cast! with { Account = null } : cast, [.. except.Union(names.Skip(1))], false);
@@ -287,7 +339,7 @@ public sealed partial class RuntimeService
             if (looked is not null && Known(looked.Cast) is { } first)
             {
                 var plan = MovePlan.Choose(session, looked.Cast, first.Next, session.Limits.OnLimit ?? looked.OnLimit, looked, clock.GetUtcNow(), policy.Reserve,
-                    Describe, [.. Avoided(session).OfType<string>()]);
+                    Describe, [.. Avoided(session).OfType<string>()], session.Limits.Failed, models: ModelsAt(session));
                 var choice = plan as MovePlan.Decision ?? await ResolveAsync(session, plan, ct).ConfigureAwait(false);
                 earlier = choice.Earlier;
                 if (choice.Move is { } move) target = (move.To, move.Except, !move.Pinned && move.To.Account is not null);
@@ -308,7 +360,7 @@ public sealed partial class RuntimeService
         }
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
         var fallback = session.ReadOnly && FallsBack(Avoided(session), Describe(given.Cast)?.Maker(given.Cast.Model));
-        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback, held);
+        return (session.Borrows ? life.Given!.WithCastFrom(given) : given, agent, null, prepared.Seq, fallback, held);
     }
 
     // This provider's spent accounts, in order of their next availability.
@@ -347,18 +399,19 @@ public sealed partial class RuntimeService
             return request.OnAccount(attempt.Cast.Account) is { } cast
                 ? attempt with { Cast = cast, Pinned = attempt.Pinned || request.Account is not null }
                 : attempt with { Cast = request, Refusal = "the same provider cannot use another account in this attempt" };
-        if (request.Provider is null) return attempt with { Cast = request, Refusal = "no provider is cast for it" };
+        if (request.Provider is null) return attempt with { Cast = request, Refusal = "the cast names no provider" };
         var (choice, why) = await explain(request).ConfigureAwait(false);
         return choice is null ? attempt with { Cast = request, Refusal = why } : attempt.WithCastFrom(choice);
     }
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,
-        IEnumerable<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false)
+        IEnumerable<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false, string? reads = null, string? companion = null)
     {
         var attrs = Attrs.None.With("session", id).With("attempt", attempt);
         foreach (var (name, value) in (ReadOnlySpan<(string, string?)>)[("role", role), ("workspace", place?.Workspace), ("repository", place?.Repository),
-            ("room", place?.Room), ("provider", cast?.Provider), ("model", cast?.Model), ("effort", cast?.Effort), ("account", cast?.Account)])
+            ("room", place?.Room), ("provider", cast?.Provider), ("model", cast?.Model), ("effort", cast?.Effort), ("account", cast?.Account),
+            ("reads", reads), ("companion", companion)])
             if (value is not null) attrs = attrs.With(name, value);
         if (except is not null) attrs = attrs.With("except", Value.List(except));
         if (automatic) attrs = attrs.With("selection", "automatic");

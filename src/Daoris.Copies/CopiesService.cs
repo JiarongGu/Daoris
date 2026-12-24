@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Repositories;
 
 namespace Daoris.Copies;
 
@@ -8,7 +9,7 @@ namespace Daoris.Copies;
 /// Only the committed hand-off leaves a copy in the caller's care.</summary>
 public sealed partial class CopiesService
 {
-    sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line, bool Detached);
+    sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line, bool Detached, string? Lease = null);
     sealed record Release(string Id);
     sealed record Compare(string Head);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
@@ -17,30 +18,45 @@ public sealed partial class CopiesService
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
-    readonly Programs programs;
+    readonly HalClient hal;
+    readonly Inbox inbox;
+    readonly GitPrograms git;
+    readonly RepositoryCalls repositories;
+    readonly Folders folders;
+    readonly Registration registration;
     readonly CopyFiles browser;
     readonly Worktrees trees;
+    readonly Saves saves;
     readonly Projects projects;
     readonly string root;
+    readonly Func<string, string?>? nativeSite;
     readonly long budget;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
 
-    CopiesService(RecordWrites writes, string home, long budget, ProgramEnvironment? handed, Func<string, string> portable)
+    CopiesService(RecordWrites writes, string home, long budget, ProgramEnvironment? handed, Func<string, string> portable, Func<string, string?>? nativeSite)
     {
         this.writes = writes;
+        this.nativeSite = nativeSite;
         this.budget = budget;
         root = $"{home.TrimEnd('/')}/copies";
-        programs = new(writes, handed) { Portable = portable };
-        browser = new(programs);
-        trees = new(programs, writes);
-        projects = new(programs, writes, $"{home.TrimEnd('/')}/projects");
+        inbox = new(writes);
+        var programs = new ProgramCalls(writes, inbox.ToldAsync);
+        hal = programs.Hal;
+        git = new(programs, handed, CopySettings.For, nativeSite: nativeSite);
+        repositories = new(git);
+        folders = new(hal, writes, portable);
+        registration = new(folders);
+        browser = new(portable);
+        trees = new(folders, registration, git, repositories, writes);
+        saves = new(folders, registration, git, repositories, writes);
+        projects = new(folders, git, repositories, writes, $"{home.TrimEnd('/')}/projects");
     }
 
     public static async Task<CopiesService> OpenAsync(Handle handle, string home, long budget, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, ProgramEnvironment? handed, Func<string, string> portable)
+        CancellationToken until, ProgramEnvironment? handed, Func<string, string> portable, Func<string, string?>? nativeSite = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
-        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, handed, portable);
+        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, handed, portable, nativeSite);
         const string watch = "copies.facts";
         var boot = handle.AtOpen(new(Member.Name)).Through;
         var through = await handle.DeclareAndJoinAsync(watch, Member.Publications, fromStart: true, until);
@@ -71,7 +87,7 @@ public sealed partial class CopiesService
     {
         try
         {
-            while (await programs.NextAsync() is { } read)
+            while (await NextAsync() is { } read)
             {
                 if (!read.Request || read.Group is null)
                 {
@@ -79,7 +95,7 @@ public sealed partial class CopiesService
                         ended.Message.Attrs["consumer"] is Value.Number holder)
                         foreach (var (_, state) in occupants.Values.Where(o => o.State.Holder == (long)holder.V).ToArray())
                             await CleanupAsync(state.Copy.Id);
-                    await programs.Notice(read);
+                    await inbox.NoticeAsync(read);
                     continue;
                 }
                 using var attachment = read.Attachment;
@@ -101,11 +117,12 @@ public sealed partial class CopiesService
                         is { Repository.Length: > 0, Branch.Length: > 0, Line.Length: > 0 } source)
                     {
                         var repo = source.Repository;
-                        var commit = await trees.ResolveAsync(repo, source.Branch, null, ct);
-                        var head = await trees.ResolveAsync(repo, source.Line, null, ct);
-                        var tree = await programs.Git(repo, ct, "rev-parse", "--verify", $"{commit}^{{tree}}");
+                        var commit = await repositories.ResolveAsync(repo, source.Branch, null, ct);
+                        var head = await repositories.ResolveAsync(repo, source.Line, null, ct);
+                        var tree = await Tree(repo, commit, ct);
                         reply = Answer(message.Subject, new CandidateSource(commit, tree, head,
-                            await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
+                            await CheckoutFiles.DeclarationAsync(repositories, repo, head, ct))
+                            { Left = source.Lease is { } lease ? await LeftAsync(lease, source.Branch, commit, ct) : null });
                     }
                     else if (message.Kind == Browse && JsonSerializer.Deserialize<BrowseRequest>(message.Body, Wire) is { } browse)
                     {
@@ -113,8 +130,6 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, new { page.Stamp, page.Issue, page.Base, page.Candidate, page.Head });
                         live = new(page);
                     }
-                    else if (message.Kind == Blob && attachment is Attachment<byte[]> bytes)
-                        reply = Answer(message.Subject, await programs.BlobAsync(message.Subject, ct, input: bytes.Value));
                     else if (message.Kind is Prepare or Landed)
                         reply = Answer(message.Subject, await LandAsync(read, ct));
                     // This single reader can answer only after the withdrawn preparation has unwound.
@@ -143,7 +158,7 @@ public sealed partial class CopiesService
                 }
                 catch (Exception error)
                 {
-                    reply = new(Refused, message.Subject) { Text = error.Message };
+                    reply = new(Refused, message.Subject) { Text = error.Message, Attrs = Attrs.None.With("code", Code(error)) };
                 }
                 await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, reply, live));
                 if (cleanup is not null) await CleanupAsync(cleanup);
@@ -152,7 +167,26 @@ public sealed partial class CopiesService
         catch (ObjectDisposedException) { }
     }
 
+    // Whether a repository is read in this process is decided again for each request.
+    Task<Read?> NextAsync()
+    {
+        repositories.Release();
+        return inbox.NextAsync();
+    }
+
     static Message Answer(string subject, object body) => new(Done, subject) { Body = JsonSerializer.Serialize(body, Wire) };
+
+    static string Code(Exception error) => error switch
+    {
+        CopyRefusedException { Code: { } code } => code,
+        ArgumentException or JsonException => CopyRefusedException.Invalid,
+        _ => CopyRefusedException.Failed,
+    };
+
+    Task<LeftOut> LeftAsync(string lease, string branch, string tip, CancellationToken ct) =>
+        occupants.TryGetValue(lease, out var held) && held.Kind == Held && held.State.Copy.Branch == branch
+            ? trees.LeftAsync(held.State.Copy, held.State.Identity!, tip, ct)
+            : throw new ArgumentException($"The checkout of {branch} is no longer held.");
 
     async Task<Inspection> InspectAsync(string id, string head, long? owner, CancellationToken ct)
     {
@@ -162,10 +196,8 @@ public sealed partial class CopiesService
         try
         {
             await trees.CheckAsync(proof, entry.State.Identity!, ct, reading: true);
-            var patch = await programs.Git(proof.Path, ct, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index",
-                $"{head}...{proof.Commit}", "--");
-            var idLine = patch.Length == 0 ? "" : await programs.Feed(proof.Path, patch + "\n", ct, "patch-id", "--stable");
-            return new(true, patch, null, idLine.Split(' ')[0]);
+            var (patch, change) = await repositories.ProposalAsync(proof.Path, head, proof.Commit, ct);
+            return new(true, patch, null, change);
         }
         catch (IOException error) { return new(false, null, error.Message); }
     }
@@ -190,22 +222,33 @@ public sealed partial class CopiesService
 
     async Task<CopyUsage> UsageAsync(CancellationToken ct)
     {
-        using var files = await programs.OpenAsync(root, ct);
+        using var files = await folders.OpenAsync(root, ct);
         var bytes = await CheckoutFiles.BytesAsync(files, ct);
+        // A site's home is shared with other installations. Count just our own reservations there, even after a move to trash.
+        foreach (var (kind, state) in occupants.Values)
+        {
+            var copy = state.Copy;
+            if (kind == Removed || copy.Path == $"{root}/{copy.Id}") continue;
+            var path = await folders.PresentAsync(copy.Path, ct) ? copy.Path : Folders.Trash(copy);
+            using var external = await folders.OpenAsync(path, ct);
+            bytes = checked(bytes + await CheckoutFiles.BytesAsync(external, ct));
+        }
         return new(bytes, budget);
     }
 
     async Task CheckBudgetAsync(CancellationToken ct)
     {
         var usage = await UsageAsync(ct);
-        if (usage.Bytes > budget) throw new CopyRefusedException($"Copies holds {usage.Bytes} bytes against a budget of {budget} bytes");
+        if (usage.Bytes > budget)
+            throw new CopyRefusedException($"Copies holds {usage.Bytes} bytes against a budget of {budget} bytes") { Code = CopyRefusedException.Full };
     }
 
     async Task CreateAsync(Read read, CancellationToken ct)
     {
         // A queued keyed request can survive its maker. The new kernel has already
-        // swept that consumer's leases and will send no further ending for it.
-        if (read.Sender?.Ended is not null) throw new CopyRefusedException("The copy's holder has ended.");
+        // swept that consumer's leases and will send no further ending for it. That is
+        // no fault of the request: whoever took the maker's place can send its own.
+        if (read.Sender?.Ended is not null) throw new CopyRefusedException("The copy's holder has ended.") { Code = CopyRefusedException.Failed };
         var message = read.Message.Message;
         var ask = JsonSerializer.Deserialize<Request>(message.Body, Wire);
         var work = read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
@@ -216,22 +259,31 @@ public sealed partial class CopiesService
             throw new ArgumentException("Name a repository, task, branch and, for a proof, commit");
         await CheckBudgetAsync(ct);
         var began = writes.Clock.GetTimestamp();
-        var commit = room ? "" : await trees.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
+        var commit = room ? "" : await repositories.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
         var id = Guid.NewGuid().ToString("N");
         var branch = !room && ask.Commit is null && !ask.Detached ? await trees.UnusedAsync(ask.Repository, $"daoris/{ask.Task}", ct) : null;
-        var copy = new CopyLease(id, ask.Repository, ask.Task, $"{root}/{id}", branch, ask.Branch, commit);
+        var place = root;
+        string? there = null;
+        if (!room && nativeSite is not null)
+        {
+            var folder = await GitRoot.ResolveAsync(hal, ask.Repository, writes.Deadline, ct);
+            if (nativeSite(folder) is { } site)
+                (place, there) = await SiteCopies.FolderAsync(hal, site, folder, writes.Deadline, ct);
+        }
+        var copy = new CopyLease(id, ask.Repository, ask.Task, $"{place}/{id}", branch, ask.Branch, commit);
         var state = new Occupant(copy);
         await RecordAsync(Reserved, state);
         try
         {
-            var identity = await trees.MakeAsync(copy, ct);
+            var identity = room ? await folders.MakeAsync(copy.Path, ct) : await trees.MakeAsync(copy, ct);
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
             if (!room)
             {
-                var carried = await trees.PrepareAsync(copy, identity, ct);
+                var carried = await CheckoutFiles.PrepareAsync(folders, git, repositories, copy, there, ct);
+                await trees.CheckAsync(copy, identity, ct);
                 // Only a task's checkout keeps its writer's ignored files.
-                if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
+                if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(folders, git, copy, carried, ct) };
                 await CheckBudgetAsync(ct);
             }
             ct.ThrowIfCancellationRequested();
@@ -264,19 +316,20 @@ public sealed partial class CopiesService
         var (kind, state) = occupants[id];
         var copy = state.Copy;
         var result = state.Return ?? new CopyReturn(id, null, []);
-        var trash = Worktrees.Trash(copy);
+        var trash = Folders.Trash(copy);
         try
         {
             // A plain room's result is in the record. Only a checkout needs a save and a registration.
-            if (copy.Repository.Length == 0)
+            if (copy.IsRoom)
             {
-                if (kind != Deleting && await trees.PresentAsync(copy.Path, ct))
+                if (kind != Deleting && await folders.PresentAsync(copy.Path, ct))
                 {
-                    await trees.MoveAsync(copy, Identity(), ct);
+                    await folders.IdentityAsync(copy.Path, Identity(), ct);
+                    await folders.MoveAsideAsync(copy, ct);
                     await RecordAsync(Deleting, state);
                     kind = Deleting;
                 }
-                if (await trees.PresentAsync(trash, ct)) await trees.DeleteAsync(copy, Identity(), ct);
+                if (await folders.PresentAsync(trash, ct)) await folders.DeleteAsync(copy, Identity(), ct);
             }
             else if (!await RetireCheckoutAsync()) return;
             await RecordAsync(Removed, state with { Return = result with { Pending = null }, Brought = null });
@@ -291,30 +344,31 @@ public sealed partial class CopiesService
         async Task<bool> RetireCheckoutAsync()
         {
             var started = kind == Deleting;
-            Worktrees.Save? before = null;
-            if (!started && await trees.PresentAsync(copy.Path, ct))
+            Save? before = null;
+            if (!started && await folders.PresentAsync(copy.Path, ct))
             {
-                var identity = await trees.VerifyAsync(copy, state.Identity, ct);
+                var identity = await registration.VerifyAsync(copy, state.Identity, ct);
                 state = state with { Identity = identity };
-                before = await trees.SaveAsync(copy, state.TaskOwned, state.Brought ?? [], ct);
+                before = await saves.SaveAsync(copy, state.TaskOwned, state.Brought ?? [], ct);
                 if (!await KeepAsync(before)) return false;
-                await trees.MoveAsync(copy, identity, ct);
+                await registration.VerifyAsync(copy, identity, ct);
+                await folders.MoveAsideAsync(copy, ct);
             }
-            if (started || before is not null || await trees.PresentAsync(trash, ct))
+            if (started || before is not null || await folders.PresentAsync(trash, ct))
             {
                 var identity = Identity();
                 if (!started)
                 {
                     // A writer can finish during the move. Only the final save of the moved checkout authorizes deletion.
-                    await trees.VerifyAsync(copy, identity, ct, aside: true);
-                    var after = await trees.SaveAsync(copy with { Path = trash }, state.TaskOwned, state.Brought ?? [], ct, before);
+                    await registration.VerifyAsync(copy, identity, ct, aside: true);
+                    var after = await saves.SaveAsync(copy, state.TaskOwned, state.Brought ?? [], ct, before, aside: true);
                     if (!await KeepAsync(after)) return false;
-                    await trees.VerifyAsync(copy, identity, ct, aside: true);
+                    await registration.VerifyAsync(copy, identity, ct, aside: true);
                     await RecordAsync(Deleting, state);
                     kind = Deleting;
                 }
                 // A partial pass can remove .git. Hal still binds every pass to the recorded directory.
-                await trees.DeleteAsync(copy, identity, ct);
+                await folders.DeleteAsync(copy, identity, ct);
             }
             else if (state.Identity is not null || state.Creation is not null)
                 throw new IOException($"Missing checkout at {copy.Path} before a verified save");
@@ -324,7 +378,7 @@ public sealed partial class CopiesService
             return true;
         }
 
-        async Task<bool> KeepAsync(Worktrees.Save save)
+        async Task<bool> KeepAsync(Save save)
         {
             result = save.Result;
             state = state with { Return = result };

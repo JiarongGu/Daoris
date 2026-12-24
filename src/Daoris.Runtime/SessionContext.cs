@@ -1,51 +1,30 @@
-using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
-/// <summary>The session.window reply, including runs that have closed and changes to the window.</summary>
+/// <summary>What the runtime adds to the account of a context (note 163): which agent it is of, and what happened over the session.</summary>
 static class SessionContext
 {
-    public static string Of(Session session, int reserve, Func<Cast, Card?> describe)
+    /// <summary>The agent that comes, from the moment a move is written, else the one its attempt holds, else the last that worked. Every size told is of
+    /// that one. Nothing makes room by itself where no attempt is held.</summary>
+    public static SessionWindow Of(Session session, Given? given, Policy policy, Func<Cast, Card?> describe,
+        Func<Cast, string?, AccountModels?> models)
     {
         var last = session.LastWork;
-        var window = session.Assemble(last?.Seeding ?? Seeding.Native);
-        return JsonSerializer.Serialize(new
+        var cast = session.Limits.Moving?.To ?? given?.Cast ?? last?.Cast;
+        var card = cast is null ? null : describe(cast);
+        var rules = policy.Rules(given?.Compaction);
+        // One that comes has no fingerprint of its own until it is prepared.
+        var account = cast is null ? null : models(cast, cast == given?.Cast ? given.AccountId : cast == last?.Cast ? last.AccountId : null);
+        var size = session.Readings.SizeFor(cast ?? new(), card, rules.Reserve, account);
+        return new(new ContextAccount(session.Line, size, card?.Seeding ?? last?.Seeding ?? Seeding.Native,
+            session.Readings, given is null ? null : rules, session.From, session.Lessons, session.Waiting.Select(session.EntryAt)))
         {
-            Entries = window.Items.Select(Describe),
-            session.Lessons,
-            window.Fill,
-            Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)),
-            session.Live,
-            session.ExitWait,
-            Waiting = session.Waiting.Select(n => Describe(Window.Native(session.EntryAt(n)))),
-            session.Runs,
-            session.Compactions,
-        }, SessionFact.Wire);
+            Cast = cast is null ? null : size.Cast,
+            // What it was given at its start, or since with the person's words.
+            Lessons = session.Told, Sources = session.Sources.IsEmpty ? null : session.Sources,
+            ExitWait = session.ExitWait, Runs = session.Runs, Compactions = session.Compactions,
+        };
     }
-
-    static object Describe(Window.Item item) => new
-    {
-        item.Entry.N,
-        Author = item.Entry.Kind switch
-        {
-            Entry.Instructions => "configuration",
-            Entry.Brief => Protocol.RuntimeProtocol.Person,
-            Entry.Message => item.Entry.From,
-            Entry.Said or Entry.Partial or Entry.Thought or Entry.Summary => "agent",
-            Entry.ActResult => item.Entry.Call?.Door ?? "provider",
-            _ => "runtime",
-        },
-        item.Entry.Seat,
-        item.Size,
-        item.SizeSource,
-        Source = item.Entry.Kind,
-        item.Entry.Pinned,
-        item.Entry.Text,
-        item.Entry.Act,
-        item.Entry.Call,
-        item.Entry.Kept,
-        item.Entry.Reference,
-        item.Entry.NotKept,
-    };
 }
