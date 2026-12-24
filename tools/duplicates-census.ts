@@ -34,7 +34,9 @@ const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => (map.get(key) ?? map.
 export function blocks(root: string, n = window): Block[] {
   const ids = new Map<string, number>();
   const files = production(root).map((file) => {
-    const lines = normalise(readFileSync(join(root, file), "utf8"));
+    const source = normalise(readFileSync(join(root, file), "utf8"));
+    // A partial class shares imports with its other parts. Keep resource declarations and using statements.
+    const lines = file.endsWith(".cs") ? source.filter(l => !/^(?:global )?using (?:static )?[\w.]+;$/.test(l.text)) : source;
     return { file, lines, ids: lines.map((l) => ids.get(l.text) ?? ids.set(l.text, ids.size).size - 1) };
   });
   const seen = new Map<string, [number, number][]>();

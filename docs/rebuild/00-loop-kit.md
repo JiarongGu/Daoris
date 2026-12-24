@@ -66,7 +66,8 @@ the event it means, never on time.
 
 Finds code the units hold twice, so a near-copy is caught the day it appears. It reads the production files the size
 census counts and normalises each line (trimmed, whitespace collapsed; blank lines, comment-only lines and lines of
-braces or brackets alone dropped). Every run of 8 normalised lines found in two places, two files or one file 8 or more
+braces or brackets alone dropped). It omits C# namespace and static imports but counts resource acquisition.
+Every run of 8 normalised lines found in two places, two files or one file 8 or more
 lines apart, is reported; overlapping runs of one pair of places merge into one block, printed as its places
 (`file:line-line`) and its length. At 7 the files' `using` and `import` headers begin to match; at 8 every block is
 repeated logic. `tools/duplicates.json` lists the accepted pairs by both files and an anchor (a hash of the block's first

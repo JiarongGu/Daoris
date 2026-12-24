@@ -90,13 +90,15 @@ public sealed class RestartTests
         await using var again = await rig.Lost(cut, goesOn, new Scripted("second", handsBack: false, resumes: true) { Saying = (_, _) => "It holds." });
         async Task<bool> Rests()
         {
-            for (var tries = 0; tries < 1000; tries++)
+            while (true)
             {
+                // Take the watermark first so a commit during the fold also wakes this reader.
+                var through = again.Store.Load().LastSeq;
                 if (Folded(again).Sessions.Values.All(s => s.Ended || s is { State: SessionState.WaitingOnPerson, Waiting.IsEmpty: true, Questions.IsEmpty: true, Open.IsEmpty: true }
                     && !s.OpenOffers.Any())) return true;
-                await Task.Delay(10);
+                try { await again.Until(_ => true, through); }
+                catch (OperationCanceledException) { return false; }
             }
-            return false;
         }
         if (!await Rests()) return "it never came to rest";
         if ((await again.Call(Say, id, "words after")).Reply?.Message is not { Kind: CarriedOut }) return "it took no more words";

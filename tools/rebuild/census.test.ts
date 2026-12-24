@@ -101,6 +101,13 @@ const two = { "src/A/a.cs": nine.join("\n"), "src/A/b.ts": ["{", ...nine.slice(0
 const listed = (known: object[], files: Record<string, string>) => tree(sized(), { "tools/duplicates.json": JSON.stringify({ known }), ...files });
 const at = (b: Block) => [...b.places.map((p) => `${p.file}:${p.from}-${p.to}`), b.lines];
 
+test("shared C# imports do not make a duplicate, but resource acquisition in a method still counts", () => {
+  const imports = nine.map((_, i) => `using Library.Area${i};`);
+  const shared = (lines: string[]) => blocks(listed([], { "src/A/a.cs": lines.join("\n"), "src/A/b.cs": lines.join("\n") }));
+  assert.deepEqual(shared(imports), []);
+  assert.equal(shared([...imports, "using var stream = Open();", ...nine.slice(0, 7)])[0]?.lines, 8);
+});
+
 test("two files sharing a nine-line block are reported by both places and its length, as is one file holding it twice, and tests are not read", () => {
   assert.deepEqual(blocks(listed([], { ...two, "tests/A.Tests/t.cs": nine.join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/b.ts:2-12", 9]]);
   assert.deepEqual(blocks(listed([], { "src/A/a.cs": [...nine, ...nine].join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/a.cs:10-18", 9]]);
