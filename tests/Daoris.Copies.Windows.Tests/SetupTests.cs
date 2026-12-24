@@ -60,10 +60,10 @@ public sealed class SetupTests
         await using var kernel = Microkernel.Open(store, TimeProvider.System, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), Lease);
         var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, Lease, TimeProvider.System, ct,
-            new GitRepositories(new WindowsPaths()))).RunAsync();
+            new GitRepositories(new WindowsPaths()), fixture.Person)).RunAsync();
         var handle = kernel.Attach(kernel.Members[1]);
         var clock = new Limit();
-        var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, Lease, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+        var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, Lease, clock, ct, new WindowsPaths().Portable)).RunAsync();
         try
         {
             var client = new CopyClient(kernel.Attach(kernel.Members[2]));
