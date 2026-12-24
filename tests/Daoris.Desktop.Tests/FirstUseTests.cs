@@ -85,7 +85,7 @@ public sealed partial class DesktopTests
             var folder = (await Press("home", "folder")).Folder;
             var draft = new { folder, role = "builder", text = "remember" };
             var preview = (await Press("home", "preview", draft)).Preview!;
-            Assert.Equal("hand_back", Assert.Single(preview.Asking));
+            Assert.Equal(["hand_back", "reassign"], preview.Asking.Order());
             Assert.Equal("day", preview.Cast.Account);
             id = "session/" + (await Press("home", "start", draft)).Session;
             refused = await Answer("refuse");
