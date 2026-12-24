@@ -21,15 +21,38 @@ public sealed class OwnershipTests
         using var scratch = new Scratch("owner ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "it's 活动";
+        if (named == "linked")
+        {
+            Directory.CreateDirectory(repo.Text);
+            Directory.CreateSymbolicLink((root / "drive").Text, repo.Text);
+        }
+        // Git's own test switch makes every folder look so on an ordinary disk.
+        try { await OwnedElsewhere(root, repo, named == "linked" ? root / "drive" : repo, ("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")); }
+        finally { if (named == "linked") Directory.Delete($"{root}/drive"); }
+    }
+
+    /// <summary>The same where Windows itself tells Git of another owner, with the copies on a drive here.</summary>
+    [PlaceTheory("DAORIS_SHARE")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_repository_chosen_on_a_share_is_read_written_and_landed_and_no_other_folder_is(bool letter)
+    {
+        using var scratch = new Scratch("owner ");
+        await using var place = await TestPlace.ShareAsync();
+        await OwnedElsewhere(new WindowsPaths().FromSystem(scratch.Path), place.Real / "it's 活动", (letter ? place.Named : place.Real) / "it's 活动");
+    }
+
+    /// <summary>What Daoris does with a repository from choosing it to landing in it, where a share or a WSL folder shows Windows another owner, or none.</summary>
+    static async Task OwnedElsewhere(FilePath root, FilePath repo, FilePath chosen, params (string Name, string Value)[] told)
+    {
         var system = new SystemProcesses();
         var files = new SystemFiles();
         var span = TimeSpan.FromMinutes(2);
         using var bound = new CancellationTokenSource(span);
         var ct = bound.Token;
         var by = TimeProvider.System.GetUtcNow() + span;
-        var person = new GitFixture(system, ct);
-        // A share or a WSL folder shows Windows another owner, or none. Git's own test switch makes every folder look so on an ordinary disk.
-        var elsewhere = new Told(system, ("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1"));
+        var person = new GitFixture(system, ct, "-c", "safe.directory=*");
+        var elsewhere = new Told(system, told);
         await files.CreateFolderAsync(repo / "sub");
         try
         {
@@ -44,8 +67,6 @@ public sealed class OwnershipTests
             // A repository's own hook asks Git about the checkout it was started for.
             await File.WriteAllTextAsync($"{repo}/.git/hooks/post-checkout", "#!/bin/sh\ngit rev-parse HEAD >/dev/null\n", ct);
             var config = await File.ReadAllTextAsync($"{repo}/.git/config", ct);
-            var chosen = repo;
-            if (named == "linked") Directory.CreateSymbolicLink((chosen = root / "drive").Text, repo.Text);
 
             using var store = new SqliteStore(":memory:");
             var clock = TimeProvider.System;
@@ -100,7 +121,7 @@ public sealed class OwnershipTests
 
                 // The push and the receiver it starts are two processes, each told of the folder it opens.
                 var push = GitRoot.Publish(repo.Text, "main", tip, commit);
-                await new GitFixture(elsewhere, ct).Run(repo, push[1..]);
+                await new GitFixture(elsewhere, ct).Run(chosen, push[1..]);
                 Assert.Equal(commit, await person.Run(repo, "rev-parse", "main"));
                 Assert.Equal("changed", (await File.ReadAllTextAsync($"{repo}/note", ct)).TrimEnd());
 
@@ -124,8 +145,7 @@ public sealed class OwnershipTests
         }
         finally
         {
-            if (named == "linked") Directory.Delete($"{root}/drive");
-            await files.DeleteAsync(root, true).AsTask().WaitAsync(span);
+            await files.DeleteAsync(repo, true).AsTask().WaitAsync(span);
         }
     }
 }

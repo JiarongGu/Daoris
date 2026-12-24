@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Daoris.Testing;
 using Xunit;
@@ -484,7 +485,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [TwoVolumesFact]
-    public async Task A_file_moved_to_another_volume_is_refused_and_left_where_it_was()
+    public async Task What_is_moved_to_another_volume_is_refused_and_left_where_it_was()
     {
         var other = Path.Combine(Path.GetTempPath(), "daoris-move-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(other);
@@ -495,6 +496,10 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             await FilesChecks.Refused(FileFaultKind.Other, () => files.MoveAsync(root / "a.bin", Paths.FromSystem(other) / "a.bin"));   // a copy is no step: not the same device
             Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
             Assert.False(File.Exists(Path.Combine(other, "a.bin")));
+            await files.CreateFolderAsync(root / "folder" / "sub");
+            var refused = await Assert.ThrowsAsync<FileFault>(() => files.MoveAsync(root / "folder", Paths.FromSystem(other) / "folder").AsTask());
+            Assert.Equal((FileFaultKind.Other, root / "folder", 17), (refused.Kind, refused.Path, Assert.IsType<Win32Exception>(refused.InnerException).NativeErrorCode));
+            Assert.True(Directory.Exists(scratch.Sub("folder/sub")));
         }
         finally
         {

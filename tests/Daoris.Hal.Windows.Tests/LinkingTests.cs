@@ -74,7 +74,11 @@ public sealed class LinkingTests : IDisposable
         // Windows follows a link on a drive to this machine's drives alone, and this name leads to a share.
         var share = FilePath.Parse($"//localhost/{real.Text[0]}${real.Text[2..]}");
         if (await files.StatAsync(share) is not null)
+        {
             await FilesChecks.Refused(FileFaultKind.Other, () => files.LinkFolderAsync(home / "share", share));
+            // A link kept on a share is followed by its server, whose drives are others.
+            await FilesChecks.Refused(FileFaultKind.Other, () => files.LinkFolderAsync(share.Parent!.Value / "kept there", real));
+        }
         Assert.Equal(1, await files.ListAsync(home).CountAsync());
     }
 }

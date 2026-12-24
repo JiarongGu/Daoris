@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
     <Compile Include="..\Daoris.Testing\Scratch.cs" Link="Scratch.cs" />
+    <Compile Include="..\Daoris.Hal.Windows.Tests\TestPlace.cs" Link="TestPlace.cs" />
     <Compile Include="..\Daoris.Copies.Windows.Tests\GitFixture.cs" Link="GitFixture.cs" />
   </ItemGroup>
 </Project>

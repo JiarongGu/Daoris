@@ -136,6 +136,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
   or follow the registered repositories with Daoris.Map.Facts.
 - Give companions their own pictures in Settings. Open a card by its name or picture, then frame, replace or remove the image.
 - Choose a role without first opening Accounts. An account still to be checked no longer shows up as signed out.
+- Keep Daoris's home on a network drive and work on repositories of this computer from it. On a network drive whose clock
+  is behind, a landing waits for another tool that is still at work there. With its clock ahead, the first edit in a new
+  working copy is no longer left out of the commit, or lost when the copy goes back.
 - Read large sets of files together on a network drive. A folder already registered by its drive letter is
   no longer taken a second time by the share's name, or the other way round.
 - Start a conversation with somebody. Your companions have a seat under the box, with their face, their role and what they are

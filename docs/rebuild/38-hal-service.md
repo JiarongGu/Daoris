@@ -325,6 +325,8 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
     `NotFound`, a file `Taken`.
 - **The uses.** A write lease can also create a temporary file exclusively with `TryHoldAsync`. An occupied path
   returns no hold. Readers can identify the owner until the caller disposes the hold and removes its file.
+  A file left closed is a hold while its process runs. On a share the file's time does not say
+  whether that id has since gone to another process ([note 160](160-repositories-on-a-share.md#working-on-one-and-landing)).
   A lease reads whole files, opens one for several parts with `OpenReadAsync` or fills a caller's buffer from a byte offset with `ReadRangeAsync`.
   A file opened so is its reader's to dispose, also where the lease ends first ([note 181](181-long-files-in-wsl-and-on-a-share.md)).
   Only a lease's stat tells when the system last changed a file and the time by the same clock ([note 183](183-many-files-at-once.md)).

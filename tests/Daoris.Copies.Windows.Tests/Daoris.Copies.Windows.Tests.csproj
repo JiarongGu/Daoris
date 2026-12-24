@@ -9,6 +9,7 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <Compile Include="..\Daoris.Testing\Scratch.cs" Link="Scratch.cs" />
+    <Compile Include="..\Daoris.Hal.Windows.Tests\TestPlace.cs" Link="TestPlace.cs" />
     <Compile Include="..\Daoris.Testing\FilesThrough.cs" Link="FilesThrough.cs" />
     <ProjectReference Include="..\..\src\Daoris.Copies\Daoris.Copies.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />

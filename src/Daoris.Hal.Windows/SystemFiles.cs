@@ -99,20 +99,21 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         var file = shared ?? alone;
         var text = new byte[Math.Min(RandomAccess.GetLength(file), 64 * 1024)];
         holder = Encoding.UTF8.GetString(text, 0, RandomAccess.Read(file, text, 0));
-        if (HeldFile.Pid(holder) is { } pid && Runs(pid, File.GetLastWriteTimeUtc(file))) return 0;
+        if (HeldFile.Pid(holder) is { } pid && Runs(pid, Now(file) is null ? null : File.GetLastWriteTimeUtc(file))) return 0;
         if (error != 0) return error;
         holder = null;
         return Unlinking.Delete(alone) is var kept and not 0 ? kept : NotFound;   // gone as this handle closes
     }
 
     /// <summary>Whether the process that wrote the file still runs. An id the system has since given to another names a process that
-    /// started after the file was written (within two seconds, the coarsest time a volume keeps).</summary>
-    static bool Runs(int pid, DateTime written)
+    /// started after the file was written (within two seconds, the coarsest time a volume keeps). None where another system's clock
+    /// dated the file: that one can be behind, and taking a live hold costs more than waiting out a process with a dead one's id.</summary>
+    static bool Runs(int pid, DateTime? written)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
-            return process.StartTime.ToUniversalTime() <= written.AddSeconds(2);
+            return written is not { } at || process.StartTime.ToUniversalTime() <= at.AddSeconds(2);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }   // none has it, or it ended just now
         catch (Win32Exception) { return true; }   // it runs, and will not say since when
@@ -281,6 +282,9 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         // A mapped letter or another link can lead elsewhere later, and may lead to a share now.
         if (there.Resolved is not { } real || real.Text.StartsWith('/'))
             throw new FileFault(FileFaultKind.Other, folder, $"'{folder}' is on no drive of this machine, where a link could lead");
+        // The server of a share follows a junction kept there by itself, to a drive of its own by that letter.
+        if (path.Parent is { } parent && (await StatAsync(parent))?.Resolved is { } beside && beside.Text.StartsWith('/'))
+            throw new FileFault(FileFaultKind.Other, path, $"'{path}' is on no drive of this machine, where a link could be kept");
         Linking.Make(path, real);
     }
 
@@ -342,8 +346,8 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         var error = await Patiently(() =>
         {
             if (id is not null && EntryId(source) != id) return Unlinking.Changed;
-            try { Directory.Move(source, target); return 0; }
-            catch (Exception e) when (Refusal(e)) { return e.HResult & 0xFFFF; }
+            // Directory.Move compares how the two roots are written, and a share has a drive's letter beside its own name.
+            return MoveFileExW(source, target, 0) ? 0 : Marshal.GetLastPInvokeError();
         }, code => id is not null && code is SharingViolation or AccessDenied, default);
         if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, from, $"'{from}' changed during the move");
         if (error != 0) throw Failure(error is PathNotFound or 80 or 183 ? to : from, error);

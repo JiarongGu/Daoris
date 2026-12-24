@@ -39,7 +39,10 @@ sealed class Saves(Folders folders, Registration registration, GitPrograms git, 
         var head = await repositories.AskAsync(path, r => r.CommitAsync("HEAD", ct), ct);
         var state = await files.StatusAsync(Untracked.Files, ct, ignored: owned);
         string? staged = null, tree = null;
-        if (state.Any(file => !file.Ignored)) (staged, tree) = await files.SnapshotAsync(Registration.Of(copy), ct);
+        // The status goes by the index. Where another clock dates that it can pass over an edit, so there every file is read.
+        var known = await registration.OneClockAsync(copy, ct);
+        if (!known || state.Any(file => !file.Ignored)) (staged, tree) = await files.SnapshotAsync(Registration.Of(copy), ct);
+        if (!known && staged == tree && tree == await repositories.AskAsync(path, r => r.TreeAsync(head, ct), ct)) (staged, tree) = (null, null);
 
         string? reference = null;
         var saved = head;

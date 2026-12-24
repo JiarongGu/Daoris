@@ -80,7 +80,7 @@ An `ILease` of a host's own that has no `OpenReadAsync` gives the whole file fro
 | --- | --- |
 | [Passages](../../tests/Packages/Daoris.Passages.Tests/SourceFilesTests.cs) | One opening for a whole reading and for each question. A second write in the tick of the first, under a clock that is behind |
 | [Copies](../../tests/Daoris.Copies.Tests/CopiesTests.cs) | The same through a real lease, and a save in parts of a file edited between them |
-| [The real places](../../tests/Daoris.Hal.Windows.Tests/KeptElsewhereTests.cs) | What a stat tells after an edit with its time put back, by a program there too, and after another file took the place |
+| [The real places](../../tests/Daoris.Hal.Windows.Tests/KeptElsewhereTests.cs) | What a stat tells after an edit with its time put back, by a program there too, and after another file took the place. On a share also [the rest of the files contract](160-repositories-on-a-share.md#use-it-in-another-host) |
 
 The last runs only where the places are named. Each case makes one folder with a random name, in the owner's `_fixtures` or in the folder given, and removes it:
 

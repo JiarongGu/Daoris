@@ -1,21 +1,16 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text;
 using Daoris.Hal.Wsl;
 using Daoris.Testing;
 using Xunit;
 
 namespace Daoris.Hal.Windows.Tests;
 
-/// <summary>What a stat tells of files another system keeps: the owner's home in a distribution where DAORIS_WSL is set, and a mapped share where DAORIS_SHARE names a folder
+/// <summary>Files another system keeps: the owner's home in a distribution where DAORIS_WSL is set, and a mapped share where DAORIS_SHARE names a folder
 /// this user can write there. Each case makes one folder of its own and removes it, and reads nothing else there.</summary>
 public sealed class KeptElsewhereTests
 {
-    sealed class PlaceFactAttribute : FactAttribute
-    {
-        public PlaceFactAttribute(string place)
-        {
-            if (Environment.GetEnvironmentVariable(place) is not { Length: > 0 }) Skip = $"{place} is not set: nothing is written there";
-        }
-    }
-
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);
     static readonly WindowsPlatform Platform = new();
 
@@ -37,8 +32,73 @@ public sealed class KeptElsewhereTests
     }
 
     [PlaceFact("DAORIS_SHARE")]
-    public Task On_a_share_an_edit_with_its_time_put_back_and_another_file_in_the_place_are_told() =>
-        Tells(new WindowsPaths().FromSystem(Environment.GetEnvironmentVariable("DAORIS_SHARE")!), null);
+    public async Task On_a_share_an_edit_with_its_time_put_back_and_another_file_in_the_place_are_told()
+    {
+        await using var place = await TestPlace.ShareAsync();
+        await Tells(place.Named, null);
+    }
+
+    sealed class OnAShare(FilePath root) : FilesChecks
+    {
+        protected override (IFiles Files, FilePath Root) Open() => (Platform.Files, root);
+    }
+
+    /// <summary>Every check of the files contract, but that a file is replaced while a reader has it open: a share refuses that, as the case above holds.</summary>
+    public static TheoryData<string, bool> Contract()
+    {
+        var rows = new TheoryData<string, bool>();
+        foreach (var check in typeof(FilesChecks).GetMethods().Where(m => m.IsDefined(typeof(FactAttribute))))
+            if (check.Name != nameof(FilesChecks.A_reader_holding_a_file_keeps_what_it_opened_and_does_not_block_a_move_over_it_or_a_whole_write))
+                foreach (var letter in new[] { true, false }) rows.Add(check.Name, letter);
+        return rows;
+    }
+
+    [PlaceTheory("DAORIS_SHARE")]
+    [MemberData(nameof(Contract))]
+    public async Task A_share_keeps_the_files_contract_by_its_letter_and_by_its_name(string check, bool letter)
+    {
+        var run = typeof(FilesChecks).GetMethod(check)!;
+        object[][] given = [.. run.GetCustomAttributes<InlineDataAttribute>().SelectMany(row => row.GetData(run))];
+        foreach (var arguments in given.Length == 0 ? [[]] : given)
+        {
+            await using var place = await TestPlace.ShareAsync();
+            await (Task)run.Invoke(new OnAShare(letter ? place.Named : place.Real), arguments)!;
+        }
+    }
+
+    /// <summary>A path past the system's usual length, a file that is read-only as Git's objects are, and moves from one of the share's names to the other.</summary>
+    [PlaceFact("DAORIS_SHARE")]
+    public async Task On_a_share_a_deep_tree_is_written_moved_between_its_two_names_and_deleted()
+    {
+        await using var place = await TestPlace.ShareAsync();
+        var files = Platform.Files;
+        var below = string.Join('/', Enumerable.Range(0, 6).Select(i => new string((char)('a' + i), 50)));
+        await files.CreateFolderAsync(place.Real / "tree" / below);
+        await files.WriteWholeAsync(place.Real / "tree" / below / "活动 note.txt", new byte[] { 1 });
+        await files.MoveAsync(place.Real / "tree", place.Named / "moved");
+        var note = place.Named / "moved" / below / "note";
+        await files.MoveAsync(place.Real / "moved" / below / "活动 note.txt", note);
+        Assert.Equal(1, (await files.StatAsync(note))!.Value.Length);
+        File.SetAttributes(WindowsPaths.Verbatim(note), FileAttributes.ReadOnly);
+        await files.DeleteAsync(place.Real / "moved", tree: true);
+        Assert.Null(await files.StatAsync(place.Named / "moved"));
+    }
+
+    /// <summary>The server dates what is written there. With its clock behind this one, a holder seems to have begun after its own file.</summary>
+    [PlaceFact("DAORIS_SHARE")]
+    public async Task On_a_share_a_running_holder_keeps_a_file_the_clock_there_dates_before_it_began()
+    {
+        await using var place = await TestPlace.ShareAsync();
+        var path = place.Named / "land.lock";
+        var says = new Dictionary<string, string> { ["branch"] = "tool" };
+        var written = HeldFile.By(Environment.ProcessId, says);   // as a tool outside Daoris holds one: no handle kept
+        await Platform.Files.WriteWholeAsync(path, written);
+        using var itself = Process.GetCurrentProcess();
+        File.SetLastWriteTimeUtc(path.Text, itself.StartTime.ToUniversalTime().AddMinutes(-1));
+        var (hold, holder) = await Platform.Files.TryHoldAsync(path, says);
+        hold?.Dispose();
+        Assert.Equal((null, Encoding.UTF8.GetString(written)), (hold, holder));
+    }
 
     static async Task Tells(FilePath place, Func<FilePath, string, Task>? inside)
     {

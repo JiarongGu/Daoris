@@ -43,6 +43,13 @@ sealed class Registration(Folders folders)
         : registration?.Resolved is { } there && (await folders.StatAsync($"{Link(copy)}/worktrees/{copy.Id}", ct))?.Resolved == there
             ? $"../{copy.Id}.repository/worktrees/{copy.Id}" : null;
 
+    /// <summary>Whether one clock dates the checkout's files and its index, which Git keeps in the registration. A share has the clock of its server.</summary>
+    public async Task<bool> OneClockAsync(CopyLease copy, CancellationToken ct)
+    {
+        static string Server(FileEntry? at) => at?.Resolved is { } path && path.StartsWith("//", StringComparison.Ordinal) ? path.Split('/')[2] : "";
+        return Server(await folders.StatAsync(Folders.Parent(copy.Path), ct)).Equals(Server(await folders.StatAsync(Of(copy), ct)), StringComparison.OrdinalIgnoreCase);
+    }
+
     // Git of WSL cannot follow a drive letter, and Git's own setting for relative links marks the whole repository with a format that
     // an older Git refuses. So only the checkout's side is written here, which every Git reads. The registration keeps the path Git
     // gave it. A checkout can be returned with either link, so stopping before this write loses nothing.

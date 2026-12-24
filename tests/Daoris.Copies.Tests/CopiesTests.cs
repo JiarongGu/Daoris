@@ -147,7 +147,16 @@ public sealed class CopiesTests : IAsyncLifetime
     {
         files.ResolveFolder = path => path.IsUnder(FilePath.Parse("/work")) ? FilePath.Parse(leads + path.Text["/work".Length..]) : path;
         await Open(work: true);
-        var copy = await Take();
+        var taking = Take();
+        if (way is null)
+        {
+            // The server's clock dates the index and this one the files, so the second they were written in passes before they are anyone's.
+            var over = clock.Now + TimeSpan.FromMilliseconds(1100);
+            await clock.UntilWaiting(over, Until);
+            Assert.False(taking.IsCompleted);
+            clock.Now = over;
+        }
+        var copy = await taking;
         var folder = FilePath.Parse(copy.Path);
         Assert.Equal($"gitdir: {(way is null ? "/work" : way)}/.git/worktrees/{copy.Id}\n", await Text(folder / ".git"));
         Assert.Equal($"{folder}/.git\n", await Text(admin / "gitdir"));

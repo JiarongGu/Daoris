@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Daoris.Hal;
+using Daoris.Hal.Git;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
@@ -8,7 +9,8 @@ using Xunit;
 
 namespace Daoris.Copies.Windows.Tests;
 
-/// <summary>Daoris's home on one drive and the repository on another, as they are where projects are kept off the system's drive.</summary>
+/// <summary>Daoris's home on one drive and the repository on another, as they are where projects are kept off the system's drive. Most stand on one drive and are told
+/// of two. Those on a <see cref="TestPlace"/> have the home really there.</summary>
 public sealed class DrivesTests
 {
     /// <summary>Tells everything under the home as really being on another drive, which is how Copies knows two drives apart. The files, the link and
@@ -24,18 +26,19 @@ public sealed class DrivesTests
     }
 
     static async Task Served(bool links, Func<FilePath, FilePath, GitFixture, CopyClient, DateTimeOffset, CancellationToken, Task> test,
-        bool throughLink = false)
+        bool throughLink = false, FilePath? there = null, FilePath? kept = null)
     {
         using var scratch = new Scratch("drives ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
-        var (home, repo) = ((throughLink ? root / "via" : root) / "home", root / "it's 活动");
+        var (home, repo) = ((there ?? (throughLink ? root / "via" : root)) / "home", (kept ?? root) / "it's 活动");
         var span = TimeSpan.FromMinutes(1);
         using var bound = new CancellationTokenSource(span);
         var ct = bound.Token;
         var clock = TimeProvider.System;
         var system = new SystemProcesses();
         var files = new SystemFiles();
-        var fixture = new GitFixture(system, ct);
+        // What is on a share is another account's to the person's own Git.
+        var fixture = new GitFixture(system, ct, (there ?? kept) is null ? [] : ["-c", "safe.directory=*"]);
         if (throughLink)
         {
             await files.CreateFolderAsync(root / "actual");
@@ -50,8 +53,8 @@ public sealed class DrivesTests
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-        var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), throughLink ? files : new HomeElsewhere(files, home, links),
-            system, null, 2, span, clock, ct, person: fixture.Person)).RunAsync();
+        var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), throughLink || (there ?? kept) is not null ? files : new HomeElsewhere(files, home, links),
+            system, null, 2, span, clock, ct, kept is null ? null : new GitRepositories(new WindowsPaths()), fixture.Person)).RunAsync();
         var handle = kernel.Attach(kernel.Members[1]);
         var serving = (await CopiesService.OpenAsync(handle, home.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
         try { await test(home / "copies", repo, fixture, new(kernel.Attach(kernel.Members[2])), clock.GetUtcNow() + span, ct); }
@@ -62,6 +65,7 @@ public sealed class DrivesTests
             await kernel.DisposeAsync();
             await running.WaitAsync(span);
             if (throughLink) await files.DeleteAsync(root / "via");
+            if (kept is not null) await files.DeleteAsync(repo, true);
         }
     }
 
@@ -72,7 +76,17 @@ public sealed class DrivesTests
     }
 
     [Fact]
-    public Task A_checkout_reaches_its_repository_through_a_link_that_goes_back_with_it() => Served(true, async (copies, repo, git, client, by, ct) =>
+    public Task A_checkout_reaches_its_repository_through_a_link_that_goes_back_with_it() => Linked(null);
+
+    [PlaceFact("DAORIS_DRIVE")]
+    public async Task Between_two_real_drives_the_checkout_reaches_its_repository_through_a_link_too()
+    {
+        await using var place = await TestPlace.OpenAsync("DAORIS_DRIVE");
+        Assert.NotEqual(place.Real.Text[0], AppContext.BaseDirectory[0], (one, other) => char.ToUpperInvariant(one) == char.ToUpperInvariant(other));
+        await Linked(place.Named);
+    }
+
+    static Task Linked(FilePath? there) => Served(true, async (copies, repo, git, client, by, ct) =>
     {
         var config = await File.ReadAllTextAsync($"{repo}/.git/config", ct);
         var held = await client.TakeAsync(new(repo.Text, "test", "main"), "build", by, ct);
@@ -101,7 +115,7 @@ public sealed class DrivesTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(copies.Text));
         Assert.False(Directory.Exists($"{repo}/.git/worktrees/{held.Id}"));
         Assert.Empty(await git.Run(repo, "fsck", "--no-dangling"));
-    });
+    }, there: there);
 
     [Fact]
     public Task A_home_reached_through_a_junction_keeps_the_same_registration_until_removal() => Served(true, async (copies, repo, git, client, by, ct) =>
@@ -149,7 +163,18 @@ public sealed class DrivesTests
     });
 
     [Fact]
-    public Task Where_no_link_can_be_made_the_checkout_is_as_this_systems_Git_makes_it() => Served(false, async (copies, repo, git, client, by, ct) =>
+    public Task Where_no_link_can_be_made_the_checkout_is_as_this_systems_Git_makes_it() => Unlinked(null);
+
+    [PlaceTheory("DAORIS_SHARE")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_home_on_a_share_takes_and_returns_a_checkout_of_a_repository_on_a_drive(bool letter)
+    {
+        await using var place = await TestPlace.ShareAsync();
+        await Unlinked(letter ? place.Named : place.Real);
+    }
+
+    static Task Unlinked(FilePath? there) => Served(false, async (copies, repo, git, client, by, ct) =>
     {
         var held = await client.TakeAsync(new(repo.Text, "test", "main"), "build", by, ct);
         Assert.Equal($"gitdir: {repo}/.git/worktrees/{held.Id}", (await File.ReadAllTextAsync($"{held.Path}/.git", ct)).TrimEnd());
@@ -157,7 +182,31 @@ public sealed class DrivesTests
         var back = await Return(client, held.Id, by, ct);
         Assert.True(back is { Pending: null, Save: null }, back.Pending ?? back.Save);
         Assert.Empty(Directory.EnumerateFileSystemEntries(copies.Text));
-    });
+    }, there: there);
+
+    [PlaceFact("DAORIS_SHARE")]
+    public async Task An_edit_right_after_the_hand_over_is_in_the_commit_though_a_share_dates_the_index()
+    {
+        await using var place = await TestPlace.ShareAsync();
+        await Served(false, async (copies, repo, git, client, by, ct) =>
+        {
+            var held = await client.TakeAsync(new(repo.Text, "test", "main"), "build", by, ct);
+            var note = $"{held.Path}/note";
+            var since = DateTime.UtcNow - File.GetLastWriteTimeUtc(note);
+            // Git takes a file of the same length and second for unchanged once its index is dated later, and the clock of a share can be ahead.
+            await File.WriteAllTextAsync(note, (await File.ReadAllTextAsync(note, ct)).Replace("two", "six"), ct);
+            await git.Run(FilePath.Parse(held.Path), "commit", "-qam", "here");
+            Assert.Equal("one\nsix", await git.Run(repo, "show", $"{held.Branch}:note"));
+            Assert.True(since >= TimeSpan.FromSeconds(1), $"The first edit could come {since.TotalMilliseconds:0} ms after the files were written.");
+            // Its own Git can pass one over later too, staged and written again within a second. The save reads the file.
+            var at = File.GetLastWriteTimeUtc(note);
+            await File.WriteAllTextAsync(note, (await File.ReadAllTextAsync(note, ct)).Replace("six", "ten"), ct);
+            File.SetLastWriteTimeUtc(note, at);
+            var back = await Return(client, held.Id, by, ct);
+            Assert.True(back.Pending is null, back.Pending);
+            Assert.Equal("one\nten", await git.Run(repo, "show", $"{back.Save}:note"));
+        }, kept: place.Named);
+    }
 
     /// <summary>Git of WSL on a folder of this drive, mounted as WSL does by default. It runs only where the person chose to have a distribution started.</summary>
     static async Task<string> Linux(CancellationToken ct, string folder, params string[] args)

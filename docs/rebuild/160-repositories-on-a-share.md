@@ -48,6 +48,30 @@ Following and letting go were right as they stood. Two things were not.
 
 A share is known by where the folder really leads, so a mapped letter counts as one. The name is asked once for each batch of reads.
 
+## Working on one, and landing
+
+The same walk went on past reading, with the copies here and the repository on the share, by either name: read a candidate, take a working copy, commit
+there as an agent does, publish to the line and return the copy. There Windows itself tells Git of another owner, where the ordinary tests only pretend one. All
+of it held, and Git still refused a folder nobody chose. So did landings on the share: a line that moves back while one is prepared, a squash, and a person
+whose Git writes CRLF. Three things in Hal were wrong, and two in Copies:
+
+| Was wrong | Now |
+| --- | --- |
+| With Daoris's home on a share and the repository on a drive, no copy could be taken. The [link between drives](139-wsl.md) was tried there. A share that allows less refused it as a denial. One that allows all made a link that its server follows to a drive of its own | A link is made only on a drive of this machine. The copy is then as Windows Git makes it |
+| A lock file whose program still ran could be taken over, and two landings run at once. Its time is the server's, and with that clock behind, the program seemed to have begun after its own file. The server looked at was 0.7 s ahead on one day and 2 s on another | The time counts only where this system's clock gave it. Elsewhere a running program with that id keeps the file |
+| A folder moved from the letter's name to the share's was refused, with an unknown error | It moves. To another volume it is refused, and the reason says so |
+| An edit made as soon as a copy was handed out could stay out of its commit, and Git said that nothing had changed | A copy is handed out 1.1 s after its files are written, and so again after a merge wrote some of them |
+| Such an edit was in no save either. The copy went back as unchanged and was deleted with it | Every file is read before the copy goes |
+
+Daoris keeps its own locks open while it holds them, which no clock changes. The second concerns a tool that writes the file and closes it, as
+[this repository's landing tool](../../tools/receipt.ts) does.
+
+The last two come from two clocks. The files of a copy are dated here, and its index lies in the repository, so the share dates it. Git takes a file of the same
+length and the same second for unchanged, unless the index is no younger than the file. With the share's clock 2 s ahead the index always was younger. Of 24 edits
+of equal length made at once, the 14 in the second the files were written in were all missed, and the 10 after it were all seen. After the change 12 of 12 were
+seen. The save asked the same Git what had changed. It now compares the files themselves, which took 1.0 s instead of 0.3 s for 2000 files of 8 KB. Where one
+clock dates both, as with everything on drives here, nothing is waited for or read again.
+
 ## Use it in another host
 
 There is nothing to set. `CommitReader.FilesAsync` and `TextsAsync` choose by themselves, and `RepositoryCalls.FilesAsync` and `BlobsAsync` do so for a service
@@ -58,12 +82,20 @@ var files = await repositories.FilesAsync("X:/team/app", commit, most: 1 << 19, 
 await repositories.BlobsAsync("X:/team/app", files!.Select(f => f.Id), 4 << 20, (id, content, why) => Show(id, content, why), ct);
 ```
 
-To run the tests, name a folder you can write on a mapped letter. Each makes one new folder with a random name there, removes it at the end and
+To run the tests, name a folder you can write on a mapped letter, and one on another drive than this tree's. Each test makes
+[one new folder](../../tests/Daoris.Hal.Windows.Tests/TestPlace.cs) with a random name there, removes it at the end and
 fails if it is still there. They read nothing else on the share and touch no connection, mapping or setting of the machine:
 
 ```sh
-DAORIS_SHARE=X:/ dotnet test tests/Daoris.Map.Windows.Tests --filter "FullyQualifiedName~OnAShare"
+export DAORIS_SHARE=X:/ DAORIS_DRIVE=E:/somewhere
+dotnet test tests/Daoris.Hal.Windows.Tests --filter "FullyQualifiedName~KeptElsewhere"
+dotnet test tests/Daoris.Map.Windows.Tests --filter "FullyQualifiedName~OnAShare"
+dotnet test tests/Daoris.Copies.Windows.Tests --filter "FullyQualifiedName~OwnershipTests|FullyQualifiedName~DrivesTests"
+dotnet test tests/Daoris.Land.Windows.Tests --filter "FullyQualifiedName~On_a_share"
 ```
+
+The first holds a share to the whole files contract by both names, but for [one check](181-long-files-in-wsl-and-on-a-share.md#limits): a file is not replaced
+while it is read. A test whose place is not named is reported as skipped.
 
 A run that is ended from outside leaves its `daoris-test-` folder there.
 
@@ -83,6 +115,12 @@ A run that is ended from outside leaves its `daoris-test-` folder there.
 - The connection itself was not cut, since that would have cut the person's other work on it. The end of a watch was made by deleting its folder.
 - Watching and writing were run on a Windows server. On a storage box only the identity and the opening of a watch were looked at, because deleting there
   also fills a recycle bin outside the test's folder.
+- An agent that stages a file and, within the second it wrote it in, writes the same number of bytes again has the second text left out by its own Git, while
+  the share's clock is ahead. The commit and what lands lack it, and nothing says so. The save has it, unless a merge has written that file since.
+- Two clocks are known by a server's name in the path. Linux names a mounted share as any folder, so there nothing is waited for.
+- A tool on another machine that writes a lock on the share and closes it is not seen here: its process id means nothing on this one. Daoris's own locks
+  stay open, so they hold between machines too.
+- A batch file, as npm is on Windows, does not start in a folder named by the share's name: `cmd.exe` would run it in the Windows folder. By the letter it does.
 - Two servers cloned from one disk image can give two folders the same identity. The second is then refused although it is another folder.
 - Two registrations of one folder, made before this, become one at the next start: the first by file name stays, and the other says why it does not.
 - Work names the registered folder in a task. A person who types the other name when opening one is told which name is registered.

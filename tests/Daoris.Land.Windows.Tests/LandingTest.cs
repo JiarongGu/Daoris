@@ -45,8 +45,23 @@ public sealed class LandingTest
     public async Task Landing_judges_the_result_against_the_line_and_retires_only_a_proven_tip(string scenario)
     {
         using var scratch = new Scratch("land ");
+        await Judged(scenario, scratch, new WindowsPaths().FromSystem(scratch.Path) / "main");
+    }
+
+    [PlaceTheory("DAORIS_SHARE")]
+    [InlineData("rewind")]
+    [InlineData("squash")]
+    [InlineData("another system")]
+    public async Task On_a_share_the_line_is_judged_the_same(string scenario)
+    {
+        using var scratch = new Scratch("land ");
+        await using var place = await TestPlace.ShareAsync();
+        await Judged(scenario, scratch, place.Named / "main");
+    }
+
+    static async Task Judged(string scenario, Scratch scratch, FilePath repo)
+    {
         var root = new WindowsPaths().FromSystem(scratch.Path);
-        var repo = root / "main";
         IProcesses system = new SystemProcesses();
         if (scenario == "another system") system = Told.WritesCrlf(system, scratch.Path);
         var files = new SystemFiles(TimeProvider.System);
@@ -54,7 +69,7 @@ public sealed class LandingTest
         using var bound = new CancellationTokenSource(span);
         var ct = bound.Token;
         var by = DateTimeOffset.UtcNow + span;
-        var fixture = new GitFixture(system, ct);
+        var fixture = new GitFixture(system, ct, "-c", "safe.directory=*");
         var Git = fixture.Run;
         async Task<string> Commit(FilePath folder, string label)
         {
@@ -143,13 +158,17 @@ public sealed class LandingTest
             if (scenario == "another system")
                 foreach (var file in new[] { "board", "report.g", "template" }) File.SetLastWriteTimeUtc($"{task}/{file}", new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             var ready = await Prepare(candidate, head);
+            var since = DateTime.UtcNow - File.GetLastWriteTimeUtc($"{task}/board");
             Assert.True(ready.State == "ready", ready.Reason);
+            // The share dates the index, so the second the merge wrote the files in is over before anyone edits them.
+            if (!repo.IsUnder(root)) Assert.True(since >= TimeSpan.FromSeconds(1), $"The next edit could come {since.TotalMilliseconds:0} ms after the merge wrote the files.");
             Assert.Equal(head, await Git(repo, "rev-parse", "main"));
             Assert.Equal(ready.Commit, await Git(repo, "rev-parse", held.Branch!));
             Assert.Equal("line", await Git(repo, "show", $"{ready.Commit}:report.g"));
             Assert.EndsWith("| a | changed |\n| b | edited |", await Git(repo, "show", $"{ready.Commit}:board"));
             Assert.Empty(await Git(task, "status", "--porcelain"));
-            if (scenario == "another system") Assert.DoesNotContain('\r', await File.ReadAllTextAsync($"{task}/board", ct));
+            // Only a checkout Git of WSL can follow is written for both. One of a repository on a share is as the person's own Git writes it.
+            if (scenario == "another system") Assert.Equal(!repo.IsUnder(root), (await File.ReadAllTextAsync($"{task}/board", ct)).Contains('\r'));
             Assert.Equal("notLanded", (await delivery.LandedAsync(held.Id, ready.Commit, head, "before", by, ct)).State);
             if (scenario == "conflict")
             {

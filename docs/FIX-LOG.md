@@ -7,6 +7,29 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## The first edit in a working copy could stay out of its commit where the repository is on a network drive
+
+Git tells a changed file by its length and its time in whole seconds, and trusts them only where the index is younger than the
+file. The copy's files are dated here and its index by the share, whose clock was 2 s ahead. An edit of the same length in the
+second the files were written in was missed, with a clean status. It showed as a landing test that failed now and then, and
+only when started from PowerShell, whose Git is quick enough to leave the edit in that second. A copy with two clocks is now
+handed out once that second is over, also after a merge. The return asked the same Git and deleted a copy as unchanged with
+such an edit in it, so there the save now reads every file. See
+[repositories on a share](rebuild/160-repositories-on-a-share.md#working-on-one-and-landing).
+
+## On a network drive a landing could take a lock its holder still had
+
+A lock file names its process, and the file's time told whether the id had since gone to another one. On a share the server
+gives that time. With its clock behind, a tool that had just begun seemed younger than its own file. The time now counts only
+where this system's clock gave it. The case dates the file before its holder on a real share. See
+[repositories on a share](rebuild/160-repositories-on-a-share.md#working-on-one-and-landing).
+
+## With Daoris's home on a network drive no working copy could be taken
+
+Copies between drives go through a junction, and only where it leads was checked, not where it is kept. A share refused it as
+a denial, which ended the take, or made one that the server follows to its own drive. Hal now says that no link can be kept
+there, and the copy stays as Git makes it. Every earlier test had the home on a drive here.
+
 ## Two files received with a question looked alike and were absent from the materials list
 
 The list collected briefs and messages only. A question had the right file addresses but the page

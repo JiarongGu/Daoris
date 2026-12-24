@@ -10,51 +10,34 @@ using Xunit.Abstractions;
 namespace Daoris.Map.Windows.Tests;
 
 /// <summary>Repositories a person keeps on a share, registered by a drive's letter or by the share's name while whoever works there uses the other. These run
-/// where DAORIS_SHARE names a folder this user can write on a mapped drive letter. Each works in one new folder there and removes it. Nothing else on the
-/// share is read or changed, and no connection is made, ended or set.</summary>
-sealed class ShareFactAttribute : FactAttribute
-{
-    public ShareFactAttribute()
-    {
-        if (Environment.GetEnvironmentVariable("DAORIS_SHARE") is not { Length: > 0 }) Skip = "DAORIS_SHARE is not set: no share is written";
-    }
-}
-
+/// where DAORIS_SHARE names a folder this user can write on a mapped drive letter, each in one <see cref="TestPlace"/> of its own there.</summary>
 sealed class ShareRig : IAsyncDisposable
 {
     readonly Scratch scratch = new("share ");
     readonly CancellationTokenSource bound = new(TimeSpan.FromMinutes(3));
     readonly GitFixture git;
     readonly ITestOutputHelper output;
+    readonly TestPlace place;
     bool opened;
 
-    ShareRig(ITestOutputHelper output)
+    ShareRig(ITestOutputHelper output, TestPlace place)
     {
-        this.output = output;
+        (this.output, this.place) = (output, place);
         var processes = new SystemProcesses();
         // The account behind a share is another one to Git here. Only this fixture's own programs are told to take that.
         git = new(processes, Ct, "-c", "safe.directory=*");
         Map = new(Home.Text, processes, TimeSpan.FromMinutes(3), Ct);
-        Letter = new WindowsPaths().FromSystem(Environment.GetEnvironmentVariable("DAORIS_SHARE")!) / $"daoris-test-{Guid.NewGuid():N}";
     }
 
-    public static async Task<ShareRig> OpenAsync(ITestOutputHelper output)
-    {
-        var rig = new ShareRig(output);
-        await rig.Files.CreateFolderAsync(rig.Letter);
-        rig.Share = (await rig.Files.StatAsync(rig.Letter))!.Value.Resolved!.Value;
-        Assert.StartsWith("//", rig.Share.Text);
-        Assert.NotEqual(rig.Letter, rig.Share);
-        return rig;
-    }
+    public static async Task<ShareRig> OpenAsync(ITestOutputHelper output) => new(output, await TestPlace.ShareAsync());
 
     public CancellationToken Ct => bound.Token;
     public SystemFiles Files { get; } = new();
     public MapRig Map { get; }
 
     /// <summary>The one folder on the share, by the drive's letter and by the share's name.</summary>
-    public FilePath Letter { get; }
-    public FilePath Share { get; private set; }
+    public FilePath Letter => place.Named;
+    public FilePath Share => place.Real;
 
     FilePath Home => new WindowsPaths().FromSystem(scratch.Path);
 
@@ -111,8 +94,7 @@ sealed class ShareRig : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (opened) await Map.DisposeAsync();
-        await Files.DeleteAsync(Letter, tree: true, CancellationToken.None);
-        Assert.False(Directory.Exists(Letter.Text));
+        await place.DisposeAsync();
         bound.Dispose();
         scratch.Dispose();
     }
@@ -122,7 +104,7 @@ public sealed class RepositoriesOnAShareTest(ITestOutputHelper output)
 {
     const int Manifests = 40;
 
-    [ShareFact]
+    [PlaceFact("DAORIS_SHARE")]
     public async Task Either_name_is_one_repository_and_a_commit_by_one_is_seen_by_the_other()
     {
         await using var rig = await ShareRig.OpenAsync(output);
@@ -154,7 +136,7 @@ public sealed class RepositoriesOnAShareTest(ITestOutputHelper output)
 
 public sealed class GitFolderOnAShareTest(ITestOutputHelper output)
 {
-    [ShareFact]
+    [PlaceFact("DAORIS_SHARE")]
     public async Task Another_git_folder_is_followed_put_in_place_or_later_and_the_old_ones_are_let_go()
     {
         await using var rig = await ShareRig.OpenAsync(output);
