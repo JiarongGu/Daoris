@@ -50,13 +50,14 @@ public sealed class WslSitesTests
     [Fact]
     public void A_reading_keeps_what_finds_a_persons_programs_and_leaves_out_those_of_Windows()
     {
-        string[] shell = ["HOME=/people/link", "PATH=/people/me/.tools/bin:/usr/bin:/mnt/c/Tools:/mnt/c:relative:/mnt/cache/bin", "SECRET=x", "https_proxy=p"];
+        string[] shell = ["HOME=/people/link", "PATH=/people/me/.tools/bin:/usr/bin:/mnt/c/Tools:/mnt/c:relative:/mnt/cache/bin", "SECRET=x", "https_proxy=p",
+            "JAVA_HOME=/opt/java", "GOPATH=/people/me/go", "PNPM_HOME=/people/me/pnpm", "XDG_CONFIG_HOME=/people/me/set", "CODEX_HOME=/people/me/other", "SSH_AUTH_SOCK=/tmp/agent"];
         var read = WslSites.Reading.Of($"Welcome\n#\n{string.Join('\0', shell)}\0\n#\n\nhome /people/me\nroot \\\\wsl$\\Garden\\\n" +
             $"{WslMountsTests.Root}\n{WslMountsTests.Drive("C", "/mnt/c")}\n{WslMountsTests.Drive("D", "/mnt/my\\040files")}\nDAORIS_TREE=1.2.a\n#\n", "#", "Garden", []);
 
         Assert.NotNull(read);
         Assert.Equal("/people/me/.tools/bin:/usr/bin:/mnt/cache/bin", read.Site.Environment["PATH"]);
-        Assert.Equal(["HOME", "PATH", "https_proxy"], read.Site.Environment.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["GOPATH", "HOME", "JAVA_HOME", "PATH", "PNPM_HOME", "XDG_CONFIG_HOME", "https_proxy"], read.Site.Environment.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("/people/me", read.Site.Home);
         Assert.Equal(new SiteRoot[] { new("C:", "/mnt/c"), new("D:", "/mnt/my files"), new("//wsl$/Garden", ""), new("//wsl.localhost/Garden", "") }, read.Site.Roots);
         Assert.Equal(["1.2.a"], read.Marks);

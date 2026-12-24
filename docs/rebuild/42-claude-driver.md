@@ -94,9 +94,9 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
   `--strict-mcp-config` keeps out any server not named, unless a chosen plugin brings one. A capture chooses nothing. Proving
   that no `CLAUDE.md` or settings file was read then requires a dedicated home.
 - The model and effort of the cast, and either `--session-id` with a fresh UUID or `--resume` with the mark.
-- Start with Hal's required environment and the account home supplied to the driver. Overlay the givens,
+- Start with [the environment Hal answers](211-programs-as-in-direct-use.md) and the account home supplied to the driver. Overlay the givens,
   including `CLAUDE_CONFIG_DIR` when the attempt names its own account home. Apply the turn settings below last.
-  Use no ambient environment. The model is already resolved by the runtime. Omit an unset effort.
+  Take nothing from the driver's own process. The model is already resolved by the runtime. Omit an unset effort.
 - Set [`client_composed:true`](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage)
   on every user frame so initial slashes stay text (`sdk.d.ts:7520–7523`). Choose no main agent
   with its own [`initialPrompt`](https://code.claude.com/docs/en/agent-sdk/typescript#agentdefinition).
@@ -214,8 +214,8 @@ Include `new ClaudeDriver(accountHome, models, clock)` among the drivers passed 
 `RuntimeService.ClaimAsync`. Use the runtime's clock and give each model its window in tokens.
 Set `cast.provider` to `"claude"` in the settings' defaults or role, with the full harness.
 The runtime matches that provider to the driver's card unless the start supplies its own cast
-(note 41). Supply `PATH` for the CLI and its shell in the session's `env`. Hal on Windows
-supplies `SystemRoot` and no search path.
+(note 41). The CLI and its shell get the person's search path, folders and tools from
+[Hal's environment](211-programs-as-in-direct-use.md). A `PATH` in the session's `env` replaces that search path.
 
 The runtime's [`RunMachine`](../../src/Daoris.Runtime/RunMachine.cs) sends the launch through the
 session's consumer to the Hal service. The service uses its platform's `IProcesses`, `SystemProcesses`

@@ -135,11 +135,14 @@ window while the native picker is visible and checks that both processes exit.
    foot of the session. **Session evidence**, at the end of **Context**, shows
    **Refused** above the session fields. Close the window.
 
-If a turn's tools fail, check the launch environment first. With the single
-directory above, Windows gives the CLI only `SystemRoot`, `CODEX_HOME` and a
+If a turn's tools fail, check the launch environment first. The CLI gets
+[what the person's own programs find](211-programs-as-in-direct-use.md), and the account's
+settings go over it. The single directory above therefore replaces the person's whole
+search path: leave `PATH` out of the account, or name every directory its tools need.
+When the signed-in run was made the CLI got only `SystemRoot`, `CODEX_HOME` and that
 one-directory `PATH`. The steward verified `codex --version` and `codex login status`
-in that environment. The signed-in turns used only `hand_back`. Whether other
-tools need `TEMP`, more directories on `PATH` or other variables remains open.
+in that environment, and the turns used only `hand_back`. No signed-in run has been
+made with the environment of today.
 
 If a turn fails to open, expand its run, and **Session evidence** in **Context**, for the exit
 and reason. Record the CLI version and the first step that differed. Keep

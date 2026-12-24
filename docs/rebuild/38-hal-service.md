@@ -27,7 +27,7 @@ var notes = new Service("notes", [], [], []);        // a service of yours, whic
 using var store = new SqliteStore("record.db");
 var kernel = Microkernel.Open(store, clock, Charter.Of([HalService.Member, notes]), retry: TimeSpan.FromMilliseconds(100), lease);
 var service = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), platform.Files, platform.Processes, platform.Load, many: 4, lease, clock,
-    repositories: platform.Repositories);
+    repositories: platform.Repositories, person: () => platform.ProgramEnvironment);
 var serving = service.RunAsync();
 
 var me = kernel.Attach(kernel.Members[1]);
@@ -35,7 +35,7 @@ var hal = new HalClient(me);
 DateTimeOffset Soon() => clock.GetUtcNow() + lease;  // by when Hal has to have taken the act
 
 (await hal.OpenGroupAsync("checks", Soon())).Check();
-var variables = (await hal.EnvironmentAsync(Soon())).Required().Start(new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! });
+var variables = (await hal.EnvironmentAsync(Soon())).Required().Start();  // a caller's own variables go in here
 var git = (await hal.StartAsync("git", ["--version"], Environment.CurrentDirectory.Replace('\\', '/'), variables, ProgramGrace.WhenAsked, Soon(), group: "checks")).Required();
 using (var streams = git.Streams!)
 {
@@ -102,7 +102,8 @@ After the act come the event and its decision. The reader takes and acknowledges
 A consumer's end is four rows (the verb, the
 kernel's broadcast, and their decisions) in three commits up to Hal's acknowledgement of the broadcast: its take from
 `hal.ends` and that acknowledgement write a row of the group's table of takes and no message; renewing a lease writes
-nothing. What a lease reads and writes and a program's bytes are never among them, though a start's environment is, in its act.
+nothing. What a lease reads and writes and a program's bytes are never among them, though a start's environment is, in its act
+and in the answer it was built from. So the local record holds what a variable holds, the password in a proxy's address included.
 Two numbers were measured once, on 2026-12-12, and no test pins them. A row is about 107 bytes on disk: a temporary
 case ran 1,000 stats of short paths through the service on a file, and the file's length once the record closed, over
 the rows written, gave it; a longer path makes the rows that name it longer. A mix of 100 stats, 10 whole writes (an act of
@@ -252,8 +253,10 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     [site](102-execution.md) every part is in its spelling). `program` crosses as written, in the system's spelling, while `cwd`,
     as every path, is parsed to its printed form. Done: `{tree, pid}`, and beside the reply the program's streams
     (`ProgramStreams`).
-  - `proc.environment@1`: the platform's required variables and the comparison for their names in the body.
-    Callers [assemble the environment](73-ports.md) before a start. The service adds nothing. With `site`, the
+  - `proc.environment@1`: what the person's own programs find on this system, [read anew at each asking](211-programs-as-in-direct-use.md),
+    with what the system needs over it, `Needed` to name the latter, and the comparison for the names, in the body. A service opened
+    without `person` answers what the system needs alone. Callers [assemble the environment](73-ports.md) before a start, to which
+    the service adds nothing. With `site`, the
     environment that site gives its owner, its home and the folders both systems reach, read once and
     `again` on request. Cancelling the caller releases its service slot immediately. Other callers can still use the
     shared reading until the platform completes it or ends the probe at its deadline.

@@ -57,7 +57,7 @@ an empty list. Nothing above Hal knows what WSL is.
   Names are user-defined, so a name alone says nothing about which tools are installed.
 - **Open** one by asking its owner's login shell for its environment, because that is where version managers put programs on
   the search path. If that shell never reaches the command, a plain one is asked. Keep the search path without the folders
-  of Windows, the home, the locale, the proxies and little else. A reading is kept until somebody asks again, which
+  of Windows, the home, the locale, the proxies, [where the owner's tools are](211-programs-as-in-direct-use.md#where-the-persons-tools-are) and little else. A reading is kept until somebody asks again, which
   Refresh and Sign in do. A failed one is not kept. Opening can take a minute when the distribution is stopped.
 - **Start** through `wsl.exe -d name --exec`, which hands arguments on unchanged, but refuses the whole start for one empty
   argument (`E_INVALIDARG`). Each argument therefore travels behind a `=`, taken off inside. The environment travels under

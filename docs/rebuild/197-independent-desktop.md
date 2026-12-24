@@ -29,8 +29,8 @@ A second account with the same maker needs a home of its own. Without one it is 
 both show the same person. The form gives a second one [its own](201-signing-in-another-account.md). Signing in on the usual home changes the program's own sign-in too, because it is the same one.
 An account [at a site](102-execution.md) has worked this way from the start and still takes nothing from this system.
 
-Only the search path is shared with an agent. The person's other variables and folders stay out of its environment,
-as [D41](../decisions/D41.md) has it.
+At first only the search path was shared with an agent. Since [note 211](211-programs-as-in-direct-use.md) it finds the person's folders and
+tools too, by the names the platform lists. Any other variable stays out of its environment, as [D41](../decisions/D41.md) has it.
 
 ## A program that is not there
 
@@ -77,7 +77,7 @@ runtime takes a model from the check, name one in Roles or in the description.
 - [DescribedTests](../../tests/Daoris.Extension.Tests/DescribedTests.cs) does the same through the built console host with real
   processes and one described program.
 - [OwnProgramsTests](../../tests/Packages/Daoris.Accounts.Tests/OwnProgramsTests.cs),
-  [SearchPathTests](../../tests/Daoris.Configuration.Tests/SearchPathTests.cs) and
+  [HalServiceTests](../../tests/Daoris.Hal.Service.Tests/HalServiceTests.cs) and
   [WindowsFoldersTests](../../tests/Daoris.Hal.Windows.Tests/WindowsFoldersTests.cs) hold the parts, with what a setting names going first.
 
 [The live run](198-conversations-without-codex.md) uses a separate login directory for the ACP program. Checking

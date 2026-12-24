@@ -38,6 +38,33 @@ public sealed class WindowsFoldersTests
         Assert.StartsWith(Environment.GetEnvironmentVariable("PATH")!.TrimEnd(';'), offered);
     }
 
+    [Fact]
+    public void A_tool_the_person_keeps_elsewhere_is_named_and_a_key_or_an_accounts_home_is_not()
+    {
+        string[] tools = ["JAVA_HOME", "DOTNET_ROOT", "GOPATH", "PNPM_HOME", "CARGO_HOME", "ANDROID_HOME", "CLAUDE_CODE_GIT_BASH_PATH"];
+        string[] own = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "GROK_HOME", "ANTHROPIC_API_KEY", "NPM_TOKEN", "JAVA_TOOL_OPTIONS", "SSH_AUTH_SOCK"];
+        var started = tools.Concat(own).ToDictionary(name => name, name => $"C:/{name}");
+        var offered = WindowsPlatform.Offered((name, of) => of == EnvironmentVariableTarget.Process ? started.GetValueOrDefault(name) : null, _ => false);
+        Assert.Equal(tools.Order(), offered.Keys.Order());
+        Assert.All(tools, name => Assert.Equal(started[name], offered[name]));
+    }
+
+    // As with the search path: a JDK installed while Daoris is open is found by the next program, and what Daoris was started with stands.
+    [Fact]
+    public void What_an_installer_set_since_is_read_from_what_windows_keeps_the_persons_before_the_computers()
+    {
+        var kept = new Dictionary<(string, EnvironmentVariableTarget), string>
+        {
+            [("GOPATH", EnvironmentVariableTarget.Process)] = "C:/started", [("GOPATH", EnvironmentVariableTarget.User)] = "C:/later",
+            [("JAVA_HOME", EnvironmentVariableTarget.User)] = "C:/mine", [("JAVA_HOME", EnvironmentVariableTarget.Machine)] = "C:/all",
+            [("DOTNET_ROOT", EnvironmentVariableTarget.Machine)] = "C:/dotnet",
+            // Windows keeps these for its own account, not for the person.
+            [("USERNAME", EnvironmentVariableTarget.Machine)] = "SYSTEM", [("TEMP", EnvironmentVariableTarget.Machine)] = "C:/Windows/TEMP",
+        };
+        var offered = WindowsPlatform.Offered((name, of) => kept.GetValueOrDefault((name, of)), _ => false);
+        Assert.Equal(["DOTNET_ROOT=C:/dotnet", "GOPATH=C:/started", "JAVA_HOME=C:/mine"], offered.Select(v => $"{v.Key}={v.Value}").Order());
+    }
+
     // What a program the person starts finds here. The rest of what this process was given can hold a key, and stays here.
     [Fact]
     public async Task A_shell_started_with_what_the_platform_offers_finds_programs_by_name_and_the_persons_own_folders()

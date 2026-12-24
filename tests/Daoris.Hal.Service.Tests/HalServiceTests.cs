@@ -449,9 +449,11 @@ public sealed class HalServiceTests
     public async Task A_start_is_built_over_what_the_person_has_now_and_Daoris_s_own_over_what_the_system_needs()
     {
         await using var rig = await Rig.Open(around: processes => { ((FakeProcesses)processes).VariableNames = StringComparison.OrdinalIgnoreCase; return processes; });
-        rig.Person = new Dictionary<string, string> { ["Path"] = "/before", ["USERPROFILE"] = "/people/me", ["SYSTEMROOT"] = "/elsewhere" };
+        rig.Person = new Dictionary<string, string> { ["Path"] = "/before", ["USERPROFILE"] = "/people/me", ["SYSTEMROOT"] = "/elsewhere", ["JAVA_HOME"] = "/java" };
         var before = (await rig.Hal.EnvironmentAsync(rig.Until)).Value!;
-        Assert.Equal(["Path", "SystemRoot", "USERPROFILE"], before.Variables.Keys.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(["JAVA_HOME", "Path", "SystemRoot", "USERPROFILE"], before.Variables.Keys.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        // What an account or a role sets goes over it.
+        Assert.Equal("/mine", before.Start(new Dictionary<string, string> { ["Java_Home"] = "/mine" })["JAVA_HOME"]);
         // What the system says it needs is the system's to say.
         Assert.Equal(("/before", "/people/me", "C:/work/Windows"), (before.Start()["PATH"], before.Profile, before.Start()["SystemRoot"]));
         Assert.Equal(["Path", "SystemRoot"], before.Bare.Start().Keys.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);

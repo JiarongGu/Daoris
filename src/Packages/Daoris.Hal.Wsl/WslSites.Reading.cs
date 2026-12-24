@@ -6,13 +6,13 @@ public sealed partial class WslSites
     /// <param name="Holds">Whether <see cref="Hold"/> can run there: an old or small `env` cannot give a program its signals back.</param>
     internal sealed record Reading(SiteReading Site, string[] Marks, bool Holds)
     {
-        // What a program needs to find its owner's things and to reach the network. The rest of a shell's environment is its own business.
-        static readonly HashSet<string> Kept = new(StringComparer.Ordinal)
-        {
+        // What a program needs to find its owner's things and tools and to reach the network. The rest of a shell's environment is its own business.
+        static readonly HashSet<string> Kept =
+        [
             "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
             "WSL_DISTRO_NAME", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy",
-            "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
-        };
+            "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", .. ToolVariables.Names,
+        ];
 
         /// <summary>None where the shell never came to print its environment, or the environment names no home.</summary>
         public static Reading? Of(string output, string fence, string distribution, IReadOnlyList<MappedDrive> mapped)

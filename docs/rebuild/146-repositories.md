@@ -49,12 +49,13 @@ var programs = new ProgramCalls(writes, async until =>
     await handle.Acknowledge(read.Receipt);
     return read.Message.Message;
 });
-var repositories = new RepositoryCalls(new GitPrograms(programs, handed));
+var repositories = new RepositoryCalls(new GitPrograms(programs));
 var (branch, commit) = await repositories.AskAsync(folder, r => r.HeadAsync(ct), ct);
 repositories.Release();
 ```
 
-`handed` is the person's environment. Git takes only its search path. Give `nativeSite` too where the machine has [other systems](154-wsl-files.md):
+Git asks Hal for the environment and takes what the system needs and the search path. A program the repository declares takes
+[all of it](211-programs-as-in-direct-use.md), read anew for each. Give `nativeSite` too where the machine has [other systems](154-wsl-files.md):
 `Checkout` then runs Git where the files are kept. A service that serves other requests meanwhile keeps
 what arrives for later, as the [Inbox](../../src/Daoris.Copies/Inbox.cs) of Copies does. Call `Release` after each piece of
 work: the person can convert a repository at any time, and whether it is read in process is asked again.

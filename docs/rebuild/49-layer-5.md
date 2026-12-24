@@ -1000,10 +1000,10 @@ beside that session until the session's run ends, the plugin is turned off there
 admission and Hal group, and serves several calls at once. It has 30 seconds to say what it offers. A call may take ten
 minutes, or the `timeout` its server declares, in milliseconds. An interrupted call is told to the program, which goes on. One that dies in
 a call says why with its last lines, and the next call starts it again. An answer longer than 1 MiB, an image or another
-file is saved beside the plugin's data and named in the answer.
+file is kept under `attachments` and [put in the session's folder](211-programs-as-in-direct-use.md#what-a-plugin-makes), where the answer names it.
 
-Hal supplies the clean launch environment, and the host adds its own PATH for finding programs and
-its profile and program folders (note 46, D41).
+Hal supplies the whole launch environment, [read at each start](211-programs-as-in-direct-use.md): the person's search path, folders and
+tools, and never the rest of what the desktop was started with ([D41](../decisions/D41.md)). What the plugin sets goes over it.
 
 ### Map
 

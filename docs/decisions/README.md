@@ -57,7 +57,7 @@ read it before relying on the decision.
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
 | D39 | live | AGENTS, ROADMAP, TASKS, areas/doctrine, rebuild/12-doctrine, rebuild/55-own-work, rebuild/56-sustained-use | Daoris gives roles, not rules: what binds an agent is its role's setting |
 | D40 | live | ROADMAP, rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
-| D41 | live | rebuild/137-conversation-and-place, rebuild/197-independent-desktop, rebuild/46-thin-window, rebuild/49-layer-5, rebuild/55-own-work | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |
+| D41 | live | rebuild/137-conversation-and-place, rebuild/197-independent-desktop, rebuild/211-programs-as-in-direct-use, rebuild/46-thin-window, rebuild/49-layer-5, rebuild/55-own-work | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |
 | D42 | live | AGENTS, ROADMAP, TASKS, rebuild/110-where-work-starts, rebuild/57-renewal | The work belongs to the person and can outlive any one agent |
 | D43 | live | ROADMAP, rebuild/58-team | A role can entrust work to another project and use the answer |
 | D44 | live | ROADMAP, rebuild/59-handover | The agent can hand over unfinished work and the next agent continues it |

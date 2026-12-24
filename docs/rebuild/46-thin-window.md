@@ -63,17 +63,14 @@ account offers. In Permissions set `hand_back` to Ask for `builder`. Every role 
 `hand_back` and `status`, allowed unless a setting asks for or refuses them and replaced by a file's own
 declaration ([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
 [`Profile.BuiltInDoors`](../../src/Daoris.Configuration/Profile.cs)), so declare no built-in door.
-[Hal](45-codex-driver.md#the-launch) offers `SystemRoot` on Windows (its `RequiredEnvironment`, which the
-service building a start adds). An agent gets its account's `env` over that and, where no setting names a `PATH`,
-[the person's own](197-independent-desktop.md). Nothing else of the desktop's environment reaches it.
-The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`. Other tools an agent runs may
-need additional variables there. The programs the repository or the person declares (Copies' setup, Delivery's
-checks and landing command, plugins and the terminal) get, over Hal's, the host's own `PATH` and the profile
-and program folders it was started with (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`, `ProgramFiles`,
-`ProgramFiles(x86)`, `HOME` where set; `ProgramEnvironment` in `Daoris.Hal.Protocol`, D41): without them
-`dotnet restore` fails, so this repository's `copies.setup` could not staff a task. The terminal lays the
-account's `env` over them, so a `PATH` the account sets is the one it uses. The Git that Copies and Map run
-themselves gets the host's `PATH` alone, so no global Git configuration of the person's reaches it.
+[Hal](38-hal-service.md) answers one environment for every start, read at that moment: what Windows needs (`SystemRoot`), the
+person's search path and folders, [where their tools are](211-programs-as-in-direct-use.md#where-the-persons-tools-are), and how the
+network is reached. An agent, an account's sign-in and check, Copies' setup, Delivery's checks and landing command, plugins and the
+terminal all take it whole. Without the folders `dotnet restore` fails, so this repository's `copies.setup` could not staff a task.
+Any other variable of the desktop's stays with it ([D41](../decisions/D41.md)). An agent and the terminal have the account's `env` over it, so a `PATH` or a
+`JAVA_HOME` set there is the one used. The Git that Copies and Map run themselves gets what Windows needs and the `PATH`
+alone, so no global Git configuration of the person's reaches it.
+The [signed-in run](48-first-use.md#signed-in-result) was made before this and used only `hand_back`.
 The image behind the startup colour warning in that run is not a Daoris asset.
 
 After Accounts, Roles and that Permissions step, `settings/machine.json` holds this. Replace the three

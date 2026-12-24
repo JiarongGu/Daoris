@@ -90,7 +90,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   three pipe ends. A start can name a [site](102-execution.md), another system on the computer, and is found and run there. `VariableNames` supplies the environment name comparison to [program starts](73-ports.md).
   `RequiredEnvironment` is what the system needs in every program's environment (on Windows `SystemRoot`,
   the Windows folder), offered to the layer that builds an environment and never added to a start; a group answers it as
-  the processes it was opened from. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
+  the processes it was opened from. `IPlatform.ProgramEnvironment` is what the person's own programs find beside that, by the names
+  the platform lists, with [where their tools are](211-programs-as-in-direct-use.md#where-the-persons-tools-are) among them. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
   a program writing one stream while Daoris reads the other waits for ever). Its end is the program's own process's, told by a wait on its handle with its code; as it ends, its job is
   terminated, so what it started ends with it (the end does not wait to see the last one gone, and a reading of the job's
   count right after is not promised; [the tree's disposal waits](148-ending-programs.md#what-each-end-promises)); a
@@ -249,7 +250,8 @@ Known limits of the processes, from slice 2's reviews:
   new program's pipe end and hold its output open after it ended. Daoris starts its programs through the platform only.
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
-  cannot reach the network; `RequiredEnvironment` offers it, and the layer that builds an environment adds it.
+  cannot reach the network; `RequiredEnvironment` offers it, and [Hal](38-hal-service.md) lays it over the person's
+  variables in the environment it answers.
 - A Windows GUI executable has no initial console. Skip its interrupt helper and grace period.
   The ask reaches what is on the root's console: a member that left it (node `detached`, DETACHED_PROCESS,
   CREATE_NEW_CONSOLE, FreeConsole) never hears it, nor does any member when the root itself left it; only the kill ends

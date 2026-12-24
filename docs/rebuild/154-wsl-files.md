@@ -37,7 +37,8 @@ checkout is added here with `--no-checkout`, gets its relative link, and Git the
 checkout. For `copies.carry`, one `check-ignore` reads the whole list of candidate paths separated by NULs. After the share transfers
 the contents, one managed shell in the distribution restores execute access to the owner's scripts before setup runs.
 
-A program there gets its owner's environment, not the `PATH` of Windows. Git of Daoris's own still reads none of the person's global
+A program there gets what its owner's login shell names, by [the list a site is read with](102-execution.md#what-hal-does): the search path
+without the folders of Windows, the home, and [where their tools are](211-programs-as-in-direct-use.md#where-the-persons-tools-are). It gets nothing of Windows' own environment. Git of Daoris's own still reads none of the person's global
 settings, with one exception: the `filter.*` ones, read once. Git for Windows has LFS set up for the whole system, and in Linux a person sets
 it up for themselves.
 
@@ -46,7 +47,7 @@ it up for themselves.
 ```csharp
 var platform = new WindowsPlatform();
 // Git for checked-out files goes where they are kept. Without the last argument all of it runs here.
-var git = new GitPrograms(programs, handed, nativeSite: platform.Paths.NativeSite);
+var git = new GitPrograms(programs, nativeSite: platform.Paths.NativeSite);
 var changed = await new Checkout(git, "//wsl.localhost/Garden/people/me/work").StatusAsync(Untracked.Files, ct);
 
 // Through the platform or the bus, as for any folder. The identity is the one a stat gave before.

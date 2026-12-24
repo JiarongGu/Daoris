@@ -22,11 +22,32 @@ What an account, a role or a plugin sets still goes over it. `ProgramEnvironment
 change what Daoris writes.
 
 [WindowsPlatform](../../src/Daoris.Hal.Windows/WindowsPlatform.cs) names each variable: the search path and the extensions of programs, the shell, the temporary folder, the
-person's and the programs' folders, the names of the user and the machine, the proxy and the certificate files. A variable that is not named stays with Daoris, since it can
-hold a token. A proxy address can hold a password too. It is handed on because nothing reaches the network without it, and it is part of the recorded start, as at a site.
+person's and the programs' folders, the names of the user and the machine, the proxy and the certificate files, and [where their tools are](#where-the-persons-tools-are). A
+variable that is not named stays with Daoris, since it can hold a token.
+
+A proxy address can hold a password too. It is handed on because nothing reaches the network without it. **It is also written down:** Hal's answer and the act of each start
+are messages, so the address stands as it is, password included, in the record in Daoris's home on this computer. The same holds at a site, and for whatever an account's
+`env` sets. A proxy that takes its sign-in from the system, or a local one that adds it, keeps the password out.
 
 This changes [D41](../decisions/D41.md), which kept the profile folders from a session. An agent the person starts has them, so goal 7 asks for them here. What the decision
 rejects, the whole environment of the desktop, stays rejected.
+
+### Where the person's tools are
+
+The first list had the folders and not the tools. A JDK named only by `JAVA_HOME`, a Go or pnpm folder moved to another drive, or a Git Bash outside its usual place was
+found in direct use and not by an agent. [ToolVariables](../../src/Core/Daoris.Hal/ToolVariables.cs) now names the variables that hold the folder of a common tool or of what
+it fetched, such as `JAVA_HOME`, `DOTNET_ROOT`, `GOPATH`, `CARGO_HOME`, `PNPM_HOME` and `ANDROID_HOME`, and the `XDG_` folders. Windows and a distribution hand on the same ones. Windows
+adds its own, `CLAUDE_CODE_GIT_BASH_PATH` among them. They are part of the one answer, so no further program is started to find them.
+
+| | |
+|---|---|
+| A variable that was set after Daoris opened | is read from what Windows keeps, the person's before the computer's. One Daoris was started with stands, as in the search path. A distribution is read again on Refresh |
+| What an account, a role or a plugin sets | goes over it, as over everything else in the answer |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME` | stay out. They choose the account, which is for its settings to do |
+| Keys, `SSH_AUTH_SOCK`, and options such as `JAVA_TOOL_OPTIONS` and `MAVEN_OPTS` | stay out. They hold a credential, lead to one or can contain one |
+| Daoris's own Git on Windows | takes none of them |
+
+A tool with a variable that is not listed is found by the search path, or by setting the variable in the account's `env`.
 
 ### The person's own folder
 
@@ -83,7 +104,8 @@ other, so a share that does not answer takes one of Hal's places and not all of 
 | What | Where |
 |---|---|
 | A real PowerShell finds a program by name, the temporary folder and the person's folder; a token stays out | [WindowsFoldersTests](../../tests/Daoris.Hal.Windows.Tests/WindowsFoldersTests.cs) |
-| Hal's answer follows a change; what Daoris's own Git takes; a slow watch holds up no other act | [HalServiceTests](../../tests/Daoris.Hal.Service.Tests/HalServiceTests.cs) |
+| The tools' folders, also one set since Daoris opened; an account's home and a key stay out | [WindowsFoldersTests](../../tests/Daoris.Hal.Windows.Tests/WindowsFoldersTests.cs), [WslSitesTests](../../tests/Packages/Daoris.Hal.Wsl.Tests/WslSitesTests.cs) |
+| Hal's answer follows a change; what is set over it; what Daoris's own Git takes; a slow watch holds up no other act | [HalServiceTests](../../tests/Daoris.Hal.Service.Tests/HalServiceTests.cs) |
 | A system without a folder of the person's is told of | [SetupTests](../../tests/Daoris.Driver.Claude.Tests/SetupTests.cs) |
 | The next command finds what was installed meanwhile; a door is told the site | [SiteTests](../../tests/Daoris.Runtime.Tests/SiteTests.cs) |
 | A plugin's file lies in the folder when the agent reads where; a skill's folders at a site | [PluginTests](../../tests/Daoris.Plugins.Tests/PluginTests.cs) |

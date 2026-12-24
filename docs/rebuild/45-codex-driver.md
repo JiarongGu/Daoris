@@ -70,8 +70,8 @@ to give the thread complete entries in `shell_environment_policy.set`. A shell w
 Git settings keeps those and adds the chosen directory. An explicit exclusion of Git's setting
 count stands. The include list still applies. This takes no command or additional protocol exchange.
 
-[Launch.For](../../src/Daoris.Driver.Codex/Launch.cs) overlays the givens on Hal's required
-environment. Only the givens can supply the chosen account's `CODEX_HOME`. Before launch, take
+[Launch.For](../../src/Daoris.Driver.Codex/Launch.cs) overlays the givens on [the environment
+Hal answers](211-programs-as-in-direct-use.md). Only the givens can supply the chosen account's `CODEX_HOME`. Before launch, take
 the resolved home and worked folder from Hal's stat where available. Restrictive profiles
 must allow `file.stat@1` for this launch check. Windows follows junctions
 even in parent directories. The launch, resume mark and checks of the reported home and `cwd`

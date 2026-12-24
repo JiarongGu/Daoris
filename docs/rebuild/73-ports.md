@@ -63,7 +63,7 @@ The system also says how to compare environment names. That choice is
 independent of file names. [ProgramEnvironment](../../src/Daoris.Hal.Calls/ProgramEnvironment.cs)
 combines the layers for each start. Which variables to pass belongs to the
 caller. A declared program gets the person's program environment, a session
-gets its attempt's settings and the driver's adjustments, and Copies uses
+gets [the same](211-programs-as-in-direct-use.md) with its attempt's settings and the driver's adjustments over it, and Copies uses
 its own Git settings. A delivery command keeps the person's program environment. A case-sensitive platform can keep both `Path`
 and `PATH`. The editor uses the variables declared by the driver and follows the
 same ordinal key order for aliases as the settings reader. The history

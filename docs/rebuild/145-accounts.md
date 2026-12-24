@@ -33,7 +33,8 @@ sealed class Machine(IPlatform platform, string folder) : IAccountHost
     public StringComparer VariableNames => StringComparer.FromComparison(platform.Processes.VariableNames);
     public string Folder => folder;
     public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new ProgramEnvironment(platform.ProgramEnvironment, platform.Processes.VariableNames));
+        Task.FromResult(new ProgramEnvironment(new ProgramEnvironment(platform.ProgramEnvironment, platform.Processes.VariableNames)
+            .Start(platform.Processes.RequiredEnvironment), platform.Processes.VariableNames));
 
     public async Task<T> RunAsync<T>(AccountStart start, Func<ProgramStreams, Func<Task<double?>>, CancellationToken, Task<T>> exchange, CancellationToken ct)
     {
@@ -58,11 +59,13 @@ late press never ends the next attempt. A `login` that names a waiting one repla
 ([201](201-signing-in-another-account.md#the-rules-underneath)). A key counts once. A problem is a key of `AccountProblem`, for the host's own words.
 
 Give the book a `PersonPrograms` as its `Person` and an account can leave out more than its site: its home is then the
-provider's usual one under the person's folder, and its `PATH` the person's, read at each start. `AccountStart.Home` names
-the folder to make first in that case. Without a `Person`, an account here needs what it uses written down.
+provider's usual one under the person's folder. `AccountStart.Home` names the folder to make first in that case. Without a
+`Person`, an account here needs its home written down. The rest of what its programs find is `EnvironmentAsync`'s answer, asked at
+each start, and what the account sets goes over it.
 
 ```csharp
-book.Person = new(profile, () => new ProgramEnvironment(platform.ProgramEnvironment, platform.Processes.VariableNames).Path);
+book.Person = new(new ProgramEnvironment(platform.ProgramEnvironment, platform.Processes.VariableNames).Profile is { } profile
+    ? platform.Paths.Portable(profile) : null);
 ```
 
 Its `Separate` is a folder the host keeps for sign-ins apart from the person's own. The readings give each provider's part of it
