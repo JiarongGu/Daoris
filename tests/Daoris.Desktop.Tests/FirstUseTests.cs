@@ -29,7 +29,9 @@ public sealed partial class DesktopTests
         long refused = 0, allowed = 0;
         server.Turns = async s =>
         {
-            await s.BeginTurn("[instructions]\n\n\nremember");
+            await s.BeginTurn("[instructions]\n\n\nOthers may have left work unfinished here. status with unfinished true tells what there is now."
+                + " Look there when the person asks what is open or what you could go on with, and before you begin something that may be under way already."
+                + " None of it is yours until the person says so.\n\nremember");
             Assert.False(await s.HandBack("violet"));
             await s.Complete(new { type = "agentMessage", id = "a", text = "violet" });
             await s.Usage(s.TurnId, 31_000, 0, 12, 128_000);
