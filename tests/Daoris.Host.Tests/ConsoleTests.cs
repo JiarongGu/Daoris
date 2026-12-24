@@ -510,7 +510,7 @@ public sealed class ConsoleTests : HostFixture
         const string scope = "repositories/garden";
         var read = (await client.Press("settings", "read", new { scope })).GetProperty("settings");
         var edit = new { scope, revision = read.GetProperty("revision"), replaces = read.GetProperty("hash"),
-            text = """{"version":1,"repositoryFolder":"/work/garden","mainLine":"next"}""" };
+            text = JsonSerializer.Serialize(new { version = 1, repositoryFolder = home.Platform.Paths.ToSystem(FilePath.Parse("/work/garden")), mainLine = "next" }) };
         Assert.True((await client.Press("settings", "write", edit)).GetProperty("inForce").GetBoolean());
         var opened = await client.Press("home", "open", new { repository = "garden", title = "Plant", brief = "x", role = "builder" });
         Assert.NotNull(opened.GetProperty("taskId").GetString());

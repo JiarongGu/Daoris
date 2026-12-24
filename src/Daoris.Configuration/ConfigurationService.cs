@@ -98,12 +98,12 @@ public sealed class ConfigurationService
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's; <paramref name="folders"/> and <paramref name="variables"/> are how the system tells two folders and two
-    /// variables apart.
+    /// variables apart, and <paramref name="portable"/> spells a path a person wrote there as Hal's protocol takes one.
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
         StringComparer folders, StringComparer variables, CancellationToken until = default, Func<Given, LaunchCheck>? checkLaunch = null,
-        IAccountCatalog? accounts = null)
+        IAccountCatalog? accounts = null, Func<string, string>? portable = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
@@ -129,7 +129,7 @@ public sealed class ConfigurationService
             await watch.Ready.WaitAsync(until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             var writes = new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100));
-            var settings = new Folder(handle, folder, held, services, writes, accounts, folders, variables);
+            var settings = new Folder(handle, folder, held, services, writes, accounts, folders, variables, portable ?? (text => text));
             (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);

@@ -56,13 +56,30 @@ public sealed class SettingsPressTests : HostFixture
         Assert.NotNull((await Press(window, "home", "open", new { repository = "garden", title = "Early", brief = "x", role = "builder" })).Refusal);
         Assert.NotNull((await Save("\"/work/missing\"")).Refusal);
         Assert.NotNull((await Save("\"/work\"")).Refusal);
-        var saved = await Save("\"/work/garden\"");
+        var saved = await Save(JsonSerializer.Serialize(home.Platform.Paths.ToSystem(FilePath.Parse("/work/garden"))));
         Assert.True(saved.InForce, saved.Refusal?.Text);
         var opened = await Press(window, "home", "open", new { repository = "garden", title = "Plant", brief = "x", role = "builder" });
         Assert.Null(opened.Refusal);
         Assert.NotNull(opened.TaskId);
         var refused = await Press(window, "home", "open", new { repository = "nowhere", title = "Plant", brief = "x", role = "builder" });
         Assert.Contains("register", refused.Refusal?.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_registration_written_by_hand_as_the_system_spells_folders_is_told_and_held_under_one_name()
+    {
+        string Native(string path) => home.Platform.Paths.ToSystem(FilePath.Parse(path));
+        await files.CreateFolderAsync(FilePath.Parse("C:/work/ledger"));
+        await files.WriteWholeAsync(FilePath.Parse("C:/work/ledger/daoris.json"), "{}"u8.ToArray());
+        await files.WriteWholeAsync(FilePath.Parse("C:/work/limits.json"), "{}"u8.ToArray());
+        await files.WriteWholeAsync(home.Path / Scope.Repository("ledger").File(false), JsonSerializer.SerializeToUtf8Bytes(
+            new { version = 1, repositoryFolder = Native("C:/work/ledger"), outsideRules = new[] { Native("C:/work/limits.json") } }));
+        var window = await Interactive();
+        var read = (await Press(window, "settings", "read", new { scope = "repositories/alias" })).Settings!;
+        Assert.Empty(read.Problems);
+        var again = await Press(window, "settings", "write", new { scope = "repositories/alias", revision = read.Revision, replaces = "",
+            text = """{"version":1,"repositoryFolder":"C:/work/ledger"}""" });
+        Assert.Contains("C:/work/ledger is already registered as ledger", again.Refusal?.Text);
     }
 
     [Fact]

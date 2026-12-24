@@ -11,7 +11,7 @@ namespace Daoris.Configuration;
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
 sealed class Folder(Handle handle, string path, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders,
-    StringComparer variables)
+    StringComparer variables, Func<string, string> portable)
 {
     readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
@@ -97,7 +97,7 @@ sealed class Folder(Handle handle, string path, ILease lease, Services services,
             var taken = false;
             try
             {
-                file = unchanged && !was.File.Extended ? was.File : SettingsFile.Read(Services, bytes, scope, grants);
+                file = unchanged && !was.File.Extended ? was.File : Spelled(SettingsFile.Read(Services, bytes, scope, grants));
                 extensionFailure = file.Extended;
                 file = await ExtendAsync(file, others, until).ConfigureAwait(false);
                 why = file.Clash(others);
@@ -171,11 +171,15 @@ sealed class Folder(Handle handle, string path, ILease lease, Services services,
         }
         var (file, replacement) = SettingsFile.Replacing(Services, text, name, replaces, disk, editor);
         var peers = Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth);
-        await ExtendAsync(file, peers, until).ConfigureAwait(false);
+        await ExtendAsync(Spelled(file), peers, until).ConfigureAwait(false);
         if (checkCancellation) until.ThrowIfCancellationRequested();
         await WriteAsync(name, replacement).ConfigureAwait(false);
         return replacement;
     }
+
+    // A person names a folder as their system does, in the file or in the window. The file keeps their spelling; the registration told to others does not.
+    SettingsFile Spelled(SettingsFile file) => file.Registration is { } given
+        ? file with { Registration = given with { Folder = portable(given.Folder) } } : file;
 
     async Task<SettingsFile> ExtendAsync(SettingsFile file, IEnumerable<SettingsFile> others, CancellationToken until)
     {
@@ -215,7 +219,7 @@ sealed class Folder(Handle handle, string path, ILease lease, Services services,
             }
         }
         if (root is not null) await Include($"{root}/daoris.json", true).ConfigureAwait(false);
-        foreach (var name in file.Outside.SelectMany(list => list.Paths))
+        foreach (var name in file.Outside.SelectMany(list => list.Paths).Select(portable))
         {
             var path = name.StartsWith('/') || name is [_, ':', '/', ..] ? name :
                 root is not null ? $"{root}/{name}" : throw new FormatException($"{name} needs an absolute path");

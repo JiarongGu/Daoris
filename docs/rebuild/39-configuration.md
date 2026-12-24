@@ -54,6 +54,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `repositoryFolder`, the checkout whose `daoris.json` contributes doors, rules and outside
   files to this scope. `plugins` turns an [installed plugin](49-layer-5.md#install-a-plugin) on or off here by its id. With that registration it can also name its `workspace` and `mainLine` for
   [Map](49-layer-5.md#map). See [installation and file formats](49-layer-5.md#plugins-and-map).
+  Write `repositoryFolder` and the paths in `outsideRules` as the system shows them or with `/`, by hand, in Settings or through the console. On Windows
+  `"C:\\work\\ledger"` (JSON doubles each `\`) and `"C:/work/ledger"` are one folder. The file keeps what was written. Configuration spells it with `/`
+  as it reads (`IPaths.Portable`), so the registration it tells, and its check for a folder already taken, see one spelling. Elsewhere `\` stays part of a name.
   Only the machine's own file also takes `general`, `accounts` ([note 44](44-limits.md), D30) and `companions`.
   Each of `companions` has a nonempty `name` and optional `instructions`, `avatar` and `met` under an id that stays when the name changes. It says
   [who does the work](151-companions.md) and grants nothing. The `avatar` is [a small picture](162-a-face-for-a-companion.md) and `met` [the conversation they were kept from](167-taking-somebody-along.md), both for the window alone.

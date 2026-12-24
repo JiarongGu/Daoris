@@ -103,7 +103,7 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], system.Platform.Files, system.Platform.Processes, system.Platform.Load, 4, leases.Runtime, clock, until,
                 system.Platform.Repositories, () => system.Platform.ProgramEnvironment).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], system.Wiring, home.Path.Text, leases.Queue, clock, folders, variables, until, claim.CheckLaunch, accounts)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], system.Wiring, home.Path.Text, leases.Queue, clock, folders, variables, until, claim.CheckLaunch, accounts, paths.Portable)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await RecordService.OpenAsync(members[RecordService.Member.Name], store, TaskHistory.Watched, TaskHistory.Project(), leases.Runtime, clock, until).ConfigureAwait(false);
