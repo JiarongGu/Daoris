@@ -288,11 +288,6 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         return live.Selected is { } selected ? profile.WithAccount(selected) with { AccountId = live.Given.AccountId } : profile;
     }
 
-    /// <summary>The person's own search path for a session no setting gives one. A program at a site is looked for on the site's.</summary>
-    internal Profile Found(Func<string?>? searchPath) =>
-        Selected?.Site is not null || Env.Keys.Any(name => Variables.Equals(name, "PATH")) || searchPath?.Invoke() is not { } path ? this
-            : this with { Env = Env.SetItem("PATH", path) };
-
     internal Account Effective(Account account) => account with { Env = WithAccount(account).Env };
 
     Profile WithAccount(Account account)

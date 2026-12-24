@@ -23,24 +23,26 @@ public sealed class HalService
     readonly TimeSpan lease;
     readonly TimeProvider clock;
 
-    HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, IRepositories? repositories, TimeSpan lease, TimeProvider clock)
+    HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, IRepositories? repositories, Func<IReadOnlyDictionary<string, string>>? person,
+        TimeSpan lease, TimeProvider clock)
     {
         (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
-        (programs, leases) = (new Programs(table, processes, load, clock), new Leases(files, repositories, table));
+        (programs, leases) = (new Programs(table, processes, load, person, clock), new Leases(files, repositories, table));
     }
 
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
     /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
     /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup. Without <paramref name="repositories"/>
-    /// every Git repository is Git's to read.</summary>
+    /// every Git repository is Git's to read. <paramref name="person"/> reads what the person's own programs are started with now
+    /// (<see cref="IPlatform.ProgramEnvironment"/>), beside what the system needs. Without it a start is answered that alone.</summary>
     public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, ILoad? load, int many, TimeSpan lease, TimeProvider clock,
-        CancellationToken until = default, IRepositories? repositories = null)
+        CancellationToken until = default, IRepositories? repositories = null, Func<IReadOnlyDictionary<string, string>>? person = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
         await handle.DeclareAndJoinAsync(Acts, ["file.*", HalProtocol.OpenGroup, "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Ends, [HalProtocol.EndGroup, Kinds.ConsumerEnded], int.MaxValue, lease, until: until).ConfigureAwait(false);
-        return new HalService(handle, files, processes, load, repositories, lease, clock);
+        return new HalService(handle, files, processes, load, repositories, person, lease, clock);
     }
 
     /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how

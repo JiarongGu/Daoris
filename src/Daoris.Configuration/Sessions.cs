@@ -180,8 +180,6 @@ sealed class Sessions(Handle handle, Services services, TimeSpan lease)
 {
     readonly Dictionary<Key, Session> live = [];
     public StringComparer Variables { get; init; } = StringComparer.Ordinal;
-    /// <summary>The person's own search path as it is now (<see cref="Profile.Found"/>).</summary>
-    public Func<string?>? SearchPath { get; init; }
 
     // Only sessions left on older profiles can still hold a grant absent from the listing.
     public SwitchFailure[] Failures => [.. live.Where(p => p.Value.SwitchError is not null)
@@ -233,7 +231,7 @@ sealed class Sessions(Handle handle, Services services, TimeSpan lease)
             if (!live.TryGetValue(key, out session!))
             {
                 var profile = Profile.Resolve(settings, place, role, ConfigurationService.RequestedCast(m), except,
-                    Text(m, "selection") == "automatic", load, Variables).Found(SearchPath);
+                    Text(m, "selection") == "automatic", load, Variables);
                 if (Text(m, "companion") is { } who) profile = Companion.Of(settings, who).Take(profile);
                 session = await OpenAsync(key, m, role, place, profile, revision, reuse).ConfigureAwait(false);
             }
@@ -281,7 +279,7 @@ sealed class Sessions(Handle handle, Services services, TimeSpan lease)
             {
                 var was = live[key];
                 if (was.Given.Revision == revision) { was.SwitchError = null; continue; }
-                var profile = Profile.Reload(settings, was, Variables).Found(SearchPath);
+                var profile = Profile.Reload(settings, was, Variables);
                 var given = Plans.ForRun(was.Consumer, profile, revision, was.Role, was.Place, services);
                 var attrs = given.Delegating(was.Attrs.With("profile", given.ProfileHash).With("revision", revision));
                 var next = was.WithRules(profile) with { Attrs = attrs, Given = given };

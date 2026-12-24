@@ -27,7 +27,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
     const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
-    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
+    static readonly Dictionary<string, string> Person = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     const string Review = """{"checks":[{"name":"design","role":"lead","readings":["wide"]}]}""";
     const string Pass = """{"verdict":"pass","findings":""}""";
 
@@ -59,7 +59,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         programs = new(files) { Clock = clock };
         load = new(clock);
         platform = Member(0);
-        var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until);
+        var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until, person: () => Person);
         var servingHal = hal.RunAsync();
         var admission = await AdmissionService.OpenAsync(Member(1), "/agent-home", Lease, clock, Until);
         others = Task.WhenAll(servingHal, admission.RunAsync());
@@ -74,7 +74,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     async Task Start(Handle handle, Func<string, string?>? nativeSite = null)
     {
         delivery = handle;
-        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, new(Handed, StringComparison.Ordinal), nativeSite)).RunAsync();
+        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, nativeSite)).RunAsync();
     }
 
     async Task Detach()
@@ -245,14 +245,14 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_check_runs_with_the_profile_folders_the_host_handed_over()
+    public async Task A_check_runs_with_the_persons_profile_folders()
     {
         IReadOnlyDictionary<string, string>? environment = null;
         string? folder = null;
         programs.Register("verify", (io, _) => { (environment, folder) = (io.Environment, io.WorkingFolder.Text); return Task.FromResult(0); });
         await StartProof();
         await Return();
-        Assert.All(Handed, variable => Assert.Equal(variable.Value, environment![variable.Key]));
+        Assert.All(Person, variable => Assert.Equal(variable.Value, environment![variable.Key]));
         // Its Git may open the proof copy it runs in.
         Assert.Equal(("1", "safe.directory", folder), (environment!["GIT_CONFIG_COUNT"], environment["GIT_CONFIG_KEY_0"], environment["GIT_CONFIG_VALUE_0"]));
     }
@@ -1340,7 +1340,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         {
             await platform.DisposeAsync();
             platform = kernel.Attach(platform.Consumer);
-            var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until);
+            var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until, person: () => Person);
             others = Task.WhenAll(others, hal.RunAsync());
         }
         Assert.NotEqual(HalProtocol.Start, (await work.ReadAsync(Until))!.Message.Message.Body);

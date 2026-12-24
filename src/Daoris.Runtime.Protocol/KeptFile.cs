@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
@@ -25,6 +26,27 @@ public sealed record KeptFile(string Name, string Path, long Bytes)
     /// <summary>Optional text extracted from the original. The original remains authoritative for layout and omitted content.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reading { get; init; }
+
+    /// <summary>Keeps what was given in Daoris's home, once for the same content under the same name, so giving it again names the same file.</summary>
+    public static async Task<KeptFile> KeepAsync(ILease home, string name, ReadOnlyMemory<byte> content, CancellationToken until)
+    {
+        var folder = $"{Attachments}/{Convert.ToHexStringLower(SHA256.HashData(content.Span))[..32]}";
+        var path = $"{folder}/{FileName(name)}";
+        if (await home.StatAsync(path).ConfigureAwait(false) is not { Folder: false } there || there.Length != content.Length)
+        {
+            await home.CreateFolderAsync(folder).ConfigureAwait(false);
+            await home.WriteWholeAsync(path, content, until).ConfigureAwait(false);
+        }
+        return new KeptFile(name, path, content.Length) { Type = Picture(content.Span) };
+    }
+
+    // A name one system allows can be impossible on another that reads the same record. Only the kept file's own name gives way.
+    static string FileName(string name)
+    {
+        var plain = string.Concat(name.Select(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c) ? '_' : c)).TrimEnd('.', ' ');
+        var stem = plain.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        return stem is "" or "CON" or "PRN" or "AUX" or "NUL" || stem is ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'] ? "_" + plain : plain;
+    }
 
     /// <summary>Where an agent finds it, from its own folder. The runtime places it at the same path for every agent given it,
     /// so words can name it without knowing who reads them, or where.</summary>

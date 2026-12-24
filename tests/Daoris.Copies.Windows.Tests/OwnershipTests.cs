@@ -51,9 +51,9 @@ public sealed class OwnershipTests
             var clock = TimeProvider.System;
             await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
                 [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, elsewhere, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()))).RunAsync();
+            var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, elsewhere, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()), person.Person)).RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
-            var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, person.Handed, new WindowsPaths().Portable)).RunAsync();
+            var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
             try
             {
                 var caller = kernel.Attach(kernel.Members[2]);
@@ -61,7 +61,7 @@ public sealed class OwnershipTests
                 // A program Daoris starts in a folder, and the Git it runs, with a setting of the person's own already there.
                 async Task<(string Said, bool Done)> Program(string told, string folder, params string[] args)
                 {
-                    var had = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = person.Handed.Path!,
+                    var had = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = person.Person()["PATH"],
                         ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "user.name", ["GIT_CONFIG_VALUE_0"] = "Someone" };
                     var given = await CopySettings.ForProgramAsync(new(caller), new(system.RequiredEnvironment, system.VariableNames), told, had, by, ct);
                     await using var tree = Assert.IsType<StartResult.Started>(elsewhere.Start(new("git", args, given, FilePath.Parse(folder)))).Tree;

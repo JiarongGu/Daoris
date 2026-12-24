@@ -21,12 +21,12 @@ public sealed class RepositoryTests : IDisposable
     DateTimeOffset By => clock.Now + FakeClock.Lease;
     public void Dispose() => bound.Dispose();
 
-    async Task<Microkernel> OpenAsync(FakeProgram? git = null, IRepositories? library = null)
+    async Task<Microkernel> OpenAsync(FakeProgram? git = null, IRepositories? library = null, IFiles? through = null)
     {
         programs = new FakeProcesses(files) { Sites = new() };
         if (git is not null) programs.Register("git", git);
         var bus = Microkernel.Open(new SqliteStore(":memory:"), clock, new([Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
-        _ = (await HalService.OpenAsync(bus.Attach(bus.Members[0]), files, programs, null, 2, FakeClock.Lease, clock, Until, library)).RunAsync();
+        _ = (await HalService.OpenAsync(bus.Attach(bus.Members[0]), through ?? files, programs, null, 2, FakeClock.Lease, clock, Until, library)).RunAsync();
         hal = new(handle = bus.Attach(bus.Members[1]));
         return bus;
     }
@@ -64,7 +64,7 @@ public sealed class RepositoryTests : IDisposable
             var read = (await handle.ReadAsync(ct))!;
             await handle.Acknowledge(read.Receipt);
             return read.Message.Message;
-        }), null, folder => ("include.path", $"{folder}.gitconfig"), nativeSite: root => root.StartsWith("/hill/") ? FakeSites.Garden : null);
+        }), folder => ("include.path", $"{folder}.gitconfig"), nativeSite: root => root.StartsWith("/hill/") ? FakeSites.Garden : null);
         var checkout = new Checkout(git, work);
         Assert.Contains("Hill: Garden keeps these files and has no Git", (await Assert.ThrowsAsync<IOException>(() => git.KeptElsewhereAsync(work, Until))).Message);
 
@@ -198,10 +198,62 @@ public sealed class RepositoryTests : IDisposable
     public void Only_what_can_move_the_branch_asks_for_a_look(string path, bool rescan, bool looks) =>
         Assert.Equal(looks, LineWatches.MayMove("release/1", new(path, rescan)));
 
+    // A share whose system has yet to start: a look at it does not return, and a watch of it is given long before it watches.
+    sealed class Asleep(IFiles inner) : FilesThrough(inner)
+    {
+        public int Looking;
+        public TaskCompletionSource Awake { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Watching { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<Entry?> StatAsync(FilePath path)
+        {
+            if (path.Text.StartsWith("//", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref Looking);
+                await Awake.Task;
+            }
+            return await base.StatAsync(path);
+        }
+
+        public override IWatch Watch(FilePath folder, int most) =>
+            folder.Text.StartsWith("//", StringComparison.Ordinal) ? new Late(base.Watch(folder, most), Watching.Task) : base.Watch(folder, most);
+
+        sealed class Late(IWatch watch, Task ready) : IWatch
+        {
+            public System.Threading.Channels.ChannelReader<Change> Changes => watch.Changes;
+            public Task Ready => ready;
+            public ValueTask DisposeAsync() => watch.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Lines_on_a_share_that_does_not_answer_leave_the_others_their_watch_and_are_followed_once_theirs_is_ready()
+    {
+        string[] shared = ["//hill/work/a", "//hill/work/b", "//hill/work/c"];
+        foreach (var folder in shared.Append("/work/here")) files.CreateFolder(FilePath.Parse(folder + "/.git"));
+        var asleep = new Asleep(files);
+        await using var bus = await OpenAsync(through: asleep);   // Hal has two places
+        await using var lines = Reads().Lines;
+        await lines.Follow([("/work/here", "main")]).WaitAsync(Until);
+        var all = lines.Follow([.. shared.Select(folder => (folder, "main")), ("/work/here", "main")]);
+        Assert.NotNull((await hal.StatAsync("/work/here/.git", By, Until)).Value);
+        await files.WriteWholeAsync(FilePath.Parse("/work/here/.git/packed-refs"), "x"u8.ToArray());
+        LineMove move = default;
+        while (move.Folder is null) Assert.True(lines.TryTake(out move) || await lines.WaitAsync(Until));
+        Assert.Equal(new("/work/here", "main", null), move);
+        Assert.Equal((1, false), (asleep.Looking, all.IsCompleted));
+
+        asleep.Awake.SetResult();
+        Assert.False(all.IsCompleted);
+        asleep.Watching.SetResult();
+        await all.WaitAsync(Until);
+        Assert.Equal(3, asleep.Looking);
+    }
+
     // A service with a reader of its own inbox, as Map is.
     CommitReader Reads()
     {
-        var reader = new CommitReader(new(handle, clock, FakeClock.Lease, FakeClock.Retry), null);
+        var reader = new CommitReader(new(handle, clock, FakeClock.Lease, FakeClock.Retry));
         _ = Task.Run(async () =>
         {
             while (await handle.ReadAsync() is { } read)

@@ -52,6 +52,39 @@ public sealed class AccountBookTests
         Assert.Equal((problem, problem is null, StandInHost.Hill), (account.Problem, account.CanConnect, account.Site));
     }
 
+    [Theory]
+    [InlineData("/day", false)]
+    [InlineData("/night", true)]
+    public async Task A_changed_account_waits_for_the_program_that_still_has_its_home(string home, bool together)
+    {
+        var (first, leave, second) = (new TaskCompletionSource(), new TaskCompletionSource(), new TaskCompletionSource());
+        var reads = 0;
+        var access = new AccountAccess("HOME", async (process, _, _, ct) =>
+        {
+            if (Interlocked.Increment(ref reads) > 1) second.TrySetResult();
+            else
+            {
+                first.SetResult();
+                // A program that is told to end takes a moment to put its sign-in away.
+                await leave.Task;
+            }
+            return new(AccountPhase.SignedIn);
+        });
+        await using var desk = new Desk(new StandInHost(), ("local", access));
+        desk.Book.Configure([("local", Named("day", null, ("HOME", "/day")))]);
+        Assert.True(desk.Book.Press("inspect", "look", null, null, null));
+        await first.Task.WaitAsync(Patience.Token);
+        desk.Book.Configure([("local", Named("day", null, ("HOME", home), ("TOOL", "new")))]);
+        try
+        {
+            if (together) await second.Task.WaitAsync(Patience.Token);
+            else await Assert.ThrowsAsync<TimeoutException>(() => second.Task.WaitAsync(TimeSpan.FromMilliseconds(300)));
+        }
+        finally { leave.SetResult(); }
+        await second.Task.WaitAsync(Patience.Token);
+        await desk.Until("local", a => a.ReadAt is not null);
+    }
+
     [Fact]
     public async Task An_account_is_read_apart_only_where_a_place_gives_it_another_home()
     {

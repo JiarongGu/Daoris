@@ -113,7 +113,6 @@ public sealed class HostWindow
     /// <summary>How the system this start stands on spells its folders. A seat reads a chosen folder with it.</summary>
     public IPaths Paths { get; }
     string? Home { get; init; }
-    ProgramEnvironment? Handed { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     // Installing a plugin starts each of its programs, and one alone may take a whole lease to answer. This is the plugin service's own.
@@ -141,11 +140,11 @@ public sealed class HostWindow
 
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
         CancellationToken closing, SeatOperations operations, IStore store, CancellationToken until, IPaths paths, ProviderAccounts? accounts = null,
-        string? home = null, ProgramEnvironment? handed = null)
+        string? home = null)
     {
         var asks = await WindowAsks.OpenAsync(window, operations.Seat, lease, clock, until).ConfigureAwait(false);
         return new HostWindow(window, views, asks, closing, clock, lease, operations, store, paths)
-            { Accounts = accounts, Home = home, Handed = handed };
+            { Accounts = accounts, Home = home };
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -231,7 +230,7 @@ public sealed class HostWindow
                     new Dictionary<string, string> { ["quote"] = e.Mark, ["at"] = e.At.ToString(CultureInfo.InvariantCulture) })));
             }
             return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
-                press.Field("operation"), press.Field("text"), Handed, operations.Commands, views.Command, Closing)
+                press.Field("operation"), press.Field("text"), operations.Commands, views.Command, Closing)
                 .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
         }
         if (press is { Row: "sessions", Verb: "find" })

@@ -112,7 +112,8 @@ public sealed partial class AccountBook
             Report = login != SignInBy.None ? prior.Report with { Phase = AccountPhase.SigningIn } : prior.Report };
         slot.Stop = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         jobs.RemoveAll(t => t.IsCompletedSuccessfully);
-        jobs.Add(slot.Work = ReadAsync(slot, resolved, prior, login, asked, slot.Work, slot.Stop));
+        var before = Task.WhenAll(leaving.Where(old => Shares(old, slot)).Select(old => old.Work).Append(slot.Work));
+        jobs.Add(slot.Work = ReadAsync(slot, resolved, prior, login, asked, before, slot.Stop));
     }
 
     AccountAttempt Attempt(Slot slot, Account resolved, ProgramEnvironment? site, bool statusOnly = false, bool byCode = false, Action? taken = null)
@@ -126,7 +127,7 @@ public sealed partial class AccountBook
         // A folder the person wrote for an account here can be a slip of the pen, so only the usual one and those Daoris named are made.
         return new(host, slot.Provider, env, resolved.Site is null && named && !Separate(home!) ? null : home, site)
         {
-            StatusOnly = statusOnly, ByCode = byCode, Taken = taken, Given = slot.Access?.Environment, SearchPath = resolved.Site is null ? Person?.SearchPath : null,
+            StatusOnly = statusOnly, ByCode = byCode, Taken = taken, Given = slot.Access?.Environment,
         };
     }
 

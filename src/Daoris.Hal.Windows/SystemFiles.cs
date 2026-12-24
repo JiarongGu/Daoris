@@ -396,6 +396,8 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
     {
         var watch = new Watching(folder, most);
         var native = Native(folder);
+        // By its name alone: to look at the folder would start its distribution, and wait for it.
+        if (WslSites.Served(folder, WslSites.Registered) is { } there) return WslSites.Watch(programs.Start, there.Site, there.There, folder, most, time);
         if (Attributes(folder, native) is not { } attributes) throw NotThere(folder);
         if (!attributes.HasFlag(FileAttributes.Directory)) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
         if (WslSites.Served(FolderInfo(native, default).Resolved ?? folder, WslSites.Registered) is { } served)   // a drive letter can lead there too

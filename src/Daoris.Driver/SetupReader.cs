@@ -14,14 +14,15 @@ namespace Daoris.Driver;
 public sealed partial class SetupReader(IMachine machine, ProgramEnvironment system, RunStart start, CancellationToken ct)
 {
     static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    readonly List<Brought> found = [];
+    // Without the person's folder nothing of theirs can be looked for. That is told of each part that was to come, and never left out in silence.
+    readonly List<Brought> found = system.Profile is { Length: > 0 } ? []
+        : [.. start.Setup.Personal.Order().Select(part => new Brought(part, SetupFrom.Personal, "~", null, BroughtState.Unreadable, "This system names no folder of the person's own."))];
 
     public RunStart Start => start;
     public IReadOnlyList<Brought> Found => found;
 
     /// <summary>The person's home as their own programs find it, empty where the system names none.</summary>
-    public string Home { get; } = Slashed(system.Site?.Home ?? ProgramEnvironment.Binding(system.Variables, "USERPROFILE", system.Comparer)?.Value
-        ?? ProgramEnvironment.Binding(system.Variables, "HOME", system.Comparer)?.Value ?? "");
+    public string Home { get; } = Slashed(system.Profile ?? "");
     public string Project { get; } = Slashed(start.Folder);
     public string Root(SetupFrom from) => from == SetupFrom.Personal ? Home : Project;
 

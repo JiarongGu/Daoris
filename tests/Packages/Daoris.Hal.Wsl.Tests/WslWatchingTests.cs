@@ -33,7 +33,7 @@ public sealed class WslWatchingTests
     [Fact]
     public async Task What_the_program_tells_is_told_under_the_folder_given_and_letting_go_closes_its_input()
     {
-        var (taken, left) = (new TaskCompletionSource(), new TaskCompletionSource<FilePath>());
+        var (taken, left) = (new TaskCompletionSource(), new TaskCompletionSource<string>());
         var watch = Watch(async (io, _) =>
         {
             await Say(io, "ready\0Ta/b:c\0A新\0Tcut");
@@ -41,9 +41,10 @@ public sealed class WslWatchingTests
             await taken.Task;
             await Say(io, "L\0");
             Assert.Equal(0, await io.Input.ReadAsync(new byte[1]));
-            left.SetResult(io.WorkingFolder);
+            left.SetResult(io.Arguments[^1]);
             return 0;
         });
+        await watch.Ready.WaitAsync(Bound);
         Change[] wanted = [new Change.Touched(Folder / "a/b\uF03Ac"), new Change.Rescan(Folder / "新"), new Change.Touched(Folder / "cut here"), new Change.Rescan(Folder)];
         foreach (var change in wanted)
         {
@@ -52,7 +53,7 @@ public sealed class WslWatchingTests
         }
         Assert.False(left.Task.IsCompleted);
         await watch.DisposeAsync().AsTask().WaitAsync(Bound);
-        Assert.Equal("/people/me/work", (await left.Task.WaitAsync(Bound)).Text);
+        Assert.Equal("/people/me/work", await left.Task.WaitAsync(Bound));
     }
 
     [Fact]
@@ -71,11 +72,26 @@ public sealed class WslWatchingTests
     }
 
     [Fact]
-    public void A_program_that_cannot_watch_refuses_the_watch_with_its_reason()
+    public async Task A_distribution_that_does_not_answer_keeps_no_one_waiting_for_the_watch()
     {
-        FileFault Refused(FakeProgram program) => Assert.Throws<FileFault>(() => { Watch(program); });
-        Assert.Equal(FileFaultKind.Denied, Refused(async (io, _) => { await Say(io, "EDenied it is closed\0"); return 0; }).Kind);
-        Assert.Contains("python3", Refused((_, _) => Task.FromResult(127)).Message);
-        Assert.Contains("No such garden", Refused(async (io, _) => { await Say(io, "No such garden"); return 1; }).Message);
+        var never = new TaskCompletionSource<int>();
+        var watch = await Task.Run(() => Watch((_, killed) => never.Task.WaitAsync(killed))).WaitAsync(Bound);
+        Assert.False(watch.Ready.IsCompleted);
+        await watch.DisposeAsync().AsTask().WaitAsync(Bound);
+    }
+
+    [Fact]
+    public async Task A_program_that_cannot_watch_is_told_as_the_watch_never_being_ready_and_as_its_end()
+    {
+        async Task<FileFault> Refused(FakeProgram program)
+        {
+            await using var watch = Watch(program);
+            var refused = await Assert.ThrowsAsync<FileFault>(() => watch.Ready.WaitAsync(Bound));
+            Assert.Same(refused, Assert.IsType<Change.Ended>(await watch.Changes.ReadAsync().AsTask().WaitAsync(Bound)).Why);
+            return refused;
+        }
+        Assert.Equal(FileFaultKind.Denied, (await Refused(async (io, _) => { await Say(io, "EDenied it is closed\0"); return 0; })).Kind);
+        Assert.Contains("python3", (await Refused((_, _) => Task.FromResult(127))).Message);
+        Assert.Contains("No such garden", (await Refused(async (io, _) => { await Say(io, "No such garden"); return 1; })).Message);
     }
 }

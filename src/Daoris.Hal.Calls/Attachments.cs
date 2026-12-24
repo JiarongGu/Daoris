@@ -60,12 +60,16 @@ public interface ILease : IDisposable
 
 /// <summary>A folder's changes as the platform tells them, beside a `watch.open@1` reply: one reader, and past the open's `most` waiting untaken, one
 /// rescan of the folder. Disposing it lets the watch go, and its changes end.</summary>
-public sealed class FolderWatch(string name, IAsyncEnumerable<FolderChange> changes, Action release) : IAsyncEnumerable<FolderChange>, IDisposable
+public sealed class FolderWatch(string name, IAsyncEnumerable<FolderChange> changes, Task ready, Action release) : IAsyncEnumerable<FolderChange>, IDisposable
 {
     int released;
 
     /// <summary>Its generated name, `~` followed by the open's sequence number.</summary>
     public string Name => name;
+
+    /// <summary>Done once every change from then on is told, which on a system that has to start first is later than the open's answer. It fails with a
+    /// <see cref="HalFault"/> where the folder cannot be watched, and the watch has ended.</summary>
+    public Task Ready => ready;
 
     public IAsyncEnumerator<FolderChange> GetAsyncEnumerator(CancellationToken ct = default) => changes.GetAsyncEnumerator(ct);
 

@@ -8,11 +8,10 @@ namespace Daoris.Repositories;
 public sealed class DeclaredFailure(string message) : IOException(message);
 
 /// <summary>One Git at a time, started by Hal in a folder the caller names, with the variables and settings every Git of Daoris's own gets.</summary>
-/// <param name="handed">The person's environment. Git takes its search path alone, a program the repository declares all of it.</param>
 /// <param name="settings">What else every Git is told about a folder, by its setting and the file that holds it. The owner of a checkout knows.</param>
 /// <param name="most">How much a command may say whole, none for a service that needs all of it.</param>
 /// <param name="nativeSite">The site whose own files a folder is among, by the folder's resolved name. What works on such files runs there.</param>
-public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? handed, Func<string, (string Key, string File)?>? settings = null, int? most = null,
+public sealed class GitPrograms(ProgramCalls programs, Func<string, (string Key, string File)?>? settings = null, int? most = null,
     Func<string, string?>? nativeSite = null)
 {
     const int Listing = 32 << 20, Diagnostics = 64 << 10, Ending = 16 << 10, EndingLines = 40;
@@ -29,7 +28,7 @@ public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? hande
 
     /// <summary>The same Git for the files checked out in a folder and their index, run by the system that keeps them. Through a share another system writes no
     /// script that runs and no link, and reads each it finds as changed. References and history are the same from either, and stay with this one.</summary>
-    internal GitPrograms OnFiles => onFiles ??= nativeSite is null || ThereToo ? this : new(programs, handed, settings, most, nativeSite) { ThereToo = true };
+    internal GitPrograms OnFiles => onFiles ??= nativeSite is null || ThereToo ? this : new(programs, settings, most, nativeSite) { ThereToo = true };
 
     string? SiteOf(string root) => nativeSite?.Invoke(root);
 
@@ -42,7 +41,7 @@ public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? hande
     }
 
     // Git reads only the Git variables set here; a program the repository declares takes the person's whole environment, at a site its owner's there.
-    async Task<ProgramEnvironment> SystemAsync(string? site, CancellationToken ct) => systems.TryGetValue(site ?? "", out var known) ? known
+    async Task<ProgramEnvironment> SystemAsync(string? site, CancellationToken ct, bool again = false) => !again && systems.TryGetValue(site ?? "", out var known) ? known
         : systems[site ?? ""] = (await Hal.EnvironmentAsync(Deadline, ct, site)).Required().Except("GIT_");
 
     /// <summary>The filters a file passes on its way in and out, as LFS is one. Git for Windows has them for its whole system. At a site a person sets them for
@@ -111,8 +110,9 @@ public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? hande
         ct.ThrowIfCancellationRequested();
         var root = nativeSite is null ? folder : await GitRoot.ResolveAsync(Hal, folder, Deadline, ct);
         var site = SiteOf(root);
-        var system = await SystemAsync(site, ct);
-        var given = await GitRoot.ForProgramAsync(Hal, system, folder, system.Start(site is null ? handed?.Variables : null, Quiet), settings?.Invoke(folder), Deadline, ct);
+        // What it names may have been installed since the last one ran.
+        var system = await SystemAsync(site, ct, again: site is null);
+        var given = await GitRoot.ForProgramAsync(Hal, system, folder, system.Start(Quiet), settings?.Invoke(folder), Deadline, ct);
         var (output, error) = (new OutputEnd(Ending), new OutputEnd(Ending));
         var command = string.Join(' ', argv);
         var began = programs.Clock.GetTimestamp();
@@ -149,8 +149,7 @@ public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? hande
         var site = ThereToo ? SiteOf(root) : null;
         var system = await SystemAsync(site, ct);
         string[] filtered = site is null ? [] : await FiltersAsync(site, system, ct);
-        var env = system.Start(site is not null ? new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = "/dev/null" }
-            : handed?.Path is { } path ? new Dictionary<string, string> { ["PATH"] = path } : null, Quiet);
+        var env = system.Bare.Start(site is not null ? new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = "/dev/null" } : null, Quiet);
         foreach (var (name, value) in variables) env[name] = name == "GIT_INDEX_FILE" ? system.Folder(value) : value;
         if (arguments[0] is "rev-parse" or "status" or "diff" or "ls-files" or "ls-tree" or "check-ignore" or "check-ref-format" or "merge-base" or "symbolic-ref"
             || arguments is ["worktree", "list", ..]) env["GIT_OPTIONAL_LOCKS"] = "0";

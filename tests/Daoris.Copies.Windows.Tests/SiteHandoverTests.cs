@@ -86,9 +86,9 @@ public sealed class SiteHandoverTests
 
             using var store = new SqliteStore(":memory:");
             await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), platform.Files, system, null, 2, span, clock, ct, platform.Repositories)).RunAsync();
+            var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), platform.Files, system, null, 2, span, clock, ct, platform.Repositories, new GitFixture(system, ct).Person)).RunAsync();
             var serving = (await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), new WindowsPaths().FromSystem(scratch.Path).Text, 1 << 20, span, clock, ct,
-                new GitFixture(system, ct).Handed, platform.Paths.Portable, platform.Paths.NativeSite)).RunAsync();
+                platform.Paths.Portable, platform.Paths.NativeSite)).RunAsync();
             var caller = kernel.Attach(kernel.Members[2]);
             var (client, hal) = (new CopyClient(caller), new HalClient(caller));
 

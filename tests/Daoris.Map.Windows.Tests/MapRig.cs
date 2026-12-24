@@ -33,18 +33,18 @@ sealed class MapRig(string home, SystemProcesses processes, TimeSpan span, Cance
     public void Unregister(string name) => File.Delete(Setting(name));
 
     /// <summary>How many Git programs the first look at every registered repository took, and how long.</summary>
-    public async Task<(TimeSpan Took, int Git)> OpenAsync(ProgramEnvironment handed, params string[] names)
+    public async Task<(TimeSpan Took, int Git)> OpenAsync(Func<IReadOnlyDictionary<string, string>> person, params string[] names)
     {
         bus = Microkernel.Open(record, clock, services.Charter, TimeSpan.FromSeconds(1), span);
         members = services.Attach(bus);
         // Whatever these tests wait for is told as one of these.
         await members["window"].DeclareAndJoinAsync("window.facts", [MapProtocol.Scanned, ConfigurationService.Changed, ConfigurationService.Rejected], fromStart: true, ct);
         running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct,
-            new GitRepositories(new WindowsPaths()))).RunAsync());
+            new GitRepositories(new WindowsPaths()), person)).RunAsync());
         running.Add((await ConfigurationService.OpenAsync(members["config"], services, home, span, clock,
             new WindowsPaths().FolderComparer, StringComparer.FromComparison(processes.VariableNames), ct)).RunAsync());
         var first = Stopwatch.StartNew();
-        running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, handed)).RunAsync());
+        running.Add((await MapService.OpenAsync(members["map"], span, clock, ct)).RunAsync());
         foreach (var name in names) await Coverage(name, refresh: true);
         return (first.Elapsed, Told(HalProtocol.Start));
     }

@@ -81,10 +81,11 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
     internal string Mark(string thread, string? sandbox, string? usual)
     {
         var offer = this with { Start = Start with { Cast = Start.Cast with { Effort = null } } };
-        // Every part in an order of its own, so that the same offer put together in another one finds its thread.
+        // Every part in an order of its own, so that the same offer put together in another one finds its thread. Of the variables only those the settings
+        // name are the offer's: the system's change with whatever the person installs.
         var settings = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            Program, Arguments, environment = Environment.OrderBy(p => p.Key, StringComparer.Ordinal), sandbox = sandbox ?? "",
+            Program, Arguments, environment = Start.Env.OrderBy(p => p.Key, StringComparer.Ordinal), sandbox = sandbox ?? "",
             offered = Doors.Select(d => new { Name = d.Key, Door = d.Value, Offer = Start.Doors[d.Value].Offer() }), thread = offer.ThreadSettings(thread: ""),
             // The choice, and not what it held that day. A thread goes on when the person edits their instructions.
             setup = new { Personal = Start.Setup.Personal.Order(), Project = Start.Setup.Project.Order() },

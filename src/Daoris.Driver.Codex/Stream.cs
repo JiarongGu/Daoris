@@ -62,7 +62,7 @@ public sealed partial class Codec
             var model = p.Name("toModel");
             if (state.Turn is not null) Bind(id);
             if (state.Turn is { Accepted: false }) Current = Current with { Reroute = model };
-            else Observe(model, state.Effort);
+            else Observe(model, effort: null);   // the level it had was the other model's
             return;
         }
         if (turnId != null && method is not ("turn/started" or "turn/completed"))

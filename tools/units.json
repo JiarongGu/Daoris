@@ -793,7 +793,8 @@
         "admission",
         "configuration",
         "hal-protocol",
-        "runtime-protocol"
+        "runtime-protocol",
+        "runtime-facts"
       ],
       "paths": [
         "src/Daoris.Plugins/"

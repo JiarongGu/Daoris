@@ -30,7 +30,7 @@ public sealed partial class DeliveryService
         var system = (await programs.EnvironmentAsync(ct, Retry, site)).Except("GIT_");
         var place = site is null ? folder : system.Folder(root);
         var argv = arguments?.Invoke(site is null ? root : place) ?? check.Arguments();
-        var env = system.Start(site is null ? handed?.Variables : null);
+        var env = system.Start();
         if (landLock is not null) env["DAORIS_LAND_LOCK"] = landLock;
         else env.Remove("DAORIS_LAND_LOCK");
         // Local publication already names both folders on the Git command line.

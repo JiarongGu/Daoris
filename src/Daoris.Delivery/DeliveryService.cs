@@ -101,7 +101,6 @@ public sealed partial class DeliveryService
     readonly CopyClient copies;
     readonly HalClient hal;
     readonly ProgramRunner programs;
-    readonly ProgramEnvironment? handed;
     readonly Func<string, string?>? nativeSite;
     readonly CancellationTokenSource closing = new();
     readonly Dictionary<long, Job> jobs = [];
@@ -118,20 +117,19 @@ public sealed partial class DeliveryService
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     Handle Handle => writes.Handle;
 
-    DeliveryService(RecordWrites writes, ProgramEnvironment? handed, Func<string, string?>? nativeSite)
+    DeliveryService(RecordWrites writes, Func<string, string?>? nativeSite)
     {
         this.writes = writes;
         this.nativeSite = nativeSite;
-        this.handed = handed;
         copies = new(Handle);
         hal = new(Handle);
         programs = new(writes, closing, acknowledgeExitFirst: true);
     }
 
     public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, ProgramEnvironment? handed = null, Func<string, string?>? nativeSite = null)
+        CancellationToken until, Func<string, string?>? nativeSite = null)
     {
-        var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed, nativeSite);
+        var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), nativeSite);
         const string watch = "delivery.facts";
         var through = await handle.DeclareAndJoinAsync(watch,
             [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof, CopiesService.Prepare, CopiesService.Landed,

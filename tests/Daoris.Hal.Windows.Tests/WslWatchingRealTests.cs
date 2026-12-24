@@ -111,6 +111,7 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
         var seen = root / "seen";
         await Sh("mkdir -p outside/deep seen/old/deep");
         await using var watch = Files.Watch(seen, most: 1000);
+        await watch.Ready.WaitAsync(Bound);
 
         await Sh("echo 1 > seen/创建.txt");
         await Told(watch, Touched(seen / "创建.txt"));
@@ -144,6 +145,7 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
     {
         var seen = root / "seen";
         await using var watch = Files.Watch(seen, most: 100_000);   // the reader keeps up, so the loss is the system's
+        await watch.Ready.WaitAsync(Bound);
         var watcher = await Watchers();
         Assert.NotEqual("", watcher);
         await Sh($$"""
@@ -163,6 +165,7 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
     {
         var seen = root / "seen";
         await using var watch = Files.Watch(seen, most: 1000);
+        await watch.Ready.WaitAsync(Bound);
         await Sh("mkdir aside; mv seen aside/moved; mkdir aside/moved/sub; echo 1 > aside/moved/sub/a");
         await Told(watch, Rescan(seen / "sub"));
         await Sh("echo 2 > aside/moved/sub/b");
@@ -185,6 +188,7 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
     {
         var seen = root / "seen";
         var watch = Files.Watch(seen, most: 10);
+        await watch.Ready.WaitAsync(Bound);
         var waiting = watch.Changes.WaitToReadAsync().AsTask();
         Assert.NotEqual("", await Watchers());
         Assert.False(waiting.IsCompleted);   // nothing changed: it waits
@@ -193,6 +197,7 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
         Assert.Equal("", await Watchers());
 
         await using var other = Files.Watch(seen, most: 10);
+        await other.Ready.WaitAsync(Bound);
         await Sh($"kill -KILL {await Watchers()}");
         var ended = Assert.IsType<Change.Ended>(await other.Changes.ReadAsync(new CancellationTokenSource(Bound).Token));
         Assert.Equal((FileFaultKind.Other, seen), (ended.Why.Kind, ended.Why.Path));
@@ -203,15 +208,18 @@ public sealed class WslWatchingRealTests : IAsyncLifetime
     public async Task What_cannot_be_watched_there_is_refused_with_the_reason()
     {
         await Sh("echo 1 > file; mkdir closed; chmod 000 closed");
-        FileFault Refused(FilePath folder) => Assert.Throws<FileFault>(() => { Files.Watch(folder, most: 10); });
-        Assert.Equal(FileFaultKind.NotFound, Refused(root / "not-there").Kind);
-        Assert.Equal(FileFaultKind.Taken, Refused(root / "file").Kind);
-        try { Assert.Equal(FileFaultKind.Denied, Refused(root / "closed").Kind); }
+        async Task<FileFault> Refused(IWatch watch)
+        {
+            await using (watch) return await Assert.ThrowsAsync<FileFault>(() => watch.Ready.WaitAsync(Bound));
+        }
+        Assert.Equal(FileFaultKind.NotFound, (await Refused(Files.Watch(root / "not-there", most: 10))).Kind);
+        Assert.Equal(FileFaultKind.Taken, (await Refused(Files.Watch(root / "file", most: 10))).Kind);
+        try { Assert.Equal(FileFaultKind.Denied, (await Refused(Files.Watch(root / "closed", most: 10))).Kind); }
         finally { await Sh("chmod 700 closed"); }
 
         // A drive of Windows, which Windows changes without Linux being told. Asked for by its place there: some versions refuse it before that.
         var drive = FilePath.Parse(site.Roots.First(r => r.Here.Length == 2).There);
         var named = WslSites.Registered().First(s => s.Id == id);
-        Assert.Contains("own path", Assert.Throws<FileFault>(() => { WslSites.Watch(Processes.Start, named, drive, root, 10, TimeProvider.System); }).Message);
+        Assert.Contains("own path", (await Refused(WslSites.Watch(Processes.Start, named, drive, root, 10, TimeProvider.System))).Message);
     }
 }

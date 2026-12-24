@@ -24,7 +24,9 @@ sealed class StandInHost(StringComparer? names = null) : IAccountHost
     public string Folder => "/here";
 
     public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new ProgramEnvironment(new Dictionary<string, string> { ["PATH"] = "/bin" }, StringComparison.Ordinal));
+        Task.FromResult(new ProgramEnvironment(new Dictionary<string, string> { ["PATH"] = Path }, StringComparison.Ordinal));
+    /// <summary>The person's search path as it is now.</summary>
+    public string Path { get; set; } = "/bin";
     public Func<CancellationToken, Task<ProgramSites?>> Sites { get; init; } = _ => Task.FromResult<ProgramSites?>(new("Here", [new(Hill, "Hill")]));
     public Task<ProgramSites?> SitesAsync(CancellationToken ct) => Sites(ct);
     public Task<CallResult<ProgramEnvironment>> SiteAsync(string site, bool again, CancellationToken ct) =>

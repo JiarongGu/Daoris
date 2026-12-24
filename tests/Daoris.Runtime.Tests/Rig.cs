@@ -162,6 +162,9 @@ sealed class Rig : IAsyncDisposable
     public FakeLoad Load { get; }
     public FakeProcesses Processes { get; }
 
+    /// <summary>What the person's own programs are started with, as Hal reads it for each start.</summary>
+    public IReadOnlyDictionary<string, string> Person { get; set; } = new Dictionary<string, string>();
+
     /// <summary>The rig, its members started, the runtime with the drivers given (the scripted driver of the settings' provider where none is) under the
     /// policy given. The window takes asks before recovery. A restarted test waits for this run's rows alone.</summary>
     public static Task<Rig> Open(Policy? policy = null, params IDriver[] drivers) => Open(Machine(), policy, drivers);
@@ -182,7 +185,7 @@ sealed class Rig : IAsyncDisposable
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
-        var next = new Rig(Store, clock, Files, policy, installed ?? (driver is null ? drivers : [driver])) { Attached = attached };
+        var next = new Rig(Store, clock, Files, policy, installed ?? (driver is null ? drivers : [driver])) { Attached = attached, Person = Person };
         next.Load.MemoryAvailable = Load.MemoryAvailable;
         return await next.StartAsync(machine, runtimeLease: runtimeLease, history: history).WaitAsync(Patience.Token);
     }
@@ -229,7 +232,7 @@ sealed class Rig : IAsyncDisposable
         }
         using var claim = await ClaimRuntime(runtimeLease);
         if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(readings => Accounted?.Invoke(readings), stopping.Token);
-        runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock)).RunAsync());
+        runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock, person: () => Person)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, Store.Folders ?? StringComparer.Ordinal,
             StringComparer.FromComparison(Processes.VariableNames), accounts: accounts)).RunAsync());
         runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());

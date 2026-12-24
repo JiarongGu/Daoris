@@ -26,8 +26,16 @@ public sealed class WindowsPlatform : IPlatform
 
     public int? Enter(IReadOnlyList<string> arguments) => processes.Enter(arguments);
 
+    // What Windows gives every program and a tool counts on: a shell finds no program by name without PATHEXT, and a temporary file goes to the folder of
+    // Windows without TEMP. Then what a program reaches the network with, as a distribution's are kept (WslSites.Reading). Everything else the host
+    // was started with can hold a token, and stays out.
     static readonly string[] Names =
-        ["PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "HOME"];
+    [
+        "PATH", "PATHEXT", "ComSpec", "windir", "SystemDrive", "TEMP", "TMP", "OS", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS",
+        "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME", "APPDATA", "LOCALAPPDATA", "USERNAME", "USERDOMAIN", "COMPUTERNAME", "PUBLIC",
+        "ProgramData", "ALLUSERSPROFILE", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432",
+        "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
+    ];
 
     /// <summary>Read anew each time. An installer changes the search path Windows keeps, and this process still has the one it was started with.</summary>
     public IReadOnlyDictionary<string, string> ProgramEnvironment

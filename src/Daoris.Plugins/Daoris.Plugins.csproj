@@ -9,5 +9,6 @@
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Plugins.Protocol\Daoris.Plugins.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
+    <ProjectReference Include="..\Packages\Daoris.Runtime.Facts\Daoris.Runtime.Facts.csproj" />
   </ItemGroup>
 </Project>

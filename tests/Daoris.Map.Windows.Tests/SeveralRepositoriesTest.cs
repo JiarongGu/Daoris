@@ -58,7 +58,7 @@ public sealed class SeveralRepositoriesTest(ITestOutputHelper output)
 
         try
         {
-            var scanned = await rig.OpenAsync(git.Handed, "app");
+            var scanned = await rig.OpenAsync(git.Person, "app");
             var lib = await rig.Coverage("lib");
             output.WriteLine($"first look: {scanned.Git} Git programs, {scanned.Took.TotalMilliseconds:0} ms");
 

@@ -7,7 +7,7 @@ namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, and the acts on them (`38-hal-service.md`, section 6). Each is held in the
 /// table under its opener or starter, whose end ends it.</summary>
-sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvider clock)
+sealed class Programs(Table table, IProcesses processes, ILoad? load, Func<IReadOnlyDictionary<string, string>>? person, TimeProvider clock)
 {
     readonly long began = clock.GetTimestamp();
     readonly Dictionary<string, ProgramReading> running = [];
@@ -51,7 +51,7 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
     async Task<Reply> EnvironmentAsync(Message m, CancellationToken ended)
     {
         if (Text(m, HalProtocol.AttrNames.Site) is not { } site)
-            return new(null, HalProtocol.ToBody(new ProgramEnvironment(processes.RequiredEnvironment, processes.VariableNames)));
+            return new(null, HalProtocol.ToBody(Here()));
         var again = Text(m, HalProtocol.AttrNames.Again) == "true";
         return processes.Sites is null ? Reply.Failed(StartFailure.NotFound, $"'{site}' is not on this computer")
             : await processes.Sites.OpenAsync(site, again, ended).ConfigureAwait(false) switch
@@ -66,6 +66,14 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
                 SiteResult.NotRead failed => Reply.Failed(StartFailure.System, failed.Detail),
                 var other => throw new UnreachableException($"{other} is no reading"),
             };
+    }
+
+    // Read at every asking: what the person installed since Daoris opened is found by the next program.
+    ProgramEnvironment Here()
+    {
+        var needed = processes.RequiredEnvironment;
+        var all = new ProgramEnvironment(needed, processes.VariableNames) { Needed = [.. needed.Keys] };
+        return person is null ? all : all with { Variables = new ProgramEnvironment(person(), processes.VariableNames).Start(needed) };
     }
 
     static string GroupName(Message m) => Table.GroupName(Text(m, HalProtocol.AttrNames.Group));

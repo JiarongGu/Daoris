@@ -16,6 +16,10 @@ public interface IWatch : IAsyncDisposable
 {
     /// <summary>One reader.</summary>
     ChannelReader<Change> Changes { get; }
+
+    /// <summary>Done once every change from then on is told. A system that takes its time to watch gives the watch at once and this later, so nobody is held up
+    /// by it; one that cannot watch ends the changes, and this fails with the same <see cref="FileFault"/>.</summary>
+    Task Ready => Task.CompletedTask;
 }
 
 /// <summary>The implementation tells it what its system tells, on the system's own thread, which no fault may end.</summary>

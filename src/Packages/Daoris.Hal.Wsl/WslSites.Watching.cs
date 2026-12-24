@@ -16,25 +16,20 @@ public sealed partial class WslSites
     }
 
     /// <summary>Watches a folder of a distribution's own files. Windows refuses to watch those, so <see cref="Watcher"/> asks the kernel that keeps them,
-    /// as a program started there. The watch is given once that program watches, so no change after it is missed.</summary>
+    /// as a program started there. The watch is given at once: the distribution may be starting, or not answering at all. No change is missed once it is
+    /// <see cref="IWatch.Ready"/>, and what cannot be watched, or was not within a minute, ends it with the reason.</summary>
     public static IWatch Watch(Func<StartSpec, StartResult> start, Site site, FilePath there, FilePath folder, int most, TimeProvider clock)
     {
         var watch = new Watching(folder, most);
-        var started = start(new("python3", ["-I", "-S", "-c", Watcher], Tools, there) { Site = site.Id });
+        var started = start(new("python3", ["-I", "-S", "-c", Watcher, there.Text], Tools, FilePath.Parse("/")) { Site = site.Id });
         if (started is not StartResult.Started { Tree: var tree }) throw new FileFault(FileFaultKind.Other, folder, ((StartResult.NotStarted)started).Detail);
-        var guest = new Guest(watch, tree, site.Name, folder, clock);
-        FileFault? refused;
-        try { refused = guest.Ready.WaitAsync(Opening, clock).GetAwaiter().GetResult(); }
-        catch (TimeoutException) { refused = new(FileFaultKind.Other, folder, $"'{site.Name}' did not watch '{folder}' within {Opening.TotalSeconds:0} seconds"); }
-        if (refused is null) return guest;
-        _ = guest.DisposeAsync();
-        throw refused;
+        return new Guest(watch, tree, site.Name, folder, clock);
     }
 
     /// <summary>The program that watches, read into the watch. Its input is what holds it: it ends when that closes, however Daoris came to close it.</summary>
     sealed class Guest : IWatch, IDisposable
     {
-        const int NoFolder = 126, NoProgram = 127;   // what Launch ends with where it could not enter the folder, and a shell that found no program
+        const int NoProgram = 127;   // what a shell that found no program ends with
         static readonly TimeSpan Leaving = TimeSpan.FromSeconds(2);
 
         readonly TaskCompletionSource<FileFault?> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -49,11 +44,11 @@ public sealed partial class WslSites
         {
             (this.watch, this.tree, this.distribution, this.folder, this.clock) = (watch, tree, distribution, folder, clock);
             watch.Hold(this);
+            Ready = OpenAsync();
             _ = Task.Run(ReadAsync);
         }
 
-        /// <summary>None once it watches, or why it does not.</summary>
-        public Task<FileFault?> Ready => ready.Task;
+        public Task Ready { get; }
 
         public ChannelReader<Change> Changes => watch.Changes;
 
@@ -78,6 +73,13 @@ public sealed partial class WslSites
             await tree.DisposeAsync().ConfigureAwait(false);
         }
 
+        async Task OpenAsync()
+        {
+            try { await ready.Task.WaitAsync(Opening, clock).ConfigureAwait(false); }
+            catch (TimeoutException) { End(new(FileFaultKind.Other, folder, $"'{distribution}' did not watch '{folder}' within {Opening.TotalSeconds:0} seconds")); }
+            if (await ready.Task.ConfigureAwait(false) is { } refused) throw refused;
+        }
+
         void End(FileFault why)
         {
             ready.TrySetResult(why);
@@ -93,7 +95,7 @@ public sealed partial class WslSites
                 var said = await TakeAsync().ConfigureAwait(false);
                 await complaining.ConfigureAwait(false);
                 var code = (await tree.Exited.ConfigureAwait(false)).Code;
-                End(new(code == NoFolder ? FileFaultKind.Denied : FileFaultKind.Other, folder, code == NoProgram
+                End(new(FileFaultKind.Other, folder, code == NoProgram
                     ? $"'{distribution}' has no python3, which Daoris needs there to watch its files"
                     : $"'{folder}' is not watched: " + new Said(code, Encoding.UTF8.GetBytes(said), error.ToArray()).Why($"what watched it in '{distribution}' ended")));
             }
@@ -136,7 +138,7 @@ public sealed partial class WslSites
         }
     }
 
-    /// <summary>Watches the folder it is started in and every folder below by the kernel's own events (inotify), which cover one folder each. It says
+    /// <summary>Watches the folder it is given and every folder below by the kernel's own events (inotify), which cover one folder each. It says
     /// `ready`, then `T` with a place to look at, `A` with a folder that appeared, `L` when changes were lost, `E` with why it ends. A folder is watched
     /// before it is listed, so what appears meanwhile is either listed or told. A folder that moved is watched afresh under its new name, since the
     /// events that wait still carry its old one.</summary>
@@ -247,6 +249,15 @@ public sealed partial class WslSites
                     else:
                         told[b"T" + path[2:]] = None
 
+        # Entered here, so that why it cannot be is told by its kind.
+        try:
+            os.chdir(sys.argv[1])
+        except FileNotFoundError:
+            end(b"NotFound", b"it is not there")
+        except NotADirectoryError:
+            end(b"Taken", b"it is a file")
+        except OSError as refused:
+            end(b"Denied", os.fsencode(refused.strerror))
         root, kind, longest = check(), b"", 0
         with open("/proc/self/mountinfo", "rb") as mounts:
             for line in mounts:

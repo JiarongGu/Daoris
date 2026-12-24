@@ -28,6 +28,7 @@ public sealed partial class RuntimeService
         if (driver?.DeliversRefusalReason == true) attrs = attrs.With("deliversRefusalReason", "true");
         if (i.Door is null) return attrs;
         attrs = attrs.With("folder", s.Folder);
+        if (s.Runs.LastOrDefault()?.Site is { } site) attrs = attrs.With("site", site);
         if (i.Door == Session.HandBack && i.Files is { Count: > 0 } files)
             attrs = attrs.With("files", new Value.Texts([.. files.Select(file => file.Path)]));
         return s.Launches.LastOrDefault().Fact is { } opening ? attrs.With("launch", opening.Launch) : attrs;
@@ -394,7 +395,10 @@ public sealed partial class RuntimeService
                 life.Current?.Call((run, ct) => run.Decide(d.Act, d.Allow, d.Why, ct));
                 break;
             case Do.Result r:
-                life.Current?.Call((run, ct) => run.Result(r.Act, r.End, r.Text, ct));
+                // What a tool made lies in the folder before the agent reads where.
+                var result = r.Files is null ? r.Text
+                    : (await WithFilesAsync(id, life, new(0, Entry.ActResult, r.Text) { Files = r.Files }, life.Token).ConfigureAwait(false)).Text;
+                life.Current?.Call((run, ct) => run.Result(r.Act, r.End, result, ct));
                 break;
             case Do.Close close:
                 _ = life.Current!.Close(policy, clock, close);

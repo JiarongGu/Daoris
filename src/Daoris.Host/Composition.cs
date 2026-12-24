@@ -69,8 +69,8 @@ sealed record Composition(IPlatform Platform, IReadOnlyList<IDriver> Drivers, IR
         catch (TimeoutException) when (!turn.IsCompleted) { throw new TimeoutException($"It did not finish in {Patience.TotalSeconds:0} seconds."); }
     }
 
-    /// <summary>A failed driver or service is left out and named on the list, as is one that takes too long. A failed platform ends the start: what the
-    /// person chose for everything to stand on must not be swapped in silence for another.</summary>
+    /// <summary>An extension that fails in any of its parts, or takes too long, is left out whole and named on the list. One that brings the platform ends the
+    /// start instead: what the person chose for everything to stand on must not be swapped in silence for another.</summary>
     public static async Task<Composition> ComposeAsync(Home home, Extensions installed, IReadOnlyList<IExtension> build, TimeProvider clock,
         CancellationToken quit)
     {
@@ -86,32 +86,56 @@ sealed record Composition(IPlatform Platform, IReadOnlyList<IDriver> Drivers, IR
             catch (Exception e) when (!quit.IsCancellationRequested) { turns.Add(new(entry, []) { Failure = e }); }
         if (turns.Find(t => t.Failure is not null && t.Entry!.Extends.Contains(Contracts[0].Name)) is { } gone) throw new ExtensionException(gone.Entry!.Name, gone.Failure!);
 
-        var system = new Composition(home.Platform, [], [], [], []);
-        foreach (var contract in Contracts)
-        foreach (var turn in turns)
-        foreach (var part in turn.Parts.Where(_ => turn.Failure is not TimeoutException))   // One wait for it is enough.
+        var (system, begun) = (new Composition(home.Platform, [], [], [], []), new Composition[Contracts.Count]);
+        for (var at = 0; at < Contracts.Count;)
         {
+            begun[at] = system;
+            (system, var since) = await ExtendAsync(at, system, turns, start, clock, quit).ConfigureAwait(false);
+            // An extension is in the system whole or not at all. From the first contract this one changed, later turns may stand on it, and are taken again.
+            if (since is { } from) (at, system) = (from, begun[from]);
+            else at++;
+        }
+        return system with { Extensions = [.. turns.Where(t => t.Entry is not null).Select(t => new ExtensionEntry(t.Entry!.Name, t.Entry.Version,
+            t.Entry.Content, t.Failure is null ? ExtensionState.Running : ExtensionState.Failed, t.Added, t.Failure?.Message))] };
+    }
+
+    // One contract's turns, of the extensions that have not failed; or, once one fails, the first contract it had changed already.
+    static async Task<(Composition System, int? Since)> ExtendAsync(int at, Composition system, IReadOnlyList<Turn> turns, Start start, TimeProvider clock,
+        CancellationToken quit)
+    {
+        var contract = Contracts[at];
+        foreach (var turn in turns)
+        {
+            turn.Added.RemoveAll(part => part.Contract == contract.Name);
+            if (turn.Since >= at) turn.Since = null;
+        }
+        foreach (var turn in turns)
+        foreach (var part in turn.Parts.Where(_ => turn.Failure is null))
+        {
+            var stands = system;
             try
             {
-                var stands = system;
                 (system, var added) = turn.Entry is null ? contract.Extend(stands, part, start)
                     : await WithinAsync(() => contract.Extend(stands, part, start), clock, quit).ConfigureAwait(false);
+                if (!ReferenceEquals(system, stands)) turn.Since ??= at;
                 turn.Added.AddRange(added);
             }
             catch (Exception e) when (turn.Entry is { } entry && !quit.IsCancellationRequested)
             {
-                if (contract == Contracts[0]) throw new ExtensionException(entry.Name, e);
-                turn.Failure ??= e;
+                if (at == 0 || turn.Parts.Any(p => p is IExtension<IPlatform>)) throw new ExtensionException(entry.Name, e);
+                turn.Failure = e;
+                turn.Added.Clear();
+                if (turn.Since is { } since) return (system, since);
             }
         }
-        return system with { Extensions = [.. turns.Where(t => t.Entry is not null).Select(t => new ExtensionEntry(t.Entry!.Name, t.Entry.Version,
-            t.Entry.Content, t.Failure is null ? ExtensionState.Running : ExtensionState.Failed, t.Added, t.Failure?.Message))] };
+        return (system, null);
     }
 
     /// <summary>One extension's turn: this build's, with no entry, or an installed one's.</summary>
     sealed record Turn(InstalledExtension? Entry, IReadOnlyList<IExtension> Parts)
     {
         public List<ExtensionPart> Added { get; } = [];
+        public int? Since { get; set; }
         public Exception? Failure { get; set; }
     }
 }

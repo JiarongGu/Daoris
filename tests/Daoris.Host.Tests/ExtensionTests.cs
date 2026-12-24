@@ -150,6 +150,31 @@ public sealed class ExtensionTests : PluginFixture
         await Written(TurnRan);
     }
 
+    [Fact]
+    public async Task An_extension_that_fails_in_one_part_leaves_none_of_its_others_in_the_system()
+    {
+        await Install("half", new Drives(new Scripted("half")), new Attached(Garden),
+            new Turn<IReadOnlyList<Daoris.Views.DisplaySource>>((_, _) => throw new InvalidOperationException("no licence")));
+        // One that builds on what came before it finds the system without the one that failed.
+        string[] seen = [];
+        await Install("after", new Turn<IReadOnlyList<IDriver>>(current => { seen = [.. current.Select(d => d.Describe().Provider)]; return [.. current, new Scripted("second")]; }));
+        var composed = await Composition.ComposeAsync(home, host.Extensions, [new Drives(new Scripted("scripted"))], clock, bound.Token);
+        Assert.Equal(["scripted", "second"], composed.Drivers.Select(d => d.Describe().Provider));
+        Assert.Empty(composed.Services);
+        Assert.Equal(["scripted"], seen);
+        Assert.Equal(["half Failed", "after Running drivers/second"], composed.Extensions.Select(Shape));
+        Assert.Equal("no licence", composed.Extensions[0].Problem);
+    }
+
+    [Fact]
+    public async Task An_extension_that_brings_the_platform_and_fails_in_another_part_ends_the_start()
+    {
+        await Install("machine", new Turn<IPlatform>(current => new OtherPlatform(current, new FakeLoad(clock))),
+            new Turn<IReadOnlyList<IDriver>>((_, _) => throw new InvalidOperationException("no licence")));
+        var refused = await Assert.ThrowsAsync<ExtensionException>(() => Composition.ComposeAsync(home, host.Extensions, [], clock, bound.Token));
+        Assert.Equal(("machine", "no licence"), (refused.Extension, refused.InnerException!.Message));
+    }
+
     [Theory]
     [InlineData("opening", "out of seed")]
     [InlineData("reading", "out of seed")]

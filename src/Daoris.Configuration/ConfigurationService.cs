@@ -103,12 +103,12 @@ public sealed class ConfigurationService
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
         StringComparer folders, StringComparer variables, CancellationToken until = default, Func<Given, LaunchCheck>? checkLaunch = null,
-        IAccountCatalog? accounts = null, Func<string?>? searchPath = null)
+        IAccountCatalog? accounts = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
-        var sessions = new Sessions(handle, services, lease) { Variables = variables, SearchPath = searchPath };
+        var sessions = new Sessions(handle, services, lease) { Variables = variables };
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
@@ -126,6 +126,7 @@ public sealed class ConfigurationService
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
+            await watch.Ready.WaitAsync(until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             var writes = new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100));
             var settings = new Folder(handle, folder, held, services, writes, accounts, folders, variables);
@@ -340,7 +341,7 @@ public sealed class ConfigurationService
             var companion = Sessions.Text(m, "companion") is { } who ? Companion.Of(settings.Files, who) : null;
             Profile Resolved(Cast? cast, IReadOnlyCollection<string>? except = null, bool automatic = false)
             {
-                var profile = Profile.Resolve(settings.Files, place, role, cast, except, automatic, load, settings.Variables).Found(sessions.SearchPath);
+                var profile = Profile.Resolve(settings.Files, place, role, cast, except, automatic, load, settings.Variables);
                 return companion?.Take(profile) ?? profile;
             }
             var profile = Resolved(RequestedCast(m), Sessions.Except(m), Sessions.Text(m, "selection") == "automatic");

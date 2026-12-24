@@ -310,7 +310,7 @@ public sealed partial class Codec
                 break;
             case var _ when turnReply:
                 Bind(result.GetProperty("turn").Name("id"));
-                if (Current.Reroute is { } model) Observe(model, state.Effort);
+                if (Current.Reroute is { } model) Observe(model, effort: null);
                 state = state with { First = false, Turn = Current with { Accepted = true, Reroute = null } };
                 if (Current.InterruptRequested) SendInterrupt();
                 break;

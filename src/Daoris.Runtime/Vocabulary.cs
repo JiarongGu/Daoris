@@ -132,7 +132,11 @@ public abstract record Do
     public sealed record Ask(long Question, bool Later = false) : Do;
     public sealed record Send(Input.Routed Route) : Do;
     public sealed record Decide(ActId Act, bool Allow, string? Why) : Do;
-    public sealed record Result(ActId Act, ActEnd End, string Text) : Do;
+    public sealed record Result(ActId Act, ActEnd End, string Text) : Do
+    {
+        /// <summary>The files the service answered with, which the text names.</summary>
+        public IReadOnlyList<KeptFile>? Files { get; init; }
+    }
     public sealed record Close(string? Failure = null, bool Unexpected = false) : Do
     {
         /// <summary>Why the cast a move went to never opened. Settlement goes back to the cast it left.</summary>

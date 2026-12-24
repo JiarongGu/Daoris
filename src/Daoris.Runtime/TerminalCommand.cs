@@ -51,7 +51,7 @@ public sealed partial class RuntimeService
     // Check the key and command in inbox order. Only a new Run needs a consumer. A Run without arguments is a script: its text goes
     // whole to a shell of the system the session's agent is on, which is known once the session is prepared.
     public async Task<bool> TerminalAsync(string id, string key, string verb, string[]? argv, string? operation, string? text,
-        ProgramEnvironment? handed, CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
+        CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
     {
         using var deadline = new CancellationTokenSource(leases.Runtime, clock);
         using var until = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, closing, stop.Token);
@@ -66,7 +66,7 @@ public sealed partial class RuntimeService
                 await PrepareAsync(id, life, Machine.Prepare(session), forCommand: true).ConfigureAwait(false);
             session = Table()[id];
             if (until.IsCancellationRequested || life.Agent is null || !session.CanRunCommand || life.Prepared != session.Attempt) return false;
-            if (history.First(id, key)) life.Command = new(session, key, argv ?? CommandLine.Script(text!, windows: life.Given!.Site is null), handed, life, programs, sites, writes, forFolder, show, closing);
+            if (history.First(id, key)) life.Command = new(session, key, argv ?? CommandLine.Script(text!, windows: life.Given!.Site is null), life, programs, sites, writes, forFolder, show, closing);
             return true;
         }
         var lookup = new Life.Lookup<bool>(Press);
@@ -88,7 +88,7 @@ sealed class TerminalCommand
     CommandUpdate current;
     public Task Ended { get; }
 
-    public TerminalCommand(Session session, string key, string[] argv, ProgramEnvironment? handed, Life life, ProgramRunner runner,
+    public TerminalCommand(Session session, string key, string[] argv, Life life, ProgramRunner runner,
         SiteEnvironments sites, RecordWrites writes, FolderVariables? forFolder, Action<CommandUpdate> publish, CancellationToken closing)
     {
         stop = CancellationTokenSource.CreateLinkedTokenSource(life.Token, closing);
@@ -96,7 +96,7 @@ sealed class TerminalCommand
         show = publish;
         current = new(session.Id, key, CommandPhase.Permission, Argv: argv);
         show(current);
-        Ended = ExecuteAsync(session, life.Agent!, life.Given!, runner, sites, handed, writes, forFolder);
+        Ended = ExecuteAsync(session, life.Agent!, life.Given!, runner, sites, writes, forFolder);
     }
 
     public void Cancel()
@@ -135,7 +135,7 @@ sealed class TerminalCommand
     }
 
     async Task ExecuteAsync(Session session, Handle agent, Given given,
-        ProgramRunner runner, SiteEnvironments sites, ProgramEnvironment? handed, RecordWrites writes, FolderVariables? forFolder)
+        ProgramRunner runner, SiteEnvironments sites, RecordWrites writes, FolderVariables? forFolder)
     {
         var command = current;
         var argv = command.Argv!;
@@ -163,7 +163,7 @@ sealed class TerminalCommand
                     // It runs where the session's agent does, so both see the same programs and the same folder.
                     var system = given.Site is { } site ? (await sites.ReadAsync(site, false, run.Until).ConfigureAwait(false)).Required()
                         : await runner.EnvironmentAsync(run.Until).ConfigureAwait(false);
-                    IReadOnlyDictionary<string, string> env = system.Start(given.Site is null ? handed?.Variables : null, given.Env);
+                    IReadOnlyDictionary<string, string> env = system.Start(given.Env);
                     if (forFolder is not null)
                         env = await writes.RetryAsync(() => forFolder(new(agent), system, session.Folder, env, writes.Deadline, run.Until), run.Until).ConfigureAwait(false);
                     var program = (await run.StartAsync(argv, system.Folder(session.Folder), env, ProgramGrace.WhenAsked, given.Site).ConfigureAwait(false)).OrThrow()!;

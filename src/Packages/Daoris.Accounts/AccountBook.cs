@@ -25,7 +25,9 @@ public sealed partial class AccountBook(IReadOnlyDictionary<string, (IDriver Dri
     readonly CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(closing);
     Dictionary<(string Provider, string Name), Slot> slots = [];
     readonly List<Slot> apart = [];
-    /// <summary>What an account here uses where it names no home or no search path. Without it such an account needs both written down.</summary>
+    // Their definition is gone, and a program of theirs may still be ending.
+    readonly List<Slot> leaving = [];
+    /// <summary>What an account here uses where it names no home. Without it such an account needs one written down.</summary>
     public PersonPrograms? Person { get; set; }
 
     // None for a host with no other system beside it.
@@ -39,6 +41,7 @@ public sealed partial class AccountBook(IReadOnlyDictionary<string, (IDriver Dri
         {
             if (closed) return;
             Dictionary<(string, string), Slot> next = [];
+            Slot[] held = [.. slots.Values, .. apart];
             foreach (var (provider, account) in accounts)
             {
                 var key = (provider, account.Name);
@@ -46,10 +49,14 @@ public sealed partial class AccountBook(IReadOnlyDictionary<string, (IDriver Dri
                     prior.Definition.Site == account.Site && prior.Definition.Env.SequenceEqual(account.Env)
                     ? prior : Open(provider, account);
             }
-            var retired = slots.Values.Concat(apart).Except(next.Values).ToArray();
             apart.Clear();
             slots = next;
-            foreach (var old in retired) old.Stop?.Cancel();
+            leaving.RemoveAll(old => old.Work.IsCompleted);
+            foreach (var old in held.Except(next.Values))
+            {
+                old.Stop?.Cancel();
+                if (!old.Work.IsCompleted) leaving.Add(old);
+            }
             if (inspected is { } asked) Inspect(asked);
             Publish();
         }
@@ -91,6 +98,10 @@ public sealed partial class AccountBook(IReadOnlyDictionary<string, (IDriver Dri
 
     bool Local(Account account, AccountAccess? access, string? home) => access is not null && (access.HomeVariable is null
         || home is not null && Usual(account, access) is { } usual && Plain(home).Equals(Plain(usual), Folders));
+
+    // One sign-in, whatever name or other variables the account has. A site's folders are told apart as Linux does.
+    bool Shares(Slot one, Slot other) => one.Provider == other.Provider && one.Definition.Site == other.Definition.Site
+        && string.Equals(one.State.Home is { } a ? Plain(a) : null, other.State.Home is { } b ? Plain(b) : null, one.Definition.Site is null ? Folders : StringComparison.Ordinal);
 
     bool Separate(string home) => Person?.Separate is { Length: > 0 } root && Plain(home).StartsWith(Plain(root) + "/", Folders);
 

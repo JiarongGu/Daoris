@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -21,6 +22,8 @@ public sealed class LineWatches : IAsyncDisposable
     readonly Channel<(Line By, string? Lost)> moves = Channel.CreateUnbounded<(Line, string?)>();
     readonly List<Task> running = [];
     readonly Lock gate = new();
+    // Opening one looks at its folder, and a share that does not answer keeps the platform's place for the look until it does. One such share takes one.
+    readonly ConcurrentDictionary<string, SemaphoreSlim> doors = new(StringComparer.OrdinalIgnoreCase);
 
     internal LineWatches(HalClient hal, RecordWrites writes) => (this.hal, this.writes) = (hal, writes);
 
@@ -127,10 +130,9 @@ public sealed class LineWatches : IAsyncDisposable
                 DateTimeOffset? opened = null;
                 try
                 {
-                    // Before the watch begins, so whatever is put there from now on is met as another one.
-                    line.Begin((await hal.StatAsync(git, writes.Deadline, ct)).Value?.Identity);
-                    using var watch = (await hal.WatchAsync(git, 64, writes.Deadline, ct)).Required();
+                    using var watch = await OpenAsync(line, git, ct);
                     line.Hold(watch);
+                    await watch.Ready.WaitAsync(ct);
                     opened = writes.Clock.GetUtcNow();
                     if (!line.Tried.TrySetResult()) Tell();
                     await foreach (var change in watch.WithCancellation(ct))
@@ -152,6 +154,19 @@ public sealed class LineWatches : IAsyncDisposable
         // How a line nobody follows any more was cut off is nobody's to hear.
         catch (Exception e) when (ct.IsCancellationRequested || e is ObjectDisposedException) { }
         finally { line.Tried.TrySetResult(); }
+    }
+
+    async Task<FolderWatch> OpenAsync(Line line, string git, CancellationToken ct)
+    {
+        var door = doors.GetOrAdd(git.StartsWith("//", StringComparison.Ordinal) ? string.Join('/', git.Split('/').Take(4)) : "", _ => new(1));
+        await door.WaitAsync(ct);
+        try
+        {
+            // Before the watch begins, so whatever is put there from now on is met as another one.
+            line.Begin((await hal.StatAsync(git, writes.Deadline, ct)).Value?.Identity);
+            return (await hal.WatchAsync(git, 64, writes.Deadline, ct)).Required();
+        }
+        finally { door.Release(); }
     }
 
     /// <summary>Git moves a branch in its own file, in the packed file or, in a reftable repository, in the list of tables, all of them the repository's own

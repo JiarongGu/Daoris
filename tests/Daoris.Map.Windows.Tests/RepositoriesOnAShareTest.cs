@@ -95,7 +95,7 @@ sealed class ShareRig : IAsyncDisposable
     public async Task Open(params string[] names)
     {
         opened = true;
-        var (took, programs) = await Map.OpenAsync(git.Handed, names);
+        var (took, programs) = await Map.OpenAsync(git.Person, names);
         Say($"first look, {programs} Git programs", took);
     }
 

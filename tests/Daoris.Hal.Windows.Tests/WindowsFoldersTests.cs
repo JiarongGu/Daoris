@@ -37,4 +37,23 @@ public sealed class WindowsFoldersTests
         var offered = new WindowsPlatform().ProgramEnvironment["PATH"];
         Assert.StartsWith(Environment.GetEnvironmentVariable("PATH")!.TrimEnd(';'), offered);
     }
+
+    // What a program the person starts finds here. The rest of what this process was given can hold a key, and stays here.
+    [Fact]
+    public async Task A_shell_started_with_what_the_platform_offers_finds_programs_by_name_and_the_persons_own_folders()
+    {
+        Environment.SetEnvironmentVariable("GARDEN_TOKEN", "secret");
+        var platform = new WindowsPlatform();
+        var (processes, person) = (platform.Processes, platform.ProgramEnvironment);
+        Assert.DoesNotContain("GARDEN_TOKEN", person.Keys);
+        var env = new Dictionary<string, string>(person, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in processes.RequiredEnvironment) env[name] = value;
+        const string script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-Command icacls).Source; [IO.Path]::GetTempPath(); [Environment]::GetFolderPath('UserProfile'); $env:ComSpec";
+        await using var shell = Assert.IsType<StartResult.Started>(processes.Start(new("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], env,
+            platform.Paths.FromSystem(Path.GetTempPath())))).Tree;
+        shell.Input.Close();
+        var said = await new StreamReader(shell.Output).ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        Assert.Equal([Path.Combine(Environment.SystemDirectory, "icacls.exe"), Path.GetTempPath(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetEnvironmentVariable("ComSpec")!], said.Split("\r\n", StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+    }
 }

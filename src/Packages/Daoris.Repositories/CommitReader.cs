@@ -16,10 +16,10 @@ public sealed class CommitReader : IAsyncDisposable
     readonly Channel<Message> told = Channel.CreateUnbounded<Message>();
     readonly RepositoryCalls repositories;
 
-    public CommitReader(RecordWrites writes, ProgramEnvironment? handed)
+    public CommitReader(RecordWrites writes)
     {
         var programs = new ProgramCalls(writes, ct => told.Reader.ReadAsync(ct).AsTask());
-        repositories = new(new(programs, handed, most: 64 << 10));
+        repositories = new(new(programs, most: 64 << 10));
         Lines = new(programs.Hal, writes);
     }
 

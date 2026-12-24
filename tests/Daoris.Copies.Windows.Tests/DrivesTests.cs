@@ -51,9 +51,9 @@ public sealed class DrivesTests
         await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), throughLink ? files : new HomeElsewhere(files, home, links),
-            system, null, 2, span, clock, ct)).RunAsync();
+            system, null, 2, span, clock, ct, person: fixture.Person)).RunAsync();
         var handle = kernel.Attach(kernel.Members[1]);
-        var serving = (await CopiesService.OpenAsync(handle, home.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+        var serving = (await CopiesService.OpenAsync(handle, home.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
         try { await test(home / "copies", repo, fixture, new(kernel.Attach(kernel.Members[2])), clock.GetUtcNow() + span, ct); }
         finally
         {

@@ -59,10 +59,10 @@ public sealed class CommitTest
         try
         {
             running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct,
-                library ? new GitRepositories(new WindowsPaths()) : null)).RunAsync());
+                library ? new GitRepositories(new WindowsPaths()) : null, fixture.Person)).RunAsync());
             running.Add((await ConfigurationService.OpenAsync(members["config"], services, root.Text, span, clock,
                 new WindowsPaths().FolderComparer, StringComparer.FromComparison(processes.VariableNames), ct)).RunAsync());
-            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, fixture.Handed)).RunAsync());
+            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct)).RunAsync());
             async Task<JsonElement> Ask(string name)
             {
                 var answer = await members["window"].CallAsync(new(Act(name), "window")

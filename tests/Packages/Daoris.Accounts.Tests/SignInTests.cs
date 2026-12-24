@@ -45,7 +45,7 @@ public sealed class SignInTests
     static Desk Open(Gate gate, AccountAccess? access = null, params Account[] accounts)
     {
         var desk = new Desk(new(), ("one", access ?? gate.Access()));
-        desk.Book.Person = new("C:/people/me", () => "/bin") { Separate = "D:/desk/accounts" };
+        desk.Book.Person = new("C:/people/me") { Separate = "D:/desk/accounts" };
         desk.Book.Configure((accounts.Length > 0 ? accounts : [Named("me")]).Select(a => ("one", a)));
         return desk;
     }
@@ -204,7 +204,7 @@ public sealed class SignInTests
             await process.RunAsync(["tool"], (_, exit, _) => exit(), ct);
             return new(AccountPhase.SignedOut);
         }) { SiteHome = "~/.work" }));
-        desk.Book.Person = new("C:/people/me", () => "/bin") { Separate = "D:/desk/accounts" };
+        desk.Book.Person = new("C:/people/me") { Separate = "D:/desk/accounts" };
         desk.Book.Configure([("one", Named("me", null, ("WORK_HOME", home)))]);
         desk.Book.Press("refresh", "look", "one", "me", null);
         await desk.Until("one", a => a.ReadAt is not null);

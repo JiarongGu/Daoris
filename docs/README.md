@@ -195,6 +195,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/208-a-report-after-restart.md`|Finish a report through two makers and follow a six-turn Codex conversation|
 |`rebuild/209-answers-and-later-words.md`|Return an answer across projects and check it against the latest request|
 |`rebuild/210-a-moment-of-trouble.md`|Resume after a temporary failure and keep other sessions responding|
+|`rebuild/211-programs-as-in-direct-use.md`|Find personal settings, run programs and keep their results on each system|
 |`rebuild/212-words-kept-and-a-window-that-returns.md`|Protect drafts during composition, navigation and renderer recovery|
 |`rebuild/213-documents-that-hold.md`|Start from a fresh clone and attach Hal to a host of your own|
 |`rebuild/214-one-way-to-float.md`|Place an overlay, dismiss it and return focus to the right control|

@@ -155,8 +155,8 @@ public sealed partial class RuntimeService
     LaunchCheck CheckLaunch(Given given, bool readOnly = false)
     {
         var card = Describe(given.Cast);
-        // A site gives every program there its own search path.
-        bool Missing(string name) => !(given.Site is not null && name == "PATH") && string.IsNullOrWhiteSpace(ProgramEnvironment.Binding(given.Env, name, variables)?.Value);
+        // Every system gives a program its own search path, which a setting only replaces.
+        bool Missing(string name) => name != "PATH" && string.IsNullOrWhiteSpace(ProgramEnvironment.Binding(given.Env, name, variables)?.Value);
         return new(given.Cast, Fitness.Of(given.Cast, card, given.Own, readOnly), given.Refusal, [.. (card?.LaunchVariables ?? []).Where(Missing)]);
     }
 

@@ -63,7 +63,7 @@ public sealed class LibraryTests(ITestOutputHelper output)
                 TimeSpan.FromMilliseconds(100), span);
             var seen = new Seen(system);
             _ = (await HalService.OpenAsync(bus.Attach(bus.Members[0]), new SystemFiles(), seen, null, 2, span, TimeProvider.System, ct,
-                library ? new GitRepositories(paths) : null)).RunAsync();
+                library ? new GitRepositories(paths) : null, fixture.Person)).RunAsync();
             var handle = bus.Attach(bus.Members[1]);
             var writes = new RecordWrites(handle, TimeProvider.System, span, TimeSpan.FromMilliseconds(100));
             var repositories = new RepositoryCalls(new(new(writes, async until =>
@@ -71,7 +71,7 @@ public sealed class LibraryTests(ITestOutputHelper output)
                 var read = (await handle.ReadAsync(until))!;
                 await handle.Acknowledge(read.Receipt);
                 return read.Message.Message;
-            }), fixture.Handed));
+            })));
             var stands = await repositories.AskAsync(at.Text, r => r.HeadAsync(ct), ct);
             Assert.True(await repositories.OwnsAsync(at.Text, ct));
             repositories.Release();
@@ -131,9 +131,9 @@ public sealed class LibraryTests(ITestOutputHelper output)
         await using var bus = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None.With("service", "work"),
             Attrs.None.With("service", "delivery")], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         Handle Member(int i) => bus.Attach(bus.Members[i]);
-        var hal = (await HalService.OpenAsync(Member(0), files, seen, null, 2, span, clock, ct, library ? new GitRepositories(paths) : null)).RunAsync();
+        var hal = (await HalService.OpenAsync(Member(0), files, seen, null, 2, span, clock, ct, library ? new GitRepositories(paths) : null, fixture.Person)).RunAsync();
         var service = Member(1);
-        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Handed, paths.Portable)).RunAsync();
+        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, paths.Portable)).RunAsync();
         var total = 0;
         string[] Started(string step)
         {

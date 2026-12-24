@@ -72,9 +72,9 @@ public sealed class HandoverTests
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-        var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()))).RunAsync();
+        var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()), fixture.Person)).RunAsync();
         var handle = kernel.Attach(kernel.Members[1]);
-        var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+        var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
         try
         {
             var caller = kernel.Attach(kernel.Members[2]);

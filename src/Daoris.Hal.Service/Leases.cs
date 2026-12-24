@@ -172,7 +172,17 @@ sealed class Leases(IFiles files, IRepositories? repositories, Table table)
     /// lease's are. The reader that meets the platform's end ends it, told Failed with the platform's reason.</summary>
     sealed class Watched(IWatch watch, FilePath folder, Table table, Message ended) : Kept(table, ended)
     {
-        public override IDisposable Hand() => new FolderWatch(Name, Changes(), () => _ = End(LeaseOrWatchEnd.LetGo));
+        public override IDisposable Hand() => new FolderWatch(Name, Changes(), Ready(), () => _ = End(LeaseOrWatchEnd.LetGo));
+
+        async Task Ready()
+        {
+            try { await watch.Ready.ConfigureAwait(false); }
+            catch (FileFault why)
+            {
+                await End(LeaseOrWatchEnd.Failed, why.Message).ConfigureAwait(false);
+                throw new HalFault(Enum.Parse<Fault>(why.Kind.ToString()), why.Message);
+            }
+        }
 
         async IAsyncEnumerable<FolderChange> Changes([EnumeratorCancellation] CancellationToken ct = default)
         {

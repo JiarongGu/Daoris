@@ -16,7 +16,7 @@ sealed record Opening(IPluginDriver Driver, string? Launch, Func<IReadOnlyDictio
 
 /// <summary>One connector per session, started in the caller's run when it has one. It shares the admission and exits with that run.
 /// Closing a connector releases only its own streams. Its consumer also ends it when the session leaves.</summary>
-sealed class Connectors(RecordWrites writes, ProgramRunner programs, ProgramEnvironment? handed, CancellationToken closing)
+sealed class Connectors(RecordWrites writes, ProgramRunner programs, CancellationToken closing)
 {
     public static readonly TimeSpan Greeting = TimeSpan.FromSeconds(30), Longest = TimeSpan.FromMinutes(10), Grace = TimeSpan.FromSeconds(2);
 
@@ -115,7 +115,7 @@ sealed class Connectors(RecordWrites writes, ProgramRunner programs, ProgramEnvi
         try
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing, live.Stopping.Token);
-            var environment = (await programs.EnvironmentAsync(stop.Token).ConfigureAwait(false)).Start(handed?.Variables);
+            var environment = (await programs.EnvironmentAsync(stop.Token).ConfigureAwait(false)).Start();
             var start = await opening.Start(environment, stop.Token).ConfigureAwait(false);
             foreach (var (variable, value) in start.Environment) environment[variable] = value;
             var started = (await writes.RetryAsync(() => hal.StartAsync(start.Command[0], [.. start.Command.Skip(1)], start.Folder, environment,

@@ -29,7 +29,7 @@ public sealed class CopiesTests : IAsyncLifetime
     CopyClient client = null!;
     string? fail, setup, switched, warning, appears;
     IReadOnlyDictionary<string, string>? setupEnvironment;
-    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
+    static readonly Dictionary<string, string> Person = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     readonly Dictionary<string, string> branches = [];
     readonly Dictionary<string, string> saves = [];
     string ignored = "", declared = "settings", command = "prepare";
@@ -83,10 +83,10 @@ public sealed class CopiesTests : IAsyncLifetime
             if (duringSetup is not null) await duringSetup(io.WorkingFolder);
             return 0;
         });
-        var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), served ?? files, processes, null, 2, FakeClock.Lease, clock, Until);
+        var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), served ?? files, processes, null, 2, FakeClock.Lease, clock, Until, person: () => Person);
         var platform = hal.RunAsync();
         var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), home, budget, FakeClock.Lease, clock, Until,
-            new(Handed, StringComparison.Ordinal), path => path, native ? _ => FakeSites.Garden : null);
+            path => path, native ? _ => FakeSites.Garden : null);
         services = Task.WhenAll(platform, copies.RunAsync());
         caller = kernel.Attach(kernel.Members[2]);
         delivery = kernel.Attach(kernel.Members[3]);
@@ -462,12 +462,12 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Setup_runs_with_the_profile_folders_the_host_handed_over_and_git_with_its_path_alone()
+    public async Task Setup_runs_with_the_persons_profile_folders_and_Git_with_their_path_alone()
     {
         await Open();
         await Take();
-        Assert.All(Handed, variable => Assert.Equal(variable.Value, setupEnvironment![variable.Key]));
-        Assert.All(runs, git => Assert.Equal(["PATH"], git.Environment.Keys.Where(Handed.ContainsKey)));
+        Assert.All(Person, variable => Assert.Equal(variable.Value, setupEnvironment![variable.Key]));
+        Assert.All(runs, git => Assert.Equal(["PATH"], git.Environment.Keys.Where(Person.ContainsKey)));
         Assert.All(runs, git => Assert.Equal("/tools", git.Environment["PATH"]));
     }
 

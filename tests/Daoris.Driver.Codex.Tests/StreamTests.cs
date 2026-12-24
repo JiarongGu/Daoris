@@ -110,13 +110,16 @@ public sealed class StreamTests : Rows
         var idle = Codec.Read(Open().State, Reroute());
         Assert.Empty(idle.Reports);
         var user = Item(Begin(idle.State).State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
-        Assert.Equal("replacement", Assert.IsType<Ran>(Assert.Single(user.Reports)).Model);
+        // The level was the other model's. This one has not said what it runs at.
+        Assert.Equal(new Ran(7, "codex", null, "replacement", null), Assert.Single(user.Reports));
+        // Its own word names it again.
+        Assert.Equal(new Ran(7, "codex", null, "replacement", "high"), Assert.Single(Codec.Read(user.State, Tier("replacement", "high")).Reports));
     }
 
     [Theory]
-    [InlineData(false, "newer")]
-    [InlineData(true, "latest")]
-    public void Settings_and_reroutes_before_the_start_reply_apply_in_arrival_order(bool reroutedAgain, string expected)
+    [InlineData(false, "newer", "low")]
+    [InlineData(true, "latest", null)]
+    public void Settings_and_reroutes_before_the_start_reply_apply_in_arrival_order(bool reroutedAgain, string expected, string? effort)
     {
         var sent = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
         var first = Codec.Read(sent.State, Reroute());
@@ -127,7 +130,7 @@ public sealed class StreamTests : Rows
         var accepted = Reply(sent with { State = pending.State }, new { turn = WireTurn("inProgress") });
         Assert.Empty(first.Reports.Concat(settings.Reports).Concat(pending.Reports).Concat(accepted.Reports));
         var echo = Item(accepted.State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
-        Assert.Equal(new Ran(7, "codex", null, expected, "low"), Assert.Single(echo.Reports));
+        Assert.Equal(new Ran(7, "codex", null, expected, effort), Assert.Single(echo.Reports));
     }
 
     [Theory]
@@ -174,7 +177,7 @@ public sealed class StreamTests : Rows
         Assert.Equal(new Ran(7, "codex", null, "actual", "medium"), Assert.Single(confirmed.Reports));
         Assert.Empty(Item(confirmed.State, User("client")).Reports);
         var routed = Codec.Read(confirmed.State, Reroute());
-        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
+        Assert.Equal(new Ran(7, "codex", null, "replacement", null), Assert.Single(routed.Reports));
         var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again", From: RuntimeProtocol.Person), "next");
         Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
         var late = Codec.Say(next.State, 7, new(3, Entry.Message, "late", From: RuntimeProtocol.Person), "late");

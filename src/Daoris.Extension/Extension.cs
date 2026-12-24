@@ -15,7 +15,8 @@ public interface IExtension;
 public interface IExtension<T> : IExtension
 {
     /// <summary>Given what stands so far, return what stands next: the same with one more, a wrapper around it, or a
-    /// replacement. Called once in a process, after the home is held and before its record opens.</summary>
+    /// replacement. Called once in a process, after the home is held and before its record opens; again only where an extension whose
+    /// change may be in `current` failed since, and what was returned before is then dropped.</summary>
     T Extend(T current, Start start);
 }
 

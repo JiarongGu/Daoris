@@ -28,11 +28,11 @@ public sealed class SetupTests
 
     sealed class Reads(MemoryFiles files) : Captures.Machine(files, new FakeProcesses(files), new MemoryPaths(), new FakeClock());
 
-    async Task<(Launch Launch, IReadOnlyList<Brought> Found)> Launched(Setup setup, Func<RunStart, RunStart>? with = null)
+    async Task<(Launch Launch, IReadOnlyList<Brought> Found)> Launched(Setup setup, Func<RunStart, RunStart>? with = null, bool named = true)
     {
         var start = RunTests.Start with { Folder = Work, Setup = setup };
         start = with?.Invoke(start) ?? start;
-        var system = new ProgramEnvironment(new Dictionary<string, string> { ["USERPROFILE"] = Home.Replace('/', '\\') }, StringComparison.OrdinalIgnoreCase);
+        var system = new ProgramEnvironment(named ? new Dictionary<string, string> { ["USERPROFILE"] = Home.Replace('/', '\\') } : [], StringComparison.OrdinalIgnoreCase);
         await using var machine = new Reads(files);
         var carried = await Carried.ReadAsync(new(machine, system, start, default));
         return (Launch.For(start, "/account", system, carried), carried.Found);
@@ -41,6 +41,18 @@ public sealed class SetupTests
     static string[] After(Launch launch, string flag) => [.. launch.Arguments.Index().Where(a => a.Item == flag).Select(a => launch.Arguments[a.Index + 1])];
     static string[] Configs(Launch launch) => [.. launch.Arguments.Skip(launch.Arguments.IndexOf("--mcp-config") + 1).TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal))];
     static JsonElement Given(Launch launch) => JsonElement.Parse(After(launch, "--settings").Single());
+
+    [Fact]
+    public async Task A_system_that_names_no_folder_of_the_persons_is_told_of_every_part_that_was_to_come_from_it()
+    {
+        await Has($"{Home}/.claude/CLAUDE.md");
+        await Has($"{Work}/CLAUDE.md");
+        var (_, found) = await Launched(new([Instructions, Skills], [Instructions]), named: false);
+        Assert.Equal([(Instructions, Personal, BroughtState.Unreadable), (Skills, Personal, BroughtState.Unreadable), (Instructions, Project, BroughtState.Here)],
+            found.Select(one => (one.Part, one.From, one.State)));
+        Assert.All(found.Take(2), one => Assert.Contains("no folder of the person's", one.Detail));
+        Assert.DoesNotContain((await Launched(new([], [Instructions]), named: false)).Found, one => one.From == Personal);
+    }
 
     [Fact]
     public async Task Instructions_and_skills_come_from_both_places_without_opening_their_settings()

@@ -7,7 +7,7 @@ namespace Daoris.Accounts.Tests;
 /// <summary>Somebody who has one provider's program and is signed in to it already names the account and nothing else.</summary>
 public sealed class OwnProgramsTests
 {
-    static readonly PersonPrograms Me = new("C:/people/me", () => "/mine/bin");
+    static readonly PersonPrograms Me = new("C:/people/me");
 
     // The program is asked, and whoever answers is signed in.
     static AccountAccess Asks(string? home, string? siteHome = "~/.work") => new(home, async (process, _, _, ct) =>
@@ -18,7 +18,7 @@ public sealed class OwnProgramsTests
 
     static StandInHost Has(params string[] programs)
     {
-        var host = new StandInHost();
+        var host = new StandInHost { Path = "/mine/bin" };
         foreach (var name in programs) host.Programs[name] = _ => Task.FromResult(0);
         return host;
     }
@@ -51,7 +51,7 @@ public sealed class OwnProgramsTests
     public async Task A_home_nobody_can_name_is_still_asked_for(string? folder, string? usual)
     {
         await using var desk = new Desk(Has("tool"), ("one", Asks("WORK_HOME", usual)));
-        desk.Book.Person = new(folder, () => "/mine/bin");
+        desk.Book.Person = new(folder);
         desk.Book.Configure([("one", Named("me"))]);
         var account = Assert.Single(desk.Provider("one").Accounts);
         Assert.Equal((AccountProblem.NoHome, false), (account.Problem, account.CanConnect));
@@ -76,8 +76,7 @@ public sealed class OwnProgramsTests
         var host = Has();
         host.Absent.Add("tool");
         await using var desk = new Desk(host, ("one", Asks("WORK_HOME")));
-        var path = "/before";
-        desk.Book.Person = Me with { SearchPath = () => path };
+        desk.Book.Person = Me;
         desk.Book.Configure([("one", Named("me"))]);
         Assert.True(desk.Book.Press("inspect", "first", null, null, null));
         var missing = await desk.Until("one", a => a is { Operation: null, Problem: not null });
@@ -90,7 +89,7 @@ public sealed class OwnProgramsTests
         // Installed since, in a folder that joined the search path while the host was open.
         host.Absent.Clear();
         host.Programs["tool"] = _ => Task.FromResult(0);
-        path = "/after";
+        host.Path = "/after";
         Assert.True(desk.Book.Press("inspect", "second", null, null, null));
         var found = await desk.Until("one", a => a.ReadAt is not null);
         Assert.Equal((null, null, true), (found.Problem, found.Report.Incomplete, found.Ready(found.Report.Phase)));

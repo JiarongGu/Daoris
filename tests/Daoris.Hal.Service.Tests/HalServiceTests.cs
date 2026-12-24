@@ -446,6 +446,23 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task A_start_is_built_over_what_the_person_has_now_and_Daoris_s_own_over_what_the_system_needs()
+    {
+        await using var rig = await Rig.Open(around: processes => { ((FakeProcesses)processes).VariableNames = StringComparison.OrdinalIgnoreCase; return processes; });
+        rig.Person = new Dictionary<string, string> { ["Path"] = "/before", ["USERPROFILE"] = "/people/me", ["SYSTEMROOT"] = "/elsewhere" };
+        var before = (await rig.Hal.EnvironmentAsync(rig.Until)).Value!;
+        Assert.Equal(["Path", "SystemRoot", "USERPROFILE"], before.Variables.Keys.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        // What the system says it needs is the system's to say.
+        Assert.Equal(("/before", "/people/me", "C:/work/Windows"), (before.Start()["PATH"], before.Profile, before.Start()["SystemRoot"]));
+        Assert.Equal(["Path", "SystemRoot"], before.Bare.Start().Keys.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+
+        // Installed while Daoris is open.
+        rig.Person = new Dictionary<string, string> { ["PATH"] = "/before;/after" };
+        var after = (await rig.Hal.EnvironmentAsync(rig.Until)).Value!;
+        Assert.Equal(("/before;/after", null), (after.Start()["PATH"], after.Profile));
+    }
+
+    [Fact]
     public async Task A_program_that_finishes_one_that_ends_as_asked_and_one_killed_are_each_told_at_tell_after_its_start_is_answered_and_caused_by_it()
     {
         await using var rig = await Rig.Open(around: processes => new Loose(processes) { EndsFirst = spec => spec.Arguments[0] == "exit 3" });
@@ -954,6 +971,44 @@ public sealed class HalServiceTests
         await ToldOnce(rig, (HalProtocol.WatchEnded, watch.Name));
     }
 
+    sealed class Slow(IFiles inner) : FilesThrough(inner)
+    {
+        public Channel<TaskCompletionSource> Opened { get; } = Channel.CreateUnbounded<TaskCompletionSource>();
+
+        public override IWatch Watch(FilePath folder, int most)
+        {
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Opened.Writer.TryWrite(ready);
+            return new Waiting(base.Watch(folder, most), ready.Task);
+        }
+
+        sealed class Waiting(IWatch watch, Task ready) : IWatch
+        {
+            public ChannelReader<Change> Changes => watch.Changes;
+            public Task Ready => ready;
+            public ValueTask DisposeAsync() => watch.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_watch_a_system_takes_its_time_over_holds_up_no_other_act_and_says_when_it_is_ready_or_why_it_never_will_be()
+    {
+        var files = new Slow(new MemoryFiles());
+        await using var rig = await Rig.Open(files);   // one act at a time
+        using var watch = (await rig.Hal.WatchAsync("/work", 4, rig.Until)).Value!;
+        using var refused = (await rig.Hal.WatchAsync("/work", 4, rig.Until)).Value!;
+        Assert.NotNull((await rig.Hal.StatAsync("/work", rig.Until)).Value);
+        Assert.False(watch.Ready.IsCompleted || refused.Ready.IsCompleted);
+
+        (await files.Opened.Reader.ReadAsync(Patience.Token)).SetResult();
+        await watch.Ready.WaitAsync(Patience.Token);
+        (await files.Opened.Reader.ReadAsync(Patience.Token)).SetException(new FileFault(FileFaultKind.Denied, FilePath.Parse("/work"), "'/work' is closed"));
+        Assert.Equal(Fault.Denied, await Refusal(() => refused.Ready.WaitAsync(Patience.Token)));
+        var ended = await rig.Told();
+        Assert.Equal((HalProtocol.WatchEnded, refused.Name, "Failed", "'/work' is closed"),
+            (ended.Kind, Text(ended, HalProtocol.AttrNames.Watch), Text(ended, HalProtocol.AttrNames.End), ended.Text));
+    }
+
     [Fact]
     public async Task Letting_go_tells_let_go_caused_by_the_open_then_the_lease_refuses_and_the_watchs_stream_completes()
     {
@@ -1233,6 +1288,8 @@ public sealed class HalServiceTests
             Tester = kernel.Attach(kernel.Members[0]);
         }
 
+        /// <summary>What the person's own programs are started with, as the platform reads it.</summary>
+        public IReadOnlyDictionary<string, string> Person { get; set; } = new Dictionary<string, string>();
         public FakeClock Clock { get; } = new();
         public FakeLoad Load { get; private set; } = null!;
         public Counted Store { get; } = new();
@@ -1270,7 +1327,7 @@ public sealed class HalServiceTests
             HalHandle = kernel.Attach(hal);
             Load = new(Clock);
             var platform = around?.Invoke(processes) ?? processes;
-            var service = await HalService.OpenAsync(HalHandle, Files, platform, Load, many, FakeClock.Lease, Clock, repositories: repositories);
+            var service = await HalService.OpenAsync(HalHandle, Files, platform, Load, many, FakeClock.Lease, Clock, repositories: repositories, person: () => Person);
             wrapper = platform as Loose;
             loops.Add((HalHandle, serve ? service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);

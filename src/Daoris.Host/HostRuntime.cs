@@ -54,12 +54,10 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
         var folders = paths.FolderComparer;
         var names = system.Platform.Processes.VariableNames;
         var variables = StringComparer.FromComparison(names);
-        // The repository's and the person's declared programs find the person's profile as the host does.
-        var handed = new ProgramEnvironment(system.Platform.ProgramEnvironment, names);
-        // A maker's program is found where the person has it now, which may be since this host opened, and signs in where it does without Daoris.
-        string? SearchPath() => new ProgramEnvironment(system.Platform.ProgramEnvironment, names).Path;
-        // A second sign-in is kept in this home, so nobody has to find a folder for it and the person's own stays as it is.
-        var person = new PersonPrograms(handed.Profile is { } profile ? paths.Portable(profile) : null, SearchPath) { Separate = (home.Path / "accounts").Text };
+        // A maker's program signs in where it does without Daoris. A second sign-in is kept in this home, so nobody has to find a folder for it and the
+        // person's own stays as it is.
+        var person = new PersonPrograms(new ProgramEnvironment(system.Platform.ProgramEnvironment, names).Profile is { } profile ? paths.Portable(profile) : null)
+            { Separate = (home.Path / "accounts").Text };
         using var store = OpenStore(home.File("record.db"));
         await using var kernel = Microkernel.Open(store, clock, system.Wiring.Charter, retry, leases.Direct);
         var members = system.Wiring.Attach(kernel);
@@ -103,9 +101,9 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
             // Each open owns cancellation and cleanup through its last commit.
             // Hal's independent act limit bounds concurrent file and process calls.
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], system.Platform.Files, system.Platform.Processes, system.Platform.Load, 4, leases.Runtime, clock, until,
-                system.Platform.Repositories).ConfigureAwait(false);
+                system.Platform.Repositories, () => system.Platform.ProgramEnvironment).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], system.Wiring, home.Path.Text, leases.Queue, clock, folders, variables, until, claim.CheckLaunch, accounts, SearchPath)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], system.Wiring, home.Path.Text, leases.Queue, clock, folders, variables, until, claim.CheckLaunch, accounts)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await RecordService.OpenAsync(members[RecordService.Member.Name], store, TaskHistory.Watched, TaskHistory.Project(), leases.Runtime, clock, until).ConfigureAwait(false);
@@ -114,7 +112,7 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
                 .ConfigureAwait(false);
             readers.Add(AdmissionService.Member.Name, admission.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token,
-                operations, store, until, paths, accounts, home.Path.Text, handed).ConfigureAwait(false);
+                operations, store, until, paths, accounts, home.Path.Text).ConfigureAwait(false);
             stream.Admission = admission;
             stream.Extensions = extensions;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
@@ -131,17 +129,16 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
             // It reads the whole record, however long that has grown, so it takes none of the time the runtime has to answer what it claimed.
             // A tool call made before it is there waits in its group.
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], home.Path.Text, system.Formats, TimeSpan.FromMinutes(10), clock,
-                quit, handed).ConfigureAwait(false);
+                quit).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
             // It first finishes the returns the last run left, which can take Git a while. The sessions need nothing of it and are at work by now.
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                copyLease, clock, quit, handed, paths.Portable, paths.NativeSite).ConfigureAwait(false);
+                copyLease, clock, quit, paths.Portable, paths.NativeSite).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
-            var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit,
-                handed).ConfigureAwait(false);
+            var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit).ConfigureAwait(false);
             readers.Add(MapService.Member.Name, map.RunAsync());
             var delivery = await DeliveryService.OpenAsync(members[DeliveryService.Member.Name], copyLease, clock, quit,
-                handed, paths.NativeSite).ConfigureAwait(false);
+                paths.NativeSite).ConfigureAwait(false);
             readers.Add(DeliveryService.Member.Name, delivery.RunAsync());
             var work = await WorkService.OpenAsync(members[Team.Member.Name], copyLease * 2, clock, folders, quit).ConfigureAwait(false);
             readers.Add(Team.Member.Name, work.RunAsync());

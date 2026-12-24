@@ -78,9 +78,9 @@ public sealed class LandingTest
             Attrs.None.With("service", "delivery")], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         Handle Member(int i) => bus.Attach(bus.Members[i]);
         var move = new AtMove(system, ct);
-        var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()))).RunAsync();
+        var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()), fixture.Person)).RunAsync();
         var service = Member(1);
-        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
         try
         {
             var work = new CopyClient(Member(2));

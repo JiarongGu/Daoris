@@ -4,6 +4,7 @@ using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Runtime;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Plugins;
@@ -20,7 +21,6 @@ public sealed partial class PluginService
     readonly HalClient hal;
     readonly ProgramRunner programs;
     readonly Connectors connectors;
-    readonly ProgramEnvironment? handed;
     readonly string home;
     readonly IReadOnlyList<IPluginDriver> drivers;
     readonly CancellationTokenSource closing = new();
@@ -31,12 +31,12 @@ public sealed partial class PluginService
     readonly Dictionary<string, (string State, string? Why)> told = [];
     Handle Handle => writes.Handle;
 
-    PluginService(RecordWrites writes, string home, IReadOnlyList<IPluginDriver> drivers, ProgramEnvironment? handed)
+    PluginService(RecordWrites writes, string home, IReadOnlyList<IPluginDriver> drivers)
     {
-        (this.writes, this.home, this.drivers, this.handed, stop) = (writes, home, drivers, handed, closing.Token);
+        (this.writes, this.home, this.drivers, stop) = (writes, home, drivers, closing.Token);
         hal = new(writes.Handle);
         programs = new(writes, closing, acknowledgeExitFirst: false);
-        connectors = new(writes, programs, handed, stop)
+        connectors = new(writes, programs, stop)
         {
             Tell = (key, state, why) => TellAsync(key.Plugin, state, why, key),
             Changed = (name, plugin, tools) => plugin.Connectors.FirstOrDefault(c => c.Name == name)?.Read != Installed.Print(tools),
@@ -44,9 +44,9 @@ public sealed partial class PluginService
     }
 
     public static async Task<PluginService> OpenAsync(Handle handle, string home, IReadOnlyList<IPluginDriver> drivers, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, ProgramEnvironment? handed = null)
+        CancellationToken until)
     {
-        var service = new PluginService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, drivers, handed);
+        var service = new PluginService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, drivers);
         var writes = service.writes;
         var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Facts,
             [ConfigurationService.Loaded, ConfigurationService.Changed, State, Kinds.ConsumerEnded], fromStart: true, until), until).ConfigureAwait(false);
@@ -148,10 +148,9 @@ public sealed partial class PluginService
         var renew = writes.RenewAsync(read, ct, retry: true, lost: ending.Cancel);
         try
         {
-            var (kind, text) = read.Group == Member.Name ? await CallAsync(read, ct).ConfigureAwait(false)
-                : read.Group == Manage ? (Done, await ManageAsync(read, ct).ConfigureAwait(false))
+            reply = read.Group == Member.Name ? await CallAsync(read, ct).ConfigureAwait(false)
+                : read.Group == Manage ? new(Done, subject) { Text = await ManageAsync(read, ct).ConfigureAwait(false) }
                 : throw new JsonException("Broadcast a plugin's request.");
-            reply = new(kind, subject) { Text = text };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (NoAnswer e) { reply = new(ActUnknown, subject) { Text = e.Message }; }
@@ -174,7 +173,7 @@ public sealed partial class PluginService
         return reply.Kind == ConfigurationService.Explained ? Given.FromBody(reply.Body) : throw new JsonException(reply.Text);
     }, ct);
 
-    async Task<(string Kind, string Text)> CallAsync(Read read, CancellationToken ct)
+    async Task<Message> CallAsync(Read read, CancellationToken ct)
     {
         var message = read.Message.Message;
         if (read.Sender is not { } sender || sender.Attrs["session"] is not Value.Text session || sender.Attrs["role"] is not Value.Text role ||
@@ -211,43 +210,50 @@ public sealed partial class PluginService
         {
             var arguments = !input.TryGetProperty("arguments", out var words) ? "" : words.ValueKind == JsonValueKind.String ? words.GetString()!
                 : throw new JsonException("Give the skill's arguments as one text.");
-            return (Done, await With(handed?.Variables ?? new Dictionary<string, string>(), use => driver.RenderAsync(use, offer.Name, arguments, ct), ct).ConfigureAwait(false));
+            // Nothing runs here, so every folder it names is for the session to open, where that is.
+            var system = message.Attrs["site"] is Value.Text site ? await programs.EnvironmentAsync(ct, site: site.V).ConfigureAwait(false) : null;
+            string There(string path) => system?.Folder(path) ?? path;
+            return new(Done, message.Subject)
+            {
+                Text = await With(new Dictionary<string, string>(), use => driver.RenderAsync(use with { Folder = There(use.Folder), Data = There(use.Data) }, offer.Name, arguments, ct), ct)
+                    .ConfigureAwait(false),
+            };
         }
         var result = await connectors.CallAsync(new(plugin.Plugin.Id, connector, sender.Id), installed, asked,
             new(driver, (message.Attrs["launch"] as Value.Text)?.V, (variables, until) => With(variables, use => driver.StartAsync(use, connector, until), until)),
             offer.Name, input, ct).ConfigureAwait(false);
-        return (result.Failed ? ActFailed : Done, await KeepAsync(plugin.Plugin.Id, result, ct).ConfigureAwait(false));
+        var (text, files) = await KeepAsync($"{connector}-{offer.Name}", result, ct).ConfigureAwait(false);
+        return new(result.Failed ? ActFailed : Done, message.Subject)
+            { Text = text, Attrs = KeptFile.Write(files) is { } along ? Attrs.None.With(FilesAttr, along) : Attrs.None };
     }
 
-    // An answer in the record is text of a bounded length. Anything else goes to a file its agent can open.
-    // The tool has done its work by now. A file that cannot be written loses a part of the answer and undoes nothing.
-    async Task<string> KeepAsync(string plugin, ToolResult result, CancellationToken ct)
+    // An answer in the record is text of a bounded length. Anything else is kept as every file an agent is given is, and the runtime puts it in the
+    // session's own folder. The tool has done its work by now. A file that cannot be written loses a part of the answer and undoes nothing.
+    async Task<(string Text, IReadOnlyList<KeptFile> Files)> KeepAsync(string tool, ToolResult result, CancellationToken ct)
     {
         const int longest = 1 << 20;
         var parts = new List<string>();
+        var kept = new List<KeptFile>();
         async Task<bool> Save(ResultFile file)
         {
-            var folder = $"{DataOf(plugin)}/results";
-            var name = $"{Guid.NewGuid():N}.{file.Extension}";
             try
             {
-                using var results = await FilesAsync(folder, ct, write: true).ConfigureAwait(false);
-                await results.CreateFolderAsync().ConfigureAwait(false);
-                await results.WriteWholeAsync(name, file.Content, ct).ConfigureAwait(false);
+                using var held = await FilesAsync(home, ct, write: true).ConfigureAwait(false);
+                var name = kept.Count == 0 ? tool : $"{tool}-{kept.Count + 1}";
+                kept.Add(await KeptFile.KeepAsync(held, $"{name}.{file.Extension}", file.Content, ct).ConfigureAwait(false));
+                return true;
             }
             catch (Exception e) when (e is HalFault or IOException)
             {
                 parts.Add($"[Could not be saved: {e.Message}]");
                 return false;
             }
-            parts.Add($"[Saved to {folder}/{name}]");
-            return true;
         }
         if (result.Text.Length <= longest) parts.Add(result.Text);
-        else if (!await Save(new("txt", System.Text.Encoding.UTF8.GetBytes(result.Text))).ConfigureAwait(false))
-            parts.Insert(0, result.Text[..(char.IsHighSurrogate(result.Text[longest - 1]) ? longest - 1 : longest)]);
+        else parts.Add(await Save(new("txt", System.Text.Encoding.UTF8.GetBytes(result.Text))).ConfigureAwait(false) ? "[The answer is too long to be given here. The file holds all of it.]"
+            : result.Text[..(char.IsHighSurrogate(result.Text[longest - 1]) ? longest - 1 : longest)]);
         foreach (var file in result.Files) await Save(file).ConfigureAwait(false);
-        return string.Join('\n', parts.Where(p => p.Length > 0));
+        return (string.Join('\n', parts.Where(p => p.Length > 0)), kept);
     }
 
     string DataOf(string plugin) => $"{home.TrimEnd('/')}/plugins/{plugin}";

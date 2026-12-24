@@ -44,13 +44,13 @@ public sealed class ProcessTest
         await using var kernel = Microkernel.Open(store, clock, services.Charter, TimeSpan.FromSeconds(1), lease);
         var handles = services.Attach(kernel);
         var system = new WindowsPlatform();
-        var hal = await HalService.OpenAsync(handles["hal"], system.Files, system.Processes, system.Load, 4, lease, clock, ct);
+        var hal = await HalService.OpenAsync(handles["hal"], system.Files, system.Processes, system.Load, 4, lease, clock, ct, person: () => system.ProgramEnvironment);
         var serving = hal.RunAsync();
         var names = system.Processes.VariableNames;
         var config = (await ConfigurationService.OpenAsync(handles["config"], services, home, lease, clock,
             system.Paths.FolderComparer, StringComparer.FromComparison(names), ct)).RunAsync();
         var admission = (await AdmissionService.OpenAsync(handles["admission"], home, lease, clock, ct)).RunAsync();
-        var plugins = (await PluginService.OpenAsync(handles["plugins"], home, [new PackageDriver()], lease, clock, ct, new(system.ProgramEnvironment, names))).RunAsync();
+        var plugins = (await PluginService.OpenAsync(handles["plugins"], home, [new PackageDriver()], lease, clock, ct)).RunAsync();
         async Task<Message> Ask(Handle by, string kind, string subject, string body = "", Attrs? attrs = null, string expects = RuntimeProtocol.Done)
         {
             var answer = await by.CallAsync(new(kind, subject) { Request = true, Deadline = clock.GetUtcNow() + lease, Body = body, Attrs = attrs ?? Attrs.None }, cancel: ct);

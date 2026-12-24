@@ -2,19 +2,20 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Hal.Protocol;
 
-/// <summary>Variables as the system names them. Hal answers one for every start (`proc.environment@1`): what each program needs, and the system's
-/// rule for telling two variables apart, which on Windows ignores case (`Path` sets `PATH`) and on a case-sensitive system does not (`Path` beside
-/// `PATH`), never assumed to be the file names'. Every start Daoris makes lays its own layers over Hal's here, so no caller picks a comparer.
-/// The host hands a service one too: the search path and the folders a system's tools find the person's profile and programs by, as the host itself
-/// was started with them (NuGet, and so `dotnet restore`, fails without them). A program the repository or the person declares takes it whole, as in
-/// direct use; Daoris's own Git takes <see cref="Path"/> alone, so no global Git configuration of the person's reaches it. An agent's session takes
-/// the same path where no setting names one, and nothing else.</summary>
+/// <summary>Variables as the system names them. Hal answers one for every start (`proc.environment@1`), read at that moment: what the person's own programs
+/// are started with there, by name (the platform or the site says which), and the system's rule for telling two variables apart, which on
+/// Windows ignores case (`Path` sets `PATH`) and on a case-sensitive system does not (`Path` beside `PATH`), never assumed to be the file names'. Every start
+/// Daoris makes lays its own layers over Hal's here, so no caller picks a comparer. An agent, an account's program, a plugin, a check and the terminal
+/// take it whole, as in direct use (NuGet, and so `dotnet restore`, fails without the person's folders). Daoris's own Git takes
+/// <see cref="Bare"/>.</summary>
 public sealed record ProgramEnvironment(IReadOnlyDictionary<string, string> Variables,
     [property: JsonConverter(typeof(JsonStringEnumConverter<StringComparison>))] StringComparison Names)
 {
     /// <summary>Where these are a site's: how it names Daoris's folders. None for the system Daoris runs on.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SitePaths? Site { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? LoopbackGet { get; init; }
+    /// <summary>Which of these the system itself needs in every program. None said at a site.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? Needed { get; init; }
 
     /// <summary>A folder of Daoris's as a program started with these opens it.</summary>
     public string Folder(string path) => Site is null ? path
@@ -22,11 +23,13 @@ public sealed record ProgramEnvironment(IReadOnlyDictionary<string, string> Vari
 
     [JsonIgnore] public StringComparer Comparer => StringComparer.FromComparison(Names);
 
-    /// <summary>The search path alone.</summary>
-    [JsonIgnore] public string? Path => Binding(Variables, "PATH", Comparer)?.Value;
+    /// <summary>What the system needs and the search path, so that no global configuration of the person's reaches the program. A site's, whose owner's folder
+    /// is among what every program there needs, stay as they are.</summary>
+    [JsonIgnore] public ProgramEnvironment Bare => Needed is null ? this
+        : this with { Variables = new Dictionary<string, string>(Variables.Where(v => Comparer.Equals(v.Key, "PATH") || Needed.Contains(v.Key, Comparer))) };
 
-    /// <summary>The person's own folder, where their programs keep what is theirs.</summary>
-    [JsonIgnore] public string? Profile => (Binding(Variables, "USERPROFILE", Comparer) ?? Binding(Variables, "HOME", Comparer))?.Value;
+    /// <summary>The person's own folder, where their programs keep what is theirs. None where the system names none.</summary>
+    [JsonIgnore] public string? Profile => Site?.Home ?? (Binding(Variables, "USERPROFILE", Comparer) ?? Binding(Variables, "HOME", Comparer))?.Value;
 
     /// <summary>The winning spelling and value under the system's comparison, even for a layer read from a record.</summary>
     public static KeyValuePair<string, string>? Binding(IEnumerable<KeyValuePair<string, string>> entries, string name, StringComparer names) =>

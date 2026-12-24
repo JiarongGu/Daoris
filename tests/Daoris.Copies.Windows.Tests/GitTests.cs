@@ -44,10 +44,10 @@ public sealed class GitTests
             var clock = TimeProvider.System;
             await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
                 [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()));
+            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()), fixture.Person);
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
-            var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+            var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
             try
             {
                 var client = new CopyClient(kernel.Attach(kernel.Members[2]));
@@ -75,7 +75,7 @@ public sealed class GitTests
                 await handle.DisposeAsync();
                 await serving.WaitAsync(ct);
                 handle = kernel.Attach(kernel.Members[1]);
-                serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable)).RunAsync();
+                serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable)).RunAsync();
                 Assert.Equal(folder, await client.InitAsync("library", "club-site", declaration, by, ct));
                 Assert.Equal(later, await Git(repo, "rev-parse", "main"));
                 Assert.Equal("later", await File.ReadAllTextAsync($"{repo}/page.md", ct));
@@ -175,10 +175,10 @@ public sealed class GitTests
             var owner = scenario == "new folder with ignored files" ? Attrs.None.With("service", "work") : Attrs.None;
             await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, owner],
                 [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
-            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()));
+            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct, new GitRepositories(new WindowsPaths()), fixture.Person);
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
-            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable);
+            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable);
             var serving = copies.RunAsync();
             try
             {
@@ -314,7 +314,7 @@ public sealed class GitTests
                     await handle.DisposeAsync();
                     await serving.WaitAsync(ct);
                     handle = kernel.Attach(kernel.Members[1]);
-                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed, new WindowsPaths().Portable);
+                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, new WindowsPaths().Portable);
                     serving = copies.RunAsync();
                     Assert.False(Directory.Exists(aside.Text));
                     var done = await client.ReturnAsync(held.Id, by, ct);

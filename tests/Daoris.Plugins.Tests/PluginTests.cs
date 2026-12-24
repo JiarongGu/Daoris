@@ -19,7 +19,7 @@ public sealed class PluginTests : IAsyncLifetime
     const string Folder = "/shelf/tidy", Data = $"{Rig.Home}/plugins/tidy", Find = "plugin.tidy.notes.find", Erase = "plugin.tidy.notes.erase", Sort = "plugin.tidy.skill.sort";
     const string Tidy = """{"id":"tidy","title":"Tidy notes","skills":{"sort":"Sort {arguments} by hand, from {folder}."},"connectors":{"notes":["notes-server","two words"]}}""";
     static readonly (string, bool)[] Tools = [("find", false), ("erase", true)];
-    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
+    static readonly Dictionary<string, string> Person = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
 
     readonly CancellationToken until = Patience.Token;
     readonly List<ProgramIo> started = [];
@@ -32,6 +32,7 @@ public sealed class PluginTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         rig = await Rig.Open(drivers: [driver]);
+        rig.Person = Person;
         await Write("/shelf/tidy/paper.json", Tidy);
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
         Serve(Tools);
@@ -40,7 +41,7 @@ public sealed class PluginTests : IAsyncLifetime
 
     async Task Open()
     {
-        plugins = await PluginService.OpenAsync(rig.Plugins, Rig.Home, [new PaperFormat()], FakeClock.Lease, rig.Clock, until, new(Handed, StringComparison.Ordinal));
+        plugins = await PluginService.OpenAsync(rig.Plugins, Rig.Home, [new PaperFormat()], FakeClock.Lease, rig.Clock, until);
         running = plugins.RunAsync();
     }
 
@@ -223,11 +224,44 @@ public sealed class PluginTests : IAsyncLifetime
         answer = (_, _, _) => Task.FromResult<object>(PaperServer.Failing("no such note"));
         Assert.Equal("no such note", await Text(agent, Call("a"), ActFailed));
         answer = (_, _, _) => Task.FromResult<object>(PaperServer.Filing("drawn", "pixels"));
-        var said = (await Text(agent, Call("a")))!.Split('\n');
-        Assert.Equal("drawn", said[0]);
-        Assert.Equal("pixels", await OnDisk(said[1]["[Saved to ".Length..^1]));
-        answer = (_, _, _) => Task.FromResult<object>(new string('x', (1 << 20) + 1));
-        Assert.StartsWith($"[Saved to {Data}/", await Text(agent, Call("a")));
+        var drawn = await Reply(agent, Call("a"));
+        var file = Assert.Single(KeptFile.Of(drawn));
+        Assert.Equal(("drawn", "pixels"), (drawn.Text, await OnDisk($"{Rig.Home}/{file.Path}")));
+        Assert.StartsWith("notes-find.", file.Name);
+        var written = new string('x', (1 << 20) + 1);
+        answer = (_, _, _) => Task.FromResult<object>(written);
+        var told = await Reply(agent, Call("a"));
+        Assert.Contains("The file holds all of it", told.Text);
+        Assert.Equal(("notes-find.txt", (long)written.Length), (KeptFile.Of(told).Single().Name, KeptFile.Of(told).Single().Bytes));
+    }
+
+    [Fact]
+    public async Task What_a_tool_makes_lies_in_the_sessions_own_folder_as_it_reads_where()
+    {
+        await Install();
+        answer = (_, _, _) => Task.FromResult<object>(PaperServer.Filing("drawn", "pixels"));
+        var id = await rig.Running("find it");
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, Find, """{"fruit":"苹果"}"""));
+        var ended = Assert.IsType<SessionFact.ActEnded>(SessionFact.Read((await rig.Until(Rig.Written(ActOutcome, id)))[^1].Message));
+        var file = Assert.Single(ended.Result.Files!);
+        // The answer was given before the next call is served.
+        answer = (_, _, _) => Task.FromResult<object>("nothing");
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "b"), ActClass.Door, Find, """{"fruit":"plum"}"""));
+        await rig.Until(m => Rig.Written(ActOutcome, id)(m) && SessionFact.Read(m.Message) is SessionFact.ActEnded { Act.Id: "b" });
+        Assert.True(driver.Results.TryDequeue(out var text));
+        Assert.StartsWith("drawn\n", text);
+        Assert.Contains(file.Place, text);
+        Assert.Equal("pixels", await OnDisk($"/work/w/{file.Place}"));
+    }
+
+    [Fact]
+    public async Task A_skill_names_its_folders_as_the_system_its_session_is_on_opens_them()
+    {
+        rig.Processes.Sites = new();
+        await Install();
+        await using var agent = await Agent("a");
+        var call = Call("a", Sort, """{"arguments":"the shed"}""");
+        Assert.Equal($"Sort the shed by hand, from {FakeSites.Mount}{Folder}.", await Text(agent, call with { Attrs = call.Attrs.With("site", FakeSites.Garden) }));
     }
 
     [Fact]
@@ -235,7 +269,7 @@ public sealed class PluginTests : IAsyncLifetime
     {
         await Install();
         await using var agent = await Agent("a");
-        await Write($"{Data}/results", "a file where the folder has to be");
+        await Write($"{Rig.Home}/{KeptFile.Attachments}", "a file where the folder has to be");
         answer = (_, _, _) => Task.FromResult<object>(PaperServer.Filing("drawn", "pixels"));
         var said = (await Text(agent, Call("a")))!.Split('\n');
         Assert.Equal("drawn", said[0]);

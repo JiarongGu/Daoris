@@ -63,7 +63,7 @@ public sealed class HalClient(Handle handle)
             (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null, forReceipt);
     }
 
-    /// <summary>What the platform needs in every program's environment and how it names variables, for the caller to build its starts over
+    /// <summary>What the person's own programs are started with now and how the platform names variables, for the caller to build its starts over
     /// (<see cref="ProgramEnvironment.Start"/>): the service adds nothing the gate did not read. Of a <paramref name="site"/>, what its owner's own shell
     /// gives a program there, with how it names Daoris's folders. That can start the site, and is kept until it is asked for <paramref name="again"/>.</summary>
     public Task<CallResult<ProgramEnvironment>> EnvironmentAsync(DateTimeOffset deadline, CancellationToken cancel = default, string? site = null, bool again = false) =>

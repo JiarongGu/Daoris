@@ -33,7 +33,7 @@ public sealed partial class CopiesService
     readonly long budget;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
 
-    CopiesService(RecordWrites writes, string home, long budget, ProgramEnvironment? handed, Func<string, string> portable, Func<string, string?>? nativeSite)
+    CopiesService(RecordWrites writes, string home, long budget, Func<string, string> portable, Func<string, string?>? nativeSite)
     {
         this.writes = writes;
         this.nativeSite = nativeSite;
@@ -42,7 +42,7 @@ public sealed partial class CopiesService
         inbox = new(writes);
         var programs = new ProgramCalls(writes, inbox.ToldAsync);
         hal = programs.Hal;
-        git = new(programs, handed, CopySettings.For, nativeSite: nativeSite);
+        git = new(programs, CopySettings.For, nativeSite: nativeSite);
         repositories = new(git);
         folders = new(hal, writes, portable);
         registration = new(folders);
@@ -53,10 +53,10 @@ public sealed partial class CopiesService
     }
 
     public static async Task<CopiesService> OpenAsync(Handle handle, string home, long budget, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, ProgramEnvironment? handed, Func<string, string> portable, Func<string, string?>? nativeSite = null)
+        CancellationToken until, Func<string, string> portable, Func<string, string?>? nativeSite = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
-        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, handed, portable, nativeSite);
+        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, portable, nativeSite);
         const string watch = "copies.facts";
         var boot = handle.AtOpen(new(Member.Name)).Through;
         var through = await handle.DeclareAndJoinAsync(watch, Member.Publications, fromStart: true, until);

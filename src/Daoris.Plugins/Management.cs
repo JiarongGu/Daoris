@@ -77,7 +77,7 @@ public sealed partial class PluginService
 
     async Task<IReadOnlyList<Tool>> ListAsync(IPluginDriver driver, string root, Package package, string connector, CancellationToken ct)
     {
-        var environment = (await programs.EnvironmentAsync(ct).ConfigureAwait(false)).Start(handed?.Variables);
+        var environment = (await programs.EnvironmentAsync(ct).ConfigureAwait(false)).Start();
         using var files = await FilesAsync(root, ct).ConfigureAwait(false);
         var use = await InUseAsync(package.Id, files, root, package.Path, null, null, environment, ct).ConfigureAwait(false);
         var start = await driver.StartAsync(use, connector, ct).ConfigureAwait(false);

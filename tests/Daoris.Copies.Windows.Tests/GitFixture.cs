@@ -30,7 +30,8 @@ internal sealed class GitFixture(IProcesses system, CancellationToken ct, params
 {
     readonly Dictionary<string, string> environment = new(system.RequiredEnvironment)
         { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! };
-    internal ProgramEnvironment Handed => new(new Dictionary<string, string> { ["PATH"] = environment["PATH"] }, StringComparison.OrdinalIgnoreCase);
+    /// <summary>What the person has, as Hal reads it for a start.</summary>
+    internal IReadOnlyDictionary<string, string> Person() => new Dictionary<string, string> { ["PATH"] = environment["PATH"] };
 
     internal async Task InitAsync(FilePath repo)
     {

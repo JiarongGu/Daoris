@@ -24,14 +24,14 @@ public sealed partial class MapService
     Handle Handle => writes.Handle;
     readonly CommitReader git;
     readonly ProjectAnalysis analysis;
-    MapService(RecordWrites writes, ProgramEnvironment? handed) =>
-        (this.writes, git, analysis) = (writes, new(writes, handed), new(new(Readers.Starters), writes.Clock));
+    MapService(RecordWrites writes) =>
+        (this.writes, git, analysis) = (writes, new(writes), new(new(Readers.Starters), writes.Clock));
 
     public static IReadOnlyDictionary<string, Door> Doors => field ??= SettingsFile.ReadDoors(typeof(MapService), new(Member));
 
-    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, ProgramEnvironment? handed = null)
+    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until)
     {
-        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed);
+        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         string[] kinds = [.. RepositoryMap.Watched.Append(RuntimeProtocol.Opened).Append(RuntimeProtocol.Closed).Order(StringComparer.Ordinal)];
         // A group keeps the kinds it was made with, so what it reads is part of its name, as with the window's.
         var facts = "map.facts/" + Hashes.Over(kinds);

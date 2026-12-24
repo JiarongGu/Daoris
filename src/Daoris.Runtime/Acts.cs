@@ -51,7 +51,10 @@ public static partial class Machine
         // The record and the route keep the bare id. Whoever called ask needs to know how the answer gets through.
         var asked = end == ActEnd.Done && open.Intent.Door == Session.Ask;
         var along = asked ? Handing.Read(answer.Reply?.Message) : null;
-        Do[] then = s.Receives(act) ? [new Do.Result(act, end, asked ? Question.Receipt(text, along, RuntimeProtocol.SessionPrefix + s.Id) : text)] : [];
+        // A question's files are read above, and what a hand-back gives goes to whoever asked for it.
+        var made = !asked && open.Intent.Door != Session.HandBack && end != ActEnd.Refused && KeptFile.Of(answer.Reply!.Message) is { Count: > 0 } given ? given : null;
+        Do[] then = s.Receives(act) ? [new Do.Result(act, end, asked ? Question.Receipt(text, along, RuntimeProtocol.SessionPrefix + s.Id)
+            : made is null ? text : Window.Text(new(0, Entry.ActResult, text) { Files = made })) { Files = made }] : [];
         if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);
@@ -63,16 +66,17 @@ public static partial class Machine
         if (asked && Colleague.Read(answer.Reply!.Message) is { } colleague)
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the asker has stopped or ended"), [], recovery);
-            var (words, given) = Handing.Told(Question.Read(open.Intent.Input).Text, along);
+            var (words, enclosed) = Handing.Told(Question.Read(open.Intent.Input).Text, along);
             var start = new SessionFact.Requested(text, colleague.Role, colleague.Place, s.Folder, words, null, new(s.Id, act))
-                { Colleague = true, Lessons = colleague.Lessons, Companion = colleague.Companion, Origin = colleague.From, Files = given };
+                { Colleague = true, Lessons = colleague.Lessons, Companion = colleague.Companion, Origin = colleague.From, Files = enclosed };
             var step = Settled(s, held, start, then, recovery);
-            return publication.Past?.Open(step, text, words, RuntimeProtocol.SessionPrefix + s.Id, null, given) ?? step;
+            return publication.Past?.Open(step, text, words, RuntimeProtocol.SessionPrefix + s.Id, null, enclosed) ?? step;
         }
         long? question = asked ? answer.Seq : null;
         var files = end == ActEnd.Done && open.Intent.Door == Session.HandBack && answer.Reply!.Message.Body is { Length: > 0 } kept
             ? JsonSerializer.Deserialize<IReadOnlyList<KeptFile>>(kept, SessionFact.Wire) : null;
-        return Settled(s, held, Outcome(s, act, end, text, question: question) with { Files = files, With = along }, then, recovery);
+        var outcome = Outcome(s, act, end, text, question: question) with { Files = files, With = along };
+        return Settled(s, held, made is null ? outcome : outcome with { Result = outcome.Result with { Files = made } }, then, recovery);
     }
 
     /// <summary>What an answer proves of a door's act, none where it may have taken effect. The kernel refuses or times out only what nobody took.
