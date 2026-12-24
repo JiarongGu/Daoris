@@ -12,6 +12,9 @@ import { companionName } from "../core/settings.ts";
 import { changes, formOf, handable, slotOf, taskControls, taskLabel, titleOf, type Destination, type Slot } from "../core/tasks.ts";
 import { nameOf, reach } from "../core/team.ts";
 import { overview, useHanded, useOutputs } from "../core/outputs.ts";
+import { agentName } from "../core/branches.ts";
+import { useRolesAt } from "../core/roles.ts";
+import { successorFor } from "../core/unfinished.ts";
 import { Editor } from "./editor.tsx";
 import { listed, pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -205,6 +208,23 @@ function Learn({ row, store, draft, edit }: { row: Row; store: Store; draft: Dra
   </>;
 }
 
+/// Who goes on with the task: somebody in particular, as what they are there unless the person picks another role, or a role alone. What it will run on is told beside
+/// what it ran on, and the role the task has is one press away. What they should know besides goes along as a change of the task.
+function Successor({ row, store, draft, edit }: { row: Row; store: Store; draft: Draft; edit: Edit }) {
+  const at = groundOf(row), { roles } = useRolesAt(store, at), has = row.task!.role, on = (role: string) => { const cast = roles?.find(({ name }) => name === role)?.cast; return cast ? agentName(cast) : ui("unfinished.usual"); };
+  return <>
+    <Box layout="toolbar">
+      <Who store={store} at={at} companion={draft.companion} choose={companion => edit(successorFor(store, row, draft, companion))} />
+      <Text tone="soft">{ui("role")}</Text><RoleField source={{ store, at }} value={draft.role} edit={role => edit({ role: role || undefined })} />
+    </Box>
+    {draft.role && roles && <Box layout="toolbar">
+      <Text tone="muted">{ui("unfinished.runs", { role: draft.role, agent: on(draft.role) })} {draft.role !== has && ui("unfinished.was", { role: has, agent: on(has) })}</Text>
+      {draft.role !== has && <Button variant="ghost" onClick={() => edit({ role: has })}>{ui("unfinished.keep", { role: has })}</Button>}
+    </Box>}
+    <Field multiline lines={2} label={ui("unfinished.words")} value={draft.text} edit={text => edit({ text })} />
+  </>;
+}
+
 /// Whether an answer about the task as it was on screen has to be given again: Work moved it on meanwhile.
 const moved = (row: Row, draft: Draft) => draft.tree !== undefined && draft.tree !== row.task?.revision;
 
@@ -260,7 +280,7 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
         {steer && row.children.length > 0 && <Scope row={row} steer={steer} draft={draft} edit={edit} />}
         {(name === "learn" ? [...draft.withdraw ? [ui("tasks.effect.forget")] : whomOf(store, row, task && row, draft.audience ?? "project"), ...changedFrom(row)]
           : [task ? say({ key: "tasks.effect." + name }) : ui("handout.effect")]).map(line => <Text key={line} tone="soft">{line}</Text>)}
-        {steer && name !== "resume" && <Reached rows={store.read().rows} row={row} action={name} tree={draft.subtree} />}
+        {(steer && name !== "resume" || name === "reassign") && <Reached rows={store.read().rows} row={row} action={name} tree={draft.subtree} />}
         {name === "retrospective" && <>
           <Field label={ui("tasks.title")} value={draft.title} edit={title => edit({ title })} />
           <RoleField source={{ store, at: groundOf(row) }} value={draft.role} edit={role => edit({ role })} />
@@ -269,6 +289,7 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
         {name === "split" && (row.task
           ? <Splits store={store} draft={draft} row={row} edit={edit} files={row.task.materials.map(({ name }) => ({ id: name, name }))} />
           : <FromTalk store={store} draft={draft} row={row} edit={edit} />)}
+        {name === "reassign" && <Successor row={row} store={store} draft={draft} edit={edit} />}
         {name === "wait" && <WaitFor store={store} row={row} existing names={draft.tasks} choose={tasks => edit({ tasks })} />}
         {name === "learn" && <Learn row={row} store={store} draft={draft} edit={edit} />}
       </>}
@@ -276,7 +297,7 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
         files={name === "redirect" && !stale} current={task?.materials} />}
       <Box layout="actions" data-confirm="">
         <Button variant={name === "stop" || name === "abandon" || draft.withdraw ? "danger" : "primary"}
-          disabled={stale || actions.busy(id, name) || !!draft.reading || name === "wait" && !draft.tasks?.length || name === "split" && !handable(draft.parts) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
+          disabled={stale || actions.busy(id, name) || !!draft.reading || name === "wait" && !draft.tasks?.length || name === "reassign" && !draft.role?.trim() || name === "split" && !handable(draft.parts) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
             || name === "learn" && !draft.withdraw && (!draft.text.trim() || draft.text === draft.initial && !draft.why?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
         <Button onClick={() => leave(store.tasks.drop)}>{pressLabel("cancel")}</Button>

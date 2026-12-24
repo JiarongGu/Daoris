@@ -210,6 +210,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/223-words-for-the-person.md`|What the list, Home and the box say of a conversation, and what stays between Daoris and the agent|
 |`rebuild/224-handing-work-on-from-settings.md`|How a person sees, gives and takes back who can give whom work, from an empty home and without a file|
 |`rebuild/225-where-words-belong.md`|Say something for this answer, the task, the project or a role, and know whom it reaches and from when|
+|`rebuild/226-taking-up-unfinished-work.md`|Bring somebody new into a project, see what is unfinished there and have them go on with it where it stands|
 
 ## The rebuild's old notes (history)
 

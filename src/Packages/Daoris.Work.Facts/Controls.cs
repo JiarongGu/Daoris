@@ -68,6 +68,7 @@ public sealed partial class Board
         if (task.CanAccept) yield return WorkProtocol.Accepting;
         if (task.CanAbandon) yield return "abandon";
         if (task.Claimable) yield return "claim";
+        if (task.CanReassign) yield return WorkProtocol.Reassigned;
         if (task.Editable)
         {
             yield return "split";

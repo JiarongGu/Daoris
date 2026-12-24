@@ -21,12 +21,13 @@ Her card in *Settings › Companions* has a part of its own, **Where they work**
 |---|---|
 | Give her a project | *Give them a project*, then a workspace, a repository or a room. Those she has worked in come first. She gets the role she last had there |
 | Start a project with her | Type its name in that picker and choose *New project*. The assignment itself gives the workspace a place in the sidebar and opening before any work starts |
-| Say what she is there | The role in the line, then *What they do here* for the purpose in words |
+| Say what she is there | The role in the line, from those that project has, then *What they do here* for the purpose in words |
 | Have one room or repository differ | *Different somewhere…* in the line of its workspace, then its own role, purpose or *Take out* |
 | Have it follow again | *Same as* the workspace, or *Bring back* where she had been left out |
 | Take her out of one place | *Take out* |
 | Keep her in the assistant alone | *Back to the assistant*, once she is at several places. With one, *Take out* does it |
 | See what she is doing | The conversation in the line. It opens there. With nothing going on it is the last one |
+| Have her go on with what is unfinished there | The button in that line, under *Left unfinished here* ([226](226-taking-up-unfinished-work.md)) |
 | Change more of that project | The arrow beside its name opens its settings |
 
 A closed card says in one line where she works and how much is under way, or that she is only in the assistant. Closed cards keep one

@@ -34,7 +34,7 @@ static class Presses
         if (press.Row == "home" && press.Verb is "open" or "requirements" or "record" ||
             press.Row.StartsWith("requirements/task/", StringComparison.Ordinal) && press.Verb == "requirements" ||
             press.Row.StartsWith("task/", StringComparison.Ordinal) && press.Row.Length > 5 &&
-            (press.Verb is "claim" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "accept" or "abandon" or "learn"
+            (press.Verb is "claim" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "accept" or "abandon" or "learn" or "reassign"
                 || Board.Steering.Contains(press.Verb)) ||
             // A conversation opened directly has no task. What the person settles there is recorded from it, and work handed out there comes back to it.
             press.Row.StartsWith(prefix, StringComparison.Ordinal) && press.Row.Length > prefix.Length && press.Verb is "learn" or "split")
@@ -53,7 +53,7 @@ static class Presses
                 (start.ValueKind == JsonValueKind.True || start.ValueKind == JsonValueKind.String && start.ValueEquals("true")))
                 attrs = attrs.With("start", "true");
             if (press.Verb == "abandon") input["status"] = JsonSerializer.SerializeToElement("abandoned");
-            if (Board.Steering.Contains(press.Verb) || press.Verb is "land" or "accept" or "abandon")
+            if (Board.Steering.Contains(press.Verb) || press.Verb is "land" or "accept" or "abandon" or "reassign")
                 attrs = attrs.With("tree", press.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return Send(RuntimeProtocol.Act(press.Verb == "abandon" ? "status" : press.Verb), JsonSerializer.Serialize(input));
         }

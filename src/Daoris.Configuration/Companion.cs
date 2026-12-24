@@ -168,6 +168,9 @@ public sealed record Mate(string Id, string Name, string Ways, Post? Here, Immut
             duties.Length == 0 ? "" : "What these roles do there:" + duties, may }.Where(t => t.Length > 0));
     }
 
+    /// <summary>What the person calls this one, where the sender knows whom they named.</summary>
+    public static string? Called(Consumer? sender, string id) => Known(sender)?.FirstOrDefault(m => m.Id == id)?.Name;
+
     /// <summary>Why the sender cannot name this one, none where it can or where nothing says who there is.</summary>
     public static string? Missing(Consumer? sender, string id) => Known(sender) is not { } all || all.Any(m => m.Id == id) ? null
         : $"The person has named no companion {id}. There is: {string.Join(", ", all.Select(m => $"{m.Name} ({m.Id})"))}.";

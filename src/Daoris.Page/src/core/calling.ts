@@ -1,4 +1,7 @@
 import type { Permission, Row } from "../gen/views.ts";
+import { agentName } from "./branches.ts";
+import { groundOf, type Ground } from "./handing.ts";
+import { named } from "./input.ts";
 import { gistOf } from "./asked.ts";
 import { standing, untilOf } from "./navigation.ts";
 import { askRow } from "./press.ts";
@@ -6,6 +9,8 @@ import type { Rows, Screen } from "./store.ts";
 import { family } from "./tasks.ts";
 import { speakerOf } from "./circle.ts";
 import type { Named } from "./regulars.ts";
+import type { PlacedRole } from "./roles.ts";
+import { companionName } from "./settings.ts";
 import { waiting } from "./team.ts";
 import { label, say, ui } from "./translate.ts";
 
@@ -18,9 +23,25 @@ export const aboutOf = (rows: Rows, row?: Row) => {
   const task = taskOf(rows, row);
   return task ? ui("ask.task", { task: task.text ?? task.id }) : label(row?.title, row?.text);
 };
-export function cardWords(card: Permission, rows: Rows): Wait {
+/// The work an agent asks to take on, by the name the person knows it by: who would do it and as what, what that runs on where `roles` are known, and what goes
+/// along. It says so where that is not what the person is talking with. Nothing for any other act.
+export function takingOn(card: Permission, rows: Rows, settings?: Named, roles?: readonly PlacedRole[]): string | undefined {
+  const { task, companion, role: asked, text } = Object.fromEntries(card.kind === "act.reassign@1" && named(card.input ?? "") || []);
+  if (!task) return;
+  const work = rows.get("task/" + task), { request, resolved: now } = rows.get("session/" + card.session)?.evidence ?? {}, itself = !companion || companion === request?.companion;
+  const role = asked ?? (itself ? request?.role : work?.task?.role), cast = roles?.find(({ name }) => name === role)?.cast;
+  const other = cast && now && (cast.provider !== now.provider || cast.model && now.model && cast.model !== now.model);
+  return [work?.text ?? task, !itself && (companionName(settings, companion) ?? companion), role && ui("unfinished.as", { role }),
+    cast && (other ? ui("unfinished.otherModel", { agent: agentName(cast), now: agentName(now) }) : agentName(cast)), firstLine(text)].filter(Boolean).join(" · ");
+}
+/// Where the work is that a card asks to take on, for what its roles run on there.
+export const askedAt = (card: Permission | undefined, rows: Rows): Ground | undefined => {
+  const { task } = Object.fromEntries(card?.kind === "act.reassign@1" && named(card.input ?? "") || []), work = task && rows.get("task/" + task);
+  return work ? groundOf(work) : undefined;
+};
+export function cardWords(card: Permission, rows: Rows, settings?: Named): Wait {
   const session = rows.get("session/" + card.session), who = session?.named ?? session?.who ?? card.role ?? ui("ask.someone");
-  return { title: ui("ask.wants", { who: who.split(" · ")[0]!, action: say(card.action) }), about: aboutOf(rows, session), preview: firstLine(card.input) };
+  return { title: ui("ask.wants", { who: who.split(" · ")[0]!, action: say(card.action) }), about: aboutOf(rows, session), preview: takingOn(card, rows, settings) ?? firstLine(card.input) };
 }
 export const rowWords = (row: Row, rows: Rows, settings?: Named): Wait => row.kind === "task"
   ? { title: label(row.detail) ?? standing(row), about: ui("ask.task", { task: row.text ?? row.id }), preview: untilOf(row) ?? firstLine(row.task?.result?.findings) }
@@ -49,7 +70,7 @@ export function calling(call: (call?: Call) => void) {
       : fresh.find(([id, item]) => (opened || id.startsWith("ask/")) && !muted(seat(item)));
     opened ||= rows.has("attention");
     if (next) {
-      const [id, item] = next, { title, about, preview } = "id" in item ? rowWords(item, rows, settings) : cardWords(item, rows), others = live.size - 1;
+      const [id, item] = next, { title, about, preview } = "id" in item ? rowWords(item, rows, settings) : cardWords(item, rows, settings), others = live.size - 1;
       current = id;
       call({ place: rows.has(seat(item)) ? seat(item) : "home", title, text: [about, preview, others > 0 && ui("calling.more", { number: String(others) })].filter(Boolean).join("\n") });
     } else if (current && (!wanted || status.ready && !live.has(current))) {

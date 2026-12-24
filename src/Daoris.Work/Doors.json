@@ -72,7 +72,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the work of a project, most recently changed first: its requests and the parts handed to it. Name a repository, or for work with no repository its workspace and, for one room of it, the room. An agent that names none is given its own project's. Each lead precedes the parts on its own line in the order handed out; a part sent elsewhere is not listed here. Includes waits, holder, notes and results, and for a repository the candidate commit, requirements, landing proofs and delivery outcome.",
+      "description": "List the work of a project, most recently changed first: its requests and the parts handed to it. Name a repository, or for work with no repository its workspace and, for one room of it, the room. An agent that names none is given its own project's, or, where it has no project, what is in the folder it works in. Each lead precedes the parts on its own line in the order handed out; a part sent elsewhere is not listed here. Includes waits, holder, notes and results, and for a repository the candidate commit, requirements, landing proofs and delivery outcome.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
@@ -187,6 +187,19 @@
           "quotes": { "type": "array", "items": { "type": "object", "additionalProperties": false,
             "properties": { "text": { "type": "string", "minLength": 1 }, "line": { "type": "string", "minLength": 1 } } } },
           "withdraw": { "type": "boolean" }
+        }
+      }
+    },
+    "reassign": {
+      "kind": "act.reassign@1", "is": "tool",
+      "description": "In a conversation with the person, take on unfinished work that somebody else has or left, once the person wants you to. Name its task alone, and it is yours in the role you have here, on the model that role runs on: it goes on at once in a session of its own, not in this one. To keep the role the task has, name that role too. It then runs on that role's model, which can be another maker's than yours, so tell the person before you do. It is the same task, with its request, every change, its files, its folder, its draft and what others gave it, and its result goes to whoever asked for it. Whoever has it now stops. Put what the person said about it here in text: the next writer and the reader go by it. For somebody else, or for a part you handed out, name a companion, a role or both, as far as your role may hand work out. Work the person paused is not resumed by this, and a request the person answers after the work went to somebody else changes nothing. A companion alone keeps the role the task has, and its model. Look at what there is with status and unfinished true, and read one with status and its task before you take it. Never take work on unasked, and do not begin the same work anew instead.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "companion": { "type": "string", "minLength": 1, "description": "Who goes on with it, by companion id." },
+          "role": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 }
         }
       }
     },

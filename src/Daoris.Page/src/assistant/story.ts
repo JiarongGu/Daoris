@@ -17,7 +17,7 @@ export type Chapter = typeof chapters[number];
 
 const subjects: Record<Chapter, string[]> = {
   person: ["asked", "asks", "answered", "said", "unsaid", "interrupted", "redirect", "pause", "resume", "stop", "land", "person"],
-  hands: ["started", "continued", "handover", "agent", "move", "failed", "back", "limit", "helper", "consulted", "gave", "added", "returned", "unanswered", "unstarted", "released"],
+  hands: ["started", "continued", "handover", "agent", "move", "failed", "back", "limit", "helper", "consulted", "reassign", "gave", "added", "returned", "unanswered", "unstarted", "released"],
   results: ["result", "submitted", "reading", "pass", "fix", "unread", "overtaken", "checks", "landed", "readyToLand", "unchecked", "unchanged", "blocked", "stale", "done", "abandoned", "dropped"],
 };
 const about = new Map(Object.entries(subjects).flatMap(([chapter, keys]) => keys.map(key => ["views.story." + key, chapter as Chapter] as const)));

@@ -7,12 +7,15 @@ import type { Companion, Row as Line, SettingsView } from "../../gen/views.ts";
 import { canName, grounds, groundOf, type Ground } from "../../core/handing.ts";
 import type { Visit } from "../../core/navigation.ts";
 import { assignTo, kindOf, lastPlace, postsOf, retire, standing, type Post, type Standing } from "../../core/posts.ts";
+import { agentName } from "../../core/branches.ts";
 import { alike, groundIn, regularsAt, scopeFor, usualIn } from "../../core/regulars.ts";
+import { rolesIn, useRolesAt } from "../../core/roles.ts";
 import { heldBy, lockOf, placeWords, regularOf, scopeLabel } from "../../core/settings.ts";
 import type { Store } from "../../core/store.ts";
 import { label, listed, ui } from "../../core/translate.ts";
 import { CompanionAvatar } from "../../atoms/CompanionAvatar.tsx";
 import { toneOf } from "../rail.tsx";
+import { UnfinishedHere } from "../unfinished.tsx";
 import { Editor, Saved, Unsaved } from "./parts.tsx";
 
 type Part = { store: Store; view: SettingsView };
@@ -23,13 +26,15 @@ const icons = { workspace: "layers", repository: "folder", room: "hash" } as con
 function Entry({ store, view, person, one, command, title, name, kind, children }: Part & { person: Pick<Companion, "id" | "name">; one: Standing; command: string; title: ReactNode; name: string; kind?: string; children?: ReactNode }) {
   const { editor, actions } = store, { at, scope, usual, above } = one, key = "regulars." + person.id, workspace = at.workspace ?? "";
   const lock = lockOf({ store, view }, false, scope), held = heldBy({ store, view }, scope), draft = actions.draft("settings"), opened = draft.scope === scope && draft.key === key;
-  const same = alike(usual, above), roles = view.casts.flatMap(({ role }) => role ?? []), shown = opened ? regularOf(draft.text) : undefined;
-  if (usual?.role && !roles.includes(usual.role)) roles.push(usual.role);
+  // The roles are those of the place this line is of, which can have some that the settings on screen know nothing about.
+  const { roles: there = rolesIn(view) } = useRolesAt(store, at);
+  const same = alike(usual, above), roles = there.map(({ name, cast }) => ({ value: name, label: name, description: agentName(cast) || undefined })), shown = opened ? regularOf(draft.text) : undefined;
+  if (usual?.role && !roles.some(({ value }) => value === usual.role)) roles.push({ value: usual.role, label: usual.role, description: undefined });
   return <SettingsRow data-command={command} title={title} locked={lock} from={[kind, usual && above && ui(same ? "regulars.follows" : "regulars.differs", { workspace })].filter(Boolean).join(" · ")}
     note={!usual ? ui("regulars.left") : opened ? undefined : usual.for} state={<Saved store={store} view={view} setting={key} scope={scope} />}
     control={!usual ? <Button size="sm" disabledReason={lock} aria-label={ui("regulars.back") + " " + name} onClick={() => void editor.post(person.id, at, above)}>{ui("regulars.back")}</Button> : !opened && <>
       <Select look="quiet" aria-label={ui("regulars.role") + " " + name} value={usual.role ?? ""} disabled={!!lock} listWidth={220}
-        options={["", ...roles].map(role => ({ value: role, label: role || ui("regulars.anyRole") }))} onValueChange={role => void editor.post(person.id, at, { ...usual, role: role || undefined })} />
+        options={[{ value: "", label: ui("regulars.anyRole") }, ...roles]} onValueChange={role => void editor.post(person.id, at, { ...usual, role: role || undefined })} />
       <Button size="sm" disabledReason={held} aria-label={ui("regulars.for") + " " + name} onClick={() => editor.beginPost(person.id, at)}>{ui("regulars.for")}</Button>
       {above && !same && <Button size="sm" variant="ghost" disabledReason={lock} aria-label={ui("regulars.follow", { workspace }) + " " + name} onClick={() => void editor.post(person.id, at, above)}>{ui("regulars.follow", { workspace })}</Button>}
       {above ? <Button size="sm" variant="ghost" disabledReason={lock} aria-label={ui("regulars.leave") + " " + name} onClick={() => void editor.post(person.id, at)}>{ui("regulars.leave")}</Button>
@@ -105,7 +110,8 @@ export function Posts({ store, view, person, visit }: Part & { person: Companion
     {away && !posts.some(({ scope }) => scope === away) && <Unsaved store={store} view={view} setting={"regulars." + person.id} scope={away} />}
     {(posts.length > 0 || loose.length > 0) && <SettingsRows label={ui("regulars.where") + " " + person.name}>
       {posts.flatMap(post => [
-        entry(post, post.usual && <>{inside(post)}<Work work={post.work} visit={visit} place={row => { const at = groundOf(row); return scopeFor(at)?.scope === post.scope ? undefined : placeWords(at); }} /></>),
+        entry(post, post.usual && <>{inside(post)}<Work work={post.work} visit={visit} place={row => { const at = groundOf(row); return scopeFor(at)?.scope === post.scope ? undefined : placeWords(at); }} />
+          <UnfinishedHere store={store} visit={visit} places={[post, ...post.within].map(({ at }) => at)} name={person.name} hands={{ companion: person.id }} /></>),
         ...post.within.filter(({ scope }) => apart.includes(scope)).map(one => entry(one))])}
       {loose.length > 0 && <SettingsRow data-command="loose" title={ui("regulars.loose")} note={ui("regulars.loose.help")}><Work work={loose} visit={visit} place={row => placeWords(groundOf(row)) || ui("nav.assistant")} /></SettingsRow>}
     </SettingsRows>}

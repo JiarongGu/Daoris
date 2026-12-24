@@ -25,7 +25,10 @@ public sealed partial class WorkService
     {
         // A reader or helper has no task of its own to learn from; the writer holding it does.
         if (session is not null && task.Holder != session) throw new Refusal("Learn only from work you hold.");
-        return LearnAsync(read, new Origin(task.Id, null, task.Workspace, task.Repository, task.Role, task.Companion, task.Holder ?? task.LastSession, text => Board.PersonSaid(task, text)), input, author);
+        // A replacement can already be named while the old writer is still speaking.
+        var writer = session is null ? null : families.GetValueOrDefault(session)?.Writer;
+        return LearnAsync(read, new Origin(task.Id, null, task.Workspace, task.Repository, writer?.Role ?? task.Role,
+            writer is null ? task.Companion : writer.Companion, task.Holder ?? task.LastSession, text => Board.PersonSaid(task, text)), input, author);
     }
 
     Task LearnAsync(Read read, Conversation from, JsonElement input, string author) => LearnAsync(read,

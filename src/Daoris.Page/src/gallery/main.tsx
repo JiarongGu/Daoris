@@ -12,7 +12,7 @@ import { holdClock } from "../core/clock.ts";
 import type { Store } from "../core/store.ts";
 import { setLanguage, ui } from "../core/translate.ts";
 import { Window } from "../places/window.tsx";
-import { chapters, frameAddress, frames, height, kits, starts, states, returning, switches } from "./frames.ts";
+import { chapters, frameAddress, frames, height, kits, starts, states, returning, switches, welcoming } from "./frames.ts";
 import { find, type Said } from "./guide.ts";
 import { openCircle } from "./circle.ts";
 import { openParlour } from "./parlour.ts";
@@ -27,6 +27,7 @@ import { openSwitch } from "./switching.ts";
 import { Scaled, Studio } from "./studio.tsx";
 import { asked, openCompany } from "./company.ts";
 import { openWeekend } from "./weekend.ts";
+import { openWelcoming } from "./welcoming.ts";
 
 /// Whole pages beside the window's own preview, each opened as `?page=<name>` and linked from its bar.
 const pages: Record<string, { title: Said; draw: () => ReactNode }> = {};
@@ -71,7 +72,7 @@ async function open(id: string, moved?: (id: string) => void): Promise<Shown> {
   if (!states.includes(id)) throw new Error(`No fixture is called ${id}.`);
   holdClock(held);
   if (kits.includes(id)) return {};
-  return chapters.includes(id) ? openMarket(id, moved) : switches.includes(id) ? openSwitch(id) : returning.includes(id) ? openReturning(id) : id === "handed-out" ? openWeekend() : id === "asked" || id === "asked-there" ? openCompany(id === "asked" ? undefined : asked) : starts.includes(id) || ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? openParlour(id) : id === "circle" || id === "learned" || id === "regulars" ? openCircle(undefined, id === "regulars") : { store: await openFixture(id) };
+  return chapters.includes(id) ? openMarket(id, moved) : switches.includes(id) ? openSwitch(id) : returning.includes(id) ? openReturning(id) : welcoming.includes(id) ? openWelcoming(id) : id === "handed-out" ? openWeekend() : id === "asked" || id === "asked-there" ? openCompany(id === "asked" ? undefined : asked) : starts.includes(id) || ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? openParlour(id) : id === "circle" || id === "learned" || id === "regulars" ? openCircle(undefined, id === "regulars") : { store: await openFixture(id) };
 }
 
 const drawn = (id: string, { store }: Shown) => store ? <Window store={store} /> : <Kit id={id} />;
@@ -116,6 +117,10 @@ async function reveal(id: string, store?: Store) {
     const chip = document.querySelector<HTMLElement>(".du-prompt-run-switch [data-part=effort]")!;
     chip.focus();
     chip.click();
+    await frame();
+  }
+  if (id === "welcome-ways") {
+    document.querySelector<HTMLElement>("[data-rail-section='rail/unfinished'] li [aria-haspopup=menu]")!.click();
     await frame();
   }
   if (id === "along" || id === "keep") {

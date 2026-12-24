@@ -67,7 +67,7 @@ public sealed partial class WorkService
         return call.Files is { } files ? attrs.With(FilesAttr, files) : attrs;
     }
 
-    bool Cancelled(BoardItem task) => task.Stopping ||
+    bool Cancelled(BoardItem task) => task.Stopping || task.Due == Reassigned ||
         !Job(task).Automatic && (!claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested);
 
     async Task DispatchAsync(string id, long attempt, bool replay = false)

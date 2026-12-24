@@ -542,8 +542,9 @@ export class Actions {
     // A question that was answered leaves no reason behind.
     if (verb === "answer") this.put(box);
     else if (own && now) {
-      // The box of a new direction closes with what it opened. A task's title belonged to the request it named. Where the next one goes stays.
-      if (unchanged(draft, now)) this.put(box, verb === "branch" ? undefined : { ...now, ...emptied, ...verb === "open" ? { title: "" } : undefined });
+      // The title and the request for a check went with this task. Keep the place and who was chosen.
+      if (unchanged(draft, now)) this.put(box, verb === "branch" ? undefined : { ...now, ...emptied,
+        ...verb === "open" ? { title: "", direct: now.companion || now.role?.trim() ? true : undefined } : undefined });
       else if (!rewritten) this.put(box, remaining(now, draft));
     } else if ((verb === "start" || row.startsWith("map/") && verb !== "refresh") && unchanged(draft, now)) this.put(row, { ...now, ...emptied });
     // Where they come from went with the opening. Whoever the person turned to while it was on its way keeps their own.

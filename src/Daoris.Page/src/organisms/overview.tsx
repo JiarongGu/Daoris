@@ -32,6 +32,7 @@ import { Extensions, Rail, toneOf } from "./rail.tsx";
 import { Regulars } from "./regulars.tsx";
 import { TaskDesk } from "./task-desk.tsx";
 import { People } from "./team.tsx";
+import { Unfinished } from "./unfinished.tsx";
 import { partner } from "../molecules/people.ts";
 import "./overview.css";
 
@@ -173,6 +174,7 @@ export const Overview = part(function Overview({ store, visit }: { store: Store;
     "rail/progress": <Progress key={place} row={row} store={store} visit={visit} />,
     "rail/outputs": <Made key={place} row={row} store={store} visit={visit} />,
     "rail/parts": <Parts key={place} row={task ?? row} store={store} visit={visit} />,
+    "rail/unfinished": <Unfinished key={place} row={row} store={store} visit={visit} />,
     "rail/team": (task || members.length > 1) && <People members={members} current={place} store={store} visit={visit} />,
     "rail/regulars": <Regulars row={row} store={store} visit={visit} />,
     "rail/given": <Given key={place} row={row} store={store} visit={visit} task={task} />,

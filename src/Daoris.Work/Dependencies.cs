@@ -232,6 +232,31 @@ public sealed partial class Team
                 : "There is no matching task to steer.", "changed");
     }
 
+    /// <summary>Somebody else goes on with this task. <paramref name="self"/> is an agent that asks for it, who takes it on by naming nobody, as what it is here: in its own
+    /// role, on that role's model, and never quietly on those of whoever had it. A role alone is then the role it takes it in. What it was told about the work goes
+    /// along as a change of the request, so the reader has it too.</summary>
+    internal Message[] Reassign(BoardItem task, JsonElement input, string author, string? seat, Hands? self, IReadOnlyList<string> named)
+    {
+        string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString()!.Trim() : null;
+        var (role, companion) = (Given("role"), Given("companion"));
+        if (role is null && companion is null && self is null) throw new Refusal("Name who goes on with it: a companion, a role or both.");
+        // The same role is not the same one. An agent that is nobody in particular is its role alone.
+        var itself = self is not null && (companion is null ? self.Companion is not null || (role ?? self.Role) == self.Role : companion == self.Companion);
+        var to = itself ? self! with { Role = role ?? self.Role } : new Hands(role ?? task.Role, companion);
+        if (!task.CanReassign)
+            throw new Refusal(task.Settled || task.ReturnTo is not null ? $"Task {task.Id} is over ({task.ReturnTo ?? task.Status}). New words send it on: use redirect."
+                : $"Task {task.Id} is {task.DisplayState}. Somebody else can go on with it once it has come back.");
+        if (task.Holder is not null && task.Due != Reassigned && to == new Hands(task.Role, task.Companion)) throw new Refusal("They have it already.");
+        // Taking work on is not lifting a pause. Whoever may do that has resume for it.
+        if (author != Person && task.Paused) throw new Refusal($"Task {task.Id} is paused, and stays so until the person resumes it, or its lead with resume. Nothing was changed.");
+        // It takes work on in its own role or in the one the work was given. Giving it to anybody else is handing work out, and goes by the rule of split: a part on the
+        // lead's own line goes to any role, and everything else to whom the agent's setting names.
+        if (author != Person && !(itself && (to.Role == self!.Role || to.Role == task.Role)) && !(self is null && task.Within))
+            Placed(task, task.Title, task.Brief, to.Role, task.Workspace, task.Room, task.Plain ? null : task.Repository, create: false, named, person: false);
+        var change = Noting(task.Id, new(author, "", Reassigned, seat) { To = to });
+        return Given("text") is { } words ? [Noting(task.Id, new(author, words, "redirect", seat)), change] : [change];
+    }
+
     internal static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
     // The files an open or a change hands over, each under a name of its own within the batch; their source is whoever sent them.

@@ -88,6 +88,7 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
         : kind == RuntimeProtocol.HelperStart ? new("door.helper")
         : kind == RuntimeProtocol.HandOver ? new("door.handOver")
         : kind == RuntimeProtocol.ReadSource ? new("door.read_source")
+        : kind == RuntimeProtocol.Act(Work.WorkProtocol.Reassigned) ? new("door.reassign")
         : kind == RuntimeProtocol.Own(ActClass.Run) ? new("door.run")
         : new("views.action", new Dictionary<string, string>
         {

@@ -14,6 +14,9 @@ sealed class GrokDialect() : AcpDialect("grok")
     public override string? Tool(JsonElement call) => Meta(call).Said("name");
     public override string? Called(JsonElement call, string? kind, string? tool) => call.Field("rawInput").Said("tool_name");
 
+    public override bool OwnReply(string id, JsonElement result) =>
+        id == "skills-reload" && result.Field("result").ReadCount("reloaded") is >= 0;
+
     public override Report.LimitHit? Limit(JsonElement error) => string.Equals(error.Said("message"), "rate limited", StringComparison.OrdinalIgnoreCase) ? new() : null;
 
     public override TurnFacts Facts(JsonElement result)

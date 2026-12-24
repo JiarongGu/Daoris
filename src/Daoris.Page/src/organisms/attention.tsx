@@ -6,11 +6,12 @@ import { Menu } from "@daoris/ui/navigation";
 import { ComposerNotice, OptionPicker, PermissionRequest, PromptComposer, RequestCard, RequestChoices, RequestList, useChoiceKeys, type RequestItem } from "@daoris/ui/prompt";
 import type { Permission, Row } from "../gen/views.ts";
 import { answerWords, asked } from "../core/asked.ts";
-import { aboutOf, cardWords, rowWords } from "../core/calling.ts";
+import { aboutOf, askedAt, cardWords, rowWords, takingOn } from "../core/calling.ts";
 import { composing } from "../core/keys.ts";
 import { projectName, standing, untilOf, type Visit } from "../core/navigation.ts";
 import { overtakenOf } from "../core/outputs.ts";
 import { askRow, canRetry, controls, definite, written, type Operation } from "../core/press.ts";
+import { useRolesAt } from "../core/roles.ts";
 import { answer, held } from "../core/pressing.ts";
 import type { Rows, Store } from "../core/store.ts";
 import { changes, formOf, plain, taskControls, taskLabel } from "../core/tasks.ts";
@@ -38,11 +39,11 @@ function Words({ row, store, verb, name, hint = name, notices, current, start, s
 
 /// One live card. Its choices are the host's. While one of them is on its way, or nobody knows whether it arrived, only that same answer can go again.
 function Permit({ card, store, visit, more }: { card: Permission; store: Store; visit?: Visit; more: number }) {
-  const { actions } = store, { rows } = store.read(), row = askRow(card), session = rows.get("session/" + card.session);
+  const { actions } = store, { rows, settings } = store.read(), row = askRow(card), session = rows.get("session/" + card.session), { roles } = useRolesAt(store, askedAt(card, rows));
   const given = actions.operation(row, "answer"), refusal = given?.reply?.refusal, open = !given || !!refusal && definite(given.reply);
   const { answer: key, scope } = (given?.request.payload ?? {}) as { answer?: string; scope?: string };
   return <>
-    <PermissionRequest permission={permissionOf(card, session)} waiting={more} overComposer={false} details={<CardDetail card={card} />}
+    <PermissionRequest permission={permissionOf(card, session, takingOn(card, rows, settings, roles))} waiting={more} overComposer={false} details={<CardDetail card={card} />}
       about={session && <>{aboutOf(rows, session)} {visit && <TextButton onClick={() => visit(session.id, "answer")}>{ui("attention.conversation")}</TextButton>}</>}
       answering={open ? undefined : String(card.choices.findIndex(choice => choice.key === key && choice.args?.scope === scope))}
       note={actions.draft(row).text} onNoteChange={text => actions.edit(row, { text })}
@@ -126,9 +127,9 @@ function Decision({ row, store, visit }: Props) {
 
 const Evidence = ({ title, children }: { title: string; children: ReactNode }) => <Stack gap={1}><Text size="sm" weight="medium" tone="subtle">{title}</Text><Clamp lines={6}>{children}</Clamp></Stack>;
 
-const askItem = (card: Permission, { actions }: Store, rows: Rows): RequestItem => {
+const askItem = (card: Permission, { actions, read }: Store, rows: Rows): RequestItem => {
   const row = askRow(card), { from } = permissionOf(card, rows.get("session/" + card.session));
-  return { id: row, from, ...cardWords(card, rows), since: card.askedAt, deadline: card.deadline, status: progress(actions.operation(row, "answer")) };
+  return { id: row, from, ...cardWords(card, rows, read().settings), since: card.askedAt, deadline: card.deadline, status: progress(actions.operation(row, "answer")) };
 };
 const rowItem = (row: Row, { actions, read }: Store, rows: Rows): RequestItem => {
   const { settings } = read(), task = row.kind === "task", status = progress(actions.operation(row.id, task ? "redirect" : "send")) ?? (actions.unsent(row.id) === undefined ? undefined : ui("editor.draft"));

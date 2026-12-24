@@ -7,6 +7,7 @@ import {
 import type { Cast, PendingInput, Row } from "../gen/views.ts";
 import { agentOf, begin, draftOf as branchOf, folderOf, goOnWith, lastLine, open, over, pickFolder, setAside } from "../core/branches.ts";
 import { Column } from "../core/desk.ts";
+import { askedAt, takingOn } from "../core/calling.ts";
 import { destinations } from "../core/context.ts";
 import { conversationsToAsk } from "../core/exchange.ts";
 import { canHurry, inUse, openChoosing, waitsFor } from "../core/choosing.ts";
@@ -18,6 +19,7 @@ import { formOf, may, useRevising } from "../core/queue.ts";
 import { audienceOf, callsOf, interrupt, open as openTo, several } from "../core/circle.ts";
 import { matesAt } from "../core/regulars.ts";
 import { answer, handOut, held, talkOf } from "../core/pressing.ts";
+import { useRolesAt } from "../core/roles.ts";
 import { effortOf, seatRow, tuned } from "../core/running.ts";
 import type { Store } from "../core/store.ts";
 import { family, taskLabel } from "../core/tasks.ts";
@@ -127,7 +129,7 @@ type Props = { store: Store; place: string; editor: RefObject<PromptEditorHandle
 /// else, and it never goes away with words in it.
 export const Box = part(function Box({ store, place, editor, visit, go }: Props) {
   const { actions } = store, { rows, status, refusal, settings } = store.read(), row = rows.get(place)!, to = talkOf(store, row);
-  const { asks } = waiting(store.read(), family(rows, place), place), card = asks[0], asker = card && rows.get("session/" + card.session);
+  const { asks } = waiting(store.read(), family(rows, place), place), card = asks[0], asker = card && rows.get("session/" + card.session), { roles } = useRolesAt(store, askedAt(card, rows));
   const typing = useTyping(place, () => editor.current?.element?.closest("section")), stood = useRef<string>(undefined);
   const key = typing && stood.current || to?.key || place, talk = to?.key === key ? to : undefined;
   useLayoutEffect(() => { stood.current = key; });
@@ -187,7 +189,7 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
       options={[...steer.single ? [{ id: "single", name: ui("tasks.single") }] : [], { id: "tree", name: ui("tasks.tree", { number: String(steer.count) }) }]} />
       {handoff}</> : handoff}
     onSubmit={() => talk?.send()} onStop={to?.stop}
-    requestKey={request && askRow(request)} request={request && <PermissionRequest key={askRow(request)} permission={permissionOf(request, asker)} waiting={asks.length - 1}
+    requestKey={request && askRow(request)} request={request && <PermissionRequest key={askRow(request)} permission={permissionOf(request, asker, takingOn(request, rows, settings, roles))} waiting={asks.length - 1}
       note={actions.draft(askRow(request)).text} onNoteChange={text => actions.edit(askRow(request), { text })}
       details={<CardDetail card={request} />} onAnswer={({ choice, note }) => answer(store, request, Number(choice), note)} />} />;
 });

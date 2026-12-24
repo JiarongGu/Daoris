@@ -10,6 +10,7 @@ import { canRetry, definite, gist, placeOf, written, type Actions } from "../cor
 import { unsettled } from "../core/pressing.ts";
 import type { Store } from "../core/store.ts";
 import { lang, pressLabel, rule, toldOf, ui } from "../core/translate.ts";
+import { sameFolder } from "../core/where.ts";
 import { addQuote, attachmentsOf, fileActs, quotesOf, removeQuote } from "./draft.ts";
 import { speaker, voiceOf } from "./people.ts";
 
@@ -32,6 +33,7 @@ export function Notices({ actions, rows, told = [], visit, folderHeld }: {
     {[...open].map(operation => {
       const { request: { operationId: id, verb }, reply, draft, displaced } = operation;
       const words = reply?.refusal?.words, holder = words?.key === "views.folderHeld" && words.args?.session;
+      if (holder && !displaced && !sameFolder(draft.folder ?? "", actions.draft(operation.box).folder ?? "")) return null;
       return <ComposerNotice key={id} tone="warning" detail={displaced ? gist(draft) : undefined}
         onDismiss={reply && (() => definite(reply) ? actions.dismiss(id) : actions.discard(id))} acts={<>
           {holder && !displaced && folderHeld?.(holder, id)}

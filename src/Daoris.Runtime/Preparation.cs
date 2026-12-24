@@ -247,7 +247,8 @@ public sealed partial class RuntimeService
         var given = opened.Given!;
         // A helper takes its first pin from its parent's record. Later preparations use its own.
         var pin = session.Instructions ?? (session is { Borrows: true, Parent: { } owner } ? Table()[owner.Session].Instructions
-            : Lesson.Include(given.Instructions, session.Lessons) + (session.Parent is { } asker ? Colleague.Told(asker.Session, again: session.Origin is not null) : ""));
+            : Lesson.Include(given.Instructions, session.Lessons) + (session.Parent is { } asker ? Colleague.Told(asker.Session, again: session.Origin is not null)
+                : session is { Leased: false, ReadOnly: false } ? Profile.Unfinished(given.Doors) : ""));
         given = given with { Instructions = pin };
         life.Given = given;
         if (life.Work is null && p.Work is { } entered)

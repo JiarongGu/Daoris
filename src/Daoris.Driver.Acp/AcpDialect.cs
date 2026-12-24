@@ -88,6 +88,9 @@ public class AcpDialect(string provider)
     /// <summary>The model a new session names can be a suggestion until one is set. The model asked for is then set even where the session names it already.</summary>
     public virtual bool Suggests => true;
 
+    /// <summary>A program can print the reply to a request of its own beside the numbered ones we sent.</summary>
+    public virtual bool OwnReply(string id, JsonElement result) => false;
+
     /// <summary>The request that asks what fills the session, given at a notice that its model has just answered. The protocol has neither: its usage
     /// update gives a total alone.</summary>
     public virtual string? AsksContext(string method, JsonElement given) => null;

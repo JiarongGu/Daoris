@@ -104,7 +104,7 @@ public sealed partial class Team
             var task = team.Fold(change, Board.Latest + 1);
             if (!touched.Contains(task.Id)) touched.Add(task.Id);
             // The start may have won the race with a stop.
-            if (change.Kind == Claimed && task.Stopping) Apply(Offer(task.Id, change.Body));
+            if (change.Kind == Claimed && (task.Stopping || task.Due == Reassigned)) Apply(Offer(task.Id, change.Body));
             else if (change.Kind == Noted) Steered(before!, task, change.Re);
             else if (change is { Kind: Changed or Returning, Body: "abandoned" }) Withdraw(task, change.Re);
             if (before is { Settled: false } && task.Settled)
@@ -132,7 +132,7 @@ public sealed partial class Team
             // What a reader is judging by has changed, and what was written has not.
             else if (note.Added && team.Reread(task, sent) is { } again) Apply(again with { Re = again.Re ?? (again.Kind == Checking ? null : re) });
             if (task.Holder is not { } holder) return;
-            if (note.Stops) Apply(Offer(task.Id, holder));
+            if (note.LetsGo) Apply(Offer(task.Id, holder));
             // Runtime ends a root's helpers on a stop. Words reach just their addressee, so each helper at work is given them too.
             else if (note.Directs && !task.Stopping)
                 foreach (var helper in Board.Helpers(holder)) Apply(Offer(task.Id, helper, new([Grounds.Live(note)]), note.Author));
@@ -279,12 +279,15 @@ public sealed partial class Team
     internal Message Back(BoardItem part) => jobs[part.Id].Copy is { } copy
         ? new(Returning, part.Id) { Body = "abandoned", Text = copy.Branch } : new(Changed, part.Id) { Body = "abandoned" };
 
+    // A handover commits this room to another attempt. A failed start must not return it as an abandoned part.
+    static bool HandedOver(BoardItem task) => task.Notes.Any(n => n.Action == Reassigned);
+
     /// <summary>What a start that will not happen leads to. A pause, a stop, what is still out and what is due keep the task and its space for
     /// what comes next. Otherwise a part goes back to its lead, and a space no writer has used goes back with it; a project's used checkout stays.</summary>
     internal Message[] Unstarted(BoardItem task, string? why = null)
     {
         var (released, job) = (new Message(Released, task.Id) { Text = why }, jobs[task.Id]);
-        return task.Paused || task.Stopping || !task.WaitingFor.IsEmpty || task.Due is not null ? [released]
+        return task.Paused || task.Stopping || !task.WaitingFor.IsEmpty || task.Due is not null || HandedOver(task) ? [released]
             : task.Part ? [released, Back(task)]
             : why is null && job.Copy is not null && (task.Plain || job.Fresh) ? [released, new(Returning, task.Id) { Body = "ready" }]
             : [released];
@@ -317,10 +320,12 @@ public sealed partial class Team
             : [Noting(id, new(SessionPrefix + end.Session, words + Grounds.Handed(files), action) { Files = files })];
         Message[] Failed(string why) => [.. missed, new(Released, id) { Text = why },
             // What it handed out, or was told and never read, still gives the next writer something to go on with.
-            .. task.Part && !goesOn ? new[] { Back(task) } : []];
+            .. task.Part && !goesOn && !HandedOver(task) ? new[] { Back(task) } : []];
 
         if (task.Status == "abandoned") return [.. Said(null), new(Returning, id) { Body = task.Status, Text = jobs[id].Copy?.Branch }];
         if (task.Stopping) return [new(Released, id)];
+        // It was let go for somebody else. What it handed back meanwhile is what it leaves them.
+        if (task.Due == Reassigned) return [.. Said(Yielded), new(Released, id)];
         if (!back)
             // Only Runtime's own end of the lease at restart is a loss; a writer that failed before Daoris stopped keeps its failure.
             return end.Close?.Failed != LeaseEnded

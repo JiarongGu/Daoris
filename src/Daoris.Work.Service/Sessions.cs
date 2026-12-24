@@ -13,6 +13,7 @@ public sealed partial class WorkService
     sealed class Family(string root)
     {
         internal readonly string Root = root;
+        internal Hands? Writer;
         internal string? Task;
         internal long? Deferred;
         internal SessionFact.Closed? Close;
@@ -32,6 +33,8 @@ public sealed partial class WorkService
     // lesson recorded from it and for the work it hands out. What the person said and gave in it is the board's (Board.HeardIn).
     sealed record Conversation(string Session, Configuration.Place Place, string Role, string? Companion)
     {
+        /// <summary>The folder of the person's it was opened in, or none where Daoris made it one.</summary>
+        internal string? Folder { get; init; }
         internal SessionState State { get; set; }
         internal bool Over => State is SessionState.Done or SessionState.Failed;
         /// <summary>Stopped, it takes nothing until someone resumes it.</summary>
@@ -46,7 +49,7 @@ public sealed partial class WorkService
 
     void Converse(SessionFact fact)
     {
-        if (fact is SessionFact.Requested { Parent: null, Lease: null } start) conversations[start.Session] = new(start.Session, start.Place, start.Role, start.Companion);
+        if (fact is SessionFact.Requested { Parent: null, Lease: null } start) conversations[start.Session] = new(start.Session, start.Place, start.Role, start.Companion) { Folder = start.Own ? null : start.Folder };
         else if (!conversations.TryGetValue(fact.Session, out var conversation)) return;
         else if (fact is SessionFact.Became next) conversation.State = next.State;
         else if (fact is SessionFact.Closed close) conversation.State = close.Failed is null ? SessionState.Done : SessionState.Failed;
@@ -100,6 +103,7 @@ public sealed partial class WorkService
             if (request is { Parent: null, Lease: { } lease })
             {
                 var root = Root(request.Session);
+                root.Writer = new(request.Role, request.Companion);
                 leases[request.Session] = lease;
                 // A fast turn can be on record ahead of task.claimed.
                 if (board.All.FirstOrDefault(t => t.Status == "staffing" && Job(t).Copy?.Id == lease)?.Retrospective is { } source)

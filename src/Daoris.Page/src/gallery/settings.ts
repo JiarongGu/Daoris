@@ -83,6 +83,9 @@ export function settings(state: string) {
     files["rooms/garden/Planning"] = { version: 1, regulars: { wren: { role: "lead", for: "Reads the plan once more" } } };
     files["workspaces/field"] = { version: 1 };
   }
+  // A project with roles of its own, on two makers. On their card the newcomer has no place there yet.
+  if (state.startsWith("welcome")) files["workspaces/社区花园"] = { version: 1, regulars: state === "welcome-card" ? {} : { moss: { role: "finisher", for: "收尾和回信" } },
+    roles: { writer: { cast: { provider: "Meadow", model: "Summer" }, description: "写通知" }, finisher: { cast: { provider: "Grove", model: "Autumn" }, description: "收尾" } } };
   if (state === "settings-rejected") files["workspaces/garden"].defaults.instructions = false;
   const refused = () => files["workspaces/garden"]?.defaults?.instructions === false;
   const hash = (id: string) => files[id] ? id + "@" + (writes[id] ?? 1) : "";

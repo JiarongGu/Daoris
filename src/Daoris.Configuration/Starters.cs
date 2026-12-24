@@ -16,11 +16,16 @@ static class Starters
     static readonly JsonObject[] Declared = [.. new[] { "WorkDoors.json", "RecordDoors.json", "Starters.json" }.Select(f => Embedded(f)["doors"]!.AsObject())];
 
     /// <summary>The doors a template holds, each as whoever serves it declares it. Any role can be given one: a setting says only its cell, whoever made the role.</summary>
-    public static ImmutableSortedDictionary<string, Door> Doors { get; } = SettingsFile.Read(new(), new JsonObject
+    public static ImmutableSortedDictionary<string, Door> Doors { get; } = Declaring(Templates.SelectMany(t => Held(t.Value!)).Distinct());
+
+    /// <summary>What any role can be told to do, and none does before the person has said yes to it: to go on with work that somebody else has or left (note 226).
+    /// A setting can allow or refuse it, as any other.</summary>
+    public static ImmutableSortedDictionary<string, Door> Asking { get; } = Declaring(["reassign"]);
+
+    static ImmutableSortedDictionary<string, Door> Declaring(IEnumerable<string> doors) => SettingsFile.Read(new(), new JsonObject
     {
         ["version"] = 1,
-        ["doors"] = new JsonObject(Templates.SelectMany(t => Held(t.Value!)).Distinct()
-            .Select(door => KeyValuePair.Create(door, (JsonNode?)Declared.Select(d => d[door]).OfType<JsonNode>().First().DeepClone()))),
+        ["doors"] = new JsonObject(doors.Select(door => KeyValuePair.Create(door, (JsonNode?)Declared.Select(d => d[door]).OfType<JsonNode>().First().DeepClone()))),
     }.ToJsonString(), Scope.Machine).Doors;
 
     static IEnumerable<string> Held(JsonNode template) => template["doors"]!.AsArray().Select(d => d!.GetValue<string>());

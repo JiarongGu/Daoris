@@ -30,7 +30,7 @@ There is no second list and no copy.
 - **Refused, not left out.** A program at work keeps the tools it started with, and a role with all tools may do whatever no
   rule refuses. So an action taken away has to be refused by a rule. The next attempt to give work away is stopped, also in a
   conversation that is under way.
-- **What no starter holds is as it was.** Landing and accepting stay the person's. An action such as opening or pausing a task is
+- **What no starter holds is as it was**, except that [taking unfinished work on](226-taking-up-unfinished-work.md) asks the person each time. Landing and accepting stay the person's. An action such as opening or pausing a task is
   given to a role by a declaration in a file.
 - The preview before a start lists the actions a role has. It used to list the refused ones too.
 

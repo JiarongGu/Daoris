@@ -107,7 +107,7 @@ public sealed partial record SettingsFile
                     if (door.Is is DoorIs.Own or DoorIs.Plugin || Glob.Wild(door.Kind) || door.Kind != RuntimeProtocol.Act(name)
                         || name.StartsWith("own.", StringComparison.Ordinal) || name.StartsWith("plugin.", StringComparison.Ordinal)
                         // A declaration is everybody's until a setting refuses it, so a checkout's would hand out a starters' action the settings gave nobody.
-                        || Starters.Doors.ContainsKey(name) || Profile.BuiltInDoors.ContainsKey(name))
+                        || Starters.Doors.ContainsKey(name) || Starters.Asking.ContainsKey(name) || Profile.BuiltInDoors.ContainsKey(name))
                         throw Refused(key, "a new, exact tool action without a reserved name");
                     Add(name, door, key);
                 }

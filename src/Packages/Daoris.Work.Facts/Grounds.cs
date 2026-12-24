@@ -43,7 +43,7 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
     /// <summary>A writer's start: its assignment, what the last session left behind, the draft it is to correct with the findings on it, what was
     /// already done for it and given to it, what others left for it, and what it is still owed.</summary>
     public static Grounds Start(BoardItem task, Board board) =>
-        Assignment(task).Then([.. Room(task, board), .. Before(task), .. Revision(task), .. Acts(task, board.Unaccounted(task)), .. Learned(task, board), .. StillOpen(task, board), .. Notes(task),
+        Assignment(task).Then([.. TakingOver(task), .. Room(task, board), .. Before(task), .. Revision(task), .. Acts(task, board.Unaccounted(task)), .. Learned(task, board), .. StillOpen(task, board), .. Notes(task),
             new(StillOut(task, board))]);
 
     // The account of what was done already holds a short result whole.
@@ -175,6 +175,15 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
     static IEnumerable<Statement> Fix(BoardItem task) => task.Delivery != "fix" ? [] : [new(FixLine),
         .. task.Notes.Reverse().Where(n => n.Author == DeliveryProtocol.Author).Select(n => Under(n.Author, n.Text, new("findings", n.Author, task.Id)))];
 
+    // Work's own word to somebody who was given what another had begun. What that one left follows under its own headings.
+    static IEnumerable<Statement> TakingOver(BoardItem task)
+    {
+        if (task.Relieved is not { } before) yield break;
+        yield return new($"\n\n[Taking over]\nUntil now {before.As} had this, in {SessionPrefix}{before.Session}. {(before.By == Person ? "The person" : before.By)} gave it to you."
+            + " Go on from where it stands: look at what is in this folder first, keep what is settled, and do not redo what is done."
+            + " What was asked, said and brought back so far stands here, and the result still goes to whoever asked for it.");
+    }
+
     // Its words as it stopped to wait, the branch of commits that did not land, or the landing the change goes on from.
     static IEnumerable<Statement> Before(BoardItem task)
     {
@@ -217,7 +226,7 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
         return older == 0 ? kept : [new($"\n\n[{older} earlier {(older == 1 ? "note" : "notes")} left out]"), .. kept];
     }
 
-    static string Cut(string text) => text.Length <= NotesBound ? text : text.Start(NotesBound - CutMark.Length) + CutMark;
+    internal static string Cut(string text) => text.Length <= NotesBound ? text : text.Start(NotesBound - CutMark.Length) + CutMark;
 
     internal const string Earlier = "\n(It answers what was asked before the latest change.)";
 
@@ -231,6 +240,6 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
         + " Hand back the complete result the person asked for. Leave the review history in the task record unless requested.";
 
     // Characters of notes a start carries: the newest that fit, so a long history cannot crowd out the request.
-    const int NotesBound = 8000;
+    internal const int NotesBound = 8000;
     internal const string CutMark = "\n[cut: the note goes on]";
 }

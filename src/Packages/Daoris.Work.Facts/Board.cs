@@ -13,6 +13,9 @@ namespace Daoris.Work;
 /// <summary>What a session had just told the person when it stopped for them: the question, whole, that their next words answer.</summary>
 public sealed record LastSaid(string Session, string Text);
 
+/// <summary>Who does a task: the role it is done in, and the companion who does it where that is somebody in particular.</summary>
+public sealed record Hands(string Role, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Companion = null);
+
 /// <summary>A seat names the channel of a root note (note 53), never another author.</summary>
 public sealed record Note(string Author, string Text, string? Action = null, string? Seat = null)
 {
@@ -38,9 +41,14 @@ public sealed record Note(string Author, string Text, string? Action = null, str
     /// <summary>How the task stood when Work told someone that it does not move, and whom (note 77).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Standing? Standing { get; init; }
+    /// <summary>Whom the task was given to with this note.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Hands? To { get; init; }
     /// <summary>When it went on the record: a start or an offer carries the notes up to its own time.</summary>
     internal long At { get; init; }
     internal bool Stops => Action is "stop" or "pause";
+    /// <summary>Whoever is at the task, or about to start on it, is let go.</summary>
+    internal bool LetsGo => Stops || Action == Reassigned;
     /// <summary>Part of the request from here on: a change, or whatever the person said on the task by any door.</summary>
     internal bool Directs => Action == "redirect" || Added;
     /// <summary>The person's words beside the request, which change neither who writes it nor what is under way, but which every later reader judges by.</summary>
@@ -154,6 +162,9 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal Heard Heard => new(Opening, Notes) { Corrections = Corrections };
     /// <summary>The writers a restart took one after another. Any other reason to start ends the run of them.</summary>
     internal int Replacements { get; init; }
+    /// <summary>Who had it until it was given to somebody else, whose first start says so.</summary>
+    internal Predecessor? Relieved { get; init; }
+    internal sealed record Predecessor(string Session, string As, string By);
     // Runtime can relay a conversation before Work records the accepted start.
     internal string? StartingWriter { get; init; }
     public string? LastSession { get; internal init; }
@@ -254,6 +265,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>The person can take the newest version of plain work as its result while no writer is at it, read or not. A part answers its lead,
     /// and a repository's change its own checks.</summary>
     internal bool CanAccept => Plain && !Part && Holder is null && !Settling && Status is "ready" or "waiting" or "checking" or "person" && Latest is not null;
+    /// <summary>Somebody else can go on with it. What is being read or checked has nobody to relieve, and what is over is sent on with new words.</summary>
+    internal bool CanReassign => Retrospective is null && ReturnTo is null && Status is "ready" or "waiting" or "staffing" or "working" or "readyToLand" or "person";
     internal bool CanAbandon => Holder is null && !Paused && Status is "ready" or "waiting" or "readyToLand" or "person";
     public ImmutableList<Requirement> Requirements { get; internal init; } = [];
     public ImmutableList<LandingProof> Landings { get; internal init; } = [];
@@ -346,6 +359,7 @@ public sealed partial class Board
     internal Board(Board from)
     {
         (items, pending, helpers, last, given) = (new(from.items), new(from.pending), new(from.helpers), new(from.last), new(from.given));
+        spoken = new(from.spoken);
         // Lessons and conversations change only by facts of others.
         (Guidance, talks, Latest, time) = (from.Guidance, from.talks, from.Latest, from.time);
     }
@@ -437,6 +451,20 @@ public sealed partial class Board
     // The last thing each session said in its turn, whether it stopped there with no answer yet, and the entry that answered it.
     readonly Dictionary<string, (string Text, bool Open, int By)> last = [];
 
+    // What each writer has said in its own conversation, for whoever goes on when it hands nothing back: the latest that fits, in order, with how much was left out.
+    readonly Dictionary<string, Spoken> spoken = [];
+    sealed record Spoken(ImmutableList<string> Texts, int Dropped)
+    {
+        internal Spoken And(string text)
+        {
+            var (texts, dropped) = (Texts.Add(text), Dropped);
+            for (var size = texts.Sum(t => t.Length); texts.Count > 1 && size > Grounds.NotesBound; dropped++) (size, texts) = (size - texts[0].Length, texts.RemoveAt(0));
+            return new(texts, dropped);
+        }
+        internal string? Except(HashSet<string> known) => Texts.RemoveAll(known.Contains) is not { IsEmpty: false } left ? null
+            : (Dropped == 0 ? "" : $"[{Dropped} earlier {(Dropped == 1 ? "passage" : "passages")} left out]\n\n") + string.Join("\n\n", left.Select(Grounds.Cut));
+    }
+
     void Hear(SessionFact fact)
     {
         if (fact is SessionFact.Entered { Entry: { Kind: Entry.Said, Text: var words } }) last[fact.Session] = (words, false, 0);
@@ -445,6 +473,8 @@ public sealed partial class Board
         else if (fact is SessionFact.Unsaid gone && last.TryGetValue(fact.Session, out var asked) && asked.By == gone.Entry) Mark(fact.Session, open: true);
         // Its next turn asks for itself.
         else if (fact is SessionFact.TurnStarted or SessionFact.Closed) last.Remove(fact.Session);
+        if (fact is SessionFact.Requested { Parent: null, ReadOnly: false, Lease: not null }) spoken[fact.Session] = new([], 0);
+        else if (fact is SessionFact.Entered { Entry: { Kind: Entry.Said, Text: var more } } && spoken.TryGetValue(fact.Session, out var before)) spoken[fact.Session] = before.And(more);
     }
 
     void Mark(string session, bool open, int by = 0)
@@ -566,6 +596,10 @@ public sealed partial class Board
             if (change.Kind == Released && !next.Stopping && Unread(holder)) next = next with { Due = next.Due ?? "woken" };
             pending.Remove(holder);
             next = next with { Settling = helpers.ContainsValue(holder) };
+            // A draft or a title that stands only in the conversation is progress too. What the person answered is on the request already, with the answer.
+            if (spoken.Remove(holder, out var said) && change.Kind == Released && next.Left?.Author != SessionPrefix + holder
+                && said.Except([.. next.Notes.Where(n => n.Answers?.Session == holder).Select(n => n.Answers!.Text)]) is { } words)
+                next = next with { Left = new(SessionPrefix + holder, words, Yielded) { At = version } };
         }
         next = Update(next, version);
         if (prior is null && next.Conversation is { } conversation) given[conversation] = given.GetValueOrDefault(conversation, []).Add(next.Id);
@@ -726,6 +760,7 @@ public sealed partial class Board
                 // Whoever was at it, or checked what it submitted, is cut short, so the resume has someone go on. New words already due stay the reason.
                 "pause" when task.Holder is not null || task.Status is "staffing" or "checking" => next with { Due = task.Due ?? Interrupted },
                 "redirect" => Redirect(next, version),
+                Reassigned => InOtherHands(next, note),
                 // Its verdict and findings stay as they were read. Nothing the task still waited for can change what was accepted.
                 Accepting => Ended(next) with { Draft = task.Latest! with { Accepted = true, Through = version }, Earlier = null, Left = null, Delivery = "accepted",
                     Paused = false, Stopping = false },
@@ -742,7 +777,9 @@ public sealed partial class Board
                 // A replacement names the lost session. Resuming after a pause has no such predecessor.
                 Replacements = change.Text == "resume" && change.Body.Length > 0 ? task.Replacements + 1 : 0,
                 Delivery = task.Delivery == "fix" ? "fix" : null, Rereading = false },
-            Claimed => task with { Holder = change.Body, LastSession = change.Body, StartingWriter = null, Status = "working", Due = null, Failures = [],
+            // A start that won the race with somebody else's is let go at once (Team), and theirs is still due.
+            Claimed => task with { Holder = change.Body, LastSession = change.Body, StartingWriter = null, Status = "working", Failures = [],
+                Due = task.Due == Reassigned ? task.Due : null, Relieved = task.Due == Reassigned ? task.Relieved : null,
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
             WorkProtocol.Waiting => task with { Status = task.Holder is null ? "waiting" : task.Status,
                 WaitingFor = [.. task.WaitingFor.Union(Read<ImmutableList<string>>())] },
@@ -786,6 +823,14 @@ public sealed partial class Board
             || !task.Plain && !task.Part && task.LastSession is null && task.Children.IsEmpty) return task;
         return prior.Settled && task.Part ? Starting(task, "redirect") : task with { Due = "redirect" };
     }
+
+    // The same task with somebody else at it. Its space, its words and whoever waits for its result stay as they are. A part that is to start with
+    // others' answers still waits for them.
+    static BoardItem InOtherHands(BoardItem task, Note note) => task with
+    {
+        Role = note.To!.Role, Companion = note.To.Companion, Paused = false, Stopping = false, Dropped = false, Due = task.Held is null ? Reassigned : task.Due,
+        Relieved = task.Relieved is { } first ? first with { By = note.Author } : task.LastSession is { } session ? new(session, Grounds.To(task), note.Author) : null,
+    };
 
     static BoardItem Handed(BoardItem task, Message change, string text, long version)
     {

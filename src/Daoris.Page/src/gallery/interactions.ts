@@ -4,6 +4,7 @@ import { lang, pressLabel, setLanguage, ui } from "../core/translate.ts";
 import { impact, watch } from "./rows.ts";
 import { line, sample as morning } from "./returning.ts";
 import { sample } from "./switching.ts";
+import { given as handed } from "./welcoming.ts";
 
 // Allow React to commit a scheduled change and the browser to lay it out.
 export const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -19,7 +20,7 @@ export const checks = {
   "settings-permissions": permissions, "settings-extensions": extensions, "settings-grants": grants, "settings-conflict": conflict, "settings-rejected": rejected, "account-menu": menu,
   switch: change, "switch-tuned": retuned, "switch-tuning": queued, circle: each, "switch-waiting": awaited, "switch-refused": stays, "switch-program": unnamed, "switch-unread": unread,
   refused: () => draft(false), ask: () => draft(true),
-  history: () => history(false), restart: () => history(true), "return-line": resumed, "return-taken": wentOn, "return-unsent": unsent,
+  history: () => history(false), restart: () => history(true), "return-line": resumed, "return-taken": wentOn, "return-unsent": unsent, welcome: welcomed, "welcome-give": relieved, "welcome-card": placed,
 };
 
 type Fiber = { type: unknown; flags: number; stateNode: unknown; child?: Fiber; sibling?: Fiber; alternate?: Fiber };
@@ -424,6 +425,50 @@ async function wentOn() {
   const before = document.querySelector("main .du-conversation-flow-room")!.textContent;
   await click(dock().querySelector<HTMLElement>("[data-command=successor]")!);
   await until("The one who has the work now did not open", () => document.querySelector("main .du-conversation-flow-room")?.textContent?.includes("接着从第七块往下改") && before !== document.querySelector("main .du-conversation-flow-room")!.textContent);
+}
+
+// What stands still is beside the talk. Its button opens on the roles they can do it in, each with its model. Nothing is given before one of them is chosen, and then
+// just that task.
+const ways = () => [...document.querySelectorAll<HTMLElement>("[data-du-nav-layer][data-state=open] [role=menuitem]")];
+async function goOnAs(role: string, model: string, ...others: string[]) {
+  await until("The ways to go on do not open", () => ways().length > 1);
+  for (const words of [role, model, ...others]) if (!ways().some(way => way.textContent.includes(words))) throw Error("Not said before the press: " + words);
+  if (handed.length) throw Error("Opening the choice gave the work away");
+  await click(ways().find(way => way.textContent.includes(ui("unfinished.as", { role })))!);
+}
+async function welcomed() {
+  const group = () => column().querySelector<HTMLElement>(`[data-rail-section="rail/unfinished"]`)!, line = (task: string) => group().querySelector<HTMLElement>(`[data-command="${task}"]`)!.closest("li")!;
+  const give = () => line("task/22").querySelector<HTMLElement>(`[aria-label="${ui("unfinished.give", { name: "Moss", task: "座位表" })}"]`);
+  if (handed.length || !group().textContent.includes("座位表") || group().textContent.includes("接驳车时刻")) throw Error("The work that was left is not told as it stands");
+  await click(give()!);
+  await goOnAs("finisher", "Grove · Autumn", "writer", "Meadow · Summer", ui("unfinished.kept"));
+  await until("What became of the press is not told on its line", () => line("task/22").textContent.includes(ui("tasks.done.reassign")) && !give());
+  if (JSON.stringify(handed) !== JSON.stringify([{ row: "task/22", payload: { companion: "moss", role: "finisher" } }])) throw Error("Not given once, to the one in this talk and as what they are: " + JSON.stringify(handed));
+  if (!document.querySelector("main")!.textContent.includes("要我接哪一件")) throw Error("The talk was left");
+}
+
+// The form begins with what they are there, says what it runs on now and before, and goes back to the task's own role at a press.
+async function relieved() {
+  await until("The form does not say what it will run on", () => column().textContent.includes(ui("unfinished.runs", { role: "finisher", agent: "Grove · Autumn" })) && column().textContent.includes(ui("unfinished.was", { role: "writer", agent: "Meadow · Summer" })));
+  for (const words of [ui("tasks.effect.reassign"), "Wren"]) if (!column().textContent.includes(words)) throw Error("The form does not say: " + words);
+  await click(button(ui("unfinished.keep", { role: "writer" }), column()));
+  await until("The role of the task did not come back", () => column().textContent.includes(ui("unfinished.runs", { role: "writer", agent: "Meadow · Summer" })));
+  await click(button(ui("tasks.confirm"), column()));
+  await until("The task was not given", () => handed.length === 1 && !column().querySelector("[data-confirm]"));
+  if ((handed[0]!.payload as { role: string }).role !== "writer") throw Error("The role that was kept did not go along");
+}
+
+// The whole way from their card: a project that has roles of its own, one of them for this companion, and then the work that stands still there.
+async function placed() {
+  const post = () => main().querySelector<HTMLElement>(`[data-command^="post/"]`)!;
+  await choose([...named("posts").querySelectorAll<HTMLElement>("button")].find(field => field.ariaLabel?.startsWith(ui("regulars.assign")))!, "社区花园");
+  await until("The project is not listed", post);
+  if (handed.length) throw Error("Giving them the project started something");
+  await choose(post().querySelector<HTMLElement>(`[aria-label^="${ui("regulars.role")}"]`)!, "finisher");
+  await until("What they are there was not kept", () => post().querySelector(`[aria-label^="${ui("regulars.role")}"]`)!.textContent!.includes("finisher"));
+  await click(button(ui("unfinished.give", { name: "Moss", task: "座位表" }), post()));
+  await goOnAs("finisher", "Grove · Autumn", "Meadow · Summer");
+  await until("Their card does not say that the work is theirs", () => handed.length === 1 && post().textContent.includes(ui("tasks.done.reassign")));
 }
 
 // One line over the box names what waits, leads to it, and then names the next.

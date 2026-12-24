@@ -117,7 +117,7 @@ The person's opening stands bare where it stands alone. Every other block begins
 
 | Session | Given |
 |---|---|
-| Writer | The request. In a fix, Delivery's findings whole. In plain work, the last draft nobody approved, with its findings. Last, what others left on the task: agents' notes and why the last attempt came back |
+| Writer | The request. In a fix, Delivery's findings whole. In plain work, the last draft nobody approved, with its findings. What the writer before said in its conversation and nobody answered, and who had the task where [it was given to somebody else](226-taking-up-unfinished-work.md). Last, what others left on the task: agents' notes and why the last attempt came back |
 | Reader | The request, the [answers behind a part's reply](71-relay.md), the writer's note calls the request or result quotes, and the result. Never the findings, an earlier draft or any other note |
 | Child on the line | The parent's request at the split, then its own words. Nothing the parent's writer was fixing or had noted |
 | Part | Its lead's words and the files the lead named |
@@ -150,7 +150,8 @@ the agent. Work checks the same schema on the bus. Broadcast the request with a 
 a fresh key per operation and the JSON object as the body. Retry with the same key.
 `act.done@1` carries the resulting task or list as JSON in the reply text.
 `runtime.refused@1` gives the reason. Work checks the repository named by the request
-or the task against the session's stamped `place`. A session can act on its own ordinary task.
+or the task against the session's stamped `place`. A session can act on its own ordinary task. One the person talks with directly can also read
+the unfinished ones of its project and [take one on](226-taking-up-unfinished-work.md).
 A lead with a steering tool can direct work it assigned across projects. The window can reach every board.
 
 | Door | Arguments | Result |
@@ -160,9 +161,10 @@ A lead with a steering tool can direct work it assigned across projects. The win
 | `act.retrospective@1` | a `repository` or `workspace`, `title`, `role` and either a settled `task` or an interval and place [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
 | `act.board@1` | `repository` or `workspace`, optional `room` | The lines working there, including assignments received from elsewhere. Each task gives its `parent`, `part`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
+| `act.reassign@1` | `task`, and `companion`, `role` or both. Optional `text` | [Somebody else goes on](226-taking-up-unfinished-work.md) with an unfinished task where it stands. An agent in conversation with the person names nobody to take it on itself, in its own role, and gives it to others only as it may hand work out. Whoever has it is let go, and the next one starts by itself. `text` is recorded as a change of the request. |
 | `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery, which lands it once ready even with `autoLand` false. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.accept@1` | `task` id | The person takes the newest version of plain work as its result, read or not. Work checks the revision displayed by the window, ends the reading and the parts still out, and gives the room back ([note 101](101-results-kept.md)). |
-| `act.status@1` | `task` and optional `status`, or `colleagues` | Read the task, or report `working` or `abandoned`. With `colleagues` true it lists [whom work here can be given to by name](156-usual-companions.md) and touches no task. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
+| `act.status@1` | `task` and optional `status`, or `colleagues`, or `unfinished` | Read the task, or report `working` or `abandoned`. With `colleagues` true it lists [whom work here can be given to by name](156-usual-companions.md) and touches no task. With `unfinished` true it tells an agent in conversation with the person [what is not finished in its project](226-taking-up-unfinished-work.md), and `after` goes on in a long list. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. The person's note joins [the request](#what-a-session-is-given) and is offered to the sessions at work. An agent's is for the task's later writers. |
 | `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace`, `repository` and `create`. Optional `tasks` and `ordered` | Open children together in input order. Each starts by itself once the tasks it needs are back, on the same line too. |
 | `act.wait@1` | `task` and `tasks`, an array of ids | Wait for the named tasks on the same board. Children are waited for already. Return the task immediately. Plain work can wait within its workspace. |

@@ -13,13 +13,15 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task and its state. Omit task for your own claim, or in a conversation the person opened with you for everything handed out from it. Report progress as working. hand_back ends your session and passes on what your brief asks for, to be checked by another agent; nothing is passed on before it. With parts still out, hand_back leaves your words for whoever goes on when they are back; read what you handed out with status and its task. A read-only retrospective reads its source, then hands back proposal text. Abandonment is final. Abandon an idle task to give back its folder. With colleagues true, and nothing else, it tells how things stand now with those you can name as companion in split and ask: who usually works in this project, whom else the person has named, where else each of them works and as what, and whom your role may hand work to.",
+      "description": "Read a task and its state. Omit task for your own claim, or in a conversation the person opened with you for everything handed out from it. Report progress as working. hand_back ends your session and passes on what your brief asks for, to be checked by another agent; nothing is passed on before it. With parts still out, hand_back leaves your words for whoever goes on when they are back; read what you handed out with status and its task. A read-only retrospective reads its source, then hands back proposal text. Abandonment is final. Abandon an idle task to give back its folder. With colleagues true, and nothing else, it tells how things stand now with those you can name as companion in split and ask: who usually works in this project, whom else the person has named, where else each of them works and as what, and whom your role may hand work to. In a conversation the person opened with you, unfinished true and nothing else tells what work is not finished in this project now, who has it and what became of it. A long list comes in parts, and after with the last task of one goes on to the next. Any of it can then be read by its task.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
           "task": { "type": "string", "minLength": 1 },
           "status": { "type": "string", "enum": ["working", "abandoned"] },
-          "colleagues": { "type": "boolean" }
+          "colleagues": { "type": "boolean" },
+          "unfinished": { "type": "boolean" },
+          "after": { "type": "string", "minLength": 1 }
         }
       }
     }

@@ -7,6 +7,43 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## The window went blank as a companion went on with a task
+
+After the handover the live list could already have just a heading for that task. A press still in sight put the heading
+back among unfinished tasks, so the next paint read a revision (or, when sorting, a holder) from absent details. The
+list now takes only full task rows, even with a press on record. The unfinished-work test renders a heading after the
+reply and again with the details restored. On the desktop the work itself continued and the result survived the reload.
+
+## Checking one task turned the next greeting into a task too
+
+After one companion handed in work for a check, choosing another for a plain conversation still left the check on.
+The submitted draft kept the previous request for review with its place and people. A successful submission now clears
+the review choice with the title, keeping the people and the place. The opening test covers the next draft. This came
+from a real greeting sent to the incoming companion outside the project.
+
+## An interrupted handover could lose the room, the answer or the author
+
+Stopping a delegated part marked it as dropped. Giving that same part to somebody else without new words left the mark
+in place, so the conversation never heard the result. A replacement that failed to start could instead send the room back as
+abandoned. Giving the work resets the mark, and after a handover a failed start or a failed session leaves its room ready
+to try again. A part that never changed hands still reports failure to its lead.
+
+While the first writer was stopping, learning used the incoming role and companion on the task. It now uses the writer
+recorded when the session was requested. TransferTests exercise the stop race, a failed sign-in followed by a third
+writer in the same room, a single answer home, and lessons for both audiences during the overlap.
+
+## A successful Grok skill refresh looked like a broken turn message
+
+When a second companion arrived, Grok printed a reply to its own `skills-reload` between our numbered requests. Reading
+that string as our numeric request id made a good reply look malformed. The Grok dialect recognises the reload count.
+The ACP turn test feeds the observed reply beside a broken line and verifies that the prompt still ends normally.
+
+## Choosing another folder left a route to the wrong conversation
+
+After a refused start, changing the folder left the previous folder's owner and its Open the conversation button
+beside the new choice. The notice now compares the submitted folder with the current one. An unsent draft still has
+its own way back. The window test changes folders after a refusal and checks both the notice and the words.
+
 ## A project's background could not be kept without a reason, and the page said the wrong thing of who gets it
 
 *Add* stayed grey until *Why* was filled in. The page and Work both held the person to the door that asks an agent for its reason.

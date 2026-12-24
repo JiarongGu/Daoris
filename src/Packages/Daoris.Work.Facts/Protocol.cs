@@ -24,7 +24,7 @@ public static class WorkProtocol
 
     /// <summary>The doors Work answers.</summary>
     public static IReadOnlyList<string> Doors { get; } = ["open", "requirements", "board", "claim", "status", "note", "split", "wait", "pause", "resume",
-        "stop", "redirect", "retrospective", "land", Accepting, "learn"];
+        "stop", "redirect", "retrospective", "land", Accepting, "learn", Reassigned];
 
     internal const string Name = "work";
     /// <summary>The author of what Work itself writes on a task, as the kernel would stamp it.</summary>
@@ -34,6 +34,8 @@ public static class WorkProtocol
     public const string Replied = "reply", Unanswered = "unanswered";
     /// <summary>The person's word that the newest version is the result.</summary>
     public const string Accepting = "accept";
+    /// <summary>Somebody else goes on with the task (note 226): the door, the note that says to whom, and why their writer starts.</summary>
+    public const string Reassigned = "reassign";
     /// <summary>What a writer said as it stopped to wait for what it is still owed.</summary>
     public const string Yielded = "yield";
     /// <summary>Whom Work told that the task does not move.</summary>

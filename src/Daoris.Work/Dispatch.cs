@@ -149,7 +149,7 @@ public sealed partial class Team
                 Claimed => new(Copy) { Told = Owed.Single().Id, Followed = Owed.Single().Id },
                 Released => new(Copy, Fresh),
                 DeliveryProtocol.Cancelled when change.Text == "unsent" => new(Copy),
-                Noted when task.Notes[0].Stops => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
+                Noted when task.Notes[0].LetsGo => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
                 // Word that something stands still brings nothing of what came back meanwhile, so that is still to be told.
                 Offered => this with { Told = change.Text is not null && change.Body == task.Holder && change.Attrs[Notice] is null ? seq : Told,
                     Followed = change.Text is not null && change.Body == (task.Holder ?? task.Conversation) && change.Attrs[Notice] is null ? Board.MadeFrom(change, seq) : Followed,

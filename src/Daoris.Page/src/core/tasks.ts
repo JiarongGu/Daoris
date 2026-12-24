@@ -104,7 +104,7 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
     const form = formOf(id);
     const offer = task?.steering.find(s => s.action === action);
     // An act that ends or steers the task is confirmed for the task the person saw.
-    const tree = offer || ["accept", "land", "abandon"].includes(action) ? task?.revision : undefined;
+    const tree = offer || ["accept", "land", "abandon", "reassign"].includes(action) ? task?.revision : undefined;
     // Pressing the act of a form that is open or was put away keeps what was filled in.
     const kept = show(id, { text: "", kind: action, parts: action === "split" ? [blank(row)] : undefined, tasks: action === "wait" ? [] : undefined, audience: "project" });
     actions.edit(form, { tree, subtree: offer && (!offer.single || !!kept?.subtree), ...audience && { audience } });
@@ -144,7 +144,7 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
 // Draw each offered act of a task in its slot, as a conversation's controls are: what to do next beside where it stands,
 // a brake beside its title and the rest in a fold. Which are offered is Work's to say.
 export type Slot = "next" | "brakes" | "more";
-const slots: Record<string, Slot> = { accept: "next", claim: "next", land: "next", pause: "brakes", resume: "brakes", stop: "brakes" };
+const slots: Record<string, Slot> = { accept: "next", claim: "next", land: "next", pause: "brakes", reassign: "brakes", resume: "brakes", stop: "brakes" };
 export const slotOf = (name: string): Slot => slots[name] ?? "more";
 export function taskControls(row: Row) {
   const controls: Record<Slot, string[]> = { next: [], brakes: [], more: [] };
@@ -198,6 +198,7 @@ export function steering(action: string, draft: Draft, repository?: string) {
   return action === "split" ? { children: draft.parts?.map(handedOn), ordered: draft.ordered, materials: along(draft) }
     : action === "retrospective" ? { repository: repository || undefined, title: draft.title, role: draft.role }
     : action === "wait" ? { tasks: draft.tasks }
+    : action === "reassign" ? { companion: draft.companion, role: draft.role, text: draft.text.trim() || undefined }
     : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
       why: draft.why?.trim() || undefined, replaces: draft.replaces, withdraw: draft.withdraw || undefined, quotes: cited(draft) }
     : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? worded(draft) : undefined,

@@ -205,6 +205,8 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             case WorkProtocol.Yielded: Tell("yield", who, Signal.Rest, note.Text); break;
             // Work told whoever can move it that it stands still. With nobody named, that is the person.
             case WorkProtocol.Telling: Tell("told", who, note.Standing is { With: null } ? Signal.You : Signal.Rest, note.Text); break;
+            // Whoever goes on with it is named by the line that tells they began.
+            case WorkProtocol.Reassigned: Tell(note.Action, who, Signal.Move).Words = new("views.story.reassign", new Dictionary<string, string> { ["role"] = note.To!.Role }); break;
             case { } action: Tell(action, who, Signal.Person, note.Text, files: Files(note.Materials)); break;
             default: Tell(note.Author == RuntimeProtocol.Person ? "said" : "noted", who, note.Author == RuntimeProtocol.Person ? Signal.Person : Signal.Rest, note.Text); break;
         }

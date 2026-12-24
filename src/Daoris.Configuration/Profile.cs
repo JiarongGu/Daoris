@@ -142,7 +142,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every door a file declares `"allow"`, the starters' doors
-    /// that none declares refused (<see cref="Starters.Doors"/>), no queue served and nothing in `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
+    /// that none declares refused (<see cref="Starters.Doors"/>) or asked for (<see cref="Starters.Asking"/>), no queue served and nothing in `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.
     /// A variable's names are told apart as <paramref name="variables"/> says, the system's rule: where it takes two names for one variable, a
@@ -192,6 +192,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         // Refused and not left out, so a door taken away is refused to a program that still has it.
         foreach (var (name, door) in Starters.Doors)
             if (declared.TryAdd(name, door)) cells[name] = Cell.Refused;
+        foreach (var (name, door) in Starters.Asking)
+            if (declared.TryAdd(name, door)) cells[name] = Cell.Ask;
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
         {
             void Set(string key, bool remove = false)
@@ -358,6 +360,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         Workspace = d.Repository is { } repository ? Scope.Repository(repository).At(files, d.Workspace).Workspace
             : d.Workspace ?? sender.Workspace,
     };
+
+    /// <summary>What an agent the person talks with directly is told of the work others left where it is (note 226), or nothing where it may not look. The list itself
+    /// changes with every turn of that work, so it is looked up and never pinned.</summary>
+    public static string Unfinished(ImmutableSortedDictionary<string, Door> doors) => !doors.TryGetValue("status", out var look) || look.Cell == Cell.Refused ? ""
+        : "\n\nOthers may have left work unfinished here. status with unfinished true tells what there is now. Look there when the person asks what is open or what you could go on with,"
+            + " and before you begin something that may be under way already. None of it is yours until the person says so.";
 
     // A room goes on from one request or conversation to the next, so whoever works in it is told which it is and where its earlier work is found.
     static string? InRoom(Place place, ImmutableSortedDictionary<string, Door> doors, string? instructions) =>

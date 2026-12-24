@@ -52,7 +52,8 @@ Nothing is shown there until someone has been named, and *Nobody in particular* 
 - **Permissions** are read from the role and the place alone. The host test compares the rules of a session with a companion
   and one without. They are the same set.
 
-Tasks and conversations keep the companion id. A later writer of the same task keeps that id, as does a conversation
+Tasks and conversations keep the companion id. A later writer of the same task keeps that id until
+[the task is given to somebody else](226-taking-up-unfinished-work.md), as does a conversation
 [opened from another](92-branches.md). A helper shares its parent's instructions as before. An independent reader,
 a colleague answering a question and a retrospective do not inherit the writer's personal lessons.
 

@@ -185,7 +185,7 @@ public sealed partial class WorkService
             return;
         }
         // Said before anything is handed out, with who there is. A start would only find it out later.
-        foreach (var part in name == "split" ? input.GetProperty("children").EnumerateArray() : name == "open" ? [input] : Enumerable.Empty<JsonElement>())
+        foreach (var part in name == "split" ? input.GetProperty("children").EnumerateArray() : name is "open" or Reassigned ? [input] : Enumerable.Empty<JsonElement>())
             if (part.TryGetProperty("companion", out var who) && Mate.Missing(read.Sender, who.GetString()!) is { } nobody) throw new Refusal(nobody + " Nothing was handed out.");
         string Field(string key) => input.GetProperty(key).GetString()!;
         var seq = read.Message.Seq;
@@ -207,11 +207,23 @@ public sealed partial class WorkService
         if (name == "board")
         {
             // What works there, parts handed to it included; a part sent elsewhere answers to its lead, not to this board.
-            var heads = Listed(input, PlaceOf(read));
-            await AnswerAsync(read, _ => heads().SelectMany(board.Line).Select(Shown));
+            var stands = PlaceOf(read);
+            var heads = Listed(input, stands);
+            var folder = Speaking(session)?.Folder ?? (own?.Task is { } at && board.Find(at) is { InPlace: true } work ? work.Folder : null);
+            await AnswerAsync(read, _ => heads().Where(t => stands is null || Here(t, stands, folder)).SelectMany(board.Line).Select(Shown));
             return;
         }
         var talk = name == "split" ? Handing(input, session, own?.Task) : own is null ? Speaking(session) : null;
+        var after = name == "status" && input.TryGetProperty("after", out _) ? Field("after") : null;
+        var unfinished = name == "status" && input.TryGetProperty("unfinished", out var left) && left.GetBoolean();
+        if (after is not null && !unfinished) throw new Refusal("after goes on in the list of what is unfinished. Give it with unfinished true.");
+        if (unfinished)
+        {
+            if (input.EnumerateObject().Any(f => f.Name is not ("unfinished" or "after"))) throw new Refusal("Ask for what is unfinished by itself.");
+            if (talk is null) throw new Refusal("Only an agent in conversation with the person is told what is unfinished here. Go on with your own work.");
+            await CommitAsync([], read, _ => new(Done, message.Subject) { Text = Unfinished(talk, read.Sender, after) });
+            return;
+        }
         // An agent hands on what its own task holds, or its conversation. The person's part takes the files of the task it is split from.
         var giver = talk is not null ? Lead(talk) : own?.Task is { } held ? board.Find(held) : null;
         if (Files(read, input, session, giver) is not { } files) return;
@@ -250,11 +262,11 @@ public sealed partial class WorkService
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
             // A lead reads and steers what it handed out, wherever that works, through its own live claim (its helpers act for it).
             var reads = name == "status" && !input.TryGetProperty("status", out _);
-            var lead = (reads || Board.Steering.Contains(name)) && board.Leads(own?.Root ?? talk?.Session, task);
+            var lead = (reads || name == Reassigned || Board.Steering.Contains(name)) && board.Leads(own?.Root ?? talk?.Session, task);
             // Otherwise a project's sessions are bound by their place; plain work, with no repository to name, by the session's own claim.
             if (!lead && !task.Plain) Places.RequireRepository(read.Sender!, task.Repository);
-            else if (!lead && session is not null && own?.Task != task.Id) throw new Refusal("Use your own work.");
-            if ((name is "land" or "accept" or "status" || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
+            else if (!lead && session is not null && own?.Task != task.Id && !((reads || name == Reassigned) && Near(task, talk))) throw new Refusal("Use your own work.");
+            if ((name is "land" or "accept" or "status" or Reassigned || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
                 seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new Refusal("The task tree changed. Review the current outcome.", "changed");
             switch (name)
@@ -272,6 +284,9 @@ public sealed partial class WorkService
                     if (author != Person && !lead) throw new Refusal("Only the person, or the holder of a task this one was handed out from, can steer it.");
                     var steers = team.Steer(task, name, input, author, Services.Seat(read), giver, files);
                     await AnswerAsync(read, then => steers.Select(c => then[c.Subject]), steers);
+                    return;
+                case Reassigned:
+                    await ReassignAsync(read, task, input, author, talk, lead);
                     return;
                 case "land" when author == Person && task.CanLand:
                     change = team.Submitted(task, task.LastSession!) with { Re = seq };
@@ -407,7 +422,7 @@ public sealed partial class WorkService
     {
         var plan = team.Following(changes, InFlight);
         var messages = plan.Messages;
-        var stopped = messages.Where(m => m.Kind == Noted && JsonSerializer.Deserialize<Note>(m.Body, Wire)!.Stops).Select(m => m.Subject).ToArray();
+        var stopped = messages.Where(m => m.Kind == Noted && JsonSerializer.Deserialize<Note>(m.Body, Wire)!.LetsGo).Select(m => m.Subject).ToArray();
         Task<Sent[]> SendAsync()
         {
             using var unit = Handle.BeginUnit();
@@ -434,7 +449,8 @@ public sealed partial class WorkService
             while (await ReadOneAsync() != last) { }
         }
         foreach (var id in stopped)
-            if (board[id].Status == "staffing" && !InFlight(Owed(id).Single().Id)) await UnstaffedAsync(board[id]);
+            // Somebody else's start can be due already in the same commit, and it stands.
+            if (board[id] is { Status: "staffing" } start && (start.Stopping || start.Due == Reassigned) && !InFlight(Owed(id).Single().Id)) await UnstaffedAsync(board[id]);
             else if (Owed(id) is [{ Kind: DeliveryService.Prove } proof])
             {
                 // The keyed request has ended. Collect its recorded answer even if

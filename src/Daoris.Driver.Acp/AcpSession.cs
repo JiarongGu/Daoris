@@ -232,7 +232,10 @@ sealed partial class AcpSession(RunStart start, AcpDialect dialect, string tree,
 
     void Replied(JsonElement frame)
     {
-        var id = frame.GetProperty("id").GetInt64();
+        var key = frame.GetProperty("id");
+        if (key.ValueKind == JsonValueKind.String && frame.TryGetProperty("result", out var extra)
+            && !frame.Has("error") && dialect.OwnReply(key.GetString()!, extra)) return;
+        var id = key.GetInt64();
         if (!asked.Remove(id, out var ask)) throw new JsonException("a reply to nothing asked");
         if (ask == Ask.Context)
         {
