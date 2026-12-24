@@ -26,7 +26,13 @@ const title = (name: string) => say({ key: "inspect." + name });
 export const Inspector = part(function Inspector({ store, pane, visit, overlay }: { store: Store; pane: Pane; visit: Visit; overlay: boolean }) {
   const { rows, place, status, refusal } = store.read(), subject = rows.get(place);
   const panel = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [pane.tab, pane.path, pane.version, pane.against]);
+  useLayoutEffect(() => {
+    const area = panel.current;
+    if (!area) return;
+    area.scrollTop = 0;
+    // Opening a file can unmount its list button. Keep the keyboard with the new reading.
+    if (pane.path && document.activeElement === document.body) area.focus({ preventScroll: true });
+  }, [pane.tab, pane.path, pane.version, pane.against]);
   if (!subject) return null;
   const list = listOf(pane, subject), turn = (tab: Pane["tab"]) => { if (tab !== pane.tab || pane.path) store.choosePane({ tab }); };
   // A list and what is read from it scroll each for itself, so they take the whole panel.

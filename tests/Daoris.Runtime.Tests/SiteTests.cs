@@ -107,12 +107,16 @@ public sealed class SiteTests
     public async Task What_the_person_installed_while_Daoris_is_open_is_found_by_the_next_command()
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
-        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
+        await rig.Files.CreateFolderAsync(FilePath.Parse("/tools"));
+        var (id, _) = await rig.Start("build it", folder: "/tools", until: SessionState.WaitingOnPerson);
         async Task<IReadOnlyDictionary<string, string>> Given(string key)
         {
             var seen = new TaskCompletionSource<ProgramIo>(TaskCreationOptions.RunContinuationsAsynchronously);
             rig.Processes.Register("tool", (io, _) => { seen.TrySetResult(io); return Task.FromResult(0); });
-            Assert.True(await rig.Service.TerminalAsync(id, key, "run", null, null, "tool", new(), _ => { }, default).WaitAsync(Patience.Token));
+            var finished = new TaskCompletionSource<CommandUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Assert.True(await rig.Service.TerminalAsync(id, key, "run", ["tool"], null, null, new(),
+                update => { if (update.Phase > CommandPhase.Running) finished.TrySetResult(update); }, default).WaitAsync(Patience.Token));
+            Assert.Equal(CommandPhase.Exited, (await finished.Task.WaitAsync(Patience.Token)).Phase);
             return (await seen.Task.WaitAsync(Patience.Token)).Environment;
         }
         rig.Person = new Dictionary<string, string> { ["PATH"] = "/before", ["USERPROFILE"] = "/people/me" };

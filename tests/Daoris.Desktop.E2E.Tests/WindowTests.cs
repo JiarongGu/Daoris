@@ -64,21 +64,8 @@ public sealed class WindowTests : DesktopFixture
         var hook = SetWinEventHook(show, show, 0, observe, Environment.ProcessId, 0, 0);
         try
         {
-            // The words go to one agent, and the folder is picked outside the list of the ones it knows.
-            await view.ExecuteScriptAsync("""
-                (async () => {
-                  const press = async find => {
-                    let found;
-                    while (!(found = find())) await new Promise(next => setTimeout(next, 20));
-                    found.click?.();
-                  };
-                  await press(() => document.querySelector('.du-prompt-to-one'));
-                  await press(() => document.querySelector('[role=option][aria-selected=false]:not([aria-disabled=true])'));
-                  await press(() => !document.querySelector('[role=option]'));
-                  await press(() => document.querySelector('.du-prompt-places button'));
-                  await press(() => document.querySelector('.du-prompt-link'));
-                })()
-                """).WaitAsync(until);
+            // The window's Open Folder shortcut goes straight to the system dialog.
+            await view.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown', {key:'o', ctrlKey:true, cancelable:true}))").WaitAsync(until);
             await shown.Task.WaitAsync(until);
         }
         finally { UnhookWinEvent(hook); GC.KeepAlive(observe); }
@@ -235,7 +222,7 @@ public sealed class WindowTests : DesktopFixture
                             new Promise(resolve => {
                               const check = () => { if ({{condition}}) { observer.disconnect(); resolve(true); } };
                               const observer = new MutationObserver(check);
-                              observer.observe(document, { childList: true, subtree: true, attributes: true });
+                              observer.observe(document, { childList: true, subtree: true, attributes: true, characterData: true });
                               check();
                             })
                             """;
@@ -269,11 +256,12 @@ public sealed class WindowTests : DesktopFixture
                         // Coming back to the window reads the file again, and so does the page after the first.
                         await Script("window.dispatchEvent(new Event('focus'))");
                         await Wait(alert);
-                        await Script(controls + ".find(b => /Refresh|刷新/.test(b.innerText)).focus()");
+                        await Wait(alert + "?.querySelector('button')");
+                        await Script(alert + ".querySelector('button').focus()");
                         await Key("Enter", 13);
                         await Wait($"!{alert} && {output}?.textContent.startsWith('bbb')");
                     }
-                    Assert.Equal("true", await Script("document.querySelector('#inspector').contains(document.activeElement)"));
+                    Assert.Equal("true", await Script("document.querySelector('#inspector').contains(document.activeElement) || document.activeElement.outerHTML.slice(0, 220)"));
                     if (args is ["previous"]) await Script("document.activeElement.blur()");
                     await Key("Escape", 27);
                     await Wait("!document.querySelector('#inspector')");

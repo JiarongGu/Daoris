@@ -41,12 +41,20 @@ public class CodexServer(CancellationToken deadline) : CodexRows
     public int? Exit { get; set; }
     public CancellationToken HostQuit { get; set; }
     public string TurnId = turnId;
+    readonly TaskCompletionSource failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
     protected ProgramIo io = null!;
     protected CancellationToken ct;
 
     public void Verify() => failure?.Throw();
+
+    /// <summary>What the program's turn brings about. A program that failed never will, and says why at once.</summary>
+    public async Task<T> Brings<T>(Task<T> wait)
+    {
+        if (await Task.WhenAny(wait, failed.Task) != wait) Verify();
+        return await wait;
+    }
 
     public async Task<int> Play(ProgramIo program, CancellationToken killed)
     {
@@ -78,6 +86,7 @@ public class CodexServer(CancellationToken deadline) : CodexRows
         catch (Exception error)
         {
             failure = ExceptionDispatchInfo.Capture(error);
+            failed.TrySetResult();
             return 1;
         }
     }
@@ -90,6 +99,17 @@ public class CodexServer(CancellationToken deadline) : CodexRows
             layers = new[] { Layer(new { type = "system", file = "/system/config.toml" }) } }));
         if (await input.ReadLineAsync(ct) is not { } line) return; // A rules refusal closes stdin here.
         var skills = JsonElement.Parse(line);
+        // An account that signs in elsewhere has the person's own folder read beside it (note 117). Codex takes that folder for a project nobody trusted.
+        if (skills.GetProperty("method").GetString() == "config/read")
+        {
+            Check("ClientRequest", skills);
+            var person = io.Environment["USERPROFILE"];
+            Assert.Equal(person, skills.GetProperty("params").GetProperty("cwd").GetString());
+            await Send(ReplyLine(skills, new { config = new { }, origins = new { },
+                layers = new[] { Layer(new { type = "project", dotCodexFolder = person + "/.codex" }, disabledReason: "not trusted") } }));
+            if (await input.ReadLineAsync(ct) is not { } next) return;
+            skills = JsonElement.Parse(next);
+        }
         Assert.Equal("skills/list", skills.GetProperty("method").GetString());
         Check("ClientRequest", skills);
         await Send(ReplyLine(skills, new { data = Array.Empty<object>() }));

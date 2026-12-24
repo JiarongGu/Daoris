@@ -60,6 +60,13 @@ refuses a key written twice.
 - The window asks the library whether anything floats before Escape closes a pane or a drawer. The old question
   only knew the old popup.
 
+## Moving from a list to a file
+
+Opening a file can take its button out of the document. When the focus falls back to the page, the inspector
+takes it so Escape can return it to the control that opened the column. The [window tests](../../tests/Daoris.Desktop.E2E.Tests/WindowTests.cs)
+also change a file while reading it, retry from the notice and check for the new text. The window's Open Folder
+shortcut exercises quitting while the native picker is still open.
+
 ## Evidence
 
 - The old composition fault was reproduced in a hidden Edge with real input-method events before it was

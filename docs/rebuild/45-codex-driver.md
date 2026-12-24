@@ -53,6 +53,8 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
    inspect them separately in every enabled layer, including `$CODEX_HOME/rules/*.rules`
    and the worked folder's `.codex/rules/*.rules`. Refuse launch on any effective allow rule
    unless the role may run and write without being asked and is no reader.
+   When a dedicated account has a separate personal profile, another `config/read` at that profile
+   finds [the person's own setup](117-your-own-setup.md) before listing skills.
 3. Send `thread/start` or `thread/resume`. Check the effective policy, the thread's
    `instructionSources`, skills and MCP startup. Refuse a home whose behaviour Daoris cannot control.
    Never rewrite the provider's files. Report `Ready` only after the thread reply and these

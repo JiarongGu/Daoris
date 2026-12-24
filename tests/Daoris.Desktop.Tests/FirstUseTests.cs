@@ -53,7 +53,7 @@ public sealed partial class DesktopTests
         }, id);
         async Task<long> Answer(string answer)
         {
-            var take = await window.Asks.ReadAsync(bound.Token);
+            var take = await server.Brings(window.Asks.ReadAsync(bound.Token).AsTask());
             var card = Permission.Live(take);
             Assert.False(card.DeliversRefusalReason);
             Assert.Equal(machine.Programs.Clock.GetUtcNow().AddMinutes(5), card.Deadline);
