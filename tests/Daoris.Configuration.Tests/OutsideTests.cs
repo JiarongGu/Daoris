@@ -309,6 +309,19 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task A_checkouts_rule_loosens_no_starters_action_and_the_persons_own_declaration_there_still_counts()
+    {
+        var files = await Files("""{"rules":{"act.split@1":"ask"},"doors":{"pick":{"kind":"act.pick@1","is":"tool"}}}""");
+        await files.WriteWholeAsync(FilePath.Parse($"{Rig.Home}/{Repo}"), """{"version":1,"repositoryFolder":"/work","doors":{"stop":{"kind":"act.stop@1","is":"mcp"}}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        var here = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=writer repository=garden")).Body);
+        Assert.Equal((Cell.Refused, Cell.Allow), (here.Doors["split"].Cell, here.Doors["pick"].Cell));
+        Assert.Equal((DoorIs.Mcp, Cell.Allow), (here.Doors["stop"].Is, here.Doors["stop"].Cell));
+        await using var agent = rig.Kernel.Attach(here.Consumer!.Value);
+        Assert.Equal("Denied", await rig.Judged(agent, new("act.split@1", "s")));
+    }
+
+    [Fact]
     public async Task An_outside_ask_cannot_be_saved_as_an_always_or_disappear_on_an_unreadable_reload()
     {
         var files = await Rig.Holding(("settings/machine.json", Encoding.UTF8.GetBytes(Machine)),
@@ -337,6 +350,9 @@ public sealed class OutsideTests
     [InlineData("""{"rules":{"act.publish@1":"ask"}}""", "publish")]
     [InlineData("""{"doors":{"all":{"is":"tool","kind":"*"}}}""", "all")]
     [InlineData("""{"outsideRules":["missing.json"]}""", "missing.json")]
+    // A checkout brings actions of its own. Who has one of the starters' is for the person's settings to say.
+    [InlineData("""{"doors":{"split":{"kind":"act.split@1","is":"tool"}}}""", "doors.split")]
+    [InlineData("""{"doors":{"record":{"kind":"act.record@1","is":"tool"}}}""", "doors.record")]
     public async Task Reject_a_bad_extension_with_its_reason_before_preparing_a_session(string declaration, string why)
     {
         await using var rig = await Rig.Open(await Files(declaration));

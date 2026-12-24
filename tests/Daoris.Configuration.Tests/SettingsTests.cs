@@ -9,7 +9,9 @@ namespace Daoris.Configuration.Tests;
 public sealed class SettingsTests
 {
     const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
-    const string BuiltIns = "ask=act.ask@1 Tool Allow; hand_back=act.hand_back@1 Tool Allow; helper.start=act.helper.start@1 Tool Allow; read_source=act.read_source@1 Tool Allow; status=act.status@1 Tool Allow";
+    const string BuiltIns = "ask=act.ask@1 Tool Allow; board=act.board@1 Tool Refused; hand_back=act.hand_back@1 Tool Allow; hand_over=act.hand_over@1 Tool Refused; "
+        + "helper.start=act.helper.start@1 Tool Allow; learn=act.learn@1 Tool Refused; read_source=act.read_source@1 Tool Allow; record=act.record@1 Tool Refused; "
+        + "redirect=act.redirect@1 Tool Refused; split=act.split@1 Tool Refused; status=act.status@1 Tool Allow; stop=act.stop@1 Tool Refused; wait=act.wait@1 Tool Refused";
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
 
@@ -133,6 +135,25 @@ public sealed class SettingsTests
         var described = Of("reader", """ "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool", "description": "Return the verdict." } } """);
         Assert.Equal("Return the verdict.", described.Doors["hand_back"].Description);
         Assert.Equal("doors.hand_back", described.Origins["declared.doors.hand_back"].Path);
+    }
+
+    [Fact]
+    public void An_action_the_starters_hold_is_given_to_a_role_by_its_cell_alone_and_a_files_own_declaration_of_the_name_still_counts()
+    {
+        static Profile Of(string role, string part) => Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(part), Scope.Machine)], new(), role);
+
+        const string given = """ "roles": { "lead": { "doors": { "split": "allow", "record": "ask" } } } """;
+        var lead = Of("lead", given);
+        Assert.Equal((Cell.Allow, Cell.Ask), (lead.Doors["split"].Cell, lead.Doors["record"].Cell));
+        // The declaration is the one of whoever serves the action, so nobody writes it into a file.
+        Assert.Contains("children", lead.Doors["split"].Input.ToString());
+        Assert.DoesNotContain("declared.doors.split", lead.Origins.Keys);
+        Assert.Equal(Cell.Refused, Of("reader", given).Doors["split"].Cell);
+        // What only the person does is offered to no role.
+        Assert.DoesNotContain("land", lead.Doors.Keys);
+
+        var own = Of("reader", """ "doors": { "split": { "kind": "act.split@1", "is": "mcp" } } """).Doors["split"];
+        Assert.Equal((DoorIs.Mcp, Cell.Allow), (own.Is, own.Cell));
     }
 
     [Theory]

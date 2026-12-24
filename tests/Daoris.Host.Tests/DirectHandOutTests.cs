@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Daoris.Host.Tests;
@@ -71,5 +72,45 @@ public sealed class DirectHandOutTests : WorkFixture
         var lines = await Observe(window, rows => rows.Where(r => r.Evidence.Entry?.From == "service:work").ToArray() is { Length: 2 } told ? told : null, place);
         Assert.All(lines, line => Assert.Equal("五点四十前到北岸。", line.Text));
         Assert.Equal(parts.Select(p => new Views.ReturnedResult(p.Id, p.Task!.Result!.Writer)).OrderBy(r => r.Task), lines.Select(l => l.Returned!).OrderBy(r => r.Task));
+    }
+
+    // Every press is one the Settings page makes. The person made the roles, so no starter came, and there is no repository anywhere.
+    [Fact]
+    public async Task From_an_empty_home_Settings_alone_lets_a_role_give_another_project_a_task_and_takes_that_back_while_they_talk()
+    {
+        var away = new TaskCompletionSource();
+        var window = await TwoMakers(away.Task, """{ "version": 1 }""", handsBack: false);
+        beta.HandBackText = () => "五点四十前到北岸。";
+        async Task<string> Save(string kind, string[] path, object value)
+        {
+            var view = (await Press(window, "settings", "read", new { scope = "machine" })).Settings!;
+            var saved = await Press(window, "settings", "write",
+                new { scope = "machine", revision = view.Revision, replaces = view.Hash, source = view.Text, kind, path, text = JsonSerializer.Serialize(value) });
+            Assert.True(saved.InForce, saved.Refusal?.Text);
+            return (await Press(window, "settings", "read", new { scope = "machine" })).Settings!.Text;
+        }
+        await Save("cast", ["roles", "host", "cast"], new { cast = new { provider = "alpha" }, next = Array.Empty<object>() });
+        await Save("cast", ["roles", "guide", "cast"], new { cast = new { provider = "beta" }, next = Array.Empty<object>() });
+        var file = await Save("handing", ["roles", "host", "delegates"], new { delegates = new[] { new { role = "guide", workspace = "mountain" } }, split = "allow" });
+        Assert.DoesNotContain("act.", file);
+
+        object Asks(string brief) => new { children = new[] { new { title = "集合时间", brief, role = "guide", workspace = "mountain" } } };
+        alpha.Tools = [("split", Asks("几点到、在哪一岸？"))];
+        var talk = await Press(window, "home", "start", new { role = "host", workspace = "lake", text = "周日去山里，时间你去问。" });
+        var row = "session/" + talk.Session;
+        await Until(window, () => beta.Turns.Count == 1);
+        alpha.Tools = [];
+        away.SetResult();
+        await Until(window, () => alpha.Turns.Count > 1 && alpha.Turns.Last().Input.Text.Contains("五点四十前到北岸。"));
+        var part = await Observe(window, rows => rows.SingleOrDefault(r => r.Answers == row && r.Detail?.Key == "views.now.done"));
+        Assert.Equal(("mountain", "guide"), (part.Task!.Workspace, part.Task.Role));
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Detail?.Key == "views.state.Replied"));
+
+        // The program at work still has the tool. What it sends is judged by the settings as they are now.
+        await Save("", ["roles", "host", "doors", "split"], false);
+        alpha.Tools = [("split", Asks("回程几点？"))];
+        Assert.Null((await Press(window, row, "send", new { text = "回程也问一下。" })).Refusal);
+        await Until(window, () => alpha.Refusal is not null);
+        Assert.Single(beta.Turns);
     }
 }

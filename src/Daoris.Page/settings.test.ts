@@ -4,8 +4,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { change, companionDraft, companionName, companionText, delegatePlace, draftState, heldBy, limitSteps, lockOf, reorder, scopeName, sections, settingsRows, unfinished } from "./src/core/settings.ts";
+import { delegatePlaces, delegatesOf, givers, handingDraft, mayAssign, resetDraft, splitOf, withDelegates, withSplit, type Handing } from "./src/core/delegating.ts";
 import { ui as labelOf } from "./src/core/translate.ts";
 import type { Store } from "./src/core/store.ts";
+import { row } from "./src/gallery/row.ts";
 import { openFixture } from "./src/gallery/rows.ts";
 import { components } from "./vite.config.ts";
 
@@ -136,25 +138,157 @@ test("a draft that cannot be saved says why beside its button, in words and not 
   assert.ok(html.replace(/<[^>]*>/g, " ").includes(ui("accounts.unnamed")));
 });
 
-test("a role can consult colleagues without needing permission to give away work", async () => {
-  const store = await open("settings-roles");
-  await store.editor.visit("roles", { key: "builder" });
-  const view = store.read().settings!;
-  const keys = ["delegates", "doors.ask", "doors.split"];
-  view.settings = view.settings.filter(r => !keys.some(key => r.key === "roles.builder." + key));
-  function set(key: string, value: string) {
-    const path = ["roles", "builder", ...key.split(".")];
-    view.settings.push({ key: path.join("."), path, effective: { file: "", path: "", value }, modified: false, additive: false, declarations: [] });
-  }
-  set("delegates", '[{"workspace":"gallery","role":"curator"}]');
-  set("doors.ask", "allow");
+test("a role's card says whom it can give work to, whether it may, and who can give work to it", async () => {
+  const store = await open("settings-roles"), view = () => store.read().settings!;
   const shown = () => draw(store).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.ok(shown().includes("Consult colleagues · Allowed"), "asking works without split");
-  assert.ok(shown().includes("Assign work · Unavailable"), "no such action here");
-  set("doors.split", "ask");
-  settingOf(store, "roles.builder.doors.ask").effective.value = "false";
-  assert.ok(shown().includes("Consult colleagues · Refused"));
-  assert.ok(shown().includes("Assign work · Ask before use"));
+  await store.editor.visit("roles", { key: "lead" });
+  assert.ok(shown().includes(ui("roles.handing.allow")));
+  assert.deepEqual(chosen(draw(store), "roles.lead.doors.split"), [ui("permissions.allow")]);
+  assert.ok(shown().includes(ui("roles.receives.none")), "nobody names the lead");
+
+  await store.editor.visit("roles", { key: "builder" });
+  assert.ok(shown().includes(ui("roles.handing.nobody")));
+  assert.deepEqual(givers(view(), "builder"), ["lead · " + labelOf("roles.samePlace")]);
+  assert.ok(shown().includes("lead · " + ui("roles.samePlace")));
+  assert.ok(shown().includes(ui("roles.handsTo", { who: "builder and reviewer" })), "a closed card says it too");
+
+  // Asking for advice needs no permission to give work away, and each says so for itself.
+  await store.editor.visit("roles", { key: "lead" });
+  settingOf(store, "roles.lead.doors.split").effective.value = "false";
+  assert.ok(shown().includes(ui("roles.handing.refused")) && !shown().includes(ui("roles.handsTo", { who: "builder and reviewer" })));
+  assert.deepEqual(givers(view(), "builder"), []);
+  settingOf(store, "roles.lead.doors.split").effective.value = "ask";
+  assert.ok(shown().includes(ui("roles.handing.ask")));
+  assert.deepEqual(givers(view(), "builder"), ["lead · " + labelOf("roles.samePlace") + " · " + labelOf("roles.asksFirst")]);
+});
+
+test("a colleague and the permission to give them work are one save, and one press takes the permission back", async () => {
+  const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!;
+  const now = () => [delegatesOf(view(), "builder"), mayAssign(view(), "builder")];
+  await editor.visit("roles", { key: "builder" });
+  assert.deepEqual(now(), [[], "false"]);
+  editor.begin(handingDraft(view(), "builder"));
+  assert.equal(editor.dirty(), false);
+  editor.edit({ text: withDelegates(view(), "builder", store.actions.draft("settings").text, [{ role: "reviewer", workspace: "pond" }]) });
+  const html = draw(store), words = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.deepEqual(chosen(html, "roles.builder.delegates"), [ui("permissions.allow")], "what the save will allow is there to read before it");
+  assert.ok(words.includes("pond") && words.includes(ui("roles.savesTo.person")));
+  assert.ok(await editor.save());
+  assert.deepEqual(now(), [[{ role: "reviewer", workspace: "pond" }], "allow"]);
+  assert.ok(draw(store).includes(ui("settings.saved")));
+
+  assert.ok(await editor.choose(settingOf(store, "roles.builder.doors.split"), "false"));
+  assert.deepEqual(now(), [[{ role: "reviewer", workspace: "pond" }], "false"]);
+  // The person said no, so another colleague does not turn it into a yes.
+  editor.begin(handingDraft(view(), "builder"));
+  editor.edit({ text: withDelegates(view(), "builder", store.actions.draft("settings").text, [{ role: "reviewer" }]) });
+  assert.ok(await editor.save());
+  assert.deepEqual(now(), [[{ role: "reviewer" }], "false"]);
+});
+
+/// The form with these colleagues, as the page edits it.
+const colleagues = (store: Store, role: string, ...roles: string[]) =>
+  store.editor.edit({ text: withDelegates(store.read().settings!, role, store.actions.draft("settings").text, roles.map(role => ({ role }))) });
+const handed = (store: Store) => (JSON.parse(store.actions.draft("settings").text) as Handing).split;
+
+test("a refusal or a question somebody wrote stands when a colleague is chosen, wherever it was written", async () => {
+  for (const said of ["false", '"ask"']) for (const scope of ["machine", "workspaces/garden"]) {
+    const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!, may = said.replaceAll('"', "");
+    await editor.visit("roles", { key: "builder" });
+    assert.ok(await editor.choose(settingOf(store, "defaults.doors.split"), said));
+    await editor.inspect(scope);
+    editor.begin(handingDraft(view(), "builder"));
+    colleagues(store, "builder", "reviewer");
+    assert.equal(handed(store), undefined, said + " at " + scope);
+    const words = draw(store).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    assert.deepEqual(chosen(draw(store), "roles.builder.delegates"), [ui(may === "ask" ? "permissions.ask" : "permissions.refused")]);
+    assert.ok(words.includes(ui("roles.may.stands", { from: ui("settings.defaults") + " · " + ui("settings.person") })), "the form says who said so");
+    assert.ok(await editor.save());
+    assert.deepEqual([delegatesOf(view(), "builder").length, mayAssign(view(), "builder"), settingOf(store, "roles.builder.doors.split").modified], [1, may, false]);
+  }
+});
+
+test("changing colleagues there are already, or where one works, gives no permission nobody gave", async () => {
+  const at = { key: "roles.builder.delegates", path: ["roles", "builder", "delegates"], effective: { file: "", path: "" }, modified: false };
+  for (const [what, next] of Object.entries({
+    "another place": [{ role: "reviewer", workspace: "pond" }, { role: "lead" }], "one fewer": [{ role: "lead" }], "one more": [{ role: "reviewer" }, { role: "lead" }, { role: "builder" }],
+  })) {
+    const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!;
+    await editor.visit("roles", { key: "builder" });
+    assert.ok(await editor.choose(at, '[{"role":"reviewer"},{"role":"lead"}]'));
+    editor.begin(handingDraft(view(), "builder"));
+    editor.edit({ text: withDelegates(view(), "builder", store.actions.draft("settings").text, next) });
+    assert.equal(handed(store), undefined, what);
+    assert.deepEqual(chosen(draw(store), "roles.builder.delegates"), [ui("permissions.refused")]);
+    assert.ok(await editor.save());
+    assert.deepEqual([delegatesOf(view(), "builder").length, mayAssign(view(), "builder")], [next.length, "false"], what);
+  }
+});
+
+test("a colleague added and taken out again leaves nothing behind, and a choice of the person's stays through both", async () => {
+  const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!;
+  await editor.visit("roles", { key: "builder" });
+  editor.begin(handingDraft(view(), "builder"));
+  colleagues(store, "builder", "reviewer");
+  assert.equal(handed(store), "allow");
+  assert.ok(draw(store).includes(ui("roles.may.suggested")), "a suggestion is told as one");
+  colleagues(store, "builder");
+  assert.deepEqual([handed(store), editor.dirty()], [undefined, false]);
+
+  for (const may of ["ask", "false"] as const) {
+    colleagues(store, "builder", "reviewer");
+    editor.edit({ text: withSplit(store.actions.draft("settings").text, splitOf(may)) });
+    colleagues(store, "builder");
+    colleagues(store, "builder", "lead");
+    assert.equal(String(handed(store)), may);
+  }
+});
+
+test("the permission that came with the colleagues goes with the last of them, saved or reset, and a question stays", async () => {
+  for (const way of ["emptied", "reset"]) {
+    const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!;
+    await editor.visit("roles", { key: "builder" });
+    editor.begin(handingDraft(view(), "builder"));
+    colleagues(store, "builder", "reviewer");
+    assert.ok(await editor.save());
+    editor.discard();
+    if (way === "reset") editor.begin(resetDraft(view(), "builder"));
+    else { editor.begin(handingDraft(view(), "builder")); colleagues(store, "builder"); }
+    const html = draw(store);
+    assert.ok(html.includes('data-row="draft"') && html.includes(ui("roles.may.leaves")), way + " tells it before the save");
+    assert.ok(await editor.save());
+    assert.deepEqual([delegatesOf(view(), "builder"), mayAssign(view(), "builder"), settingOf(store, "roles.builder.doors.split").modified], [[], "false", false], way);
+
+    // What the person set for this role themselves is not theirs to lose with a colleague.
+    await editor.choose(settingOf(store, "roles.builder.doors.split"), '"ask"');
+    editor.begin(handingDraft(view(), "builder"));
+    colleagues(store, "builder", "reviewer");
+    colleagues(store, "builder");
+    assert.equal(handed(store), undefined);
+    assert.equal(mayAssign(view(), "builder"), "ask");
+    editor.discard();
+  }
+});
+
+test("a change of the permission elsewhere is shown before the colleagues are saved over it", async () => {
+  const store = await open("settings-roles"), { editor } = store, view = () => store.read().settings!;
+  await editor.visit("roles", { key: "lead" });
+  editor.begin(handingDraft(view(), "lead"));
+  editor.edit({ text: withDelegates(view(), "lead", store.actions.draft("settings").text, [{ role: "builder" }]) });
+  settingOf(store, "roles.lead.doors.split").effective.value = "false";
+  const { now, reason } = draftState({ store, view: view() });
+  assert.equal(reason, labelOf("settings.conflict"));
+  assert.ok(now!.includes(labelOf("permissions.refused")));
+});
+
+test("work can be given to any place there is something in, a project that only a conversation has named included", async () => {
+  const store = await open("settings");
+  await store.editor.visit("roles");
+  store.read().rows.set("session/99", row("session/99", "session", { groups: { workspace: "pond" } }));
+  const places = delegatePlaces(store), whole = places.filter(({ projects, room, repository }) => !projects && !room && !repository).map(({ workspace }) => workspace);
+  assert.ok(!store.read().settings!.scopes.some(({ choices }) => choices.some(({ name }) => name === "pond")), "no settings file is needed for it");
+  assert.ok(["garden", "pond"].every(name => whole.includes(name)));
+  assert.deepEqual([places[0], places.at(-1)], [{}, { projects: "any" }]);
 });
 
 test("a role is edited where it stands, and one just named has its card and its agent before any file knows it", async () => {

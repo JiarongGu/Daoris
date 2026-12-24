@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
-import { adopted, ask, desk, finish, newer, openRole, proposalOf, rename, revise, standing, takeUp, type RoleBlock } from "./src/core/role-assist.ts";
+import { adopted, ask, desk, finish, newer, openRole, proposalOf, rename, revise, standing, takeUp, withTeam, type RoleBlock } from "./src/core/role-assist.ts";
 import { draftKeeper } from "./src/core/drafts.ts";
+import { draftState } from "./src/core/settings.ts";
 import { Store } from "./src/core/store.ts";
+import { ui as labelOf } from "./src/core/translate.ts";
 import { row } from "./src/gallery/row.ts";
 import { providers, settings } from "./src/gallery/settings.ts";
 import { components } from "./vite.config.ts";
@@ -47,7 +49,7 @@ async function desktop({ storage = memory(), over = {} as Record<string, (press:
     await store.open({ place: "settings" });
   };
   return { store, storage, presses, says, view: () => store.read().settings!, sent: (verb: string) => presses.filter(press => press.verb === verb),
-    propose: () => { const { rows, settings } = store.read(); return proposalOf(rows, settings!, standing(store).answer, ranOn)!; } };
+    propose: () => { const { rows, settings } = store.read(); const { answer, assist } = standing(store); return proposalOf(rows, settings!, answer, ranOn, assist)!; } };
 }
 const wished = async (window: Awaited<ReturnType<typeof desktop>>, text = "Write our release notes") => {
   window.store.actions.edit(desk, { text });
@@ -86,6 +88,42 @@ test("an answer becomes a role for this place, what is not here is named, and wo
   assert.deepEqual([standing(store).stage, standing(store).answer], ["words", "Who reads these notes?"]);
   await window.says({ section: "earlier", acts: [] });
   assert.equal(standing(store).stage, "ended");
+});
+
+test("a draft suggests giving work only where nobody said anything of it, and what the person chose stays through a change of the draft", async () => {
+  const saysOf = async (window: Awaited<ReturnType<typeof desktop>>, said: string) => {
+    const row = window.view().settings.find(({ key }) => key === "defaults.doors.split")!;
+    assert.ok(await window.store.editor.choose(row, said));
+  };
+  for (const said of ["false", '"ask"']) for (const scope of ["machine", "workspaces/garden"]) {
+    const window = await desktop();
+    await saysOf(window, said);
+    await window.store.editor.inspect(scope);
+    await wished(window);
+    await window.says({ question: answer() });
+    const { block } = window.propose();
+    assert.deepEqual([block.delegates, block.doors], [[{ role: "reviewer" }], undefined], said + " at " + scope);
+    assert.equal(withTeam(window.view(), { ...block, doors: { split: "allow" } }, ["reviewer", "lead"]).doors?.split, "allow", "a press of the person's own counts");
+  }
+
+  const window = await desktop(), { store } = window;
+  await wished(window);
+  await window.says({ question: answer() });
+  const { block } = window.propose();
+  assert.deepEqual(block.doors, { split: "allow" });
+  assert.deepEqual([withTeam(window.view(), block, []).doors, withTeam(window.view(), { ...block, doors: { split: "ask" } }, []).doors], [undefined, { split: "ask" }]);
+  takeUp(store, window.view(), window.propose());
+  // What the suggestion went by changed while the form was open, so the save waits until the person has seen it.
+  const row = window.view().settings.find(({ key }) => key === "defaults.doors.split")!, before = row.effective;
+  row.effective = { file: "settings/machine.json", path: "defaults.doors.split", value: "false" };
+  assert.equal(draftState({ store, view: window.view() }).reason, labelOf("settings.conflict"));
+  row.effective = before;
+  store.editor.edit({ text: JSON.stringify({ ...block, doors: { split: "ask" } }) });
+  store.actions.edit(desk, { text: "Shorter, please" });
+  await revise(store, window.view());
+  store.editor.discard();
+  await window.says({ question: answer({ description: "Shorter." }) });
+  assert.deepEqual([window.propose().block.description, window.propose().block.doors], ["Shorter.", { split: "ask" }]);
 });
 
 test("an adopted role is one write to its own path, then its card opens and the conversation is put away", async () => {

@@ -79,6 +79,21 @@ public sealed class StarterTests
         Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["description"]!.GetValue<string>())));
         Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["instructions"]!.GetValue<string>())));
         Assert.NotNull(file["accounts"]);
+        // What an action is stays with whoever serves it. The file says only who has it.
+        Assert.Equal("allow", roles["lead"]!["doors"]!["split"]!.GetValue<string>());
+        Assert.False(file.AsObject().ContainsKey("doors"));
+    }
+
+    [Fact]
+    public async Task An_action_the_person_declared_themselves_goes_to_no_starter_that_does_not_hold_it()
+    {
+        var settings = JsonNode.Parse(TwoMakers)!;
+        settings["doors"] = JsonNode.Parse("""{ "split": { "kind": "act.split@1", "is": "mcp" } }""");
+        await using var rig = await Rig.WithSettings((Machine, settings.ToJsonString()));
+        await rig.Served(Prepare, Builder);
+        async Task<Door> Of(string role) => Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body).Doors["split"];
+        Assert.Equal((DoorIs.Mcp, Cell.Allow), ((await Of("lead")).Is, (await Of("lead")).Cell));
+        Assert.Equal(Cell.Refused, (await Of("reader")).Cell);
     }
 
     [Theory]

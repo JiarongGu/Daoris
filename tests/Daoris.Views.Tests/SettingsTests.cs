@@ -66,6 +66,42 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void Whom_a_role_hands_work_to_and_whether_it_may_are_saved_at_once_and_the_rest_of_it_stays()
+    {
+        static Block Save(object value, bool reset = false, string doors = """{"learn":"ask"}""") => SettingsFile.Read(Host.Wiring.Core, Replace(new
+        {
+            kind = "handing", reset, text = JsonSerializer.Serialize(value), path = new[] { "roles", "lead", "delegates" },
+            source = """{"version":1,"roles":{"lead":{"instructions":"keep","delegates":[{"role":"old"}],"doors":DOORS}}}""".Replace("DOORS", doors),
+        }), Scope.Machine).Roles["lead"];
+        var guide = new[] { new { role = "guide", workspace = "mountain" } };
+        var lead = Save(new { delegates = guide, split = "allow" });
+        Assert.Equal(new Daoris.Configuration.Delegate("guide", "mountain"), Assert.Single(lead.Delegates!.Value));
+        Assert.Equal((Cell.Allow, Cell.Ask, "keep"), (lead.Doors["split"].Cell, lead.Doors["learn"].Cell, lead.Instructions));
+        // Where the person did not touch the action the file goes on saying nothing of it, so a wider choice still holds.
+        Assert.DoesNotContain("split", Save(new { delegates = guide }).Doors.Keys);
+        // The permission that came with the colleagues goes with the last of them, and what stood before it holds again.
+        const string given = """{"learn":"ask","split":"allow"}""";
+        var alone = Save(new { delegates = Array.Empty<object>(), split = (string?)null }, doors: given);
+        Assert.Equal((0, "learn"), (alone.Delegates!.Value.Length, Assert.Single(alone.Doors.Keys)));
+        var reset = Save(new { delegates = Array.Empty<object>(), split = (string?)null }, reset: true, given);
+        Assert.Equal((null, "learn"), (reset.Delegates, Assert.Single(reset.Doors.Keys)));
+        Assert.Throws<JsonException>(() => Save("words"));
+    }
+
+    // The page suggests a permission only where nobody said anything, so the reading has to tell a refusal somebody wrote from the built-in one.
+    [Theory]
+    [InlineData("""{"version":1,"roles":{"lead":{}}}""", "", "false")]
+    [InlineData("""{"version":1,"defaults":{"doors":{"split":false}},"roles":{"lead":{}}}""", "settings/machine.json defaults.doors.split", "false")]
+    [InlineData("""{"version":1,"defaults":{"doors":{"split":"ask"}},"roles":{"lead":{}}}""", "settings/machine.json defaults.doors.split", "ask")]
+    [InlineData("""{"version":1,"roles":{"lead":{"doors":{"split":false}}}}""", "settings/machine.json roles.lead.doors.split", "false")]
+    public async Task A_project_reads_who_refused_an_action_and_an_unsaid_one_names_no_file(string machine, string said, string value)
+    {
+        await using var rig = await Rig.Open(machine);
+        var row = (await Read(rig, "workspaces/w")).Settings.Single(r => r.Key == "roles.lead.doors.split");
+        Assert.Equal((said, value), (row.Effective.File.Length == 0 ? "" : $"{row.Effective.File} {row.Effective.Path}", row.Effective.Value));
+    }
+
+    [Fact]
     public async Task Clearing_a_roles_model_survives_a_scope_write_and_reread_without_changing_the_wider_choice()
     {
         await using var rig = await Rig.Open("""
