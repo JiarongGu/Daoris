@@ -31,7 +31,7 @@ public sealed class OwnershipTests
         finally { if (named == "linked") Directory.Delete($"{root}/drive"); }
     }
 
-    /// <summary>The same where Windows itself tells Git of another owner, with the copies on a drive here.</summary>
+    /// <summary>The same with the ownership Windows actually reports and the copies on a drive here.</summary>
     [PlaceTheory("DAORIS_SHARE")]
     [InlineData(true)]
     [InlineData(false)]
@@ -80,11 +80,11 @@ public sealed class OwnershipTests
                 var caller = kernel.Attach(kernel.Members[2]);
                 var client = new CopyClient(caller);
                 // A program Daoris starts in a folder, and the Git it runs, with a setting of the person's own already there.
-                async Task<(string Said, bool Done)> Program(string told, string folder, params string[] args)
+                async Task<(string Said, bool Done)> Program(string? told, string folder, params string[] args)
                 {
                     var had = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = person.Person()["PATH"],
                         ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "user.name", ["GIT_CONFIG_VALUE_0"] = "Someone" };
-                    var given = await CopySettings.ForProgramAsync(new(caller), new(system.RequiredEnvironment, system.VariableNames), told, had, by, ct);
+                    var given = told is null ? had : await CopySettings.ForProgramAsync(new(caller), new(system.RequiredEnvironment, system.VariableNames), told, had, by, ct);
                     await using var tree = Assert.IsType<StartResult.Started>(elsewhere.Start(new("git", args, given, FilePath.Parse(folder)))).Tree;
                     tree.Input.Close();
                     var said = await Task.WhenAll(new StreamReader(tree.Output).ReadToEndAsync(ct), new StreamReader(tree.Error).ReadToEndAsync(ct));
@@ -112,7 +112,11 @@ public sealed class OwnershipTests
                 Assert.True(saved.Done, saved.Said);
                 Assert.Equal("Someone", await person.Run(work, "log", "-1", "--format=%an"));
                 Assert.Equal((tip, true), await Program(chosen.Text, chosen.Text, "-c", "alias.look=!git rev-parse HEAD", "look"));
-                Assert.Contains("dubious ownership", (await Program(held.Path, chosen.Text, "rev-parse", "HEAD")).Said);
+                // Some servers report this user as the owner. Only the local cases force Git to see another owner.
+                var outside = await Program(held.Path, chosen.Text, "rev-parse", "HEAD");
+                if (told.Length == 0) Assert.Equal((await Program(null, chosen.Text, "rev-parse", "HEAD")).Done, outside.Done);
+                if (outside.Done && told.Length == 0) Assert.Equal(tip, outside.Said);
+                else Assert.Contains("dubious ownership", outside.Said);
                 var commit = await person.Run(work, "rev-parse", "HEAD");
                 await File.WriteAllTextAsync($"{work}/late", "keep\n", ct);
                 var candidate = await client.CandidateAsync(ask with { Branch = held.Branch! }, "main", "candidate", by, ct, held.Id);
@@ -132,7 +136,9 @@ public sealed class OwnershipTests
                 Assert.False(Directory.Exists(work.Text));
 
                 // The person chose this folder and not the repository around it. Git's answer about that one stands.
-                Assert.Contains("dubious ownership", (await Changes($"{chosen}/sub")).Reason);
+                var sub = await Changes($"{chosen}/sub");
+                if (!outside.Done) Assert.Contains("dubious ownership", sub.Reason);
+                else Assert.True(sub.Issue is null, sub.Reason ?? sub.Issue);
                 Assert.Equal(config, await File.ReadAllTextAsync($"{repo}/.git/config", ct));
             }
             finally

@@ -73,3 +73,31 @@ against both names for the distribution. A Windows commit and a Linux commit rea
 the original checkout, with its draft untouched. The executable bit and symbolic link
 survived. [Note 154](154-wsl-files.md) records the warning that Git on Windows gives
 for the link.
+
+## Through a mapped drive
+
+We ran the [share cases](160-repositories-on-a-share.md) against real storage.
+Registering a folder by letter and by its network name found one project. Replacing
+the Git folder left the new one watched. Windows moved a deep directory between
+these names without copying it, and refused a move across volumes.
+
+A junction kept on a server could send a checkout to a drive of the server's own.
+Windows now checks where both ends resolve before making one. Without one, the
+existing checkout path used by Windows Git still works. The holder of a closed
+lock file also has to be judged by the right clock. The server's date cannot tell
+us that a local process started too late to be the holder. On a local drive even
+a coarse time is useful for recognizing a reused process id.
+
+On both shares we also made an edit of the same length immediately after taking
+a copy. Before the fix, Git missed 14 of 24 edits. The index on the server had
+a later date and Git treated files written within the same second as unchanged.
+A follow-up on one share saw all 12 edits. Copies now counts the time spent
+verifying the checkout toward the delay on these devices. A fresh edit on one
+share and the merge case on the other passed with that adjustment.
+This covers the initial handover and the handover after a merge. It cannot change
+how a third party uses Git later.
+
+On return, an apparently clean copy on these devices could lose a last edit.
+We committed a change, made another of the same length and put back its timestamp.
+On both shares the old save contained only the committed text. Reusing the
+private index to read the files directly preserved the last edit on both.

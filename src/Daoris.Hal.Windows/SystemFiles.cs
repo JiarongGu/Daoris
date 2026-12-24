@@ -99,7 +99,7 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         var file = shared ?? alone;
         var text = new byte[Math.Min(RandomAccess.GetLength(file), 64 * 1024)];
         holder = Encoding.UTF8.GetString(text, 0, RandomAccess.Read(file, text, 0));
-        if (HeldFile.Pid(holder) is { } pid && Runs(pid, Now(file) is null ? null : File.GetLastWriteTimeUtc(file))) return 0;
+        if (HeldFile.Pid(holder) is { } pid && Runs(pid, OnThisComputer(file) ? File.GetLastWriteTimeUtc(file) : null)) return 0;
         if (error != 0) return error;
         holder = null;
         return Unlinking.Delete(alone) is var kept and not 0 ? kept : NotFound;   // gone as this handle closes
@@ -283,7 +283,8 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         if (there.Resolved is not { } real || real.Text.StartsWith('/'))
             throw new FileFault(FileFaultKind.Other, folder, $"'{folder}' is on no drive of this machine, where a link could lead");
         // The server of a share follows a junction kept there by itself, to a drive of its own by that letter.
-        if (path.Parent is { } parent && (await StatAsync(parent))?.Resolved is { } beside && beside.Text.StartsWith('/'))
+        if (path.Parent is { } parent && await StatAsync(parent) is { } entry &&
+            (entry.Resolved is not { } beside || beside.Text.StartsWith('/')))
             throw new FileFault(FileFaultKind.Other, path, $"'{path}' is on no drive of this machine, where a link could be kept");
         Linking.Make(path, real);
     }
@@ -324,13 +325,19 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         return handle.IsInvalid ? entry : entry with { Identity = EntryId(handle), Changed = Info(handle, FileBasicInfo, 40) is { } basic ? Changed(basic) : null, Now = Now(handle) };
     }
 
-    /// <summary>The time by the clock that gives the file its times, where that is this system's. A share says of its device that it is remote, also where its server
-    /// keeps NTFS. A distribution of Linux, or a program that stands in for a drive, names a file system of its own.</summary>
-    static DateTimeOffset? Now(SafeFileHandle itself)
+    // A share reports a remote device even when its server keeps NTFS. A local FAT drive dates writes by this clock too.
+    static bool OnThisComputer(SafeFileHandle itself)
     {
         const int deviceInfo = 4, remote = 0x10;
-        var (device, system) = (new int[2], new char[16]);
-        return NtQueryVolumeInformationFile(itself, new long[2], device, 2 * sizeof(int), deviceInfo) == 0 && (device[1] & remote) == 0
+        var device = new int[2];
+        return NtQueryVolumeInformationFile(itself, new long[2], device, 2 * sizeof(int), deviceInfo) == 0 && (device[1] & remote) == 0;
+    }
+
+    /// <summary>Give a time for comparing changes only on a local volume that records them precisely.</summary>
+    static DateTimeOffset? Now(SafeFileHandle itself)
+    {
+        var system = new char[16];
+        return OnThisComputer(itself)
             && GetVolumeInformationByHandleW(itself, null, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, system, (uint)system.Length)
             && system.AsSpan().TrimEnd('\0') is "NTFS" or "ReFS" ? DateTimeOffset.UtcNow : null;
     }

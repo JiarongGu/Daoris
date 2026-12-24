@@ -32,19 +32,26 @@ sealed class Worktrees(Folders folders, Registration registration, GitPrograms g
         // an owner recoverable from Git, without adopting a branch at the same commit.
         if (copy.Branch is { } branch) await Change(copy).CreateAsync(Branch(branch), copy.Commit, ct, Registration.Reason(copy));
         await Change(copy).AddCheckoutAsync(copy.Path, copy.Branch ?? copy.Commit, copy.Branch is null, Registration.Reason(copy), ct, files: !elsewhere);
+        var written = writes.Clock.GetTimestamp();
         var identity = await registration.ShareAsync(copy, await registration.VerifyAsync(copy, null, ct), ct);
         // The Git of the system that keeps the files writes them, once the checkout's link leads it to the repository.
-        if (elsewhere) await new Checkout(git, copy.Path).WriteAsync(ct);
-        await SettleAsync(copy, ct);
+        if (elsewhere)
+        {
+            await new Checkout(git, copy.Path).WriteAsync(ct);
+            written = writes.Clock.GetTimestamp();
+        }
+        await SettleAsync(copy, written, ct);
         return identity;
     }
 
     // Git takes a file of the same length and the same second for unchanged, unless its index is no younger than the file. Where another clock dates the index and
     // is ahead, that never holds, and an edit in the second the files were written would stay out of the commit. So nobody gets them within that second.
-    async Task SettleAsync(CopyLease copy, CancellationToken ct)
+    async Task SettleAsync(CopyLease copy, long written, CancellationToken ct)
     {
-        // A second, and what a file's time can be behind by a tick of the system.
-        if (!await registration.OneClockAsync(copy, ct)) await Task.Delay(TimeSpan.FromMilliseconds(1100), writes.Clock, ct);
+        if (await registration.OneClockAsync(copy, ct)) return;
+        // Include a tick of the file clock. The time spent verifying the registration already counts.
+        var left = TimeSpan.FromMilliseconds(1100) - writes.Clock.GetElapsedTime(written);
+        if (left > TimeSpan.Zero) await Task.Delay(left, writes.Clock, ct);
     }
 
     public async Task CheckAsync(CopyLease copy, string identity, CancellationToken ct, bool reading = false)
@@ -122,7 +129,7 @@ sealed class Worktrees(Folders folders, Registration registration, GitPrograms g
             throw;
         }
         await files.FollowAsync(from, to, settle.Token);
-        await SettleAsync(copy, settle.Token);
+        await SettleAsync(copy, writes.Clock.GetTimestamp(), settle.Token);
         return null;
     }
 }
