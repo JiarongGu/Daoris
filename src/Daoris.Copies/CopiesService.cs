@@ -110,7 +110,7 @@ public sealed partial class CopiesService
                     var ct = working.Token;
                     if (message.Kind is Take or Proof)
                     {
-                        await CreateAsync(read, ct);
+                        await CreateAsync(read, id => cleanup = id, ct, bound.Token);
                         continue;
                     }
                     if (message.Kind == Candidate && JsonSerializer.Deserialize<Request>(message.Body, Wire)
@@ -158,8 +158,12 @@ public sealed partial class CopiesService
                 }
                 catch (Exception error)
                 {
-                    reply = new(Refused, message.Subject) { Text = error.Message, Attrs = Attrs.None.With("code", Code(error)) };
+                    // Git and the file system say only that they were stopped.
+                    var why = error is OperationCanceledException && bound.IsCancellationRequested
+                        ? $"This took longer than the {(int)(writes.Lease * 0.9).TotalMinutes} minutes one request has." : error.Message;
+                    reply = new(Refused, message.Subject) { Text = why, Attrs = Attrs.None.With("code", Code(error)) };
                 }
+                // Clearing a checkout can outlast what is left of the request, and the reason would be lost with it.
                 await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, reply, live));
                 if (cleanup is not null) await CleanupAsync(cleanup);
             }
@@ -243,7 +247,8 @@ public sealed partial class CopiesService
             throw new CopyRefusedException($"Copies holds {usage.Bytes} bytes against a budget of {budget} bytes") { Code = CopyRefusedException.Full };
     }
 
-    async Task CreateAsync(Read read, CancellationToken ct)
+    // Whatever keeps it from being handed over, the caller clears what was `begun`.
+    async Task CreateAsync(Read read, Action<string> begun, CancellationToken ct, CancellationToken expired)
     {
         // A queued keyed request can survive its maker. The new kernel has already
         // swept that consumer's leases and will send no further ending for it. That is
@@ -273,30 +278,23 @@ public sealed partial class CopiesService
         var copy = new CopyLease(id, ask.Repository, ask.Task, $"{place}/{id}", branch, ask.Branch, commit);
         var state = new Occupant(copy);
         await RecordAsync(Reserved, state);
-        try
+        begun(id);
+        var identity = room ? await folders.MakeAsync(copy.Path, ct) : await trees.MakeAsync(copy, ct);
+        state = state with { Identity = identity };
+        await RecordAsync(Reserved, state);
+        if (!room)
         {
-            var identity = room ? await folders.MakeAsync(copy.Path, ct) : await trees.MakeAsync(copy, ct);
-            state = state with { Identity = identity };
-            await RecordAsync(Reserved, state);
-            if (!room)
-            {
-                var carried = await CheckoutFiles.PrepareAsync(folders, git, repositories, copy, there, ct);
-                await trees.CheckAsync(copy, identity, ct);
-                // Only a task's checkout keeps its writer's ignored files.
-                if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(folders, git, copy, carried, ct) };
-                await CheckBudgetAsync(ct);
-            }
-            ct.ThrowIfCancellationRequested();
-            await RecordAsync(Held, state with
-            {
-                Creation = writes.Clock.GetElapsedTime(began), TaskOwned = task, Holder = task ? null : read.Message.From,
-            }, read);
+            var carried = await CheckoutFiles.PrepareAsync(folders, git, repositories, copy, there, ct, expired);
+            await trees.CheckAsync(copy, identity, ct);
+            // Only a task's checkout keeps its writer's ignored files.
+            if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(folders, git, copy, carried, ct) };
+            await CheckBudgetAsync(ct);
         }
-        catch
+        ct.ThrowIfCancellationRequested();
+        await RecordAsync(Held, state with
         {
-            await CleanupAsync(id);
-            throw;
-        }
+            Creation = writes.Clock.GetElapsedTime(began), TaskOwned = task, Holder = task ? null : read.Message.From,
+        }, read);
     }
 
     async Task<CopyReturn> ReleaseAsync(string id)

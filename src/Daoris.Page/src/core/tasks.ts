@@ -189,7 +189,7 @@ const along = ({ parts, materials }: Pick<Draft, "parts" | "materials">) => unio
 // What a task's control sends from its draft.
 export function steering(action: string, draft: Draft, repository?: string) {
   return action === "split" ? { children: draft.parts?.map(handedOn), ordered: draft.ordered, materials: along(draft) }
-    : action === "retrospective" ? { repository, title: draft.title, role: draft.role }
+    : action === "retrospective" ? { repository: repository || undefined, title: draft.title, role: draft.role }
     : action === "wait" ? { tasks: draft.tasks }
     : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
       why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined, quotes: cited(draft) }

@@ -32,7 +32,7 @@ public sealed class CopiesTests : IAsyncLifetime
     static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     readonly Dictionary<string, string> branches = [];
     readonly Dictionary<string, string> saves = [];
-    string ignored = "", declared = "settings";
+    string ignored = "", declared = "settings", command = "prepare";
     bool dirty, conflict, lostSave;
     Func<FilePath, Task>? duringSetup;
     Func<Task>? beforeMove;
@@ -798,6 +798,125 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Null(await files.StatAsync(admin));
     }
 
+    /// <summary>A set-up that says so many lines on each pipe, then runs until it is ended.</summary>
+    (Task Said, Task Ended) HangingSetup(int lines = 1)
+    {
+        var said = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        processes.Unbuffered = true;
+        processes.Register("prepare", async (io, killed) =>
+        {
+            for (var n = 1; n <= lines; n++)
+            {
+                await io.Output.WriteAsync(Encoding.UTF8.GetBytes($"restored {n} 枝\n"), killed);
+                await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"waited {n}\n"), killed);
+            }
+            said.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, killed); }
+            finally { ended.TrySetResult(); }
+            return 0;
+        });
+        return (said.Task, ended.Task);
+    }
+
+    [Fact]
+    public async Task A_setup_past_its_time_names_its_command_and_the_last_it_said_and_is_settled_as_a_setup()
+    {
+        await Open(work: true);
+        var (said, ended) = HangingSetup(100);
+        var taking = Take();
+        await said.WaitAsync(Until);
+        clock.Now += FakeClock.Lease * 0.91;
+        var why = await Assert.ThrowsAsync<CopyRefusedException>(() => taking);
+        await ended.WaitAsync(Until);
+        Assert.Equal(CopyRefusedException.Setup, why.Code);
+        Assert.True(why.Settles(2));
+        Assert.StartsWith("prepare was still running after 54 minutes", why.Message);
+        Assert.Contains("restored 100 枝", why.Message);
+        Assert.Contains("waited 100", why.Message);
+        Assert.DoesNotContain("restored 1 枝", why.Message);
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+        Assert.Null(await files.StatAsync(admin));
+        Assert.Empty(branches);
+        Assert.Equal(0, processes.Alive);
+    }
+
+    [Fact]
+    public async Task A_setup_that_is_no_program_here_says_which_and_settles_as_a_setup()
+    {
+        await Open(work: true);
+        command = "absent";
+        var why = await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Equal(CopyRefusedException.Setup, why.Code);
+        Assert.StartsWith("absent could not start", why.Message);
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+    }
+
+    [Fact]
+    public async Task A_take_withdrawn_during_its_setup_ends_the_program_and_leaves_nothing_of_the_checkout()
+    {
+        await Open(work: true);
+        var (said, ended) = HangingSetup();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
+        var taking = client.TakeAsync(Ask, "T1", By, stop.Token);
+        await said.WaitAsync(Until);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taking);
+        await ended.WaitAsync(Until);
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+        Assert.Null(await files.StatAsync(admin));
+        Assert.Empty(branches);
+        Assert.Equal(0, processes.Alive);
+    }
+
+    // The first one's checkout takes half an hour to clear, and the second request comes meanwhile.
+    [Fact]
+    public async Task A_request_that_waited_out_a_long_clearing_still_has_its_whole_time_and_its_reason()
+    {
+        await Open(work: true);
+        command = "absent";
+        Task<CopyLease>? second = null;
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        record.Writing = changes => { if (changes.Messages.Any(m => m.Message.Kind == CopiesService.Take && m.Message.Subject == "T2")) sent.TrySetResult(); };
+        var clearing = 0;
+        beforeMove = async () =>
+        {
+            switch (++clearing)
+            {
+                case 1:
+                    command = "prepare";
+                    second = Take("T2");
+                    await sent.Task.WaitAsync(Until);
+                    break;
+                case 2: clock.Now += FakeClock.Lease / 2; break;
+            }
+        };
+        var (said, _) = HangingSetup();
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        await said.WaitAsync(Until);
+        clock.Now += FakeClock.Lease * 0.91;
+        var why = await Assert.ThrowsAsync<CopyRefusedException>(() => second!);
+        Assert.Equal(CopyRefusedException.Setup, why.Code);
+        Assert.Contains("waited 1", why.Message);
+    }
+
+    // Clearing a half-prepared checkout can take longer than what is left of the request's own time.
+    [Fact]
+    public async Task The_reason_a_setup_failed_reaches_its_caller_before_the_checkout_is_cleared()
+    {
+        await Open(work: true);
+        command = "absent";
+        bool? answered = null;
+        beforeMove = () =>
+        {
+            answered ??= record.Ending(record.Broadcasts(0, long.MaxValue).Last(m => m.Kind == CopiesService.Take).Seq) != null;
+            return Task.CompletedTask;
+        };
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+        Assert.True(answered);
+    }
+
     [Fact]
     public async Task An_ignored_folder_is_compared_file_by_file_without_counting_generated_output()
     {
@@ -1340,6 +1459,24 @@ public sealed class CopiesTests : IAsyncLifetime
         await killed.Task.WaitAsync(Until);
     }
 
+    [Fact]
+    public async Task A_Git_that_outlasts_the_request_is_told_of_as_out_of_time()
+    {
+        var copy = await OpenCopy(work: true);
+        changed = "src/a";
+        merged = "moved";
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        holdMerge = token =>
+        {
+            started.TrySetResult();
+            return Task.Delay(Timeout.Infinite, token);
+        };
+        var preparing = new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([], []), "slow", By, Until);
+        await started.Task.WaitAsync(Until);
+        clock.Now += FakeClock.Lease * 0.91;
+        Assert.Contains("longer than the 54 minutes", (await Assert.ThrowsAsync<CopyRefusedException>(() => preparing)).Message);
+    }
+
     Func<CancellationToken, Task>? holdMerge;
     string? basis;
     Dictionary<string, string>? entries;
@@ -1535,7 +1672,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["diff", ..]: output = patchText; break;
             case ["--literal-pathspecs", "ls-tree", ..]: output = $"100644 blob {Tip}\t{args[^1]}\0"; break;
             case ["cat-file", "blob", ..]:
-                output = $$$"""{"copies":{"carry":["{{{declared}}}","source","../outside"],"setup":["prepare"]}}""";
+                output = $$$"""{"copies":{"carry":["{{{declared}}}","source","../outside"],"setup":["{{{command}}}"]}}""";
                 break;
             case ["check-ignore", "--stdin", "-z"]:
                 using (var input = new StreamReader(io.Input, leaveOpen: true))
@@ -1560,7 +1697,10 @@ public sealed class CopiesTests : IAsyncLifetime
                 else if (await files.StatAsync(io.WorkingFolder / "nested/.git") is not null)
                     output = $"H 160000 {Tip} 0\tnested\0";
                 break;
-            case ["status", ..]: output = dirty ? "?? file\0" : ""; break;
+            case ["status", ..]:
+                output = dirty ? "?? file\0" : "";
+                if (beforeMove is not null) await beforeMove();
+                break;
             case ["for-each-ref", .., var pattern]:
                 output = string.Join('\n', branches.Keys.Where(k => k == pattern || k.StartsWith(pattern + "/", StringComparison.Ordinal)));
                 if (appears == pattern) (branches[pattern], appears) = ("another writer", null);

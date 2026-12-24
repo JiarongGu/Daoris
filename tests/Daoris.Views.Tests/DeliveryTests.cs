@@ -93,6 +93,30 @@ public sealed class DeliveryTests
         Assert.Equal((draft.Coverage, failure), (task.Impact!.Status, task.Impact.Coverage.Failure));
     }
 
+    // The incident: a project that declares no checks and no landing was told its change was ready to land. Nothing had checked it and nothing could land it.
+    [Theory]
+    [InlineData(true, true, "readyToLand", "readyToLand")]
+    [InlineData(true, false, "readyToMerge", "readyToLand")]
+    [InlineData(false, true, "uncheckedToLand", "unchecked")]
+    [InlineData(false, false, "uncheckedToMerge", "unchecked")]
+    public void A_change_that_waits_to_land_says_whether_it_was_checked_and_who_can_land_it(bool isChecked, bool land, string stands, string told)
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open());
+        fold(new("task.staffing@1", "a") { Re = 7 });
+        fold(new("task.claimed@1", "a") { Body = "42" });
+        fold(Checking(7));
+        fold(new("delivery.candidate@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
+            { commit = "c-one", tree = "one", head = "h-one", checks = isChecked ? new[] { Run } : [], tries = 3, land = land ? "git:local" : null, disabled = true }) });
+        if (isChecked) fold(Result("one", "passed"));
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
+        fold(new("task.status@1", "a") { Body = "readyToLand" });
+        var row = views.Open(new("home")).Rows.Single(r => r.Kind == "task");
+        Assert.Equal($"views.now.{stands}", row.Detail!.Key);
+        Assert.Equal($"views.record.{told}", row.Task!.Outcome!.Key);
+        Assert.Equal(land ? "views.land.disabled" : "views.land.missing", row.Task.Hold!.Key);
+    }
+
     [Fact]
     public void Reclaiming_a_held_candidate_retires_its_pass_and_its_ready_outcome()
     {

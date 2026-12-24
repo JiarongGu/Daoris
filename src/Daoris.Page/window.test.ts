@@ -2076,8 +2076,8 @@ for (const lang of ["en", "zh-Hans"]) {
     const store = await snapshot("task/a", [entries("task/a"), request(stands, task), row("place/task/a", "page")], undefined, quiet);
     store.choosePane({ tab: "work" });
     const text = await render(store, lang);
-    assert.match(text, zh ? /已准备好合入.*检查与合入.*verify \{0\}.*已通过.*未通过.*&lt;4&gt; 错误.*未运行.*no program.*运行中.*待运行/s
-      : /Ready to land.*Checks and landing.*verify \{0\}.*Passed.*Failed.*&lt;4&gt; 错误.*Not run.*no program.*Running.*Pending/s);
+    assert.match(text, zh ? /检查已通过，等你确认合入.*检查与合入.*verify \{0\}.*已通过.*未通过.*&lt;4&gt; 错误.*未运行.*no program.*运行中.*待运行/s
+      : /Checks passed\. It lands when you ask.*Checks and landing.*verify \{0\}.*Passed.*Failed.*&lt;4&gt; 错误.*Not run.*no program.*Running.*Pending/s);
     assert.match(text, zh ? /critic.*wide.*待运行.*close.*未通过.*需要修改.*会话 73.*oak-4.*high.*其他模型系列.*Keep \{枝\} &lt;4&gt;/s
       : /critic.*wide.*Pending.*close.*Failed.*Fix required.*Session 73.*oak-4.*high.*other model family.*Keep \{枝\} &lt;4&gt;/s);
     assert.match(text, zh ? /无法确认.*release.*change0.*tip0.*conflict &lt;1&gt;.*未合入.*已合入.*tip2.*a1bc23d4/s

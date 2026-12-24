@@ -207,6 +207,8 @@ function Given({ result, row, store, link, files }: Props & { result: BoardResul
         <Text tone="strong">{assessment}</Text>
         {result.findings && <Paragraph lines>{result.findings}</Paragraph>}
       </Box>}
+    {/* Whether the reader stood apart from everyone who wrote it belongs beside its verdict, not among the details. */}
+    {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
     <Fold summary={ui("show.details")}><Facts items={[
       [ui("tasks.changes"), result.changes > 0 && result.changes],
       [ui("tasks.writer"), <Session id={result.writer} link={link} />],
@@ -216,8 +218,7 @@ function Given({ result, row, store, link, files }: Props & { result: BoardResul
       [ui("actual"), reader && [reader.provider, reader.model].filter(Boolean).join(" · ")],
       [ui("effort"), reader && (reader.effort ?? ui("views.unreported"))],
       [ui("views.review.family"), reader?.family],
-    ]} />
-    {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}</Fold>
+    ]} /></Fold>
   </Box>;
 }
 

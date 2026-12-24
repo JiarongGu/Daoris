@@ -53,9 +53,9 @@
     },
     "retrospective": {
       "kind": "act.retrospective@1", "is": "tool",
-      "description": "Start a read-only retrospective. Name a settled task in this repository or give from and until with offsets and a board destination (folder, branch and optional workspace). The role reads record and hands its proposal to a separate documents task under the same role.",
+      "description": "Start a read-only retrospective. Name a settled task, with its repository if it has one, or give from and until with offsets. An interval in a repository also names a board destination (folder, branch and optional workspace); one of work with no repository names its workspace and, for one room of it, the room. The role reads record and hands its proposal to a separate task under the same role, which changes the repository's documents or, with no repository, the project's lessons.",
       "input": {
-        "type": "object", "additionalProperties": false, "required": ["repository", "title", "role"],
+        "type": "object", "additionalProperties": false, "required": ["title", "role"],
         "properties": {
           "repository": { "type": "string", "minLength": 1 },
           "title": { "type": "string", "minLength": 1 },
@@ -65,16 +65,21 @@
           "until": { "type": "string" },
           "folder": { "type": "string", "minLength": 1 },
           "branch": { "type": "string", "minLength": 1 },
-          "workspace": { "type": "string", "minLength": 1 }
+          "workspace": { "type": "string", "minLength": 1 },
+          "room": { "type": "string", "minLength": 1 }
         }
       }
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the work in the repository, most recently changed first: its requests and the parts handed to it. Each lead precedes the parts on its own line in the order handed out; a part sent elsewhere is not listed here. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
+      "description": "List the work of a project, most recently changed first: its requests and the parts handed to it. Name a repository, or for work with no repository its workspace and, for one room of it, the room. An agent that names none is given its own project's. Each lead precedes the parts on its own line in the order handed out; a part sent elsewhere is not listed here. Includes waits, holder, notes and results, and for a repository the candidate commit, requirements, landing proofs and delivery outcome.",
       "input": {
-        "type": "object", "additionalProperties": false, "required": ["repository"],
-        "properties": { "repository": { "type": "string", "minLength": 1 } }
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "workspace": { "type": "string", "minLength": 1 },
+          "room": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "claim": {
@@ -119,7 +124,7 @@
     },
     "wait": {
       "kind": "act.wait@1", "is": "tool",
-      "description": "Hold this task until other requests on the same board are done, by their ids. Omit task for your own claim. Parts you handed out are waited for already, so plain work, which has no board, has nothing to wait for here. Then end your turn, or call hand_back with what you have so far: you go on when all are done.",
+      "description": "Hold this task until other requests on the same board are done, by their ids. Omit task for your own claim. The board of work with no repository is its workspace's. Parts you handed out are waited for already. Then end your turn, or call hand_back with what you have so far: you go on when all are done.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["tasks"],
         "properties": {

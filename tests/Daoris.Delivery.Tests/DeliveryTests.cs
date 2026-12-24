@@ -960,6 +960,49 @@ public sealed class DeliveryTests : IAsyncLifetime
     async Task PinLeft(LeftOut left, string? declaration = One) => await Answer(await Take(CopiesService.Candidate),
         new CandidateSource("abc", "tree", "line-tip", declaration) { Left = left });
 
+    // A report made in the checkout and handed back with the answer is the answer's, not a file somebody forgot to commit (note 209).
+    [Fact]
+    public async Task A_file_handed_back_with_the_answer_is_not_one_left_out_of_the_commit()
+    {
+        async Task<Message> Handed(long claim, params string[] untracked)
+        {
+            var request = Request(claim, "1");
+            var source = System.Text.Json.Nodes.JsonNode.Parse(request.Body)!;
+            source["named"] = JsonSerializer.SerializeToNode(new[] { "report.csv" });
+            await work.CallAsync(request with { Body = source.ToJsonString() }, cancel: Until);
+            await PinLeft(new(null, [], untracked, Empty: true));
+            return await Fact();
+        }
+        var answered = await Handed(11, "report.csv");
+        Assert.Equal("unchanged", answered.Body);
+        Assert.Contains("nothing was checked or landed", answered.Text);
+        var forgot = await Handed(12, "report.csv", "notes.txt");
+        Assert.Equal("fix", forgot.Body);
+        Assert.Contains("notes.txt", forgot.Text);
+        Assert.DoesNotContain("report.csv", forgot.Text);
+    }
+
+    // The person asked for the landing, and the line still has no command for one: they are told so rather than shown the same wait again.
+    [Fact]
+    public async Task A_press_to_land_where_no_landing_command_is_declared_says_why_nothing_landed()
+    {
+        async Task<Message> Ready(long claim, string? expected)
+        {
+            var request = Request(claim, "1");
+            var source = System.Text.Json.Nodes.JsonNode.Parse(request.Body)!;
+            source["expected"] = expected;
+            await work.CallAsync(request with { Body = source.ToJsonString() }, cancel: Until);
+            await Pin("""{"checks":[]}""");
+            await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "line-tip", """{"checks":[]}"""));
+            return await Fact();
+        }
+        var first = await Ready(11, null);
+        Assert.Equal(("readyToLand", null), (first.Body, first.Text));
+        var pressed = await Ready(12, "abc");
+        Assert.Equal("readyToLand", pressed.Body);
+        Assert.Contains("declares no landing command", pressed.Text);
+    }
+
     [Fact]
     public async Task Attempts_at_one_wording_of_the_request_do_not_count_against_the_next()
     {
@@ -1017,8 +1060,9 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Contains("src/a.cs", back.Text);
         Assert.Contains("notes.txt", back.Text);
         await Submit(12);
+        // With no commit there is nothing of the repository's to check or land: what its writer handed back is the answer (note 209).
         await PinLeft(new(null, [], [], Empty: true));
-        Assert.Equal("blocked", (await Fact()).Body);
+        Assert.Equal("unchanged", (await Fact()).Body);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Proof);
         await Submit(13);
         await PinLeft(new(null, [], ["notes.txt"], Empty: false));

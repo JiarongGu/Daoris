@@ -29,7 +29,7 @@ public sealed partial class WorkService
         var request = call.Kind switch
         {
             // Plain work takes an empty room, also when its writer works in a folder of the person's: the room holds the lease and nothing is copied.
-            CopiesService.Take => CopyClient.TakeRequest(new(task.Plain ? "" : task.Folder, Checkout(task), team.From(task), Detached: task.Retrospective is not null), by),
+            CopiesService.Take => CopyClient.TakeRequest(new(task.Plain ? "" : task.Folder, Checkout(task), team.From(task), Detached: task.Retrospective is not null && !task.Plain), by),
             CopiesService.Return => CopyClient.ReturnRequest(job.Copy!.Id, by),
             CopiesService.Init => CopyClient.InitRequest(task.Workspace!, task.Repository, FirstDeclaration, by),
             // Registered as a new file only: an empty hash replaces nothing, so a file already there is never overwritten.
@@ -55,6 +55,7 @@ public sealed partial class WorkService
             {
                 Sources = request.Sources, Asked = task.Asked,
                 Authors = [.. board.Line(task).SelectMany(part => Job(part).Writers).Distinct()],
+                Named = [.. task.Draft?.Files?.Select(f => f.Name) ?? []],
             };
     }
 

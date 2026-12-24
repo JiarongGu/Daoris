@@ -24,13 +24,13 @@ public sealed partial class Board
         return behind;
     }
 
-    /// <summary>The tasks on the same repository's board this one could wait for.</summary>
+    /// <summary>The tasks on the same board this one could wait for.</summary>
     public IReadOnlyList<string> Targets(BoardItem task)
     {
-        if (!task.Editable || task.Plain) return [];
+        if (!task.Editable) return [];
         if (targets.TryGetValue(task.Id, out var known)) return known;
         var behind = Behind(task.Id);
-        return targets[task.Id] = [.. All.Where(t => t.Repository == task.Repository && !behind.Contains(t.Id)).Select(t => t.Id)];
+        return targets[task.Id] = [.. All.Where(t => Beside(task, t) && !behind.Contains(t.Id)).Select(t => t.Id)];
     }
 
     /// <summary>A task and what is still under way for it, wherever that works.</summary>
@@ -63,8 +63,7 @@ public sealed partial class Board
     public IEnumerable<string> Actions(BoardItem task)
     {
         yield return "note";
-        // A retrospective reads a project's record and proposes to its repository; plain work has neither.
-        if (task.Settled && !task.Plain) yield return "retrospective";
+        if (task.Settled) yield return "retrospective";
         if (task.CanLand) yield return "land";
         if (task.CanAccept) yield return WorkProtocol.Accepting;
         if (task.CanAbandon) yield return "abandon";

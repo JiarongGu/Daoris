@@ -13,6 +13,8 @@ public sealed partial class WorkService
 {
     readonly Dictionary<string, Reading> readings = [];
     readonly Dictionary<string, Reading> sessions = [];
+    // Those a later reading of the same space took over from, until each has reported and given back its own room.
+    readonly Dictionary<(string Space, long Claim), Reading> earlier = [];
     // A plain reader's own room, by its lease, so its start finds the reading it serves.
     readonly Dictionary<string, Reading> rooms = [];
     readonly CancellationTokenSource closing = new();
@@ -108,9 +110,9 @@ public sealed partial class WorkService
                 if (!replay) pending.Add(ReadAsync(seat));
                 return true;
             case DeliveryProtocol.ReadBack:
-                if (readings.TryGetValue(m.Text!, out var done) && done.Claim == m.Re)
+                if (Seated(m) is { } done)
                 {
-                    readings.Remove(m.Text!);
+                    if (!earlier.Remove((m.Text!, done.Claim))) readings.Remove(m.Text!);
                     rooms.Remove(done.Room.Id);
                     if (done.Session is not null) sessions.Remove(done.Session);
                     done.Stop.Dispose();
@@ -118,11 +120,11 @@ public sealed partial class WorkService
                 }
                 return false;
             case ReadRoom:
-                if (readings.TryGetValue(m.Text!, out var roomed) && roomed.Claim == m.Re)
+                if (Seated(m) is { } roomed)
                     rooms[(roomed.Room = JsonSerializer.Deserialize<CopyLease>(m.Body, Wire)!).Id] = roomed;
                 return true;
             case ReadRetry:
-                if (replay && readings.TryGetValue(m.Text!, out var retry) && retry.Claim == m.Re)
+                if (replay && Seated(m) is { } retry)
                 {
                     var replaces = Board.Replacing(m.Body) is not null;
                     if (m.Body == Start || replaces)
@@ -141,6 +143,9 @@ public sealed partial class WorkService
             default: return false;
         }
     }
+
+    // The reading a fact is of: the space's present one, or one it took over from.
+    Reading? Seated(Message m) => readings.TryGetValue(m.Text!, out var now) && now.Claim == m.Re ? now : earlier.GetValueOrDefault((m.Text!, m.Re ?? 0));
 
     // True where the fact is a reader's own, which tells nothing about a writer.
     bool ReaderFact(SessionFact fact, long pos)
@@ -188,8 +193,15 @@ public sealed partial class WorkService
             + "\nCall hand_back with result set to JSON text containing verdict (\"pass\" or \"fix\") and findings"
             + " (a string, required and nonblank for a fix). Do not change files and send nothing outside this folder."
             + "\n\nRequest:\n" + given.Text;
+        // Read again with what the person added: whoever reads the same result by the request before lets go.
+        if (readings.TryGetValue(copy.Id, out var before))
+        {
+            earlier[(copy.Id, before.Claim)] = before;
+            before.Stop.Cancel();
+        }
+        // Everyone who wrote on it, whichever maker they were moved to, is no reader of it.
         var seat = readings[copy.Id] = new(task, task.Claim, draft.Writer, copy, ReaderRole, brief,
-            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime) { Lessons = board.Pinned(task, reader: true), Sources = given.Sources, Files = given.Files };
+            [.. Job(task).Writers], writes.Clock.GetUtcNow() + ReaderTime) { Lessons = board.Pinned(task, reader: true), Sources = given.Sources, Files = given.Files };
         if (!replay) pending.Add(ReadAsync(seat));
     }
 

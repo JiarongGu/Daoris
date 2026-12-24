@@ -8,7 +8,13 @@ sealed class Inbox(RecordWrites writes)
 {
     readonly Queue<Read> waiting = new();
 
-    public Task<Read?> NextAsync() => waiting.TryDequeue(out var next) ? Task.FromResult<Read?>(next) : writes.Handle.ReadAsync();
+    // Its time was running while it waited. It has all of it from its turn on.
+    public async Task<Read?> NextAsync()
+    {
+        if (!waiting.TryDequeue(out var next)) return await writes.Handle.ReadAsync();
+        await writes.RetryAsync(() => writes.Handle.Renew(next.Receipt));
+        return next;
+    }
 
     /// <summary>The next message sent to this handle alone.</summary>
     public async Task<Message> ToldAsync(CancellationToken ct)

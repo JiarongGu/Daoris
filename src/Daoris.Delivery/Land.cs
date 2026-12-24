@@ -80,8 +80,11 @@ public sealed partial class DeliveryService
             if (!rules.Checks.SequenceEqual(pin.Checks) || rules.Land != pin.Land || disabled != pin.Disabled)
                 return pin with { Head = latest.Head, Checks = rules.Checks, Tries = rules.Tries, Land = rules.Land, Rules = rules.Rules, Disabled = disabled };
         }
-        if (job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", LeftOutOf(pin), ct);
-        else await RecordAsync(job, Finished, "readyToLand", LeftOutOf(pin), ct);
+        // A press asked for the landing, so it is told why there is none.
+        var why = string.Join('\n', new[] { job.Source.Expected is not null && pin.Land is null
+            ? $"daoris.json at {latest.Head} declares no landing command, so {pin.Commit} was not landed." : null, LeftOutOf(pin) }.OfType<string>());
+        if (job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", why is "" ? null : why, ct);
+        else await RecordAsync(job, Finished, "readyToLand", why is "" ? null : why, ct);
         return null;
     }
 

@@ -1,3 +1,4 @@
+using System.Text;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
@@ -86,6 +87,83 @@ public sealed class RepositoryTests : IDisposable
 
         await new RepositoryChanges(git, work).CreateAsync("refs/heads/a", "abc", Until);
         Assert.Null(ran[^1].Site);
+    }
+
+    // What a repository declares can say anything, and only the end of it is told.
+    [Theory]
+    [InlineData("both", 40, "out 981", "out 1000", "err 981", "err 1000")]    // neither pipe crowds out the other
+    [InlineData("quiet", 40, "out 963", "out 1000", "err 1", "err 2")]        // and one takes what the other leaves
+    [InlineData("bar", 2, "100%", "done")]                                    // a line written over is as a terminal leaves it
+    [InlineData("line", 1, "枝ends")]                                          // no line ends within what is kept
+    public async Task A_declared_program_that_fails_is_told_of_by_the_end_of_both_its_pipes(string says, int lines, params string[] told)
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        await using var bus = await OpenAsync();
+        programs.Register("prepare", async (io, killed) =>
+        {
+            static byte[] Many(string pipe, int count) => Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(1, count).Select(n => $"{pipe} {n}\r\n\r\n")));
+            var (output, error) = says switch
+            {
+                "both" => (Many("out", 1000), Many("err", 1000)),
+                "quiet" => (Many("out", 1000), Many("err", 2)),
+                "bar" => (Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, 101).Select(n => $"\r{n}%")) + "\ndone\n"), []),
+                _ => (Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("枝", 30_000)) + "ends\n"), Array.Empty<byte>()),
+            };
+            await io.Output.WriteAsync(output, killed);
+            await io.Error.WriteAsync(error, killed);
+            return 3;
+        });
+        var why = (await Assert.ThrowsAsync<DeclaredFailure>(() => Asking().DeclaredAsync("/work", ["prepare", "all"], Until))).Message;
+        const string how = "prepare all exited 3. ";
+        Assert.StartsWith(how, why);
+        var kept = why[how.Length..].Split('\n');
+        Assert.Equal(lines, kept.Length);
+        Assert.InRange(Encoding.UTF8.GetByteCount(why), 1, 33 << 10);
+        if (says == "line") Assert.EndsWith(told[0], why);
+        else Assert.All(told, line => Assert.Contains(line, kept));
+        Assert.DoesNotContain('\uFFFD', why);
+    }
+
+    GitPrograms Asking() => new(Running(), null);
+
+    ProgramCalls Running() => new(new(handle, clock, FakeClock.Lease, FakeClock.Retry), async ct =>
+    {
+        var read = (await handle.ReadAsync(ct))!;
+        await handle.Acknowledge(read.Receipt);
+        return read.Message.Message;
+    });
+
+    // Its pipes are let go before anyone has read them, and say so in words of their own.
+    [Fact]
+    public async Task A_program_withdrawn_while_it_starts_ends_as_withdrawn_whatever_its_pipes_say()
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        await using var bus = await OpenAsync();
+        for (var n = 0; n < 20; n++)
+        {
+            using var stop = new CancellationTokenSource();
+            programs.Register("hang", (_, killed) =>
+            {
+                stop.Cancel();
+                return Task.Delay(Timeout.Infinite, killed).ContinueWith(_ => 1);
+            });
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                Running().RunAsync("hang", [], "/work", new Dictionary<string, string>(), new() { Input = new byte[1 << 20] }, stop.Token).WaitAsync(Until));
+        }
+        Assert.Equal(0, programs.Alive);
+    }
+
+    // A folder that is gone, or a system short of something, says nothing against the command.
+    [Theory]
+    [InlineData("/work", true)]
+    [InlineData("/gone", false)]
+    public async Task Only_what_is_wrong_with_the_command_itself_is_held_against_it(string folder, bool declared)
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        await using var bus = await OpenAsync();
+        var why = await Assert.ThrowsAnyAsync<IOException>(() => Asking().DeclaredAsync(folder, ["absent"], Until));
+        Assert.StartsWith("absent could not start. ", why.Message);
+        Assert.Equal(declared, why is DeclaredFailure);
     }
 
     [Theory]

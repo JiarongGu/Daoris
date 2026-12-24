@@ -114,6 +114,8 @@ public sealed partial class Team
             // A check has what these words end or change, and lets go first: at once if it was never given the submission.
             if (task.Status == "checking" && (note.Stops && !before.Stopping || task.Redirecting && !before.Redirecting))
                 Apply(team.LetGo(task, sent));
+            // What a reader is judging by has changed, and what was written has not.
+            else if (note.Added && team.Reread(task, sent) is { } again) Apply(again with { Re = again.Re ?? (again.Kind == Checking ? null : re) });
             if (task.Holder is not { } holder) return;
             if (note.Stops) Apply(Offer(task.Id, holder));
             // Runtime ends a root's helpers on a stop. Words reach just their addressee, so each helper at work is given them too.
@@ -240,6 +242,17 @@ public sealed partial class Team
     Message LetGo(BoardItem task, Func<long, bool> sent) => new(DeliveryProtocol.Cancelled, task.Id)
         { Re = task.Claim, Text = jobs[task.Id].Owed is [var call] && !sent(call.Id) ? "unsent" : null };
 
+    /// <summary>Words the person adds while a result is read are part of what it is read against, so its reader starts again with them and the same
+    /// result. Its writer goes on only if that reader then sends it back. Programs do not read the request, so a check made of them alone goes on, and
+    /// one whose submission has not gone out yet goes out with the words in it.</summary>
+    Message? Reread(BoardItem task, Func<long, bool> sent)
+    {
+        if (task is not { Status: "checking", Delivery: null, Paused: false, Stopping: false, Due: null, Rereading: false }) return null;
+        if (task.Plain) return task.Part ? null : Submitted(task, jobs[task.Id].Builder!) with { Re = null };
+        if (task.Pin is not null && !task.Requirements.Any(r => r.Check.Role is not null) || jobs[task.Id].Owed is [var call] && !sent(call.Id)) return null;
+        return new(DeliveryProtocol.Cancelled, task.Id) { Re = task.Claim, Text = Board.Reread };
+    }
+
     // A stopped task with nobody left on it gives back what it holds: a part goes back to its lead, plain work gives up its room, and so does a
     // checkout no writer has used. A project's used checkout stays for whoever claims the task.
     Message? Rest(BoardItem task) =>
@@ -308,8 +321,9 @@ public sealed partial class Team
                 : words is null ? Failed("The retrospective called hand_back without a proposal, so nothing was handed off. Report abandoned when there is no change.")
                 : HandOff(task, words);
         if (task.Plain && words is null && files is null) return Failed("The writer called hand_back without a result, so nothing was read. Staff it again.");
-        // Record the grant with this draft. History and the live board must make the same decision.
-        var draft = Submitted(task, end.Session) with { Text = task.Part || task.Plain || files is not null ? end.Close!.Result ?? "" : null };
+        // Record the grant with this draft. History and the live board must make the same decision. A project's writer may have been asked something
+        // that needs no change there, so its words are kept too: they are then the whole result (note 209).
+        var draft = Submitted(task, end.Session) with { Text = end.Close!.Result ?? "" };
         if (files is not null) draft = draft with { Attrs = draft.Attrs.With("files", JsonSerializer.Serialize(files, Wire)) };
         if (task.Plain && end.ReviseOnce) draft = draft with { Attrs = draft.Attrs.With("reviseOnce", "true") };
         // An answer, and the commits of a part within its lead's line, go straight back: the whole is read or checked once, there.
@@ -328,13 +342,18 @@ public sealed partial class Team
             "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
             "fix" or "revise" => new(Staffing, id) { Text = outcome },
             "redirected" => new(Staffing, id) { Text = "redirect" },
+            "reread" => Submitted(task, jobs[id].Builder!) with { Re = null },
+            // The repository needed no change, so there is nothing to check or land and what the writer handed back is the result. Without words
+            // or files nothing came back at all.
+            "unchanged" when task.Draft is { Empty: false } => new(Returning, id) { Body = "done" },
             "readyToLand" or "person" => new(Changed, id) { Body = outcome },
             "done" when task.Plain => new(Returning, id) { Body = "done" },
             // A pause keeps the space for the resume.
             "stopped" when !task.Paused && task.Part => Back(task),
             "stopped" when !task.Paused && task.Plain => new(Returning, id) { Body = "ready" },
             // When the site cannot check this submission, give the reason back to its lead. Copies keeps the unlanded branch.
-            "blocked" or "stale" when task.Part => Back(task),
+            "blocked" or "stale" or "unchanged" when task.Part => Back(task),
+            "unchanged" => new(Released, id) { Text = "The writer changed nothing and handed back no answer. Staff the task again." },
             // Nobody waits for a request here but the person, so it is theirs, with the reason, in the checkout it was submitted from.
             "blocked" or "stale" => new(Changed, id) { Body = "person" },
             _ => new(Released, id),

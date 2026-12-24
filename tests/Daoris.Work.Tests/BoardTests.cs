@@ -198,7 +198,8 @@ public sealed partial class BoardTests : IAsyncLifetime
         {
             Assert.Contains(Act(name), Team.Member.Served);
             Assert.False(string.IsNullOrWhiteSpace(declaration.Description));
-            if (name is not ("status" or "wait")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
+            // An agent that names no board means its own.
+            if (name is not ("status" or "wait" or "board")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
         }
         RunDoor.Of("open", Team.Doors["open"]).ReadInput(JsonElement.Parse("""{"repository":"lib","title":"t","brief":"b","role":"r"}"""));
         await Ask("open", new { title = "alone" }, refused: true);
@@ -2221,7 +2222,8 @@ public sealed partial class BoardTests : IAsyncLifetime
     {
         await runtime.SendAdmittedAsync(new SessionFact.Closed(writer, text).ToMessage());
         var read = await Room(reader, reader: true);
-        Assert.Equal([writer], ((Value.Texts)read.Message.Message.Attrs["avoid"]!).V.ToArray());
+        // Those who wrote before it are avoided too, after it.
+        Assert.Equal(writer, ((Value.Texts)read.Message.Message.Attrs["avoid"]!).V.First());
         var asked = await Begin(read, reader, reader: true);
         Assert.Contains(Words, asked);
         Assert.Contains(text, asked);
@@ -2647,7 +2649,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         return bus.Attach(child.Made!.Value);
     }
 
-    Task<Handle> Plain(string id) => Placed(id);
+    Task<Handle> Plain(string id, string? workspace = null) => workspace is null ? Placed(id) : Placed(id, Scope.Workspace(workspace).Name);
 
     [Fact]
     public async Task A_change_while_the_paused_reader_is_stopping_waits_for_resume()
@@ -3709,13 +3711,13 @@ public sealed partial class BoardTests : IAsyncLifetime
         Assert.Contains("20:05 连廊西口", again);
     }
 
-    // Plain work waits only on the parts it hands out; another request on the board is not its to wait for.
+    // Plain work waits on its own workspace's requests (note 209). Another workspace's is another project's.
     [Fact]
-    public async Task Plain_work_cannot_wait_on_another_request()
+    public async Task Plain_work_cannot_wait_on_another_projects_request()
     {
         var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        var other = await OpenWork();
+        var other = await OpenWork("camp");
         await Ask("wait", new { task, tasks = new[] { other } }, from: lead, refused: true);
         Assert.Equal("working", await Status(task));
     }

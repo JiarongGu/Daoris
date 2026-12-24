@@ -42,7 +42,9 @@ public sealed record Note(string Author, string Text, string? Action = null, str
     internal long At { get; init; }
     internal bool Stops => Action is "stop" or "pause";
     /// <summary>Part of the request from here on: a change, or whatever the person said on the task by any door.</summary>
-    internal bool Directs => Action == "redirect" || Action is null && Author == Person;
+    internal bool Directs => Action == "redirect" || Added;
+    /// <summary>The person's words beside the request, which change neither who writes it nor what is under way, but which every later reader judges by.</summary>
+    internal bool Added => Action is null && Author == Person;
 }
 
 /// <summary>A file handed over with a request: its text as given (an empty file included), or the file itself where it is not one a model reads as
@@ -117,7 +119,8 @@ public sealed record Reviewed(string Repository,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Task = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? From = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Until = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Workspace = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Workspace = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Room = null);
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null, string? Parent = null, Reviewed? Retrospective = null)
@@ -234,6 +237,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     [JsonIgnore] public bool Halted => Stopping && !Paused && Holder is null && Status is "ready" or "readyToLand" or "person";
     /// <summary>A project's request changed while Delivery checked the old one: that check can no longer finish it.</summary>
     internal bool Redirecting => Due is not null && Status == "checking" && !Plain;
+    /// <summary>The person added to a project's request while it was read, so that check lets go and the same change is read again (note 209).</summary>
+    internal bool Rereading { get; init; }
     internal long Claim { get; init; }
     internal string? ReturnTo { get; init; }
     [JsonIgnore] public long Version { get; internal init; }
@@ -504,6 +509,14 @@ public sealed partial class Board
     public IEnumerable<BoardItem> Heads(string repository) =>
         items.Values.Where(t => t.Repository == repository && !t.Within).OrderByDescending(t => t.Version);
 
+    /// <summary>The same for a project with no repository: the work of its workspace, or of one room there. No workspace is the work of none.</summary>
+    public IEnumerable<BoardItem> Heads(string? workspace, string? room) =>
+        Heads("").Where(t => t.Workspace == workspace && (room is null || t.Room == room));
+
+    /// <summary>Whether two tasks are on one board: a repository's, or that of a workspace, whose rooms share it.</summary>
+    internal static bool Beside(BoardItem task, BoardItem other) =>
+        other.Repository == task.Repository && (!task.Plain || other.Workspace == task.Workspace);
+
     internal BoardItem Head(BoardItem task) => Lineage(task).First(t => !t.Within);
 
     /// <summary>Whoever goes on only once this task is back.</summary>
@@ -646,6 +659,8 @@ public sealed partial class Board
             if (task.Stopping && change.Body != "landed") return Stopped(change.Body == "stopped" ? task : Told());
             // A changed request is written again. A landing cannot be taken back, so the change goes on from what landed.
             if (task.Redirecting && change.Body != "landed") return Stopped(task) with { Delivery = "redirected" };
+            // The same change is read again with the words added. What its writer is to mend first it mends with them.
+            if (task.Rereading && change.Body is not ("landed" or "fix")) return Stopped(task) with { Delivery = "reread" };
             if (change.Body == "stale") task = Unpinned(task);
             // Delivery names the requirements behind its findings. A landing
             // failure can request a fix even when every requirement passed.
@@ -698,15 +713,15 @@ public sealed partial class Board
                 Claim = change.Text is null ? change.Re!.Value : version,
                 // A replacement names the lost session. Resuming after a pause has no such predecessor.
                 Replacements = change.Text == "resume" && change.Body.Length > 0 ? task.Replacements + 1 : 0,
-                Delivery = task.Delivery == "fix" ? "fix" : null },
+                Delivery = task.Delivery == "fix" ? "fix" : null, Rereading = false },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, StartingWriter = null, Status = "working", Due = null, Failing = null,
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
             WorkProtocol.Waiting => task with { Status = task.Holder is null ? "waiting" : task.Status,
                 WaitingFor = [.. task.WaitingFor.Union(Read<ImmutableList<string>>())] },
             Changed => change.Body == "abandoned" ? Ended(task) with { Status = change.Body } : task with { Status = change.Body },
-            // What a writer handed back: plain work's result, or a part's summary of the change it submitted, which a landing
-            // press resubmits unchanged.
-            Checking => Unpinned(task) with { Holder = null, Status = "checking", Delivery = null,
+            // What a writer handed back: the result itself, or its account of the change it submitted, which a landing press and
+            // words added to the request submit again unchanged. That second reading is a check of its own, so it has its own claim.
+            Checking => Unpinned(task) with { Holder = null, Status = "checking", Delivery = null, Rereading = false,
                 Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task, MadeFrom(change, version)))
                     {
                         At = version, Files = change.Attrs["files"] is Value.Text files
@@ -715,9 +730,10 @@ public sealed partial class Board
                     } : task.Draft, Revising = null, Left = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
-                Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false },
+                Claim = change.Re ?? version, Expected = task.CanLand ? task.Commit : null, Stopping = false },
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
+            DeliveryProtocol.Cancelled when change.Text == Reread => task with { Rereading = true },
             DeliveryProtocol.Cancelled => Again(task) is var next && change.Text == "unsent" ? Stopped(next) with { Status = "ready" } : next,
             Released => (task.Stopping && (task.Status == "checking" || task.Plain && !task.Paused) ? Stopped(task) : task) with
             {
@@ -768,7 +784,7 @@ public sealed partial class Board
             return task;
         if (task.Stopping) return Stopped(task);
         var report = JsonSerializer.Deserialize<ReadReport>(change.Body, JsonSerializerOptions.Web)!;
-        // The same evidence a project's reading needs, less the proof copy: no earlier reader, only the writer to avoid.
+        // The same evidence a project's reading needs, less the proof copy.
         var writer = task.Draft.Writer;
         var (verdict, _, miss) = report.Judge(s => !string.IsNullOrWhiteSpace(s) && s != writer, null);
         // A reader that never started has no session to show.
@@ -776,9 +792,12 @@ public sealed partial class Board
             Findings = miss ?? verdict.Findings };
         var passed = miss is null && verdict.Verdict == "pass";
         // A read fix with whole evidence goes back to a role allowed to revise, once for the changes it was read under.
-        // Any other outcome, or a second fix, waits for the person.
-        var revise = miss is null && verdict.Verdict == "fix" && draft.Revise && !task.Paused && task.Revised != draft.Changes;
-        if (revise) task = task with { Revised = draft.Changes };
+        // One read under words its writer never had goes back with them, which is no revision of its own. Any other outcome, or a second fix,
+        // waits for the person.
+        var fix = miss is null && verdict.Verdict == "fix" && !task.Paused;
+        var unheard = task.Notes.Any(n => n.Added && n.At > task.Draft.At);
+        var revise = fix && (unheard || draft.Revise && task.Revised != draft.Changes);
+        if (revise && !unheard) task = task with { Revised = draft.Changes };
         return task with { Draft = draft, Delivery = passed ? "done" : revise ? "revise" : "person",
             // Its action carries the findings into the next writer's start, so no one has to copy them into a change.
             Notes = passed ? task.Notes : task.Notes.Insert(0, new(Author, miss is null
@@ -789,6 +808,9 @@ public sealed partial class Board
     internal const string Through = "through";
 
     internal static long MadeFrom(Message change, long seq) => change.Attrs[Through] is Value.Number known ? (long)known.V : seq;
+
+    /// <summary>The check lets go only to read the same change again, with what the person has added.</summary>
+    internal const string Reread = "reread";
 
     /// <summary>The retry a restart caused, which asks for another reader rather than another attempt at the same one.</summary>
     internal const string LostReader = "lost";

@@ -58,6 +58,10 @@ public sealed record WindowReadings
     /// <summary>What really works, where this is the cast it was told of.</summary>
     public Tier? RanFor(Cast cast) => cast == Cast ? Ran : null;
 
+    /// <summary>The model that really worked where this cast did, also once another took over. Until its maker said so it is the one asked for.</summary>
+    public string? RanAs(Cast cast) => cast == Cast && Ran is { } ran ? ran.Model
+        : Worked.TryGetValue(new(cast.Provider, cast.Account, cast.Model), out var worked) ? worked.Model : cast.Model;
+
     /// <summary>A run opened to do the work, on the account of this fingerprint where it has one.</summary>
     public WindowReadings Open(Cast cast, string? account = null) =>
         Shortened() with { Cast = cast, Id = account, Ran = cast == Cast ? Ran : null, Aside = false };

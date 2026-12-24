@@ -190,7 +190,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             Holder = task.Holder is null ? null : $"session/{task.Holder}",
             Passed = task.Requirements.Count(r => r.State == "passed"),
             Previous = task.Previous, Fix = task.Fix,
-            Outcome = task.Delivery is { } outcome ? new($"views.record.{outcome}") : null,
+            Outcome = task.Delivery is { } outcome ? new($"views.record.{(outcome == "readyToLand" && task.Requirements.IsEmpty ? "unchecked" : outcome)}") : null,
             Hold = task.Delivery == "readyToLand" && task.Pin?.Hold is { } hold ? new($"views.land.{hold}") : null,
             NoteCount = task.Notes.Count,
             Source = task.Retrospective?.Task is { } source ? $"task/{source}" : null,
@@ -202,7 +202,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             // The version in hand stays on show while the next writer corrects it.
             Result = task.Latest is { } draft ? BoardResult.Of(draft) with
             {
-                Reading = task is { Part: false, Status: "checking", Paused: false, Delivery: null } && draft.Reader is null
+                Reading = task is { Plain: true, Part: false, Status: "checking", Paused: false, Delivery: null } && draft.Reader is null
             } : null,
         };
 }

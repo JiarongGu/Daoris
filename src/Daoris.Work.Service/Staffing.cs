@@ -53,11 +53,11 @@ public sealed partial class WorkService
         if (call.Lessons is { } lessons) attrs = attrs.With("lessons", lessons);
         if (call.Sources is { } sources) attrs = attrs.With("sources", sources);
         if (call.Files is { } files) attrs = attrs.With(FilesAttr, files);
-        if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + Owes(task), Attrs = attrs };
-        attrs = attrs.With("repository", task.Repository);
+        // A retrospective only reads. Its brief says how it ends.
         if (task.Retrospective is not null)
             attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
-        var brief = call.Text + "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected)
+        if (!task.Plain) attrs = attrs.With("repository", task.Repository);
+        var brief = call.Text + (task.Plain ? "" : "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected))
             + (task.Retrospective is not null ? "" : "\n\n" + Owes(task));
         return new(Start, task.Id) { Re = task.Claim, Body = brief, Attrs = attrs };
     }

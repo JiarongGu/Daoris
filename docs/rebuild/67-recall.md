@@ -73,7 +73,7 @@ A session's workspace and repository travel with the session. A task started
 with neither can consult other ordinary work in that same unnamed place. A
 named gallery and a repository in that gallery are different projects. Work
 in another project can still go through a colleague there. The desktop and
-console can read across projects. The starter writer and reader receive the
+console can read across projects. The starter lead, writer and reader receive the
 tool. Existing roles retain their settings. A reader without this tool still
 reads the sources in its brief. A retrospective still needs its declared tools.
 

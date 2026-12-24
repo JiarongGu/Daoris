@@ -93,7 +93,7 @@ public sealed partial class WorkService
     {
         try
         {
-            foreach (var seat in readings.Values) pending.Add(ReadAsync(seat));
+            foreach (var seat in readings.Values.Concat(earlier.Values)) pending.Add(ReadAsync(seat));
             foreach (var task in board.All.ToArray()) await RecoverAsync(task);
             attempts.Clear();
             while (true)
@@ -206,8 +206,9 @@ public sealed partial class WorkService
         }
         if (name == "board")
         {
-            // What works in the repository, parts handed to it included; a part sent elsewhere answers to its lead, not to this board.
-            await AnswerAsync(read, _ => board.Heads(Field("repository")).SelectMany(board.Line).Select(Shown));
+            // What works there, parts handed to it included; a part sent elsewhere answers to its lead, not to this board.
+            var heads = Listed(input, PlaceOf(read));
+            await AnswerAsync(read, _ => heads().SelectMany(board.Line).Select(Shown));
             return;
         }
         var talk = name == "split" ? Handing(input, session, own?.Task) : own is null ? Speaking(session) : null;
@@ -217,7 +218,7 @@ public sealed partial class WorkService
         Message change;
         if (name is "open" or "retrospective")
         {
-            var item = name == "open" ? RequestItem(input, author, giver, files, read.Sender!.Attrs["place"] is Value.Texts at ? Place.FromNames(at.V) : new()) : team.ReviewItem(input, read.Sender!.Parent is null);
+            var item = name == "open" ? RequestItem(input, author, giver, files, PlaceOf(read) ?? new()) : team.ReviewItem(input, PlaceOf(read));
             change = team.Opening(id, item, author);
             // Accept the opening and automatic start together. An agent opening a registered task still needs a claim.
             if (item.Plain || item.Retrospective is not null || author == Person && message.Attrs["start"] is Value.Text { V: "true" })
@@ -309,6 +310,23 @@ public sealed partial class WorkService
             }
         }
         await AnswerAsync(read, id, change);
+    }
+
+    // Where an agent works. The person works nowhere in particular, so theirs is none.
+    static Place? PlaceOf(Read read) => read.Sender!.Attrs["place"] is Value.Texts at ? Place.FromNames(at.V) : read.Sender.Parent is null ? null : new();
+
+    // The board asked for: a repository's, or that of a project without one, by its workspace or one of its rooms. An agent's own is the one it means
+    // when it names none, and the only one it reads. The person who names none is given all work with no repository.
+    Func<IEnumerable<BoardItem>> Listed(JsonElement input, Place? place)
+    {
+        string? Given(string name) => input.TryGetProperty(name, out var value) ? value.GetString() : null;
+        var (repository, workspace, room) = (Given("repository") ?? place?.Repository, Given("workspace"), Given("room"));
+        if (repository is not null)
+            return workspace is null && room is null ? () => board.Heads(repository) : throw new Refusal("A repository has its own board. Leave out the workspace and the room.");
+        if (place is not null && workspace is not null && workspace != place.Workspace) throw new Refusal("Read your own project's board.");
+        workspace ??= place?.Workspace;
+        if (NoRoom(room, workspace, null) is { } amiss) throw amiss;
+        return place is null && workspace is null ? () => board.Heads("") : () => board.Heads(workspace, room);
     }
 
     // Whom the sender's role lets it hand work to.

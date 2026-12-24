@@ -76,7 +76,13 @@ public sealed record RecordQuery(string Repository,
         throw new JsonException("Give the cursor returned by record, or none to read from the newest.");
     }
 
-    public string ToBody() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
+    /// <summary>The query as a call writes it. Work with no repository names none.</summary>
+    public string ToBody()
+    {
+        var body = JsonSerializer.SerializeToNode(this, JsonSerializerOptions.Web)!.AsObject();
+        if (Repository.Length == 0) body.Remove("repository");
+        return body.ToJsonString();
+    }
 }
 
 /// <summary>The service owns selection and the request boundary. The publisher supplies

@@ -146,13 +146,13 @@ public sealed class PlainWorkTests : WorkFixture
         // Its history reads from the window without a repository: the words, the draft handed to the reader, the verdict.
         // The room was given back: nothing is left under the managed copies.
         await Written("copies.removed@1");
-        // Done offers one thing to change: the request itself. A repository's checks and retrospective are not offered.
+        // Done offers one thing to change: the request itself. A repository's checks are not offered. Looking back on it is (note 209).
         // A verdict precedes the room's return. The completed task carries the revision for the next press.
         Task<Views.Row> Delivered(int changes) => Observe(window, rows => rows.SingleOrDefault(r =>
             r.Id == row && r.State?.Key == "views.task.done" && r.Task?.Outcome?.Key == "views.record.done" && r.Task.Result?.Changes == changes));
         var returned = await Delivered(0);
         Assert.Equal(["redirect"], returned.Task!.Steering.Select(s => s.Action));
-        Assert.DoesNotContain("retrospective", returned.Acts);
+        Assert.Contains("retrospective", returned.Acts);
 
         // The person changes it after it came back: the same request is written and read again in a new room.
         const string Later = "再晚半小时，其他不变。";

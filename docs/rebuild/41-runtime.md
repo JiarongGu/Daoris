@@ -477,11 +477,10 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 [Role readings](49-layer-5.md#role-requirements-slice-9-built) require a leased,
 read-only Work start. Resolve the role's cast and next choices through configuration,
 excluding unavailable accounts and drivers that cannot run read-only or restricted.
-The start's `avoid` names sessions in order; a session's maker is the family of the
-model it last ran. Take the first ready cast on none of their makers; failing that, the
-cast whose maker comes latest in that order, the first in cast order among equals, and
-record a fall-back. A session whose maker is unknown makes any reading a fall-back, since
-it cannot be shown avoided. Each attempt checks this against its prepared cast. A move at
+The start's `avoid` names the authors' sessions. [Every maker each ran](209-answers-and-later-words.md)
+counts, including one it left partway through. Prefer a ready reader outside those families. If no such reader is
+available or an author's maker is unknown, record the fallback and show it with the verdict.
+Each attempt checks this against its prepared cast. A move at
 a limit preserves read-only capability and avoids introducing a family the reader should avoid.
 Retry a proof vacancy under Work's deadline. A reader
 needs `hand_back`. Work can also offer [project history](49-layer-5.md#reading-the-record)

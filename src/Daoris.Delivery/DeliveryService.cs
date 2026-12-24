@@ -18,6 +18,8 @@ public sealed record Submission(string Repository, string Folder, string Branch,
     public long Asked { get; init; }
     /// <summary>Every session that wrote on what is submitted, the latest first. None of them can judge it.</summary>
     public IReadOnlyList<string>? Authors { get; init; }
+    /// <summary>The files the writer handed back with its words. One Git does not track was given to the person, not forgotten.</summary>
+    public IReadOnlyList<string>? Named { get; init; }
 
     public static string Dependencies(DependencyCoverage coverage, IReadOnlyList<string> affected)
     {

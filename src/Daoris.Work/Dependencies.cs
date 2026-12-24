@@ -88,11 +88,12 @@ public sealed partial class Team
         }
     }
 
-    // A task this one can wait for: a part it handed out, or another request on its repository's board that does not wait for it in turn.
+    // A task this one can wait for: a part it handed out, or another request on its board that does not wait for it in turn.
     BoardItem OnBoard(BoardItem task, string id, HashSet<string> behind) =>
         Board.Find(id) is not { } other || (task.Talks ? other.Conversation != task.Conversation
-                : other.Parent != task.Id && (task.Plain || other.Repository != task.Repository))
-            ? throw new Refusal(task.Plain || task.Talks ? $"No part {id}: name another part of this list by its title, or one handed out before by its id."
+                : other.Parent != task.Id && !Board.Beside(task, other))
+            ? throw new Refusal(task.Talks ? $"No part {id}: name another part of this list by its title, or one handed out before by its id."
+                : task.Plain ? $"No task {id} here: name another part of this list by its title, or a part handed out before or another request of this workspace by its id."
                 : $"No task {id} on this board.")
         : behind.Contains(id) ? throw Cycle() : other;
 
@@ -207,10 +208,9 @@ public sealed partial class Team
 
     static string[] Names(JsonElement names) => [.. names.EnumerateArray().Select(t => t.GetString()!).Distinct()];
 
-    /// <summary>A wait on other requests of the same repository's board, or null where all of them are done. Parts are waited for already.</summary>
+    /// <summary>A wait on other requests of the same board, or null where all of them are done. Parts are waited for already.</summary>
     internal Message? Wait(BoardItem task, JsonElement input)
     {
-        if (task.Plain) throw new Refusal("Plain work waits only for the parts it hands out, and split already waits for them.");
         var behind = Board.Behind(task.Id);
         var left = Names(input.GetProperty("tasks")).Where(id => !OnBoard(task, id, behind).Settled).Except(task.WaitingFor).ToArray();
         return left.Length == 0 ? null : new(WorkProtocol.Waiting, task.Id) { Body = JsonSerializer.Serialize(left, Wire) };

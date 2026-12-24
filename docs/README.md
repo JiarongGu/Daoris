@@ -193,11 +193,13 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/206-going-on-tomorrow.md`|Return to a draft, a line or the colleague who took work over|
 |`rebuild/207-a-thread-found-again.md`|Keep the same Codex thread after changing effort and reopening|
 |`rebuild/208-a-report-after-restart.md`|Finish a report through two makers and follow a six-turn Codex conversation|
+|`rebuild/209-answers-and-later-words.md`|Return an answer across projects and check it against the latest request|
 |`rebuild/212-words-kept-and-a-window-that-returns.md`|Protect drafts during composition, navigation and renderer recovery|
 |`rebuild/213-documents-that-hold.md`|Start from a fresh clone and attach Hal to a host of your own|
 |`rebuild/214-one-way-to-float.md`|Place an overlay, dismiss it and return focus to the right control|
 |`rebuild/215-contracts-and-assembly.md`|Which references a service needs to run, and which only its tests need|
 |`rebuild/216-work-that-could-not-be-delivered.md`|Keep the checkout and the reason when checks cannot finish|
+|`rebuild/217-a-setup-that-does-not-finish.md`|Keep the failing command and its last output when a checkout times out|
 |`rebuild/218-limits-and-reading.md`|When to try an account again and how a Codex reader opens on Windows|
 
 ## The rebuild's old notes (history)

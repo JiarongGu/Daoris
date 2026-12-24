@@ -587,6 +587,35 @@ public sealed class LimitTests
         Assert.Single(reading.Starts);
     }
 
+    // A limit moved the writer to another maker halfway. Both wrote what it hands back, so its reader is on neither, though the first had left
+    // before the end (note 209).
+    [Fact]
+    public async Task A_reading_avoids_every_maker_its_writer_worked_on_and_not_only_the_last()
+    {
+        var takes = new Scripted("third", new TaskCompletionSource().Task, handsBack: false, model: "maker-that-took-over");
+        var same = new Scripted("fourth", new TaskCompletionSource().Task, handsBack: false);
+        var apart = new Scripted("second", new TaskCompletionSource().Task, handsBack: false, model: "maker-apart");
+        await using var rig = await Rig.Open(WaitFixture.Settings.Replace("\"roles\": { \"reviewer\": {", """
+            "roles": { "builder": { "onLimit": ["agent", "wait"], "cast": { "provider": "scripted", "next": [{ "provider": "third" }] } }, "reviewer": {
+            """).Replace("\"cast\": { \"provider\": \"second\" }", """ "cast": { "provider": "fourth", "next": [{ "provider": "second" }] } """),
+            null, builder, takes, same, apart);
+        var written = await rig.Running();
+        Limit(builder, rig.Clock.Now.AddMinutes(30));
+        await Decision(rig, written, Moved);
+        await rig.Ran(written, 2);
+
+        var start = rig.Starting("review", role: "reviewer", folder: "/agent-home/copies/copy");
+        var id = (await rig.Work.CallAsync(start with
+        {
+            Attrs = start.Attrs.With("lease", "copy").With("readOnly", "true").With("avoid", Value.List([written])),
+        }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Ran(id, 1);
+
+        Assert.Empty(same.Starts);
+        Assert.Single(apart.Starts);
+        Assert.False(Rig.Body(rig.Record().Last(Rig.Written(Opened, id)))["fallback"]?.GetValue<bool>() ?? false);
+    }
+
     // Only its writer's maker could read it, so the reading is a fall-back; on another account of that maker it still is.
     [Fact]
     public async Task A_reading_that_fell_back_stays_a_fall_back_on_another_account_of_the_same_maker()

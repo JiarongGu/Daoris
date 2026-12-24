@@ -47,7 +47,8 @@ public sealed partial class Team
     }
 
     public const string Submission = "To submit, commit in this checkout, then call hand_back with a short summary. "
-        + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
+        + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it. "
+        + "When the request needs no change here, a question or a review for one, commit nothing and hand back the answer itself, with what it rests on.";
 
     /// <summary>What becomes of a file made in a room: only one named with the result outlasts it.</summary>
     const string Naming = "When files are part of it, name each in files: this folder is cleared afterwards, and only the files you name are kept"
@@ -77,7 +78,8 @@ public sealed partial class Team
         : $" That is the conversation {SessionPrefix}{conversation}. For something only it can say, ask session \"{conversation}\".";
 
     /// <summary>What a part in a repository owes after its submission: the change goes through this repository's own checks and landing.</summary>
-    public const string PartLanding = "Your summary goes back to whoever handed you this part once this repository has checked and landed the change.";
+    public const string PartLanding = "Your summary goes back to whoever handed you this part once this repository has checked and landed the change."
+        + " An answer that changed nothing goes back at once.";
 
     /// <summary>What a part within its lead's line owes: its commits, which the lead merges.</summary>
     public const string WithinSubmission = "When your part is done, commit it in this checkout, then call hand_back with a short summary of what you changed "
@@ -108,7 +110,9 @@ public sealed partial class Team
             Writers = change.Kind switch
             {
                 Claimed => Writers.Remove(change.Body).Insert(0, change.Body),
-                Copied when !task.Within => [],
+                // A project's new checkout holds only what is on its line. Plain work's next room holds nothing, but its writer goes on from
+                // the last draft, so whoever wrote that wrote this too.
+                Copied when !task.Within && !task.Plain => [],
                 _ => Writers,
             },
         };
@@ -136,8 +140,8 @@ public sealed partial class Team
                 Made => this with { Owed = [new(seq, ConfigurationService.Write, Text: change.Body)] },
                 Enrolled => this with { Owed = [new(seq, CopiesService.Take)] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
-                // Plain work is read by Work's own reading seat, never proved.
-                Checking => new(Copy, Builder: change.Body) { Followed = Board.MadeFrom(change, seq), Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
+                // Plain work is read by Work's own reading seat, never proved. Reading it again gives nobody more of what the person corrected.
+                Checking => new(Copy, Builder: change.Body) { Followed = change.Re is null ? Followed : Board.MadeFrom(change, seq), Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
                 DeliveryProtocol.Finished => this with { Owed = [] },
                 Returning => new(Copy) { Owed = [new(seq, CopiesService.Return)] },
                 Returned => new(),

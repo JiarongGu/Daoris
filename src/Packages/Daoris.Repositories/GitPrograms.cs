@@ -3,6 +3,10 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Repositories;
 
+/// <summary>A program the repository declares did not do its part: it cannot start as it is declared, it failed, or it ran out of time. The message has the
+/// command and the end of what it said.</summary>
+public sealed class DeclaredFailure(string message) : IOException(message);
+
 /// <summary>One Git at a time, started by Hal in a folder the caller names, with the variables and settings every Git of Daoris's own gets.</summary>
 /// <param name="handed">The person's environment. Git takes its search path alone, a program the repository declares all of it.</param>
 /// <param name="settings">What else every Git is told about a folder, by its setting and the file that holds it. The owner of a checkout knows.</param>
@@ -11,7 +15,7 @@ namespace Daoris.Repositories;
 public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? handed, Func<string, (string Key, string File)?>? settings = null, int? most = null,
     Func<string, string?>? nativeSite = null)
 {
-    const int Listing = 32 << 20, Diagnostics = 64 << 10;
+    const int Listing = 32 << 20, Diagnostics = 64 << 10, Ending = 16 << 10, EndingLines = 40;
     static readonly Dictionary<string, string> Quiet = new() { ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1" };
     readonly ProgramPipes whole = new() { Most = most, MostError = most };
     readonly Dictionary<string, ProgramEnvironment> systems = [];
@@ -100,17 +104,39 @@ public sealed class GitPrograms(ProgramCalls programs, ProgramEnvironment? hande
         (await RunAsync(folder, args, ct, whole with { Input = input })).Output;
 
     /// <summary>A program the repository declares, in the person's whole environment, told of its folder so it can ask Git there. It runs on the system that
-    /// keeps the folder, whose scripts and tools it names.</summary>
-    public async Task DeclaredAsync(string folder, string[] argv, CancellationToken ct)
+    /// keeps the folder, whose scripts and tools it names. Only the end of its output is held, for the <see cref="DeclaredFailure"/>.</summary>
+    /// <param name="expired">The part of <paramref name="ct"/> that is a limit of time. A program that meets it has failed. One that is withdrawn has not.</param>
+    public async Task DeclaredAsync(string folder, string[] argv, CancellationToken ct, CancellationToken expired = default)
     {
         ct.ThrowIfCancellationRequested();
         var root = nativeSite is null ? folder : await GitRoot.ResolveAsync(Hal, folder, Deadline, ct);
         var site = SiteOf(root);
         var system = await SystemAsync(site, ct);
         var given = await GitRoot.ForProgramAsync(Hal, system, folder, system.Start(site is null ? handed?.Variables : null, Quiet), settings?.Invoke(folder), Deadline, ct);
-        var said = await programs.RunAsync(argv[0], argv[1..], site is null ? folder : system.Folder(root), given, whole, ct, site);
-        // It can say what went wrong on either pipe.
-        if (said.Code != 0) throw Failed(argv[0], argv[1..], said.Code, string.Join('\n', $"{said.Output}\n{said.Error}".Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(40)));
+        var (output, error) = (new OutputEnd(Ending), new OutputEnd(Ending));
+        var command = string.Join(' ', argv);
+        var began = programs.Clock.GetTimestamp();
+        int code;
+        try
+        {
+            code = (await programs.RunAsync(argv[0], argv[1..], site is null ? folder : system.Folder(root), given,
+                new() { Chunk = output.Add, ErrorChunk = error.Add }, ct, site)).Code;
+        }
+        catch (HalFault e)
+        {
+            var why = $"{command} could not start. {e.Message}";
+            // These are wrong with the command as it is declared. What else keeps a program from starting can pass.
+            throw e.Fault is Fault.NotFound or Fault.NotRunnable or Fault.Denied or Fault.BadName or Fault.Unrepresentable
+                ? new DeclaredFailure(why) : new IOException(why, e);
+        }
+        catch (OperationCanceledException) when (expired.IsCancellationRequested)
+        {
+            var ran = programs.Clock.GetElapsedTime(began);
+            throw Ended($"was still running after {(ran.TotalMinutes < 2 ? $"{(int)ran.TotalSeconds} seconds" : $"{(int)ran.TotalMinutes} minutes")}, when its time was up");
+        }
+        if (code != 0) throw Ended($"exited {code}");
+
+        DeclaredFailure Ended(string how) => new($"{command} {how}. {OutputEnd.Of(output, error, EndingLines)}".TrimEnd());
     }
 
     static IOException Failed(string program, string[] args, int code, string why) => new($"{program} {string.Join(' ', args)} exited {code}. {why}");

@@ -12,8 +12,8 @@ public sealed record Check(string Name, string? Run, int Minutes, string? Role =
 /// <summary>The commit a submission is judged by, with what it has to pass and how it lands.</summary>
 public record Candidate(string Commit, string Tree, string Head, Check[] Checks, string? Land = null, bool Disabled = false, bool Merged = false)
 {
-    /// <summary>Why nothing lands it by itself.</summary>
-    public string? Hold => Disabled ? "disabled" : Land is null ? "missing" : null;
+    /// <summary>Why nothing lands it by itself. Without a command a press lands nothing either, so that comes before landing being off.</summary>
+    public string? Hold => Land is null ? "missing" : Disabled ? "disabled" : null;
 }
 
 public sealed record LandingProof(string State, string Line, string Commit, string Head, string? Tree, string[] Paths,

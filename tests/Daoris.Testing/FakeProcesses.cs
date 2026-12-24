@@ -74,6 +74,9 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
     /// <summary>False stands in for a system that cannot ask a program to stop.</summary>
     public bool Asks { get; set; } = true;
 
+    /// <summary>A program's write returns only once its starter has read it, as on a pipe with no room of its own.</summary>
+    public bool Unbuffered { get; set; }
+
     public TimeProvider Clock { get; init; } = new FakeClock();
     public IGroup OpenGroup() => new Group(new FakePlace(this), Clock);
 
@@ -113,7 +116,7 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
     sealed class FakeTree : ITree
     {
         const int SignalCode = 130;   // a program the signal ended, as a shell reports one its interrupt ended
-        readonly Pipe input = new(), output = new(), error = new();
+        readonly Pipe input = new(), output, error;
         readonly CancellationTokenSource killed = new();
         readonly List<Func<Task>> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -129,6 +132,8 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         public FakeTree(int id, FakeProgram program, StartSpec spec, Meter? group, FakeProcesses processes)
         {
             (Id, this.processes) = (id, processes);
+            var room = processes.Unbuffered ? new PipeOptions(pauseWriterThreshold: 1, resumeWriterThreshold: 1) : PipeOptions.Default;
+            (output, error) = (new(room), new(room));
             meters = group is null ? [processes.all] : [group, processes.all];
             Use(0, TimeSpan.Zero, 1);
             Input = new InputStream(input.Writer, exited.Task);

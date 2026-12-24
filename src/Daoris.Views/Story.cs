@@ -147,8 +147,11 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
                 Read(review.Session, review.Verdict, review.Findings, $"{review.Provider} · {review.Model}");
         }
         // Plain work's outcome is its reading, told above. A stop or a change is already the person's own line.
-        if (change.Delivery is { } outcome && !task.Plain && outcome is not ("stopped" or "redirected"))
-            Tell(outcome, (null, Daoris), outcome is "landed" or "readyToLand" or "done" ? Signal.Ok : Signal.Fail, change.Note?.Text);
+        if (change.Delivery is { } outcome && !task.Plain && outcome is not ("stopped" or "redirected" or "reread"))
+            // Nothing checked a change whose project declares no checks, so it is not told as one that passed.
+            Tell(outcome == "readyToLand" && task.Requirements.IsEmpty ? "unchecked" : outcome, (null, Daoris),
+                outcome == "readyToLand" && task.Requirements.IsEmpty ? Signal.Rest : outcome is "landed" or "readyToLand" or "unchanged" or "done" ? Signal.Ok : Signal.Fail,
+                change.Note?.Text);
         // A part's return is already its own line (Part). What another task brought is told here.
         else if (change.Note is { } note && change.Draft is null or { Accepted: true } && !(note.Task is { } part && task.Children.Contains(part))) Said(note);
         if (!dropped && task.Status != before.Status && (change.StepIn?.Verb == "abandon" || task.Status == "abandoned"))

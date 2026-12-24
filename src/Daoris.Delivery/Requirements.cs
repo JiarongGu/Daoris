@@ -149,15 +149,21 @@ public sealed partial class DeliveryService
     }
 
     // Only the branch is checked and landed, so work left outside it goes back before anything runs. A writer is told once of each untracked
-    // file: it may be scratch, and leaving it again says so. A press lands the commit the person saw, so nobody is sent to change it.
+    // file: it may be scratch, and leaving it again says so. A press lands the commit the person saw, so nobody is sent to change it. A branch with
+    // nothing on it and nothing beside it is no failure: the request needed no change here, and what the writer handed back is its answer (note 209).
     async Task<bool> IncompleteAsync(Job job, CandidateSource pin, int tries, CancellationToken ct)
     {
         if (pin.Left is not { } left) return false;
         var pressed = job.Source.Expected is not null;
-        var untold = pressed ? [] : left.Untracked.Except(job.Told).ToArray();
+        var untold = pressed ? [] : left.Untracked.Except(job.Told).Except(job.Source.Named ?? []).ToArray();
         var outside = left.Elsewhere is not null || left.Changed.Count > 0 || untold.Length > 0;
         if (!outside && !left.Empty) return false;
         var branch = job.Source.Branch;
+        if (!outside && !pressed)
+        {
+            await ConcludeAsync(job, null, "unchanged", $"{branch} has no change of its own, so nothing was checked or landed.", ct, untracked: left.Untracked);
+            return true;
+        }
         var notes = new List<string>();
         if (left.Elsewhere is { } other)
             notes.Add($"The checkout is on {(other == "HEAD" ? "no branch" : other)}, but only {branch} is submitted.");

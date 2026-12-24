@@ -4,12 +4,14 @@ using Daoris.Kernel;
 namespace Daoris.Hal.Protocol;
 
 /// <summary>What a program is given on its input, and how much of what it says is taken. With an <see cref="Entry"/> its output is read as NUL-delimited
-/// entries, with a <see cref="Chunk"/> as the bytes come, and otherwise whole. Past a limit the call fails: part of an answer is never passed off as all.</summary>
+/// entries, with a <see cref="Chunk"/> as the bytes come, and otherwise whole. Past a limit the call fails: part of an answer is never passed off as all.
+/// Who takes the bytes as they come has them also of a program that is stopped.</summary>
 public sealed record ProgramPipes
 {
     public ReadOnlyMemory<byte> Input { get; init; }
     public Action<string>? Entry { get; init; }
     public Action<ReadOnlyMemory<byte>>? Chunk { get; init; }
+    public Action<ReadOnlyMemory<byte>>? ErrorChunk { get; init; }
     public int? Most { get; init; }
     public int? MostError { get; init; }
 }
@@ -22,6 +24,7 @@ public sealed class ProgramCalls(RecordWrites writes, Func<CancellationToken, Ta
 {
     public HalClient Hal { get; } = new(writes.Handle);
     public DateTimeOffset Deadline => writes.Deadline;
+    public TimeProvider Clock => writes.Clock;
 
     /// <param name="site">Where it runs, with its folder, arguments and variables in that system's spelling (<see cref="HalClient.StartAsync"/>).</param>
     public async Task<ProgramSaid> RunAsync(string program, IReadOnlyList<string> arguments, string folder,
@@ -42,9 +45,11 @@ public sealed class ProgramCalls(RecordWrites writes, Func<CancellationToken, Ta
             finally { streams.Input.Close(); }
         }
         var output = DrainAsync(streams.Output, ct, pipes.Most, pipes.Entry, pipes.Chunk);
-        var error = DrainAsync(streams.Error, ct, pipes.MostError);
+        var error = DrainAsync(streams.Error, ct, pipes.MostError, chunk: pipes.ErrorChunk);
         var exit = ExitAsync(start.Tree, settlement.Token);
-        await Task.WhenAll(output, error, exit, Supply()).ConfigureAwait(false);
+        // A pipe let go in the middle of a read or a write fails in its own words. The caller withdrew, and that is what it hears.
+        try { await Task.WhenAll(output, error, exit, Supply()).ConfigureAwait(false); }
+        catch (Exception) when (ct.IsCancellationRequested) { }
         ct.ThrowIfCancellationRequested();
         return new(await exit.ConfigureAwait(false), await output.ConfigureAwait(false), await error.ConfigureAwait(false));
     }

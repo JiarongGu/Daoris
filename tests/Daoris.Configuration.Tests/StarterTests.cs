@@ -204,11 +204,11 @@ public sealed class StarterTests
         Assert.DoesNotContain("(no description)", given.Instructions);
     }
 
-    // Only the writer and reader get record to read past work on a new piece of plain work. A role that checks hands nothing on.
+    // Each gets record: whoever plans, makes or checks looks up what was decided before (note 209). A role that checks hands nothing on.
     [Theory]
-    [InlineData("lead", Cell.Allow, Cell.Refused)]
-    [InlineData("builder", Cell.Allow, Cell.Refused)]
-    [InlineData("reviewer", Cell.Refused, Cell.Refused)]
+    [InlineData("lead", Cell.Allow, Cell.Allow)]
+    [InlineData("builder", Cell.Allow, Cell.Allow)]
+    [InlineData("reviewer", Cell.Refused, Cell.Allow)]
     [InlineData("writer", Cell.Allow, Cell.Allow)]
     [InlineData("reader", Cell.Refused, Cell.Allow)]
     public async Task A_starter_gets_its_own_doors_and_keeps_the_built_ins(string role, Cell delegation, Cell record)

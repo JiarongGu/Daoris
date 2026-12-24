@@ -50,8 +50,9 @@ static class CheckoutFiles
             : Encoding.UTF8.GetString(await repositories.AskAsync(repo, r => r.BlobAsync(entry.Id, 4 << 20, ct), ct)
                 ?? throw new IOException("daoris.json is over 4 MiB.")).TrimStart('\uFEFF');
 
-    // Returns the exact paths carried in.
-    public static async Task<string[]> PrepareAsync(Folders folders, GitPrograms git, RepositoryCalls repositories, CopyLease copy, string? there, CancellationToken ct)
+    // Returns the exact paths carried in. The part of the token that is a limit of time comes beside it.
+    public static async Task<string[]> PrepareAsync(Folders folders, GitPrograms git, RepositoryCalls repositories, CopyLease copy, string? there,
+        CancellationToken ct, CancellationToken expired)
     {
         var repo = copy.Repository;
         var carried = new List<string>();
@@ -90,8 +91,8 @@ static class CheckoutFiles
                 """.ReplaceLineEndings("\n"), "carry", there, .. carried], ct);
         if (settings?.Setup is { Length: > 0 } setup)
         {
-            try { await git.DeclaredAsync(copy.Path, setup, ct); }
-            catch (IOException error) { throw new CopyRefusedException(error.Message) { Code = CopyRefusedException.Setup }; }
+            try { await git.DeclaredAsync(copy.Path, setup, ct, expired); }
+            catch (DeclaredFailure error) { throw new CopyRefusedException(error.Message) { Code = CopyRefusedException.Setup }; }
         }
         return [.. carried];
     }

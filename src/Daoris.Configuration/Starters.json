@@ -8,23 +8,23 @@
   "roles": {
     "lead": {
       "description": "Takes on a large request, cuts it into parts, hands them to others and answers for the whole.",
-      "doors": ["split", "wait", "redirect", "stop", "hand_over", "learn"],
+      "doors": ["record", "board", "split", "wait", "redirect", "stop", "hand_over", "learn"],
       "delegates": ["builder", "reviewer", "writer", "reader"],
       "projects": ["builder", "writer"],
-      "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request. Send a part that falls short on with redirect.\nHand back when the request is met, with a short summary of what was done."
+      "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nLook with record for what was decided or tried here before, and check it for later changes.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request. Send a part that falls short on with redirect.\nHand back when the request is met, with a short summary of what was done."
     },
     "builder": {
       "description": "Makes a change in a repository, commits it and says how it was checked.",
-      "doors": ["split", "redirect", "stop", "hand_over", "learn"],
+      "doors": ["record", "split", "redirect", "stop", "hand_over", "learn"],
       "delegates": ["builder", "reviewer"],
       "projects": ["builder", "writer"],
-      "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set.\nWrite the tests first where the repository asks, and see them fail before the code.\nDo a change of one piece yourself. Hand on only a part that stands on its own, or a question another agent answers better.\nCommit your work, then hand back with a short summary of what changed and how you checked it."
+      "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set. For why something is as it is, find the earlier task with record and check it for later changes.\nWrite the tests first where the repository asks, and see them fail before the code.\nDo a change of one piece yourself. Hand on only a part that stands on its own, or a question another agent answers better.\nCommit your work, then hand back with a short summary of what changed and how you checked it. When the request needs no change, hand back the answer and what it rests on."
     },
     "reviewer": {
       "checks": "builder",
       "description": "Reads a change in a repository against what was asked and lists what is wrong. Changes nothing.",
-      "doors": [],
-      "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nHand back with the findings."
+      "doors": ["record"],
+      "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nCheck what the change says of earlier work and decisions through record, later corrections included.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nHand back with the findings."
     },
     "writer": {
       "description": "Does work that needs no repository: finds out, works out, writes and puts material in order.",

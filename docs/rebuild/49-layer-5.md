@@ -157,15 +157,15 @@ A lead with a steering tool can direct work it assigned across projects. The win
 |---|---|---|
 | `act.requirements@1` | `repository`, `folder`, `branch` | Preview the committed destination head and Delivery's checks at that head for the person. |
 | `act.open@1` | A `brief` with optional `title`, `role`, `workspace` and registered `repository`. A supplied folder or branch must match the registration. | The opening sequence identifies the task. Equal titles are independent. The first line supplies a missing title. Plain work starts immediately with `writer` by default. A repository supplies the folder, source branch and default workspace. Its default role is `builder`. It opens ready unless the person's [Start work](64-initiative.md) press includes the start. The agent door has no start argument. |
-| `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
-| `act.board@1` | `repository` | The lines working in that repository, including assignments received from elsewhere. Each task gives its `parent`, `part`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
+| `act.retrospective@1` | a `repository` or `workspace`, `title`, `role` and either a settled `task` or an interval and place [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
+| `act.board@1` | `repository` or `workspace`, optional `room` | The lines working there, including assignments received from elsewhere. Each task gives its `parent`, `part`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery, which lands it once ready even with `autoLand` false. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.accept@1` | `task` id | The person takes the newest version of plain work as its result, read or not. Work checks the revision displayed by the window, ends the reading and the parts still out, and gives the room back ([note 101](101-results-kept.md)). |
 | `act.status@1` | `task` and optional `status`, or `colleagues` | Read the task, or report `working` or `abandoned`. With `colleagues` true it lists [whom work here can be given to by name](156-usual-companions.md) and touches no task. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. The person's note joins [the request](#what-a-session-is-given) and is offered to the sessions at work. An agent's is for the task's later writers. |
 | `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace`, `repository` and `create`. Optional `tasks` and `ordered` | Open children together in input order. Each starts by itself once the tasks it needs are back, on the same line too. |
-| `act.wait@1` | `task` and `tasks`, an array of ids | Wait for the named tasks on the same board. Children are waited for already. Return the task immediately. Plain work cannot wait. |
+| `act.wait@1` | `task` and `tasks`, an array of ids | Wait for the named tasks on the same board. Children are waited for already. Return the task immediately. Plain work can wait within its workspace. |
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause. When writing or checking was interrupted and the task is ready, start a writer again with the draft and the findings so far. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
@@ -531,8 +531,9 @@ readers each get a separate proof copy at the candidate. A reader has read-only 
 
 ### Program requirements (slice 8, built)
 
-Ready to land means every declared program and reading passed and Delivery reread the
-task tip and destination after checks. A moved tip retires the pin and its passes as stale.
+Ready to land means every declared requirement passed and Delivery reread the
+task tip and destination. A project may declare no requirements or no command to land the change.
+[The window names both choices](209-answers-and-later-words.md). A moved tip retires the pin and its passes as stale.
 A destination that moved under the same checks and land command leaves the candidate ready, since the
 landing reads it again. Other rules there pin the candidate anew: what passed still counts and only the rest runs.
 Refusing a resubmission before pinning records no tree for the untested tip. Only the
@@ -560,8 +561,9 @@ subsequent facts on the same task and claim.
    Only the branch is checked and landed. Work the checkout holds outside it (another branch checked out, uncommitted
    changes, untracked files) goes back to the writer before anything runs, with the paths. The writer is told once of each
    untracked file. One it leaves again is taken as left out on purpose, and the reader and the outcome name it.
-   A branch with no commit of its own and nothing left beside it is blocked: there is nothing to deliver. On a land press
-   nobody is sent to change what the person saw, so uncommitted changes block it.
+   If the branch has no commit of its own and nothing left beside it, Delivery answers `unchanged`.
+   Work returns the writer's words or files. A named output can belong to the answer without being tracked.
+   With no answer, the request still needs attention. On a land press uncommitted changes block delivery.
 2. Commit `delivery.candidate@1` with both commits, the tree and all requirements.
    Start independent proofs together. Reuse completed program passes and failures within a
    task for the same commit, tree, name, command and minutes. A reused program check needs no

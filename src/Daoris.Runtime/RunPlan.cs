@@ -84,12 +84,15 @@ public sealed partial class RuntimeService
     /// that keeps no accounts.</summary>
     Func<Cast, string?, AccountModels?> ModelsAt(Session session) => (cast, id) => logins?.Models(session.Place, session.Role, cast, id);
 
-    /// <summary>A session's maker: the family of the model it last ran (D35), as a reader's is reported, or none before it ran.</summary>
-    string? MakerOf(string id) => Table().GetValueOrDefault(id) is { LastWork: { } work } s && Describe(work.Cast) is { } card
-        && (s.Readings.Model ?? work.Cast.Model ?? card.Resolve(null)?.Name) is { } model ? card.FamilyOf(model) : null;
+    /// <summary>Every maker a session worked on, the latest first: the family of the model that really ran (D35), as a reader's is reported, none for one
+    /// not known. A session keeps its conversation as a limit or the person moves it to another maker, so each of them wrote what it
+    /// handed back.</summary>
+    IEnumerable<string?> MakersOf(string id) => Table().GetValueOrDefault(id) is not { LastWork: not null } s ? [null]
+        : s.Workers.Reverse().Distinct().Select(cast => Describe(cast) is { } card && (s.Readings.RanAs(cast) ?? card.Resolve(null)?.Name) is { } model
+            ? card.FamilyOf(model) : null);
 
-    /// <summary>The makers a reading avoids, in order, each the family of the model its session last ran; none for one not known.</summary>
-    IReadOnlyList<string?> Avoided(Session session) => [.. session.Avoid.Select(MakerOf)];
+    /// <summary>The makers a reading avoids, in the order of the sessions it avoids.</summary>
+    IReadOnlyList<string?> Avoided(Session session) => [.. session.Avoid.SelectMany(MakersOf)];
 
     /// <summary>Whether a reading on a maker is a fall-back: the maker is one it avoids, or it reads beside a session whose maker is not
     /// known, since that one cannot be shown avoided. Every attempt of a reading is judged by the cast it actually prepared.</summary>

@@ -35,7 +35,7 @@ sealed record Standing(Words Words, Signal Signal, SessionSection Section = Sess
                 var reader = task.Draft?.Reader is { } read ? sessions.FirstOrDefault(s => s.Id == read)?.Voice.Name ?? ModelVoice.Of(task.Draft.Ran) : "";
                 return You(!task.Plain ? task.Undelivered is { } reason ? Now("undelivered", ("why", reason.Split('\n')[0])) : Now("person") : task.Draft?.Verdict is null ? Now("unread") : Now("changes", ("who", reader)), id);
             case "readyToLand":
-                return You(Now("readyToLand"), id);
+                return You(Now(Ready(task)), id);
             case "staffing":
                 return Board.Blockers(task, null).FirstOrDefault(b => b.Key == "tasks.wait.retry")?.Text is { } refusal
                     ? You(Now("cannotStart", ("why", refusal)), id) : Starting;
@@ -59,6 +59,16 @@ sealed record Standing(Words Words, Signal Signal, SessionSection Section = Sess
                 return holder is null ? Starting : At(holder, "working");
         }
     }
+
+    /// <summary>What it means that a change waits to land: whether anything checked it, and whether Daoris has a command to land it with or the person
+    /// merges it. A project that declares neither has it so by its own choice, and is told so (note 209).</summary>
+    static string Ready(BoardItem task) => (task.Requirements.IsEmpty, task.Pin?.Hold == "missing") switch
+    {
+        (false, false) => "readyToLand",
+        (false, true) => "readyToMerge",
+        (true, false) => "uncheckedToLand",
+        (true, true) => "uncheckedToMerge",
+    };
 
     /// <summary>The one of these that waits for the person, a permission before an answer. None where nobody does.</summary>
     public static Standing? Asking(IReadOnlyList<SessionHeader> sessions) =>
