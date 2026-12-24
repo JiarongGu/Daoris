@@ -7,8 +7,11 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
-- Start this build with a fresh home (record version 45). Keep the previous folder for the
+- Start this build with a fresh home (record version 46). Keep the previous folder for the
   build that created it. Set `DAORIS_HOME` separately for the new one.
+- Paste a Windows path when registering a repository in Settings. The folder and its branch
+  watch work the same way as when you choose the folder in the window.
+- Keep newly added companions in order even when their identifiers start with eight digits.
 - Return answers across projects and check the latest request. Retry failed checks without
   paying for a second reading of the same work. Keep setup output and the reason a task stopped.
 - Recover a conversation after temporary failures, keep permission cards answerable, and keep
