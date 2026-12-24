@@ -31,8 +31,11 @@ public sealed partial class WorkService
     /// <summary>A task as its readers get it, with where it and each unfinished part stand.</summary>
     BoardItem Shown(BoardItem task)
     {
-        var parts = task.Children.Select(id => board[id]).Where(t => !t.Settled).ToDictionary(t => t.Id, t => board.StandingOf(t, At));
-        return task with { Standing = board.StandingOf(task, At), Standings = parts.Count == 0 ? null : parts };
+        // Recovery can send an attempt before its old timer would have fired.
+        var now = writes.Clock.GetUtcNow();
+        DateTimeOffset? Scheduled(BoardItem item) => item.Failures.Find(f => f.Next > now && !InFlight(f.Attempt))?.Next;
+        var parts = task.Children.Select(id => board[id]).Where(t => !t.Settled).ToDictionary(t => t.Id, t => board.StandingOf(t, At, Scheduled));
+        return task with { Standing = board.StandingOf(task, At, Scheduled), Standings = parts.Count == 0 ? null : parts };
     }
 
     void Hear(Read read, SessionFact fact, bool replay)

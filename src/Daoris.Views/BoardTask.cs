@@ -8,7 +8,7 @@ namespace Daoris.Views;
 
 public sealed record BoardBlocker(Words Words, string? Target, string? Text, DateTimeOffset? Next)
 {
-    internal static BoardBlocker Of(Blocker blocker) => new(new(blocker.Key), blocker.Target, blocker.Text, null);
+    internal static BoardBlocker Of(Blocker blocker) => new(new(blocker.Key), blocker.Target, blocker.Text, blocker.Next);
 }
 
 public sealed record BoardNote(Words Author, string Text, Words? Action)

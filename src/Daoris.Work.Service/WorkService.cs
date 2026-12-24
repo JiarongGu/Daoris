@@ -413,7 +413,7 @@ public sealed partial class WorkService
             using var unit = Handle.BeginUnit();
             foreach (var message in messages) unit.Send(message);
             if (messages is [{ Kind: Retrying } retry, ..])
-                unit.Send(new(Due, retry.Subject) { About = Handle.Consumer, Due = NextTry(retry) }, re: 0);
+                unit.Send(new(Due, retry.Subject) { About = Handle.Consumer, Due = Board.NextTryOf(retry) }, re: 0);
             foreach (var id in stopped)
                 foreach (var call in Owed(id)) unit.Withdraw(call.Key);
             if (read is not null) unit.Acknowledge(read.Receipt, reply!(plan.Board));
@@ -449,11 +449,10 @@ public sealed partial class WorkService
 
     // The longer a call has been failing, the longer it is left before the next try, though never past half a lease. What recovers is taken up
     // soon after it does, and what does not recover costs little. A copy that is refused is left at least as long as Delivery leaves one.
-    DateTimeOffset NextTry(Message retry)
+    DateTimeOffset NextTry(BoardItem.Failure? prior, int alike)
     {
         var now = writes.Clock.GetUtcNow();
-        var wait = board[retry.Subject].Failing is { } failing ? (now - failing.Since) / 8 : writes.Backoff;
-        var alike = Job(board[retry.Subject]).Owed.Find(c => c.Id == retry.Re)?.Again(0, RefusedAs(retry)).Alike ?? 0;
+        var wait = prior is null ? writes.Backoff : (now - prior.Since) / 8;
         if (writes.Pause(alike) is var pause && wait < pause) wait = pause;
         return now + (wait > writes.Lease / 2 ? writes.Lease / 2 : wait);
     }

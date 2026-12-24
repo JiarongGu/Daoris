@@ -202,7 +202,7 @@ public sealed partial class BoardTests
     }
 
     [Fact]
-    public async Task Ordered_parts_do_not_falsely_call_for_help_while_the_first_is_being_staffed_and_the_next_waits()
+    public async Task Parts_nobody_can_take_up_reach_the_lead_that_split_them_once_and_not_while_they_are_tried_again()
     {
         var (task, holder) = await Staffed("parent");
         var parts = (await Ask("split", new { task, children = Parts, ordered = true })).EnumerateArray().Select(Id).ToArray();
@@ -213,10 +213,23 @@ public sealed partial class BoardTests
         Assert.Null(second.With);
         Assert.Equal(0, Told());
         const string why = "The first part has no valid workspace.";
-        await RefuseCopy(CopyRefusedException.Invalid, why);
-        var told = (await Word()).Message.Message;
-        Assert.Equal(holder, told.Subject);
-        Assert.Contains(why, told.Body);
+        await RefuseCopy(CopyRefusedException.Setup, why);
+        // Work tries once more by itself and says when. Its lead has nothing to do yet.
+        var again = await Stands(parts[0]);
+        Assert.Equal((Stand.Resource, "retry"), (again.Is, again.Reason));
+        Assert.True(again.Until > clock.Now);
+        Assert.Equal(0, Told());
+        clock.Now = again.Until!.Value;
+        await RefuseCopy(CopyRefusedException.Setup, why);
+        // Nobody could begin on it. The part that needed it comes back with it, in the same words to the same lead.
+        var told = await Word();
+        Assert.Equal(holder, told.Message.Message.Subject);
+        Assert.Contains(why, told.Message.Message.Body);
+        Assert.All(parts, part => Assert.Contains(part, told.Message.Message.Body));
+        foreach (var part in parts) Assert.Equal("abandoned", await Status(part));
+        await Turn(holder, "I will do it another way.", input: told);
+        await Restart();
+        await Later(LongAfter);
         Assert.Equal(1, Told());
     }
 
@@ -278,11 +291,19 @@ public sealed partial class BoardTests
             var retry = await due.Task.WaitAsync(until);
             store.Writing = null;
             Assert.True(retry > clock.Now);
+            // Whoever looks is told the very moment the timer is set for.
+            Assert.Equal(retry, (await Stands(task)).Until);
+            if (tries == 1)
+            {
+                await Restart();   // Recovery already sent it, even though the old timer was for later.
+                Assert.Null((await Stands(task)).Until);
+            }
             clock.Now = retry;
             await Status(task);
         }
         var stands = await Stands(task);
         Assert.Equal((Stand.Resource, "retry", began), (stands.Is, stands.Reason, stands.Since));
+        Assert.Null(stands.Until);   // The timer has fired and the return is still in flight.
         await Returned("one");
         await Unheld(task, "done");
     }

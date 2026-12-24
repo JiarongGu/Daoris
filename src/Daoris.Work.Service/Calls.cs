@@ -225,11 +225,13 @@ public sealed partial class WorkService
     // so a late timer cannot recreate a cancelled call.
     async Task RetryAsync(BoardItem task, Call call, string error, bool refused = false, CopyRefusedException? copies = null)
     {
-        // The board keeps the reason until the call is answered.
-        var retry = new Message(Retrying, task.Id) { Re = call.Id, Text = error, Attrs = copies?.Code is { } code ? Attrs.None.With("code", code) : Attrs.None };
         // Copies names the kind of its refusal and says when so many of a kind settle it. Its words can differ each time, or not at all.
         var alike = call.Again(call.Id, copies?.Code).Alike;
-        var again = alike > 0 ? alike > 1 : task.Failing?.Reason == error;
+        // The board keeps the reason and the time of the next try until the call is answered.
+        var prior = task.FailureOf(call.Id);
+        var attrs = Attrs.None.With(WorkProtocol.NextTry, NextTry(prior, alike).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        var retry = new Message(Retrying, task.Id) { Re = call.Id, Text = error, Attrs = copies?.Code is { } code ? attrs.With("code", code) : attrs };
+        var again = alike > 0 ? alike > 1 : prior?.Reason == error;
         var automatic = Job(task).Automatic;
         // Work's own staffing tries again once for a reason it has not met; the same reason twice is the person's to answer.
         // A claim the person holds is answered the same way when the service itself refused twice for one reason; a lapse or a

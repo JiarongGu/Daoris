@@ -61,6 +61,14 @@ test("one thing is open where it can be answered, and the rest still say who wai
   assert.equal(draw((await open([row("sessions", "list")], [])).store).includes(ui("needsYou")), false);
 });
 
+test("a refused start keeps its retry time on the open card and the line, even with a previous reading", async () => {
+  const retry = { ...notice, retryAt: at, detail: { key: "views.now.cannotStart", args: { why: "No account" } } };
+  for (const asks of [[], [card]]) {
+    const { store } = await open([retry, runner, row("attention", "attention", { children: [retry.id] })], asks);
+    assert.ok(draw(store).includes("Retry scheduled for"));
+  }
+});
+
 test("what is being answered stays open when something else arrives, and the one after it comes up once it is settled", () => {
   assert.equal(nextRequest(["a", "b"], undefined, []), "a");
   assert.equal(nextRequest(["new", "a", "b"], "a", ["a", "b"]), "a");

@@ -189,13 +189,15 @@ export const after = (rows: Rows, { task, children, section }: Row) => section =
   task?.blockers.flatMap(({ target }) => target?.startsWith("task/") && !children.includes(target) ? rows.get(target) ?? [] : []) ?? [];
 
 /// What keeps a task from moving while nobody asks the person anything: whom or what it waits for, why, and until when. What holds one of its parts stands
-/// on the line of that part.
-export type Hold = { words: Words; who?: string; text?: string; until?: string; target?: string };
+/// on the line of that part. What Daoris tries again by itself says when (`next`), also while the person could clear its way.
+export type Hold = { words: Words; who?: string; text?: string; until?: string; next?: string; target?: string };
 
 export function holds(rows: Rows, id: string): Hold[] {
   const row = rows.get(id), inside = family(rows, id);
-  if (!row?.task || row.section === "earlier") return [];
-  return row.task.blockers.flatMap(({ words, target, text, next }) => {
+  if (!row?.task) return [];
+  return row.task.blockers.flatMap(({ words, target, text, next }): Hold[] => {
+    if (words.key === "tasks.wait.retry") return [{ words, text, next }];
+    if (row.section === "earlier") return [];
     const at = target ? rows.get(target) : undefined;
     // The order of its own parts is told beside the parts, and what waits for the person stands where it can be answered.
     const told = target?.startsWith("task/") ? inside.has(target) : row.signal === "you" || at?.signal === "you" || target?.startsWith("ask/");

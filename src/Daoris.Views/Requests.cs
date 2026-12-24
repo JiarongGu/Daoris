@@ -203,6 +203,7 @@ sealed class Requests(Board board, IReadOnlyDictionary<string, SessionHeader> se
     Standing Own(BoardItem task)
     {
         var own = Standing.Of(task, requests[task.Id].Sessions, Title);
+        if (task.RetryAt is { } retry) own = own with { RetryAt = retry };
         return own.Section == SessionSection.Active && task is { Part: true, Dropped: false, Holder: { } holder }
             && board.StandingOf(task, At) is { Stalled: true, With: null } && sessions.TryGetValue(holder, out var writer)
             ? Standing.Stuck(task, writer) : own;

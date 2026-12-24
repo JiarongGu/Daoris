@@ -69,13 +69,17 @@ test("a conversation the work moved on from says who has it now, and who finishe
 
 test("what holds a task up leaves out its own parts, what holds one of them and what the person is asked", () => {
   assert.deepEqual(holds(garden, "task/1"), [], "each part says on its own line what holds it");
-  assert.deepEqual(holds(garden, "task/3").map(hold => [hold.words.key, hold.who, hold.until]), [
+  assert.deepEqual(holds(garden, "task/3").map(hold => [hold.words.key, hold.who, hold.next]), [
     ["tasks.wait.task", "Part 2", undefined],
     ["tasks.wait.task", "Soil readings", undefined],
     ["tasks.wait.retry", undefined, "2026-12-01T13:00:00Z"],
   ]);
   const asked = task("4", { signal: "you", blockers: [{ words: { key: "views.quiet" }, target: "session/3" }] });
   assert.deepEqual(holds(picture(...garden.values(), asked), "task/4"), []);
+  const refused = task("6", { signal: "you", detail: { key: "views.now.cannotStart", args: { why: "No room" } },
+    blockers: [{ words: { key: "tasks.wait.retry" }, text: "No room", next: "2026-12-01T13:00:00Z" }] });
+  assert.deepEqual(holds(picture(refused), "task/6"), [{ words: { key: "tasks.wait.retry" }, text: "No room", next: "2026-12-01T13:00:00Z" }],
+    "the person can clear the way, and it is tried again without them");
   assert.deepEqual(after(garden, garden.get("task/3")!).map(row => row.id), ["task/2", "task/9"]);
   assert.deepEqual(after(garden, garden.get("task/1")!), [], "a request does not come after its own parts");
 });

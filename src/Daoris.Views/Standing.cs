@@ -7,7 +7,7 @@ namespace Daoris.Views;
 /// <summary>Where a request stands, in one sentence that names who has it. Target is the row the person's decision is about:
 /// the conversation that asked, or the task itself.</summary>
 sealed record Standing(Words Words, Signal Signal, SessionSection Section = SessionSection.Active, string? Target = null,
-    DateTimeOffset? Until = null, DateTimeOffset? Quiet = null)
+    DateTimeOffset? Until = null, DateTimeOffset? Quiet = null, DateTimeOffset? RetryAt = null)
 {
     static Standing Plainly(string key, Signal signal, SessionSection section = SessionSection.Active) => new(new($"views.now.{key}"), signal, section);
     static readonly Standing Done = Plainly("done", Signal.Ok, SessionSection.Earlier), Landed = Plainly("landed", Signal.Ok, SessionSection.Earlier),

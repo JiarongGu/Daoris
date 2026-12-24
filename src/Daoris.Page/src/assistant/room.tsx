@@ -29,7 +29,7 @@ import { heldBy, leadTo, turnsIn } from "../core/exchange.ts";
 import { useFindKeys } from "../core/find.ts";
 import { answersTo, groundOf, placeName, toldAt } from "../core/handing.ts";
 import { again, attach } from "../core/materials.ts";
-import { linesOf, projectName, titled, type Visit } from "../core/navigation.ts";
+import { linesOf, projectName, titled, untilOf, type Visit } from "../core/navigation.ts";
 import { calledIn, leadOf, pendingFor, present } from "../core/circle.ts";
 import { useOutputs as useIndex, useHanded, usePlan } from "../core/outputs.ts";
 import { cite, citeOf, lasting, noteOf, reachesOf } from "../core/context.ts";
@@ -323,7 +323,7 @@ function Talking({ room: { store, row, kept: { places }, visit, lines, entries, 
     header={<ConversationHeader title={titled(row, rows)} people={faces} state={runOf(row)} onRename={row.navigation && (title => edit(store, row, "rename", title))}
       detail={<>{parent && <><TextButton data-command={session ? "task" : "whole"} hint={ui(session ? "ask.task" : "request.partOf", { task: titled(parent, rows) })} onClick={() => visit(parent.id, undefined, session ? undefined : toldAt(row))}>{session ? ui("rail.task") : ui(back ? "handout.returned" : "handout.from", { task: titled(parent, rows) })}</TextButton> · </>}
         {subject.groups?.room && <><RoomPath store={store} row={subject} visit={visit} /> · </>}
-        {[...new Set([subject.groups?.room ? undefined : at, everyone, named, !seats && role, !seats && who, stands(rows, row), row.until && ui("team.until") + " " + instant(row.until)])].filter(Boolean).join(" · ")}</>}
+        {[...new Set([subject.groups?.room ? undefined : at, everyone, named, !seats && role, !seats && who, stands(rows, row), untilOf(row, instant)])].filter(Boolean).join(" · ")}</>}
       menu={[
         ...offers.filter(({ next }) => !next).map(({ verb, danger, busy, run }) => ({ id: verb, label: row.task ? taskLabel(verb) : pressLabel(verb), danger, disabled: busy ? ui("views.pending") : undefined, onSelect: run })),
         ...alongEntries(store, visit, met, keep),

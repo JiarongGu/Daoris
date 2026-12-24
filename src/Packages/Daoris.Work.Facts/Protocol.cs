@@ -41,6 +41,9 @@ public static class WorkProtocol
     /// <summary>Why nobody is at the task any more, and why the last start for it failed.</summary>
     public const string Freed = "ready", Unstaffed = "staffing";
 
+    /// <summary>When the call a <see cref="Retrying"/> tells of is tried again: the moment Work set its timer for.</summary>
+    internal const string NextTry = "next";
+
     /// <summary>Marks an offer that only says how things stand.</summary>
     internal const string Notice = "notice";
 

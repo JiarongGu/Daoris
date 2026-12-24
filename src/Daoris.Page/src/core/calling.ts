@@ -1,6 +1,6 @@
 import type { Permission, Row } from "../gen/views.ts";
 import { gistOf } from "./asked.ts";
-import { standing } from "./navigation.ts";
+import { standing, untilOf } from "./navigation.ts";
 import { askRow } from "./press.ts";
 import type { Rows, Screen } from "./store.ts";
 import { family } from "./tasks.ts";
@@ -23,7 +23,7 @@ export function cardWords(card: Permission, rows: Rows): Wait {
   return { title: ui("ask.wants", { who: who.split(" · ")[0]!, action: say(card.action) }), about: aboutOf(rows, session), preview: firstLine(card.input) };
 }
 export const rowWords = (row: Row, rows: Rows, settings?: Named): Wait => row.kind === "task"
-  ? { title: label(row.detail) ?? standing(row), about: ui("ask.task", { task: row.text ?? row.id }), preview: firstLine(row.task?.result?.findings) }
+  ? { title: label(row.detail) ?? standing(row), about: ui("ask.task", { task: row.text ?? row.id }), preview: untilOf(row) ?? firstLine(row.task?.result?.findings) }
   : { title: row.question ? ui("attention.asks", { who: speakerOf(row, settings) }) : standing(row), about: aboutOf(rows, row), preview: row.question && gistOf(row.question) };
 
 /// What the desktop brings the person back for, and the place where it is settled.

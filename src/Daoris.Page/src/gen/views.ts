@@ -394,6 +394,7 @@ export interface Row {
   relays?: Relayed[];
   replies?: string;
   repository?: Repository;
+  retryAt?: string;
   returned?: ReturnedResult;
   seat?: string;
   seats?: ChatSeat[];

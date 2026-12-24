@@ -101,11 +101,18 @@ new commit"), since it counts no set-up at all, and note 55's third round retrie
 and waited with no hand-back. "Without a new commit" would never call it failed. Only an accepted submission is
 progress, and it is the fact the board already holds.
 
-**The gap between tries grows.** The due time is a recorded fact, and recovery honours it. Today recovery sends every
-owed call at once ([`Recovery.cs`](../../src/Daoris.Work.Service/Recovery.cs):33-34), the backoff is a fixed 100 ms
-([`WorkService.cs`](../../src/Daoris.Work.Service/WorkService.cs):32), and kernel timers end at a restart
-([`Verbs.cs`](../../src/Core/Daoris.Kernel/Verbs.cs):87-88). The board shows the due time in `BoardBlocker.Next`
-([`BoardTask.cs`](../../src/Daoris.Views/BoardTask.cs):8-10, null today).
+**The gap between tries grows.** Built differently from the count above, which did not stay. Work leaves a call that keeps
+failing for an eighth of the time it has been failing, a refused copy at least as long as its doubling pause, and never
+longer than half a lease (`NextTry` in [`WorkService.cs`](../../src/Daoris.Work.Service/WorkService.cs)). Whether a
+refused start is tried again at all depends on the kind of refusal (`RetryAsync` in
+[`Calls.cs`](../../src/Daoris.Work.Service/Calls.cs)). The moment is recorded on `task.retrying@1` as `next`. The timer is
+set from it. Each outstanding call keeps its reason and scheduled time (`BoardBlocker.Next`) until its own answer.
+A reply from a helper leaves the writer's retry alone. The list and the open decision show the earliest recorded time
+even when the list carries no task details. They label it as scheduled because the attempt may already be under way.
+The standing an agent asks for gives `until` only for a future retry that has yet to go out.
+A restart does not wait for it. Kernel timers end there and recovery sends every owed call at once
+([`Recovery.cs`](../../src/Daoris.Work.Service/Recovery.cs)). Delivery's own retries (`delivery.retrying@1`)
+come within a minute and record a reason without a time.
 
 **A failed set-up says why** (item 5). It keeps the last 40 lines of both output streams, its step and its command,
 and names any copy or branch left behind. When this was written

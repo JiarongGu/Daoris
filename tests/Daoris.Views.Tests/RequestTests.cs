@@ -258,19 +258,44 @@ public sealed class RequestTests
         var (views, fold) = SnapshotTests.Watch();
         fold(Asked());
         fold(new("task.staffing@1", "a") { Re = Claim });
+        var next = new DateTimeOffset(2026, 12, 1, 13, 0, 0, TimeSpan.Zero);
         for (var i = 0; i < 3; i++)
         {
-            fold(new("task.retrying@1", "a") { Re = Claim, Text = "No account is signed in." });
-            fold(new("task.noted@1", "a") { Body = """{"author":"service:work","text":"No account is signed in.","action":"staffing"}""" });
+            next += TimeSpan.FromMinutes(1);
+            fold(new("task.retrying@1", "a") { Re = 2 + i, Text = "No account is signed in.", Attrs = Attrs.None.With("next", next.ToString("O")) });
+            var listed = views.Open(new("settings")).Rows.Single(r => r.Id == "task/a");
+            Assert.Null(listed.Task);
+            Assert.Equal(next, listed.RetryAt);
         }
+        for (var i = 0; i < 3; i++)
+            fold(new("task.noted@1", "a") { Body = """{"author":"service:work","text":"No account is signed in.","action":"staffing"}""" });
         var row = Request(views);
         Assert.Equal(("views.now.cannotStart", "No account is signed in."), (row.Detail!.Key, row.Detail.Args!["why"]));
         Assert.Equal(SessionSection.NeedsYou, row.Section);
         Assert.Contains("task/a", List(views, "attention"));
+        var again = Assert.Single(row.Task!.Blockers);
+        Assert.Equal(("tasks.wait.retry", "No account is signed in.", next), (again.Words.Key, again.Text, again.Next));
         // Work tries again by itself. Three refusals for one reason are one line, not three.
         Assert.Equal("views.shell views.story.unstarted No account is signed in.", Line(Assert.Single(Story(views)[1..])));
         Start(fold, "42", Tern);
         Assert.Empty(List(views, "attention"));
+        Assert.Empty(Request(views).Task!.Blockers);
+        Assert.Null(Request(views).RetryAt);
+    }
+
+    [Fact]
+    public void A_reply_to_one_offer_does_not_clear_the_other_offers_retry()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        fold(new("task.offered@1", "a") { Body = "42", Text = "A" });
+        fold(new("task.offered@1", "a") { Body = "42", Text = "B" });
+        fold(new("task.retrying@1", "a") { Re = 7, Text = "First failed" });
+        fold(new("task.cleared@1", "a") { Re = 8 });
+        Assert.Equal("First failed", Assert.Single(Request(views).Task!.Blockers).Text);
+        fold(new("task.cleared@1", "a") { Re = 9 });
+        Assert.Empty(Request(views).Task!.Blockers);
     }
 
     [Fact]

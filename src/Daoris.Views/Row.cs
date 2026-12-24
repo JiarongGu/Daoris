@@ -238,6 +238,8 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public Words? Detail { get; init; }
     public Words? Wait { get; init; }
     public DateTimeOffset? Until { get; init; }
+    /// <summary>The retry time belongs to the list entry too, where the full task is omitted.</summary>
+    public DateTimeOffset? RetryAt { get; init; }
     /// <summary>When an act or a turn was over. Absent while it still runs.</summary>
     public DateTimeOffset? Ended { get; init; }
     /// <summary>The last real progress of a working session that has been silent since, waiting on nothing.</summary>

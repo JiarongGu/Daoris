@@ -153,8 +153,13 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     // Runtime can relay a conversation before Work records the accepted start.
     internal string? StartingWriter { get; init; }
     public string? LastSession { get; internal init; }
-    /// <summary>Why the call it owes was last refused, and since when it has been failing.</summary>
-    internal (string Reason, DateTimeOffset Since)? Failing { get; init; }
+    // A change can be offered to the writer and several helpers at once. Each reply settles only its own attempt.
+    internal sealed record Failure(long Attempt, string Reason, DateTimeOffset Since, DateTimeOffset? Next);
+    internal ImmutableList<Failure> Failures { get; init; } = [];
+    internal Failure? Failing => Failures.Count == 0 ? null : Failures[0];
+    internal Failure? FailureOf(long attempt) => Failures.Find(f => f.Attempt == attempt);
+    /// <summary>The earliest retry time Work recorded for an outstanding call. Delivery records no time.</summary>
+    [JsonIgnore] public DateTimeOffset? RetryAt => Failing?.Next;
     internal bool Settling { get; init; }
     public string DisplayState => Paused ? "paused" : Status;
     /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
@@ -590,7 +595,7 @@ public sealed partial class Board
         if (was is null) return next with { Since = time };
         if ((was.Status, was.Holder, was.Paused, was.Settling, was.WaitingFor.IsEmpty)
             != (next.Status, next.Holder, next.Paused, next.Settling, next.WaitingFor.IsEmpty)) next = next with { Since = time };
-        return was.Status == next.Status ? next : next with { Failing = null, Readers = [] };
+        return was.Status == next.Status ? next : next with { Failures = [], Readers = [] };
     }
 
     /// <summary>A request as the board holds it once opened: whose words it is and, for a part on its lead's line, the request it serves.</summary>
@@ -628,7 +633,7 @@ public sealed partial class Board
         {
             if (change.Re != task.Claim || task.Status != "checking" || task.Delivery is not null) return task;
             // It moves again, so whatever call was failing has been answered.
-            if (change.Kind != DeliveryProtocol.Finished) task = task with { Failing = null };
+            if (change.Kind != DeliveryProtocol.Finished) task = task with { Failures = [] };
             if (change.Kind == DeliveryProtocol.Landing)
             {
                 var history = task.Landings;
@@ -685,6 +690,7 @@ public sealed partial class Board
                 Notes = task.Notes.Insert(0, note),
                 Paused = note.Action == "pause" || task.Paused && note.Action is not ("resume" or "stop"),
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
+                Failures = note.Stops && task.Holder is not null ? [] : task.Failures,
                 Left = note.Action == Yielded ? note : task.Left,
                 Materials = materials,
             };
@@ -709,12 +715,12 @@ public sealed partial class Board
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
             // A single Resume or redirect can fund several starts. Delivery keys its jobs by claim alone, so each start
             // Work makes takes its own fact's sequence; a person's claim is the request it answers.
-            Staffing => Superseded(Unpinned(task)) with { Status = "staffing", Holder = null, StartingWriter = null, Stopping = false, Due = null, Failing = null,
+            Staffing => Superseded(Unpinned(task)) with { Status = "staffing", Holder = null, StartingWriter = null, Stopping = false, Due = null, Failures = [],
                 Claim = change.Text is null ? change.Re!.Value : version,
                 // A replacement names the lost session. Resuming after a pause has no such predecessor.
                 Replacements = change.Text == "resume" && change.Body.Length > 0 ? task.Replacements + 1 : 0,
                 Delivery = task.Delivery == "fix" ? "fix" : null, Rereading = false },
-            Claimed => task with { Holder = change.Body, LastSession = change.Body, StartingWriter = null, Status = "working", Due = null, Failing = null,
+            Claimed => task with { Holder = change.Body, LastSession = change.Body, StartingWriter = null, Status = "working", Due = null, Failures = [],
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
             WorkProtocol.Waiting => task with { Status = task.Holder is null ? "waiting" : task.Status,
                 WaitingFor = [.. task.WaitingFor.Union(Read<ImmutableList<string>>())] },

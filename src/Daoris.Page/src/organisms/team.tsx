@@ -151,8 +151,8 @@ export function Relay({ row, store, visit }: Props & { row: Row }) {
 export function Holds({ row, store, visit }: Props & { row: Row }) {
   const held = holds(store.read().rows, row.id);
   return held.length > 0 && <RailSection id="rail/holds" title={ui("team.holds")} count={held.length} needed><RailRows>
-    {held.map(({ words, who, text, until, target }, i) => <RailRow key={i} icon="clock" label={said(say(words), who)} tone="warning" command={target}
-      hint={target && ui(target.startsWith("task/") ? "attention.task" : "attention.conversation")} figure={until && <Time brief iso={until} />}
+    {held.map(({ words, who, text, until, next, target }, i) => <RailRow key={i} icon="clock" label={said(say(words), who)} tone="warning" command={target}
+      hint={target && ui(target.startsWith("task/") ? "attention.task" : "attention.conversation")} figure={next ? <>{ui("tasks.retryAt")} <Time brief iso={next} /></> : until && <Time brief iso={until} />}
       note={text} onOpen={target ? () => visit(target) : undefined} />)}
   </RailRows></RailSection>;
 }

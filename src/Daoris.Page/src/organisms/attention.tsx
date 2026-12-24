@@ -8,13 +8,13 @@ import type { Permission, Row } from "../gen/views.ts";
 import { answerWords, asked } from "../core/asked.ts";
 import { aboutOf, cardWords, rowWords } from "../core/calling.ts";
 import { composing } from "../core/keys.ts";
-import { projectName, standing, type Visit } from "../core/navigation.ts";
+import { projectName, standing, untilOf, type Visit } from "../core/navigation.ts";
 import { askRow, canRetry, controls, definite, written, type Operation } from "../core/press.ts";
 import { answer, held } from "../core/pressing.ts";
 import type { Rows, Store } from "../core/store.ts";
 import { changes, formOf, plain, taskControls, taskLabel } from "../core/tasks.ts";
 import { bearerOf, nameOf, reach, waiting } from "../core/team.ts";
-import { label, say, toldOf, ui } from "../core/translate.ts";
+import { instant, label, say, toldOf, ui } from "../core/translate.ts";
 import { part } from "../core/view.ts";
 import { Box } from "../atoms/box.tsx";
 import { CardDetail, Notices, useDraft } from "../molecules/answering.tsx";
@@ -109,7 +109,7 @@ function Decision({ row, store, visit }: Props) {
   const { findings, text } = task?.result ?? {}, place = [task?.repository && projectName(task.repository), task?.branch].filter(Boolean).join(" · ");
   const notices = <Notices actions={actions} rows={[row.id]} told={["requirements", "record"]} visit={visit} />;
   const { title, about } = rowWords(row, rows);
-  return <RequestCard from={bearer(row, rows)} title={title} lead={[about, place].filter(Boolean).join(" · ")}
+  return <RequestCard from={bearer(row, rows)} title={title} lead={[about, place, untilOf(row, instant)].filter(Boolean).join(" · ")}
     about={<TextButton onClick={() => visit(row.id)}>{ui("attention.task")}</TextButton>}
     onKeyDown={event => { if (asked && event.key === "Escape" && !composing(event)) { event.preventDefault(); cancel(event.target as HTMLElement); } }}>
     {findings && <Evidence title={ui("views.review.findings")}><Prose text={findings} /></Evidence>}

@@ -14,6 +14,7 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 - Keep newly added companions in order even when their identifiers start with eight digits.
 - Return answers across projects and check the latest request. Retry failed checks without
   paying for a second reading of the same work. Keep setup output and the reason a task stopped.
+- See why a task failed and when Daoris scheduled a retry, even while you can step in.
 - Recover a conversation after temporary failures, keep permission cards answerable, and keep
   unsent words when composing Chinese text, closing a form or recovering a lost page.
 - Start programs with the current tool paths and personal settings. Report the model and effort

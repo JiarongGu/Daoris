@@ -21,8 +21,10 @@ export const askedIn = (rows: Screen["rows"], session: Row) => session.question 
 /// Where a list entry stands, in one line. A task's sentence already names who has it. A conversation's state follows the names of whoever is in it, a companion's
 /// own before the maker's.
 export const standing = (row: Row) => [row.kind === "session" && (row.seats ? listed([...new Set(row.seats.map(({ named, role }) => named ?? role))]) : row.named ?? row.who), label(row.detail), untilOf(row)].filter(Boolean).join(" · ");
-/// Until when something is held, in the short form a line has room for.
-export const untilOf = ({ until }: Row) => until && ui("team.until") + " " + short(until);
+
+/// Work says when it scheduled the retry. It may already be under way or have been picked up after a restart.
+export const untilOf = ({ until, retryAt }: Row, written = short) => retryAt ? ui("tasks.retryAt") + " " + written(retryAt)
+  : until && ui("team.until") + " " + written(until);
 
 /// Whether an entry of the list holds the place on screen: itself, a part of it, or a conversation that works on either.
 export const holds = ({ rows, place }: Pick<Screen, "rows" | "place">, entry: string) => family(rows, entry).has(place);

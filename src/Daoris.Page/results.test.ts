@@ -13,7 +13,7 @@ import type { CopyItem, PaneArtifact, PaneMaterial, WindowStatus } from "./src/g
 
 const vite = await createServer({ configFile: false, root: import.meta.dirname, esbuild: { jsx: "automatic" }, resolve: components, optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-const [{ Overview, Outputs, TaskOutputs }, { Inspector }, { Speaking }, { setLanguage, ui }, { inOrder, peekOf }, { whence, opens }, { Delivered }, { load, resultsOf, worksOf }, { entriesOf }, { outputsFromConversation, withReplyOutputs }, { storyOf }, { glance }, { TaskDesk }] = await Promise.all(["organisms/outputs.tsx", "organisms/inspector.tsx", "assistant/speaking.tsx", "core/translate.ts", "organisms/peek.ts", "organisms/desk.ts", "organisms/delivered.tsx", "assistant/works.ts", "assistant/entries.ts", "@daoris/ui/outputs", "assistant/story.ts", "organisms/listed.ts", "organisms/task-desk.tsx"]
+const [{ Overview, Outputs, TaskOutputs }, { Inspector }, { Speaking }, { setLanguage, ui }, { inOrder, peekOf }, { whence, opens }, { Delivered }, { load, resultsOf, worksOf }, { entriesOf }, { outputsFromConversation, withReplyOutputs }, { storyOf }, { glance }, { TaskDesk }, { rowWords }] = await Promise.all(["organisms/outputs.tsx", "organisms/inspector.tsx", "assistant/speaking.tsx", "core/translate.ts", "organisms/peek.ts", "organisms/desk.ts", "organisms/delivered.tsx", "assistant/works.ts", "assistant/entries.ts", "@daoris/ui/outputs", "assistant/story.ts", "organisms/listed.ts", "organisms/task-desk.tsx", "core/calling.ts"]
   .map(path => vite.ssrLoadModule(path.startsWith("@") ? path : "/src/" + path))).finally(() => vite.close()) as Record<string, any>[] as any;
 
 const at = "2026-12-01T04:12:00Z";
@@ -290,6 +290,25 @@ test("the overview lists what the results do, in their order, and opens each of 
   }
   const turn = "session/7 row:session/7/turn/1", reply = "session/7 row:session/7/entry/30";
   assert.deepEqual(went, [turn, reply, reply, turn, turn]);
+});
+
+test("a start that is tried again says why it failed and when the next try is, beside the task and where it waits for the person", async () => {
+  const next = "2026-12-01T13:00:00Z", why = "No account is signed in.";
+  const task: any = { ...taskRow("1", "Garden calendar", at, {}, { blockers: [{ words: { key: "tasks.wait.retry" }, text: why, next }] } as never),
+    signal: "you", section: "needsYou", retryAt: next, detail: { key: "views.now.cannotStart", args: { why } } };
+  const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [] };
+  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [task] } }), paint => paint(), async () => { throw Error("unused"); });
+  await store.open({ place: task.id });
+  for (const [lang, again, attempt] of [["en", "Trying again", "Retry scheduled for"], ["zh-Hans", "正在重试", "计划重试时间"]] as const) {
+    setLanguage(lang);
+    const html = renderToStaticMarkup(createElement(Speaking, { store }, createElement(TaskDesk, { row: task, store, visit() {} })));
+    const held = html.slice(html.indexOf(again));
+    assert.ok(html.includes(again), again);
+    assert.match(held, new RegExp(`${attempt} <time[^>]*dateTime="${next}"`, "i"));
+    assert.ok(held.includes(why), "the reason stands with the time");
+    assert.ok(rowWords({ ...task, task: undefined }, store.read().rows).preview.startsWith(attempt + " "));
+  }
+  setLanguage("en");
 });
 
 test("the files of a task's result are the same lines beside the task as among its results", async () => {

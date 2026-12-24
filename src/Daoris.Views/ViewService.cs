@@ -755,12 +755,12 @@ public sealed class ViewService : IDisposable
         var stand = requests.Stand(item);
         var (navigation, talk, sessions, told) = (requests.Navigation(item.Id), requests.Talk(item), requests.Sessions(item), requests.HandedAt(item));
         if (row.Sessions is { } known && known.SequenceEqual(sessions) && row.Navigation == navigation && row.Task!.Talk == talk && row.HandedAt == told &&
-            row.Section == stand.Section && row.Signal == stand.Signal && row.Until == stand.Until && row.Quiet == stand.Quiet &&
+            row.Section == stand.Section && row.Signal == stand.Signal && row.Until == stand.Until && row.Quiet == stand.Quiet && row.RetryAt == stand.RetryAt &&
             stand.Words.Same(row.Detail)) return row;
         return PutTask(row with
         {
             Version = NextVersion(row.Id), Detail = stand.Words, Section = stand.Section, Signal = stand.Signal, Until = stand.Until,
-            Quiet = stand.Quiet, Sessions = sessions, Navigation = navigation, HandedAt = told, Task = row.Task! with { Talk = talk },
+            Quiet = stand.Quiet, RetryAt = stand.RetryAt, Sessions = sessions, Navigation = navigation, HandedAt = told, Task = row.Task! with { Talk = talk },
         });
     }
 

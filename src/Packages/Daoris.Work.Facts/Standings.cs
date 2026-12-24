@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Daoris.Delivery;
 using Daoris.Kernel;
@@ -16,9 +17,12 @@ public sealed partial class Board
 {
     /// <summary>Its holder answers for a task until it can do no more alone. Then the board says what has to come next.
     /// A wait carries where the thing it waits for stands, all the way down, so trouble shows once, at the work that has it.</summary>
-    public Standing StandingOf(BoardItem task, Func<string, Standing?> session)
+    public Standing StandingOf(BoardItem task, Func<string, Standing?> session) => StandingOf(task, session, t => t.RetryAt);
+
+    internal Standing StandingOf(BoardItem task, Func<string, Standing?> session, Func<BoardItem, DateTimeOffset?> scheduled)
     {
         Standing Here(Stand stand, string reason, string? on = null) => new(stand, reason) { On = on, Since = task.Since };
+        Standing Retry() => new(Stand.Resource, "retry") { Since = task.Failing!.Since, Until = scheduled(task) };
         if (task.Settled) return Here(Stand.Ended, task.Status);
         if (task.Paused)
         {
@@ -32,12 +36,12 @@ public sealed partial class Board
             if (session(holder) is not { Is: not Stand.Ended } own) return Here(Stand.Progressing, task.Stopping ? "exit" : "turn");
             if (own is not { Is: Stand.Person, Reason: "reply" }) return InHand(task, own, session);
             if (task.Stopping) return Here(Stand.Progressing, "exit");
-            if (Unread(holder)) return task.Failing is null ? own with { Is = Stand.Progressing, Reason = "next" } : Retry(task);
+            if (Unread(holder)) return task.Failing is null ? own with { Is = Stand.Progressing, Reason = "next" } : Retry();
             if (task.WaitingFor.IsEmpty) return InHand(task, own, session);
         }
         if (!task.WaitingFor.IsEmpty)
         {
-            var (id, first) = task.WaitingFor.Select(id => (id, StandingOf(items[id], session))).MaxBy(w => w.Item2.Root.Is);
+            var (id, first) = task.WaitingFor.Select(id => (id, StandingOf(items[id], session, scheduled))).MaxBy(w => w.Item2.Root.Is);
             return Here(Stand.Colleague, "task", $"task/{id}") with { Cause = first };
         }
         if (task.Settling)
@@ -51,7 +55,7 @@ public sealed partial class Board
             "ready" => InHand(task, task.Stopping || task.Delivery == "stopped" ? Here(Stand.Person, "stopped")
                 : task.LastSession is null && !task.Notes.Any(n => n is { Action: Freed, Author: Author }) ? Here(Stand.Person, "unstaffed")
                 : Here(Stand.Lost, "failed"), session),
-            _ when task.Failing is not null => Retry(task),
+            _ when task.Failing is not null => Retry(),
             "checking" => Checked(),
             var other => Here(Stand.Progressing, other),
         };
@@ -67,8 +71,6 @@ public sealed partial class Board
                 : Here(Stand.Progressing, "checking", task.Requirements.Find(r => r.State == "running")?.Check.Name);
         }
     }
-
-    static Standing Retry(BoardItem task) => new(Stand.Resource, "retry") { Since = task.Failing!.Value.Since };
 
     static bool Answers(string holder, Func<string, Standing?> session) => session(holder) is { Stalled: false, Is: not Stand.Ended };
 
@@ -96,14 +98,25 @@ public sealed partial class Board
             items[id] = task with { Readers = task.Readers.Add(reader.Session) };
     }
 
-    // The reason for a call that keeps failing stays on the task until that call is answered, another is owed or the task moves on.
+    // A retry owes the same call under its new sequence. Delivery reports on the claim instead.
     void Fail(Message change)
     {
         var task = this[change.Subject];
-        if (change.Kind == DeliveryProtocol.Retrying && (change.Re != task.Claim || task.Status != "checking")) return;
-        if (change.Kind is Retrying or DeliveryProtocol.Retrying) items[task.Id] = task with { Failing = (change.Text ?? change.Kind, task.Failing?.Since ?? time) };
-        else if (change.Kind != Offered) items[task.Id] = task with { Failing = null };
+        if (change.Kind == Offered || change.Kind == DeliveryProtocol.Retrying && (change.Re != task.Claim || task.Status != "checking")) return;
+        var prior = change.Re is { } attempt ? task.FailureOf(attempt) : null;
+        var left = prior is null ? task.Failures : task.Failures.Remove(prior);
+        if (change.Kind is Retrying or DeliveryProtocol.Retrying)
+        {
+            var id = change.Kind == Retrying ? Latest : task.Claim;
+            left = left.Add(new(id, change.Text ?? change.Kind, prior?.Since ?? time, NextTryOf(change)))
+                .Sort((a, b) => Nullable.Compare(a.Next, b.Next));
+        }
+        if (left != task.Failures) items[task.Id] = task with { Failures = left };
     }
+
+    /// <summary>The one moment a refused call is tried again, for the timer that does it and for whoever looks at the task.</summary>
+    internal static DateTimeOffset? NextTryOf(Message retry) =>
+        retry.Attrs[NextTry] is Value.Text at ? DateTimeOffset.Parse(at.V, CultureInfo.InvariantCulture) : null;
 
     // Whom a note says was told that the task does not move. What a lead does about it gives it its time again.
     BoardItem Heard(BoardItem task, Note note) => note is { Action: Telling, Standing: { } stood }
