@@ -8,7 +8,7 @@ using Xunit;
 namespace Daoris.Extension.Tests;
 
 /// <summary>Programs that speak ACP where their account lives, in the distribution this computer has as its default: the real host, a real Linux and the
-/// line between them. Starting a person's distribution is theirs to choose, so this runs only where DAORIS_WSL is set (note 102). It leaves nothing there.</summary>
+/// line between them. This runs only where DAORIS_WSL is set (note 102). It removes its own folder under the distribution's _fixtures.</summary>
 public sealed class AtSiteTests : HostProcess
 {
     sealed class SiteTheoryAttribute : TheoryAttribute
