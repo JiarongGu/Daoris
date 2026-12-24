@@ -18,7 +18,8 @@ The press is still `move` on the row `session/<id>`, and the request is still `s
 A blank field counts as left out. The window sends the whole cast it wants, so changing only the effort repeats the maker and any named model. Nothing is taken
 over silently from the cast at work, except its account.
 
-A body the host cannot read, such as a model without its maker, is `views.invalid`. A target the runtime turns down is `views.moveRefused` with the reason.
+A body the host cannot read is `views.invalid`, and its text says what stood in the way: a model without its maker, a field that is not in the table, or a
+value that is not text ([note 219](219-a-model-named-at-the-console.md)). A target the runtime turns down is `views.moveRefused` with the reason.
 
 ## Who is asked
 
@@ -107,6 +108,7 @@ brief has never run. A press *without* a target is still refused there, so a win
   account at work first. `HandOver` and `GoBack` in [Limits.cs](../../src/Daoris.Runtime/Limits.cs) decide what follows.
   `Unproven` in [LimitState.cs](../../src/Daoris.Runtime/LimitState.cs) is the person's move until its cast ends a turn well.
 - [The runtime tests](../../tests/Daoris.Runtime.Tests/DirectedMoveTests.cs) follow the cases above through the real runtime with scripted drivers.
-- [The host tests](../../tests/Daoris.Host.Tests/TakingOverTests.cs) press the row and read the page. [The Views tests](../../tests/Daoris.Views.Tests/StreamTests.cs)
+- [The host tests](../../tests/Daoris.Host.Tests/TakingOverTests.cs) press the row and read the page, and [the console's](../../tests/Daoris.Host.Tests/ConsoleTests.cs)
+  type it. [The Views tests](../../tests/Daoris.Views.Tests/StreamTests.cs)
   hold the words for a change of effort.
 - No real account has gone through this yet.

@@ -202,6 +202,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/216-work-that-could-not-be-delivered.md`|Keep the checkout and the reason when checks cannot finish|
 |`rebuild/217-a-setup-that-does-not-finish.md`|Keep the failing command and its last output when a checkout times out|
 |`rebuild/218-limits-and-reading.md`|When to try an account again and how a Codex reader opens on Windows|
+|`rebuild/219-a-model-named-at-the-console.md`|Type the maker, model and effort a conversation goes on with, and read what came of it|
 
 ## The rebuild's old notes (history)
 

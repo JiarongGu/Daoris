@@ -202,6 +202,10 @@ public sealed class TaskPressTests : HostFixture
     [InlineData("""{"effort":"low"}""", null)]
     [InlineData("""{"provider":"second","model":7}""", null)]
     [InlineData("""{"provider":"second","model":"opus","account":["night"]}""", null)]
+    // Dropped, each of these would let another model than the one meant go on.
+    [InlineData("""{"provider":"second","modle":"opus"}""", null)]
+    [InlineData("""{"Provider":"second"}""", null)]
+    [InlineData("\"second\"", null)]
     public void A_model_the_person_names_goes_along_whole_or_the_press_is_refused(string payload, string? attrs)
     {
         var (request, error) = Presses.Request(new("session/s", 2, "move", System.Text.Json.JsonElement.Parse(payload), "op"), default);

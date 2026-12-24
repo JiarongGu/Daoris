@@ -201,6 +201,7 @@ context 7
 evidence session/7 100
 press session/7 inspect mode=file path=README.md
 press session/7 send text="Show the change"
+press session/7 move provider=grok effort=low
 unwatch
 quit
 ```
@@ -236,7 +237,7 @@ have a 30-second reply bound.
 
 | Job | Commands and inputs |
 |---|---|
-| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume`, `move` (hand over) and `compact`. Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
+| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume`, `move` (hand over) and `compact`. `move` alone asks for the next in the role's order. With a `provider`, and a `model`, `effort` or `account` beside it, it [names who goes on](219-a-model-named-at-the-console.md). Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
 | Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
 | Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
 | Tasks | `press home open brief="Draft a two-sentence invitation for Saturday's book club"` starts work immediately. For a repository change use `press home open repository=lib brief="Fix the test" start=true`. Omit `start` to register the task and `claim` it later. Use the task row for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |

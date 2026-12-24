@@ -389,8 +389,11 @@ public sealed class ConsoleTests : HostFixture
         await Disconnect(client);
     }
 
-    [Fact]
-    public async Task The_console_names_the_model_and_effort_a_conversation_goes_on_with_in_the_words_a_person_types()
+    // A maker alone is enough where its program has a model of its own, and the effort goes along either way.
+    [Theory]
+    [InlineData("provider=second model=second-model effort=low")]
+    [InlineData("provider=second effort=low")]
+    public async Task The_console_names_the_model_and_effort_a_conversation_goes_on_with_in_the_words_a_person_types(string cast)
     {
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         driver = new("scripted", finish.Task, handsBack: false);
@@ -402,10 +405,16 @@ public sealed class ConsoleTests : HostFixture
         await client.Ask(new("watch", row));
         finish.SetResult();
         await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == row && r.Acts.Contains("move")));
-        Assert.Equal("views.invalid", Reason(await client.Press(row, "move", new { provider = "second" })));
+        Task<JsonElement> Move(string fields) => client.Ask(ConsoleCommand.Parse($"press {row} move {fields}").Command);
+        // A slip hands the work to nobody, and the answer says which word it was.
+        foreach (var (slip, word) in new[] { ("model=second-model effort=low", "provider"), ("provider=second modle=second-model", "modle"), ("Provider=second", "Provider") })
+        {
+            var refused = await Move(slip);
+            Assert.Equal("views.invalid", Reason(refused));
+            Assert.Contains(word, refused.GetProperty("refusal").GetProperty("text").GetString());
+        }
 
-        var typed = ConsoleCommand.Parse($"press {row} move provider=second model=second-model effort=low").Command;
-        Assert.Equal("views.done.move", (await client.Ask(typed)).GetProperty("outcome").GetProperty("key").GetString());
+        Assert.Equal("views.done.move", (await Move(cast)).GetProperty("outcome").GetProperty("key").GetString());
 
         await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == row && r.Evidence.Opening?.Cast.Effort == "low" && r.Acts.Contains("send")));
         Assert.Equal(new Daoris.Runtime.Protocol.Cast("second", "second-model", "low"), Assert.Single(second.Starts).Cast);

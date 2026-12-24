@@ -136,7 +136,7 @@ static class Presses
                     attrs = attrs.With(RuntimeProtocol.ToAttr, Value.List(to.Deserialize<string[]>()!.Select(id => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : id)));
                 if (!Named(press, "bring", RuntimeProtocol.BringAttr, ref attrs)) return Reject("views.needRole");
             }
-            if (verb == RuntimeProtocol.Move && !Target(press, ref attrs)) return Reject("views.invalid");
+            if (verb == RuntimeProtocol.Move && Target(press, ref attrs) is { } unread) return (null, PressReply.Denied("views.invalid", unread));
             if (SessionActs.OnQueue(press.Verb))
             {
                 if (press.Number(RuntimeProtocol.EntryAttr) is not { } entry) return Reject("views.invalid");
@@ -160,14 +160,22 @@ static class Presses
         return Send(kind, writing ? text ?? "" : "", subject);
     }
 
-    // A program may have its own default model. The same fitness check as a first start decides that.
-    // Only an empty selection asks for the role's order.
-    static bool Target(PressRequest press, ref Attrs attrs)
+    static readonly string[] castFields = ["provider", "model", "effort", "account"];
+
+    // What cannot be read of the cast a move names, or none. A program may have its own default model. The same fitness check as a first start
+    // decides that. Only an empty selection asks for the role's order, so a field nobody reads is told: dropped, it would hand the work to a model
+    // the person did not name and answer as if it were theirs.
+    static string? Target(PressRequest press, ref Attrs attrs)
     {
-        foreach (var name in new[] { "provider", "model", "effort", "account" })
-            if (press.Value(name) is not null and not { ValueKind: JsonValueKind.String or JsonValueKind.Null }) return false;
+        if (press.Payload is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null) }) return "a move takes named fields";
+        if (press.Payload is { ValueKind: JsonValueKind.Object } body)
+            foreach (var field in body.EnumerateObject())
+                if (!castFields.Contains(field.Name)) return $"a move has no field {field.Name}, only {string.Join(", ", castFields)}";
+        foreach (var name in castFields)
+            if (press.Value(name) is not null and not { ValueKind: JsonValueKind.String or JsonValueKind.Null }) return $"{name} is not text";
             else if (press.Field(name)?.Trim() is { Length: > 0 } value) attrs = attrs.With(name, value);
-        return ConfigurationService.RequestedCast(new("", "") { Attrs = attrs }) is null or { Provider: not null };
+        return ConfigurationService.RequestedCast(new("", "") { Attrs = attrs }) is null or { Provider: not null } ? null
+            : "a model, an effort or an account needs its provider";
     }
 
     // Companions named beside the words, each in a role. The list goes on in the order it was given.
