@@ -341,7 +341,9 @@ public sealed partial class RuntimeService
         var starts = m.Kind == Start;
         List<string> keys = [starts ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : m.Subject];
         if (starts && Text(m, "folder") is { } folder) keys.Add($"folder/{folder}");
-        if (starts ? Passed(read) && Text(m, CircleAttr) is not null : m.Kind == Say) keys.Add($"chat/{(starts ? Text(m, CircleAttr) : m.Subject)}");
+        // The first commit also sends the invitations. They can arrive before the session is in the table that names their shared folder.
+        if (starts && Text(m, OthersAttr) is not null) keys.Add($"chat/{keys[0]}");
+        else if (starts ? Passed(read) && Text(m, CircleAttr) is not null : m.Kind == Say) keys.Add($"chat/{(starts ? Text(m, CircleAttr) : m.Subject)}");
         foreach (var done in opening.Where(o => o.Value.IsCompleted).Select(o => o.Key).ToArray()) opening.Remove(done);
         Task[] before = [.. keys.Select(k => opening.GetValueOrDefault(k)).OfType<Task>()];
         if (!starts && before.Length == 0) return ServeAsync(read, stop.Token);

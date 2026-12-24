@@ -93,6 +93,8 @@ public sealed partial class RuntimeService
         }
         catch (Exception e) when (e is ArgumentException or HalFault)
         {
+            // A withdrawn folder request can come back as kernel.ended. Give the start back for restart, like any other interrupted wait.
+            until.ThrowIfCancellationRequested();
             await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }

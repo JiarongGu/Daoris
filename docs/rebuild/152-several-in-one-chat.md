@@ -24,6 +24,10 @@ The person presses once. The runtime answers that press and sends itself one req
 ([Circle](../../src/Daoris.Runtime/Circle.cs)). So all of them can take the words or none gets any. Each of these requests has a
 key, because [the kernel ends requests without one](36-microkernel.md) at a restart. A quit right after Send loses nobody.
 
+The start of the chat and the invitations share the same queue until the first session is in the table. Otherwise a guest could reach the folder
+before the runtime knew whose it was. If quitting interrupts the folder lookup, the invitation goes back for the next start. The interrupted
+lookup used to be taken for a refusal, leaving one colleague out after a restart.
+
 | Press | Fields | Who hears it |
 |---|---|---|
 | `home` `start` | as before, and `others: [{ companion, role }]` | the one it starts and each of the others |
