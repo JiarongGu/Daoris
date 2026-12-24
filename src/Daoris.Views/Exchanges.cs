@@ -183,6 +183,15 @@ sealed class Exchanges(IReadOnlyDictionary<string, SessionHeader> sessions)
         }
     }
 
+    /// <summary>The answer this fact brought back to whoever asked, in its own words. None where nobody answered: what the runtime says of that is for the
+    /// agent.</summary>
+    public Entry? Answer(SessionFact fact) => fact switch
+    {
+        F.Answered answer when turns.GetValueOrDefault($"{answer.Question}") is { Well: true, Latest: { } words } => answer.Input with { Text = words },
+        F.ActEnded { Result: { Kind: Entry.Answer } back } end when lines.GetValueOrDefault(Act(end.Session, end.Act)) is { Well: true, Latest: { } words } => back with { Text = words },
+        _ => null,
+    };
+
     readonly record struct Standing(Words Words, Signal Signal, SessionSection Section, DateTimeOffset? Until = null, DateTimeOffset? Quiet = null);
 
     Standing Stand(Turn turn)

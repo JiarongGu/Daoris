@@ -49,7 +49,8 @@ public static class SessionActs
 
 /// <summary>The session list needs the latest fold even when its conversation is closed.
 /// Keep the original request across attempts and the close across later outcomes.</summary>
-sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, long begun, IReadOnlyDictionary<string, RoomWait> waiting)
+sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, long begun, IReadOnlyDictionary<string, RoomWait> waiting,
+    WorkMessages messages)
 {
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
@@ -73,6 +74,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
     readonly Voices voices = new(start.Role);
     // The agent's last words in this turn, and whether the person cut the turn short: what a stop to wait for the person is about.
     string? said;
+    // What was said here that the person can read, oldest first: the last that stands, and whatever still waits, since that can be taken back.
+    readonly List<(string? Text, long Pos, int Line)> spoken = [];
+    (string? Text, long Pos, int Line) Last => spoken.FindLast(s => !string.IsNullOrWhiteSpace(s.Text));
     CompactionView? compaction;
     readonly List<string> helpers = [];
     readonly List<BranchEnd> branches = [];
@@ -215,6 +219,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
         if (fact is SessionFact.TurnStarted && !summary) (lastTurn, said, Interrupted) = (null, null, false);
         if (fact is SessionFact.TurnEnded ended && !summary) (lastTurn, Interrupted) = (ended.Ran, ended.InterruptedBy == InterruptSource.Person);
         if (fact is SessionFact.Entered { Entry: { Kind: Entry.Said } words }) said = words.Text;
+        if (fact is SessionFact.Entered { Entry: var entry } && !(summary && entry.Kind == Entry.Partial) && Readable(entry) is { } readable) Say(entry.N, readable, read.Pos);
+        else if (fact is SessionFact.Revised change && spoken.FindIndex(s => s.Line == change.Entry) is >= 0 and var index) spoken[index] = spoken[index] with { Text = change.Text };
+        else if (fact is SessionFact.Unsaid gone) spoken.RemoveAll(s => s.Line == gone.Entry);
         if (fact is SessionFact.Entered { Entry: { Kind: Entry.Brief or Entry.Message or Entry.Said } line }) LastLine = $"session/{Id}/entry/{line.N}";
         if (fact is SessionFact.RunOpened { Summary: null } run) (resolved, lastSite) = (run.Cast, run.Site ?? "");
         if (fact is SessionFact.Moved move) resolved = move.To;
@@ -222,6 +229,39 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
         if (changed) told = at;
         return changed;
     }
+
+    // An entry is worded for the agent that reads it. What it is and who sent it say whether the person can read it too, never its wording. The transcript
+    // keeps every line, and what an act took and gave is read there.
+    string? Readable(Entry entry) => entry.Kind switch
+    {
+        Entry.Said or Entry.Partial => entry.Text,
+        // The person's own stay as they are, since they come back to the box when they are taken back.
+        Entry.Message when entry.From == RuntimeProtocol.Person => entry.Text,
+        Entry.Message when entry.From!.StartsWith(RuntimeProtocol.ServicePrefix, StringComparison.Ordinal) =>
+            messages.Return(entry) is { } part ? part.Result is null ? null : part.Text : messages.Passed(entry),
+        Entry.Message or Entry.Question => Alone(entry),
+        _ => null,
+    };
+
+    // An agent's words without the list of files put after them for whoever reads them.
+    static string Alone(Entry entry) => NamedFile.Separate(entry.Text, entry.Files).Words;
+
+    bool Waits(int line) => PendingInput.States(Current).Any(input => input.Number == line);
+
+    /// <summary>Something was said here that the person can read.</summary>
+    public void Say(int line, string text, long pos)
+    {
+        var waits = Waits(line);
+        // A file sent alone has no words yet. The person can still give it some.
+        if (!waits && string.IsNullOrWhiteSpace(text)) return;
+        if (!waits) spoken.RemoveAll(s => !Waits(s.Line));
+        spoken.Add((text, pos, line));
+        painted = null;
+    }
+
+    // Words that wait, as the person reads them. A task and a part that came back without a result go by their title, and what is only for the agent has none.
+    string Pending(Entry entry) => entry.Kind == Entry.Brief ? SessionRows.Talks(start) || start.Parent is not null ? Alone(entry) : title ?? ""
+        : spoken.Find(s => s.Line == entry.N).Text ?? messages.Return(entry)?.Text ?? "";
 
     // A burst of fragments can change the session many times before the next paint.
     // Read its preview and guards once for the version the person actually sees.
@@ -236,12 +276,12 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
         Row[] all = [own, .. seats.Select(s => s.Header.Own)];
         var lead = all.FirstOrDefault(r => r.Section == SessionSection.NeedsYou) ?? all.FirstOrDefault(r => r.Section == SessionSection.Active)
             ?? all.FirstOrDefault(r => r.Signal is not Views.Signal.Fail && r.Acts.Contains("send")) ?? own;
-        var latest = all.Where(r => r.Latest is not null).MaxBy(r => r.At) ?? own;
+        SessionHeader[] chat = [this, .. seats];
         return own with
         {
             Seats = [ChatSeat.Of(own, Current), .. seats.Select(s => ChatSeat.Of(s.Header.Own, s.Current))],
             Section = lead.Section, Signal = lead.Signal, Detail = lead.Detail, Until = lead.Until, Quiet = lead.Quiet, Question = lead.Question,
-            Latest = latest.Latest, At = all.Max(r => r.At),
+            Latest = chat.Select(s => s.Last).MaxBy(s => s.Pos).Text, At = all.Max(r => r.At),
             Acts = own.Acts.Contains("send") || !all.Any(r => r.Acts.Contains("send")) ? own.Acts : [.. own.Acts, "send"],
         };
     }
@@ -366,8 +406,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
             Circle = start.Circle is { } circle ? $"session/{circle}" : null, Named = start.Circle is null && seats.Count == 0 ? null : session.Named,
             From = start.Origin is { } from ? End(from.Session, from) : null, Branches = branches.Count == 0 ? null : [.. branches],
             Navigation = Navigation,
-            Latest = session.Entries.FindLast(e => e.Reference is null && !e.Pinned
-                && e.Kind is not (Entry.Summarise or Entry.Summary or Entry.Thought))?.Text ?? said,
+            Latest = Last.Text,
             Children = handed,
             Question = asks && !covered && !Interrupted ? said : null,
             Section = section,
@@ -391,7 +430,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
             Queue = [.. PendingInput.States(session).Select(input =>
             {
                 var entry = session.EntryAt(input.Number);
-                return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From, entry.Seat), input.State)
+                return new PendingInput(entry.N, Pending(entry), messages.Return(entry)?.Change ?? Words.Author(entry.Kind, entry.From, entry.Seat), input.State)
                     { Acts = SessionActs.Queued(session, entry.N), Files = entry.Files, Round = entry.Round };
             })],
             // Work goes out from a conversation of the person's own while its answer can still come back there.

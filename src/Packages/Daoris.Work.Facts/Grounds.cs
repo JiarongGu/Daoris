@@ -73,6 +73,8 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
     /// <summary>A change's words with the versions it brought, for a session already at work, which reads them under their author.</summary>
     internal static Statement Live(Note change) => new(change.Text + Material.Render(change.Materials ?? [])) { Files = Of(change.Materials ?? []) };
 
+    internal const string Apart = "\n\n";
+
     static KeptFile[] Of(IEnumerable<Material> materials) => [.. materials.Select(m => m.File).OfType<KeptFile>()];
 
     internal static Statement Under(string heading, string text, Source source, IReadOnlyList<KeptFile>? files = null) =>

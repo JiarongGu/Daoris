@@ -7,6 +7,14 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## Home showed Work's instructions to the agent and what its tools returned
+
+While answers came back to a conversation that had handed work out, its row said *Work handed out from this conversation has
+come back. Tell the person …*. While the agent worked, it showed the raw output of its tools. The row took the newest entry of
+the conversation, and entries are worded for the agent. The box showed waiting entries the same way, *continue* included.
+What an entry is and who sent it now decide, and a return or an answer reads as the page already showed it. Nine view tests
+and two of the page fail without this. See [what a conversation says outside its own page](rebuild/223-words-for-the-person.md).
+
 ## An outdated result was offered for download until its correction came back
 
 A person changed the time in a notice while it was being read. The old notice stayed under *Result* with its download and no

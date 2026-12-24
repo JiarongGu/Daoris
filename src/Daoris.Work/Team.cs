@@ -201,9 +201,9 @@ public sealed partial class Team
         // One author's words in a row are said at once, under that name. What Work has to add follows the last of them.
         var said = new List<(string Author, Grounds Words)>();
         foreach (var note in added)
-            if (said is [.., var (author, words)] && author == note.Author) said[^1] = (author, words.Then([new("\n\n"), Grounds.Live(note)]));
+            if (said is [.., var (author, words)] && author == note.Author) said[^1] = (author, words.Then([new(Grounds.Apart), Grounds.Live(note)]));
             else said.Add((note.Author, new([Grounds.Live(note)])));
-        if (back.Length > 0) said[^1] = said[^1] with { Words = said[^1].Words.Then([.. opening is null && changed.Length == 0 ? [] : new Statement[] { new("\n\n") }, .. back]) };
+        if (back.Length > 0) said[^1] = said[^1] with { Words = said[^1].Words.Then([.. opening is null && changed.Length == 0 ? [] : new Statement[] { new(Grounds.Apart) }, .. back]) };
         return [.. said.Select(s => Offer(task.Id, holder, s.Words, s.Author)), .. helpers];
     }
 

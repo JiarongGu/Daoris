@@ -374,6 +374,9 @@ the turn between tool rounds or send it automatically after the turn](https://co
 The [0.3.346 declarations](https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.346/sdk.d.ts)
 say `cancel_async_message` can miss a message already dequeued (4447–4451). By the result,
 `queued_turn_count` can already promise another turn (6709–6711). A read cannot prevent that turn.
+A `tool_progress` heartbeat is neither an answer nor another tool call. In the desktop run with CLI 2.1.355
+the driver saw 40 such frames from tools in progress. It checks the session and leaves the turn alone.
+
 A positive `queued_turn_count` is a broken launch. The driver writes no offers. Consume
 [`command_lifecycle`](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a/src/claude_agent_sdk/_internal/query.py#L1428)
 even after the result. With no offers it has no receipt to settle. Enabling offers later needs

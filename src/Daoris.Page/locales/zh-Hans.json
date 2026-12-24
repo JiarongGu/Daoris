@@ -932,6 +932,7 @@
   "views.entry.message": "你",
   "views.entry.console": "控制台",
   "views.entry.service": "服务 {name}",
+  "views.entry.corrected": "一份答案依据的内容已改动",
   "views.entry.session": "会话 {name}",
   "views.entry.consumer": "使用者 {name}",
   "views.entry.text": "智能体",

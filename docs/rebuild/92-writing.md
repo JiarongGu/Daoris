@@ -94,7 +94,7 @@ session's own inbox, the one that hands messages to the agent. A message is ther
 agent, never both. Each is recorded as a fact of its own (`context.revised@1`, `context.unsaid@1`,
 `context.advanced@1`), so the record still holds what was said first. Only the person's own messages can be changed, and
 each waiting message lists what can be done with it, so the page decides nothing. A message already offered to a running
-turn cannot be changed.
+turn cannot be changed. One that is only for the agent [goes by its sender](223-words-for-the-person.md).
 
 **Pictures are files.** They are kept and reach an agent as [every file](103-materials.md) does. The host checks a picture
 by its first bytes. Each driver hands pictures over in its maker's form:

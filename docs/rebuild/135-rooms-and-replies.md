@@ -37,8 +37,8 @@ Further delegation uses the usual task tree. The origin in `answers` is a row id
 Each result travels back through Work's recorded offer. If a turn is under way, the reply goes to the
 next one. A stopped conversation can receive it after resuming. The result remains on the part even if
 the conversation has ended. The transcript matches a return by its operation id to the result at the
-time Work offered it. Agent instructions stay in the agent's input. Replies do not count as questions
-from the person. No provider adapter owns this routing.
+time Work offered it, and so do [the list and the box](223-words-for-the-person.md). Agent instructions stay in
+the agent's input. Replies do not count as questions from the person. No provider adapter owns this routing.
 
 ## Two runs
 

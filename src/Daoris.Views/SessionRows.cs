@@ -4,12 +4,10 @@ using F = Daoris.Runtime.SessionFact;
 
 namespace Daoris.Views;
 
-sealed record ReturnedPart(string Task, string Text, Grouping Place, ReturnedResult? Result);
-
 /// <summary>One transcript as a person reads it. What was said is its spine. Each stretch of work between two passages is one line over its
 /// acts, and one line closes each turn over what launched, instructed and measured it. The runtime owns current state. These rows keep what
 /// the person can inspect later, including evidence that drops out of the model window.</summary>
-sealed class SessionRows(string role, IReadOnlyDictionary<string, ReturnedPart>? replies = null)
+sealed class SessionRows(string role, WorkMessages messages)
 {
     // The spine, oldest first. The live turn and the messages no turn has taken stand below it until they settle into it.
     readonly List<string> order = [];
@@ -116,6 +114,9 @@ sealed class SessionRows(string role, IReadOnlyDictionary<string, ReturnedPart>?
     static bool Active(Session s) =>
         s.State is SessionState.Queued or SessionState.Starting or SessionState.Working or SessionState.Acting or SessionState.Stopping;
 
+    /// <summary>The person began it in their own words. A task's brief is composed for its writer, with how to hand back.</summary>
+    internal static bool Talks(F.Requested start) => start is { Parent: null, Task: null };
+
     Voice Speaks(Entry entry) => entry.Kind switch
     {
         Entry.Said or Entry.Partial or Entry.Thought or Entry.Summary => Voice.Agent,
@@ -211,9 +212,8 @@ sealed class SessionRows(string role, IReadOnlyDictionary<string, ReturnedPart>?
 
         void Enter(Entry entry, Evidence? source = null)
         {
-            var reply = entry.Kind == Entry.Message && entry.From == Daoris.Work.WorkProtocol.Author && entry.OperationId is { } operation
-                ? replies?.GetValueOrDefault(operation) : null;
-            var row = Item("entry", $"{entry.N}", Words.Author(entry.Kind, entry.From, entry.Seat)) with
+            var reply = messages.Return(entry);
+            var row = Item("entry", $"{entry.N}", reply?.Change ?? Words.Author(entry.Kind, entry.From, entry.Seat)) with
             {
                 Text = reply?.Text ?? entry.Text, Groups = reply?.Place, Returned = reply?.Result, Voice = Speaks(entry), Evidence = (source ?? evidence) with { Entry = Bare(entry) },
             };
@@ -272,7 +272,7 @@ sealed class SessionRows(string role, IReadOnlyDictionary<string, ReturnedPart>?
                     row => row with { State = new("status.started"), Did = row.Did! with { Child = start.Session } });
                 break;
             case F.Requested start:
-                person = start is { Parent: null, Task: null };
+                person = Talks(start);
                 origin = start.Origin;
                 break;
             case F.Branched branch:

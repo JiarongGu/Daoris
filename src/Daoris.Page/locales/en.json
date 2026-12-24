@@ -932,6 +932,7 @@
   "views.entry.message": "You",
   "views.entry.console": "Console",
   "views.entry.service": "Service {name}",
+  "views.entry.corrected": "What an answer went by has changed",
   "views.entry.session": "Session {name}",
   "views.entry.consumer": "Consumer {name}",
   "views.entry.text": "Agent",

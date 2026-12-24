@@ -37,8 +37,7 @@ public sealed class ViewService : IDisposable
     readonly PermissionReceipts receipts = new();
     readonly OpenCards held = new();
     readonly Board board = new();
-    // Search can replay a transcript outside the watch lock. Keep the answer at the time of the offer, even after a correction.
-    readonly System.Collections.Concurrent.ConcurrentDictionary<string, ReturnedPart> replies = new();
+    readonly WorkMessages messages = new();
     readonly Requests requests;
     readonly Exchanges exchanges;
     readonly MapRows map = new();
@@ -269,7 +268,7 @@ public sealed class ViewService : IDisposable
         foreach (var id in header.Members)
         {
             var at = visited.FindIndex(v => v.Session == id);
-            var rows = at < 0 ? new SessionRows(headers[id].Start.Role, replies) : visited[at].Rows;
+            var rows = at < 0 ? new SessionRows(headers[id].Start.Role, messages) : visited[at].Rows;
             if (at >= 0) visited.RemoveAt(at);
             else Replay(rows, id, position, Whole);
             visited.Add((id, rows));
@@ -339,7 +338,7 @@ public sealed class ViewService : IDisposable
                 if (members.All(m => visited.Exists(v => v.Session == m.Id))) lines = Whole(m => visited.Find(v => v.Session == m.Id).Rows).Everything();
             lines ??= Whole(m =>
             {
-                var rows = new SessionRows(m.Role, replies);
+                var rows = new SessionRows(m.Role, messages);
                 facts += Replay(rows, m.Id, through, Placed);
                 return rows;
             }).Everything();
@@ -555,8 +554,7 @@ public sealed class ViewService : IDisposable
                 }
                 else if (Board.OwedFacts.Contains(message.Kind))
                 {
-                    if (Board.ConversationReply(read.Message, task!) is { } operation)
-                        replies[operation] = new(task!.Id, task.Status == "done" && task.Draft is { } result ? result.Text : task.Title, Grouping.Of(task), ReturnedResult.Of(task));
+                    messages.Take(read.Message, task!);
                     // A call that keeps failing, or is answered at last, moves where a task stands without a change of the task itself.
                     if (task == prior) return;
                 }
@@ -595,13 +593,13 @@ public sealed class ViewService : IDisposable
             {
                 if (!headers.TryGetValue(id, out var header))
                 {
-                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At, position, waiting);
+                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At, position, waiting, messages);
                     if (cards.ContainsKey(id)) header.Cover(true);
                     requests.Start(header);
                     // Someone who joins a chat that is folded here is folded with it from their first fact.
                     if (Chat(header) is var chat && chat != header && visited.Exists(v => v.Session == chat.Id))
                     {
-                        visited.Add((id, new(header.Start.Role, replies)));
+                        visited.Add((id, new(header.Start.Role, messages)));
                         if (transcript?.Id == chat.Id) transcript = Transcript(chat);
                     }
                 }
@@ -617,7 +615,7 @@ public sealed class ViewService : IDisposable
                 Received(fact.Session, headers[fact.Session].Current.Lessons);
             if (fact is SessionFact.Entered { Entry: { Lessons: { } told } words }) bringing[(fact.Session, words.N)] = told;
             // The part can have been sent on again by the time the words that tell of its result arrive.
-            if (fact is SessionFact.Entered { Entry: { From: Daoris.Work.WorkProtocol.Author, OperationId: { } call } line } && replies.TryGetValue(call, out var reply)
+            if (fact is SessionFact.Entered { Entry: var line } && messages.Return(line) is { Change: null } reply
                 && board[reply.Task] is { Settled: true } part && ReturnedResult.Of(part) == reply.Result) requests.Returned(part.Id, $"session/{fact.Session}/entry/{line.N}");
             if (((fact as SessionFact.TurnStarted)?.Input ?? (fact as SessionFact.Taken)?.Entry) is { } taken)
                 if (bringing.Remove((fact.Session, taken), out var brought)) Received(fact.Session, brought);
@@ -631,8 +629,10 @@ public sealed class ViewService : IDisposable
                 first.Branch(fact.Session, origin);
                 dirty.Add(first);
             }
+            var turned = exchanges.Observe(observation);
+            if (exchanges.Answer(fact) is { } answer) headers[fact.Session].Say(answer.N, answer.Text, position);
             // Most facts are text and readings from sessions this place does not show.
-            if (exchanges.Observe(observation) | dirty.Count > 0 || shown?.Place == $"session/{Chat(headers[fact.Session]).Id}" || (TaskOf(shown?.Place ?? "") is not null && headers[fact.Session].Task is not null) ||
+            if (turned | dirty.Count > 0 || shown?.Place == $"session/{Chat(headers[fact.Session]).Id}" || (TaskOf(shown?.Place ?? "") is not null && headers[fact.Session].Task is not null) ||
                 listed != tasks || !ReferenceEquals(reading, accounts.Row)) Signal();
         }
     }

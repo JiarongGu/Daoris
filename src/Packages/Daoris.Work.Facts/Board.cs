@@ -396,8 +396,8 @@ public sealed partial class Board
         // No result depends on a notice having been read: it only says how things stand.
         if (change.Kind == Offered && change.Body == session && change.Text is not null && change.Attrs[Notice] is null)
             pending[session] = inputs.SetItem(CallKey(seq), null);
-        else if (change.Kind == Retrying && inputs.TryGetValue(CallKey(change.Re!.Value), out var entry))
-            pending[session] = inputs.Remove(CallKey(change.Re.Value)).SetItem(CallKey(seq), entry);
+        else if (Retried(change, seq) is { } call && inputs.TryGetValue(call.Was, out var entry))
+            pending[session] = inputs.Remove(call.Was).SetItem(call.Now, entry);
         return task;
     }
 

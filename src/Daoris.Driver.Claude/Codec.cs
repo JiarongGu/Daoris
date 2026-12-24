@@ -61,7 +61,7 @@ public sealed partial class Codec
         var type = frame.Name("type");
         // A kind this codec does not know is recorded and changes nothing, whatever session it names.
         if (type is not ("control_request" or "system" or "stream_event" or "assistant" or "user" or "result" or "rate_limit_event"
-            or "command_lifecycle" or "control_cancel_request" or "control_response" or "conversation_reset")) throw new JsonException();
+            or "command_lifecycle" or "tool_progress" or "control_cancel_request" or "control_response" or "conversation_reset")) throw new JsonException();
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
         if (frame.Optional("session_id") is { } session && session != state.SessionId) throw new BrokenLaunch();
@@ -82,7 +82,7 @@ public sealed partial class Codec
             case "user": User(frame.GetProperty("message").GetProperty("content"), parent, skip); break;
             case "result": if (parent is null) Finish(frame, line); break;
             case "rate_limit_event": Rate(frame.GetProperty("rate_limit_info")); break;
-            case "control_request" or "command_lifecycle": break;
+            case "control_request" or "command_lifecycle" or "tool_progress": break;
             case "control_cancel_request": state = state with { Pending = state.Pending.Remove(frame.Name("request_id")) }; break;
             case "control_response": Response(frame.GetProperty("response")); break;
             case "conversation_reset": throw new BrokenLaunch();

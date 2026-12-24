@@ -17,6 +17,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 - See why a task failed and when Daoris scheduled a retry, even while you can step in.
 - After you change a request, the last result stays in view and says that it is from before the change until the
   new version is back. You can still open, save or take it. A check that your change ended no longer reads as failed.
+- The list and Home show the last words you can read: what you or an agent said, or a result that came back. Instructions
+  to the agent and the output of its tools no longer appear there or above the message box. The conversation keeps them.
+- Claude tool progress no longer appears as an unreadable reply during long tasks.
 - A newly copied writer can act once on a reader's request for changes. Existing roles and explicit settings stay as given.
 - Recover a conversation after temporary failures, keep permission cards answerable, and keep
   unsent words when composing Chinese text, closing a form or recovering a lost page.

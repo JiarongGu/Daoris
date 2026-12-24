@@ -39,4 +39,32 @@ public sealed partial class Board
     public static string? ConversationReply(Stored at, BoardItem part) =>
         part.Conversation is { } talk && at.Message is { Kind: Offered, Text: not null } offer && offer.Body == talk
             && offer.Attrs[Notice] is null ? CallKey(at.Seq) : null;
+
+    /// <summary>The name a call had and the one it goes out under when it is tried again.</summary>
+    public static (string Was, string Now)? Retried(Message change, long seq) => change is { Kind: Retrying, Re: { } was } ? (CallKey(was), CallKey(seq)) : null;
+
+    /// <summary>What an offer passes on for somebody, in their own words. The same message can hold the files that came with them and what Work has to add for
+    /// the agent, so the words are read from the notes it was made of: those of its author in a row that it begins with.</summary>
+    public static (string Operation, string Words)? PassedOn(Stored at, BoardItem task)
+    {
+        if (at.Message is not { Kind: Offered, Text: { } text } offer || offer.Attrs["author"] is not Value.Text { V: var author }) return null;
+        Note[] given = [.. task.Notes.Where(n => n is { Directs: true, Session: null }).Reverse()];
+        var (start, count, length) = (0, 0, 0);
+        for (var first = 0; first < given.Length && length < text.Length; first++)
+        {
+            var offset = 0;
+            for (var i = first; i < given.Length && given[i].Author == author; i++)
+            {
+                var words = Grounds.Live(given[i]).Text;
+                if (!text.AsSpan(offset).StartsWith(words, StringComparison.Ordinal)) break;
+                offset += words.Length;
+                if (offset < text.Length && !text.AsSpan(offset).StartsWith(Grounds.Apart, StringComparison.Ordinal)) break;
+                if (offset > length) (start, count, length) = (first, i - first + 1, offset);
+                if (offset == text.Length) break;
+                offset += Grounds.Apart.Length;
+            }
+        }
+        return count == 0 ? null : (CallKey(at.Seq), string.Join(Grounds.Apart,
+            given.Skip(start).Take(count).Select(n => n.Text).Where(words => !string.IsNullOrWhiteSpace(words))));
+    }
 }

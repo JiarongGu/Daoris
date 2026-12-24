@@ -57,6 +57,6 @@ export function removeQuote(actions: Actions, key: string, id: string) {
 // An offered message is with the agent, which has not read it. Everything else waits its turn.
 const stages: Record<string, QueuedPrompt["state"]> = { "status.offered": "steering" };
 
-/// The messages the agent has not taken up yet, in the order it will.
+/// The messages the agent has not taken up yet, in the order it will. One that is only for the agent comes without words and goes by whose it is.
 export const queueOf = ({ queue = [] }: Row): QueuedPrompt[] => queue.map((item: PendingInput) =>
-  ({ id: String(item.number), text: item.text, attachments: item.files?.length, state: stages[item.state.key] ?? "waiting", problem: label(item.state) }));
+  ({ id: String(item.number), text: item.text || (item.files?.length ? "" : say(item.author)), attachments: item.files?.length, state: stages[item.state.key] ?? "waiting", problem: label(item.state) }));

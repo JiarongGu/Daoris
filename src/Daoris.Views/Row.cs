@@ -45,6 +45,7 @@ public sealed record Grouping(string? Repository, string? Role)
 /// Instead says the new words took that line's place.</summary>
 public sealed record BranchEnd(string Place, string Line, bool Instead);
 
+/// <summary>One input no turn has yet. Text is empty where it is only for the agent, and Author then says whose it is.</summary>
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)
 {
     public long? Round { get; init; }
@@ -169,6 +170,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public Dependency? Dependency { get; init; }
     public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;
     public string? Folder => Evidence.Request?.Folder;
+    /// <summary>What was said last that the person can read, never an instruction to the agent, a thought or what a tool returned. On a turn to somebody else, what came of it.</summary>
     public string? Latest { get; init; }
     public Panel? Panel { get; init; }
     /// <summary>Who is at work in a conversation: the maker and model that ran, else the ones cast, else its role.
