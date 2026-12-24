@@ -204,6 +204,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/217-a-setup-that-does-not-finish.md`|Keep the failing command and its last output when a checkout times out|
 |`rebuild/218-limits-and-reading.md`|When to try an account again and how a Codex reader opens on Windows|
 |`rebuild/219-a-model-named-at-the-console.md`|Type the maker, model and effort a conversation goes on with, and read what came of it|
+|`rebuild/220-a-failure-and-a-reader-told-apart.md`|Run a failed check again on the same commit and say which tool ended a reader|
 
 ## The rebuild's old notes (history)
 

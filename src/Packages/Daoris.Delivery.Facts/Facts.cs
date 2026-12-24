@@ -33,9 +33,10 @@ public sealed record ReadReport(string Session, string? Result, string? Reason, 
     public ((string Verdict, string Findings) Verdict, ReaderCompletion Reader, string? Miss) Judge(Func<string?, bool> accepts, string? earlier)
     {
         static ((string, string), ReaderCompletion, string?) No(string why) => (default, null!, why);
+        // A reader that is ended is cut mid-turn too, so what ended it is said before the cut that follows from it.
+        if (Reason is not null) return No(Reason);
         if (Reader is { Unclean: true }) return No("The reader did not exit cleanly.");
         if (Reader is { Interrupted: true }) return No("The reading turn was interrupted.");
-        if (Reason is not null) return No(Reason);
         if (Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: not null } reader) return No("Incomplete reading.");
         if (string.IsNullOrWhiteSpace(reader.Revision)) return No("Missing reader configuration revision.");
         if (!accepts(Session) ||

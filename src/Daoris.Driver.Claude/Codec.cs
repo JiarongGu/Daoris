@@ -8,7 +8,7 @@ namespace Daoris.Driver.Claude;
 /// <summary>One decoder per line. Publish its state and reports together only after the last block decodes.</summary>
 public sealed partial class Codec
 {
-    sealed class BrokenLaunch : Exception;
+    sealed class BrokenLaunch(string reason = "broken launch") : Exception(reason);
 
     Protocol state;
     readonly ImmutableArray<Report>.Builder reports = ImmutableArray.CreateBuilder<Report>();
@@ -42,9 +42,9 @@ public sealed partial class Codec
         {
             return codec.Envelope(line);
         }
-        catch (BrokenLaunch)
+        catch (BrokenLaunch e)
         {
-            return new(state with { Ended = true }, [new Malformed(line), new RunEnded("broken launch")]);
+            return new(state with { Ended = true }, [new Malformed(line), new RunEnded(e.Message)]);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {

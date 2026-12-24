@@ -104,7 +104,7 @@ public sealed class ActTests : Rows
         var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
         var command = Item(Begin(ready.State).State, Command("inProgress"), true);
         var request = Ask(command.State, escalation: true);
-        Assert.Contains(request.Reports, r => r is RunEnded);
+        Assert.Contains("item/commandExecution/requestApproval", Assert.Single(request.Reports.OfType<RunEnded>()).Reason);
         Assert.Empty(request.Lines);
         Assert.Empty(End(request.State).Reports);
     }

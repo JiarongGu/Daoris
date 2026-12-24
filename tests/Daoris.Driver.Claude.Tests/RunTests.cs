@@ -58,12 +58,12 @@ public sealed class RunTests : IRunSink
     }
 
     [Theory]
-    [InlineData("permission")]
-    [InlineData("tool_use")]
-    [InlineData("server_tool_use")]
-    [InlineData("stream")]
-    [InlineData("external")]
-    public async Task A_reader_ends_on_an_unoffered_tool_even_without_a_permission_request(string source)
+    [InlineData("permission", "Bash")]
+    [InlineData("tool_use", "Edit")]
+    [InlineData("server_tool_use", "Edit")]
+    [InlineData("stream", "Bash")]
+    [InlineData("external", "other/Edit")]
+    public async Task A_reader_ends_on_an_unoffered_tool_and_names_it_even_without_a_permission_request(string source, string tool)
     {
         var forbidden = source switch
         {
@@ -91,7 +91,9 @@ public sealed class RunTests : IRunSink
         var reader = Session.Fold(null, new SessionFact.Requested(Start.Session, "reader", new(), Start.Folder, "go", null)
             { ReadOnly = true }) with { Run = Start.Run, Resident = true, State = SessionState.Acting, Result = "offered" };
         var settled = Runtime.Machine.On(reader, null, new Input.Settled(Start.Run, new Do.Close(), end));
-        Assert.Contains(settled.Written, fact => fact is SessionFact.Closed { Failed: not null, Result: null });
+        var closed = Assert.Single(settled.Written.OfType<SessionFact.Closed>());
+        Assert.Null(closed.Result);
+        Assert.Contains(tool, closed.Failed);
     }
 
     readonly FakeClock clock = new();

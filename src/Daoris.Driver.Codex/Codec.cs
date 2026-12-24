@@ -162,7 +162,7 @@ public sealed partial class Codec
             if (draining) return codec.Finish();
             // Every approval request the schema names, listed here or not, breaks the reader's launch policy.
             if (frame.Has("id") && state.Launch.Start.ReadOnly && Approvals.Contains(frame.Name("method")))
-                return Stop(state, "Unexpected approval in a read-only thread.", line);
+                return Stop(state, $"Unexpected approval in a read-only thread: {frame.Name("method")}.", line);
             // A method this codec does not know is recorded and changes nothing, before any launch, thread or turn check.
             // A server request of one is still answered once, with an error, so the provider never waits on it.
             var unknown = !(frame.Has("id") ? RequestMethods : Methods).Contains(frame.Name("method"));

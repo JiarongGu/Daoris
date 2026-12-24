@@ -220,9 +220,10 @@ public sealed partial class DeliveryService
                     else job.Proofs[result.Check.Key].Result = result;
                     job.RecordProgram(result);
                 }
-                // Only what ran is evidence. A set-up that failed before the check says nothing about it.
-                if (result.CarriedTo is null && result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested
-                    && (result.Output is not null || result.Review is not null))
+                // Only what ran is evidence for a later submission. A program that failed may have met the machine or chance, so its failure answers for
+                // its own submission alone (Proof.Result). A reader's findings are its judgement of this very patch and stand as a pass does.
+                if (result.CarriedTo is null && !result.Interrupted && !job.Stop.IsCancellationRequested
+                    && (result.State == "passed" && result.Output is not null || result.Review is not null))
                     evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;
             case Finished:

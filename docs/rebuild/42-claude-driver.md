@@ -107,7 +107,8 @@ For a read-only session pass `--tools Read,Glob,Grep` to limit the built-in tool
 Allow only the Daoris doors the runtime supplied, `hand_back` for proofs and also
 `record` and `status` for retrospectives. Keep the same restriction on
 permission requests, streamed and completed tool uses and MCP calls. An unexpected
-tool ends the run before the driver can grant permission or accept a later verdict.
+tool ends the run before the driver can grant permission or accept a later verdict. The end's reason names
+the tool, where any other broken launch says only that.
 
 Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these three reasons only.
 

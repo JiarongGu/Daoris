@@ -2731,6 +2731,8 @@ public sealed partial class BoardTests : IAsyncLifetime
     [InlineData("nomodel", "model or family")]
     [InlineData("noexit", "Incomplete reading")]
     [InlineData("failed", "the driver failed")]
+    // A run that is ended is cut mid-turn too. What ended it is the reason, and the cut only follows from it.
+    [InlineData("ended", "the driver failed")]
     public async Task A_plain_pass_without_the_evidence_of_a_clean_reading_goes_to_the_person_with_its_reason(string flaw, string why)
     {
         var task = await Leading("w1");
@@ -2741,9 +2743,10 @@ public sealed partial class BoardTests : IAsyncLifetime
             "interrupted" => Clean with { Interrupted = true },
             "nomodel" => Clean with { Model = null },
             "noexit" => Clean with { Exit = null },
+            "ended" => Clean with { Unclean = true, Interrupted = true },
             _ => Clean,
         };
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw == "failed" ? "the driver failed" : null, ran).ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw is "failed" or "ended" ? "the driver failed" : null, ran).ToMessage());
         await RoomBack("r1");
         var held = await Settles(task, "person");
         var draft = held.GetProperty("draft");

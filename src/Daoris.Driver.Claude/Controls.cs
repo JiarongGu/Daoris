@@ -36,7 +36,7 @@ public sealed partial class Codec
         var server = request.Name("server_name");
         if (server != DoorServer.Name)
         {
-            if (state.ReadOnly && rpc.Calls) throw new BrokenLaunch();
+            if (state.ReadOnly && rpc.Calls) throw NotForReading($"{server}/{rpc.Parameters.Said("name")}");
             incoming = incoming with { UnknownServer = server };
             throw new JsonException();
         }

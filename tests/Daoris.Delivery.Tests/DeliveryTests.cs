@@ -927,8 +927,9 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_restart_keeps_the_result_and_owes_only_the_return_then_a_changed_command_needs_new_evidence()
+    public async Task A_restart_keeps_a_failure_and_owes_only_the_return_then_each_new_submission_runs_the_check_again()
     {
+        int Runs() => store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start);
         programs.Register("verify", (_, _) => Task.FromResult(1));
         var path = await StartProof();
         var back = await Take(CopiesService.Return);
@@ -936,15 +937,85 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(back, new CopyReturn(back.Message.Message.Subject, null, []));
         await Start(kernel.Attach(delivery.Consumer));
         Assert.Equal("fix", (await Fact()).Body);
+        Assert.Equal(1, Runs());
         await Submit(12);
         await Pin(One);
+        Assert.NotEqual(path, await Proof());
+        await Return();
         Assert.Equal("fix", (await Fact()).Body);
         await Submit(13);
         await Pin(One.Replace("verify", "verify fixed"));
-        Assert.NotEqual(path, await Proof());
+        await Proof();
         await Return();
         Assert.Equal("blocked", (await Fact()).Body);
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
+        Assert.Equal(3, Runs());
+    }
+
+    // The incident (note 55, item 28): a check went red once, two writers could not reproduce it and handed back the same commit, and the first
+    // run's output answered for both, so one run spent every attempt.
+    [Fact]
+    public async Task A_check_that_failed_runs_again_when_the_same_commit_is_handed_back()
+    {
+        var runs = 0;
+        programs.Register("verify", async (io, killed) =>
+        {
+            var run = Interlocked.Increment(ref runs);
+            await io.Output.WriteAsync(Encoding.UTF8.GetBytes($"run {run}\n"), killed);
+            return run == 1 ? 1 : 0;
+        });
+        await StartProof();
+        await Return();
+        Assert.Contains("run 1", (await Fact()).Text);
+        await Submit(12);
+        await Pin(One);
+        await Proof();
+        await Return();
+        var passed = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
+        Assert.Null(passed.CarriedTo);
+        Assert.Contains("run 2", passed.Output);
+        await Ready();
+        Assert.Equal(2, runs);
+    }
+
+    // A reader that judged this very patch would be paid to say it again. Only the program, which chance or the machine can fail, runs again.
+    [Fact]
+    public async Task Findings_on_the_same_patch_are_not_read_again_while_the_failed_program_beside_them_is_run_again()
+    {
+        const string both = """{"checks":[{"name":"unit","run":"verify"},{"name":"design","role":"critic"}]}""";
+        var runs = 0;
+        programs.Register("verify", (_, _) => Task.FromResult(Interlocked.Increment(ref runs) == 1 ? 1 : 0));
+        await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
+        await Submit(11);
+        await Pin(both);
+        await Proof();
+        await Proof();
+        // The program's copy goes back and the reader's is inspected in either order.
+        async Task<ReadingRequest?> Beside(bool read)
+        {
+            for (var left = 2; left > 0; left--)
+            {
+                var take = Assert.IsType<Read>(await copies.ReadAsync(Until));
+                if (take.Message.Message.Kind == CopiesService.Inspect) await Answer(take, new Inspection(true, "patch", null));
+                else await Answer(take, new CopyReturn(take.Message.Message.Subject, null, [], "pending"));
+            }
+            return read ? JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire) : null;
+        }
+        await Report(11, (await Beside(read: true))!, "critic", result: """{"verdict":"fix","findings":"The retry drops the claim."}""");
+        Assert.Equal("fix", (await Fact()).Body);
+
+        await Submit(12);
+        await Pin(both);
+        await Proof();
+        await Proof();
+        await Beside(read: false);
+        await Return();
+        var end = await Fact();
+        Assert.Equal("fix", end.Body);
+        Assert.Contains("The retry drops the claim.", end.Text);
+        Assert.Equal("design", Assert.Single(JsonSerializer.Deserialize<Check[]>(Assert.IsType<Value.Text>(end.Attrs["checks"]).V, Wire)!).Name);
+        Assert.Equal(2, runs);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == DeliveryService.Reading);
     }
 
     // What Work adds to a submission: the wording of the request it answers and everyone who wrote on it.
@@ -1013,12 +1084,16 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Proof();
         await Return();
         Assert.Equal("fix", (await Fact()).Body);
-        // The same commit fails the same check without another run, as the first attempt at new words.
+        // The first attempt at new words.
         await SubmitAs(12, asked: 2);
         await Pin(twice);
+        await Proof();
+        await Return();
         Assert.Equal("fix", (await Fact()).Body);
         await SubmitAs(13, asked: 2);
         await Pin(twice);
+        await Proof();
+        await Return();
         // Nothing more goes on by itself. What the person reads first says why.
         var held = await Fact();
         Assert.Equal(("blocked", "test did not pass in 2 attempts."), (held.Body, held.Text!.Split('\n')[0]));
@@ -1030,9 +1105,12 @@ public sealed class DeliveryTests : IAsyncLifetime
         {
             await SubmitAs(claim, asked: 2);
             await Pin(twice);
+            await Proof();
+            await Return();
             Assert.Equal(outcome, (await Fact()).Body);
         }
-        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+        // Every attempt counted here ran its check.
+        Assert.Equal(5, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
     }
 
     [Fact]

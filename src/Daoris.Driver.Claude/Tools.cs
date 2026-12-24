@@ -47,8 +47,10 @@ public sealed partial class Codec
     void CheckTool(string name)
     {
         if (state.ReadOnly && !Reads.Contains(name) && Known(name) != ActClass.Door)
-            throw new BrokenLaunch();
+            throw NotForReading(Served(name, null).Tool!);
     }
+
+    static BrokenLaunch NotForReading(string tool) => new($"A read-only session asked for {tool}, which it does not have.");
 
     void Observe(JsonElement block, string? parent)
     {

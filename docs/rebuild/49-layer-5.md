@@ -565,9 +565,11 @@ subsequent facts on the same task and claim.
    Work returns the writer's words or files. A named output can belong to the answer without being tracked.
    With no answer, the request still needs attention. On a land press uncommitted changes block delivery.
 2. Commit `delivery.candidate@1` with both commits, the tree and all requirements.
-   Start independent proofs together. Reuse completed program passes and failures within a
+   Start independent proofs together. Reuse completed program passes within a
    task for the same commit, tree, name, command and minutes. A reused program check needs no
-   copy or admission request. A moved destination head alone leaves the evidence valid.
+   copy or admission request. A program's failure answers for its own submission alone, across a restart too.
+   The same commit handed back [runs the program again](220-a-failure-and-a-reader-told-apart.md).
+   A moved destination head alone leaves the evidence valid.
    A fresh submission always reads the destination again. Each reuse writes a separate
    check fact with the original evidence and a `carriedTo` target and reason. It never
    supplies new evidence for that target in the reuse index.
@@ -684,7 +686,7 @@ runtime exit ([note 41](41-runtime.md#the-driver-interface): after the hand-back
 code) and session close. An interrupt disqualifies even a yield. Inspect the
 proof again and require the same patch on a clean copy. Record the verdict, findings,
 session, provider, model, effort, family, fallback, preparation revision and SHA-256
-of the patch on `delivery.check@1`. Before reuse inspect a clean proof and match its
+of the patch on `delivery.check@1`. Reuse a verdict whether it is a pass or a fix. Before reuse inspect a clean proof and match its
 patch digest and the configuration revision now in force against the reading. Require
 the same task, commit, tree, role, scope, bound, brief, declaration of checks and family
 constraint. The constraint is the `avoid` list, the authors first with the latest leading, inside the input hash, so a
@@ -696,7 +698,8 @@ dependency scan and the check outcomes available at dispatch. Those only inform 
 work stands still, and a land press must not ask for the same reading again. A wide verdict satisfies only the wide reading.
 
 Ask again on a fresh proof up to three times for an incomplete or invalid verdict.
-Exhaustion blocks delivery with the reason. A vacancy ends at the reading deadline
+Exhaustion blocks delivery with the reason: what ended the reader where that is known, else how its run or
+its evidence fell short. A vacancy ends at the reading deadline
 with one final notice. A fix verdict returns attributed findings to Work through the
 same attempt and checkout rules as a failed program.
 

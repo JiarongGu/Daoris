@@ -67,7 +67,7 @@ public class CodecTests
             {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{{door}}}}","_meta":{"claudecode/toolUseId":"a"}}}
             """).Wire);
         Assert.Equal("status", Assert.IsType<ActProposed>(Assert.Single(Call("status").Reports)).Door);
-        Assert.Contains(Call("claim").Reports, report => report is RunEnded);
+        Assert.Contains("claim", Assert.Single(Call("claim").Reports.OfType<RunEnded>()).Reason);
     }
 
     [Fact]
