@@ -46,6 +46,10 @@ test("the market goes from the first words to its result through the window's ow
   await settled();
   assert.equal(task().task!.result!.verdict!.key, "views.review.fix");
   await store.tasks.change(task());
+  assert.match(task().task!.result!.text, /早上 8:00 开始/);
+  assert.equal(task().task!.result!.overtaken!.key, "views.result.changed", "the old notice stays, and says it is not the one to send");
+  next();
+  assert.equal(task().task!.result!.overtaken, undefined);
   assert.equal(task().task!.result!.verdict!.key, "views.review.pass");
   assert.match(task().task!.result!.text, /早上 8:30 开始/);
   assert.deepEqual(steps, chapters.slice(1));

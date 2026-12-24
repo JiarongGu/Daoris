@@ -65,6 +65,8 @@ test("a conversation the work moved on from says who has it now, and who finishe
   assert.deepEqual(["4", "5", "9"].map(id => next(held, id)), [undefined, undefined, undefined], "whoever read or helped never had the work, and a conversation of its own went nowhere");
   assert.deepEqual(next(rows({ section: "earlier" }, "3"), "1"), ["session/3", true]);
   assert.equal(next(rows({}), "1"), undefined, "nobody has taken it up yet");
+  const wrote = (overtaken?: object) => { const all = rows({}, "3"); Object.assign(all.get("task/1")!.task!.result!, { overtaken }); return next(all, "1"); };
+  assert.deepEqual([wrote(), wrote({ key: "views.result.changed" })], [["session/3", true], undefined], "whoever wrote a version the request has moved past did not finish it");
 });
 
 test("what holds a task up leaves out its own parts, what holds one of them and what the person is asked", () => {

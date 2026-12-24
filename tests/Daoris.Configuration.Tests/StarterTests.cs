@@ -201,7 +201,17 @@ public sealed class StarterTests
         Assert.Equal(["garden/writer", "garden/reader", Delegate.ProjectsTarget(null, "builder")!, Delegate.ProjectsTarget(null, "writer")!],
             ((Daoris.Kernel.Value.Texts)rig.Opened().Single(c => c.Ended is null).Attrs["delegates"]!).V.ToArray());
         Assert.Contains("- reader in garden: Reads a result against the request", given.Instructions);
+        Assert.True(given.ReviseOnce);
         Assert.DoesNotContain("(no description)", given.Instructions);
+    }
+
+    [Fact]
+    public async Task A_starter_does_not_override_the_persons_revision_policy()
+    {
+        var settings = JsonNode.Parse(TwoMakers)!;
+        settings["defaults"] = new JsonObject { ["reviseOnce"] = false };
+        var roles = await CopiedRoles(settings.ToJsonString());
+        Assert.Null(roles["writer"]!["reviseOnce"]);
     }
 
     // Each gets record: whoever plans, makes or checks looks up what was decided before (note 209). A role that checks hands nothing on.
@@ -360,6 +370,21 @@ public sealed class StarterTests
         await rig.Edit(Machine, signedOut.Replace("\"enabled\":false", "\"enabled\":true"));
         var next = await rig.Told();
         Assert.Equal("edit", JsonNode.Parse(next.Body)!["cause"]!["is"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_revision_policy_on_disk_wins_even_before_it_is_in_force()
+    {
+        await using var rig = await Rig.WithSettings((Machine, TwoMakers));
+        var settings = JsonNode.Parse(TwoMakers)!;
+        settings["defaults"] = new JsonObject { ["reviseOnce"] = false };
+        rig.Platform.FailNextRead("machine.json");
+        await rig.Edit(Machine, settings.ToJsonString());
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        await rig.Served(Prepare, Builder);
+        var file = JsonNode.Parse((await rig.OnDisk(Machine))!)!;
+        Assert.False(file["defaults"]!["reviseOnce"]!.GetValue<bool>());
+        Assert.Null(file["roles"]!["writer"]!["reviseOnce"]);
     }
 
     [Fact]

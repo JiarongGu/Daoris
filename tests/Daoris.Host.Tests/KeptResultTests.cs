@@ -17,7 +17,10 @@ public sealed class KeptResultTests : WorkFixture
     {
         const string Sheet = "时间,地点\n14:30,三楼阅览室\n", Name = "成果/安排.csv";
         var writing = new TaskCompletionSource();
-        var window = await TwoMakers(writerStall: writing.Task, handsBack: false);
+        var window = await TwoMakers(writerStall: writing.Task, handsBack: false, machine: """
+            { "version": 1, "defaults": { "reviseOnce": false,
+              "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
+            """);
         var (told, opened) = ("", (byte[]?)null);
         beta.HandBackText = () =>
         {
@@ -74,27 +77,33 @@ public sealed class KeptResultTests : WorkFixture
     {
         const string First = "周六下午两点半，一楼小厅，欢迎参加读书会。";
         var window = await TwoMakers();
-        alpha.HandBackText = () => First;
+        const string Second = "周六下午两点半，一楼小厅，欢迎来读书。";
+        alpha.HandBackText = () => alpha.Turns.Count == 1 ? First : Second;
         beta.HandBackText = () => Fix;
         var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
-        await Shown(window, row, t => t.Outcome?.Key == "views.record.person");
+        var asked = await Shown(window, row, t => t.Outcome?.Key == "views.record.person");
+        // The starter gives the first reading to its writer and the second to the person.
+        Assert.Equal((2, 2), (alpha.Starts.Count, beta.Starts.Count));
+        Assert.Contains(First, alpha.Turns.Last().Input.Text);
+        Assert.Contains(Findings, alpha.Turns.Last().Input.Text);
+        Assert.Equal(Second, asked.Task!.Result!.Text);
 
         alpha.BeforeTurn = new TaskCompletionSource().Task;
         Assert.Null((await Decide(window, row, "redirect", "person", new { text = Change })).Reply.Refusal);
-        await Until(window, () => alpha.Turns.Count == 2);
+        await Until(window, () => alpha.Turns.Count == 3);
         var again = alpha.Turns.Last().Input.Text;
-        Assert.Contains(First, again);
+        Assert.Contains(Second, again);
         Assert.Contains(Findings, again);
         Assert.Contains(Change, again);
         var (working, stopping) = await Decide(window, row, "stop", "working");
         Assert.Null(stopping.Refusal);
-        Assert.Equal(First, working.Task!.Result?.Text);
+        Assert.Equal(Second, working.Task!.Result?.Text);
         Assert.DoesNotContain("accept", working.Acts);
 
         Assert.Null((await Decide(window, row, "accept", "ready")).Reply.Refusal);
         var done = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "views.task.done"));
-        Assert.Equal((First, "views.record.accepted"), (done.Task!.Result!.Text, done.Task.Outcome?.Key));
-        Assert.Equal((2, 1), (alpha.Starts.Count, beta.Starts.Count));
+        Assert.Equal((Second, "views.record.accepted"), (done.Task!.Result!.Text, done.Task.Outcome?.Key));
+        Assert.Equal((3, 2), (alpha.Starts.Count, beta.Starts.Count));
     }
 
     [Fact]

@@ -223,10 +223,20 @@ public sealed class PlainWorkTests : WorkFixture
         var checking = await Shown(window, row, t => t.Result is { Text: Old, Reader: null });
         await Until(window, () => beta.Turns.Count == 1);
 
-        // The person changes their mind while another maker reads the old draft.
+        // The person changes their mind while another maker reads the old draft. It stays to be read, as one the request has moved past, for as long as
+        // the next is written, and whoever read it was let go and did not fail.
+        var writing = new TaskCompletionSource();
+        alpha.BeforeTurn = writing.Task;
         Assert.Null((await Press(window, row, "redirect", new { text = Change }, version: checking.Task!.Revision)).Refusal);
         await Until(window, () => beta.Turns.First().Token.IsCancellationRequested);
         await Until(window, () => alpha.Turns.Count == 2);
+        var moved = (await Shown(window, row, t => t.Holder is not null)).Task!.Result!;
+        Assert.Equal((Old, 1, false, "views.result.changed"), (moved.Text, moved.Number, moved.Reading, moved.Overtaken?.Key));
+        var read = "session/" + beta.Starts.First().Session;
+        Views.Row Reading() => window.Open(new(row)).Snapshot!.Rows.Single(r => r.Step?.Target == read);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == read && r.Signal != Views.Signal.Live));
+        Assert.Equal(("views.story.overtaken", Views.Signal.Rest), (Reading().Words.Key, Reading().Signal));
+        writing.SetResult();
         Assert.Contains(Change, alpha.Turns.Last().Input.Text);
         Assert.Contains(Words, alpha.Turns.Last().Input.Text);
         await Shown(window, row, t => t.Result is { Text: Notice, Changes: 1 });
@@ -240,6 +250,8 @@ public sealed class PlainWorkTests : WorkFixture
         reading.SetResult();
         var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
         Assert.Equal((Notice, 1, "views.review.pass"), (done.Task!.Result!.Text, done.Task.Result.Changes, done.Task.Result.Verdict?.Key));
+        Assert.Equal((2, null), (done.Task.Result.Number, done.Task.Result.Overtaken?.Key));
+        Assert.Equal("views.story.overtaken", Reading().Words.Key);
         Assert.Equal("beta", done.Task.Result.Reader!.Provider);
         Assert.Contains(done.Task.Notes, n => n.Text.Contains("replacement reader"));
         var (writers, readers) = (alpha.Starts.Count, beta.Starts.Count);

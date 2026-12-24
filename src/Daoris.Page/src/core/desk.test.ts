@@ -26,9 +26,14 @@ test("a task's drafts are the ones its story tells, the text on the task among t
   const line = (id: string, draft?: number, text?: string) => ({ id, at: id, text, step: { who: { key: "views.who" }, draft } }) as unknown as Row;
   const rows = new Map([line("1", 1, "first"), line("2"), line("3", 2, "second")].map(row => [row.id, row]));
   rows.set("place/task/a", { id: "place/task/a", children: ["1", "2", "3"] } as unknown as Row);
-  const task = (text: string) => ({ id: "task/a", task: { result: { text } } }) as unknown as Row;
-  assert.deepEqual(drafts(rows, task("second")).map(({ number, text }) => [number, text]), [[2, "second"], [1, "first"]]);
-  assert.deepEqual(drafts(rows, task("third"))[0], { key: "current", number: 3, text: "third" });
+  const task = (text: string, number: number) => ({ id: "task/a", task: { result: { text, number } } }) as unknown as Row;
+  assert.deepEqual(drafts(rows, task("second", 2)).map(({ number, text }) => [number, text]), [[2, "second"], [1, "first"]]);
+  const [newest] = drafts(rows, task("third", 3));
+  assert.deepEqual([newest!.key, newest!.number, newest!.text, newest!.source], ["current", 3, "third", undefined]);
+  // The third draft has files only. The second is the newest text but still belongs to an earlier version.
+  const [prior] = drafts(rows, task("", 3));
+  assert.equal(prior!.number, 2);
+  assert.equal(prior!.overtaken?.key, "desk.previousText");
 });
 
 test("a document's own links stay inside the folder, and each kind of file is read as what it is", () => {

@@ -33,7 +33,7 @@ const lead = (fields: Partial<Row> = {}, given = {}) => taskRow("1", "Open day",
 const rain = (fields: Partial<Row> = {}) => taskRow("2", "Rain page", at, { section: "active", signal: "live", detail: { key: "views.now.working", args: { who: "Meadow · Spring" } }, sessions: ["session/8"],
   groups: { repository: "site", workspace: "web", role: "builder" }, acts: ["note"], ...fields }, { repository: "site", workspace: "web", role: "builder", answers: "task/1" });
 const bus = taskRow("3", "Last bus", at, { section: "earlier", signal: "ok", detail: { key: "views.now.done" }, sessions: ["session/9"], groups: { role: "transport", workspace: "orchard" } },
-  { workspace: "orchard", role: "transport", answers: "task/1", result: { text: "20:05 at the west gate", writer: "9", changes: 0, reading: false } });
+  { workspace: "orchard", role: "transport", answers: "task/1", result: { text: "20:05 at the west gate", writer: "9", changes: 0, number: 1, reading: false } });
 const people = [agent("7", "task/1", "Orchard · Summer"), agent("8", "task/2", "Meadow · Spring"), agent("9", "task/3", "Meadow · Autumn", { section: "earlier", signal: "ok" })];
 const settings = { general: {}, casts: [{ role: "writer" }, { role: "builder" }, { role: "transport" }], settings: [],
   scopes: [{ kind: "workspace", choices: [{ name: "club" }, { name: "site" }] }, { kind: "repository", choices: [{ name: "garden" }, { name: "site" }] }] };
@@ -454,6 +454,21 @@ test("a reply leads to the task it came from", async () => {
 });
 
 // The sample of the gallery: one part came back, one asks the person, one stands at a limit with a part of its own that waits for it, and one was given up.
+test("a conversation offers only files Work can hand on and lets a vanished choice be removed", async () => {
+  setLanguage("en");
+  const { store, here } = await weekend(), form = formOf(here().id);
+  handOut(store, here()).run();
+  const draw = () => plain(drawn(store, TaskForm, { row: here(), slots: ["more"] }));
+  assert.match(draw(), /路线图\.md/);
+  const parts = store.actions.draft(form).parts!;
+  store.actions.edit(form, { parts: [{ ...parts[0]!, materials: ["周六/路线图.md"] }] });
+  const rows = store.read().rows as Map<string, Row>, part = rows.get("task/41")!;
+  rows.set(part.id, { ...part, task: { ...part.task!, result: { ...part.task!.result!, answered: undefined, overtaken: { key: "views.result.changed" } } } });
+  const changed = draw();
+  assert.ok(changed.includes("路线图.md · " + ui("handout.unavailable")));
+  assert.doesNotMatch(changed, /集合表\.csv/);
+});
+
 const weekend = async (place?: string) => {
   const { store, sent } = await openWeekend(place, (paint: () => void) => paint());
   return { store: store as Held, sent: sent as PressRequest[], here: () => store.read().rows.get(place ?? "session/40") as Row };

@@ -34,7 +34,7 @@ const soil = task("b", "Soil log", { sessions: [runner.id] });
 const notice = task("c", "Open day notice", { signal: "you", section: "needsYou", detail: { key: "views.now.changes", args: { who: spring } },
   acts: ["accept", "claim", "redirect", "stop", "note"] }, { talk: { row: "task/c", verb: "redirect" },
   steering: ["stop", "redirect"].map(action => ({ action, single: true, count: 1 })),
-  result: { text: "Gates open at ten", writer: "9", changes: 0, reading: false, verdict: { key: "views.review.fix" }, findings: "The rain date is missing" } });
+  result: { text: "Gates open at ten", writer: "9", changes: 0, number: 1, reading: false, verdict: { key: "views.review.fix" }, findings: "The rain date is missing" } });
 const card: Permission = { seq: 8, version: 9, session: "8", kind: "act.run@1", action: { key: "door.run" }, subject: "8", input: "npm test", doors: ["shell"], askedAt: at,
   choices: [{ key: "once" }, { key: "refuse" }, { key: "always", args: { scope: "garden" } }], deliversRefusalReason: true } as Permission;
 const every = [asker, runner, calendar, soil, notice, row("attention", "attention", { children: [asker.id, notice.id] }), row("sessions", "list", { children: ["task/a", "task/b", "task/c"] })];

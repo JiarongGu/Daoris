@@ -236,6 +236,11 @@ test("a list entry says its title and what it is at, and its first words stay on
   assert.ok(!side.includes(">Working<"), "the activity mark and tooltip leave the title on one line");
   assert.ok(!side.includes("Composed material"), "its first words are not part of its name or tooltip");
   assert.ok(html.includes(latest.split("\n")[0]!), "Home still shows them");
+  const result = { text: "Never show this obsolete timetable", number: 1, overtaken: { key: "views.result.changed" } };
+  const pending = { ...titled, kind: "task", task: { result } } as unknown as Row;
+  const home = markup(await snapshot("home", [pending, list], async () => ({ retryable: false })));
+  assert.ok(!home.includes(result.text));
+  assert.ok(home.includes(ui("views.result.changed")));
 });
 
 test("the opening carries the request to start or just records the work for later", async () => {
@@ -360,7 +365,7 @@ test("quick search finds prior work by its evidence and project", async () => {
     text: "Exhibit card", task: { workspace, repository: "", role: "editor", revision: 2,
       brief: "Prepare admission", notes: [{ author: { key: "views.entry.console" }, text: "Use the corrected copy" }],
       lessons: [], materials: [{ name: "programme.txt", text: "White Camellia", revision: 1 }],
-      result: { text, writer: "5", changes: 1, reading: false } },
+      result: { text, writer: "5", changes: 1, number: 1, reading: false } },
   });
   const store = await snapshot("home", [entries("task/1", "task/2"), row("place/home", "page"), card("task/1", "north", "JR-471"), card("task/2", "south", "JR-740")]);
   for (const text of ["jr-471", "north corrected", "admission north", "camellia north", "north programme.txt"])
@@ -371,7 +376,7 @@ test("a task shows each file in its version, names the one a new pick replaces a
   const materials = [{ name: "tide.csv", text: "day,high\n1,2.1\n", revision: 2 }, { name: "note.txt", text: "Moon", revision: 1 },
     { name: "harbour.docx", text: "", revision: 3, file: { name: "harbour.docx", path: "attachments/1/harbour.docx", bytes: 512 } }];
   const open = request({ text: "Tide bulletin", acts: ["redirect"] }, { materials, revision: 3, talk: { row: "task/a", verb: "redirect" },
-    result: { text: "High tide 2.1 m", writer: "5", changes: 0, reading: false } });
+    result: { text: "High tide 2.1 m", writer: "5", changes: 0, number: 1, reading: false } });
   const store = await snapshot("task/a", [entries("task/a"), open, row("place/task/a", "page")]);
   store.actions.edit("task/a", { text: "Use the new table" });
   await attach(store.actions, "task/a", [file("tide.csv", "day,high\n1,2.4\n")]);
@@ -1169,7 +1174,7 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " a finished task tells how it came about, and gives its text before anything else that is known of it", async () => {
-    const result = { text: "1 March: sow\n2 March: water", writer: "7", changes: 0, reading: false, verdict: { key: "views.review.pass" },
+    const result = { text: "1 March: sow\n2 March: water", writer: "7", changes: 0, number: 1, reading: false, verdict: { key: "views.review.pass" },
       reader: { session: "9", provider: "Meadow", model: "Spring", fallback: false } };
     const story = [step(1, "asked", you, { text: "Plan the beds" }), step(2, "started", agent("Orchard · Summer"), { step: { who: agent("Orchard · Summer"), target: asker.id } }),
       step(3, "pass", agent("Meadow · Spring"), { step: { who: agent("Meadow · Spring"), target: helper.id } })];
@@ -1198,7 +1203,7 @@ for (const lang of ["en", "zh-Hans"]) {
   test(lang + " Home keeps what waits, what is under way and what came back apart, with the first words of each result", async () => {
     const waiting = request({ detail: { key: "views.now.asks", args: { who: "Orchard · Summer" } }, signal: "you", section: "needsYou" });
     const done = { ...request({ detail: { key: "views.now.done" }, signal: "ok", section: "earlier" },
-      { result: { text: "Sunny until Friday", writer: "4", changes: 0, reading: false } }), id: "task/b", text: "Weather" };
+      { result: { text: "Sunny until Friday", writer: "4", changes: 0, number: 1, reading: false } }), id: "task/b", text: "Weather" };
     const moving = { ...request(), id: "task/c", text: "Soil log" };
     const alone = { ...helper, id: "session/3", text: "Irrigation", within: undefined, latest: "Pump fixed", detail: { key: "views.state.Done" } };
     const store = await snapshot("home", [entries("task/a", "task/c", "task/b", "session/3"), asker, alone, waiting, done, moving, attention(asker.id),
@@ -1400,7 +1405,7 @@ test("a decision puts its acts beside what it is about, and the rarer ones wait 
   const decide = request({ detail: { key: "views.now.changes", args: { who: "Meadow · Spring" } }, signal: "you", section: "needsYou",
     acts: ["note", "abandon", "accept", "claim", "learn", "stop", "redirect"] }, { talk: { row: "task/a", verb: "redirect" },
     steering: ["stop", "redirect"].map(action => ({ action, single: true, count: 1 })),
-    result: { text: "Draft of the calendar", writer: "7", changes: 0, reading: false, verdict: { key: "views.review.fix" }, findings: "April is missing" } });
+    result: { text: "Draft of the calendar", writer: "7", changes: 0, number: 1, reading: false, verdict: { key: "views.review.fix" }, findings: "April is missing" } });
   const story = step(1, "asked", you);
   const store = await snapshot("task/a", [entries("task/a"), asker, helper, decide, attention("task/a"), story, row("place/task/a", "page", { children: [story.id] })], undefined, quiet);
   setLanguage("en");
@@ -2041,7 +2046,7 @@ for (const lang of ["en", "zh-Hans"]) {
       audience: { key: "views.lesson.project" }, text: "Keep the roots damp", why: "Last frost", at: "2026-01-01T00:00:00Z", sessions: ["session/51"] }];
     const whole = request({ children: ["task/b"] }, { repository: "garden-tools", brief: "Keep {dates} 原样", lessons });
     const part = { ...request({ detail: { key: "views.now.finishing" } }, { repository: "garden-tools", answers: "task/a",
-      result: { text: "Page changed", writer: "42", changes: 0, reading: false } }), id: "task/b", text: "Mulch", navigation: undefined };
+      result: { text: "Page changed", writer: "42", changes: 0, number: 1, reading: false } }), id: "task/b", text: "Mulch", navigation: undefined };
     const rows = [entries("task/a"), whole, part];
     const open = async (place: string) => {
       const store = await snapshot(place, [...rows, row("place/" + place, "page")], undefined, quiet);

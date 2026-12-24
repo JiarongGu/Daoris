@@ -92,6 +92,151 @@ public sealed class RequestTests
         Assert.Equal((stopped.Id, "views.story.pass", Signal.Ok), (line.Id, line.Words.Key, line.Signal));
     }
 
+    static void Notes(Action<Message> fold, string action, string text = "", string task = "a") =>
+        fold(new("task.noted@1", task) { Body = JsonSerializer.Serialize(new { author = "person", text, action = action.Length == 0 ? null : action }) });
+
+    // Which version the request shows, whether it is being read, and why it is not the one to go by.
+    static (string? Text, int? Number, bool? Reading, string? Overtaken) Shown(ViewService views, string id = "a") =>
+        Request(views, id).Task!.Result is { } r ? (r.Text, r.Number, r.Reading, r.Overtaken?.Key) : default;
+
+    static (string, Signal?) Reading(ViewService views, string session) =>
+        Assert.Single(Story(views), row => row.Step?.Target == "session/" + session) is var line ? (line.Words.Key, line.Signal) : default;
+
+    // The incident: the person moved the hour while the third version was read. It stood as the result with nothing said until the fourth came back,
+    // and its reader, stopped for the change, was told as one that failed.
+    [Fact]
+    public void A_version_the_request_has_moved_past_says_so_at_once_and_the_reader_stopped_for_it_has_not_failed()
+    {
+        const string changed = "views.result.changed", overtaken = "views.story.overtaken";
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        HandsBack(fold, "42", "Low tide at two.");
+        Start(fold, "51", Heron, reader: true);
+        Assert.Equal(("Low tide at two.", 1, true, null), Shown(views));
+
+        Notes(fold, "redirect", "It is half past three.");
+        Assert.Equal(("Low tide at two.", 1, false, changed), Shown(views));
+        Assert.Equal((overtaken, Signal.Rest), Reading(views, "51"));
+        fold(new("task.staffing@1", "a") { Re = Claim });
+        fold(new Became("51", SessionState.Stopped).ToMessage());
+        fold(new Closed("51", Failed: "The run was stopped.").ToMessage());
+        Assert.Equal((overtaken, Signal.Rest), Reading(views, "51"));
+        Start(fold, "42b", Tern);
+        Assert.Equal(("Low tide at two.", 1, false, changed), Shown(views));
+
+        HandsBack(fold, "42b", "Low tide at half past three.");
+        Start(fold, "52", Heron, reader: true);
+        Assert.Equal(("Low tide at half past three.", 2, true, null), Shown(views));
+        fold(Read("52", Heron, "pass"));
+        Settles(fold);
+        Assert.Equal(("Low tide at half past three.", 2, false, null), Shown(views));
+        Assert.Equal((overtaken, Signal.Rest), Reading(views, "51"));
+        Assert.Equal([1, 2], Story(views).Select(row => row.Step?.Draft).OfType<int>());
+    }
+
+    [Fact]
+    public void An_approved_version_stays_on_show_while_a_change_of_it_is_written_and_can_be_taken_back()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        HandsBack(fold, "42", "Low tide at two.");
+        fold(Read("51", Heron, "pass"));
+        Settles(fold);
+        Assert.Equal(("Low tide at two.", 1, false, null), Shown(views));
+        Notes(fold, "redirect", "It is half past three.");
+        Assert.Equal(("Low tide at two.", 1, false, "views.result.changed"), Shown(views));
+        Start(fold, "42b", Tern);
+        Assert.Equal(("Low tide at two.", 1, false, "views.result.changed"), Shown(views));
+
+        // Nobody is at the change any more, so nothing newer is on its way.
+        Notes(fold, "stop");
+        fold(new("task.released@1", "a"));
+        Assert.Equal(("Low tide at two.", 1, false, "views.result.behind"), Shown(views));
+        Assert.Contains("accept", Request(views).Acts);
+        Notes(fold, "accept");
+        Settles(fold);
+        Assert.Equal(("Low tide at two.", 1, false, null), Shown(views));
+        // What the person says after taking it is a change again.
+        Notes(fold, "redirect", "Half past four, then.");
+        Assert.Equal("views.result.changed", Shown(views).Overtaken);
+    }
+
+    [Fact]
+    public void A_version_its_reader_sent_back_is_one_being_revised_until_nobody_is_at_it()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        HandsBack(fold, "42", "Low tide at two.");
+        fold(Read("51", Heron, "fix", "It names no harbour."));
+        Assert.Null(Shown(views).Overtaken);
+        Start(fold, "42b", Tern);
+        Assert.Equal(("Low tide at two.", 1, false, "views.result.revising"), Shown(views));
+        fold(new("task.released@1", "a") { Text = "The provider ended." });
+        Assert.Equal(("Low tide at two.", 1, false, null), Shown(views));
+    }
+
+    [Fact]
+    public void Words_added_while_it_is_read_leave_the_version_as_it_is_and_only_the_first_reading_is_overtaken()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        HandsBack(fold, "42", "Low tide at two.");
+        Start(fold, "51", Heron, reader: true);
+        Notes(fold, "", "Name the harbour too.");
+        fold(Checking(Claim + 1) with { Body = "42" });
+        Start(fold, "52", Heron, reader: true);
+        fold(new Became("51", SessionState.Stopped).ToMessage());
+        Assert.Equal(("Low tide at two.", 1, true, null), Shown(views));
+        Assert.Equal(("views.story.overtaken", Signal.Rest), Reading(views, "51"));
+        Assert.Equal(("views.story.reading", Signal.Live), Reading(views, "52"));
+        // This one was cut off with the request as it stood, which is a failure.
+        fold(new Closed("52", Failed: "The provider ended.").ToMessage());
+        Assert.Equal(("views.story.unread", Signal.Fail), Reading(views, "52"));
+    }
+
+    [Fact]
+    public void A_parts_answer_and_a_projects_submission_stay_on_show_the_same_way()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        fold(Asked("b", parent: "a"));
+        Start(fold, "61", Tern, "b");
+        HandsBack(fold, "61", "The north harbour.", "b");
+        Settles(fold, "b");
+        Assert.True(Request(views, "b").Task!.Result!.Answered);
+        Notes(fold, "redirect", "The south one.", "b");
+        Start(fold, "62", Tern, "b");
+        Assert.False(Request(views, "b").Task!.Result!.Answered is true);
+        Assert.Equal(("The north harbour.", 1, false, "views.result.changed"), Shown(views, "b"));
+
+        fold(Open("c"));
+        Start(fold, "71", Tern, "c");
+        HandsBack(fold, "71", "Changed the table.", "c");
+        Notes(fold, "redirect", "And the chart.", "c");
+        Assert.Equal(("Changed the table.", 1, false, "views.result.changed"), Shown(views, "c"));
+        Start(fold, "72", Tern, "c");
+        Assert.Equal(("Changed the table.", 1, false, "views.result.changed"), Shown(views, "c"));
+    }
+
+    // A correction that came back to where it was changes nothing.
+    [Fact]
+    public void A_version_is_behind_a_corrected_message_only_while_the_correction_stands()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        fold(new Entered("42", new(2, Entry.Message, "The north one", From: RuntimeProtocol.Person)).ToMessage());
+        HandsBack(fold, "42", "North harbour, at two.");
+        fold(new Revised("42", 2, "The south one").ToMessage());
+        Assert.Equal("views.result.behind", Shown(views).Overtaken);
+        fold(new Revised("42", 2, "The north one").ToMessage());
+        Assert.Null(Shown(views).Overtaken);
+    }
+
     [Fact]
     public void A_request_tells_who_did_what_and_what_was_decided_without_opening_a_conversation()
     {

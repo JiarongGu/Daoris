@@ -57,6 +57,30 @@ test("a file and the lines changed in it are one thing, and what an earlier repl
   assert.equal(library.bundleOutputs([{ ...file, series: undefined }, { ...file, id: "other", series: undefined }]).length, 2);
 });
 
+test("a version the host says no longer stands gives its reason until a newer one is there, in a row and where it is read", async () => {
+  const draft = (version: number, more: Partial<OutputItem> = {}) => item("v" + version, "late", { kind: "report", title: "Notice", series: "notice", version, content: { type: "markdown", text: "Meet at " + version }, ...more });
+  const reason = "The hour has moved", first = draft(1), second = draft(2, { outdated: reason });
+  assert.deepEqual([first, second].map(one => library.isOutputOutdated(one, [first, second])), [true, true]);
+  const row = (items: OutputItem[]) => drawn(library.OutputList, {}, items).html, read = (items: OutputItem[]) => drawn(library.OutputReader, { item: second }, items).html;
+  for (const html of [row([first, second]), read([first, second])]) assert.equal(count(html, reason), 1);
+  const third = draft(3);
+  assert.equal(count(row([first, second, third]), reason), 0, "what came after it says enough");
+  const shelf = renderToString(createElement(library.ShelfRows, { items: [{ id: "a", name: "notice.md", place: "beds", outdated: reason, onOpen() {} }] }));
+  assert.match(shelf, new RegExp(reason + " · beds"), "it comes first, so a narrow column keeps it");
+});
+
+test("a review that was let go or stopped is told apart from one that failed", async () => {
+  const { ReviewCard } = await server.ssrLoadModule("@daoris/ui/conversation") as typeof import("@daoris/ui/conversation");
+  const tone = (state: "failed" | "stopped" | "superseded") => {
+    const html = renderToString(createElement(ReviewCard, { review: { id: "r", from: { id: "b", name: "Blue", kind: "agent" }, subject: "Notice", state, findings: [] } }));
+    return [html.match(/du-foundation-badge[^"]*du-foundation-status-(\w+)/)?.[1], html.match(/aria-label="([^"]+)"/)?.[1]];
+  };
+  const [failed, stopped, superseded] = (["failed", "stopped", "superseded"] as const).map(tone);
+  assert.equal(failed![0], "danger");
+  for (const one of [stopped, superseded]) assert.notEqual(one![0], "danger");
+  assert.equal(new Set([failed![1], stopped![1], superseded![1]]).size, 3);
+});
+
 test("a reply shows what it handed over once, and says nothing of work the lines above already tell", () => {
   const items = [item("read", "early", {}), item("run", "late", { kind: "command", state: "failed", problem: "No frost date" }), changed("late", [path, 2, 2]), file];
   const late = drawn(library.ReplyOutputs, { turn: "late" }, items);

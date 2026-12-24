@@ -5,6 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { overview } from "./src/core/outputs.ts";
+import { draftName } from "./src/core/files.ts";
+import { setLanguage as localLanguage } from "./src/core/translate.ts";
 import { Store } from "./src/core/store.ts";
 import { row, stepRow, taskRow } from "./src/gallery/row.ts";
 import { components } from "./vite.config.ts";
@@ -50,7 +52,7 @@ test("the results page leads with the answer, opens a file by its name and its c
 test("a file opened from a list keeps that list, and a task's file is read beside its result", async () => {
   setLanguage("en");
   const frost = { name: "frost.csv", revision: 1, text: "Month,Frost\nMarch,2\n" };
-  const task = row("task/a", "task", { text: "Garden calendar", at, task: { materials: [frost], result: { text: "Dates corrected.", files: [{ name: "beds/calendar.md", bytes: 2048 }] } } as never });
+  const task = row("task/a", "task", { text: "Garden calendar", at, task: { materials: [frost], result: { text: "Dates corrected.", number: 1, files: [{ name: "beds/calendar.md", bytes: 2048 }] } } as never });
   const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [] };
   const draw = async (place: string, pane: Pane) => {
     const rows = [task, row("session/7", "session", { text: "Garden calendar", folder: "/work/garden", since: at, at })];
@@ -156,7 +158,7 @@ const over = (n: number) => row("session/7/turn/" + n, "turn", { who: "Orchard",
 const place = (room: string) => ({ role: "contact", workspace: room, room: "Prep" });
 const reply = (n: number, room: string, text: string, part: string, writer = "9") => line(n, "other", text, { words: { key: "views.entry.service", args: { name: "work" } }, groups: place(room), returned: { task: "task/" + part, writer } });
 const sent = (id: string, room: string, text: string, back: number, files = [{ name: "notice.md", bytes: 2048 }]) => ({ ...taskRow(id, "Meeting point", minute(back), { section: "earlier", signal: "ok", detail: { key: "views.now.done" }, groups: place(room), voice: "agent" },
-  { ...place(room), answers: "session/7", result: { text, writer: "9", changes: 0, reading: false, files } } as never), since: minute(11) });
+  { ...place(room), answers: "session/7", result: { text, writer: "9", changes: 0, number: 1, reading: false, files } } as never), since: minute(11) });
 const asked = [line(10, "person", "Where does everyone meet?"), line(12, "agent", "Asked both."), over(13), reply(20, "Star", "Galaxy Gate at 19:25", "3"), line(21, "agent", "Star has answered. Lake is still out."), over(22),
   reply(30, "Lake", "Reed Bridge at 06:40", "2"), line(31, "agent", "Both have answered."), over(32)];
 async function gathered(parts: ReturnType<typeof sent>[], lines = asked) {
@@ -246,7 +248,7 @@ test("the list keeps the files of each part under its answer, tells two projects
 
 test("what a part handed back is read beside the list it was opened from, and its own task is one of the things to go to", async () => {
   setLanguage("en");
-  const parts = [pair("2", "Gate", "check.md"), pair("3", "Boat", "check.md")], { session, store } = await gathered(parts, checked), went: string[] = [];
+  const parts = [pair("2", "Gate", "check.md"), pair("3", "Boat", "check.md", { number: 2, overtaken: { key: "views.result.changed" } })], { session, store } = await gathered(parts, checked), went: string[] = [];
   const lead = taskRow("1", "Weekend notice", at, { children: ["task/2", "task/3"] }, {}), rows = store.read().rows as Map<string, any>;
   rows.set(lead.id, lead);
   const desk = (subject: unknown, pane: Pane = { tab: "artifacts" }) => ({ store, pane, subject, visit: (...to: string[]) => went.push(to.join(" ")) });
@@ -260,6 +262,11 @@ test("what a part handed back is read beside the list it was opened from, and it
   for (const [page, subject] of [[Outputs, session], [TaskOutputs, lead]] as const) {
     const read = (path: string) => { const html = draw(page, { ...desk(subject, { tab: "artifacts", path }), index: { artifacts: [], more: false }, earlier() {}, written: () => undefined }); return html.slice(html.indexOf('role="region"')); };
     const words = read("task/3"), file = read("task/3/file/check.md");
+    for (const opened of [words, file]) {
+      assert.ok(opened.includes(ui("views.result.changed")), "the reading itself warns when it covers the list");
+      assert.ok(opened.includes(ui("desk.draft", { number: "2" })));
+    }
+    assert.ok(!read("task/2").includes(ui("views.result.changed")));
     assert.match(words, /<h2[^>]*>.*Boat/s);
     assert.ok(words.includes(same) && words.includes("# Lake / Prep"), "the words, and where they are from");
     assert.match(file, /aria-label="# Lake \/ Prep · Boat · check\.md"/, "two files of one name are told apart by what is read too");
@@ -313,7 +320,7 @@ test("a start that is tried again says why it failed and when the next try is, b
 
 test("the files of a task's result are the same lines beside the task as among its results", async () => {
   setLanguage("en");
-  const task = taskRow("1", "Garden calendar", at, {}, { result: { text: "Dates corrected.", writer: "9", changes: 0, reading: false, files: [{ name: "beds/calendar.md", bytes: 48_213 }, { name: "count.mjs", bytes: 90 }] } } as never);
+  const task = taskRow("1", "Garden calendar", at, {}, { result: { text: "Dates corrected.", writer: "9", changes: 0, number: 1, reading: false, files: [{ name: "beds/calendar.md", bytes: 48_213 }, { name: "count.mjs", bytes: 90 }] } } as never);
   const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [] };
   const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [task] } }), paint => paint(), async () => { throw Error("unused"); });
   await store.open({ place: task.id });
@@ -324,4 +331,46 @@ test("the files of a task's result are the same lines beside the task as among i
   // The lists of the conversation begin with what is last here.
   const { rows } = store.read(), told = resultsOf(task, storyOf(task, rows), rows, { items: [], turns: [] }).items.map(({ title }: any) => title).reverse();
   assert.deepEqual(told, [ui("tasks.result"), "calendar.md", "count.mjs"], "the words, then the files as they were handed back");
+});
+
+// The third version says two o'clock. The person moved the hour while it was read, and the fourth is not back yet.
+test("a version the request has moved past says so wherever it is shown, stays to be read, and nobody who read it has failed", async () => {
+  const blue = { key: "views.who", args: { name: "Blue" } }, overtaken = { key: "views.result.changed" }, result = { text: "Meet at two.", writer: "9", changes: 0, number: 3, reading: false, files: [{ name: "notice.md", bytes: 90 }] };
+  const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [] };
+  const steps = [stepRow("task/1", 1, "result", blue, "live", at, { text: "Meet at one." }, { draft: 2 }), stepRow("task/1", 2, "result", blue, "live", at, { text: result.text }, { draft: 3 }),
+    stepRow("task/1", 3, "overtaken", blue, "rest", at), stepRow("task/1", 4, "unread", blue, "rest", at), stepRow("task/1", 5, "unread", blue, "fail", at, { text: "The provider ended." })];
+  const shown = async (more: object, told = steps) => {
+    const task = taskRow("1", "Notice", at, {}, { result: { ...result, ...more } } as never), rows = [task, ...told, row("place/task/1", "page", { children: told.map(({ id }) => id) })];
+    const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows } }), paint => paint(), async () => { throw Error("unused"); });
+    await store.open({ place: task.id });
+    const draw = (page: unknown, props: object) => renderToStaticMarkup(createElement(Speaking, { store }, createElement(page as never, { store, visit() {}, ...props } as never)));
+    const lines = storyOf(task, store.read().rows);
+    return { column: draw(TaskDesk, { row: task }), list: draw(TaskOutputs, { subject: task, pane: { tab: "artifacts" } }), lines, items: resultsOf(task, lines, store.read().rows, { items: [], turns: [] }).items };
+  };
+  for (const lang of ["en", "zh-Hans"]) {
+    setLanguage(lang);
+    const why = ui("views.result.changed"), third = ui("desk.draft", { number: "3" }), old = await shown({ overtaken }), now = await shown({});
+    for (const html of [old.column, old.list]) {
+      assert.ok(html.includes(why) && html.includes(third) && html.includes(result.text), lang);
+      assert.match(html, new RegExp(`data-outputs-item="file/notice\\.md"(?:(?!</li>).)*${why}`, "s"), "a file of it is no more the one to take than its words");
+    }
+    assert.match(old.column, new RegExp(`download="[^"]*${third}[^"]*"[^>]*>${ui("tasks.downloadEarlier")}<`), "it can still be taken, under a name that says which it is");
+    assert.equal(old.items.find((item: any) => item.place === "notice.md")?.revision, 3);
+    localLanguage(lang);
+    assert.equal(draftName("notice.md", 3), "notice " + third + ".md");
+    assert.equal(draftName("notice.md"), "notice.md");
+    assert.deepEqual(old.items.map(({ title, version, outdated }: any) => [title, version, outdated]),
+      [["notice.md", undefined, why], [ui("tasks.result"), 2, undefined], [ui("tasks.result"), 3, why]]);
+    for (const html of [now.column, now.list]) assert.ok(!html.includes(why));
+    assert.match(now.column, new RegExp(`download="Notice\\.txt"[^>]*>${ui("tasks.download")}<`));
+    assert.deepEqual(old.lines.entries.flatMap(({ review }: any) => review ? [review.state] : []), ["superseded", "stopped", "failed"]);
+    // The host counts the versions. Until the story is here nothing else is known of the ones before.
+    assert.ok((await shown({ overtaken }, [])).list.includes(third));
+  }
+  // A part that was sent on again has its last answer still, and it does not pass for the next one.
+  setLanguage("en");
+  const { session, store, works } = await gathered([pair("2", "Gate", "gate.md"), pair("3", "Boat", "boat.md", { overtaken })], checked), why = ui("views.result.changed");
+  assert.deepEqual(works.items.map(({ title, outdated }: any) => [title, outdated]), [["gate.md", undefined], ["Gate", undefined], ["boat.md", why], ["Boat", why]]);
+  const { items } = Overview({ store, pane: { tab: "artifacts" }, subject: session, visit() {}, artifacts: [] }).props.groups.find(({ id }: any) => id === "parts");
+  assert.deepEqual(items.map(({ name, outdated }: any) => [name, outdated]), [["Gate", undefined], ["gate.md", undefined], ["Boat", why], ["boat.md", why]]);
 });
