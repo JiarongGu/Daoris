@@ -75,7 +75,7 @@ export function KnowledgeNoteDialog({ note, onSubmit, onClose }: KnowledgeNoteDi
       <div className="du-context-stack">
         <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={(event) => setTitle(event.target.value)} />}</Field>
         <Field label={w.noteBody} error={tried && !text.trim() && common.required} side={text && `${common.about} ${common.tokens(compactNumber(estimateTokens(text)))}`}>
-          {(field) => <Area {...field} data-first autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={(event) => setText(event.target.value)} />}
+          {(field) => <Area {...field} data-autofocus="" autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={(event) => setText(event.target.value)} />}
         </Field>
       </div>
     </Dialog>

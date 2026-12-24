@@ -73,7 +73,7 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
         </div>
       )}
       <Field label={replaces ? w.text : w.textAdd} error={tried && (!text ? common.required : same && w.unchanged)}>
-        {(field) => <Area {...field} data-first value={value.text} minRows={2} maxRows={10} placeholder={w.textPlaceholder} onChange={(event) => setValue({ ...value, text: event.target.value })} />}
+        {(field) => <Area {...field} data-autofocus="" value={value.text} minRows={2} maxRows={10} placeholder={w.textPlaceholder} onChange={(event) => setValue({ ...value, text: event.target.value })} />}
       </Field>
       {replaces && text && !same && (
         <div className="du-context-field"><div className="du-context-field-top"><span>{w.preview}</span></div><div className="du-context-revision-text"><TextDiff before={replaces.text} after={text} /></div></div>

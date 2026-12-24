@@ -7,6 +7,16 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\LICENSE" Pack="true" PackagePath="" />
-    <None Include="$(MSBuildThisFileDirectory)..\docs\rebuild\$(PackageGuide)" Pack="true" PackagePath="README.md" />
   </ItemGroup>
+  <!-- A local package has no repository URL. Keep source paths readable without offering broken links. -->
+  <Target Name="PackageGuideText" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_Guide>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\docs\rebuild\$(PackageGuide)'))</_Guide>
+      <_Guide>$([System.Text.RegularExpressions.Regex]::Replace($(_Guide), '\[([^\]\r\n]+)\]\((?!#|[a-zA-Z]+:)([^)\s]+)\)', '$1 (`$2`)'))</_Guide>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)README.md" Lines="$([MSBuild]::Escape($(_Guide)))" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)README.md" Pack="true" PackagePath="README.md" />
+    </ItemGroup>
+  </Target>
 </Project>

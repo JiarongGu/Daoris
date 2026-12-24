@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { useRoving } from "../../foundation/hooks.ts";
+import { useMenuKeys } from "../../foundation/float.ts";
 import { clamp, cx, isComposing } from "../../foundation/utils.ts";
-import { Popup } from "../parts/popup.tsx";
+import { Popup, type PopupProps } from "../parts/popup.tsx";
 import { useDocumentWords } from "../words.tsx";
 import "./zoom.css";
 
@@ -28,12 +28,17 @@ export interface ZoomControlProps extends Omit<HTMLAttributes<HTMLDivElement>, "
   fits?: boolean;
 }
 
+/** 按键只在菜单开着时才听，所以单独成一个组件。 */
+function ZoomMenu(props: PopupProps) {
+  const keys = useMenuKeys({ onClose: props.onClose });
+  return <Popup {...props} role="menu" align="center" takeFocus className="du-documents-menu" onKeyDown={keys} />;
+}
+
 export function ZoomControl({ value, scale = typeof value === "number" ? value : 1, onChange, steps = zoomSteps, fits = true, className, ...rest }: ZoomControlProps) {
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const menu = useId();
-  const roving = useRoving({ selector: "[role='menuitemradio']", orientation: "vertical" });
   const choose = (next: ZoomLevel) => { onChange(next); setOpen(false); };
   const item = (next: ZoomLevel, label: string, chosen: boolean): ReactNode => (
     <button key={label} type="button" role="menuitemradio" aria-checked={chosen} tabIndex={-1} data-autofocus={chosen ? "" : undefined} onClick={() => choose(next)}>
@@ -47,10 +52,10 @@ export function ZoomControl({ value, scale = typeof value === "number" ? value :
       <button ref={button} type="button" className="du-documents-zoom-value" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menu : undefined} onClick={() => setOpen(!open)}>{Math.round(scale * 100)}%</button>
       <IconButton size="sm" icon="plus" label={words.zoomIn} shortcut="mod+plus" disabled={scale >= steps[steps.length - 1] - 0.001} onClick={() => onChange(stepZoom(scale, 1, steps))} />
       {open && (
-        <Popup id={menu} role="menu" aria-label={words.zoom} anchor={button.current} align="center" takeFocus onClose={() => setOpen(false)} className="du-documents-menu" onKeyDown={roving}>
+        <ZoomMenu id={menu} aria-label={words.zoom} anchor={button.current} onClose={() => setOpen(false)}>
           {fits && <>{item("width", words.fitWidth, value === "width")}{item("page", words.fitPage, value === "page")}<hr /></>}
           {listed.map((step) => item(step, step === 1 ? `${words.actualSize}（100%）` : `${Math.round(step * 100)}%`, typeof value === "number" && Math.abs(value - step) < 0.005))}
-        </Popup>
+        </ZoomMenu>
       )}
     </div>
   );

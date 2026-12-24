@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clock } from "../core/format.ts";
-import { enterModal } from "../../foundation/layers.ts";
+import { useModal } from "../../foundation/modal.ts";
 import { cx, IconButton, isComposing, useNow } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import { SlideFit, type Slide } from "./Deck.tsx";
@@ -22,7 +22,6 @@ export interface SlideShowProps {
 /** 放映。方向键、空格、翻页笔都能翻；数字加回车跳页，B 黑屏，N 开关备注，Esc 结束。 */
 export function SlideShow({ title, slides, startAt, width = 1280, height = 720, presenter = false, renderSlide, onClose }: SlideShowProps) {
   const t = useArtifactWords();
-  const node = useRef<HTMLDialogElement>(null);
   const visible = slides.filter((slide) => !slide.hidden || slide.id === startAt);
   const [at, setAt] = useState(() => Math.max(0, visible.findIndex((slide) => slide.id === startAt)));
   const [ended, setEnded] = useState(false);
@@ -37,20 +36,16 @@ export function SlideShow({ title, slides, startAt, width = 1280, height = 720, 
   const slide = visible[at];
   const next = visible[at + 1];
 
+  const leave = () => onClose((slide ?? visible[0])?.id ?? "");
+  const modal = useModal({ onLeave: leave, focus: (dialog) => dialog });
+  // 排在上面之后：先打开，再放大到全屏。
   useLayoutEffect(() => {
-    const dialog = node.current;
+    const dialog = modal.ref.current;
     if (!dialog) return;
-    const before = document.activeElement;
-    if (!dialog.open) dialog.showModal();
-    const away = enterModal();
-    dialog.focus();
     // 能全屏就全屏；浏览器或外壳不许时，铺满窗口照样能放。
     void dialog.requestFullscreen?.().catch(() => undefined);
     return () => {
-      away();
       if (document.fullscreenElement === dialog) void document.exitFullscreen().catch(() => undefined);
-      dialog.close();
-      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
   const stir = () => {
@@ -60,7 +55,6 @@ export function SlideShow({ title, slides, startAt, width = 1280, height = 720, 
   };
   useEffect(() => { stir(); return () => clearTimeout(wake.current); }, []);
 
-  const leave = () => onClose((slide ?? visible[0])?.id ?? "");
   const go = (to: number) => {
     setBlack(false);
     if (to >= visible.length) { setEnded(true); return; }
@@ -73,10 +67,11 @@ export function SlideShow({ title, slides, startAt, width = 1280, height = 720, 
 
   if (!slide) return null;
   return (
-    <dialog ref={node} aria-label={t.slides.showing(title)} tabIndex={-1} className={cx("du-artifacts-show", speaking && "du-artifacts-show-speaking")} data-idle={(idle && !speaking) || undefined} data-theme="dark"
-      onCancel={(event) => { event.preventDefault(); leave(); }} onPointerMove={stir}
+    <dialog {...modal} aria-label={t.slides.showing(title)} tabIndex={-1} className={cx("du-artifacts-show", speaking && "du-artifacts-show-speaking")} data-idle={(idle && !speaking) || undefined} data-theme="dark"
+      onPointerMove={stir}
       onKeyDown={(event) => {
-        event.stopPropagation();
+        modal.onKeyDown(event);
+        if (event.defaultPrevented) return;
         if (isComposing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
         if (/^\d$/u.test(event.key)) { digits.current = (digits.current + event.key).slice(-3); return; }
         const typed = Number(digits.current);
@@ -90,7 +85,6 @@ export function SlideShow({ title, slides, startAt, width = 1280, height = 720, 
         else if (event.key === "End") go(visible.length - 1);
         else if (event.key.toLowerCase() === "b" || event.key === ".") setBlack(!black);
         else if (event.key.toLowerCase() === "n") setSpeaking(!speaking);
-        else if (event.key === "Escape") leave();
         else return;
         event.preventDefault();
       }}>

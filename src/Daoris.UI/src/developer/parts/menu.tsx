@@ -1,13 +1,9 @@
 /** 小菜单：放在浏览器顶层，不会被滚动容器剪掉。 */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { type IconSource, renderIcon } from "../../foundation/icon.tsx";
 import { IconButton } from "../../foundation/button.tsx";
-import { useTypeahead } from "../../foundation/hooks.ts";
-import { enterLayer, viewSize } from "../../foundation/layers.ts";
-import { place } from "../../foundation/place.ts";
-import { findByPrefix } from "../../foundation/search.ts";
+import { useMenuFloat } from "../../foundation/float.ts";
 import { Shortcut } from "../../foundation/shortcut.tsx";
-import { useLatest } from "../hooks/basics.ts";
 
 export interface MenuAction {
   id: string;
@@ -26,76 +22,12 @@ export type MenuEntry = MenuAction | "separator";
 /** 菜单靠着谁开：一个元素，或屏幕上的一点。 */
 export type MenuAnchor = HTMLElement | { x: number; y: number };
 
-/** 把已经放进顶层的浮层摆到锚旁边。 */
-export function moveTo(node: HTMLElement, anchor: MenuAnchor, align: "start" | "end"): void {
-  const box = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : { left: anchor.x, top: anchor.y, width: 0, height: 0 };
-  // 靠右的按钮让浮层往左展开。
-  const right = align === "end" || box.left + node.offsetWidth > window.innerWidth - 8;
-  const spot = place(box, { width: node.offsetWidth, height: node.offsetHeight }, viewSize(),
-    { side: "bottom", align: right ? "end" : "start", gap: 4 });
-  node.style.left = `${spot.left}px`;
-  node.style.top = `${spot.top}px`;
-}
-
 export function Menu({ anchor, items, label, onClose, header }: {
   anchor: MenuAnchor; items: readonly MenuEntry[]; label: string; onClose: () => void; header?: ReactNode;
 }) {
-  const root = useRef<HTMLDivElement>(null);
-  const close = useLatest(onClose);
-  const typed = useTypeahead();
-
-  useLayoutEffect(() => {
-    const node = root.current;
-    if (!node) return;
-    const back = document.activeElement;
-    if (!node.matches(":popover-open")) node.showPopover();
-    moveTo(node, anchor, "start");
-    node.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
-    return () => {
-      // 焦点还在菜单里（或已随菜单消失）才还回去；选中的动作可能已把它带去别处。
-      const now = document.activeElement;
-      if ((now === document.body || now === null || node.contains(now)) && back instanceof HTMLElement && back.isConnected) {
-        back.focus({ preventScroll: true });
-      }
-    };
-  }, [anchor]);
-
-  useEffect(() => {
-    const holds = (target: Node) => !!root.current?.contains(target) || (anchor instanceof HTMLElement && anchor.contains(target));
-    const leave = () => close.current();
-    const scrolled = (event: Event) => { if (!(event.target instanceof Node && holds(event.target))) leave(); };
-    // Escape 由菜单自己接，和 Tab 一起处理。
-    const out = enterLayer({ holds, onOutside: leave });
-    window.addEventListener("scroll", scrolled, true);
-    window.addEventListener("resize", leave);
-    window.addEventListener("blur", leave);
-    return () => {
-      out();
-      window.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener("resize", leave);
-      window.removeEventListener("blur", leave);
-    };
-  }, [anchor, close]);
-
-  const press = (event: KeyboardEvent) => {
-    event.stopPropagation();
-    const options = [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
-    const at = options.indexOf(document.activeElement as HTMLElement);
-    let next = -1;
-    if (event.key === "ArrowDown") next = (at + 1) % options.length;
-    else if (event.key === "ArrowUp") next = (at - 1 + options.length) % options.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = options.length - 1;
-    else if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); onClose(); return; }
-    else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      next = findByPrefix(options, at, typed(event.key), (option) => option.textContent);
-    } else return;
-    event.preventDefault();
-    options[next]?.focus();
-  };
-
+  const float = useMenuFloat({ anchor: () => anchor, gap: 4, onClose });
   return (
-    <div ref={root} className="du-developer-menu" role="menu" aria-label={label} popover="manual" onKeyDown={press}>
+    <div {...float} className="du-developer-menu" role="menu" aria-label={label}>
       {header && <div className="du-developer-menu-header">{header}</div>}
       {items.map((item, index) => item === "separator" ? <hr key={`line-${index}`} /> : (
         <button

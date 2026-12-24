@@ -313,8 +313,8 @@ failed attempt or a copy still returning cannot wake its dependents. A wait on
 already settled work returns immediately. A partial wait names only unfinished tasks.
 Yield whenever the reply says `waiting`.
 The task cannot be claimed while waiting, and a `hand_back` then submits nothing. Each settlement removes
-its id from outstanding waits. The last one commits `task.woken@1` with the settlement
-and records an offer for a live holder unless that holder is stopping. An unheld
+its id from outstanding waits. No fact of its own says that a task woke: [the board](161-work-facts.md) works it out from the settlement and
+gives an unheld task that had a writer, or whose own part came back, `Due` as `woken`. The last settlement records `task.offered@1` for a live holder unless that holder is stopping. An unheld
 waiter becomes ready, a held one returns to working. Retrying the offer or replaying
 the board cannot create another wake. A later wait for an ordinary task names the task that
 settled, even when the same writer previously waited for delegated replies.

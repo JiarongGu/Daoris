@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type ToggleEvent } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useMenuFloat } from "../foundation/float.ts";
+import { Segments as Choices, type SegmentsProps as ChoiceProps } from "../foundation/segments.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
 import { Button, IconButton, type ButtonSize } from "../foundation/button.tsx";
 import { cx } from "./core/hooks.ts";
@@ -40,47 +42,11 @@ export interface Option<T extends string = string> {
   icon?: MediaIconName;
 }
 
-const forward = ["ArrowRight", "ArrowDown"];
-const backward = ["ArrowLeft", "ArrowUp"];
+export type SegmentsProps<T extends string> = Pick<ChoiceProps<T>, "label" | "value" | "onChange" | "disabled"> & { options: readonly Option<T>[]; className?: string };
 
-export interface SegmentsProps<T extends string> {
-  label: string;
-  value: T;
-  options: readonly Option<T>[];
-  onChange: (value: T) => void;
-  disabled?: boolean;
-  className?: string;
-}
-
-/** 并排放得下的几个选项，选一个。方向键走到哪就选到哪。 */
-export function Segments<T extends string>({ label, value, options, onChange, disabled, className }: SegmentsProps<T>) {
-  const group = useRef<HTMLDivElement>(null);
-  const known = options.some((option) => option.value === value);
-  const walk = (event: KeyboardEvent, index: number) => {
-    const by = forward.includes(event.key) ? 1 : backward.includes(event.key) ? -1 : 0;
-    if (!by) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const next = (index + by + options.length) % options.length;
-    onChange(options[next].value);
-    group.current?.querySelectorAll<HTMLButtonElement>("[role=radio]")[next]?.focus();
-  };
-  return (
-    <div ref={group} role="radiogroup" aria-label={label} className={cx("du-media-segments", className)}>
-      {options.map((option, index) => {
-        const checked = option.value === value;
-        return (
-          <button key={option.value} type="button" role="radio" aria-checked={checked} disabled={disabled}
-            tabIndex={checked || (!known && index === 0) ? 0 : -1}
-            onClick={() => onChange(option.value)} onKeyDown={(event) => walk(event, index)}>
-            {option.icon && <Icon name={option.icon} size={16} />}
-            <span>{option.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/** 并排放得下的几个选项，选一个。 */
+export const Segments = <T extends string>({ options, className, ...rest }: SegmentsProps<T>) =>
+  <Choices {...rest} className={cx("du-media-segments", className)} options={options.map(({ icon, ...option }) => ({ ...option, icon: icon && <Icon name={icon} size={16} /> }))} />;
 
 export interface MenuGroup {
   label: string;
@@ -101,90 +67,39 @@ export interface MenuProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-/** 贴着按钮放：哪边宽敞往哪边开。 */
-function place(menu: HTMLElement, trigger: HTMLElement) {
-  const { clientWidth, clientHeight } = document.documentElement;
-  const box = trigger.getBoundingClientRect();
-  const above = box.top > clientHeight - box.bottom;
-  const endwise = box.left + box.width / 2 > clientWidth / 2;
-  Object.assign(menu.style, {
-    top: above ? "auto" : `${box.bottom + 6}px`,
-    bottom: above ? `${clientHeight - box.top + 6}px` : "auto",
-    left: endwise ? "auto" : `${Math.max(8, box.left)}px`,
-    right: endwise ? `${Math.max(8, clientWidth - box.right)}px` : "auto",
-    maxHeight: `${Math.max(120, (above ? box.top : clientHeight - box.bottom) - 16)}px`,
-  });
-}
-
-/**
- * 一组或几组单选的菜单。用平台的 popover：浮在最上层，全屏和对话框里也不会被裁掉，
- * 点外面和 Escape 会收起，焦点自己回到按钮。
- */
+/** 一组或几组单选的菜单。默认往上开：按钮多在画面下沿，底下没有地方。 */
 export function Menu({ label, groups, icon, children, size, pressed, disabled, onOpenChange }: MenuProps) {
-  const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-
-  // 页面一滚，菜单就和按钮脱开了，干脆收起
-  useEffect(() => {
-    const scroll = (event: Event) => {
-      const element = menu.current;
-      if (!element?.matches(":popover-open") || (event.target instanceof Node && element.contains(event.target))) return;
-      element.hidePopover();
-    };
-    window.addEventListener("scroll", scroll, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", scroll, { capture: true });
-  }, []);
-
-  const before = (event: ToggleEvent<HTMLDivElement>) => {
-    if (event.newState === "open" && trigger.current) place(event.currentTarget, trigger.current);
-  };
-  const after = (event: ToggleEvent<HTMLDivElement>) => {
-    const open = event.newState === "open";
-    onOpenChange?.(open);
-    if (!open) return;
-    const items = event.currentTarget;
-    (items.querySelector<HTMLElement>("[aria-checked=true]") ?? items.querySelector<HTMLElement>("button"))?.focus();
-  };
-  const walk = (event: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
-      : forward.includes(event.key) ? (at + 1) % items.length
-        : backward.includes(event.key) ? (at - 1 + items.length) % items.length : -1;
-    // 菜单开着时，字母和方向键不该再去控制播放
-    event.stopPropagation();
-    if (event.key === "Tab") menu.current?.hidePopover();
-    if (next < 0) return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
-
-  const open = { ref: trigger, size, disabled, tone: pressed ? "accent" as const : undefined, popoverTarget: id, "aria-haspopup": "menu" as const };
+  const [open, setOpen] = useState(false);
+  const change = (next: boolean) => { setOpen(next); onOpenChange?.(next); };
+  const opener = { ref: trigger, size, disabled, tone: pressed ? "accent" as const : undefined, "aria-haspopup": "menu" as const, "aria-expanded": open, onClick: () => change(!open) };
   return (
     <>
       {children
-        ? <Button {...open} variant="ghost" icon={icon && <Icon name={icon} />} aria-label={label} aria-pressed={pressed} hint={label}>{children}</Button>
-        : <IconButton {...open} icon={<Icon name={icon ?? "more"} size={size === "sm" ? 16 : 18} />} label={label} pressed={pressed} />}
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="du-media-menu"
-        onBeforeToggle={before} onToggle={after} onKeyDown={walk}>
-        {groups.map((group) => (
-          <div key={group.label} role="group" aria-label={group.label}>
-            {groups.length > 1 && <div className="du-media-menu-title" aria-hidden="true">{group.label}</div>}
-            {group.options.map((option) => (
-              <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === group.value} tabIndex={-1}
-                onClick={() => {
-                  group.onChange(option.value);
-                  menu.current?.hidePopover();
-                }}>
-                <span className="du-media-menu-mark"><Icon name="check" size={15} /></span>
-                {option.label}
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
+        ? <Button {...opener} variant="ghost" icon={icon && <Icon name={icon} />} aria-label={label} aria-pressed={pressed} hint={label}>{children}</Button>
+        : <IconButton {...opener} icon={<Icon name={icon ?? "more"} size={size === "sm" ? 16 : 18} />} label={label} pressed={pressed} />}
+      {open && <Groups label={label} groups={groups} anchor={trigger} onClose={() => change(false)} />}
     </>
+  );
+}
+
+function Groups({ label, groups, anchor, onClose }: Pick<MenuProps, "label" | "groups"> & { anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
+  const float = useMenuFloat({ anchor: () => anchor.current, side: "top", align: "center", onClose });
+  return (
+    <div {...float} role="menu" aria-label={label} className="du-media-menu">
+      {groups.map((group) => (
+        <div key={group.label} role="group" aria-label={group.label}>
+          {groups.length > 1 && <div className="du-media-menu-title" aria-hidden="true">{group.label}</div>}
+          {group.options.map((option) => (
+            <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === group.value} tabIndex={-1}
+              onClick={() => { group.onChange(option.value); onClose(); }}>
+              <span className="du-media-menu-mark"><Icon name="check" size={15} /></span>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 

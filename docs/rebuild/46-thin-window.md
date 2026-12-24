@@ -16,8 +16,9 @@ routes and emits the two events. The [console](51-surface.md#3-console) uses the
 [feed](../../src/Daoris.Host/WindowFeed.cs) in its own process when the desktop is closed.
 [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [host tests](../../tests/Daoris.Host.Tests/HostFixture.cs) can use SQLite, fake programs and a
-controlled clock. Host registers [Codex](45-codex-driver.md) and [Claude](42-claude-driver.md) for either seat
-with [measured admission](50-admission.md), a five-second
+controlled clock. Either seat starts with the same [extensions](../../src/Daoris.Drivers/Installed.cs): [Codex](45-codex-driver.md),
+[Claude](42-claude-driver.md), [Grok](74-grok.md), the [programs described for ACP](120-acp-programs.md) and the plugin format. Those a person
+installed join them. Host adds [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 

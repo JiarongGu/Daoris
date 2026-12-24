@@ -1,9 +1,35 @@
 # Task archive
 
-Completed work, with the date it closed and what shipped. `TASKS.md` holds only open items; this file is
-the per-task record. Entries preserve their original wording so the archive stays faithful.
+Each delivery records what shipped and where to find its evidence. `TASKS.md` holds open items. Earlier entries retain their original wording.
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
+
+## Desktop and collaboration
+
+Built from 22 December 2026 onwards. The groups below continue from note 74. Each note records the behaviour tried and what remains
+to be shown. The separate [window run](../ROADMAP.md#s1-the-loop-passes-once-for-real) is still open.
+
+| What a person gets | Notes |
+|---|---|
+| Rules a role sets are kept by whichever maker runs, or the maker is passed over | [80](rebuild/80-effective.md) |
+| Checks that do not repeat what was proved | [81](rebuild/81-checkwork.md) |
+| One desktop for conversations, tasks and settings: going back, archiving, search, the pane beside, a preview | [87](rebuild/87-return.md), [89](rebuild/89-design-kit.md) to [98](rebuild/98-gallery.md), [105](rebuild/105-desktop.md), [112](rebuild/112-window-layout.md), [113](rebuild/113-application-menus.md), [116](rebuild/116-finding-a-conversation.md), [184](rebuild/184-starting-a-conversation.md) to [187](rebuild/187-session-list.md) |
+| A component library of its own | [99](rebuild/99-independent-ui.md) |
+| Extensions that add services, panels, drivers and formats, also built outside this repository | [88](rebuild/88-plugin-displays.md), [100](rebuild/100-plugin-services.md), [109](rebuild/109-extensions-at-work.md), [142](rebuild/142-independent-consumers.md) to [144](rebuild/144-extension-consumers.md), [165](rebuild/165-mcp-tools.md) |
+| Results that outlast the room, their versions and their files | [101](rebuild/101-results-kept.md), [103](rebuild/103-materials.md), [115](rebuild/115-what-a-reply-hands-over.md), [123](rebuild/123-results-at-a-glance.md), [125](rebuild/125-results-worth-a-look.md), [129](rebuild/129-which-file-which-change.md), [133](rebuild/133-looking-through-what-was-made.md), [147](rebuild/147-one-line-for-an-output.md), [178](rebuild/178-batches-of-files.md), [182](rebuild/182-many-files-at-once.md), [183](rebuild/183-many-files-at-once.md) |
+| Reading a reply, its work and its context | [114](rebuild/114-reading-a-reply.md), [122](rebuild/122-overview-beside.md), [124](rebuild/124-arranging-the-overview.md), [126](rebuild/126-context-beside-the-model.md) to [128](rebuild/128-work-inside-a-reply.md), [130](rebuild/130-model-window.md) to [132](rebuild/132-reading-back.md), [174](rebuild/174-entry-counts.md) |
+| Going on after a restart, a limit or a change of hands without doing it twice | [104](rebuild/104-recovery.md), [121](rebuild/121-sources-in-a-handover.md), [150](rebuild/150-what-the-person-said.md), [171](rebuild/171-taking-over.md), [172](rebuild/172-going-on-from-a-long-exchange.md), [175](rebuild/175-files-already-read.md), [177](rebuild/177-going-back-to-the-original.md), [179](rebuild/179-told-once.md), [204](rebuild/204-the-same-writer-after-a-restart.md), [206](rebuild/206-going-on-tomorrow.md) to [208](rebuild/208-a-report-after-restart.md) |
+| What waits for the person, answered where it stands | [107](rebuild/107-waiting.md), [119](rebuild/119-coming-back.md) |
+| Roles, settings and the person's own setup | [108](rebuild/108-settings-at-work.md), [111](rebuild/111-drafting-a-role.md), [117](rebuild/117-your-own-setup.md) |
+| Companions, several in one chat, and work between projects and conversations | [106](rebuild/106-members.md), [110](rebuild/110-where-work-starts.md), [118](rebuild/118-asking-a-colleague.md), [134](rebuild/134-projects-at-the-left.md) to [138](rebuild/138-chosen-folders-and-conversations.md), [149](rebuild/149-following-what-you-gave-away.md), [151](rebuild/151-companions.md) to [153](rebuild/153-what-changed-their-mind.md), [156](rebuild/156-usual-companions.md), [159](rebuild/159-who-to-talk-to.md), [162](rebuild/162-a-face-for-a-companion.md), [166](rebuild/166-where-a-companion-works.md) to [170](rebuild/170-who-works-where.md), [180](rebuild/180-files-between-colleagues.md), [205](rebuild/205-between-conversations.md) |
+| Projects in WSL, on a share and across many repositories | [102](rebuild/102-execution.md), [139](rebuild/139-wsl.md), [154](rebuild/154-wsl-files.md), [155](rebuild/155-following-lines.md), [160](rebuild/160-repositories-on-a-share.md), [181](rebuild/181-long-files-in-wsl-and-on-a-share.md) |
+| Packages another program can use | [140](rebuild/140-packages.md), [141](rebuild/141-package-boundaries.md), [145](rebuild/145-accounts.md), [146](rebuild/146-repositories.md), [148](rebuild/148-ending-programs.md), [157](rebuild/157-lesson-history.md), [158](rebuild/158-commands.md), [161](rebuild/161-work-facts.md), [163](rebuild/163-context-package.md), [164](rebuild/164-project-dependencies.md), [176](rebuild/176-sharing-a-machine.md) |
+| Any model on any account: programs that speak ACP, choosing a model and effort, changing them in place, signing in | [120](rebuild/120-acp-programs.md), [173](rebuild/173-another-model.md), [188](rebuild/188-model-catalogue.md) to [203](rebuild/203-browser-sign-in.md) |
+
+The whole-tree review on 2026-12-24 led to the corrections from note 209 on. [The roadmap](../ROADMAP.md#what-comes-next)
+records what to try together in the window.
+
+## Landed
 
 - **A session changes hands (2026-12-22).** [Grok joins the team](rebuild/74-grok.md). One editor invented
   a passphrase and a second completed the same session. A third maker checked the bilingual notice.

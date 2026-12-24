@@ -42,7 +42,8 @@
   outline-offset: 1px;
 }
 
-.du-documents-segments > button > span {
+.du-documents-segments > button > small {
+  font-size: inherit;
   color: var(--du-faint);
   font-weight: var(--du-weight-normal);
   font-variant-numeric: tabular-nums;

@@ -136,7 +136,7 @@ function Inside({ usage, name, status, error, onRetry, asides, onCompact, compac
     <div className="du-context-gauge-inside" onKeyDown={scroll} onFocus={() => { held.current = true; }} onBlur={(event) => { held.current = false; onLeave(event); }}>
       <header className="du-context-gauge-head">
         <div className="du-context-row du-context-between">
-          <h3 ref={title} tabIndex={-1} data-first="">{w.title}</h3>
+          <h3 ref={title} tabIndex={-1} data-autofocus="">{w.title}</h3>
           {name && <span className="du-context-faint du-context-small du-context-clip">{name}</span>}
         </div>
         {usage ? <UsageHead usage={usage} lit={lit} onLit={setLit} /> : status !== "loading" && <p className="du-context-gauge-from">{w.unread}</p>}

@@ -883,6 +883,7 @@
   "act.delegate": "Hand to a helper",
   "act.plan": "Update the plan",
   "act.other": "Use",
+  "act.within": "in {place}",
   "did.changed": "Changed {number} files",
   "did.changed.one": "Changed {number} file",
   "did.read": "Read {number} files",

@@ -90,7 +90,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
     <span ref={adder} className="du-data-filter-add">
       <Button size="sm" variant="ghost" icon="filter" aria-label={w.addFilter} aria-haspopup="menu" aria-expanded={adding !== null} onClick={(event) => setAdding(adding ? null : event.currentTarget)}>{rules.length ? undefined : w.addFilter}</Button>
       {adding && <Float anchor={adding} onClose={() => setAdding(null)} role="menu" label={w.filterBy} className="du-data-float-menu">
-        <MenuItems onDone={() => undefined} entries={fields.map((field) => ({ key: field.key, label: field.label, icon: field.icon ?? kindIcons[field.kind], onSelect: () => add(field) }))} />
+        <MenuItems onDone={() => setAdding(null)} entries={fields.map((field) => ({ key: field.key, label: field.label, icon: field.icon ?? kindIcons[field.kind], onSelect: () => add(field) }))} />
       </Float>}
     </span>
     {(rules.length > 0 || query) && <Button size="xs" variant="ghost" onClick={() => { onRulesChange([]); onQueryChange?.(""); }}>{w.clear}</Button>}

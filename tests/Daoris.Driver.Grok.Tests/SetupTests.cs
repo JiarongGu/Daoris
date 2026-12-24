@@ -75,6 +75,16 @@ public sealed class SetupTests
         foreach (var name in new[] { "tidy", "shared", "notes", "tool", "config.toml" }) Assert.Equal(BroughtState.Always, session.Found.Single(b => b.Name == name).State);
     }
 
+    // A person can have turned Grok's memory of other sessions on. A role that left its settings out, and a run that only sums up, start without it.
+    [Fact]
+    public async Task What_Grok_remembers_of_other_sessions_stays_out_where_its_settings_were_not_chosen()
+    {
+        await Everywhere();
+        foreach (var setup in new Setup[] { new([Instructions], []), Configuration.Setup.None })
+            Assert.Equal("0", (await Launched(setup)).Launch.Environment["GROK_MEMORY"]);
+        Assert.DoesNotContain("GROK_MEMORY", (await Launched(Configuration.Setup.Usual)).Launch.Environment.Keys);
+    }
+
     [Fact]
     public async Task An_account_signed_in_elsewhere_is_handed_the_person_s_instructions_and_skills_and_told_what_it_cannot_have()
     {

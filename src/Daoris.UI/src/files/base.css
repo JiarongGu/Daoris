@@ -54,7 +54,7 @@
 }
 
 .du-files-checkbox:focus-visible,
-.du-files-segment:focus-visible {
+.du-files-segments > button:focus-visible {
   outline: none;
   box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
 }
@@ -179,7 +179,7 @@
   background: var(--du-muted);
 }
 
-.du-files-segment {
+.du-files-segments > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -199,17 +199,17 @@
   transition: background-color var(--du-fast, 110ms), color var(--du-fast, 110ms);
 }
 
-.du-files-segment:hover {
+.du-files-segments > button:hover {
   color: var(--du-ink);
 }
 
-.du-files-segment[aria-checked="true"] {
+.du-files-segments > button[aria-checked="true"] {
   background: var(--du-raised, var(--du-surface));
   color: var(--du-ink);
   box-shadow: 0 0 0 0.5px var(--du-line), var(--du-shadow-1, none);
 }
 
-.du-files-segment-count {
+.du-files-segments > button > small {
   color: var(--du-faint, var(--du-subtle));
   font-size: var(--du-text-2xs, 11px);
   font-variant-numeric: tabular-nums;
@@ -385,10 +385,6 @@
 }
 
 /* ---------- 菜单 ---------- */
-
-.du-files-menu-frame {
-  display: contents;
-}
 
 .du-files-menu {
   position: fixed;

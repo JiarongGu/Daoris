@@ -19,7 +19,7 @@ a distribution is opened or a command is parsed should be possible to develop an
 | `src/Packages/Daoris.Runtime.Context` | [What an agent has before it](163-context-package.md): where each part came from, how full it is, how room is made and what the next agent gets | Runtime.Protocol |
 | `src/Packages/Daoris.Runtime.Facts` | Read and write session events and follow [lesson history](157-lesson-history.md) | Kernel, Configuration.Protocol, Runtime.Protocol, Runtime.Context |
 | `src/Packages/Daoris.Delivery.Facts` | What the record says of a check, a reading and a landing | Runtime.Protocol |
-| `src/Packages/Daoris.Work.Facts` | [The shared work](161-work-facts.md) across conversations and projects: who has it, what is out and what came back | Kernel, Configuration.Protocol, Runtime.Protocol, Runtime.Facts, Delivery.Facts |
+| `src/Packages/Daoris.Work.Facts` | [The shared work](161-work-facts.md) across conversations and projects: who has it, what is out and what came back | Kernel, Configuration.Protocol, Runtime.Protocol, Runtime.Context, Runtime.Facts, Delivery.Facts |
 | `src/Packages/Daoris.Map.Analysis` | [What projects provide and use](164-project-dependencies.md), read from any files, and whom a change reaches | None |
 | `src/Packages/Daoris.Map.Facts` | The same for the registered repositories, from the record | Kernel, Configuration.Protocol, Map.Analysis |
 | `src/Packages/Daoris.Views.Display` | Describe a panel that follows events | Kernel |
@@ -88,6 +88,9 @@ for LibGit2Sharp when consuming Git or Windows, Microsoft.Data.Sqlite when embed
 node tools/packages.ts 0.1.0-local.1 _fixtures/packages
 node tools/packages.ts 0.1.0-local.2 _fixtures/platform Daoris.Hal.Git Daoris.Hal.Wsl
 ```
+
+Each package carries its guide as the README from that build. Packing prints repository paths as text beside their labels.
+Use the matching checkout to follow them. External links stay live. The packages are not published anywhere yet.
 
 Reference `Daoris.Hal.Windows` alone for a complete Windows implementation. Create a `WindowsPlatform`
 and return the exit code if `platform.Enter(args)` supplies one, before parsing the application's own

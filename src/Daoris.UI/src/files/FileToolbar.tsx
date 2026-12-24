@@ -136,7 +136,7 @@ export function FileToolbar(props: FileToolbarProps) {
       {onLayoutChange && (
         <Segments
           label="布局"
-          iconsOnly
+          iconOnly
           value={layout}
           onChange={onLayoutChange}
           options={[

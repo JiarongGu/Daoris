@@ -63,6 +63,8 @@ Nothing reads or copies a sign-in, and no file of the person is changed.
   beside it. Codex reads its own `config.toml` for that, so its format stays Codex's concern.
 - **Grok's folder trust.** The launch always turns it on, because off lets a project's hooks run too. A folder the person trusts in
   Grok is read by Grok itself, and unchosen things there say `always`.
+- **Grok's memory.** Where the person turned it on, Grok keeps notes of its sessions and reads them in later ones. A role that did not
+  choose `settings`, and a run that only writes a summary, start with it off (`GROK_MEMORY=0`).
 - **Described [ACP programs](120-acp-programs.md)** read their own setup. The record says so in one line. They are handed the
   project's servers where the role chose them.
 

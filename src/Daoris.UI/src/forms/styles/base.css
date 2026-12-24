@@ -105,7 +105,6 @@
   width: max-content;
   max-width: min(max(480px, var(--du-forms-anchor, 0px)), calc(100vw - 16px));
   height: auto;
-  max-height: var(--du-forms-room, 340px);
   margin: 0;
   padding: 0;
   overflow: hidden;

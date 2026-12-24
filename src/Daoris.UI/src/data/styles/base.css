@@ -33,7 +33,7 @@
 
 .du-data-segments { display: inline-flex; gap: 2px; padding: 2px; border-radius: calc(var(--du-radius-sm) + 2px); background: var(--du-muted); }
 .du-data-segments button { display: inline-flex; align-items: center; gap: 5px; height: calc(var(--du-control-sm) - 4px); padding: 0 10px; border: 0; border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); font: inherit; font-size: var(--du-text-sm); line-height: 1; white-space: nowrap; cursor: pointer; }
-.du-data-segments[data-small] button { height: calc(var(--du-control-xs) - 2px); padding: 0 9px; font-size: var(--du-text-xs); }
+.du-data-segments-small button { height: calc(var(--du-control-xs) - 2px); padding: 0 9px; font-size: var(--du-text-xs); }
 .du-data-segments button:hover { color: var(--du-ink); }
 .du-data-segments button[aria-checked="true"] { background: light-dark(var(--du-surface), color-mix(in srgb, var(--du-ink) 15%, var(--du-muted))); color: var(--du-ink); box-shadow: var(--du-shadow-1); font-weight: var(--du-weight-medium); }
 

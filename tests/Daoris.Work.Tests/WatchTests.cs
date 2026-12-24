@@ -202,6 +202,25 @@ public sealed partial class BoardTests
     }
 
     [Fact]
+    public async Task Ordered_parts_do_not_falsely_call_for_help_while_the_first_is_being_staffed_and_the_next_waits()
+    {
+        var (task, holder) = await Staffed("parent");
+        var parts = (await Ask("split", new { task, children = Parts, ordered = true })).EnumerateArray().Select(Id).ToArray();
+        await Turn(holder, "Split. Waiting.");
+        Assert.Equal("staffing", (await Stands(parts[0])).Reason);
+        var second = await Stands(parts[1]);
+        Assert.Equal((Stand.Colleague, $"task/{parts[0]}"), (second.Is, second.On));
+        Assert.Null(second.With);
+        Assert.Equal(0, Told());
+        const string why = "The first part has no valid workspace.";
+        await RefuseCopy(CopyRefusedException.Invalid, why);
+        var told = (await Word()).Message.Message;
+        Assert.Equal(holder, told.Subject);
+        Assert.Contains(why, told.Body);
+        Assert.Equal(1, Told());
+    }
+
+    [Fact]
     public async Task A_notice_left_unread_does_not_keep_a_finished_result_from_its_reader()
     {
         var (task, _) = await Delegated(1);

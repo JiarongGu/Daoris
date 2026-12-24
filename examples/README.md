@@ -9,6 +9,9 @@ To share one computer among many agents or checks in a host of your own, start w
 There are two ways in. Both start with a folder and *Settings → Extensions → Add from a folder*. An agent you already have
 that speaks ACP needs neither code nor a build: [describe it](#a-program-that-speaks-acp).
 
+The commands below are written for `daoris-host`, the console program. There is no installer yet. In a source checkout write
+`dotnet run --project src/Daoris.Drivers --` in its place, as in `dotnet run --project src/Daoris.Drivers -- extension list`.
+
 | | A plugin | A native plugin |
 |---|---|---|
 | Brings | tools and skills for agents | a model driver, the system layer (HAL), a service on the bus, a window panel, a plugin format, or several at once |

@@ -6,8 +6,7 @@ import { useTypeahead } from "../../foundation/hooks.ts";
 import { findByPrefix } from "../../foundation/search.ts";
 import { composing, cx, mod, useControlled, useMergedRef } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
-import type { Placement } from "../core/placing.ts";
-import { Popup } from "../core/popup.tsx";
+import { Popup, type Placement } from "../core/popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
@@ -204,7 +203,6 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
         focus={search ? "first" : "none"}
         placement={placement}
         width={listWidth ?? (look === "quiet" ? undefined : "least")}
-        follow={rows}
         className="du-forms-picker"
       >
         {search ? (
@@ -424,7 +422,7 @@ export function MultiSelect<V extends OptionValue = string>(props: MultiSelectPr
           />
         </div>
       </Frame>
-      <Popup open={open && !still} onClose={() => setOpen(false)} anchor={frame} width="equal" follow={[rows, now.length]} className="du-forms-picker">
+      <Popup open={open && !still} onClose={() => setOpen(false)} anchor={frame} width="equal" className="du-forms-picker">
         <OptionList
           walk={walk}
           source={source}
@@ -588,7 +586,7 @@ export function Combobox(props: ComboboxProps) {
           }}
         />
       </Frame>
-      <Popup open={visible} onClose={() => setOpen(false)} anchor={frame} width="equal" follow={rows} className={cx("du-forms-picker", !aimed && "is-loose")}>
+      <Popup open={visible} onClose={() => setOpen(false)} anchor={frame} width="equal" className={cx("du-forms-picker", !aimed && "is-loose")}>
         <OptionList
           walk={walk}
           source={source}

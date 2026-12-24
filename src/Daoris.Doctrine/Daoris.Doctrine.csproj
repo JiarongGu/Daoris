@@ -9,7 +9,7 @@
     <PackageId>Daoris.Doctrine</PackageId>
     <ToolCommandName>daoris</ToolCommandName>
     <Description>Apply a repository's declared help entries and check its managed documents offline.</Description>
-    <PackageGuide>12-doctrine.md</PackageGuide>
+    <PackageGuide>../areas/doctrine.md</PackageGuide>
   </PropertyGroup>
   <Import Project="..\Package.props" />
   <ItemGroup>

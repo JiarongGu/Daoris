@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, type ComponentPropsWithRef, type Keyboa
 import { IconButton } from "../../foundation/button.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { Hint } from "../../foundation/hint.tsx";
+import { Segments as Choices, type SegmentsProps as ChoiceProps } from "../../foundation/segments.tsx";
 import { cx, isComposing, mergeRefs } from "../../foundation/utils.ts";
 import { useContextWords } from "../core/words.tsx";
 
@@ -98,36 +98,11 @@ export function SearchField({ value, onChange, label, placeholder, onEnter, onDo
   );
 }
 
-export interface SegmentOption<T extends string> { value: T; label: string; icon?: IconSource; count?: number; disabled?: boolean }
-export interface SegmentsProps<T extends string> {
-  label: string;
-  value: T;
-  options: readonly SegmentOption<T>[];
-  onChange: (value: T) => void;
-  /** 只画图标，名字放进提示。 */
-  iconOnly?: boolean;
-  className?: string;
-}
+export type SegmentsProps<T extends string> = Omit<ChoiceProps<T>, "className" | "size" | "iconSize"> & { className?: string };
 
-/** 几项里选一项，全部摆在面前。方向键直接换。 */
-export function Segments<T extends string>({ label, value, options, onChange, iconOnly, className }: SegmentsProps<T>) {
-  const roving = useRoving({ selector: "[role='radio']", orientation: "both", onMove: (node) => onChange(node.dataset.value as T) });
-  return (
-    <div role="radiogroup" aria-label={label} className={cx("du-context-segments", iconOnly && "du-context-segments-icons", className)} onKeyDown={roving}>
-      {options.map((option) => {
-        const on = option.value === value;
-        const button = (
-          <button key={option.value} type="button" role="radio" aria-checked={on} aria-label={iconOnly ? option.label : undefined} tabIndex={on ? 0 : -1} data-value={option.value} disabled={option.disabled} onClick={() => onChange(option.value)}>
-            {renderIcon(option.icon, 15)}
-            {!iconOnly && option.label}
-            {option.count !== undefined && <span className="du-context-count">{option.count}</span>}
-          </button>
-        );
-        return iconOnly ? <Hint key={option.value} content={option.label}>{button}</Hint> : button;
-      })}
-    </div>
-  );
-}
+/** 几项里选一项，全部摆在面前。 */
+export const Segments = <T extends string>({ className, ...rest }: SegmentsProps<T>) =>
+  <Choices {...rest} className={cx("du-context-segments", rest.iconOnly && "du-context-segments-icons", className)} />;
 
 export interface SwitchProps { checked: boolean; onChange: (checked: boolean) => void; label: string; disabled?: boolean; busy?: boolean; describedBy?: string }
 

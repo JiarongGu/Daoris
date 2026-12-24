@@ -1,7 +1,7 @@
 /* 面板里的几样小控件：开关、分段。 */
 import { useId, type CSSProperties, type ReactNode } from "react";
-import { useRoving } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Segments as Choices } from "../../foundation/segments.tsx";
 import { cx } from "../../foundation/utils.ts";
 import "../styles/controls.css";
 
@@ -40,18 +40,9 @@ export interface SegmentsProps {
 }
 
 export function Segments({ label, value, options, onChange, block, wrap, size = "md" }: SegmentsProps) {
-  const roving = useRoving({ selector: "[role=radio]", onMove: node => onChange(node.dataset.id ?? "") });
-  const inside = options.some(option => option.id === value);
   const longest = wrap ? Math.max(...options.map(option => option.label.length)) : 0;
   const columns = Math.min(options.length, longest > 11 ? 2 : longest > 7 || options.length === 5 || options.length === 6 ? 3 : 4);
-  return (
-    <div role="radiogroup" aria-label={label} className={cx("du-prompt-segments", block && "du-prompt-segments-block", wrap && "du-prompt-segments-wrap")} data-size={size} style={wrap ? { "--_columns": columns } as CSSProperties : undefined} onKeyDown={roving}>
-      {options.map((option, i) => (
-        <button key={option.id} type="button" role="radio" data-id={option.id} aria-checked={option.id === value} aria-disabled={option.unavailable ? true : undefined}
-          title={option.unavailable ?? option.detail} tabIndex={option.id === value || (!inside && i === 0) ? 0 : -1} onClick={() => { if (!option.unavailable) onChange(option.id); }}>
-          {option.icon && <Icon name={option.icon} size={15} />}<span>{option.label}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <Choices label={label} value={value} onChange={onChange} size={size} style={wrap ? { "--_columns": columns } as CSSProperties : undefined}
+    className={cx("du-prompt-segments", block && "du-prompt-segments-block", wrap && "du-prompt-segments-wrap")}
+    options={options.map(({ id, label: name, icon, unavailable, detail }) => ({ value: id, label: name, icon, blocked: unavailable, hint: detail }))} />;
 }

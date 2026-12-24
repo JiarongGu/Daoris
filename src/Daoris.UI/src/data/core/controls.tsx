@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Hint } from "../../foundation/hint.tsx";
-import { useRoving } from "../../foundation/hooks.ts";
-import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
+import { Icon, type IconSource } from "../../foundation/icon.tsx";
+import { Segments as Choices, type SegmentsProps } from "../../foundation/segments.tsx";
 import { cx, isComposing } from "../../foundation/utils.ts";
 import { MenuFloat, type Align, type MenuEntry } from "./float.tsx";
 import { useDataWords } from "./words.tsx";
@@ -60,22 +60,9 @@ export function SearchBox({ value, onChange, placeholder, label, small, ref, onK
   </span>;
 }
 
-export interface SegmentOption<T extends string> { value: T; label: string; icon?: IconSource; hint?: string }
-
-/** 几个并排的选择。一个 Tab 位，方向键直接切换。 */
-export function Segments<T extends string>({ options, value, onChange, label, small, bare }: {
-  options: readonly SegmentOption<T>[]; value: T | null; onChange: (value: T) => void; label: string; small?: boolean; bare?: boolean;
-}) {
-  const move = useRoving({ selector: "[role='radio']", onMove: (element) => element.click() });
-  const stop = options.some((option) => option.value === value) ? value : options[0]?.value;
-  return <span className="du-data-segments" role="radiogroup" aria-label={label} data-small={small || undefined} onKeyDown={move}>
-    {options.map((option) => {
-      const button = <button key={option.value} type="button" role="radio" aria-checked={option.value === value} aria-label={bare ? option.label : undefined} tabIndex={option.value === stop ? 0 : -1}
-        onClick={() => onChange(option.value)}>{renderIcon(option.icon, 15)}{!bare && option.label}</button>;
-      return bare || option.hint ? <Hint key={option.value} content={option.hint ?? option.label}>{button}</Hint> : button;
-    })}
-  </span>;
-}
+/** 几个并排的选择。 */
+export const Segments = <T extends string>({ small, ...rest }: Pick<SegmentsProps<T>, "options" | "value" | "onChange" | "label" | "iconOnly"> & { small?: boolean }) =>
+  <Choices {...rest} className={cx("du-data-segments", small && "du-data-segments-small")} />;
 
 /** 一行小字段：名字在前，输入在后。 */
 export function MiniField({ label, children }: { label: ReactNode; children: (id: string) => ReactNode }) {

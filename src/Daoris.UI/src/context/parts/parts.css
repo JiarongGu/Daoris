@@ -102,7 +102,7 @@
 
 /* ---------- 标签、进度、头像 ---------- */
 
-.du-context-count { color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-normal); }
+.du-context-count, .du-context-segments small { color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-normal); }
 
 .du-context-meter { height: 8px; overflow: hidden; border-radius: var(--du-radius-full); background-color: var(--du-muted); }
 .du-context-meter-thin { height: 4px; }

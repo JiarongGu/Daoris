@@ -56,7 +56,7 @@ export function ProjectDialog({ project, starts, isNameFree, onSubmit, onClose }
           {(field) => (
             <div className="du-context-row">
               <ProjectMark project={{ id: project?.id ?? "new", name: name || "·", hue }} />
-              <Input {...field} data-first autoFocus maxLength={80} placeholder={w.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} />
+              <Input {...field} data-autofocus="" autoFocus maxLength={80} placeholder={w.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} />
             </div>
           )}
         </Field>
@@ -134,7 +134,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
           }}>
             <div className="du-context-search">
               <Icon name="search" size={16} />
-              <input data-first role="combobox" aria-expanded="true" aria-controls={list} aria-activedescendant={rows.length ? `${list}-${active}` : undefined} aria-label={w.search} placeholder={w.search} autoComplete="off" spellCheck={false} value={query} onChange={(event) => { setQuery(event.target.value); setAt(0); }} />
+              <input data-autofocus="" role="combobox" aria-expanded="true" aria-controls={list} aria-activedescendant={rows.length ? `${list}-${active}` : undefined} aria-label={w.search} placeholder={w.search} autoComplete="off" spellCheck={false} value={query} onChange={(event) => { setQuery(event.target.value); setAt(0); }} />
             </div>
             <div role="listbox" id={list} aria-label={w.library} className="du-context-picker-list">
               {rows.map((row, index) => {

@@ -9,6 +9,21 @@ and a change to a program are all ordinary work.
 [Note 54](docs/rebuild/54-layers.md) records the implementation we started with.
 [TASKS.md](TASKS.md) holds the inventory and [the archive](docs/task-archive.md) holds receipts.
 
+## What comes next
+
+[The desktop and collaboration delivery](docs/task-archive.md#desktop-and-collaboration) builds on [a session that changes hands](docs/rebuild/74-grok.md).
+It includes companions, work between projects and conversations, WSL and shares, independent packages and the choice of model.
+
+The review on 24 December identified three things to try together on that build. The evidence in each note covers its own part.
+
+| Order | Responsibility | What a run must establish | Goals |
+|---|---|---|---|
+| 17 | Work that is handed out comes back | Ask another project a question that changes nothing in its repository, and one that does. Add a requirement while the result is being checked, and let somebody else check it. The lead gets the final answer itself, the newest requirement is met by somebody, and no author checks its own work without the person being told. The same holds without any repository. | 1, 2, 3, 4, 6, 10 |
+| 18 | The desktop keeps working | Use the person's own setup on Windows and in WSL. Let one place start slowly, an approval outlast a failed write, a sign-in change and a program refuse to end. Another conversation still receives, sends and stops, and the one that failed goes on where it was. | 5, 6, 7, 8, 9 |
+| 19 | One set of interactions and one contract for developers | Write in Chinese without a sentence coming back, leave a form with Escape and find the words again, and meet the same menus everywhere. A stranger starts Daoris from a fresh clone and attaches Hal to a program of their own by what the notes say. | 6, 10, 11 |
+
+Next, make [the window run](#s1-the-loop-passes-once-for-real) on this tree. Reconsider what follows from that run.
+
 ## The order by goal
 
 **Carry one session between makers.** [A session changes hands](docs/rebuild/74-grok.md)
@@ -269,4 +284,5 @@ the reasons for changes and report questions that only the person can decide.
 New makers declare their abilities and prove the common contract. Account and resource policy
 need usage evidence. A new integration needs a real project to use it. A release requires the
 declared checks and rehearsals. Adoption and publication remain the person's call. Development
-is currently unpublished `0.0.x`. The release workflow owns version stamping.
+is currently unpublished `0.0.x`. There is no release workflow and no installer yet, so nothing stamps a version by itself. A local
+package build takes [the version it is given](docs/rebuild/140-packages.md#consume-a-build).

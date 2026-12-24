@@ -6,7 +6,7 @@ import { Spinner } from "../foundation/spinner.tsx";
 import { InlineFilesContext, type InlineFiles } from "./prose";
 import { Button } from "../foundation/button.tsx";
 import { dayLabel, moment, useNow } from "./core/clock";
-import { useFloating } from "./core/floating";
+import { useFloat } from "../foundation/float.ts";
 import { matchOf, placeOnly, soughtOf } from "./core/find";
 import { calm, nearEnd, reaching, topOf, useFollow } from "./core/follow";
 import { stride, useCopy, useLatest, useSize, useStable } from "./core/hooks";
@@ -163,12 +163,12 @@ function SelectionActs({ room, nameOf, onQuote }: { room: RefObject<HTMLElement 
     onQuote({ text: held.text, message: held.message, from: nameOf(held.message) });
     document.getSelection()?.removeAllRanges();
     setHeld(undefined);
-  }} />;
+  }} onClose={() => document.getSelection()?.removeAllRanges()} />;
 }
 
-function SelectionBar({ range, text, onQuote }: { range: Range; text: string; onQuote: () => void }) {
-  const words = useWords(), { copy, state } = useCopy(), ref = useFloating<HTMLDivElement>(() => range.getBoundingClientRect(), { side: "top", align: "center", gap: 8 });
-  return <div ref={ref} popover="manual" className="du-conversation-menu du-conversation-selection" role="toolbar" aria-label={words.message.actions} onPointerDown={event => event.preventDefault()}>
+function SelectionBar({ range, text, onQuote, onClose }: { range: Range; text: string; onQuote: () => void; onClose: () => void }) {
+  const words = useWords(), { copy, state } = useCopy(), float = useFloat({ anchor: () => range.getBoundingClientRect(), side: "top", align: "center", gap: 8, focus: "none", stay: true, onClose });
+  return <div {...float} className="du-conversation-menu du-conversation-selection" role="toolbar" aria-label={words.message.actions} onPointerDown={event => event.preventDefault()}>
     <button type="button" onClick={onQuote}><Icon name="quote" />{words.message.quote}</button><button type="button" onClick={() => copy(text)}><Icon name={state === "copied" ? "check" : "copy"} />{state === "copied" ? words.copied : words.copy}</button>
   </div>;
 }

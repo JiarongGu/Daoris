@@ -3,62 +3,21 @@ import { useArtifactWords } from "../words.tsx";
 import type { Actor, When } from "../types.ts";
 import { useAct } from "./act.ts";
 import { fullTime, relativeTime, toDate } from "./format.ts";
-import { cx, Hint, Icon, IconButton, isComposing, renderIcon, useNow, useRoving, useSharedWords, type IconSource, Avatar } from "./foundation.ts";
+import { cx, Hint, Icon, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar } from "./foundation.ts";
+import { Segments, type SegmentsProps } from "../../foundation/segments.tsx";
 import "./parts.css";
 
 /* ---------- 几选一 ---------- */
 
-export interface SegmentOption<T extends string = string> {
-  value: T;
-  label: string;
-  icon?: IconSource | undefined;
-  hint?: string | undefined;
-  shortcut?: string | undefined;
-  disabled?: boolean | undefined;
-  /** 角上的数字，例如问题条数。 */
-  count?: number | undefined;
-}
-
-export interface SegmentedProps<T extends string> {
-  label: string;
-  value: T;
-  options: readonly SegmentOption<T>[];
-  onChange: (value: T) => void;
-  /** 只画图标，名字放进提示。 */
-  iconOnly?: boolean | undefined;
-  /** tabs 用在切换一块内容；radio 用在选一个值。 */
-  as?: "radio" | "tabs" | undefined;
-  /** 做成标签页时，对应内容的 id。 */
-  panelId?: string | undefined;
+export type { SegmentOption } from "../../foundation/segments.tsx";
+export interface SegmentedProps<T extends string> extends Pick<SegmentsProps<T>, "label" | "value" | "options" | "onChange" | "iconOnly" | "as" | "panelId"> {
   size?: "sm" | "md" | undefined;
   block?: boolean | undefined;
   className?: string | undefined;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, iconOnly, as = "radio", panelId, size = "sm", block, className }: SegmentedProps<T>) {
-  const role = as === "tabs" ? "tab" : "radio";
-  const onKeyDown = useRoving({ selector: `[role=${role}]`, orientation: "both", onMove: (element) => element.click() });
-  const reachable = options.some((option) => option.value === value && !option.disabled) ? value : options.find((option) => !option.disabled)?.value;
-  return (
-    <div role={as === "tabs" ? "tablist" : "radiogroup"} aria-label={label} onKeyDown={onKeyDown}
-      className={cx("du-artifacts-segmented", `du-artifacts-segmented-${size}`, block && "du-artifacts-segmented-block", className)}>
-      {options.map((option) => {
-        const on = option.value === value;
-        const button = (
-          <button key={option.value} type="button" role={role} disabled={option.disabled} tabIndex={option.value === reachable ? 0 : -1}
-            {...(as === "tabs" ? { "aria-selected": on, ...(on && panelId ? { "aria-controls": panelId } : {}) } : { "aria-checked": on })}
-            {...(iconOnly ? { "aria-label": option.label } : {})}
-            onClick={() => { if (!on) onChange(option.value); }}>
-            {renderIcon(option.icon, size === "sm" ? 15 : 16)}
-            {!iconOnly && <span>{option.label}</span>}
-            {option.count ? <small>{option.count > 99 ? "99+" : option.count}</small> : null}
-          </button>
-        );
-        const hint = option.hint ?? (iconOnly ? option.label : undefined);
-        return hint ? <Hint key={option.value} content={hint} shortcut={option.shortcut}>{button}</Hint> : button;
-      })}
-    </div>
-  );
+export function Segmented<T extends string>({ size = "sm", block, className, ...rest }: SegmentedProps<T>) {
+  return <Segments {...rest} iconSize={size === "sm" ? 15 : 16} className={cx("du-artifacts-segmented", `du-artifacts-segmented-${size}`, block && "du-artifacts-segmented-block", className)} />;
 }
 
 /* ---------- 可以就地改的标题 ---------- */

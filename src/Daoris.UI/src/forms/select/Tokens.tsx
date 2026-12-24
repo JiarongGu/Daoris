@@ -253,7 +253,7 @@ export function TokenField(props: TokenFieldProps) {
         </div>
       </Frame>
       <span id={noteId} role="status" className={cx("du-forms-token-note", firstWrong >= 0 && "is-wrong")}>{said}</span>
-      <Popup open={visible} onClose={() => setOpen(false)} anchor={frame} width="equal" follow={[rows, now.length]} className={cx("du-forms-picker", !chosen && "is-loose")}>
+      <Popup open={visible} onClose={() => setOpen(false)} anchor={frame} width="equal" className={cx("du-forms-picker", !chosen && "is-loose")}>
         <OptionList
           walk={walk}
           source={source}

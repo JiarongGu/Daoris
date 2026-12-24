@@ -1,46 +1,13 @@
 /** 本目录内部用的几个紧凑控件，不对外导出。按钮直接用 foundation 的。 */
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
+import { Segments as Choices, type SegmentsProps } from "../../foundation/segments.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
 
-export interface SegmentOption<T extends string> { value: T; label: string; icon?: IconSource; disabled?: boolean }
-
-/** 几个里选一个，紧凑到能放进工具栏。方向键换，整组只占一个 Tab 位。 */
-export function Segments<T extends string>({ value, options, onChange, label, iconOnly }: {
-  value: T; options: readonly SegmentOption<T>[]; onChange: (value: T) => void; label: string; iconOnly?: boolean;
-}) {
-  const root = useRef<HTMLDivElement>(null);
-  const move = (event: KeyboardEvent) => {
-    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    event.stopPropagation();
-    let at = options.findIndex((option) => option.value === value);
-    for (let tries = 0; tries < options.length; tries++) {
-      at = (at + step + options.length) % options.length;
-      if (options[at].disabled) continue;
-      onChange(options[at].value);
-      root.current?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus();
-      return;
-    }
-  };
-  return (
-    <div ref={root} className="du-developer-segments" role="radiogroup" aria-label={label} onKeyDown={move}>
-      {options.map((option) => (
-        <button
-          key={option.value} type="button" role="radio" aria-checked={option.value === value} disabled={option.disabled}
-          tabIndex={option.value === value ? 0 : -1} title={iconOnly ? option.label : undefined}
-          aria-label={iconOnly ? option.label : undefined} onClick={() => onChange(option.value)}
-        >
-          {renderIcon(option.icon, 14)}
-          {!iconOnly && <span>{option.label}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
+/** 几个里选一个，紧凑到能放进工具栏。 */
+export const Segments = <T extends string>(props: Pick<SegmentsProps<T>, "value" | "options" | "onChange" | "label" | "iconOnly">) => <Choices {...props} iconSize={14} className="du-developer-segments" />;
 
 export function Check({ checked, onChange, children, disabled, title }: {
   checked: boolean; onChange: (checked: boolean) => void; children: ReactNode; disabled?: boolean; title?: string;

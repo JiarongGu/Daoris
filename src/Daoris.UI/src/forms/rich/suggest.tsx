@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Kbd } from "../../foundation/shortcut.tsx";
-import type { Box } from "../core/placing.ts";
+import type { Box } from "../../foundation/place.ts";
 import { Popup } from "../core/popup.tsx";
 import { Icon, type FormIconName } from "../core/icons.tsx";
 import { useWords } from "../core/words.tsx";
@@ -160,7 +160,7 @@ export function useSuggest(store: RichStore, state: RichState, triggers: readonl
       return walk.onKey(event);
     },
     layer: found ? (
-      <Popup open={open} onClose={() => setClosed(key)} anchor={() => measure(found.from)} width={300} maxHeight={320} follow={[rows, key]} className="du-forms-picker">
+      <Popup open={open} onClose={() => setClosed(key)} anchor={() => measure(found.from)} width={300} maxHeight={320} className="du-forms-picker">
         <OptionList
           walk={walk}
           source={source}

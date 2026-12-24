@@ -1,53 +1,100 @@
 # 38: the Hal service (D24)
 
-**Corrected (2026-12-19).** No agent's act is asked of Hal: its askers are Daoris's own services, and a maker's program acts for
-itself inside the tree Hal started it in, known through its driver (D24). The first of the three rules (Its shape) and the busy
-agent-hour of rows (The cost) describe a load that does not occur.
+Hal is the machine as Daoris's services see it: files, programs, leases on folders and the changes in them. One service
+holds the platform, and every layer above asks it over the kernel's bus. An agent asks Hal for nothing: a maker's program
+acts for itself inside the tree Hal started it in, known through its driver (D24).
 
-Layer 2 ([note 54](54-layers.md#what-is-built)) begins with the joint between the kernel and the platform: how every layer above reaches the
-machine, through Hal as a service on the bus. Designed in design 58 from a purpose brief by two designers of
-different families, the stronger asked once more with the evidence it lacked (the platform's tree walk and the
-kernel's verbs).
+This note is the contract of two packages. `Daoris.Hal.Protocol` is for whoever asks. `Daoris.Hal.Service` attaches a platform to a
+kernel. What a call hands back is in `Daoris.Hal.Calls`. Layer 2 ([note 54](54-layers.md#what-is-built)) begins here. Two designers
+of different families drew it in design 58 from a purpose brief, the stronger asked once more with the evidence it lacked.
+
+## Use it in another host
+
+Reference `Daoris.Hal.Service` and a platform, on Windows `Daoris.Hal.Windows`. This program runs one command in a group and says what
+the group used:
+
+```csharp
+using Daoris.Hal.Protocol;
+using Daoris.Hal.Service;
+using Daoris.Hal.Windows;
+using Daoris.Kernel;
+
+var platform = new WindowsPlatform();
+if (platform.Enter(args) is { } code) return code;   // first: this same program is started again for a moment to pass on an ask
+
+var (clock, lease) = (TimeProvider.System, TimeSpan.FromSeconds(30));
+var notes = new Service("notes", [], [], []);        // a service of yours, which publishes and answers nothing here
+using var store = new SqliteStore("record.db");
+var kernel = Microkernel.Open(store, clock, Charter.Of([HalService.Member, notes]), retry: TimeSpan.FromMilliseconds(100), lease);
+var service = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), platform.Files, platform.Processes, platform.Load, many: 4, lease, clock,
+    repositories: platform.Repositories);
+var serving = service.RunAsync();
+
+var me = kernel.Attach(kernel.Members[1]);
+var hal = new HalClient(me);
+DateTimeOffset Soon() => clock.GetUtcNow() + lease;  // by when Hal has to have taken the act
+
+(await hal.OpenGroupAsync("checks", Soon())).Check();
+var variables = (await hal.EnvironmentAsync(Soon())).Required().Start(new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! });
+var git = (await hal.StartAsync("git", ["--version"], Environment.CurrentDirectory.Replace('\\', '/'), variables, ProgramGrace.WhenAsked, Soon(), group: "checks")).Required();
+using (var streams = git.Streams!)
+{
+    streams.Input.Close();
+    var error = new StreamReader(streams.Error).ReadToEndAsync();      // both, or a full pipe holds the program up
+    Console.Write(await new StreamReader(streams.Output).ReadToEndAsync() + await error);
+    while ((await me.ReadAsync())!.Message.Message is var told && (told.Kind != HalProtocol.ProcEnded || told.Subject != git.Tree)) { }
+}
+var used = (await hal.EndGroupAsync("checks", Soon())).OrThrow();      // whatever still runs gets its grace, then is killed
+Console.WriteLine($"{used!.MemoryPeak >> 20} MiB at most");
+
+await me.DisposeAsync();
+await kernel.DisposeAsync();
+await serving;                                       // Hal ends all it still holds
+return 0;
+```
+
+To stop a program, let go of its streams or end its group. There is no act that only asks or only kills: each start says how long
+its program is given ([section 6](#6-groups-and-programs)). A service that runs programs one at a time to their end uses
+[ProgramCalls](../../src/Daoris.Hal.Protocol/ProgramCalls.cs), as [the repositories](146-repositories.md) do. An extension inside
+Daoris is handed its handle and opens neither a kernel nor Hal ([note 100](100-plugin-services.md)).
 
 ## Its shape
 - **One holder.** A consumer whose handle the surface attaches holds the platform: the Hal service. At its start it
-  declares and joins two taking groups (note 40): `hal`, its acts (`file.*`, `group.*`, `proc.*`, `lease.*`,
-  `watch.*`), and `hal.ends`, the kernel's broadcasts of consumers' ends, so an end never waits behind a long act. Every
-  other layer asks through its own handle, a broadcast of Hal's kinds, so the gate judges the asker's whole chain before
-  the service sees anything; the service carries the act out, checking only that what it names is valid.
-- **Three rules.** An agent's act is always asked, one request each, reads included, so the gate judges each path, one
-  inside a repository too. A change is always asked: write, folder, move, delete, start, stop, kill, save a service's
-  whole writes and folders under its write lease. A service's own looks and writes (configuration's own files, its
-  store) go through a lease, judged and recorded once at its open, its uses not recorded, ended by its holder, its
-  holder's end or Daoris's stop (section 8).
-- **Bytes are not acts.** A file's large content and a program's three streams travel as an attachment: a live object
+  declares and joins two taking groups (note 40). `hal` reads its acts: `file.*`, `group.open@1`, `proc.*`, `lease.*` and
+  `watch.*`. `hal.ends` reads `group.end@1` and the kernel's broadcasts of consumers' ends, so an end never waits behind a long act
+  or takes one's place. Every other layer asks through its own handle, a broadcast of Hal's kinds, so the gate judges the asker's
+  whole chain before the service sees anything; the service carries the act out, checking only that what it names is valid.
+- **Asked or leased.** A folder made, a link, a move, a delete and a start are each asked, judged and recorded. A service's own
+  looks and whole writes (configuration's own files, its store) go through a lease, judged and recorded once at its open, its uses
+  not recorded, ended by its holder, its holder's end or Daoris's stop (section 8).
+- **Bytes are not acts.** A program's three streams, a lease and a watch travel as an attachment: a live object
   the kernel hands to the reader that takes its message, never writes, and disposes if its message ends before that
-  reader takes it.
-  Small reads come back inline. A program's start is the judged act; its bytes flow at their own pace.
-- **Events** are messages from the service about the consumer the ask's `tell` names, or its asker: a program's end, a
-  cap reached, a lease's or a watch's end. A watch is its own act, not a lease's use: its flood stays the platform's channel, handed beside its
+  reader takes it. A program's start is the judged act; its bytes flow at their own pace.
+- **Events** are messages from the service about the consumer that asked, or the one a start's `tell` names: a program's end, a
+  lease's or a watch's end. A watch is its own act, not a lease's use: its flood stays the platform's channel, handed beside its
   reply, a rescan its recovery.
 - **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. An act's
   deadline is the time by which the service must take it (D26): once taken, the act runs to its answer, the service
   renewing its take's lease on the kernel's clock (section 5). Its asker's withdrawal or end reaches the act through
   the kernel telling its taker; the service turns that into the platform's cancel.
 - **A restart** begins with the kernel's note `kernel.opened` in the record. It tells a taken act interrupted and
-  never hands it out again; the caller settles it by looking (a write's hash, a move's two ends). A start is never
+  never hands it out again; the caller settles it by looking (a move's two ends). A start is never
   started again by the joint: the runtime decides. An act asked and not yet taken ends with its asker, whom the open
   ends with every consumer of the last run (D26), and never runs. Groups, trees, leases, watches and attachments are
   gone (section 9).
 
 ## Projects
-- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds, the calls, and what a reply brings beside it), references the kernel only;
-  callers reference it and nothing else of Hal, as callers of `fuchsia.io`, Minix's `vfsif.h` or an AIDL interface
-  depend on the definition alone.
-- `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol; only the
-  surface composes it, so only it is handed the platform.
-- `Daoris.Hal` itself stays the platform's contract, knowing no kernel (D22); the service's tests are their own
-  project, since a test project references only what its unit may.
+- `Daoris.Hal.Calls`, what a caller holds (streams, leases, watches, an environment, how a call came out), references nothing. A driver
+  can hold these and start nothing itself.
+- `Daoris.Hal.Protocol`, the message kinds and the calls, references the kernel and Hal.Calls. A service that asks references it and
+  nothing else of Hal, as callers of `fuchsia.io`, Minix's `vfsif.h` or an AIDL interface depend on the definition alone.
+- `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol. Whoever opens the kernel
+  composes it with a platform: the host, or the service's own tests.
+- `Daoris.Hal` itself stays the platform's contract, knowing no kernel (D22). `tests/Daoris.Hal.Service.Tests` runs the
+  service over the platform's stand-ins and the kernel on an in-memory record with the fake clock.
 
 ## The cost
-The rows and commits of each act are a test's (section 9). An act answered, a stat or a whole write, is six rows (the
+The rows and commits of each act are a test's (section 9). An act answered, a stat or a folder made, is six rows (the
 ask and its decision, the take, the answer and its decision, the request's end) in three commits (the ask, Hal's read
 that takes it, the acknowledgement with its answer): the answer is its caller's call's, so nothing of it is read or
 written again (D26). A start and its end, a lease's life and a watch's life are each eight rows in four commits.
@@ -55,16 +102,18 @@ After the act come the event and its decision. The reader takes and acknowledges
 A consumer's end is four rows (the verb, the
 kernel's broadcast, and their decisions) in three commits up to Hal's acknowledgement of the broadcast: its take from
 `hal.ends` and that acknowledgement write a row of the group's table of takes and no message; renewing a lease writes
-nothing. A file's content and a program's bytes are never among them, though a start's environment is, in its act.
+nothing. What a lease reads and writes and a program's bytes are never among them, though a start's environment is, in its act.
 Two numbers were measured once, on 2026-12-12, and no test pins them. A row is about 107 bytes on disk: a temporary
 case ran 1,000 stats of short paths through the service on a file, and the file's length once the record closed, over
-the rows written, gave it; a longer path makes the rows that name it longer. A mix of 100 stats, 10 writes and a start,
-eight at once, took 47 to 51 commits in six runs. One at a time takes 334.
-Scheduling determines how many share a commit. A busy agent-hour (18,000 reads, each an act answered as a stat is, 1,800 writes, 180
-starts) is then 120,240 rows, about 13 MB, in at most 60,120 commits. Five busy sessions write about 65 MB an hour before
-retention. The record's period segments and the retention service (record readers, this layer) bound it.
+the rows written, gave it; a longer path makes the rows that name it longer. A mix of 100 stats, 10 whole writes (an act of
+their own then) and a start, eight at once, took 47 to 51 commits in six runs. One at a time takes 334.
+Scheduling determines how many share a commit. The record's period segments and the retention service (record readers, this
+layer) bound its growth.
 
 ## Slices
+As they were built. An act for whole writes, limits on a group and the acts that asked or killed by name have left since
+([note 213](213-documents-that-hold.md)).
+
 1. The kernel tells a taker its request ended without its answer.
 2. The kernel's attachments.
 3. The Hal service and its protocol: a stat, a whole write, a move, a delete, faults, busy as "not before".
@@ -101,37 +150,34 @@ take brings none where its kind needs one refuses it. Unix sends a descriptor ov
 the right travels, never the bytes.
 
 ## 3. The Hal service and its protocol
-- **Projects.** `src/Daoris.Hal.Protocol` references the kernel only; `src/Daoris.Hal.Service` references the kernel,
-  the platform's contract and the protocol; `tests/Daoris.Hal.Service.Tests` runs the service over the platform's
-  stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the split: `hal-protocol` (the
-  kernel) and `hal-service` (the kernel, the platform, the protocol), the tests under the service.
 - **The acts.** Each is a request with a deadline, a broadcast of Hal's kinds that its group `hal` reads:
-  `file.stat@1`, `file.write@1`, `file.folder@1`, `file.move@1`, `file.link@1`, `file.delete@1` (a file or an empty folder, or with
-  `recursive`, a folder and all it holds). The subject and the attribute `path` are the path. A move or folder link adds `target`, a
+  `file.stat@1`, `file.folder@1`, `file.move@1`, `file.link@1`, `file.delete@1` (a file or an empty folder, or with
+  `recursive`, a folder and all it holds). Contents are read and written through a lease ([section 8](#8-a-services-own-leases-and-the-watch)).
+  The subject and the attribute `path` are the path. A move or folder link adds `target`, a
   tree delete `recursive` as the text `true` (absent is false). A tree delete may supply the directory's
   `identity` from stat for one pass only. A replacement is refused as `Taken`. After a hold the caller
   must check the contents again before requesting another pass. The gate reads the attributes, and the service acts on the
   attributes alone, never on a body: it
   parses each path and acts on the parsed form, and refuses `BadName` one that does not parse or an attribute of
   another kind.
-  A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The service acknowledges its take with the answer, naming no one, and the kernel makes the answer
   about the asker, `re` the request:
   `hal.done@1` (a stat's entry in the body, its kind, length, time, link flag and a folder's resolved path and identity where available,
-  an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,
-  Taken, Denied, Busy, NoSpace, BadName, Other; a start's besides, section 6) and a one-line reason as its text. A kind
-  the service does not know is answered `Other`. One act's failure is its own; the service goes on.
+  an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: `NotFound`,
+  `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`; a start's besides, section 6) and a one-line reason as its text. An unknown
+  kind its groups read, such as another `file.` one, is answered `Other`. Another `group.` kind is read by no group, which the
+  kernel says. One act's failure is its own; the service goes on.
 - **Busy** is that fault: the caller sends the act again as a timer (`Due`) at the time it chooses; the service and
   the platform decide no time. A timer the gate refuses when it fires, or one no one reads, is told to its sender as
   refused (the kernel's rule for any timer, and for a held message released to no reader).
 - **The service** reads what its groups read in read order, through its handle, and carries out several acts at once
   (section 5): each read takes its act (the take hands it the act's attachment and a token that fires for each cause
-  `Read.Ended` names, which bounds a whole write, its content's copy included, and a delete); it acts, then acknowledges
+  `Read.Ended` names, which bounds a tree delete and the wait for a site); it acts, then acknowledges
   the take with its answer. It carries out only its take of a request (`Read.Request`): anything else it reads, a
   watching group's read of an act among them, it only acknowledges.
 - **The calls** (`HalClient`) are each one call of the caller's own handle (`Handle.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
-  said first (refused by the gate or its ask, or read by no group; timed out, ended, interrupted). The kernel gives the
+  said first: `Refused` by the gate or its ask, or read by no group, `TimedOut`, `Ended`, `Interrupted`. The kernel gives the
   service's answer to its
   call, so a caller needs no loop; a call's token withdraws the act. An answer it
   cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart ends
@@ -155,9 +201,9 @@ The service carries out at most a number of acts at once that its opener gives (
 is refused), as a server sets how many calls it serves (QNX's thread pool, Binder's 15 threads, Windows RPC's
 `MaxCalls`): it is its group's limit (note 40), so the kernel hands it no more takes than that, and it keeps no count of
 its own. Order is kept per place, as Binder keeps it per object and QNX per attribute structure: two acts overlap where
-a path of one is the other's or under it (a move's source and target both count, compared as the platform's path
-values), or a name of one is the other's or under it (section 6), and an act starts only once every earlier act it
-overlaps has finished, so acts on other paths run side by side. A request is taken as it is read, so its deadline no
+a path of one is the other's or under it (both ends of a move or a link count, compared as the platform's path
+values), or where they name one group (section 6), and an act starts only once every earlier act it
+overlaps has finished, so acts on other paths and in other groups run side by side. A request is taken as it is read, so its deadline no
 longer runs while it waits its turn, and from its read to its answer the service renews its take's lease at half its
 groups' lease length, which its opener gives (`HalService.OpenAsync`), on the kernel's clock, which its opener gives it
 beside the handle, each renewal once the last is in and one the record refused with its batch asked again at once: a
@@ -169,34 +215,25 @@ behind a long one on their path can fill every place, and the rest wait. One act
 end, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
-- **Names and order.** The caller supplies the full group name. A top-level name has one component.
-  A nested name appends a slash and exactly one component to its immediate parent, as in
-  `session/launch`. Components are nonempty. A leading `~` belongs to Hal in every component.
-  Hal names a tree, lease or watch with `~` and its request's sequence number. A grouped tree
-  carries the group's name too, as in `session/launch/~5140`. A caller can use `5140` even when
+- **Names and order.** The caller names a group. The name is not empty, holds no `/` and does not begin with `~`, else it is `BadName`.
+  Groups do not nest. Hal names a tree, lease or watch with `~` and its request's sequence number. A grouped tree
+  carries the group's name too, as in `checks/~5140`, so a caller can name a group `5140` even when
   an ungrouped start is about to claim `~5140`.
-  Section 5 orders acts whose names coincide or one lies under the other. An open reaches both its new
-  name and its parent, a start its group or its generated tree name when ungrouped. An end therefore waits for an earlier open or start through
-  acceptance or rejection of its answer. A program's act never overlaps a file's.
-- **The acts**, each a request with a deadline that Hal's group `hal` reads, whose subject is the name it acts on (`hal`
+  Section 5 orders the acts on one group: its open, the starts in it and its end. The end waits for what was asked of the group before
+  it, through the acceptance or rejection of each answer, and nothing waits for the end: the table refuses what comes after it at once.
+  A start alone reaches no name, and a program's act never overlaps a file's.
+- **The acts**, each a request with a deadline whose subject is the name it acts on (`hal`
   where it acts in the machine's place, a start's its program); an attribute of another kind than the act reads is
-  refused `BadName`.
-  `tell`, a consumer's id, makes an act's events about the consumer the asker names, which a rule reading `msg.tell` on
-  the ask limits:
-  - `group.open@1` requires `group`. A malformed name or a mismatch with `in` answers `BadName`.
-    A held or barred group name answers `Taken`.
-    Optional attributes are `in` (the parent, absent for the machine's place), `tell`, `memory_notice`,
-    `processors` and `processes`. Done carries `{group, caps}`, the caps as the platform holds them.
-  - `group.cap@1`: `group` and the three caps, the whole set replacing the last; an invalid cap (at or below zero, a
-    count that is no whole number) is `BadName`. Done: the caps as held.
-  - Each names its `group`. `group.stop@1` asks every program in the group and its groups to stop.
-    `group.kill@1` ends them and the group goes on. `group.end@1` never answers `NotFound`. It answers done
+  refused `BadName`:
+  - `group.open@1`: `group`. Done has an empty body. A name held or barred answers `Taken`. A group limits nothing: how much may run is
+    [the scheduler's](176-sharing-a-machine.md) to decide before a start.
+  - `group.end@1`: `group`. Every program in it is given its starter's grace, all at once, and what still runs is
+    killed and proved gone. It never answers `NotFound`: it answers done
     for an absent name or after [successful disposal](37-platform.md#the-parts), barring the name for
     this Hal's lifetime in either case. Done carries the group's final usage, or null if
-    already absent. A generated name answers `BadName` even when unheld.
-    A failed end keeps the group for another end and starts are refused as `GroupEnded`.
-  - `proc.load@1` has no reach. Hal takes the named groups' handles under the table lock,
-    skipping missing or releasing groups. Outside that lock it reads each group's current
+    already absent. A failed end keeps the group for another end and starts are refused as `GroupEnded`.
+  - `proc.load@1` has no reach. The names of the groups to read travel beside it. Hal takes their handles under the table lock,
+    passing over a name it does not hold. A group still ending is read until its last program is gone. Outside that lock it reads each group's current
     and peak committed bytes, processor time and process count, and whether that is only part of it. A start can delay its
     group's reading while unrelated releases proceed. Hal then reads the machine's total
     and available bytes, cumulative busy and total processor times and processor count,
@@ -209,36 +246,38 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),
-    `group` (absent: the machine's place), `tell` and `site` (absent: this system; at a
+    `after_input` and `after_ask` (its grace, below), `group` (absent: alone), `tell` (a consumer's id, whom its end is told instead of
+    the asker, which a rule reading `msg.tell` on the ask limits), `tag` (a text of the caller's that its end carries back, so that even an
+    immediate exit can be matched) and `site` (absent: this system; at a
     [site](102-execution.md) every part is in its spelling). `program` crosses as written, in the system's spelling, while `cwd`,
     as every path, is parsed to its printed form. Done: `{tree, pid}`, and beside the reply the program's streams
     (`ProgramStreams`).
-  - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`. A tree that ended is forgotten: `NotFound`.
   - `proc.environment@1`: the platform's required variables and the comparison for their names in the body.
     Callers [assemble the environment](73-ports.md) before a start. The service adds nothing. With `site`, the
     environment that site gives its owner, its home and the folders both systems reach, read once and
     `again` on request. Cancelling the caller releases its service slot immediately. Other callers can still use the
     shared reading until the platform completes it or ends the probe at its deadline.
   - `proc.sites@1`: this system's name and the [sites](102-execution.md) beside it, an empty list where there are none.
-  - A start the platform refuses answers its kind (`NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
-    `AtCap`, `System`), which the protocol's faults hold after the files' seven and before the kernel's words, the client
-    reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. Other acts that
-    require an existing group or tree answer `NotFound` for an unknown name.
-    A group that ended with the group around it keeps its name until its own end or its opener's, and an open or a start
-    in it answers `GroupEnded`.
+  - A start the platform refuses answers its kind (`NotFound`, `Denied`, `NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
+    `System`), the client reading each by its name. A start in a group Hal does not hold answers `NotFound`.
+- **The grace.** Each start gives two spans in whole milliseconds: `after_input`, how long the program has to finish once its input
+  has ended, and then `after_ask`, how long it has after the system's ask to stop. Only the starter knows which of the two its program
+  heeds, so a start without either is refused `BadName`; both may be zero, which kills at once. `ProgramGrace.AtInputsEnd` is
+  for a program that finishes when no more input can come, as an agent's does. `ProgramGrace.WhenAsked` is for one that works on whatever
+  its input does, as Git or a check does. The two are never sent together, and nobody waits after an ask that could not go out.
+  Whoever ends the program, its streams let go, its group's end, its starter's end or Daoris's stop, it is given that grace once and then
+  killed within [one deadline](37-platform.md#the-parts) (D23).
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
   goes on):
   - `proc.ended@1` about the start's `tell` (absent: the asker): `tree`, `end` (`Finished`, `Stopped`, `Killed`),
-    `code`, `program`, `for` (the starter); its `Re` the start. Its tree's exit is awaited only once the kernel accepted
+    `code`, `program`, `for` (the starter) and the start's `tag`; its `Re` the start. Its tree's exit is awaited only once the kernel accepted
     the start's answer, so the record holds a start's done before its end, and a start whose answer was refused tells no
     end. An answer accepted in the batch that ends its caller has its streams dropped by the kernel: the tree ends, and
     its end is told.
     It carries no key: one wait for the exit sends it once, and the kernel would keep a key for ever.
-  - `group.reached@1` about the open's `tell` (absent: the asker): `group`, `cap` (`MemoryNotice`, `Processes`),
-    `for`; its `Re` the open. It ends and slows nothing: slowing is the hearer's `group.cap@1`.
 - **Streams.** Bytes flow straight between the caller and the platform; the service copies none. Disposing the streams
-  releases the tree, disposed once, which kills it where it still runs; an ended tree is kept until its caller lets go.
-  The protocol references the kernel only, so the service hands the streams what releases the tree. A caller's handle
+  lets the program go: where it still runs it is given its grace and then killed, and the service reads what it says meanwhile, which is
+  dropped, since a program stuck on a full pipe cannot finish. A caller's handle
   disposed before the answer leaves the streams, with the answer, to its consumer's next handle to read; the consumer's
   end ends the program.
 - **The table.** Each entry holds the group, tree, lease or watch (section 8) and its consumer. An end,
@@ -257,28 +296,23 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     consumer's end or the stop still reaches it; once the answer is sent, the act is told whether it was accepted (an
     acknowledgement that throws counts as rejection). The tree name stays hidden until acceptance, even
     when stream disposal starts first. A rejected open ends its group. For a rejected start,
-    Hal registers tree cleanup before the next overlapping act and tells no exit. A stop or
-    kill by that tree's name answers `NotFound` even while cleanup is pending. The group end waits for
-    that cleanup alongside the kill under [one deadline](37-platform.md#the-parts). A whole write, its
-    content's copy included, and a delete are bounded by the take's token, and one it
-    cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing
-    (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it
-    again deleting what is there then. The kernel refuses that answer where the request truly ended; a start is not
+    Hal registers tree cleanup before the next overlapping act and tells no exit. The group end waits for
+    that cleanup alongside the kill under [one deadline](37-platform.md#the-parts). A tree delete is bounded by the take's token: one it
+    cut answers `Busy` and may have removed part of the tree, and sending it
+    again deletes what is there then. The kernel refuses that answer where the request truly ended; a start is not
     cancelled, and a start whose request ended has its answer refused and its streams dropped by the kernel.
-  - Once reads end, Hal waits for its acts and drains the table, including nested groups, trees and failed
-    releases. It tells no end. If any release still fails, `HalService.RunAsync` faults. If Daoris dies,
-    Windows closes the last handles on the [tree and group jobs](37-platform.md#the-parts).
-- **Stopping.** The caller chooses the grace between `proc.stop@1` and `proc.kill@1` (D23).
-  A group's `IGroup.RequestStop` reaches the trees it holds. The consumer's end is the backstop.
+  - Once reads end, Hal waits for its acts and drains the table, failed releases included. It tells no end. If any release
+    still fails, `HalService.RunAsync` faults. If Daoris dies, Windows closes the last handles on the [tree and group jobs](37-platform.md#the-parts).
 
 ## 8. A service's own leases, and the watch
 A service reads and writes its own files (configuration's, its store's) too often to ask each, and hears a folder's
 changes as they come. Two acts, each judged and recorded once, hand their asker a live object beside the reply, as a
 start hands streams; Hal holds each in section 6's table under its opener, so each end there reaches it.
-- **The acts**, each a request with a deadline that Hal's group `hal` reads, its subject and `path` the folder, and
-  `tell`; an attribute of another kind than the act reads is refused `BadName`:
+- **The acts**, each a request with a deadline that Hal's group `hal` reads, its subject and `path` the folder;
+  an attribute of another kind than the act reads is refused `BadName`:
   - `lease.repository@1` opens a repository at the named folder. The caller reads objects through
-    the returned repository handle for the lifetime of this lease. See [the Git package](140-packages.md).
+    the returned repository handle for the lifetime of this lease, and adds objects where `write` is the text `true`. Where the platform reads
+    no repository, or not this one, the act is done without a lease and its body says `why`: Git is the one to ask. See [the Git package](140-packages.md).
   - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
     there: a first run makes it through the lease; a file there is `Taken`. Done carries an empty body and the
     lease (`ILease`) beside it. Section 6 generates its name from the open's seq.
@@ -301,7 +335,7 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
 - **The watch** is the platform's channel mapped as its holder reads it (a path to look at again, or a folder to look
   at whole, a rescan, each relative to the watched folder as a lease's paths are, empty for the folder itself): one
   reader, no pump and no second buffer, so `most` stays the one bound, and no change is a row.
-- **Events**, Hal's own messages about the open's `tell` (absent: the opener), their `Re` the open: `lease.ended@1`
+- **Events**, Hal's own messages about the opener, their `Re` the open: `lease.ended@1`
   and `watch.ended@1`, with `lease` or `watch` (the name), `path`, `for` (the opener) and `end` (`LetGo`, `HolderEnded`,
   `Failed`), for `Failed` the platform's reason as text. One refused is a row all the same: eight rows a lease's life,
   its open and its end (section 9).

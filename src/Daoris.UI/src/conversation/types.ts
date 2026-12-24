@@ -124,6 +124,8 @@ export interface ToolCallData {
   /** 工具自己的名字，种类说不清时用。 */
   name?: string;
   target?: string;
+  /** 位置只供显示，打开文件和匹配操作仍用原路径。 */
+  line?: number;
   /** 一次动了几个文件，`target` 是其中第一个。只有一个时不写。 */
   files?: number;
   state: "queued" | "running" | "needs-you" | "done" | "failed" | "stopped" | "refused";

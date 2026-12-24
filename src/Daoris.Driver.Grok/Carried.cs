@@ -31,6 +31,8 @@ public sealed partial record Carried
         // A hook can approve in the person's place, and a trusted folder would let the project's run.
         var off = Vendors.SelectMany(vendor => Cells.Where(c => !Chosen(c.Part)).Select(c => c.Cell).Append("hooks").Select(cell => $"GROK_{vendor}_{cell}_ENABLED".ToUpperInvariant()));
         var switches = off.ToImmutableSortedDictionary(name => name, _ => "false").Add("GROK_FOLDER_TRUST", "1");
+        // What Grok kept of other sessions is a habit of its own, and nothing on the record would say that it shaped this one.
+        if (!Chosen(SetupPart.Settings)) switches = switches.Add("GROK_MEMORY", "0");
 
         var person = setup.Home + "/.grok";
         var home = SetupReader.Slashed(variables.GetValueOrDefault(Launch.Home) ?? person);

@@ -405,7 +405,7 @@ export function TreeSelect(props: TreeSelectProps) {
         </span>
         {names.length > 3 ? <em className="du-forms-tag">+{names.length - 3}</em> : null}
       </TreeButton>
-      <Popup open={open} onClose={close} anchor={outline} width="least" focus="first" follow={query} className="du-forms-picker">
+      <Popup open={open} onClose={close} anchor={outline} width="least" focus="first" className="du-forms-picker">
         {searchable ? (
           <div className="du-forms-picker-search">
             <Icon name="search" size={14} />
@@ -577,7 +577,7 @@ export function Cascader(props: CascaderProps) {
           {chosen.length ? chosen.map((node) => node.label).join(" / ") : placeholder ?? words.choose}
         </span>
       </TreeButton>
-      <Popup open={open} onClose={() => setOpen(false)} anchor={outline} focus="first" role="dialog" label={rest["aria-label"] ?? words.choose} follow={[query, trail]} className="du-forms-picker">
+      <Popup open={open} onClose={() => setOpen(false)} anchor={outline} focus="first" role="dialog" label={rest["aria-label"] ?? words.choose} className="du-forms-picker">
         <div className="du-forms-picker-search">
           <Icon name="search" size={14} />
           <input

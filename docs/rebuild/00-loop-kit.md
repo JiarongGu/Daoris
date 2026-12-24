@@ -10,7 +10,8 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ## Where new code grows
 
 - New .NET projects live in `src/Daoris.<Unit>/`, with unit and integration tests in `tests/Daoris.<Unit>.Tests/`
-  and end-to-end tests in `tests/Daoris.<Unit>.E2E.Tests/` (D18). Each joins `Daoris.Rebuild.slnx` when its layer
+  and end-to-end tests in `tests/Daoris.<Unit>.E2E.Tests/` (D18). The kernel and the HAL contracts are in `src/Core/`, and a package that
+  others can use without the host is in `src/Packages/`, each with its tests under the same folder of `tests/` ([note 140](140-packages.md)). Each joins `Daoris.Rebuild.slnx` when its layer
   is built. The page is `src/Daoris.Page/`.
 - New projects reference no old project. They import `src/Rebuild.props` and share the root `Directory.Build.props`.
 - The units, their paths and their ceilings are declared once, in `tools/units.json`:
@@ -32,7 +33,6 @@ private members, durations or a second copy of the same behaviour.
 **Unit tests** form the bulk of each suite and use stand-ins for programs, files, browsers and clocks.
 **Integration tests** cover real dependencies such as Windows, Git, .NET or a headless browser, and the
 [checks](#toolsrebuild-checksts) select both tiers by changed inputs and dependencies.
-The Windows job test verifies the CPU caps Daoris sets. The operating system enforces them under load.
 **End-to-end tests** start the desktop and exercise its main window in `.E2E.Tests` projects, only with `--e2e`
 or with `--all` at a step's end.
 
@@ -101,7 +101,8 @@ project paths and changed files. On Windows case is ignored.
   [Scratch.cs](../../tests/Daoris.Testing/Scratch.cs). `Daoris.Copies.Windows.Tests` runs for Hal and Copies,
   `Daoris.Land.Windows.Tests` for Hal and the landing code in Copies, `Daoris.Map.Windows.Tests` for Hal, Copies and
   Map, and `Daoris.Plugins.Windows.Tests` for Hal and Plugins. Their builds follow everything they link.
-- **`page-tests`** reads `src/Daoris.Page/` and what its tests import. One of those tests holds the page to its layers.
+- **`page-tests`** reads `src/Daoris.Page/`, the components' source and what its tests import. One of those tests holds the page to its layers.
+- **`documents-tests`** reads `src/Packages/Daoris.Documents/`.
 - **A tool's test file** reads what it imports, however far, and `package.json`. A file it opens or starts itself shows
   in no import, so the test names it in a `// reads:` line.
 - **The checks of the whole tree** (`page-version`, the four censuses, `decisions` and `doctrine`) run for any change.
@@ -123,7 +124,8 @@ The steps run in this order, the quickest first:
    run's files under `_fixtures/test-timing/`. It shows wall time against the 300 s target, each project's run (slowest
    first, including hosts that ended without results) and the ten slowest tests. These times are signals only.
 5. `page-tests` runs `node --test src/Daoris.Page/`.
-6. `kit-tests` runs one process a test file, side by side.
+6. `documents-tests` runs the source tests of [the document package](../../src/Packages/Daoris.Documents/README.md).
+7. `kit-tests` runs one process a test file, side by side.
 
 When `DOTNET_PROCESSOR_COUNT` names a positive worker count, MSBuild gets it as `-m:N` and the node tests run no more
 files at once than that.

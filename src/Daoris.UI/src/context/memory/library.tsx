@@ -159,7 +159,7 @@ function WithdrawDialog({ memories, onWithdraw, onClose }: { memories: Memory[];
       <div className="du-context-stack">
         {memories.slice(0, 3).map((memory) => <blockquote key={memory.id} className="du-context-quote">{memory.text}</blockquote>)}
         {memories.length > 3 && <p className="du-context-note">…（{memories.length}）</p>}
-        <Field label={w.withdrawWhy} optional>{(field) => <Area {...field} data-first minRows={2} value={reason} onChange={(event) => setReason(event.target.value)} />}</Field>
+        <Field label={w.withdrawWhy} optional>{(field) => <Area {...field} data-autofocus="" minRows={2} value={reason} onChange={(event) => setReason(event.target.value)} />}</Field>
       </div>
     </Dialog>
   );

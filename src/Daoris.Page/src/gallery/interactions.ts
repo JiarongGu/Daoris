@@ -780,6 +780,7 @@ async function navigation() {
   if (!rename.isConnected || rename.value !== "Water log") issues.push("A name given elsewhere took the one being typed.");
   await key("Enter", false, false, rename);
   await until("The new name was not saved", () => listed(name)?.textContent.includes("Water log"));
+  await until("Saving a name dropped the focus.", () => document.activeElement === listed(name));
   watch.change(name, { navigation: { ...navigation, name: "Wells" }, text: "Wells" });
   await frame();
   if (!listed(name)?.textContent.includes("Wells")) issues.push("A saved name hid the next one.");

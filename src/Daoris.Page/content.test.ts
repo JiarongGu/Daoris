@@ -5,7 +5,7 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer, type ViteDevServer } from "vite";
 import { type Paper } from "@daoris/documents";
-import { diffText } from "../Daoris.UI/src/developer/core/diff.ts";
+import { alignSequences, diffText, diffWords } from "../Daoris.UI/src/developer/core/diff.ts";
 import { foldRanges } from "../Daoris.UI/src/developer/core/folding.ts";
 import { highlightLines } from "../Daoris.UI/src/developer/core/highlight.ts";
 import { languageName, languageOf, normalLanguage } from "../Daoris.UI/src/developer/core/language.ts";
@@ -113,6 +113,30 @@ test("a log keeps the colours that mark trouble, and files keep the language the
     ["json", "xml", "xml", "html", "kotlin", "cpp", "ini", "shell"]);
   assert.deepEqual(["a.csproj", "a.ini", "Makefile"].map(name => languageName(languageOf(name))), ["XML", "INI", "Makefile"]);
   assert.deepEqual([["<a b=\"c\"/>", "xml"], ["; note", "ini"], ["key = 1", "ini"], ["# note", "make"]].map(([line, id]) => highlightLines([line!], id!)[0]![0]?.kind), ["tag", "comment", "property", "comment"]);
+});
+
+test("what stays and what differs between two texts rebuilds both, near or far apart", () => {
+  const far = (name: string) => Array.from({ length: 900 }, (_, i) => name + i);
+  const texts: [string[], string[]][] = [[[..."abcabba"], [..."cbabac"]], [[], [..."abc"]], [[..."abc"], []], [[..."axbxc"], [..."abc"]], [[..."abcdef"], [..."uvwxyz"]], [far("old "), far("new ")]];
+  for (const [old, now] of texts) {
+    for (const anchored of [true, false]) {
+      const pairs = [...alignSequences(old, now, anchored)].flatMap((to, from) => to < 0 ? [] : [[from, to] as const]);
+      assert.ok(pairs.every(([from, to], i) => old[from] === now[to] && (!i || to > pairs[i - 1]![1])), "a line is paired with its own words, in order");
+    }
+    const lines = diffText(old.join("\n"), now.join("\n"), { path: "a.md", context: 1000 }).hunks.flatMap(hunk => hunk.lines);
+    assert.deepEqual(lines.filter(({ kind }) => kind !== "add").map(({ text }) => text), old);
+    assert.deepEqual(lines.filter(({ kind }) => kind !== "del").map(({ text }) => text), now);
+  }
+});
+
+test("a reworded sentence says which words changed, and another way to end a line changes none", () => {
+  const before = "# 告示\n\n白鹭组 08:45 集合。\n带望远镜。\n-- 编辑\n", now = "# 告示\n\n白鹭组 09:20 集合。\n带望远镜。\n谢谢。\n";
+  const [hunk] = diffText(before, now, { path: "a.md" }).hunks;
+  assert.deepEqual(hunk!.lines.filter(({ kind }) => kind !== "context").map(({ kind, text, oldLine, newLine }) => [kind, text, oldLine, newLine]), [
+    ["del", "白鹭组 08:45 集合。", 3, undefined], ["add", "白鹭组 09:20 集合。", undefined, 3], ["del", "-- 编辑", 5, undefined], ["add", "谢谢。", undefined, 5]]);
+  const line = "白鹭组 09:20 集合。";
+  assert.deepEqual(diffWords("白鹭组 08:45 集合。", line)!.new.map(({ from, to }) => line.slice(from, to)), ["09", "20"]);
+  assert.deepEqual(diffText(before, before.replaceAll("\n", "\r\n"), { path: "a.md" }).hunks, []);
 });
 
 test("where the changes stand is marked beside a long comparison, in either layout", () => {

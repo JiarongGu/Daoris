@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Button, IconButton, type ButtonSize, type ButtonTone, type ButtonVariant } from "../../foundation/button.tsx";
-import { useRoving, useTypeahead } from "../../foundation/hooks.ts";
+import { useMenuFloat } from "../../foundation/float.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { findByPrefix } from "../../foundation/search.ts";
 import { Shortcut } from "../../foundation/shortcut.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
-import { Floating } from "./floating.tsx";
+import { cx } from "../../foundation/utils.ts";
 
 export interface MenuAction {
   id: string;
@@ -41,24 +39,10 @@ export interface MenuButtonProps {
   className?: string;
 }
 
-function Items({ entries, close }: { entries: readonly MenuEntry[]; close: () => void }) {
-  const list = useRef<HTMLDivElement>(null);
-  const typed = useTypeahead();
-  const roving = useRoving({ selector: "[data-item]", orientation: "vertical" });
-  useEffect(() => {
-    const items = list.current;
-    (items?.querySelector<HTMLElement>("[data-item][aria-checked='true']") ?? items?.querySelector<HTMLElement>("[data-item]"))?.focus({ preventScroll: true });
-  }, []);
-  const type = (event: KeyboardEvent<HTMLDivElement>) => {
-    roving(event);
-    if (event.defaultPrevented || isComposing(event)) return;
-    if (event.key === "Tab") { event.preventDefault(); close(); return; }
-    if (event.key.length !== 1 || event.key === " " || event.ctrlKey || event.metaKey || event.altKey) return;
-    const items = [...(list.current?.querySelectorAll<HTMLElement>("[data-item]") ?? [])];
-    items[findByPrefix(items, items.indexOf(document.activeElement as HTMLElement), typed(event.key), (item) => item.dataset.item)]?.focus();
-  };
+function List({ anchor, label, align, entries, close }: { anchor: RefObject<HTMLElement | null>; label: string; align: MenuButtonProps["align"]; entries: readonly MenuEntry[]; close: () => void }) {
+  const float = useMenuFloat({ anchor: () => anchor.current, align, onClose: close });
   return (
-    <div ref={list} className="du-context-menu-list" onKeyDown={type}>
+    <div {...float} role="menu" aria-label={label} className="du-context du-context-floating du-context-menu"><div className="du-context-menu-list">
       {entries.map((entry, at) => {
         if (!entry) return null;
         if (entry === "line") return <div key={at} role="separator" className="du-context-menu-line" />;
@@ -66,7 +50,7 @@ function Items({ entries, close }: { entries: readonly MenuEntry[]; close: () =>
         const choice = entry.checked !== undefined;
         const note = entry.blocked ?? entry.hint;
         return (
-          <button key={entry.id} type="button" tabIndex={-1} data-item={entry.label} role={choice ? (entry.stay ? "menuitemcheckbox" : "menuitemradio") : "menuitem"}
+          <button key={entry.id} type="button" tabIndex={-1} data-label={entry.label} role={choice ? (entry.stay ? "menuitemcheckbox" : "menuitemradio") : "menuitem"}
             aria-checked={choice ? entry.checked : undefined} aria-disabled={entry.blocked ? true : undefined}
             className={cx("du-context-menu-item", entry.danger && "du-context-menu-danger")}
             onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
@@ -78,7 +62,7 @@ function Items({ entries, close }: { entries: readonly MenuEntry[]; close: () =>
           </button>
         );
       })}
-    </div>
+    </div></div>
   );
 }
 
@@ -98,7 +82,7 @@ export function MenuButton({ label, entries, children, icon, trailing = "chevron
       {children === undefined
         ? <IconButton {...shared} label={label} icon={icon ?? "more"} variant={variant} />
         : <Button {...shared} aria-label={label} icon={icon} variant={variant} trailing={trailing || undefined}>{children}</Button>}
-      {open && <Floating anchor={anchor} onClose={() => setOpen(false)} role="menu" label={label} align={align} takeFocus={false} className="du-context-menu"><Items entries={entries} close={() => setOpen(false)} /></Floating>}
+      {open && <List anchor={anchor} label={label} align={align} entries={entries} close={() => setOpen(false)} />}
     </>
   );
 }

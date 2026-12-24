@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server";
 import { createServer, type ViteDevServer } from "vite";
 import type { ConversationEntry, Participant, ToolCallData } from "@daoris/ui/conversation";
 import type { OutputItem } from "@daoris/ui/outputs";
-import { entriesOf } from "./src/assistant/entries.ts";
+import { callOf, entriesOf } from "./src/assistant/entries.ts";
 import { madeAt, settled } from "./src/assistant/lines.ts";
 import type { Row } from "./src/gen/views.ts";
 import { components } from "./vite.config.ts";
@@ -93,6 +93,19 @@ test("a collapsed run names its tool and never claims an edit that failed or was
   assert.match(html, /1 failed/);
   assert.doesNotMatch(html, /edited 1 file|deleted 1 file/);
   assert.doesNotMatch(draw(library.ToolGroup, { work: { id: "w", calls: calls.slice(1) } }), /Working|edited 1 file|deleted 1 file/);
+});
+
+test("a search says where it looked, so one that failed in a folder is not put right by the same words found in another", () => {
+  const looked = (id: string, did: Row["did"], state?: string) => callOf({ id, kind: "act", version: 1, words: { key: "act.search" }, since: "2026-12-24T00:00:00Z",
+    ended: "2026-12-24T00:00:01Z", at: "2026-12-24T00:00:01Z", children: [], acts: [], evidence: { seq: 1 }, did, state: state ? { key: state } : undefined } as unknown as Row);
+  const src = looked("a", { does: "search", code: "frost", within: "garden" }, "status.failed"), notes = looked("b", { does: "search", code: "frost", within: "notes" });
+  assert.match(src.target!, /^frost .*garden/);
+  assert.notEqual(src.target, notes.target);
+  assert.match(looked("c", { does: "list", within: "garden" }).target!, /garden/);
+  const read = looked("d", { does: "read", path: "garden/frost.csv", line: 14 });
+  assert.equal(read.target, "garden/frost.csv");
+  assert.match(draw(library.ToolCard, { call: read, look: "line" }), /frost\.csv:14/);
+  assert.deepEqual([looked("e", { does: "search", code: "frost" }).target, looked("f", { does: "list" }).target], ["frost", undefined]);
 });
 
 test("a stretch of work opened from its turn's one line does not say again what that line says", () => {

@@ -98,8 +98,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   tree ended is told from what Daoris did (killed, the ask sent) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping is two
-  acts the caller times (D23). On a tree, `RequestStop` asks once and
-  `Kill` kills. The caller chooses the grace between them. The ask never throws, ends no
+  acts, timed by the [grace](38-hal-service.md#6-groups-and-programs) that came with the start (D23). On a tree, `RequestStop` asks once and
+  `Kill` kills. `Grace.GiveAsync` does the first and waits. The ask never throws, ends no
   input (the caller disposes `Input`, which a program reads as its end; a write after is refused as a disposed stream's)
   and changes nothing after the end or a kill, or where no helper is named. A tree is told stopped when it ended after an
   ask went out (on Windows, once the helper started) and without Daoris's kill, its code carried: after, not by it (a
@@ -136,21 +136,19 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   No code of that grandchild can still run.
   Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). The present [group contract](../../src/Core/Daoris.Hal/Processes.cs)
-  provides start, measurement and shutdown. The processor and process limits measured in the earlier experiments
-  below belonged to the original platform design.
-- **Load** (`ILoad`, `MachineLoad`, `DiskSpace`, `Usage`): a fresh reading per call, so nothing samples in the
-  background and the asker derives a rate from two readings (`MachineLoad.Busy`; a tree's or group's processors' worth is its
+  provides start, measurement and shutdown. It limits nothing. How much may run is decided before a start,
+  by [the scheduler](176-sharing-a-machine.md).
+- **Load** (`ILoad`, `MachineLoad`, `Usage`): a fresh reading per call, so nothing samples in the
+  background and the asker derives a rate from two readings (a group's processors' worth is its
   processor time between two readings over the time its own clock saw pass): the machine's
-  memory, its processor time and the busy part of it, and its processors; a folder's volume, all of it and what Daoris
-  may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
-  alive, the peak and the processor time counting what already ended in it (`Measure`), and what it had used once it
-  ended. `Partial` says that programs ran where the reading does not reach, so that nobody takes it for the whole. On Windows the machine's reading is `GlobalMemoryStatusEx` and `GetSystemTimes` (kernel time holds idle time,
+  memory, its processor time and the busy part of it, and its processors; a group's memory now and at peak (committed memory),
+  processor time and processes alive, the peak and the processor time counting what already ended in it (`IGroup.Measure`),
+  and what it had used once it ended. `Partial` says that programs ran where the reading does not reach, so that nobody takes it
+  for the whole. On Windows the machine's reading is `GlobalMemoryStatusEx` and `GetSystemTimes` (kernel time holds idle time,
   so busy is kernel and user less idle; above 64 processors, the reading thread's primary group), its processors
-  `GetActiveProcessorCount` over every group, and a folder's volume `GetDiskFreeSpaceExW` by the path as written (a
-  share's name read only with the separator after it); a tree's reading is a job's own accounting, a group's its job's,
+  `GetActiveProcessorCount` over every group; a group's is its job's own accounting,
   which counts all programs in the group, including those that ended. A reading carries no timestamp.
-  The kernel supplies the clock and the caller knows when it asked. A folder not there is refused
-  as every place is, a `FileFault` of kind `NotFound`.
+  The kernel supplies the clock and the caller knows when it asked. Nothing reads how much room a volume has.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D23): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
   nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
@@ -182,8 +180,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    nothing running (the test assembly's own entry is the host).
 4. Stopping (built; slice 8, D23: the ask and the kill, no ladder): as above, after a reading of how mature systems stop
    (design 56's `references.md`) and Fable's answers on it; a crashing program ends at once rather than waiting on an error dialog.
-5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
-   `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
+5. Load (built; the readings of a volume and of a single tree have left since): the machine's, a volume's, a tree's and a
+   group's readings, each group a job of its own (design 56's
+   `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built, and removed since), after
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
    nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D23): as above, a path, a folder or an end
    through a channel, the folding batch, the folder's identity and the true name gone.
@@ -260,34 +259,20 @@ Known limits of the processes, from slice 2's reviews:
   path under the tree's lock. The helper's end before the root's handle closes, a hung helper ended at the program's end,
   the host's own console refused and no helper named are code, with no check of their own.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
-- A start refused for a quota the system spent elsewhere is `System` with no process cap around it, `AtCap` under one.
+- A start refused for a quota the system spent elsewhere is `System`.
 - `cmd.exe` drops an environment past its limit (a command line past its own is refused, `Unrepresentable`): a batch
   launcher then cannot find its tools.
 - A wait registration failing after a start can leave a tree to its job's close. If Windows refuses job
   termination at root exit, Hal closes the tree's kill-on-close job. A tree's disposal reports a refused
-  kill or an overdue exit, of the root or of what it started, and can be retried. A tree keeps a failed last reading for `Measure`.
+  kill or an overdue exit, of the root or of what it started, and can be retried.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end
-  may still count a descendant being ended and its memory; a group's process cap may count it
-  too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.
+  may still count a descendant being ended and its memory. A program stuck in a driver's wait that cannot be cut short holds
+  its own end.
 - An ended program's memory is not all gone at once: Windows keeps a remainder of each (up to about a MiB, more under load), charged
   to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's
   console host counts among a tree's processes.
 - On a machine with more than 64 logical processors, the machine's processor time and its busy share are those of the
   reading thread's primary processor group (`GetSystemTimes`); its processor count is every group's.
-- A processor share is the system's hard rate, which lets a burst shorter than about a second run at full speed and
-  holds what runs longer (half a processor held a busy thread to 0.53 of one over a second, let it 0.93 over 0.4 s). Its
-  real-system test therefore asserts only what tells the hold from its failure: over a second of the program's own
-  processor time a held half processor measures from 0.5 up to about 0.7, so it is at most 0.85 (unheld, 1.0), and a
-  group inside one whose share around changed is at least 0.2 (rated against the old share it would get about 0.06, on
-  four processors or more); load only lowers a measure.
-- A process cap's own notice is the system's, which Windows does not promise to deliver: no check waits for it. A memory
-  notice is weighed against the memory held when Daoris takes it from the port, so a spike let go before then is passed
-  over, the notice armed again.
-- A process cap counts programs and not their console hosts, which a reading counts (caps of two and three took two and
-  three programs, read as four and six processes). A start in a group refused for a quota the system spent elsewhere is
-  told as at a cap too.
-- A notice from caps just replaced, queued before they were, is told only if the group still holds more than the notice
-  set now; a process cap's from just before may be told as the new caps'.
 - A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - Starts in one group run one at a time. Ending the group waits for a start in progress in it.

@@ -9,9 +9,11 @@ export interface FloatingLayer {
   /** 按在这里不算外面：这一层自己，和打开它的控件。 */
   holds: (target: Node) => boolean;
   /** 不写表示这一层自己处理 Escape，它在最上面时这里不插手。 */
-  onEscape?: () => void;
+  onEscape?: (() => void) | undefined;
+  /** 焦点在里面时 Escape 先让里面用，由这一层的 onKeyDown 接着处理；焦点不在里面才由这里接。 */
+  yields?: boolean | undefined;
   /** 不写表示按在外面也留着。 */
-  onOutside?: () => void;
+  onOutside?: (() => void) | undefined;
 }
 
 const stack: FloatingLayer[] = [];
@@ -31,6 +33,7 @@ function leaveAround(target: Node) {
 function keyed(event: KeyboardEvent) {
   const top = stack.at(-1);
   if (event.key !== "Escape" || event.defaultPrevented || isComposing(event) || !top?.onEscape) return;
+  if (top.yields && event.target instanceof Node && event.target !== document.body && top.holds(event.target)) return;
   event.preventDefault();
   event.stopPropagation();
   top.onEscape();
@@ -65,8 +68,8 @@ export function enterLayer(layer: FloatingLayer, below?: FloatingLayer): () => v
 
 export const anyLayerOpen = (): boolean => stack.length > 0;
 
-/** 模态对话框排进来时用：它下面的都按不到，Escape 归它自己。 */
-export const enterModal = (): (() => void) => enterLayer({ holds: () => true });
+/** 模态对话框排进来时用：它下面的都按不到。Escape 里面先用；焦点落在页面上时直接交给 onEscape。 */
+export const enterModal = (onEscape: () => void): (() => void) => enterLayer({ holds: () => true, onEscape, yields: true });
 
 /** 自己处理 Escape 的层先问一句：现在最上面是不是我。 */
 export const onTop = (layer: FloatingLayer): boolean => stack.at(-1) === layer;

@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { useMenuFloat } from "../../foundation/float.ts";
 import { Icon, type IconSource, renderIcon } from "../../foundation/icon.tsx";
 import { IconButton } from "../../foundation/button.tsx";
-import { useTypeahead } from "../../foundation/hooks.ts";
-import { findByPrefix } from "../../foundation/search.ts";
-import { Floating } from "./Floating.tsx";
 
 export interface MenuEntry {
   id: string;
@@ -38,57 +36,16 @@ export interface MenuButtonProps {
 export function MenuButton({ label, entries, icon, children, className, size = "sm", align = "end", disabled, title, tabIndex }: MenuButtonProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const typed = useTypeahead();
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    if (open) list.current?.querySelectorAll<HTMLElement>("[data-menu-item]")[active]?.focus();
-  }, [open, active]);
-
-  const show = (last: boolean) => {
-    const chosen = entries.findIndex((entry) => entry.checked);
-    setActive(chosen >= 0 ? chosen : last ? entries.length - 1 : 0);
-    setOpen(true);
-  };
-  const hide = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  const choose = (entry: MenuEntry) => {
-    if (entry.disabled) return;
-    // 先把焦点还给触发按钮，动作里若另有安排再移走
-    hide();
-    entry.onSelect();
-  };
-
-  const onListKey = (event: KeyboardEvent) => {
-    const count = entries.length;
-    if (event.key === "ArrowDown") setActive((active + 1) % count);
-    else if (event.key === "ArrowUp") setActive((active - 1 + count) % count);
-    else if (event.key === "Home") setActive(0);
-    else if (event.key === "End") setActive(count - 1);
-    else if (event.key === "Tab") {
-      setOpen(false);
-      trigger.current?.focus();
-      return;
-    } else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey) {
-      const found = findByPrefix(entries, active, typed(event.key), (entry) => entry.label);
-      if (found >= 0) setActive(found);
-      return;
-    } else return;
-    event.preventDefault();
-  };
+  const [open, setOpen] = useState<"first" | "last">();
 
   const opener = {
-    ref: trigger, disabled, tabIndex, "aria-haspopup": "menu", "aria-expanded": open, "aria-controls": open ? id : undefined,
-    onClick: () => (open ? hide() : show(false)),
+    ref: trigger, disabled, tabIndex, "aria-haspopup": "menu", "aria-expanded": !!open, "aria-controls": open ? id : undefined,
+    onClick: () => setOpen(open ? undefined : "first"),
     onKeyDown: (event: KeyboardEvent) => {
       if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       event.stopPropagation();
-      show(event.key === "ArrowUp");
+      setOpen(event.key === "ArrowUp" ? "last" : "first");
     },
   } as const;
 
@@ -97,40 +54,41 @@ export function MenuButton({ label, entries, icon, children, className, size = "
       {icon
         ? <IconButton {...opener} size={size} icon={icon} label={label} hint={title} />
         : <button {...opener} type="button" className={className} aria-label={label} title={title ?? label}>{children}</button>}
-      <Floating
-        open={open}
-        anchor={trigger}
-        align={align}
-        className="du-workspace-menu"
-        onClose={(reason) => (reason === "escape" ? hide() : setOpen(false))}
-      >
-        <div ref={list} id={id} role="menu" aria-label={label} onKeyDown={onListKey}>
-          {entries.map((entry, index) => (
-            <div key={entry.id} role="none">
-              {entry.divider && index > 0 && <div className="du-workspace-menu-divider" role="separator" />}
-              <button
-                type="button"
-                data-menu-item=""
-                role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
-                aria-checked={entry.checked}
-                aria-disabled={entry.disabled || undefined}
-                tabIndex={-1}
-                className="du-workspace-menu-item"
-                data-danger={entry.danger || undefined}
-                onPointerMove={() => index !== active && setActive(index)}
-                onClick={() => choose(entry)}
-              >
-                {entry.icon && <span className="du-workspace-menu-icon">{renderIcon(entry.icon, 14)}</span>}
-                <span className="du-workspace-menu-text">
-                  <span>{entry.label}</span>
-                  {entry.hint && <small>{entry.hint}</small>}
-                </span>
-                {entry.checked && <Icon name="check" size={14} className="du-workspace-menu-check" />}
-              </button>
-            </div>
-          ))}
-        </div>
-      </Floating>
+      {open && <List id={id} label={label} entries={entries} from={open} align={align} anchor={trigger} onClose={() => setOpen(undefined)} />}
     </>
+  );
+}
+
+function List({ id, label, entries, from, align, anchor, onClose }: Pick<MenuButtonProps, "label" | "entries" | "align"> & {
+  id: string; from: "first" | "last"; anchor: RefObject<HTMLElement | null>; onClose: () => void;
+}) {
+  const float = useMenuFloat({ anchor: () => anchor.current, align, from, onClose });
+  return (
+    <div {...float} id={id} role="menu" aria-label={label} className="du-workspace-root du-workspace-floating du-workspace-menu">
+      {entries.map((entry, index) => (
+        <div key={entry.id} role="none">
+          {entry.divider && index > 0 && <div className="du-workspace-menu-divider" role="separator" />}
+          <button
+            type="button"
+            role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={entry.checked}
+            aria-disabled={entry.disabled || undefined}
+            tabIndex={-1}
+            className="du-workspace-menu-item"
+            data-label={entry.label}
+            data-danger={entry.danger || undefined}
+            onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
+            onClick={() => { if (!entry.disabled) { onClose(); entry.onSelect(); } }}
+          >
+            {entry.icon && <span className="du-workspace-menu-icon">{renderIcon(entry.icon, 14)}</span>}
+            <span className="du-workspace-menu-text">
+              <span>{entry.label}</span>
+              {entry.hint && <small>{entry.hint}</small>}
+            </span>
+            {entry.checked && <Icon name="check" size={14} className="du-workspace-menu-check" />}
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }

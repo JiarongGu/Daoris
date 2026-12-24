@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Icon, renderIcon, type IconSource } from "../foundation/icon.tsx";
 import { Button, IconButton, type ButtonLook } from "../foundation/button.tsx";
-import { enterLayer, viewSize } from "../foundation/layers.ts";
-import { place, type Box } from "../foundation/place.ts";
+import { useMenuFloat } from "../foundation/float.ts";
+import type { Box } from "../foundation/place.ts";
 import "./base.css";
-import { findByPrefix, useEvent, useTypeahead } from "./hooks.ts";
 
 export interface FileMenuItem {
   id: string;
@@ -28,23 +27,6 @@ export interface FileMenuItem {
 
 export type MenuAnchor = { x: number; y: number } | HTMLElement;
 
-/** 菜单在按钮下面，子菜单在那一项旁边、第一项和它对齐；放不下翻到另一边，再不行限高自己滚。 */
-function settle(menu: HTMLElement, box: Box, mode: "below" | "beside", align: "start" | "end") {
-  menu.style.maxHeight = "";
-  const size = { width: menu.offsetWidth, height: menu.offsetHeight };
-  const spot = mode === "beside"
-    ? place({ ...box, top: box.top - 5 }, size, viewSize(), { side: "right", align: "start", gap: -2 })
-    : place(box, size, viewSize(), { side: "bottom", align, gap: 4 });
-  menu.style.maxHeight = `${spot.room}px`;
-  menu.style.left = `${spot.left}px`;
-  menu.style.top = `${spot.top}px`;
-}
-
-function boxOf(anchor: MenuAnchor): Box {
-  if (anchor instanceof HTMLElement) return anchor.getBoundingClientRect();
-  return { left: anchor.x, top: anchor.y, width: 0, height: 0 };
-}
-
 interface MenuListProps {
   items: readonly FileMenuItem[];
   anchor: MenuAnchor;
@@ -61,25 +43,24 @@ interface MenuListProps {
   onBack?: () => void;
 }
 
+/* 子菜单在那一项旁边、第一项和它对齐。 */
+function besides(anchor: MenuAnchor): Box | MenuAnchor {
+  if (!(anchor instanceof HTMLElement)) return anchor;
+  const { left, top, width, height } = anchor.getBoundingClientRect();
+  return { left, top: top - 5, width, height };
+}
+
 function MenuList({ items, anchor, label, mode = "below", align = "start", focus = "first", header, onPick, onClose, onBack }: MenuListProps) {
-  const list = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<{ id: string; anchor: HTMLElement; focus: "first" | "none" } | null>(null);
   const hover = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const typed = useTypeahead();
-
-  useLayoutEffect(() => {
-    const element = list.current;
-    if (!element) return;
-    if (!element.matches(":popover-open")) element.showPopover();
-    settle(element, boxOf(anchor), mode, align);
+  const beside = mode === "beside";
+  const float = useMenuFloat({
+    anchor: () => beside ? besides(anchor) : anchor, side: beside ? "right" : "bottom", align, gap: beside ? -2 : 4,
+    keep: (target) => anchor instanceof HTMLElement && anchor.contains(target),
+    from: focus, items: enabled,
+    // 子菜单里按 Escape、点到外面只退这一层；Tab 和窗口失焦整个收起。
+    onClose: (why) => { if (onBack && (why === "escape" || why === "outside")) onBack(); else onClose(); },
   });
-
-  useLayoutEffect(() => {
-    if (focus === "none") return;
-    const buttons = enabled(list.current);
-    (focus === "last" ? buttons.at(-1) : buttons.find((button) => button.getAttribute("aria-checked") === "true") ?? buttons[0] ?? list.current)?.focus();
-  }, [focus]);
-
   useEffect(() => () => clearTimeout(hover.current), []);
 
   const press = (item: FileMenuItem, element: HTMLElement) => {
@@ -89,52 +70,15 @@ function MenuList({ items, anchor, label, mode = "below", align = "start", focus
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    const buttons = enabled(list.current);
-    const at = buttons.indexOf(document.activeElement as HTMLElement);
-    const go = (to: number) => {
-      event.preventDefault();
-      buttons[(to + buttons.length) % buttons.length]?.focus();
-    };
-    if (event.key === "ArrowDown") go(at + 1);
-    else if (event.key === "ArrowUp") go(at === -1 ? buttons.length - 1 : at - 1);
-    else if (event.key === "Home" || event.key === "PageUp") go(0);
-    else if (event.key === "End" || event.key === "PageDown") go(buttons.length - 1);
-    else if (event.key === "ArrowRight") {
-      const item = items.find((other) => other.id === buttons[at]?.dataset.id);
-      const element = buttons[at];
-      if (item?.children && element) {
-        event.preventDefault();
-        press(item, element);
-      }
-    } else if (event.key === "ArrowLeft" && onBack) {
-      event.preventDefault();
-      onBack();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      if (onBack) onBack();
-      else onClose();
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      onClose();
-    } else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const found = findByPrefix(buttons, at, typed(event.key), (button) => [button.dataset.label ?? ""]);
-      if (found !== -1) go(found);
-    }
+    const on = document.activeElement as HTMLElement;
+    const item = event.key === "ArrowRight" ? items.find((other) => other.id === on.dataset.id) : undefined;
+    if (item?.children) { event.preventDefault(); press(item, on); }
+    else if (event.key === "ArrowLeft" && onBack) { event.preventDefault(); onBack(); }
+    float.onKeyDown(event);
   };
 
   return (
-    <div
-      ref={list}
-      popover="manual"
-      role="menu"
-      aria-label={label}
-      tabIndex={-1}
-      className="du-files-menu"
-      onKeyDown={onKeyDown}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}
+    <div {...float} role="menu" aria-label={label} className="du-files-menu" onKeyDown={onKeyDown}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -183,10 +127,7 @@ function MenuList({ items, anchor, label, mode = "below", align = "start", focus
               focus={sub.focus}
               onPick={onPick}
               onClose={onClose}
-              onBack={() => {
-                sub.anchor.focus();
-                setSub(null);
-              }}
+              onBack={() => setSub(null)}
             />
           )}
         </div>
@@ -195,8 +136,7 @@ function MenuList({ items, anchor, label, mode = "below", align = "start", focus
   );
 }
 
-function enabled(list: HTMLElement | null): HTMLElement[] {
-  if (!list) return [];
+function enabled(list: HTMLElement): HTMLElement[] {
   return Array.from(list.querySelectorAll<HTMLElement>(":scope > .du-files-menu-slot > .du-files-menu-item:not([aria-disabled])"));
 }
 
@@ -211,58 +151,16 @@ export interface MenuProps {
   onClose: () => void;
 }
 
-/** 一张菜单：画在浏览器顶层，不被滚动区裁掉；关闭后焦点回到原处。 */
+/** 一张菜单。关闭后焦点回到原处。 */
 export function Menu({ items, anchor, label, align, focus, header, onSelect, onClose }: MenuProps) {
-  const frame = useRef<HTMLDivElement>(null);
-  const back = useRef<Element | null>(null);
-  const close = useEvent(onClose);
-
-  useLayoutEffect(() => {
-    back.current = anchor instanceof HTMLElement ? anchor : document.activeElement;
-    /* 只在打开时记一次：之后焦点已经在菜单里了。 */
-  }, []);
-
-  const dismiss = useCallback(() => {
-    if (back.current instanceof HTMLElement) back.current.focus({ preventScroll: true });
-    close();
-  }, [close]);
-
-  useEffect(() => {
-    const inside = (target: Node) => !!frame.current?.contains(target);
-    const scrolled = (event: Event) => { if (!(event.target instanceof Node && inside(event.target))) close(); };
-    // Escape 由菜单自己接：子菜单里按它只退一层。
-    const leave = enterLayer({
-      holds: (target) => inside(target) || (anchor instanceof HTMLElement && anchor.contains(target)),
-      onOutside: () => close(),
-    });
-    window.addEventListener("scroll", scrolled, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      leave();
-      window.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  }, [anchor, close]);
-
   return (
-    <div ref={frame} className="du-files-menu-frame">
-      <MenuList
-        items={items}
-        anchor={anchor}
-        label={label}
-        align={align}
-        focus={focus}
-        header={header}
-        onClose={dismiss}
-        onPick={(item) => {
-          if (!item.keepOpen) dismiss();
-          item.onSelect?.();
-          onSelect?.(item);
-        }}
-      />
-    </div>
+    <MenuList items={items} anchor={anchor} label={label} align={align} focus={focus} header={header} onClose={onClose}
+      onPick={(item) => {
+        if (!item.keepOpen) onClose();
+        item.onSelect?.();
+        onSelect?.(item);
+      }}
+    />
   );
 }
 

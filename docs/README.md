@@ -9,7 +9,7 @@ the purpose and takes one complete responsibility at a time (D42). Paths are rel
 |---|---|
 |`../AGENTS.md`|The brief every session started in the checkout reads: the doctrine's help and this repository's own way of working
 |`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
-|`../ROADMAP.md`|The responsibilities in order, the run that proves each, measures and earlier evidence
+|`../ROADMAP.md`|The responsibilities in order, the next ones, the run that proves each, measures and earlier evidence
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save a repository scope named for it from Settings (or the console's settings press) with its `repositoryFolder` and, optionally, `mainLine` and `workspace`; it is written to `settings/repositories/<name>.json` in Daoris's home and in force at once. Put a pinned account, `roles.<role>.cast.account`, in that scope too, never in the tracked file (note 39)
@@ -21,7 +21,8 @@ the purpose and takes one complete responsibility at a time (D42). Paths are rel
 
 One note per slice, numbered as written (by unit and wave before D21). A current note is the contract of its slice until its area document is written in `areas/`; the table
 below lists every current note, by subject. The order of the work is `../ROADMAP.md`'s alone; a route (slice order) inside any note, a current one included, is history. A note marked history
-(next section) describes code that is not in the solution: read it for its reasons, never as a contract.
+(next section) describes code that is not in the solution: read it for its reasons, never as a contract. A note says how something works in this tree. Whether that has landed on
+`main` or is still on trial is [the archive](task-archive.md)'s to say.
 
 | Note | Subject
 |---|---|
@@ -66,7 +67,22 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/73-ports.md`|How a third provider can take a reading and how the system supplies paths and variable names (D58)
 |`rebuild/72-drivers.md`|Where a provider and platform enter the program and how starter roles choose providers (D57)
 |`rebuild/71-relay.md`|How a question returns to the desk and the independent reader checks the answer (D56)
+|`rebuild/74-grok.md`|How a session changes hands between makers, and the Grok driver (D59)
+|`rebuild/80-effective.md`|What a role asks of a maker's own tools, what a launch can keep and what is told of each act
 |`rebuild/81-checkwork.md`|What the checks of this repository run, keep and need not repeat
+|`rebuild/87-return.md`|Going back to a place in the window, and archiving a conversation
+|`rebuild/88-plugin-displays.md`|What an extension can show in the window: the panel contract
+|`rebuild/89-design-kit.md`|The window's colours, type and components, and what each is for
+|`rebuild/90-results-desk.md`|Reading results beside a conversation, comparing versions and taking files away
+|`rebuild/91-history.md`|Finding past work by its words and going to the very line
+|`rebuild/92-branches.md`|Going on from a line in a conversation of its own
+|`rebuild/92-writing.md`|One box for writing to agents: drafts, files, quotes and messages not yet read
+|`rebuild/93-desktop.md`|The frame every page stands in: the list, the reading column, the pane beside it and the title bar
+|`rebuild/94-reading.md`|How a conversation's record becomes what a person reads
+|`rebuild/95-settings-and-extensions.md`|Settings as one page, and one door for everything that can be added
+|`rebuild/96-team-experience.md`|How the task page says who is at it, what holds it up and where to step in
+|`rebuild/97-context.md`|What an agent has in front of it, where each part came from and what the next one gets
+|`rebuild/98-gallery.md`|Trying the desktop's page in a browser with no host behind it
 |`rebuild/99-independent-ui.md`|How to try the standalone UI, follow a conversation to its outputs and connect the controls to Daoris
 |`rebuild/100-plugin-services.md`|How a plugin follows, schedules, registers and intercepts as a layer of service
 |`rebuild/101-results-kept.md`|How a result and its files outlast the room, and how the person takes a version or sends it back
@@ -177,6 +193,9 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/206-going-on-tomorrow.md`|Return to a draft, a line or the colleague who took work over|
 |`rebuild/207-a-thread-found-again.md`|Keep the same Codex thread after changing effort and reopening|
 |`rebuild/208-a-report-after-restart.md`|Finish a report through two makers and follow a six-turn Codex conversation|
+|`rebuild/213-documents-that-hold.md`|Start from a fresh clone and attach Hal to a host of your own|
+|`rebuild/214-one-way-to-float.md`|Place an overlay, dismiss it and return focus to the right control|
+|`rebuild/215-contracts-and-assembly.md`|Which references a service needs to run, and which only its tests need
 
 ## The rebuild's old notes (history)
 
@@ -229,7 +248,7 @@ Read by identifier, for a reason, never to orient.
 |---|---|
 |`decisions/README.md`|Every decision's state (live, superseded, wanted, history) and which current document cites it; generated
 |`DECISIONS.md`|How decisions are written and cited
-|`task-archive.md`|Finished rows, one line each
+|`task-archive.md`|Deliveries and their evidence|
 |`FIX-LOG.md`|Defects: cause and repair
 |`../CHANGELOG.md`|Release-facing changes
 |`model-roles.md`|Which model takes which role

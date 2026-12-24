@@ -161,7 +161,7 @@ export function MemoryImportDialog({ scopes, isKnown, onImport, onClose }: Memor
             <p className="du-context-note">{w.ask}</p>
             <blockquote className="du-context-quote">{w.prompt}</blockquote>
           </div>
-          <Field label={w.paste}>{(field) => <Area {...field} data-first minRows={6} maxRows={12} value={text} placeholder={w.pastePlaceholder} onChange={(event) => setText(event.target.value)} />}</Field>
+          <Field label={w.paste}>{(field) => <Area {...field} data-autofocus="" minRows={6} maxRows={12} value={text} placeholder={w.pastePlaceholder} onChange={(event) => setText(event.target.value)} />}</Field>
         </div>
       ) : found.length === 0 ? <Empty art={<Icon name="search" size={24} />} title={w.none} /> : (
         <div className="du-context-stack">

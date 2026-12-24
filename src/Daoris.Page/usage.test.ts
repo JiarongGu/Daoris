@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { niceAxis, runs } from "../Daoris.UI/src/data/core/scale.ts";
+import { forecast, isOver } from "../Daoris.UI/src/operations/core/limits.ts";
 import { holdClock } from "./src/core/clock.ts";
 import { components } from "./vite.config.ts";
 import type { UsageDay } from "./src/gen/views.ts";
@@ -31,6 +33,24 @@ test("a day without work, a day that used nothing and a day nobody reported stay
   const cells = table(createElement(CalendarHeat, { label: "Every day", until: "2026-12-06", weeks: 1, values: new Map<string, number | null>([["2026-12-01", 40], ["2026-12-02", 0], ["2026-12-03", null]]) }))
     .slice(1).map(([, value]) => value);
   assert.deepEqual(cells.slice(0, 4), ["No record", "40", "0", "Unreported"]);
+});
+
+test("an axis covers its readings in round steps, and a line breaks where nobody reported", () => {
+  const { ticks } = niceAxis(0, 213);
+  const step = ticks[1]! - ticks[0]!;
+  assert.ok(step > 0 && ticks[0]! <= 0 && ticks.at(-1)! >= 213);
+  assert.ok(ticks.every((value, i) => !i || value - ticks[i - 1]! === step));
+  const flat = niceAxis(0, 0).domain;
+  assert.ok(flat[0] <= 0 && flat[1] > flat[0]);
+  assert.deepEqual(runs([1, undefined, 3, 0, null]), [[0, 0], [2, 3]]);
+});
+
+test("a window tells how much of its time has gone, warns only where the pace runs out before the reset, and is over at the reset", () => {
+  const hour = 3_600_000, now = Date.parse("2026-12-01T12:00:00Z"), window = { id: "a", label: "", length: 5 * hour, resetsAt: now + hour };
+  assert.deepEqual(forecast({ ...window, used: .3 }, now), { elapsed: .8 });
+  assert.ok(forecast({ ...window, used: .9 }, now)!.runsOutAt! < now + hour);
+  assert.equal(forecast({ ...window, length: undefined }, now), undefined);
+  assert.equal(isOver({ ...window, resetsAt: now }, now), true);
 });
 
 test("a row nobody reported comes last in a ranking and claims no share", () => {

@@ -3,14 +3,14 @@ export type Align = "start" | "center" | "end";
 
 export interface Box { left: number; top: number; width: number; height: number }
 export interface PlaceOptions {
-  side?: Side;
-  align?: Align;
+  side?: Side | undefined;
+  align?: Align | undefined;
   /** 与锚点之间的距离。 */
-  gap?: number;
+  gap?: number | undefined;
   /** 离窗口边缘至少这么远。 */
-  margin?: number;
+  margin?: number | undefined;
   /** 地方再小也给它这么高，里面自己滚。 */
-  least?: number;
+  least?: number | undefined;
 }
 export interface Placement {
   left: number;
@@ -48,7 +48,7 @@ export function place(anchor: Box, size: { width: number; height: number }, view
 
   const left = vertical
     ? keep(along(anchor.left, anchor.width, size.width), size.width, view.width)
-    : chosen === "left" ? anchor.left - gap - size.width : anchor.left + anchor.width + gap;
+    : keep(chosen === "left" ? anchor.left - gap - size.width : anchor.left + anchor.width + gap, size.width, view.width);
   const beside = chosen === "top" ? anchor.top - gap - height : anchor.top + anchor.height + gap;
   // 两边都没有起码的高度时宁可盖住锚点，也不伸到窗口外面。
   const top = vertical ? room[chosen] < least ? keep(beside, height, view.height) : beside

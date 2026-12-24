@@ -883,6 +883,7 @@
   "act.delegate": "交给助手",
   "act.plan": "更新计划",
   "act.other": "使用",
+  "act.within": "在 {place} 中",
   "did.changed": "修改了 {number} 个文件",
   "did.changed.one": "修改了 {number} 个文件",
   "did.read": "读取了 {number} 个文件",

@@ -122,14 +122,35 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 - `format.ts`：时间、相对时间、计时、文件大小。只有日期的字符串按本地零点算。
 - `focus.ts`：能停焦点的元素、Tab 转圈、方向键走到第几项、是不是正在打字。
 - `search.ts`：折叠写法、拼音首字母、键入定位。
-- `place.ts` 与 `layers.ts`：浮层放哪里、跟着锚点走、全库排一队。自己画浮层要用 `enterLayer` 排进来，原生 `dialog` 用 `enterModal`，Escape 才会一次只关一层。
+- `float.ts`：浮在页面上的一块。各目录的面板用 `useFloat`，菜单用 `useMenuFloat`；菜单的内容画在别人的浮层里时，只取 `useMenuKeys`。
+- `modal.ts`：`useModal`，原生 `dialog` 的打开、关闭与焦点。
+- `segments.tsx`：`Segments`，几个里选一个。各目录只给自己的类名和尺寸。要随表单提交的用 `forms` 的 `Segmented`。
+- `place.ts` 与 `layers.ts`：放哪里、跟着锚点走、全库排一队。上面两样已经用了它们；不是浮层却要用 Escape 的，例如拖动，用 `enterLayer` 排进来，Escape 才会一次只退一步。
 - `slot.ts`：`mergeProps`、`useSlot`，把行为套到调用处自己的元素上，两边的处理函数、类名、说明都保留。
 - `shortcut.tsx`：`describeShortcut` 换成当前系统的写法，`ariaShortcut` 给 `aria-keyshortcuts`。
 - 只给读屏听的字用 `VisuallyHidden` 或类名 `du-foundation-hidden`，各目录不要再写一份。
 - `utils.ts`：`cx`、`clamp`、`isComposing`、`commandKey`、`newId`、`moveItem`、`reasonOf`、`writeClipboard`、`scrollerOf` 等。
 
+### 浮层的共同规矩
+
+外观归各目录，行为只有这一份。
+
+|情形|行为|
+|---|---|
+|挂在控件旁|跟着控件走。读到一半的列表停在原处|
+|挂在右键的那一点|那一点所在的地方滚动或窗口变了大小就收起，别处滚动不管它|
+|Escape|一次只退一层。`yields` 让里面的输入先用；焦点落到页面上时照样有效|
+|点外面|收起；`stay` 的留着|
+|菜单|方向键首尾相接，Home、End，打字定位；Tab 收起；窗口不在前面了也收起|
+|面板|窗口不在前面时留着，去别处抄一段回来还能接着填。`loop` 让 Tab 在里面转，`leave` 让焦点走开就收起|
+|对话框|Escape 都由我们接下。`onLeave` 没有关它，它就留着，正在进行时也不会被浏览器关掉|
+|关上之后|焦点还给原来的地方；已经被带去别处的不抢|
+|几个里选一个|四个方向键、Home、End 直接选；眼下的值不在其中时，Tab 停在第一个能选的|
+
+打开时焦点先到标了 `data-autofocus` 的，没有就到第一个能停的。
+
 ## 边界
 
-- 对话框、菜单、气泡归 `navigation`，输入与选择归 `forms`，这里不提供。
+- 现成的对话框、菜单、气泡在 `navigation`，输入与选择在 `forms`。这里只有它们背后的行为，没有样子。
 - 需要支持 `light-dark()`、`popover`、`:has()` 和 `:nth-child(… of …)` 的浏览器内核，约为 Chromium 123 之后。
 - 提示与通知放在浏览器顶层。模态对话框打开时，外面的通知看得见，但点不到。

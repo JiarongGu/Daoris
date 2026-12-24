@@ -25,10 +25,10 @@ const onFiles = new Set<ToolKind>(["read", "edit", "create", "delete"]);
 
 /** What an act was done to. A file is known by its name: that is read first, and where there is no room for both its folder gives way. In the page the path still stands
  * in one piece, so it is found and copied whole. Only a command keeps the letters of code. */
-function Target({ call: { kind, target } }: { call: ToolCallData }) {
+function Target({ call: { kind, target, line } }: { call: ToolCallData }) {
   if (!target) return null;
   const name = onFiles.has(kind) ? shortName(target) : target, folder = target.endsWith(name) ? target.slice(0, target.length - name.length) : "";
-  return <>{folder && <span className="du-conversation-tool-folder" title={target}>{folder}</span>}<span className={kind === "command" ? "du-conversation-tool-name du-conversation-path" : "du-conversation-tool-name"} title={target}>{name}</span></>;
+  return <>{folder && <span className="du-conversation-tool-folder" title={target}>{folder}</span>}<span className={kind === "command" ? "du-conversation-tool-name du-conversation-path" : "du-conversation-tool-name"} title={target}>{line && line > 0 ? `${name}:${line}` : name}</span></>;
 }
 
 /** 把动作写成话，随状态变化：正在读、读了、没读成。 */

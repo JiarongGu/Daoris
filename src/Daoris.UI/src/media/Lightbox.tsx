@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { IconButton } from "../foundation/button.tsx";
-import { enterModal } from "../foundation/layers.ts";
+import { useModal } from "../foundation/modal.ts";
 import { Filmstrip } from "./Album.tsx";
 import { cx, isTyping, useControlled } from "./core/hooks.ts";
 import type { PictureItem } from "./core/types.ts";
@@ -40,7 +40,6 @@ function OpenLightbox({
 }: LightboxProps) {
   const words = useMediaWords();
   const title = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   const pane = useRef<ZoomPaneHandle>(null);
   const [at, setAt] = useControlled(index, defaultIndex, onIndexChange);
   const [informed, setInformed] = useState(false);
@@ -48,14 +47,7 @@ function OpenLightbox({
   const now = Math.min(Math.max(0, at), items.length - 1);
   const item = items[now];
 
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (!element.open) element.showModal();
-    const away = enterModal();
-    element.querySelector<HTMLElement>(".du-media-zoom-frame")?.focus({ preventScroll: true });
-    return () => { away(); element.close(); };
-  }, []);
+  const modal = useModal({ onLeave: onClose, focus: (node) => node.querySelector<HTMLElement>(".du-media-zoom-frame") });
 
   // 左右两张先取好，翻过去不等
   useEffect(() => {
@@ -85,16 +77,7 @@ function OpenLightbox({
 
   const name = item.title ?? item.alt;
   return (
-    <dialog ref={dialog} className={cx("du-media-lightbox", className)} data-theme="dark" aria-labelledby={title} onKeyDown={keys}
-      onCancel={(event) => {
-        // 里面的文件选择框也会发 cancel，别认错
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        onClose();
-      }}
-      onClose={(event) => {
-        if (event.target === event.currentTarget && !event.currentTarget.open) onClose();
-      }}>
+    <dialog {...modal} className={cx("du-media-lightbox", className)} data-theme="dark" aria-labelledby={title} onKeyDown={(event) => { keys(event); modal.onKeyDown(event); }}>
       <header>
         <div className="du-media-lightbox-title">
           <h2 id={title}>{name}</h2>

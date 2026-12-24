@@ -85,7 +85,7 @@
   scrollbar-width: none;
 }
 
-.du-files-queue-filter .du-files-segment {
+.du-files-queue-filter .du-files-segments > button {
   height: 24px;
   font-size: var(--du-text-xs, 12px);
 }

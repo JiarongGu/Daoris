@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
-import { enterModal } from "../foundation/layers.ts";
+import { useModal } from "../foundation/modal.ts";
 import { reasonOf } from "../foundation/utils.ts";
 import {
   addDays, addMonths, DAY_MINUTES, dateOf, dayNumber, eachDate, firstOfMonth, formatDate, formatMonth, formatRange, isoWeek, lastOfMonth, monthOf, monthWeeks,
@@ -360,14 +360,8 @@ export type ScopeDialogProps = { change: ScheduleChange; onChoose: (scope: Chang
 
 export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
   const id = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [scope, setScope] = useState<ChangeScope>("one");
-  useEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    const away = enterModal();
-    return () => { away(); node.close(); };
-  }, []);
+  const modal = useModal({ onLeave: onCancel, outside: true });
   if (change.kind === "create") return null;
   const removing = change.kind === "remove";
   // 规则本身改了，只改一次说不通。
@@ -380,14 +374,13 @@ export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
   const usable = ruleChanged ? options.slice(1) : options;
   const chosen = usable.some((option) => option.value === scope) ? scope : usable[0].value;
   return (
-    <dialog ref={dialog} className="du-calendar-scope" aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onCancel(); }} onKeyDown={(event) => event.stopPropagation()}
-      onPointerDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+    <dialog {...modal} className="du-calendar-scope" aria-labelledby={id}>
       <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onChoose(chosen); }}>
         <h3 id={id}>{removing ? "删除" : "修改"}重复日程“{eventTitle(change.before)}”</h3>
         <div role="radiogroup" aria-labelledby={id}>
           {usable.map((option, index) => (
             <label key={option.value}>
-              <input type="radio" name={id} value={option.value} checked={chosen === option.value} autoFocus={index === 0} onChange={() => setScope(option.value)} />
+              <input type="radio" name={id} value={option.value} checked={chosen === option.value} data-autofocus={index === 0 ? "" : undefined} onChange={() => setScope(option.value)} />
               <span><strong>{option.label}</strong><span>{option.detail}</span></span>
             </label>
           ))}

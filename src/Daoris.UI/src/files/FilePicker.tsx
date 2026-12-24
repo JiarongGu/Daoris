@@ -4,7 +4,7 @@ import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import "./base.css";
 import "./picker.css";
-import { enterModal } from "../foundation/layers.ts";
+import { useModal } from "../foundation/modal.ts";
 import { checkName, describeSelection, kindOf, matchesAccept, matchesQuery, splitName } from "./format.ts";
 import { FileGlyph } from "./glyph.tsx";
 import { composing, cx, useControlled } from "./hooks.ts";
@@ -93,17 +93,8 @@ const verbs: Record<FilePickerMode, string> = { open: "打开", "open-many": "�
 /** 选择器：打开、多选、选文件夹、另存。内容和跳转都由应用给，确定后只送出结果。 */
 export function FilePicker(props: FilePickerProps) {
   const { open = true, inline, mode = "open", title = titles[mode], onCancel, busy, className } = props;
-  const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-
-  /* 用 close() 收起，浏览器会把焦点还给打开它的按钮。 */
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element || inline) return;
-    if (!open) { if (element.open) element.close(); return; }
-    if (!element.open) element.showModal();
-    return enterModal();
-  }, [open, inline]);
+  const modal = useModal({ open: open && !inline, onLeave: () => { if (!busy) onCancel(); } });
 
   if (inline) {
     return (
@@ -114,14 +105,9 @@ export function FilePicker(props: FilePickerProps) {
   }
   return (
     <dialog
-      ref={dialog}
+      {...modal}
       aria-labelledby={id}
       className={cx("du-files-root du-files-picker du-files-picker-modal", className)}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        if (!busy) onCancel();
-      }}
     >
       {open && <Body {...props} titleId={id} title={title} />}
     </dialog>

@@ -1,5 +1,6 @@
 /* 加号菜单：动作、开关、单选和子菜单放在一处。子菜单在原地换页，窄窗口里也不会伸出去。 */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useMenuKeys } from "../../foundation/float.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import { cx, isComposing } from "../../foundation/utils.ts";
@@ -50,23 +51,13 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
 
   const enter = (id: string) => { moved.current = true; setPath([...path, id]); };
   const leave = () => { moved.current = true; cameFrom.current = path.at(-1); setPath(path.slice(0, -1)); };
+  const walk = useMenuKeys({ onClose });
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isComposing(event)) return;
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']")];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const focus = (to: number) => { event.preventDefault(); items[(to + items.length) % items.length]?.focus(); };
-    if (event.key === "ArrowDown") focus(at + 1);
-    else if (event.key === "ArrowUp") focus(at < 0 ? items.length - 1 : at - 1);
-    else if (event.key === "Home") focus(0);
-    else if (event.key === "End") focus(items.length - 1);
-    else if (event.key === "ArrowLeft" && path.length) { event.preventDefault(); leave(); }
-    else if (event.key === "ArrowRight" && items[at]?.getAttribute("aria-haspopup")) { event.preventDefault(); items[at]?.click(); }
-    else if (event.key === "Tab") { event.preventDefault(); onClose(); }
-    else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const key = event.key.toLowerCase();
-      const found = [...items.slice(at + 1), ...items.slice(0, at + 1)].find(item => item.dataset.label?.toLowerCase().startsWith(key));
-      found?.focus();
-    }
+    const on = (event.target as HTMLElement).closest<HTMLElement>("[role^='menuitem']");
+    if (event.key === "ArrowLeft" && path.length) { event.preventDefault(); leave(); }
+    else if (event.key === "ArrowRight" && on?.getAttribute("aria-haspopup")) { event.preventDefault(); on.click(); }
+    else walk(event);
   };
 
   const first = here.find(entry => entry.type !== "line" && entry.type !== "heading")?.id;

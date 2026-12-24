@@ -47,13 +47,18 @@ const ends: Record<string, ToolCallData["state"]> = {
 };
 const closes: Record<string, TurnData["state"]> = { "status.yielded": "done", "status.interrupted": "stopped", "status.notStarted": "stopped", "status.limited": "stopped" };
 
+/// What an act was about: its file, or else the words it went by and where it looked. Without the place, one pattern looked for in two folders reads as one
+/// search made twice, and a folder that was only listed has no name at all.
+export const aboutOf = ({ did, text }: Row): string | undefined => did?.path ? did.path + (did.to ? " → " + did.to : "")
+  : [did?.code ?? text, did?.within && ui("act.within", { place: did.within })].filter(Boolean).join(" ") || undefined;
+
 /// One thing an agent did.
 export function callOf(row: Row, detail?: Around["detail"]): ToolCallData {
   return kept(row, "call", [lang, detail], () => {
     const { did, delta } = row, state = row.ended ? ends[row.state?.key ?? ""] ?? "done" : "running", kind = kinds[did?.does ?? "other"];
     return {
       id: row.id, kind, state, name: kind === "tool" ? did?.tool ?? say(row.words) : undefined,
-      target: did?.path ? did.path + (did.to ? " → " + did.to : "") : did?.code ?? row.text, files: did?.files,
+      target: aboutOf(row), line: did?.path ? did.line : undefined, files: did?.files,
       startedAt: row.since, endedAt: row.ended, delta, problem: state === "done" ? undefined : told(did?.excerpt, label(row.detail)) || undefined,
       output: detail && { type: "custom", render: () => detail(row) },
     };
@@ -307,7 +312,7 @@ export function activityOf(session: Row, rows: Rows, settings?: Around["settings
   const now = stands(rows, session);
   return kept(session, "activity", [lang, who, turn, act, now], () => ({
     id: session.id, who, state, startedAt: turn?.since, queued: session.queue?.length, now: now ?? "",
-    step: act && told(say(act.words) + " " + (act.did?.path ?? act.did?.code ?? act.text ?? "")),
+    step: act && told(say(act.words) + " " + (aboutOf(act) ?? "")),
   }));
 }
 

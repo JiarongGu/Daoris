@@ -4,7 +4,7 @@ import { Button } from "../../foundation/button.tsx";
 import { unfoldFiles } from "../../files/drag.ts";
 import { writeClipboard } from "../../foundation/utils.ts";
 import { composing as isComposing, cx, mod, useEvent } from "../core/base.ts";
-import type { Box } from "../core/placing.ts";
+import type { Box } from "../../foundation/place.ts";
 import { Popup } from "../core/popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
@@ -575,7 +575,6 @@ export function RichEditor(props: RichEditorProps) {
         onClose={() => setQuiet(true)}
         anchor={() => (root.current ? visible(root.current, rectOf(root.current, start, end)) : null)}
         placement="top"
-        follow={state.span}
         gap={8}
         className="du-forms-bubble-tools"
       >
@@ -589,7 +588,6 @@ export function RichEditor(props: RichEditorProps) {
         onClose={() => setQuiet(true)}
         anchor={() => (root.current && link ? visible(root.current, rectOf(root.current, link.span.anchor, link.span.focus)) : null)}
         placement="bottom-start"
-        follow={link?.href}
         className="du-forms-link-card"
       >
         {link ? (
@@ -721,7 +719,7 @@ function LanguagePicker({ anchor, value, onClose, onPick }: { anchor: HTMLElemen
   const rows = useMemo(() => buildRows(options, query), [options, query]);
   const walk = useWalk(rows, { id, reset: query, start: (row) => !query && row.kind === "option" && row.option.value === value });
   return (
-    <Popup open onClose={onClose} anchor={() => anchor.getBoundingClientRect()} placement="bottom-end" focus="first" width={200} maxHeight={280} follow={rows} className="du-forms-picker">
+    <Popup open onClose={onClose} anchor={() => anchor.getBoundingClientRect()} placement="bottom-end" focus="first" width={200} maxHeight={280} className="du-forms-picker">
       <div className="du-forms-picker-search">
         <input
           role="combobox"

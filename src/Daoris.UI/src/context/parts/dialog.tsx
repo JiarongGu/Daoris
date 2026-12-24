@@ -1,8 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { firstFocusable } from "../../foundation/focus.ts";
-import { useLatest } from "../../foundation/hooks.ts";
-import { enterModal } from "../../foundation/layers.ts";
+import { useModal } from "../../foundation/modal.ts";
 import { cx, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { useContextWords } from "../core/words.tsx";
@@ -32,27 +31,16 @@ export interface DialogProps {
 /** 模态对话框。原生 dialog：焦点锁在里面，关掉后回到原处。 */
 export function Dialog({ title, description, onClose, children, footer, size = "md", dirty, busy, error, onSubmit, className }: DialogProps) {
   const { common: w } = useContextWords();
-  const box = useRef<HTMLDialogElement>(null);
-  const pressed = useRef(false);
   const [asking, setAsking] = useState(false);
   const id = useId();
-  const leave = useLatest(() => {
+  const leave = () => {
     if (busy) return;
     if (dirty && !asking) { setAsking(true); return; }
     onClose();
-  });
-  useLayoutEffect(() => {
-    const node = box.current;
-    if (!node) return;
-    if (!node.open) node.showModal();
-    // 浏览器会把焦点给右上角的关闭；这里改成先给要填的那一处，没有就给底部第一个按钮，也就是取消
-    const part = (name: string) => { const root = node.querySelector(`.du-context-dialog-${name}`); return root && firstFocusable(root); };
-    (node.querySelector<HTMLElement>("[data-first]") ?? part("body") ?? part("foot"))?.focus({ preventScroll: true });
-    const away = enterModal();
-    const stop = (event: Event) => { event.preventDefault(); leave(); };
-    node.addEventListener("cancel", stop);
-    return () => { away(); node.removeEventListener("cancel", stop); node.close(); };
-  }, [leave]);
+  };
+  // 先给要填的那一处，没有就给底部第一个按钮，也就是取消；不给右上角的关闭。
+  const part = (node: HTMLElement, name: string) => { const root = node.querySelector(`.du-context-dialog-${name}`); return root && firstFocusable(root); };
+  const modal = useModal({ onLeave: leave, focus: (node) => part(node, "body") ?? part(node, "foot"), outside: true });
   useEffect(() => { if (!dirty) setAsking(false); }, [dirty]);
   const content = (
     <>
@@ -79,15 +67,13 @@ export function Dialog({ title, description, onClose, children, footer, size = "
     </>
   );
   return (
-    <dialog ref={box} aria-labelledby={`${id}t`} aria-describedby={description ? `${id}d` : undefined} className={cx("du-context", "du-context-dialog", `du-context-dialog-${size}`, className)}
-      onPointerDown={(event) => { pressed.current = event.target === box.current; event.stopPropagation(); }}
-      onClick={(event) => { event.stopPropagation(); if (pressed.current && event.target === box.current) leave(); pressed.current = false; }}
+    <dialog {...modal} aria-labelledby={`${id}t`} aria-describedby={description ? `${id}d` : undefined} className={cx("du-context", "du-context-dialog", `du-context-dialog-${size}`, className)}
       onKeyDown={(event: KeyboardEvent<HTMLDialogElement>) => {
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isComposing(event)) {
           event.preventDefault();
-          box.current?.querySelector("form")?.requestSubmit();
+          event.currentTarget.querySelector("form")?.requestSubmit();
         }
-        event.stopPropagation();
+        modal.onKeyDown(event);
       }}>
       {onSubmit
         ? <form noValidate className="du-context-dialog-frame" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (!busy) onSubmit(); }}>{content}</form>
@@ -120,7 +106,7 @@ export function Confirm({ title, children, confirm, danger, typed, typedLabel, o
       footer={<><Button onClick={onClose} disabled={task.pending}>{w.cancel}</Button><Button type="submit" variant="solid" tone={danger ? "danger" : "accent"} disabled={!ready} busy={task.pending}>{confirm}</Button></>}>
       <div className="du-context-stack">
         {children && <div className="du-context-prose">{children}</div>}
-        {typed && <Field label={typedLabel ?? typed}>{(field) => <Input {...field} data-first value={text} autoComplete="off" onChange={(event) => setText(event.target.value)} />}</Field>}
+        {typed && <Field label={typedLabel ?? typed}>{(field) => <Input {...field} data-autofocus="" value={text} autoComplete="off" onChange={(event) => setText(event.target.value)} />}</Field>}
       </div>
     </Dialog>
   );
