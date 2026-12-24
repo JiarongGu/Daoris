@@ -1926,7 +1926,9 @@ for (const lang of ["en", "zh-Hans"]) {
     const inputs = ["status.steered", "status.nextTurn", "status.notDelivered", "status.unconfirmed"].map((key, i) => row("input" + i, "entry", {
       words: you, voice: "person", text: "Message " + i, state: { key }, evidence: { seq: i + 1, entry: { n: i, kind: "message", text: "", pinned: false } } }));
     const queue = ["status.offered", "status.queued"].map((key, i) => ({ number: 8 + i, text: "Waiting " + i, acts: [], state: { key }, author: you }));
-    const rows = [list, { ...session, acts: ["send"], queue }, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
+    // What is only for the agent has no words here, so the line says whose it is.
+    const wordless = { number: 10, text: "", acts: [], state: { key: "status.queued" }, author: { key: "views.entry.service", args: { name: "work" } } };
+    const rows = [list, { ...session, acts: ["send"], queue: [...queue, wordless] }, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
     const store = await snapshot(id, rows,
       async () => ({ retryable: false, refusal: { words: { key: "views.messageRefused" }, text: "already finished" } }), { ...status, asks: [] });
     store.actions.edit(id, { text: "keep my draft" });
@@ -1934,7 +1936,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const words = await render(store, lang);
     assert.equal(store.actions.draft(id).text, "keep my draft");
     inOrder(words, "Message 0", "Message 1", "Message 2", ui("status.notDelivered"), "Message 3", ui("status.unconfirmed"),
-      ui("views.messageRefused") + " already finished", "Waiting 0", zh ? "已递过去，还没读到" : "Handed over, not read yet", "Waiting 1");
+      ui("views.messageRefused") + " already finished", "Waiting 0", zh ? "已递过去，还没读到" : "Handed over, not read yet", "Waiting 1", ui("views.entry.service", { name: "work" }));
     for (const key of ["status.steered", "status.nextTurn"]) assert.ok(!words.includes(ui(key)), "a message that arrived needs no word of it");
   });
 

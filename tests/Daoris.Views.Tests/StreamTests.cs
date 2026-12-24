@@ -68,7 +68,7 @@ public sealed class StreamTests
         });
         var rows = views.Open(new("session/s")).Rows;
         var entry = rows.Single(r => r.Text == "hello" && r.Kind == "entry");
-        var pending = Assert.Single(rows.Single(r => r.Kind == "session").Queue!, input => input.Text == "hello");
+        var pending = Assert.Single(rows.Single(r => r.Kind == "session").Queue!, input => input.Number == 2);
         var context = ContextReply.Read("""{"entries":[],"waiting":[{"n":2,"source":"message","author":"service:work","text":"hello"}]}""");
         foreach (var words in new[] { entry.Words, pending.Author, context.Waiting.Single().Words })
         {

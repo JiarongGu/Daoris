@@ -370,6 +370,10 @@ public class CodecTests
         yield return ("stamped inventory with an unknown tool", captured, [
             new(run1219, Recordings.Inventory.Wire.Replace("\"tools\":[", "\"tools\":[\"SavePlugin\","), new Ran(1, "claude", null, null, null))
         ]);
+        const string heartbeat = """{"type":"tool_progress","session_id":"s","tool_use_id":"b","parent_tool_use_id":"a","tool_name":"Bash","elapsed_time_seconds":12,"heartbeat":true}""";
+        yield return ("tool heartbeat", Running, [
+            new("desktop run, CLI 2.1.355", heartbeat) { Check = read => Assert.Equal(Running, read.State) }
+        ]);
         const string lifecycle = """{"type":"command_lifecycle","session_id":"s","command_uuid":"start","state":"completed"}""";
         foreach (var state in new[] { Turning, Opening })
             yield return ("command lifecycle " + (state.Turn == null ? "after result" : "during turn"), state, [

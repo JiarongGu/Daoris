@@ -120,6 +120,8 @@ public sealed class ExchangeTests
         var taken = Assert.Single(Turned(Open("there")));
         Assert.Equal("Mark the landing.", taken.Text);
         Assert.Equal(new Enclosure(map.Name, map.Path, 1), Assert.Single(taken.Exchange!.Sent!));
+        var there = Open("there")["session/there"];
+        Assert.Equal((taken.Text, taken.Text), (there.Latest, Assert.Single(there.Queue!).Text));
         var answer = Next("lead", Entry.Answer, $"Answer to {question}\n") with { Files = [marked] };
         Send(new Answered("lead", question, RuntimeProtocol.WorkAnswer, answer));
         var back = Assert.Single(Turned(Open("lead")));
@@ -155,6 +157,8 @@ public sealed class ExchangeTests
         Assert.Equal(("五点四十。\n带上靴子。", "views.exchange.answered", Signal.Ok, SessionSection.Earlier, reply), (back.Latest, back.Detail?.Key, back.Signal, back.Section, back.Exchange!.Reply));
         Assert.True(back.Version > before);
         Assert.NotNull(back.Ended);
+        var asker = Open("lead")["session/lead"];
+        Assert.Equal((back.Latest, back.Latest), (asker.Latest, Assert.Single(asker.Queue!).Text));
         // What the other goes on to do is no longer about it.
         Turn("there");
         Assert.Equal(back, Open("lead")[taken.Id]);
@@ -253,6 +257,8 @@ public sealed class ExchangeTests
         Answer("lead", question, why ?? "Go on with what you know.", end);
         var row = Assert.Single(Turned(Open("lead")));
         Assert.Equal(($"views.exchange.{key}", why, Signal.Fail, SessionSection.Earlier), (row.Detail?.Key, row.Latest, row.Signal, row.Section));
+        var asker = Open("lead")["session/lead"];
+        Assert.Equal((null, ""), (asker.Latest, Assert.Single(asker.Queue!).Text));
     }
 
     [Fact]

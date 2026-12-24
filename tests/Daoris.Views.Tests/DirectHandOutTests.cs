@@ -117,6 +117,16 @@ public sealed class DirectHandOutTests
         var painted = views.Paint()!.Upsert.ToDictionary(r => r.Id);
         Assert.DoesNotContain("task/two", painted.Keys);
         Assert.Equal([sheet.Path], Shown(painted, "task/one").Select(m => m.Item1));
+        // Nor are those words the last that were said. The ones before them are, as they now read.
+        Assert.Equal("按这张表。", painted[Talk].Latest);
+        Send(fold, new Revised("talk", 3, "就按这张表。"));
+        Assert.Equal("就按这张表。", Rows(views)[Talk].Latest);
+        // A file sent alone can still be given words, and the box has them to change again or to take back.
+        Send(fold, new Entered("talk", new(5, Entry.Message, "", From: RuntimeProtocol.Person) { Files = [newer] }));
+        (string?, string) Now() => (Rows(views)[Talk].Latest, Rows(views)[Talk].Queue![^1].Text);
+        Assert.Equal(("就按这张表。", ""), Now());
+        Send(fold, new Revised("talk", 5, "换成这张。"));
+        Assert.Equal(("换成这张。", "换成这张。"), Now());
     }
 
     [Fact]
@@ -124,11 +134,13 @@ public sealed class DirectHandOutTests
     {
         var (views, talk) = Talking();
         // Talking told the first eight facts and two entries. Work names each call by the fact that made it.
-        var (pos, entry) = (8L, 2);
-        void Fold(Message message) { pos++; talk(message); }
-        void Home(string part)
+        var (pos, entry, record) = (8L, 2, new List<Stored>());
+        void Fold(Message message) { record.Add(new(++pos, null, default, message)); talk(message); }
+        // A call that failed goes out again under the name of that fact.
+        void Home(string part, bool fails = false)
         {
             Fold(new("task.offered@1", part) { Body = "talk", Text = "composed" });
+            if (fails) Fold(new("task.retrying@1", part) { Re = pos, Text = "Not now." });
             Fold(new Entered("talk", new(++entry, Entry.Message, "composed", From: "service:work") { OperationId = $"work/{pos}" }).ToMessage());
         }
         string[] Told()
@@ -153,7 +165,7 @@ public sealed class DirectHandOutTests
         Start(Fold, "44", "one");
         Back(Fold, "44", "one");
         Assert.Equal(["task/two by 43", "task/one by 42"], Told());
-        Home("one");
+        Home("one", fails: true);
         Assert.Equal(["task/two by 43", "task/one by 42", "task/one by 44"], Told());
 
         // One that ends without a result brings none.
@@ -162,6 +174,42 @@ public sealed class DirectHandOutTests
         Fold(new("task.returned@1", "two"));
         Home("two");
         Assert.Equal("nothing", Told()[^1]);
+
+        // The list and the box show what came back. Work's words around it are for the agent, as are its thoughts and what its tools returned.
+        const string result = "五点四十，北岸。", sum = "两边都是五点四十。";
+        void Shown(string latest, params string[] waits)
+        {
+            var row = Rows(views)[Talk];
+            Assert.Equal([latest, .. waits], [row.Latest!, .. row.Queue!.Select(q => q.Text)]);
+        }
+        void Tell(params SessionFact[] facts) { foreach (var fact in facts) Fold(fact.ToMessage()); }
+        Shown(result, result, result, result, "two");
+        var act = new ActId(1, 2, "read");
+        Tell(new TurnStarted("talk", 1, 2, 3), new Entered("talk", new(++entry, Entry.Thought, "想一想")), new ActIntended("talk", act, ActClass.Read, null, "tide.md", Catch.Seen),
+            new ActEnded("talk", act, ActEnd.Done, new(++entry, Entry.ActResult, "raw")));
+        Shown(result, result, result, "two");
+        Tell(new Entered("talk", new(++entry, Entry.Said, sum)), new Entered("talk", new(++entry, Entry.Message, "Look at it with status.", From: "service:work")),
+            new Entered("talk", new(++entry, Entry.Continue, "continue")));
+        Shown(sum, "", result, result, "two", "");
+
+        // What Work passes on for somebody is theirs. What it puts beside their words is for the agent, and so is how a writer hands back.
+        Fold(new("task.noted@1", "one") { Body = """{"author":"session:talk","text":"问停车。","action":"redirect"}""" });
+        Start(Fold, "47", "one");
+        Tell(new Entered("47", new(1, Entry.Brief, "composed")));
+        Fold(Given("under", "session:47", "one"));
+        var team = new Team();
+        record.ForEach(at => team.Take(at, SessionFact.Watched.Contains(at.Message.Kind) ? SessionFact.Read(at.Message) : null));
+        foreach (var message in team.Following([new("task.noted@1", "one") { Body = """{"author":"person","text":"也问问厕所。"}""" }], _ => true).Messages) Fold(message);
+        var sent = record[^1].Message;
+        Assert.Equal(("47", true), (sent.Body, sent.Text!.Contains("[Still out]", StringComparison.Ordinal)));
+        Fold(new("task.retrying@1", "one") { Re = pos, Text = "Not now." });
+        Tell(new Entered("47", new(2, Entry.Message, sent.Text!, From: "service:work") { Author = RuntimeProtocol.Person, OperationId = $"work/{pos}" }));
+        var writer = Rows(views)["session/47"];
+        Assert.Equal(["也问问厕所。", "one", "也问问厕所。"], [writer.Latest!, .. writer.Queue!.Select(q => q.Text)]);
+        // Someone called into the chat spoke last, whoever is at work since.
+        Tell(new Requested("beside", "guide", new("lake"), "/desk/talk", "", null) { From = RuntimeProtocol.Person, Circle = "talk" }, new Entered("beside", new(1, Entry.Said, "带上靴子。")),
+            new ActIntended("talk", act with { Id = "again" }, ActClass.Read, null, "tide.md", Catch.Seen));
+        Assert.Equal("带上靴子。", Rows(views)[Talk].Latest);
     }
 
     [Fact]
@@ -202,6 +250,13 @@ public sealed class DirectHandOutTests
         Back(Fold, "44", "one");
         Home("one");
         Assert.Equal(Talk + "/entry/4", At("one")!.Back);
+        // What the answer went by has changed since. The agent is told, and nothing new came back.
+        Fold(new Entered("talk", new(++entry, Entry.Said, "定了北岸。")).ToMessage());
+        Home("one");
+        Assert.Equal(Talk + "/entry/4", At("one")!.Back);
+        var (row, told) = (Rows(views)[Talk], Rows(views, Talk)[$"{Talk}/entry/{entry}"]);
+        Assert.Equal(("定了北岸。", "", "", null), (row.Latest, row.Queue![^1].Text, told.Text, told.Returned));
+        Assert.Equal((told.Words.Key, "views.entry.corrected"), (row.Queue[^1].Author.Key, told.Words.Key));
 
         // A host that starts again reads the same record at one go.
         var (again, replay) = Talking();

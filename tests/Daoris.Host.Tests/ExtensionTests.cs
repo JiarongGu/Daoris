@@ -386,7 +386,7 @@ public sealed class ExtensionTests : PluginFixture
             (stopped.Detail?.Key, stopped.Detail?.Args?["provider"], stopped.Evidence.Reason?.Key));
         Assert.Null(stopped.Evidence.Close);
         Assert.Equal(["resume", "move", "split"], stopped.Acts);
-        Assert.Equal(["continue", "then water it"], stopped.Queue?.Select(q => q.Text));   // the turn it was cut off in, then what the person added
+        Assert.Equal([("views.entry.continue", ""), ("views.entry.message", "then water it")], stopped.Queue?.Select(q => (q.Author.Key, q.Text)));   // the turn it was cut off in, then what the person added
         var preview = await Press(window, "home", "preview", new { role = "builder" });
         Assert.Equal(("views.needDriver", null), (preview.Preview?.Missing?.Key, preview.Refusal));
         if (accounts)   // where it has none, the resume is taken and the session stops again
