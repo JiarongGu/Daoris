@@ -78,10 +78,18 @@ Seen to fail first: [BoardTests](../../tests/Daoris.Work.Tests/BoardTests.cs) fo
 taken along. [AlongTests](../../tests/Daoris.Host.Tests/AlongTests.cs) keeps a rule without a reason through the host and finds it with
 the next message. In a headless browser the gallery's `context` state goes from the box to the saved words in five frames.
 
+## In the Windows desktop
+
+In the [empty-home run](224-handing-work-on-from-settings.md), each workspace's first chat kept a separate record through
+the box as project background, without a reason. The coordinator's request contained no answers. Each editor session
+started with just its own project's record and followed the role's instructions to return the facts with their source.
+Changing the request to cover rain changed one result without changing either record. After a restart, correcting the
+second project's background in Context replaced the earlier record. A new direct chat there received just the replacement
+and gave its new number and both new locations.
+
 ## Limits
 
 - Before a project has any conversation or task there is nowhere to keep its background: a lesson names the work it came from. The first
   message can say it, and the menu keeps it from there.
 - A conversation in a folder that is no registered project counts as work without a project, and the form says so.
 - Words left in the form of a conversation are not among the unsent ones named over the box.
-- The live window was not run for this note.

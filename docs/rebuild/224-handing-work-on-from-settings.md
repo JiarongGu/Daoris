@@ -101,4 +101,14 @@ Each new behaviour was seen to fail first.
 - `settings-handing` in the gallery: a real browser adds a colleague at a new project, saves, takes the permission back, and
   resets the colleagues after leaving that question once.
 
-A run in the real window from an empty home, with real accounts, is still to be recorded here.
+## In the Windows desktop
+
+The native window ran on a separate desktop with an empty Daoris home. WebView2 ran the built page in development mode
+for automation. In Accounts we chose an existing sign-in by its folder. In Roles we made an editor and a coordinator,
+both running Claude Opus 5.6 at xhigh. No settings file was edited by hand. Neither workspace had a repository.
+
+From a conversation with no project the coordinator gave work to the editor in each workspace. Both results came back
+there. A change of plans sent just one part out again. After closing and starting the application, the same conversation
+gave the amended answer without another assignment. We then set Assign work to Deny on the role card. In this same
+conversation the kernel refused a further attempt. Across both starts the record had exactly three parts, each claimed,
+returned, delivered and cleared once, all to one conversation. See [225](225-where-words-belong.md) for what each was told.
