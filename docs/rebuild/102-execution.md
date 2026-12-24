@@ -168,10 +168,10 @@ again, and a crash whose leftovers the next host ends.
 
 `AtSiteTests` runs the host whole with a stand-in for Grok Build and for a described program in the distribution: the account, a session, a
 command allowed and one refused, and the result handed back through Daoris's tools. The stand-in gives its tool server an empty environment.
+Sessions work in a folder of a Windows drive and in one of the distribution's own, which the case makes under `_fixtures` in its owner's home and removes.
 It runs where `DAORIS_WSL` is set, as above, in `tests/Daoris.Extension.Tests`.
 
-An actual sign-in, an actual provider program, and a session whose folder is inside the distribution are still to be tried. So
-is a distribution whose login shell is not `bash`.
+An actual sign-in and an actual provider program are still to be tried. So is a distribution whose login shell is not `bash`.
 
 ## Taken from Orca
 

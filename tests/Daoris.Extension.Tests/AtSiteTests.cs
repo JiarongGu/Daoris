@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Hal.Windows;
 using Daoris.Runtime;
 using Xunit;
 
@@ -27,9 +29,26 @@ public sealed class AtSiteTests : HostProcess
         }));
 
     [SiteTheory]
-    [InlineData("grok", true, "once")]
-    [InlineData("plot", false, "no")]
-    public async Task A_program_in_a_Linux_beside_Windows_works_under_the_roles_rules_and_hands_back_through_Daoris_s_tools(string provider, bool run, string command)
+    [InlineData("grok", true, "once", false)]
+    [InlineData("plot", false, "no", false)]
+    [InlineData("grok", true, "once", true)]
+    public async Task A_program_in_a_Linux_beside_Windows_works_under_the_roles_rules_and_hands_back_through_Daoris_s_tools(string provider, bool run, string command, bool there)
+    {
+        // Where the session works: a folder of this drive, or one of the distribution's own.
+        var platform = new WindowsPlatform();
+        var work = new WindowsPaths().FromSystem(Work);
+        if (there)
+        {
+            var sites = platform.Processes.Sites!;
+            var reading = Assert.IsType<SiteResult.Read>(await sites.OpenAsync(sites.List()[0].Id, false, default)).Reading;
+            work = FilePath.Parse(reading.Roots.First(r => r.There.Length == 0).Here + reading.Home) / "_fixtures" / $"daoris-test-{Guid.NewGuid():N}";
+            await platform.Files.CreateFolderAsync(work);
+        }
+        try { await Works(provider, run, command, work.Text); }
+        finally { if (there) await platform.Files.DeleteAsync(work, tree: true); }
+    }
+
+    async Task Works(string provider, bool run, string command, string work)
     {
         var bin = Directory.CreateDirectory(Path.Combine(scratch, "bin")).FullName;
         File.WriteAllText(Path.Combine(bin, provider), File.ReadAllText(Path.Combine(Root, "tests", "Daoris.Extension.Tests", "acp-there.py")).ReplaceLineEndings("\n"));
@@ -58,10 +77,10 @@ public sealed class AtSiteTests : HostProcess
                 .SingleOrDefault(p => p.Provider == provider)?.Accounts.SingleOrDefault(a => a is { Busy: false, Phase: not AccountPhase.Unchecked }));
             Assert.Equal((AccountPhase.SignedIn, "hill"), (account.Phase, account.Models?.SingleOrDefault()));
 
-            var id = (await seat.Press("home", "start", new { role = "builder", folder = Work, text = "Plant the hill" })).GetProperty("session").GetString();
+            var id = (await seat.Press("home", "start", new { role = "builder", folder = work, text = "Plant the hill" })).GetProperty("session").GetString();
             var closed = await seat.Until("home", rows => rows.SingleOrDefault(r => r.Id == $"session/{id}" && r.Evidence.Close is not null));
             Assert.Equal($"Linux 花园, command: {command}", closed.Evidence.Close!.Result);
         });
-        Assert.Equal(run, File.Exists(Path.Combine(Work, "made")));
+        Assert.Equal(run, File.Exists(Path.Combine(work, "made")));
     }
 }

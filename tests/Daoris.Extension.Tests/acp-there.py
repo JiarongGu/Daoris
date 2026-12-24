@@ -4,6 +4,7 @@ protocol. At any prompt it asks leave for one command, runs it if it may, and ha
 import json, os, subprocess, sys
 
 grok, session, model = os.path.basename(sys.argv[0]) == "grok", "ses_1", "hill"
+options = [{"id": "model", "category": "model", "type": "select", "currentValue": model, "options": [{"value": model, "name": model}]}]
 
 
 def say(**message):
@@ -50,8 +51,9 @@ while True:
                 tools = server(named)
                 if grok:
                     say(method="_x.ai/mcp/server_status", params={"name": named["name"], "status": "ready"})
-            result = {"sessionId": session, "configOptions": [{"id": "model", "category": "model", "type": "select", "currentValue": model,
-                                                               "options": [{"value": model, "name": model}]}]}
+            result = {"sessionId": session, "configOptions": options}
+        case "session/set_config_option":   # the model asked for is set even where the session already names it
+            result = {"configOptions": options}
         case "session/prompt":
             call = {"toolCallId": "call_1", "title": "touch made", "kind": "execute", "rawInput": {"command": "touch made"}}
             say(method="session/update", params={"sessionId": session, "update": {"sessionUpdate": "tool_call", "status": "pending", **call}})

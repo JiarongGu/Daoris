@@ -87,8 +87,9 @@ publication's own command was run for real.
 - On a drive a link is a file with the target's name in it, for both systems, unless Git for Windows was set up to make links or the
   repository's own configuration says otherwise.
 - A distribution whose owner mounts drives with `metadata` and a mask can show scripts Windows wrote as not executable. This was not tried.
-- A program of Windows cannot open a link in a distribution's own folder. Git there sees untouched links as unchanged in `status`, while
-  `diff-files` reports an error for each. An account that runs in WSL suits such a project better.
+- A program of Windows cannot open a link in a distribution's own folder. Git of Windows sees untouched links as unchanged in `status` and
+  keeps them in a commit, and says `Function not implemented` for each beside its answer. `diff-files` reports an error for each. An account
+  that runs in WSL suits such a project better.
 - A project kept in a distribution now has its checks and landing command run there. A program of Windows has to be named by its whole path.
 - Files from `copies.carry` keep the owner's ability to run them. Other mode bits still follow the new copy's defaults.
 - The repository's `post-checkout` hook is told the same commit twice, where `git worktree add` gives zeros for the first.
