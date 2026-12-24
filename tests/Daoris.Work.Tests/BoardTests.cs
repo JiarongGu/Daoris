@@ -198,8 +198,16 @@ public sealed partial class BoardTests : IAsyncLifetime
         {
             Assert.Contains(Act(name), Team.Member.Served);
             Assert.False(string.IsNullOrWhiteSpace(declaration.Description));
-            // An agent that names no board means its own.
-            if (name is not ("status" or "wait" or "board")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
+            // A writer can omit the task, a colleague taking it on can omit the recipient. Work knows which one asked.
+            if (name == "reassign")
+            {
+                var door = RunDoor.Of(name, declaration);
+                door.ReadInput(JsonElement.Parse("""{"role":"writer"}"""));
+                door.ReadInput(JsonElement.Parse("""{"task":"12"}"""));
+                Assert.Throws<JsonException>(() => door.ReadInput(JsonElement.Parse("""{"task":""}""")));
+                await Ask(name, new { }, refused: true);
+            }
+            else if (name is not ("status" or "wait" or "board")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
         }
         RunDoor.Of("open", Team.Doors["open"]).ReadInput(JsonElement.Parse("""{"repository":"lib","title":"t","brief":"b","role":"r"}"""));
         await Ask("open", new { title = "alone" }, refused: true);

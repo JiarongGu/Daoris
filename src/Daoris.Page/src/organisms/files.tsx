@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatRanges } from "@daoris/ui/developer";
 import { Loading } from "@daoris/ui/foundation";
 import { ChangeCount, ReadingHead, Shelf, ShelfSplit, type ShelfAct } from "@daoris/ui/outputs";
@@ -47,6 +47,12 @@ export function useReading(store: Store, session: Row, ask: Ask, moved?: unknown
     [store, session.id, store.read().status?.stream, mode, path, first, observation, query.trail], { revalidate: again });
   const { page, readAt, warning } = result ?? {};
   const source = useSource(page, read);
+  // A new first page can arrive while Retry has focus, even before its click. Its removal then leaves the keyboard on the body.
+  const failed = !!(result?.refusal || source.refusal), wasFailed = useRef(false);
+  useLayoutEffect(() => {
+    if (wasFailed.current && !failed && document.activeElement === document.body) hold.current?.focus({ preventScroll: true });
+    wasFailed.current = failed;
+  }, [failed]);
   const stamp = query.stamp ?? page?.stamp;
   const paged = query.trail.length > 1;
   useEffect(() => {
