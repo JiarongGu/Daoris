@@ -42,7 +42,7 @@ sealed class MapRig(string home, SystemProcesses processes, TimeSpan span, Cance
         running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct,
             new GitRepositories(new WindowsPaths()), person)).RunAsync());
         running.Add((await ConfigurationService.OpenAsync(members["config"], services, home, span, clock,
-            new WindowsPaths().FolderComparer, StringComparer.FromComparison(processes.VariableNames), ct, portable: new WindowsPaths().Portable)).RunAsync());
+            new WindowsPaths().FolderComparer, StringComparer.FromComparison(processes.VariableNames), new WindowsPaths().Portable, ct)).RunAsync());
         var first = Stopwatch.StartNew();
         running.Add((await MapService.OpenAsync(members["map"], span, clock, ct)).RunAsync());
         foreach (var name in names) await Coverage(name, refresh: true);

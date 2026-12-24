@@ -63,7 +63,7 @@ sealed class Rig : IAsyncDisposable
         {
             // As the host does, configuration names variables as the system's programs do.
             var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, StringComparer.Ordinal,
-                StringComparer.FromComparison(processes.VariableNames), accounts: accounts);
+                StringComparer.FromComparison(processes.VariableNames), path => path, accounts: accounts);
             rig.runs.Add(service.RunAsync());
         }
         catch

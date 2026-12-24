@@ -48,7 +48,7 @@ public sealed class ProcessTest
         var serving = hal.RunAsync();
         var names = system.Processes.VariableNames;
         var config = (await ConfigurationService.OpenAsync(handles["config"], services, home, lease, clock,
-            system.Paths.FolderComparer, StringComparer.FromComparison(names), ct)).RunAsync();
+            system.Paths.FolderComparer, StringComparer.FromComparison(names), system.Paths.Portable, ct)).RunAsync();
         var admission = (await AdmissionService.OpenAsync(handles["admission"], home, lease, clock, ct)).RunAsync();
         var plugins = (await PluginService.OpenAsync(handles["plugins"], home, [new PackageDriver()], lease, clock, ct)).RunAsync();
         async Task<Message> Ask(Handle by, string kind, string subject, string body = "", Attrs? attrs = null, string expects = RuntimeProtocol.Done)

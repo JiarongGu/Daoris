@@ -246,7 +246,7 @@ sealed class Rig : IAsyncDisposable
         if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(readings => Accounted?.Invoke(readings), stopping.Token);
         runs.Add((await HalService.OpenAsync(hal, new Disk(this), Processes, Load, 1, FakeClock.Lease, clock, person: () => Person)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, Store.Folders ?? StringComparer.Ordinal,
-            StringComparer.FromComparison(Processes.VariableNames), accounts: accounts)).RunAsync());
+            StringComparer.FromComparison(Processes.VariableNames), path => path, accounts: accounts)).RunAsync());
         runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, PressSeat.Desktop, FakeClock.Lease, clock);
         Action<Read>? observe = null;

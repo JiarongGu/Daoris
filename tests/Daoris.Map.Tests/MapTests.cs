@@ -127,7 +127,7 @@ public sealed class MapTests : IAsyncLifetime
         var hal = await HalService.OpenAsync(members["hal"], files, programs, null, 2, FakeClock.Lease, clock, ct);
         running = [hal.RunAsync()];
         var config = await ConfigurationService.OpenAsync(members["config"], services, Home, FakeClock.Lease, clock,
-            StringComparer.Ordinal, StringComparer.Ordinal, ct);
+            StringComparer.Ordinal, StringComparer.Ordinal, path => path, ct);
         running = [.. running, config.RunAsync()];
         await window.DeclareAndJoinAsync("scans", [MapProtocol.Scanned], fromStart: false, ct);
         await Start();
