@@ -26,14 +26,7 @@ sealed class Worktrees(Folders folders, Registration registration, GitPrograms g
     {
         await folders.CreateAsync(Folders.Parent(copy.Path), ct);
         var elsewhere = await git.KeptElsewhereAsync(Folders.Parent(copy.Path), ct);
-        // Only a checkout whose link the other system can follow is made for both. Any other stays as this system's Git makes it.
-        if (await registration.ReachesAsync(copy, ct)) await CopySettings.WriteAsync(folders, git, repositories, copy, ct);
-        // A worktree add -b can fail after creating the branch. Give even that first step
-        // an owner recoverable from Git, without adopting a branch at the same commit.
-        if (copy.Branch is { } branch) await Change(copy).CreateAsync(Branch(branch), copy.Commit, ct, Registration.Reason(copy));
-        await Change(copy).AddCheckoutAsync(copy.Path, copy.Branch ?? copy.Commit, copy.Branch is null, Registration.Reason(copy), ct, files: !elsewhere);
-        var written = writes.Clock.GetTimestamp();
-        var identity = await registration.ShareAsync(copy, await registration.VerifyAsync(copy, null, ct), ct);
+        var (identity, written) = await RegisterAsync(copy, copy.Commit, ct, files: !elsewhere);
         // The Git of the system that keeps the files writes them, once the checkout's link leads it to the repository.
         if (elsewhere)
         {
@@ -42,6 +35,20 @@ sealed class Worktrees(Folders folders, Registration registration, GitPrograms g
         }
         await SettleAsync(copy, written, ct);
         return identity;
+    }
+
+    /// <summary>Adds the checkout with its branch from a commit, bound to this reservation. Without its <paramref name="files"/> the caller brings them. Gives its identity
+    /// and when Git had written it.</summary>
+    public async Task<(string Identity, long Written)> RegisterAsync(CopyLease copy, string commit, CancellationToken ct, bool files = false)
+    {
+        // Only a checkout whose link the other system can follow is made for both. Any other stays as this system's Git makes it.
+        if (await registration.ReachesAsync(copy, ct)) await CopySettings.WriteAsync(folders, git, repositories, copy, ct);
+        // A worktree add -b can fail after creating the branch. Give even that first step
+        // an owner recoverable from Git, without adopting a branch at the same commit.
+        if (copy.Branch is { } branch) await Change(copy).CreateAsync(Branch(branch), commit, ct, Registration.Reason(copy));
+        await Change(copy).AddCheckoutAsync(copy.Path, copy.Branch ?? commit, copy.Branch is null, Registration.Reason(copy), ct, files);
+        var written = writes.Clock.GetTimestamp();
+        return (await registration.ShareAsync(copy, await registration.VerifyAsync(copy, null, ct), ct), written);
     }
 
     // Git takes a file of the same length and the same second for unchanged, unless its index is no younger than the file. Where another clock dates the index and

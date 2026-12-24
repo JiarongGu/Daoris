@@ -104,7 +104,7 @@ public sealed partial class Team
             var task = team.Fold(change, Board.Latest + 1);
             if (!touched.Contains(task.Id)) touched.Add(task.Id);
             // The start may have won the race with a stop.
-            if (change.Kind == Claimed && (task.Stopping || task.Due == Reassigned)) Apply(Offer(task.Id, change.Body));
+            if (change.Kind == Claimed && task.LettingGo) Apply(Offer(task.Id, change.Body));
             else if (change.Kind == Noted) Steered(before!, task, change.Re);
             else if (change is { Kind: Changed or Returning, Body: "abandoned" }) Withdraw(task, change.Re);
             if (before is { Settled: false } && task.Settled)

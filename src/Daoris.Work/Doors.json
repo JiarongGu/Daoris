@@ -192,11 +192,11 @@
     },
     "reassign": {
       "kind": "act.reassign@1", "is": "tool",
-      "description": "In a conversation with the person, take on unfinished work that somebody else has or left, once the person wants you to. Name its task alone, and it is yours in the role you have here, on the model that role runs on: it goes on at once in a session of its own, not in this one. To keep the role the task has, name that role too. It then runs on that role's model, which can be another maker's than yours, so tell the person before you do. It is the same task, with its request, every change, its files, its folder, its draft and what others gave it, and its result goes to whoever asked for it. Whoever has it now stops. Put what the person said about it here in text: the next writer and the reader go by it. For somebody else, or for a part you handed out, name a companion, a role or both, as far as your role may hand work out. Work the person paused is not resumed by this, and a request the person answers after the work went to somebody else changes nothing. A companion alone keeps the role the task has, and its model. Look at what there is with status and unfinished true, and read one with status and its task before you take it. Never take work on unasked, and do not begin the same work anew instead.",
+      "description": "Pass unfinished work to someone else without starting a second task. As its writer, omit task, name the next role and/or companion id, and leave progress in text for the next writer. This ends your run. Do not also hand back a result. As a lead, name the part you gave out and who continues it. Give work only to colleagues your role can reach. In direct conversation, take work on only when the person wants you to. Find it with status and unfinished true, then read it with status and its task. Name just the task to take it in your role and model in a new session. Name its original role too to keep that model, possibly another maker's: tell the person first. A companion alone keeps the task's role. For a lead or in conversation, text changes the request for writer and reader. The holder stops first. The next writer gets the same request, changes, files, folder, draft and others' results. The result goes to the original requester. Paused work stays paused. Late approval after another handover changes nothing.",
       "input": {
-        "type": "object", "additionalProperties": false, "required": ["task"],
+        "type": "object", "additionalProperties": false,
         "properties": {
-          "task": { "type": "string", "minLength": 1 },
+          "task": { "type": "string", "minLength": 1, "description": "The task to give over. Omit only for the task you hold." },
           "companion": { "type": "string", "minLength": 1, "description": "Who goes on with it, by companion id." },
           "role": { "type": "string", "minLength": 1 },
           "text": { "type": "string", "minLength": 1 }

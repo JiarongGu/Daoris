@@ -34,12 +34,17 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
     public long CopyBudgetBytes { get; init; } = 10L << 30;
 
+    /// <summary>Bring an earlier home into a new folder, with neither of them open (note 227). This one is not touched.</summary>
+    internal Task<IReadOnlyList<Words>> ImportAsync(string from, string to, Catalogue language, Action<Words> said, CancellationToken quit) =>
+        new Import(Home.Resolve(home.Platform, from), Home.Resolve(home.Platform, to), clock, language, said, quit).RunAsync();
+
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry. The entry names the seat.
     /// The home is held first, then its extensions compose the system, and only then does its record open.</summary>
     public async Task RunAsync(PressSeat seat, Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var held = await home.HoldAsync().ConfigureAwait(false);
+        await home.CheckCompleteAsync().ConfigureAwait(false);
         Composition system;
         try { system = await Composition.ComposeAsync(home, Extensions, build, clock, quit).ConfigureAwait(false); }
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { return; }

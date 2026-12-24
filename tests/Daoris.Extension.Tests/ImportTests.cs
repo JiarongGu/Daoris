@@ -17,6 +17,18 @@ public sealed class ImportTests : HostProcess
     const string Asked = "Plant 三棵 trees along the path.", Words = "What grows in the shade?", Rule = "Count the seedlings twice.";
     static readonly string? Earlier = Environment.GetEnvironmentVariable("DAORIS_EARLIER_HOST");
     string New => Path.Combine(scratch, "new home");
+    // What the person asked for of the earlier home is not asked for of the new one.
+    string Clear => $"Clear out {Path.Combine(scratch, "home").Replace('\\', '/')}/drafts when they are planted.";
+
+    [Fact]
+    public async Task An_interrupted_import_is_not_itself_an_earlier_home()
+    {
+        await File.WriteAllTextAsync(Path.Combine(Home, "record.db"), "not yet a record");
+        await File.WriteAllTextAsync(Path.Combine(Home, "import.unfinished"), "");
+        var result = await Run("import", Home, New);
+        Assert.Contains("import.unfinished", result.Error);
+        Assert.False(Directory.Exists(New));
+    }
 
     static string Git(string folder, params string[] args)
     {
@@ -124,7 +136,7 @@ public sealed class ImportTests : HostProcess
         {
             await seat.Press("accounts", "inspect");
             await seat.Until("settings", rows => rows.SingleOrDefault(r => r.Id == "accounts")?.Providers?.SingleOrDefault(p => p.Provider == "opencode")?.Accounts.SingleOrDefault(a => a is { Busy: false, Ready: true }));
-            var task = "task/" + (await Press(seat, "home", "open", new { repository = "lib", branch = "main", title = "Trees", brief = Asked, role = "builder" })).GetProperty("taskId").GetString();
+            var task = "task/" + (await Press(seat, "home", "open", new { repository = "lib", branch = "main", title = "Trees", brief = $"{Asked}\n{Clear}", role = "builder" })).GetProperty("taskId").GetString();
             await Press(seat, task, "claim", new { }, (await seat.Open("home")).Single(r => r.Id == task).Task!.Revision);
             var writer = (await seat.Until("home", rows => rows.SingleOrDefault(r => r.Id == task && r.Task!.Holder is not null))).Task!.Holder!;
             await Card(seat, writer);
@@ -133,7 +145,7 @@ public sealed class ImportTests : HostProcess
 
             var bytes = Encoding.UTF8.GetBytes("oak,3\nelm,1\n");
             var file = (await Press(seat, "attachments", "keep", new { upload = "u1", name = "名单.csv", offset = 0, total = bytes.Length, data = Convert.ToBase64String(bytes) })).GetProperty("kept");
-            var conversation = "session/" + (await Press(seat, "home", "start", new { role = "host", text = Words, materials = new[] { new { name = "名单.csv", text = "", file } } })).GetProperty("session").GetString();
+            var conversation = "session/" + (await Press(seat, "home", "start", new { role = "host", text = $"{Words}\n{Clear}", materials = new[] { new { name = "名单.csv", text = "", file } } })).GetProperty("session").GetString();
             await Card(seat, conversation);
             var checkout = Assert.Single(Directory.GetDirectories(Path.Combine(Home, "copies")), d => File.Exists(Path.Combine(d, ".git")));
             File.WriteAllText(Path.Combine(checkout, "note"), "half done\n");
@@ -194,6 +206,8 @@ public sealed class ImportTests : HostProcess
         // Nothing the new home goes by leads back.
         string[] spelled = [old, old.Replace('\\', '/'), JsonEncodedText.Encode(old).ToString(), Path.GetFileName(checkout)];
         var record = Record(New);
+        Assert.Contains(record, m => m.Kind == "act.open@1" && m.Body.Contains(Clear));
+        record = [.. record.Select(m => m with { Body = m.Body.Replace(Clear, "") })];
         foreach (var name in spelled)
         {
             Assert.DoesNotContain(record, m => m.Body.Contains(name + "/", StringComparison.OrdinalIgnoreCase) || m.Body.Contains(name + "\\", StringComparison.OrdinalIgnoreCase) || m.Body.Contains(name + "\"", StringComparison.OrdinalIgnoreCase));
@@ -219,7 +233,7 @@ public sealed class ImportTests : HostProcess
             // The writer reads where it was and stands at the same question. Its answer brings the work of both days to the reader.
             await Yes(seat, writer);
             await Yes(seat, conversation);
-            Assert.Contains(await seat.Open(conversation), r => r.Text?.Contains(Words) == true);
+            Assert.Contains(await seat.Open(conversation), r => r.Text?.Contains(Words) == true && r.Text.Contains(Clear));
             Assert.Equal("half done\n", File.ReadAllText(Path.Combine(second, "note")));
             // They are this home's own by every mark it knows them by, or it would not let go of them.
             await GiveUp(seat, plain, room);
@@ -274,18 +288,32 @@ public sealed class ImportTests : HostProcess
         }
         Assert.Equal((false, before), (Directory.Exists(New), Repository()));
 
-        // The repository is gone, a folder in the home is nobody's, and a conversation has a link into the home and a checkout somebody made of a repository elsewhere.
+        // Git has lost sight of the checkout. The task could not go on without it, so nothing is imported, the work beside it included.
+        var listed = Path.Combine(Work, ".git", "worktrees", Path.GetFileName(checkout));
+        Directory.Move(listed, Path.Combine(scratch, "gone"));
+        var lost = await Run("import", Home, New);
+        Assert.True(lost.Exit == 1 && lost.Error.Contains(checkout), lost.Error);
+        Assert.False(Directory.Exists(New));
+        Directory.Move(Path.Combine(scratch, "gone"), listed);
+        Assert.Equal(before, Repository());
+        // So are the files themselves.
+        Directory.Move(checkout, checkout + "-away");
+        lost = await Run("import", Home, New);
+        Assert.True(lost.Exit == 1 && lost.Error.Contains(checkout), lost.Error);
+        Assert.Equal((false, before), (Directory.Exists(New), Repository()));
+        Directory.Move(checkout + "-away", checkout);
+
+        // A folder in the home is nobody's, and a conversation has a link into the home and a checkout somebody made of a repository elsewhere.
         var files = new Daoris.Hal.Windows.SystemFiles();
         var paths = new Daoris.Hal.Windows.WindowsPaths();
         var talk = Path.Combine(Home, "conversations", conversation["session/".Length..]);
         await files.LinkFolderAsync(paths.FromSystem(Path.Combine(talk, "link")), paths.FromSystem(checkout));
         Git(Work, "worktree", "add", "-q", "--detach", Path.Combine(talk, "own"));
         Directory.CreateDirectory(Path.Combine(Home, "copies", "nobody"));
-        Directory.Move(Path.Combine(Work, ".git", "worktrees", Path.GetFileName(checkout)), Path.Combine(scratch, "gone"));
         var said = await Done("import", Home, New);
         var second = Assert.Single(Directory.GetDirectories(Path.Combine(New, "copies")), d => File.Exists(Path.Combine(d, "note")));
         Assert.Equal("half done\n", File.ReadAllText(Path.Combine(second, "note")));
-        Assert.False(File.Exists(Path.Combine(second, ".git")));
+        Assert.True(File.Exists(Path.Combine(second, ".git")));
         Assert.Equal(Path.GetFullPath(second), new DirectoryInfo(Path.Combine(New, talk[(Home.Length + 1)..], "link")).LinkTarget);
         foreach (var named in new[] { second, Path.Combine(Home, "copies", "nobody"), Path.Combine(New, talk[(Home.Length + 1)..], "own", ".git") })
             Assert.Contains(named, said);

@@ -118,13 +118,15 @@ public sealed partial class SqliteStore : IStore
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 46;
+    const int Version = 47;
     readonly SqliteConnection db;
     SqliteCommand? get;
     readonly Lock use = new();
     public IRequestHistory History { get; }
 
-    public SqliteStore(string path)
+    public SqliteStore(string path) : this(path, Version) { }
+
+    SqliteStore(string path, int oldest)
     {
         History = new HistorySource(this);
         db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false, DefaultTimeout = 1 }.ToString());
@@ -135,9 +137,11 @@ public sealed partial class SqliteStore : IStore
             if (Scalar("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'") is not null)
             {
                 var version = Convert.ToInt32(Scalar("SELECT value FROM meta WHERE key='version'"));
-                if (version < Version) throw new EarlierBuildException();
-                if (version > Version) throw new InvalidOperationException($"the record is version {version}; this kernel reads {Version}");
+                if (version < oldest && oldest == Version) throw new EarlierBuildException();
+                if (version < oldest || version > Version)
+                    throw new InvalidOperationException($"the record is version {version}; this kernel reads {(oldest == Version ? "" : $"{oldest} to ")}{Version}");
             }
+            else if (oldest < Version) throw new InvalidOperationException($"there is no record at {path}");
             // Hold exclusively from the first write. Refuse incompatible
             // records before changing journal mode or creating any tables.
             Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");

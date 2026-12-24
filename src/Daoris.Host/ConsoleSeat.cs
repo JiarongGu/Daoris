@@ -24,6 +24,7 @@ public sealed class ConsoleSeat
         var seat = new ConsoleSeat(output);
         if (args is not ["serve", "--seat", "console"])
         {
+            if (args is ["import", var from, var to]) return await ImportAsync(from, to, create, seat.current.Language, output, error, quit);
             if (args is ["extension", .. var edit] && await ExtendAsync(edit, create, seat.current.Language, output, error, quit) is { } exit) return exit;
             await error.WriteLineAsync(seat.current.Language["console.usage"]);
             return 2;
@@ -53,6 +54,22 @@ public sealed class ConsoleSeat
         catch (Exception failure)
         {
             await error.WriteLineAsync(seat.current.Language.Describe(failure));
+            return 1;
+        }
+    }
+
+    /// <summary>Bring an earlier home into a new folder. Anything it could not do in full is among the lines it ends with.</summary>
+    static async Task<int> ImportAsync(string from, string to, Func<HostRuntime> create, Catalogue language, TextWriter output, TextWriter error, CancellationToken quit)
+    {
+        try
+        {
+            foreach (var line in await create().ImportAsync(Path.GetFullPath(from), Path.GetFullPath(to), language, line => output.WriteLine(language.Say(line)), quit))
+                await output.WriteLineAsync(language.Say(line));
+            return 0;
+        }
+        catch (Exception e)
+        {
+            await error.WriteLineAsync($"{language["import.failed"]} {language.Describe(e)}");
             return 1;
         }
     }

@@ -108,11 +108,37 @@ public sealed class CarryingTests
 
         // A checkout nobody's task holds does not go along, and is forgotten by one more word.
         Assert.Equal([(held.Id, false)], CopiesService.Left(facts()).Select(l => (l.Copy.Id, l.Goes)));
-        Assert.Empty(CopiesService.Left([.. facts(), CopiesService.Forgotten(held)]));
+        Assert.Empty(CopiesService.Left([.. facts(), CopiesService.Forgotten(Assert.Single(CopiesService.Left(facts())))]));
 
         // One that is no longer ours by its lock is left alone, and nothing is made for it.
         await File.WriteAllTextAsync($"{CheckoutCarrier.RegistrationOf(held)}/locked", "somebody else", ct);
         await Assert.ThrowsAsync<IOException>(() => carrier.RegisterAsync(held, CheckoutCarrier.RegistrationOf(held), Second(held, root), ct));
         Assert.Equal(before.Item1, await git.Run(repo, "for-each-ref"));
     });
+
+    // Delivery asks once more for a return it had not heard of when Daoris closed. That must not begin a clearing of what only the earlier home has.
+    [Fact]
+    public async Task A_return_asked_again_of_a_copy_this_home_was_never_given_is_over_already()
+    {
+        var span = TimeSpan.FromMinutes(1);
+        using var bound = new CancellationTokenSource(span);
+        var clock = TimeProvider.System;
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
+        var handle = kernel.Attach(kernel.Members[0]);
+        CopyLease Copy(string id) => new(id, "D:/repo", "12", $"D:/home/copies/{id}", null, "main", "abc");
+        // One was held, and the clearing of the other had failed when the earlier home closed.
+        await handle.SendAdmittedAsync(CopiesService.Forgotten(new(Copy("held"), null, Goes: false, Held: true, Return: null)));
+        await handle.SendAdmittedAsync(CopiesService.Forgotten(new(Copy("owed"), null, Goes: false, Held: false, new("owed", "refs/daoris/saves/owed/1", [], "a file is in use"))));
+        var serving = (await CopiesService.OpenAsync(handle, "D:/home", 1 << 20, span, clock, bound.Token, text => text)).RunAsync();
+        var client = new CopyClient(kernel.Attach(kernel.Members[1]));
+        foreach (var (id, save) in new (string, string?)[] { ("held", null), ("owed", "refs/daoris/saves/owed/1") })
+        {
+            var back = await client.ReturnAsync(id, clock.GetUtcNow() + span, bound.Token);
+            Assert.Equal((id, save, (string?)null), (back.Id, back.Save, back.Pending));
+        }
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), f => f.Kind == "copies.returning@1");
+        await handle.DisposeAsync();
+        await serving.WaitAsync(span);
+    }
 }

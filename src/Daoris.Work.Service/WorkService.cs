@@ -286,7 +286,7 @@ public sealed partial class WorkService
                     await AnswerAsync(read, then => steers.Select(c => then[c.Subject]), steers);
                     return;
                 case Reassigned:
-                    await ReassignAsync(read, task, input, author, talk, lead);
+                    await ReassignAsync(read, task, input, author, talk, lead, own is not null && own.Root == task.Holder);
                     return;
                 case "land" when author == Person && task.CanLand:
                     change = team.Submitted(task, task.LastSession!) with { Re = seq };
@@ -450,7 +450,7 @@ public sealed partial class WorkService
         }
         foreach (var id in stopped)
             // Somebody else's start can be due already in the same commit, and it stands.
-            if (board[id] is { Status: "staffing" } start && (start.Stopping || start.Due == Reassigned) && !InFlight(Owed(id).Single().Id)) await UnstaffedAsync(board[id]);
+            if (board[id] is { Status: "staffing", LettingGo: true } && !InFlight(Owed(id).Single().Id)) await UnstaffedAsync(board[id]);
             else if (Owed(id) is [{ Kind: DeliveryService.Prove } proof])
             {
                 // The keyed request has ended. Collect its recorded answer even if

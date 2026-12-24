@@ -23,12 +23,20 @@ export const aboutOf = (rows: Rows, row?: Row) => {
   const task = taskOf(rows, row);
   return task ? ui("ask.task", { task: task.text ?? task.id }) : label(row?.title, row?.text);
 };
+function handover(card: Permission | undefined, rows: Rows) {
+  if (card?.kind !== "act.reassign@1") return;
+  const input = Object.fromEntries(named(card.input ?? "") || []);
+  const session = rows.get("session/" + card.session);
+  const work = input.task ? rows.get("task/" + input.task) : taskOf(rows, session);
+  return { input, session, work };
+}
 /// The work an agent asks to take on, by the name the person knows it by: who would do it and as what, what that runs on where `roles` are known, and what goes
 /// along. It says so where that is not what the person is talking with. Nothing for any other act.
 export function takingOn(card: Permission, rows: Rows, settings?: Named, roles?: readonly PlacedRole[]): string | undefined {
-  const { task, companion, role: asked, text } = Object.fromEntries(card.kind === "act.reassign@1" && named(card.input ?? "") || []);
-  if (!task) return;
-  const work = rows.get("task/" + task), { request, resolved: now } = rows.get("session/" + card.session)?.evidence ?? {}, itself = !companion || companion === request?.companion;
+  const change = handover(card, rows);
+  if (!change || !change.input.task && !change.work) return;
+  const { work, session, input: { task, companion, role: asked, text } } = change;
+  const { request, resolved: now } = session?.evidence ?? {}, itself = !companion || companion === request?.companion;
   const role = asked ?? (itself ? request?.role : work?.task?.role), cast = roles?.find(({ name }) => name === role)?.cast;
   const other = cast && now && (cast.provider !== now.provider || cast.model && now.model && cast.model !== now.model);
   return [work?.text ?? task, !itself && (companionName(settings, companion) ?? companion), role && ui("unfinished.as", { role }),
@@ -36,7 +44,7 @@ export function takingOn(card: Permission, rows: Rows, settings?: Named, roles?:
 }
 /// Where the work is that a card asks to take on, for what its roles run on there.
 export const askedAt = (card: Permission | undefined, rows: Rows): Ground | undefined => {
-  const { task } = Object.fromEntries(card?.kind === "act.reassign@1" && named(card.input ?? "") || []), work = task && rows.get("task/" + task);
+  const work = handover(card, rows)?.work;
   return work ? groundOf(work) : undefined;
 };
 export function cardWords(card: Permission, rows: Rows, settings?: Named): Wait {

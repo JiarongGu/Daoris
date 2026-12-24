@@ -273,6 +273,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>Nothing more is to come of it, unless words given since send it on.</summary>
     [JsonIgnore] public bool Settled => Holder is null && Due is null && Status is "done" or "abandoned";
     internal bool Stopping { get; init; }
+    internal bool LettingGo => Stopping || Due == Reassigned;
     /// <summary>It was stopped and nobody is at it: it asks for nothing until someone sends it on.</summary>
     [JsonIgnore] public bool Halted => Stopping && !Paused && Holder is null && Status is "ready" or "readyToLand" or "person";
     /// <summary>A project's request changed while Delivery checked the old one: that check can no longer finish it.</summary>

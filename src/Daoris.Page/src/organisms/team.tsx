@@ -138,12 +138,15 @@ const legTones = { done: undefined, now: "accent", next: undefined, returned: "w
 export function Relay({ row, store, visit }: Props & { row: Row }) {
   const { rows, settings } = store.read(), legs = relay(rows, row.id), system = seatsOf(rows, legs.flatMap(({ row }) => row ?? []));
   return (legs.length > 1 || legs[0]?.moved || !!legs[0]?.helpers?.length) && <RailSection id="rail/relay" title={ui("team.relay")} count={legs.length}>
-    <RailRows ordered>{legs.map(({ row: held, role, state, words, moved, helpers }) => <RailRow key={held?.id ?? "next"} state={state} tone={legTones[state]}
-      icon="person" mark={held && face(held, settings)} label={role || held && nameOf(held) || ui("ask.someone")} detail={said(label(words), system(held), role && held && nameOf(held))}
-      figure={held && (state === "now" ? <Age iso={held.since} /> : <Time brief iso={held.at} />)}
-      hint={said(role, held && nameOf(held), system(held), label(words), held && state !== "now" && took(held.since, held.at))}
-      note={said(label(moved), helpers?.length && ui("team.assisted", { who: helpers.join(", ") }))}
-      onOpen={() => held ? visit(held.id) : visit(row.id, "claim")} />)}</RailRows>
+    <RailRows ordered>{legs.map(({ row: held, role, state, words, moved, helpers }) => {
+      const companion = held && companionAt(held, settings);
+      return <RailRow key={held?.id ?? "next"} state={state} tone={legTones[state]}
+        icon="person" mark={held && face(held, settings)} label={companion || role || held && nameOf(held) || ui("ask.someone")} detail={said(companion && role, label(words), system(held), role && held && nameOf(held))}
+        figure={held && (state === "now" ? <Age iso={held.since} /> : <Time brief iso={held.at} />)}
+        hint={said(companion, role, held && nameOf(held), system(held), label(words), held && state !== "now" && took(held.since, held.at))}
+        note={said(label(moved), helpers?.length && ui("team.assisted", { who: helpers.join(", ") }))}
+        onOpen={() => held ? visit(held.id) : visit(row.id, "claim")} />;
+    })}</RailRows>
   </RailSection>;
 }
 

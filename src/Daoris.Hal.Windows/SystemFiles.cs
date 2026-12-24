@@ -289,6 +289,16 @@ public sealed class SystemFiles(TimeProvider time, IProcesses programs) : IFiles
         Linking.Make(path, real);
     }
 
+    public ValueTask CopyAsync(FilePath from, FilePath to, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var (source, target) = (Native(from), Native(to));
+        if (AttributesOf(target) is not null) throw new FileFault(FileFaultKind.Taken, to, $"'{to}' is there already");
+        try { File.Copy(source, target, overwrite: false); }
+        catch (Exception e) when (Refusal(e)) { throw Fault(from, e); }
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask MoveAsync(FilePath from, FilePath to)
     {
         var (source, target) = (Native(from), Native(to));

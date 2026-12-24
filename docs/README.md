@@ -211,6 +211,8 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/224-handing-work-on-from-settings.md`|How a person sees, gives and takes back who can give whom work, from an empty home and without a file|
 |`rebuild/225-where-words-belong.md`|Say something for this answer, the task, the project or a role, and know whom it reaches and from when|
 |`rebuild/226-taking-up-unfinished-work.md`|Bring somebody new into a project, see what is unfinished there and have them go on with it where it stands|
+|`rebuild/227-bringing-an-earlier-home.md`|Bring the home of an earlier build into a new folder: the command, what comes along and what it names|
+|`rebuild/228-the-writer-passes-it-on.md`|How a writer passes its own task to a colleague and a direct conversation leaves the work with the new writer|
 
 ## The rebuild's old notes (history)
 

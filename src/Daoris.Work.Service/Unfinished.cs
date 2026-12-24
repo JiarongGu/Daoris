@@ -80,12 +80,21 @@ public sealed partial class WorkService
     // stood then, so its request ends there and nobody who has just begun is let go for it.
     static bool GoneSince(BoardItem task, long asked) => task.Claim > asked || task.Notes.Any(n => n.To is not null && n.At > asked);
 
-    async Task ReassignAsync(Read read, BoardItem task, JsonElement input, string author, Conversation? talk, bool lead)
+    async Task ReassignAsync(Read read, BoardItem task, JsonElement input, string author, Conversation? talk, bool lead, bool holds)
     {
-        if (author != Person && !lead && !Near(task, talk)) throw new Refusal("Only the person, the lead of this work or an agent in conversation with the person here can have it go on in other hands.");
+        if (author != Person && !holds && !lead && !Near(task, talk)) throw new Refusal("Only the person, the current writer, its lead or an agent in conversation with the person here can pass on this work.");
+        if (holds && task.LettingGo) throw new Refusal("You are already being relieved. The stop or handover stands.", "changed");
         if (author != Person && GoneSince(task, read.Message.Seq)) throw new Refusal($"Task {task.Id} went to somebody after you asked for it: {Grounds.To(task)}. Nothing was changed. "
             + "Tell the person, and look at it again before you ask anew.", "changed");
-        // A lead that names nobody would take back what it handed out, so it says whom it means.
-        await AnswerAsync(read, task.Id, team.Reassign(task, input, author, Services.Seat(read), lead || talk is null ? null : new(talk.Role, talk.Companion), Delegates(read)));
+        // Only a newcomer takes work for itself. A writer and its lead name the next hands.
+        var changes = team.Reassign(task, input, author, Services.Seat(read), lead || talk is null ? null : new(talk.Role, talk.Companion), lead, Delegates(read));
+        if (talk is null || lead) await AnswerAsync(read, task.Id, changes);
+        else await AnswerAsync(read, then =>
+        {
+            // The old holder and draft are still on the board until release. Returning them here invited a second attempt in the chat's own folder.
+            var work = then[task.Id];
+            return new { work.Id, work.Role, work.Companion, next = "Assigned. Daoris continues this task in a separate session with its files and draft. "
+                + "The result goes to the original requester. Tell the person it is assigned. Do not look for files, redo the work or hand it back in this chat." };
+        }, changes);
     }
 }

@@ -85,7 +85,7 @@ public sealed class SiteHandoverTests
             var (project, root) = ($"{own}/it's 项目", site.Roots.First(r => r.There.Length == 0).Here);
 
             using var store = new SqliteStore(":memory:");
-            await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
+            await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
             var running = (await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), platform.Files, system, null, 2, span, clock, ct, platform.Repositories, new GitFixture(system, ct).Person)).RunAsync();
             var serving = (await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), new WindowsPaths().FromSystem(scratch.Path).Text, 1 << 20, span, clock, ct,
                 platform.Paths.Portable, platform.Paths.NativeSite)).RunAsync();
@@ -109,6 +109,17 @@ public sealed class SiteHandoverTests
                 mkdir build/closed && ln "$1/keep" build/closed/keep && ln -s gone build/closed/dangling && ln -s "$1" build/closed/out && chmod 555 build/closed
                 """.ReplaceLineEndings("\n"), "sh", $"{own}/outside");
             await using var bystander = Assert.IsType<StartResult.Started>(system.Start(new("sleep", ["600"], site.Environment, FilePath.Parse($"{own}/outside")) { Site = id })).Tree;
+
+            // Import beside the first checkout, with a separate registration. Removing it must leave the first usable.
+            var carrier = new CheckoutCarrier(kernel.Attach(kernel.Members[3]), clock, span, platform.Paths.Portable, platform.Paths.NativeSite);
+            var next = Guid.NewGuid().ToString("N");
+            var second = await carrier.RegisterAsync(held, CheckoutCarrier.RegistrationOf(held),
+                held with { Id = next, Path = (FilePath.Parse(held.Path).Parent!.Value / next).Text }, ct);
+            Assert.True(await carrier.BringThereAsync(held.Id, second, ct));
+            Assert.Equal("ran plain\nnowhere", await There(there.Folder(second.Path),
+                "./alias; readlink dangling; git status --short >/dev/null; echo changed > lib/a.txt"));
+            await carrier.ForgetAsync(second, ct);
+            Assert.Equal("ran plain", await There(copy, "./alias"));
 
             await client.ReturnAsync(held.Id, by, ct);
             var back = await client.ReturnAsync(held.Id, by, ct);

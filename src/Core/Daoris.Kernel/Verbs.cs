@@ -186,7 +186,8 @@ public static partial class Core
         if (!watches && (limit is not (>= 1 and <= int.MaxValue) || lease is not (> 0 and <= Year)))
             return (null, "a taking or intercepting group has a limit of one or more and a lease of more than nothing and at most a year");
         ImmutableArray<string> reads = [.. kinds.Distinct().Order(StringComparer.Ordinal)];
-        if (s.Groups.TryGetValue(name, out var was) &&
+        // An imported group reads nothing yet (note 227). Its service says here what it reads, once.
+        if (s.Groups.TryGetValue(name, out var was) && !was.Kinds.IsEmpty &&
             (was.Watches != watches || was.FromStart != fromStart || was.StartAtCommit != startAtCommit || was.Intercepts != intercepts || !was.Kinds.SequenceEqual(reads)))
             return (null, $"{name} reads other kinds or reads them another way: a new subscription is a new group");
         var group = new Group(name, reads, watches, fromStart, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value),

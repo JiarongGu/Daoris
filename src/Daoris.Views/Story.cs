@@ -155,7 +155,7 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
                 outcome == "readyToLand" && task.Requirements.IsEmpty ? Signal.Rest : outcome is "landed" or "readyToLand" or "unchanged" or "done" ? Signal.Ok : Signal.Fail,
                 change.Note?.Text);
         // A part's return is already its own line (Part). What another task brought is told here.
-        else if (change.Note is { } note && change.Draft is null or { Accepted: true } && !(note.Task is { } part && task.Children.Contains(part))) Said(note);
+        else if (change.Note is { } note && change.Draft is null or { Accepted: true } && !(note.Task is { } part && task.Children.Contains(part))) Said(note, before.Holder);
         if (!dropped && task.Status != before.Status && (change.StepIn?.Verb == "abandon" || task.Status == "abandoned"))
         {
             dropped = true;
@@ -187,7 +187,7 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             }
     }
 
-    void Said(Note note)
+    void Said(Note note, string? holder)
     {
         var who = By(note.Author, note.Seat);
         switch (note.Action)
@@ -206,7 +206,10 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             // Work told whoever can move it that it stands still. With nobody named, that is the person.
             case WorkProtocol.Telling: Tell("told", who, note.Standing is { With: null } ? Signal.You : Signal.Rest, note.Text); break;
             // Whoever goes on with it is named by the line that tells they began.
-            case WorkProtocol.Reassigned: Tell(note.Action, who, Signal.Move).Words = new("views.story.reassign", new Dictionary<string, string> { ["role"] = note.To!.Role }); break;
+            case WorkProtocol.Reassigned:
+                Tell(note.Action, who, Signal.Move, target: holder is null ? null : $"session/{holder}").Words =
+                    new("views.story.reassign", new Dictionary<string, string> { ["role"] = note.To!.Role });
+                break;
             case { } action: Tell(action, who, Signal.Person, note.Text, files: Files(note.Materials)); break;
             default: Tell(note.Author == RuntimeProtocol.Person ? "said" : "noted", who, note.Author == RuntimeProtocol.Person ? Signal.Person : Signal.Rest, note.Text); break;
         }

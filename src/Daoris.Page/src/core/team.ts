@@ -144,12 +144,17 @@ export function relay(rows: Rows, id: string): Leg[] {
     help.set(caller, names);
   }
   // One conversation can outlive its maker. Keep the latest change in the host's words, including a return to the first maker.
-  for (const { step, detail } of linesOf(rows, job))
-    if (step?.target && detail?.key.startsWith("views.move.")) moves.set(step.target, detail);
+  const passed = new Map<string, Words>();
+  for (const { step, words, detail } of linesOf(rows, job)) {
+    if (!step?.target) continue;
+    if (detail?.key.startsWith("views.move.")) moves.set(step.target, detail);
+    if (words.key === "views.story.reassign") passed.set(step.target, { key: "team.passed", args: words.args });
+  }
   const legs = own.map((row): Leg => {
     const verdict = "session/" + result?.reader?.session === row.id ? result?.verdict : undefined;
+    const transfer = turnOf(row) === "back" && passed.get(row.id);
     return { row, role: row.groups?.role, moved: moves.get(row.id), helpers: [...help.get(row.id) ?? []],
-      words: verdict ?? row.detail, state: turnOf(row) !== "back" ? "now" : row.signal === "fail" ? "failed"
+      words: transfer || verdict || row.detail, state: transfer ? "done" : turnOf(row) !== "back" ? "now" : row.signal === "fail" ? "failed"
       : verdict?.key === "views.review.fix" ? "returned" : "done" };
   });
   const open = !holder && job.section !== "earlier" && job.signal !== "you" && !legs.some(({ state }) => state === "now");

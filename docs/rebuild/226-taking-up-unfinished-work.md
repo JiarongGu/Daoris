@@ -72,6 +72,7 @@ A writer, a part and an independent reader are not told and may not look. A part
 | The person, on the task | *Give to someone else*: who, in which role, and anything else they should know. The form says who stops and what stays |
 | The newcomer, in words | The person says "go on with that one" and it calls `reassign` with the task. It gets the work for itself, in the role it has here |
 | A lead | For a part it handed out, by naming a colleague its role reaches |
+| The current writer | [Pass its own task on](228-the-writer-passes-it-on.md) to a colleague it can reach. Its message is for the next writer |
 
 **Nobody helps themselves.** Every role can be told to take work on, and each time the person is asked first. The card names the work and not its number. A setting can
 allow it for a role or refuse it, as with any action. Giving somebody a project starts nothing.

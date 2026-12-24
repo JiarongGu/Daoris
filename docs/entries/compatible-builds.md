@@ -12,8 +12,8 @@ opens after a purge is not supported.
 
 - **The old reader**: a key, column, file, stored name or lock field that only an earlier build wrote is read by no code.
   A value outside the current shape is refused as unknown or read as absent, never mapped to a former spelling.
-- **The migration**: none is written. Edit the store's one creating statement; a store whose shape moved is purged, not
-  converted.
+- **The migration**: none runs at a start. Edit the store's one creating statement. A home whose shape moved stays with its
+  build, or the person brings it into a new folder once ([note 227](../rebuild/227-bringing-an-earlier-home.md), D61).
 - **The shim and its test**: a test that lays an older record to prove it still reads leaves with its reader. A comment
   saying "kept for records already written" is a reader this rule removes.
 
@@ -25,6 +25,13 @@ opens after a purge is not supported.
 - **A file a person or a repository wrote** (a declaration, a lock, hooks): an older shape there is still in front of this
   build, so refuse it with a sentence saying what to do. Never crash on it and never ignore it in silence.
 - **Wire fields an older peer may omit** while both ends run as one release are not records.
+
+## The one importer
+
+`daoris-host import` reads an earlier record and writes a new one (`src/Core/Daoris.Kernel/Import.cs`). When you raise the
+record's version, decide what it still takes and set its earliest version there: a change of columns needs its statements
+changed or that version raised to the new one, and a changed fact has to be read by the current reader or refused by name.
+Nothing else reads an earlier shape on its account.
 
 ## How to apply
 

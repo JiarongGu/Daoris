@@ -7,14 +7,17 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
-- Start this build with a fresh home (record version 46). Keep the previous folder for the
-  build that created it. Set `DAORIS_HOME` separately for the new one.
+- Go on with an earlier home in this build (record version 47). Close Daoris and run `daoris-host import <earlier folder> <new folder>`,
+  then set `DAORIS_HOME` to the new one. Conversations, settings, files, unfinished work and what was learned come along, and the
+  earlier folder stays as it is. Unfinished work in a repository gets a branch and a checkout of its own there. If that cannot be
+  made, nothing is imported and you are told why. Anything else that cannot come along is named.
 - In Settings, choose which roles a colleague can give work to, where they work and whether to ask you first.
   It works in a new home, including projects without a repository. Results return to the conversation you started from.
 - Have somebody else go on with unfinished work. Beside a talk with a companion, on their card and on the task's page you see what
   stands still, and give it to them with its progress, changes and files. You choose whether they work in their own role or in the role the
   task had, and see the model of each first. The result still returns to where it was asked for.
-  A companion can say what is open in its project, and asks you before it takes anything on.
+  A companion can say what is open in its project and take it on with your permission. The writer can also choose a colleague
+  and pass the task on directly, leaving progress for that colleague without changing what the reader checks.
 - Paste a Windows path when registering a repository in Settings. The folder and its branch
   watch work the same way as when you choose the folder in the window.
 - Keep newly added companions in order even when their identifiers start with eight digits.

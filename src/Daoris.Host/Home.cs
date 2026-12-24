@@ -29,9 +29,19 @@ public sealed class Home
     public static Home Resolve(IPlatform platform, string? folder = null) => new(platform, folder);
     internal string File(string name) => Platform.Paths.ToSystem(Path / name);
 
+    /// <summary>The file that says who has the home open, and the one that stands in it while an import has not brought everything yet (note 227).</summary>
+    internal const string Lock = "host.lock", Unfinished = "import.unfinished";
+
     // SQLite already excludes a second writer to the open record. This hold also covers
     // the interval between closing that record and opening it after a runtime loss.
-    internal Task<IDisposable> HoldAsync() => HoldAsync(Path / "host.lock", "this home");
+    internal Task<IDisposable> HoldAsync() => HoldAsync(Path / Lock, "this home");
+
+    // A stopped import can have a record already, while the files it names are not all there.
+    internal async Task CheckCompleteAsync()
+    {
+        if (await Platform.Files.StatAsync(Path / Unfinished).ConfigureAwait(false) is not null)
+            throw new ImportException(new("import.unfinished", new Dictionary<string, string> { ["file"] = File(Unfinished) }));
+    }
 
     internal async Task<IDisposable> HoldAsync(FilePath file, string what)
     {

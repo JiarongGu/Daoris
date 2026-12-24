@@ -30,5 +30,5 @@ No caller needs a separate request to read a blob. The old request is gone
 from the group’s declaration. [Hal](210-a-moment-of-trouble.md) also declares separate groups for
 file operations, leases and watches, and programs. Group membership is part of the record, so
 [record version 45](36-microkernel.md#store-compatibility) starts in a fresh
-home. Keep an existing home with the build that wrote it. An earlier build
+home. Keep an existing home with the build that wrote it, or [bring it into a new one](227-bringing-an-earlier-home.md). An earlier build
 over a purged store is unsupported.

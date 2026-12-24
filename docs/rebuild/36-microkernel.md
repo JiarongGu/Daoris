@@ -214,7 +214,9 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Core/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 46 records the scheduled time on [a retry of a call](56-sustained-use.md).
+and belongs to the record. Version 47 adds `act.reassign@1` to Work's stored request group ([note 226](226-taking-up-unfinished-work.md))
+and lets a group stand without kinds until its service first declares it, which only an [imported record](227-bringing-an-earlier-home.md) has.
+A person can bring a home of version 42 to 47 into a new folder with `daoris-host import`. Version 46 records the scheduled time on [a retry of a call](56-sustained-use.md).
 Use a new home and keep the previous one with the build that wrote it.
 Version 45 removes the unused blob request from the stored Copies group. It also separates the Hal groups for
 file operations, leases and watches, and programs so a blocked folder does not delay a first chat. Retained

@@ -62,6 +62,14 @@ public interface IFiles
     ValueTask LinkFolderAsync(FilePath path, FilePath folder) =>
         ValueTask.FromException(new FileFault(FileFaultKind.Other, path, $"'{path}' cannot be a link: this system makes none"));
 
+    /// <summary>Brings a file's bytes to a place where nothing is yet, on another volume too, and with them the time it was last written where the system keeps one.
+    /// It is not one step: a copy cut short can leave part of a file. A link is followed.</summary>
+    async ValueTask CopyAsync(FilePath from, FilePath to, CancellationToken ct = default)
+    {
+        if (await StatAsync(to).ConfigureAwait(false) is not null) throw new FileFault(FileFaultKind.Taken, to, $"'{to}' is there already");
+        await WriteWholeAsync(to, await ReadAsync(from, ct).ConfigureAwait(false) ?? throw new FileFault(FileFaultKind.NotFound, from, $"'{from}' is not there"), ct).ConfigureAwait(false);
+    }
+
     /// <summary>One step on one volume: a file over any file at the target, a folder only to a free one. Refused: another
     /// volume, a folder at a file's target, a folder into itself.</summary>
     ValueTask MoveAsync(FilePath from, FilePath to);
