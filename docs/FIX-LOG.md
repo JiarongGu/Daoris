@@ -7,6 +7,26 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## The gallery's checks stood seconds from their own two minutes
+
+They took 114 of their 120 seconds within the page tests, so a machine shared with other tests turned them red without a fault. No state hung, and the ones
+left over were always the same because the run goes through [`checks`](../src/Daoris.Page/src/gallery/interactions.ts) in its order, whose slowest
+state, `history`, stands near the end. Building took 5 seconds, opening Edge 1, and a page loads from Edge's own compiled copy. Two thirds of a frame's
+time are its check. The waste was ours: the gallery was built with React's development build, which took a third of the processor time and tells what it
+finds to a console that nobody reads. It is built with the React that ships now, and with cheaper frames a fifth window fits beside the four.
+
+| 335 frames, three runs each | Before | After |
+|---|---|---|
+| Alone, the machine 5 to 11% busy | 76 to 77 s | 51 to 54 s |
+| Beside sixteen threads that never rest | 134 to 138 s | 83 to 89 s |
+| Within the page tests | 111 to 114 s | 83 to 86 s |
+| Processor time alone, and cores at work | 352 to 364 s, 5.0 | 255 to 275 s, 5.5 |
+
+The checks lost nothing: with every `memo` taken out of the page, both builds report the same 147 and 115 components drawn again. Of 695 pictures none
+differs by more than 223 dots, and where we looked they are the rings that turn. Not taken: waiting for one animation frame instead of two (9 seconds less, but what must not
+move would be looked at a frame earlier), frames without a rate (8 seconds less for a quarter more processor) and six windows. What is left is
+the page's own work, almost half of it styles and layout, and the waits for a frame.
+
 ## Opening Daoris made old conversations look new
 
 A conversation answered at 00:15 stood at "3 min" in the sidebar and at 01:55 on Home after Daoris was opened again at 01:55. Nothing had been

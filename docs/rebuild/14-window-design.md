@@ -248,7 +248,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   the window itself with every state beside it ([98](98-gallery.md)); `?id=<state>` opens one in five frames (light and dark, English and Chinese, and narrow). The build reads
   `index.html` alone, so the gallery never reaches `dist/`, and the layer check fails a shipped file that reaches it.
   `npm run capture` and the interaction test use [one runner](../../src/Daoris.Page/headless.ts).
-  It builds the development gallery once in memory and serves it to one headless Microsoft Edge.
+  It builds the gallery once in memory, with the React that ships, and serves it to one headless Microsoft Edge in five windows.
   Each frame draws under reduced motion and signals readiness with `data-fixture-state`.
   Only an explicit capture takes a picture before the interaction, under `_fixtures/gallery/captures/`
   (`-- --to before` names another set). The runner owns the DevTools pipe and a separate profile.

@@ -25,7 +25,9 @@ export type Visit = {
 export const scratch = join(import.meta.dirname, "..", "..", "_fixtures", "gallery");
 const startMs = 30_000;   // Edge's deadline to answer, and a window's to open
 const closeMs = 10_000;   // Edge's deadline to end once asked
-const together = 4;       // frames drawn at once, each in its own window of the one Edge
+/// Frames drawn at once, each in its own window of the one Edge. A frame waits for the next picture for much of its time, so five keep between five and six
+/// processors at work. Others test on the same machine.
+export const together = 5;
 const stuckStates = 3;    // this many different states without an answer is a fault of the run, not of a state
 
 // Before the page's own scripts: React reports each commit to this hook, which the checks listen on (the dev server's refresh puts one there), and a script that
@@ -33,12 +35,13 @@ const stuckStates = 3;    // this many different states without an answer is a f
 const before = `globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { renderers: new Map(), supportsFiber: true, inject: () => 1, onCommitFiberRoot() {}, onCommitFiberUnmount() {} };
 addEventListener("error", ({ message }) => { const said = document.documentElement.dataset; said.fault ??= message; said.fixtureState ??= "error"; });`;
 
-/// The gallery as the dev server would draw it (React's development build, names kept), in a handful of files.
+/// The gallery with the React that ships, in a handful of files. React's development build took about a third of a run's processor time, and what it finds it only
+/// tells the console, which nobody reads here. Names are kept for what a check says.
 export async function buildGallery(): Promise<Site> {
-  process.env.NODE_ENV = "development";
+  process.env.NODE_ENV = "production";
   const { build } = await import("vite"), root = join(import.meta.dirname, "src");
   const made = await build({
-    configFile: join(import.meta.dirname, "vite.config.ts"), root, mode: "development", logLevel: "error",
+    configFile: join(import.meta.dirname, "vite.config.ts"), root, logLevel: "error",
     build: { write: false, minify: false, target: "esnext", reportCompressedSize: false, rollupOptions: { input: join(root, "gallery.html") } },
     plugins: [{
       name: "gallery-checks",

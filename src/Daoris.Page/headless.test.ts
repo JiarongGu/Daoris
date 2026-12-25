@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { scratch, visit, type Shot } from "./headless.ts";
+import { scratch, together, visit, type Shot } from "./headless.ts";
 import { frames } from "./src/gallery/frames.ts";
 
 const page = `<!doctype html><script>
@@ -25,10 +25,10 @@ const nothingLeft = () => assert.deepEqual(readdirSync(folder), []);
 
 test("each frame answers for itself, and one that holds its window does not hold the next frame", async () => {
   // Every window is held once before the last frames are reached.
-  const { missed, ...rest } = await visit(site, shots("loops", "loops", "waits", "waits", "wrong", "broken", "fine", "fine", "fine", "fine"), { folder, shotMs: 4_000 });
+  const waiting = together - 2, { missed, ...rest } = await visit(site, shots("loops", "loops", ...Array(waiting).fill("waits"), "wrong", "broken", "fine", "fine", "fine", "fine"), { folder, shotMs: 4_000 });
   const why = (id: string) => missed.filter(({ shot }) => shot.id === id).map(each => each.why.split("\n")[0]);
   assert.deepEqual(["loops", "waits", "wrong", "broken", "fine"].map(why), [
-    Array(2).fill("no answer within 4 s"), Array(2).fill("no answer within 4 s"), ["Error: the words of the check"], ["the page said error: a part is missing"], []]);
+    Array(2).fill("no answer within 4 s"), Array(waiting).fill("no answer within 4 s"), ["Error: the words of the check"], ["the page said error: a part is missing"], []]);
   assert.deepEqual(rest, { unfinished: [], ended: undefined, left: undefined });
   nothingLeft();
 });
