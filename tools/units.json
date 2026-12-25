@@ -803,8 +803,8 @@
         "tests/Daoris.Plugins.Tests/"
       ],
       "ceiling": {
-        "production": 737,
-        "tests": 472,
+        "production": 736,
+        "tests": 475,
         "ratio": 0.65
       },
       "testReferences": [
