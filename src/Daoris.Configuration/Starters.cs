@@ -15,15 +15,18 @@ static class Starters
     // The runtime serves hand_over and declares it in no file of its own, so its declaration stands beside the templates.
     static readonly JsonObject[] Declared = [.. new[] { "WorkDoors.json", "RecordDoors.json", "Starters.json" }.Select(f => Embedded(f)["doors"]!.AsObject())];
 
-    /// <summary>The doors a template holds, each as whoever serves it declares it. Any role can be given one: a setting says only its cell, whoever made the role.</summary>
-    public static ImmutableSortedDictionary<string, Door> Doors { get; } = Declaring(Templates.SelectMany(t => Held(t.Value!)).Distinct());
+    static readonly string[] Named = [.. Templates.SelectMany(t => Held(t.Value!)).Distinct()];
+
+    /// <summary>What reaches only work handed out from its caller's own conversation or task, which Work sees to. A role has these as it has `split`, until a
+    /// setting speaks of them (note 224), so no template names one and a copy writes neither.</summary>
+    public static ImmutableArray<string> WithSplit { get; } = ["redirect", "stop"];
+
+    /// <summary>The doors a template names and what goes with `split`, each as whoever serves it declares it. Any role can be given one: a setting says only its cell, whoever made the role.</summary>
+    public static ImmutableSortedDictionary<string, Door> Doors { get; } = Declaring([.. Named, .. WithSplit]);
 
     /// <summary>What any role can be told to do, and none does before the person has said yes to it: to go on with work that somebody else has or left (note 226).
     /// A setting can allow or refuse it, as any other.</summary>
     public static ImmutableSortedDictionary<string, Door> Asking { get; } = Declaring(["reassign"]);
-
-    /// <summary>What reaches only the work its caller handed out, which Work sees to. A role has these as it has `split`, until a setting speaks of them (note 224).</summary>
-    public static ImmutableArray<string> WithSplit { get; } = ["redirect", "stop"];
 
     static ImmutableSortedDictionary<string, Door> Declaring(IEnumerable<string> doors) => SettingsFile.Read(new(), new JsonObject
     {
@@ -48,7 +51,7 @@ static class Starters
     /// other makers by name. A template is cast on the first that can carry it; one that checks another template's work on the first of another maker that can read without writing, else on the same, so none is made up and
     /// no maker is named. An account is written only where the person named it: any other cast keeps the choice among its maker's accounts open.
     /// Who takes over is the person's order where they gave one, an empty one included. Without one it is every other ready maker, unless a cast fixed on an account stands alone at any scope: nothing they did not list
-    /// joins that. A role holds only the doors its template names, also where the person's file declares one of them for everybody.</summary>
+    /// joins that. A role is given only the doors its template names, also where the person's file declares one of them for everybody. What goes with `split` is left as that file has it.</summary>
     public static (string? Text, string[] Copied, string[] Unfilled, string? Why)? Copy(Services services, IReadOnlyList<SettingsFile> files, Place place, byte[]? disk, StringComparer variables)
     {
         // A home with no machine file has no account signed in: the casts cannot be filled, and it is said as when the accounts are none ready.
@@ -113,7 +116,7 @@ static class Starters
                     .. Filled(Templates[name]!["projects"]).Select(colleague => new JsonObject { ["role"] = colleague, ["projects"] = "any" })]);
             }
         // A door the file declares itself is everybody's until it says otherwise.
-        foreach (var door in Doors.Keys.Where(door => root["doors"]?[door] is not null && root["defaults"]?["doors"]?[door] is null))
+        foreach (var door in Named.Where(door => root["doors"]?[door] is not null && root["defaults"]?["doors"]?[door] is null))
             Within(Within(root, "defaults"), "doors")[door] = false;
         root["roles"] = roles;
         return (SettingsEditor.Format(root), [.. casts.Keys], unfilled, null);

@@ -9,7 +9,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 - A role that can give work to others can also change or stop what it gave out, under the same choice: allowed, asked first or
   refused. Tell the coordinator that a date has moved and it passes that on to whoever is at work. Settings shows
-  that these two follow *Assign work* and where that was set, and each can still be set by itself.
+  that these two follow *Assign work* and where that was set, and each can still be set by itself. Starter roles already in your
+  settings have both written on them. Reset those rows to have them follow.
 - Words that a dictation or accessibility program fills into a message box count as your draft. The hint makes way for them, you can
   send or undo them, and they are still there after a look at Settings or a restart.
 - Building the Windows archive stops when its page and its desktop hold different versions of Shenora, and names both.

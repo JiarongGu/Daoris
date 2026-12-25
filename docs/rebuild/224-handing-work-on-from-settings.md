@@ -22,7 +22,8 @@ The doors a starter holds are now in every role's profile with the declaration o
 [`Starters.Doors`](../../src/Daoris.Configuration/Starters.cs) reads them from Work's, Records' and the starters' own files.
 There is no second list of declarations and no copy.
 
-- **A setting holds the choice alone.** `"doors": { "split": "allow" }` on a role is enough. The starters write only that too.
+- **A setting holds the choice alone.** `"doors": { "split": "allow" }` on a role is enough. The starters write only that too,
+  and nothing of `redirect` and `stop`.
 - **A declaration in the person's own settings still wins**, with its own kind and type, and is everybody's by default as before. A
   checkout's `daoris.json` and the files it names can add actions of their own, but not under these names, as it was with
   `hand_over`: entering a repository would otherwise give everybody what the settings gave nobody. Such a file is refused with the
@@ -44,13 +45,18 @@ while that question stood the writer finished with the old date. Work had told t
 A role that can give work out can now change and stop what it gave out. Where no setting speaks of `redirect` or `stop`, each goes
 as `split` does for that role at that place: allowed, asked first or refused.
 
-- **It opens nothing else.** Work lets an agent steer only what it handed out itself, or what was handed on from there.
+- **It opens nothing else.** Work goes by where a piece of work was handed out, not by who did it. An agent can steer what was handed out from
+  its own conversation or task, by itself or by the person, since the result comes back there either way, and what was handed on from that.
+  Work of another conversation or task is refused.
 - **What counts is the strictest rule on `split`**, as at the gate. Where a checkout's rule has `split` ask, these ask too.
 - **A setting that speaks of one of them stands**: a choice on the role, under *Every role* or in a wider place, a standing approval, or a
   declaration of the person's own. Homes with the earlier copies refuse both under *Every role*, so there they are allowed by name.
+  What the person's file says of either before the starters are copied stands as well. Starters copied by an earlier build have both
+  written on them and keep them until those are reset.
 - **The value names its source.** The origin is the setting that decided `split`, in explain, in the preview and in Settings, where the
-  row says *Follows "Assign work"* and from where. A press on the row sets it for itself.
-- **Taking `split` back takes these too**, also in a conversation under way. Work already given out goes on, and the person can still change
+  row says *Follows "Assign work"* and from where, also when that is a project's own file. Where nothing decided `split`, both are refused as
+  built in. A press on the row sets it for itself.
+- **Taking `split` back takes these too** wherever they follow it, also in a conversation under way. Work already given out goes on, and the person can still change
   or stop it.
 - **The words fit a role without them.** The person can hand work out from a conversation whose role cannot. What Work and
   Runtime tell an agent to do with `redirect`, `stop` or `split` now says that it needs the tool. As a part comes back to a conversation, the
@@ -101,7 +107,7 @@ The result comes back to the conversation it was given out from, by the way ther
   conversation under way could go on giving work out.
 - **A page of its own for who gives whom work.** The card already is where a role is understood.
 - **Have the card write `redirect` and `stop` beside `split`.** Homes already saved would stay as they are, a file edited by hand would miss them,
-  and each later action of this kind would need the same.
+  and each later action of this kind would need the same. The starters did it, and kept both when `split` was taken back.
 - **Allow the two for everybody**, as Work bounds them anyway. A role refused `split`, or asked for it, would then change work
   without the word the person set for giving it.
 - **Let `reassign` go without asking.** It also reaches work the role never gave out, and passing work on is not changing it.
@@ -119,11 +125,12 @@ The result comes back to the conversation it was given out from, by the way ther
 Each new behaviour was seen to fail first.
 
 - [SettingsTests](../../tests/Daoris.Configuration.Tests/SettingsTests.cs) and [StarterTests](../../tests/Daoris.Configuration.Tests/StarterTests.cs):
-  an action given by its cell alone, a declaration of the person's own, starters without copies, and what goes with `split` and what does not.
+  an action given by its cell alone, a declaration of the person's own, starters without copies, what goes with `split` and what does not,
+  and a starter whose `split` is taken back or set to ask while a conversation is under way.
 - [WriteTests](../../tests/Daoris.Configuration.Tests/WriteTests.cs): explain gives both the cell and the origin of `split`.
 - [OutsideTests](../../tests/Daoris.Configuration.Tests/OutsideTests.cs): what a checkout may not declare, that its rule loosens nothing, and that a rule on `split` counts for what goes with it.
 - [DirectHandOutTests](../../tests/Daoris.Work.Tests/DirectHandOutTests.cs), [BoardTests](../../tests/Daoris.Work.Tests/BoardTests.cs),
-  [ReassignTests](../../tests/Daoris.Work.Tests/ReassignTests.cs) of Work and [ColleagueTests](../../tests/Daoris.Runtime.Tests/ColleagueTests.cs) of Runtime:
+  [ReassignTests](../../tests/Daoris.Work.Tests/ReassignTests.cs), [CorrectionTests](../../tests/Daoris.Work.Tests/CorrectionTests.cs) of Work and [ColleagueTests](../../tests/Daoris.Runtime.Tests/ColleagueTests.cs) of Runtime:
   the sentences that name a tool hold without it.
 - [SettingsTests of the views](../../tests/Daoris.Views.Tests/SettingsTests.cs): the joint save.
 - [DirectHandOutTests of the host](../../tests/Daoris.Host.Tests/DirectHandOutTests.cs): from an empty home, with the presses the page

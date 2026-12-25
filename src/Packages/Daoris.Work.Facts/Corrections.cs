@@ -145,6 +145,6 @@ public sealed partial record Grounds
         string[] answers = [.. since.SelectMany(c => c.Answers).Distinct()];
         if (answers.Length == 0) yield break;
         yield return new("\n\n[Answers from before the change]\n" + string.Join("\n", answers.Select(id => $"Task {id} ({board[id].Title}) answered from what stood before."))
-            + "\nJudge whether what they say still holds." + (leads ? " One you send on with redirect goes by what stands now." : ""), new("answers", Author, task.Id));
+            + "\nJudge whether what they say still holds." + (leads ? " One you send on with redirect, if you have the tool, goes by what stands now." : ""), new("answers", Author, task.Id));
     }
 }

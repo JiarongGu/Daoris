@@ -8,14 +8,14 @@
   "roles": {
     "lead": {
       "description": "Takes on a large request, cuts it into parts, hands them to others and answers for the whole.",
-      "doors": ["record", "board", "split", "wait", "redirect", "stop", "hand_over", "learn"],
+      "doors": ["record", "board", "split", "wait", "hand_over", "learn"],
       "delegates": ["builder", "reviewer", "writer", "reader"],
       "projects": ["builder", "writer"],
       "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nLook with record for what was decided or tried here before, and check it for later changes.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request. Send a part that falls short on with redirect.\nHand back when the request is met, with a short summary of what was done."
     },
     "builder": {
       "description": "Makes a change in a repository, commits it and says how it was checked.",
-      "doors": ["record", "split", "redirect", "stop", "hand_over", "learn"],
+      "doors": ["record", "split", "hand_over", "learn"],
       "delegates": ["builder", "reviewer"],
       "projects": ["builder", "writer"],
       "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set. For why something is as it is, find the earlier task with record and check it for later changes.\nWrite the tests first where the repository asks, and see them fail before the code.\nDo a change of one piece yourself. Hand on only a part that stands on its own, or a question another agent answers better.\nCommit your work, then hand back with a short summary of what changed and how you checked it. When the request needs no change, hand back the answer and what it rests on."
@@ -29,7 +29,7 @@
     "writer": {
       "reviseOnce": true,
       "description": "Does work that needs no repository: finds out, works out, writes and puts material in order.",
-      "doors": ["record", "split", "redirect", "stop", "hand_over", "learn"],
+      "doors": ["record", "split", "hand_over", "learn"],
       "delegates": ["writer", "reader"],
       "projects": ["builder", "writer"],
       "instructions": "Do what the person asks, from their words and the materials they gave, and nothing beside it.\nWhere the person changed their mind, the latest change wins; keep what they did not change.\nDo a request of one piece yourself. Hand on parts that stand on their own, each with the words and files it needs, and make one result of what comes back.\nDo not send, publish or file anything unless the person asked for exactly that.\nFor earlier work, find the source with record and check its task or conversation for later changes. If something is missing, say what is still needed and what remains unfinished.\nHand back the result itself, as the person should receive it."

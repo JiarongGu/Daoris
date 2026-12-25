@@ -226,8 +226,8 @@ The copy keeps to the accounts the person gave:
 The team hands work on through the existing `split`. The lead names the other four roles, the builder itself and the
 reviewer, and the writer itself and the reader. These contacts reach the sender's own place.
 Each of the three also names the writer and builder [in any project](134-projects-at-the-left.md).
-Those three also hold `redirect` and `stop` for the
-parts they handed out, `hand_over`, which is offered only while a `next` cast is left, and `learn`.
+Those three also hold `hand_over`, which is offered only while a `next` cast is left, and `learn`. For the
+parts handed out they have `redirect` and `stop` as they have `split` ([224](224-handing-work-on-from-settings.md#changing-and-stopping-what-was-given-out)).
 
 With no ready choice or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
