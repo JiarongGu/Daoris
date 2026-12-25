@@ -1,12 +1,11 @@
 // A run of the gallery always comes back, says which frames it is about, and leaves nothing behind. Shown on a page of a few lines, so it is about the run alone.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { killHolding } from "../../tools/timed.mjs";
 import { scratch, visit, type Shot } from "./headless.ts";
 import { frames } from "./src/gallery/frames.ts";
 
@@ -43,14 +42,23 @@ test("a run whose states stop answering ends early and says what it left", async
   nothingLeft();
 });
 
+/// Ends a run's browser with its own helpers first, as happens to one that is brought down: it still answers for its frames as it goes, and what it says is that
+/// their pages did not open. This process is held meanwhile.
+const bringDown = (profiles: string) => spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", `
+  $all = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:PROFILES) }
+  $helpers, $browser = $all.Where({ $_.CommandLine -match '--type=' }, 'Split')
+  Stop-Process -Force -ErrorAction SilentlyContinue -Id $helpers.ProcessId
+  Start-Sleep -Milliseconds 500
+  Stop-Process -Force -ErrorAction SilentlyContinue -Id $browser.ProcessId`], { env: { ...process.env, PROFILES: profiles }, windowsHide: true });
+
 test("a run ends at once when it is told to or its browser is gone", async () => {
   const halt = new AbortController();
   const told = await visit({ get: () => { halt.abort(new Error("told to")); return page; } }, shots("waits", "fine"), { folder, halt });
   assert.deepEqual([told.ended, told.unfinished.length, told.left], ["told to", 2, undefined]);
   let killed = false;
-  const died = await visit({ get: () => { if (!killed) { killed = true; killHolding(folder); } return page; } }, shots("waits", "waits"), { folder });
+  const died = await visit({ get: () => { if (!killed) { killed = true; bringDown(folder); } return page; } }, shots("waits", "waits"), { folder });
   assert.match(died.ended!, /Edge ended by itself/);
-  assert.deepEqual([died.unfinished.length, died.left], [2, undefined]);
+  assert.deepEqual([died.missed, died.unfinished.length, died.left], [[], 2, undefined]);
   nothingLeft();
 });
 
