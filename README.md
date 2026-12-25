@@ -7,13 +7,14 @@
 
 ## 现在做到哪
 
-**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录，还不能跟 agent 说话。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
+**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录。[后台](apps/host/README.md)能跟各家的 agent 对话，还没有和窗口接上，也还没用真账号跑过。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
 
 ## 构建
 
-需要 Node 26。目前只在 Windows 上打包。
+需要 Node 26 和 git。目前只在 Windows 上打包，后台第一次打包还要 Visual Studio 的 C++ 工具和 Python。
 
 ```sh
+npm run refs                           # 取回引用的两个仓库，约 180 MB
 npm ci
 npm run dev -w @daoris/desktop         # 打开窗口
 npm run package -w @daoris/desktop     # 打包成 apps/desktop/dist/win-unpacked/Daoris.exe
@@ -25,7 +26,7 @@ npm test
 
 ## 用了谁的代码
 
-底子引用 [Orca](https://github.com/stablyai/orca) 和 [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness)，都是 MIT，按锁定的版本带进来，正在接，还没合入。现有的桌面照着这两家的做法搭，见[桌面的说明](apps/desktop/README.md)。声明在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+底子引用 [Orca](https://github.com/stablyai/orca) 和 [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness)，都是 MIT，按锁定的版本以子模块带进来，不复制也不改。[哪个系统用哪一家的](packages/refs/systems.md)有一张表。现有的桌面照着这两家的做法搭，见[桌面的说明](apps/desktop/README.md)。声明在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 文档
 

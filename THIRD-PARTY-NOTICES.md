@@ -1,6 +1,7 @@
 # Third-party notices
 
 Daoris builds on two projects. It refers to them at a pinned version and does not copy their files into its own.
+`apps/host` is built from their sources, and each build carries both licences in `dist/licenses`.
 
 - [Orca](https://github.com/stablyai/orca), Copyright (c) 2026 Lovecast Inc.
 - [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness), Copyright (c) 2026 DeepSeek
