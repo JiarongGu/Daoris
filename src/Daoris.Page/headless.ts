@@ -51,6 +51,20 @@ export async function buildGallery(): Promise<Site> {
   return new Map([made].flat().flatMap((one) => ("output" in one ? one.output : [])).map((file) => [file.fileName, file.type === "chunk" ? file.code : file.source]));
 }
 
+/// One scene drawn without the gallery round it: the file that draws it and holds its checks.
+export async function buildScene(file: string): Promise<Site> {
+  const { build } = await import("vite"), { components } = await import("./vite.config.ts");
+  const made = await build({
+    configFile: false, root: join(import.meta.dirname, "src"), mode: "development", logLevel: "error", resolve: components,
+    build: { write: false, minify: false, target: "esnext", cssCodeSplit: false, reportCompressedSize: false, rollupOptions: {
+      input: join(import.meta.dirname, file),
+      output: { inlineDynamicImports: true, entryFileNames: "scene.js", assetFileNames: (asset) => asset.names[0]?.endsWith(".css") ? "scene.css" : "[name][extname]" } } },
+  });
+  const files = [made].flat().flatMap((one) => ("output" in one ? one.output : []));
+  const html = `<!doctype html><html lang="en"><link rel="stylesheet" href="scene.css"><body><div id="root"></div><script type="module" src="scene.js"></script></body></html>`;
+  return new Map([["gallery.html", html], ...files.map((file) => [file.fileName, file.type === "chunk" ? file.code : file.source] as const)]);
+}
+
 const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const serve = (site: Site) => new Promise<Server>((done, fail) => {
   const server = createServer((request, response) => {
@@ -81,7 +95,7 @@ function installed(): string {
   return found;
 }
 
-type Message = { id?: number; result?: Record<string, any>; error?: { message: string }; method?: string; sessionId?: string };
+type Message = { id?: number; result?: Record<string, any>; error?: { message: string }; method?: string; params?: any; sessionId?: string };
 
 /// One Edge on a profile of its own. Without `--edge-skip-compat-layer-relaunch` its launcher can hand over to a browser that is no child of ours and has no pipe.
 function openEdge(profile: string, halt: AbortController) {
@@ -111,10 +125,12 @@ function openEdge(profile: string, halt: AbortController) {
     waiting.set(id, (reply) => { waiting.delete(id); if (reply.error) fail(new Error(`${method}: ${reply.error.message}`)); else done(reply.result ?? {}); });
     to.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
   });
-  const once = (method: string, sessionId: string) => new Promise<void>((done) => {
-    const hear = (message: Message) => { if (message.method === method && message.sessionId === sessionId) { listening.delete(hear); done(); } };
+  const on = (method: string, sessionId: string, act: (params: any) => void) => {
+    const hear = (message: Message) => { if (message.method === method && message.sessionId === sessionId) act(message.params); };
     listening.add(hear);
-  });
+    return () => { listening.delete(hear); };
+  };
+  const once = (method: string, sessionId: string) => new Promise<void>((done) => { const off = on(method, sessionId, () => { off(); done(); }); });
   /// Ends the browser, whose exit is the proof. One that ended by itself or will not end leaves whatever still holds this run's own profile, and that ends here.
   const close = async () => {
     asked = true;
@@ -126,7 +142,7 @@ function openEdge(profile: string, halt: AbortController) {
     }
     killHolding(profile);   // by the path alone: a relaunched Edge puts quotes round it
   };
-  return { send, once, close };
+  return { send, on, once, close };
 }
 type Edge = ReturnType<typeof openEdge>;
 
@@ -135,6 +151,14 @@ async function openWindow(edge: Edge) {
   const { sessionId } = await edge.send("Target.attachToTarget", { targetId, flatten: true });
   await edge.send("Page.enable", {}, sessionId);
   await edge.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, sessionId);
+  // A check can have the browser itself type or compose: `askBrowser("[method, params]")`, answered by `browser-did` with what went wrong. An event a script makes
+  // runs all its listeners in one go, where a real one lets what waits run between them.
+  await edge.send("Runtime.enable", {}, sessionId);   // without it a page opened later has no binding
+  await edge.send("Runtime.addBinding", { name: "askBrowser" }, sessionId);
+  edge.on("Runtime.bindingCalled", sessionId, ({ payload }) => {
+    const [method, params] = JSON.parse(payload), answer = (fault = "") => edge.send("Runtime.evaluate", { expression: `dispatchEvent(new CustomEvent("browser-did", { detail: ${JSON.stringify(fault)} }))` }, sessionId);
+    edge.send(method, params, sessionId).then(() => answer(), (fault: Error) => answer(fault.message)).catch(() => {});
+  });
   return { targetId, sessionId };
 }
 

@@ -2,24 +2,8 @@
 // The library's own components run in a real browser. Each check names all that went wrong with its subject.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { join } from "node:path";
-import { build } from "vite";
 import { frames } from "./src/gallery/frames.ts";
-import { visit, type Site } from "./headless.ts";
-import { components } from "./vite.config.ts";
-
-const html = `<!doctype html><html lang="en"><link rel="stylesheet" href="overlays.css"><body><div id="root"></div><script type="module" src="overlays.js"></script></body></html>`;
-
-async function drawn(): Promise<Site> {
-  const made = await build({
-    configFile: false, root: join(import.meta.dirname, "src"), mode: "development", logLevel: "error", resolve: components,
-    build: { write: false, minify: false, target: "esnext", cssCodeSplit: false, reportCompressedSize: false, rollupOptions: {
-      input: join(import.meta.dirname, "../Daoris.UI/catalog/overlays.tsx"),
-      output: { inlineDynamicImports: true, entryFileNames: "overlays.js", assetFileNames: (asset) => asset.names[0]?.endsWith(".css") ? "overlays.css" : "[name][extname]" } } },
-  });
-  const files = [made].flat().flatMap((one) => ("output" in one ? one.output : []));
-  return new Map([["gallery.html", html], ...files.map((file) => [file.fileName, file.type === "chunk" ? file.code : file.source] as const)]);
-}
+import { buildScene, visit } from "./headless.ts";
 
 const groups = {
   "a menu beside a control": ["context-menu", "data-menu", "developer-menu", "conversation-menu", "workspace-menu", "artifacts-menu", "files-menu", "media-menu"],
@@ -32,7 +16,7 @@ const groups = {
 };
 
 // One browser for all of them; each group then answers for its own.
-const walked = drawn().then((site) => visit(site, Object.values(groups).flat().map((id) => ({ id, frame: frames[0]! }))));
+const walked = buildScene("../Daoris.UI/catalog/overlays.tsx").then((site) => visit(site, Object.values(groups).flat().map((id) => ({ id, frame: frames[0]! }))));
 for (const [name, ids] of Object.entries(groups)) test(name, async () => {
   const { missed, unfinished, ended } = await walked;
   const own = missed.filter(({ shot }) => ids.includes(shot.id)).map(({ shot, why }) => `${shot.id}: ${why.split("\n")[0]}`);

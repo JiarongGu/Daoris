@@ -22,6 +22,14 @@ const act = async (does: () => unknown) => { await does(); await settled(); };
 /// What Edge does when a program sets the value through the system's accessibility: the words are replaced and no input event says so.
 const fill = (text: string) => act(() => { field().innerText = text; });
 const type = (text: string) => act(() => document.execCommand("insertText", false, text));
+/// What the browser itself does, with real keys and a real composition.
+const browser = (method: string, params: object) => act(() => new Promise<void>((done, fail) => {
+  addEventListener("browser-did", event => { const { detail } = event as CustomEvent<string>; if (detail) fail(Error(detail)); else done(); }, { once: true });
+  (globalThis as never as { askBrowser: (said: string) => void }).askBrowser(JSON.stringify([method, params]));
+}));
+const press = async (key: string) => { for (const type of ["keyDown", "keyUp"]) await browser("Input.dispatchKeyEvent", { type, key, ...type === "keyDown" && { text: key } }); };
+const compose = (text: string) => browser("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+const choose = (text: string) => browser("Input.insertText", { text });
 const texts = () => told.map(({ text }) => text);
 const token = (label: string): PromptToken => ({ id: "map", kind: "file", label, text: "@map" });
 
@@ -62,6 +70,34 @@ const checks: Record<string, () => Promise<void>> = {
     same("shown", shown(), "Put back\nfrom before");
     await act(() => scene.give([]));
     same("told", told, []);
+  },
+  async "typed"() {
+    const long = "A bed of beans. ".repeat(20_000), data = Object.getOwnPropertyDescriptor(CharacterData.prototype, "data")!;
+    let reads = 0;
+    Date.now = () => 1;   // keys join into one step while little time passes, however slow the machine
+    await act(() => scene.give([long]));
+    await act(() => scene.editor.focus("end"));
+    Object.defineProperty(CharacterData.prototype, "data", { ...data, get() { const text = data.get!.call(this) as string; if (text.length >= long.length) reads += 1; return text; } });
+    for (const key of "abc") {
+      reads = 0;
+      await press(key);
+      if (reads > 2) throw Error(`${key} went over the words ${reads} times: once for their form and once for themselves is enough`);
+    }
+    same("told", told.map(({ text, reason }) => [text.slice(long.length), reason]), [["a", "type"], ["ab", "type"], ["abc", "type"]]);
+    await act(() => scene.editor.undo());
+    same("one step back", texts().at(-1)!.length, long.length);
+  },
+  async "composed"() {
+    await act(() => scene.editor.focus("end"));
+    for (const text of ["z", "zh", "zhong"]) await compose(text);
+    same("told while composing", [told, shown(), field().dataset.placeholder], [[], "zhong", undefined]);
+    await choose("种");
+    same("told", told, [{ text: "种", reason: "type" }]);
+    await press("!");
+    same("typed after it", texts(), ["种", "种!"]);
+    await act(() => scene.editor.undo());
+    await act(() => scene.editor.undo());
+    same("two steps back", [shown(), texts().at(-1)], ["", ""]);
   },
   async "not-to-be-changed"() {
     await act(() => scene.give(["See ", token("map.png")]));
