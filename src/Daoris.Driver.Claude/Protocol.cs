@@ -34,6 +34,8 @@ public sealed record ToolUse(string Name, JsonElement Input, ActClass Class)
 public sealed record Protocol(int Run, string SessionId)
 {
     public bool ReadOnly { get; init; }
+    /// <summary>The launch named a conversation to go on with.</summary>
+    public bool Resumes { get; init; }
     public TurnState? Turn { get; init; }
     public ImmutableSortedDictionary<string, RunDoor> Doors
     {
@@ -101,6 +103,8 @@ internal sealed record Counted(string Model, long Input = 0, long Read = 0, long
 public sealed record Reading(Protocol State, ImmutableArray<Report> Reports, string? ControlError = null, Request? Request = null,
     string? Initialized = null, bool EndOfStream = false)
 {
+    /// <summary>Why the conversation it was to go on with cannot be had.</summary>
+    public string? Refusal { get; init; }
     /// <summary>The answer to what the program will run, its tier none where it does not say.</summary>
     internal Applied? Applied { get; init; }
     /// <summary>The answer to a change of effort. Accepting it says nothing of the level that came of it.</summary>

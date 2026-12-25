@@ -271,7 +271,7 @@ entry for the tree named in `run.opened`.
 ## Reading the stream
 `Codec.Read` takes the protocol state and one stdout line. The state holds the session UUID,
 turn number, input UUID, offered doors and pending controls. A successful read publishes
-the new state and reports together, with any initialization, control error or incoming request.
+the new state and reports together, with any initialization, control error, refused mark or incoming request.
 Unknown lines and control subtypes produce `Malformed` with the raw line. A line whose `type` the
 codec does not know changes nothing, whatever session it names, and is never a broken launch; an
 unknown control subtype still adds its refusal to the pending controls, and an unknown system
@@ -295,7 +295,8 @@ Only `Turn(number, input)` opens a turn. Top-level replies can name only that in
 in `user_message_uuid` or `user_message_uuids`, including on init and requesting status.
 A nonhuman `origin` on a user frame or result identifies an injected turn even if it
 included our prompt (`query.py:134–143`, `types.py:1991–1997`). An injection, foreign
-input, change of session, or turn traffic while idle breaks the launch. A broken launch
+input, change of session, or turn traffic while idle breaks the launch, except the one result
+that [refuses the mark](#the-window-and-its-mark). A broken launch
 reports `Malformed` and ends the run once, with no further routing.
 
 The shared protocol lists clear, plan exit, fresh session and onboarding resets
@@ -353,6 +354,12 @@ with each non-ASCII-alphanumeric character replaced by a hyphen and the
 past 200 Unicode code points. Capture tests the supplied folder. Whether the CLI uses the SDK's
 realpath and NFC for a linked folder or a decomposed name remains open. The driver uses the supplied spelling
 because `IMachine` cannot resolve links. A missing transcript refuses the mark.
+The file can also be there and hold no conversation: Claude writes its own first lines before the
+first message, and a stop within seconds of the first turn leaves just those. Asked to resume it, Claude Code 2.1.355
+writes a `result` in place of the handshake, with `startup_failure_reason` set to `resume_target_not_found`,
+and exits with 1. It says the same without a file. On a launch that resumes, this refuses the mark too.
+Only that field decides, never the words in `errors`. A result with any other reason, or on a launch that
+resumes nothing, is a broken launch.
 A warm launch that loses stdout before the `initialize` reply or receives an initialization error
 can also refuse the mark, without reporting a death or spending a retry. If stdin breaks first, stop
 taking calls and give stdout two seconds to deliver buffered reports, including a possible `Ready`.

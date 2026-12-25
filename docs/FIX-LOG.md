@@ -7,6 +7,17 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## An agent stopped in its first seconds could not go on after a restart
+
+In a trial Daoris was ended by force just as a reader's first turn began. Reopened, Claude exited on each of three launches with the same
+mark. The session failed and its work came back as abandoned, "its run ended: broken launch". `ClaudeDriver` had checked only that
+the transcript was there. It was, with two lines of Claude's own and no conversation. Claude said so in a `result` before the handshake,
+and the codec took any result outside a turn for a broken launch, which is retried with the mark it had.
+The `startup_failure_reason` of that result, `resume_target_not_found`, now refuses the mark
+[as a missing transcript does](rebuild/42-claude-driver.md#the-window-and-its-mark), so the run opens cold with its whole window and the
+waiting input. In the trial before, stopped at the same point, the file was not there yet and the run went that way. Claude Code 2.1.355 gives
+the same line for a transcript of those two lines in an empty account home. The driver's test failed on the old code with a run in place of the refusal.
+
 ## A changed date never reached the one who was writing
 
 In a run the person moved a date and asked the coordinator to tell whoever was at work. The card for giving work out writes

@@ -6,8 +6,8 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude;
 
-sealed class ClaudeRun(Protocol initial, string? seed, string? effort, bool warm, Carried setup, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock) : StreamRun(sink, machine, program, clock, warm)
+sealed class ClaudeRun(Protocol initial, string? seed, string? effort, Carried setup, IRunSink sink, IMachine machine,
+    ProgramStarted program, TimeProvider clock) : StreamRun(sink, machine, program, clock, initial.Resumes)
 {
     Protocol state = initial;
     bool interrupted;
@@ -130,6 +130,6 @@ sealed class ClaudeRun(Protocol initial, string? seed, string? effort, bool warm
         foreach (var report in read.Reports) Publish(report);
         // The turn is over by now, so neither its end nor the next message waits for this.
         if (read.Asks is { } parts) Ask(parts, Codec.Context);
-        if (read.EndOfStream || read.ControlError != null) Lost(read.ControlError ?? loss);
+        if ((read.Refusal ?? read.ControlError ?? (read.EndOfStream ? loss : null)) is { } why) Lost(why);
     }
 }

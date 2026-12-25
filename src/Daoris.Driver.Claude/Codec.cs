@@ -68,6 +68,9 @@ public sealed partial class Codec
 
         if (type == "result" && state.LastResult is { } last && frame.Optional("uuid") == last.Name("uuid"))
             return JsonElement.DeepEquals(last, frame) ? new(state, []) : throw new BrokenLaunch();
+        // Claude answers so in place of the handshake. The transcript can be there and hold no conversation yet.
+        if (type == "result" && state.Turn is null && state.Resumes && frame.Said("startup_failure_reason") is "resume_target_not_found" and var missing)
+            return new(state, []) { Refusal = Detail(frame, missing) };
         if (type is "assistant" or "stream_event" or "user" or "result" && state.Turn is null) throw new BrokenLaunch();
         if (type is "user" or "result" && frame.TryGetProperty("origin", out var origin)
             && origin.ValueKind != JsonValueKind.Null && origin.Name("kind") != "human") throw new BrokenLaunch();
