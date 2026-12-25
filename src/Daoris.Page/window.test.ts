@@ -1662,13 +1662,39 @@ for (const edit of [false, true]) test("Send owns its draft through hand-back an
   assert.equal(busy, true);
 });
 
-test("discarding an uncertain Send releases the key and keeps the unsent words", async () => {
-  const actions = new Actions(async () => { throw Error("offline"); }, assert.fail);
+for (const arrived of [true, false]) test("an uncertain Send is asked about and not let go of, and only the answer frees the box, arrived: " + arrived, async () => {
+  const asked: PressRequest[] = [];
+  let answer = async (): Promise<PressReply> => { throw Error("offline"); };
+  const actions = new Actions(press => { asked.push(press); return answer(); }, assert.fail);
   actions.edit(id, { text: "keep" });
   await actions.run(id, 1, "send");
-  actions.discard(actions.operation(id, "send")!.request.operationId);
-  assert.equal(actions.operation(id, "send"), undefined);
-  assert.equal(actions.draft(id).text, "keep");
+  const key = asked[0]!.operationId;
+  actions.discard(key);
+  await actions.check(key);
+  await actions.run(id, 1, "send");
+  assert.deepEqual(asked.map(({ operationId, rejoin, payload }) => [operationId, !!rejoin, !!payload]), [[key, false, true], [key, true, false]], "nothing is sent while nobody knows");
+  assert.deepEqual([actions.draft(id).text, actions.busy(id, "send")], ["keep", true]);
+  answer = async () => arrived ? { retryable: false } : { retryable: false, unsent: true };
+  await actions.check(key);
+  assert.deepEqual([actions.draft(id).text, actions.busy(id, "send")], [arrived ? "" : "keep", false]);
+  if (arrived) return;
+  await actions.run(id, 1, "send");
+  assert.notEqual(asked.at(-1)!.operationId, key);
+});
+
+test("words whose end nobody knows do not come back into the box to be sent a second time", async () => {
+  let reply: PressReply = { retryable: true, refusal: { words: { key: "views.pressTimeout" } } };
+  const actions = new Actions(async () => reply, assert.fail);
+  actions.edit(id, { text: "first" });
+  const sending = actions.run(id, 1, "send"), key = actions.operation(id, "send")!.request.operationId;
+  actions.edit(id, { text: "second" });
+  await sending;
+  actions.takeBack(key);
+  assert.equal(actions.draft(id).text, "second");
+  reply = { retryable: false, unsent: true };
+  await actions.check(key);
+  actions.takeBack(key);
+  assert.equal(actions.draft(id).text, "first\n\nsecond");
 });
 
 for (const early of [true, false]) test("a Preview replaced " + (early ? "before" : "after") + " timeout retires from Home", async t => {
@@ -1829,15 +1855,15 @@ for (const replacement of [false, true]) test("Home keeps one uncertain operatio
   else store.receive({ stream: 1, change: { seq: 2, remove: [id], upsert: [] } });
   if (!replacement) { first.reject(Error("lost")); await sent; }
   await store.retry();
-  for (const [lang, message, retry, discard] of [["en", "Not confirmed", "Try again", "Discard"], ["zh-Hans", "未确认", "重试", "放弃"]] as const) {
+  for (const [lang, message, retry, check, discard] of [["en", "Not confirmed", "Try again", "Check if it arrived", "Discard"], ["zh-Hans", "未确认", "重试", "查询是否送达", "放弃"]] as const) {
     const home = await render(store, lang);
-    for (const words of [message, "original", retry, discard]) assert.equal(home.split(words).length, 2, words);
+    for (const words of [message, "original", retry, check]) assert.equal(home.split(words).length, 2, words);
+    assert.ok(!home.includes(discard), discard);
     assert.doesNotMatch(home, /session\/7/);
   }
   const key = presses[0]!.operationId;
-  if (replacement) actions.discard(key);
-  await actions.retry(key);
-  assert.deepEqual(presses, replacement ? [presses[0]] : [presses[0], presses[0]]);
+  await (replacement ? actions.check(key) : actions.retry(key));
+  assert.deepEqual(presses.map(({ operationId, rejoin }) => [operationId, !!rejoin]), [[key, false], [key, replacement]]);
   assert.equal(actions.draft(id).text, "next");
   assert.doesNotMatch(await render(store, "en"), /Not confirmed/);
 });

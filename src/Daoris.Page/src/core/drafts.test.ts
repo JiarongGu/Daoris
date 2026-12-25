@@ -285,6 +285,50 @@ test("words some of a chat did not get before the window closed wait in the next
   assert.equal(later.departed(id), undefined, "it is not asked about again");
 });
 
+for (const begun of [false, true]) test("a new chat that opened while the window was closed holds what somebody missed, with words begun there: " + begun, async () => {
+  const kept = storage(), first = open(kept, () => new Promise<PressReply>(() => {})), sheet = { name: "beds.txt", text: "north" }, others = [{ companion: "rook", role: "scout" }];
+  const partly = async () => ({ retryable: false, session: "7", missed: ["companion/rook"], refusal: { words: { key: "views.partlySent" }, text: "Rook: it is stopped" } });
+  first.edit("home", { text: "When do we plant?", materials: [sheet], companion: "wren", role: "writer", others, direct: true });
+  void first.run("home", 1, "start");
+  if (begun) first.edit(id, { text: "Thank you", to: [id] });
+  const again = async () => { const next = open(kept, partly); next.rejoin(); await settle(); return next; };
+  await again();
+  // Whoever closes the window once more before they turn to it still finds all of it.
+  const later = await again(), waiting = later.returned(id);
+  assert.deepEqual([later.draft("home").text, later.draft("home").materials], ["", undefined]);
+  assert.equal(waiting.length, begun ? 1 : 0);
+  if (begun) {
+    assert.equal(later.draft(id).text, "Thank you");
+    later.edit(id, { text: "" });
+    later.takeBack(waiting[0]!.request.operationId);
+  }
+  const { text, materials, to, others: asked } = later.draft(id);
+  assert.deepEqual([text, materials, to, asked], ["When do we plant?", [sheet], ["companion/rook"], others]);
+  assert.equal(open(kept).departed(id), undefined);
+});
+
+for (const end of ["arrived", "refused"]) test("an invitation sent again as the window closed gives the box back to everyone, " + end, async () => {
+  const kept = storage(), others = [{ companion: "rook", role: "scout" }], first = open(kept, async () => ({ retryable: false, session: "7", missed: ["companion/rook"], refusal: { words: { key: "views.partlySent" } } }));
+  first.edit("home", { text: "When do we plant?", companion: "wren", role: "writer", others, direct: true });
+  await first.run("home", 1, "start", undefined, undefined, "independent", { navigate: false });
+  const row = { id, version: 1 } as Row, whom = { to: [], bring: others }, second = open(kept, () => new Promise<PressReply>(() => {}));
+  assert.deepEqual(second.draft(id).to, ["companion/rook"]);
+  void second.address(row, whom);
+  second.edit(id, { text: "When do we plant? And water?" });
+  const next = open(kept, async () => ({ retryable: false, ...end === "refused" && { refusal: { words: { key: "views.messageRefused" } } } }));
+  next.rejoin();
+  await settle();
+  const later = open(kept);
+  for (const { text, to } of [next.draft(id), later.draft(id)]) assert.deepEqual([text, to], ["And water?", []]);
+  if (end === "arrived") return assert.equal(next.returned(id).length, 0);
+  next.edit(id, { text: "" });
+  next.takeBack(next.returned(id)[0]!.request.operationId);
+  assert.deepEqual([next.draft(id).text, next.draft(id).to], ["When do we plant?", ["companion/rook"]]);
+  await next.address(row, whom);
+  await settle();
+  assert.deepEqual(next.returned(id).length, 0);
+});
+
 test("the words of a new direction leave their box once it is on record, and the message beside them stays", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const kept = storage(), box = "branch/" + id, first = open(kept, () => new Promise<PressReply>(() => {}));

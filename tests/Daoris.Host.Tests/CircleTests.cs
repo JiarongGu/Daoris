@@ -110,10 +110,18 @@ public sealed class CircleTests : WorkFixture
     public async Task A_quit_right_after_the_words_were_sent_loses_nobody()
     {
         var window = await TwoMakers(machine: Settings, handsBack: false);
-        var asked = await Press(window, "home", "start", new { role = "writer", companion = "c-1", text = Question, others = new[] { Who("c-2"), Who("c-3") } });
-        var chat = "session/" + asked.Session;
-        await Quit();
+        // Exit as soon as the first session and its invitations commit. Open the next day, past the window's deadline.
+        committed = m => { if (m.Kind == Daoris.Runtime.Protocol.RuntimeProtocol.Requested) quit.Cancel(); };
+        var opening = Press(window, "home", "start", new { role = "writer", companion = "c-1", text = Question, others = new[] { Who("c-2"), Who("c-3") } }, "opening");
+        await running.WaitAsync(bound.Token);
+        await opening;
+        committed = null;
+        clock.Now += TimeSpan.FromDays(1);
         window = await Open();
+        var asked = await window.PressAsync(new("home", 1, "start", null, "opening") { Rejoin = true }, () => Task.FromResult<string?>(null)).WaitAsync(bound.Token);
+        Assert.Null(asked.Refusal);
+        Assert.NotNull(asked.Session);
+        var chat = "session/" + asked.Session;
         var seats = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == chat)?.Seats is { Count: 3 } all && all.All(s => s.Named is not null) ? all : null);
         Assert.Equal(["海棠", "石榴", "白露"], seats.Select(s => s.Named!).ToHashSet());
         var said = await Observe(window, rows => Lines(rows, chat) is var lines && lines.Where(r => r.Voice == Voice.Agent).Select(r => r.Seat).Distinct().Count() == 3 ? lines : null, chat);
@@ -137,6 +145,7 @@ public sealed class CircleTests : WorkFixture
         await Until(window, () => alpha.Turns.Count == 2);
         beta.Interrupting = null;
         await Quit();
+        clock.Now += TimeSpan.FromDays(1);
         var cut = await send;
         Assert.Equal(("views.quitting", true), (cut.Refusal?.Words.Key, cut.Retryable));
 

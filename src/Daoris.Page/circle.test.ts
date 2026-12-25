@@ -8,11 +8,12 @@ import { activityOf, entriesOf } from "./src/assistant/entries.ts";
 import { listOf } from "./src/assistant/list.ts";
 import { audienceOf, pendingFor } from "./src/core/circle.ts";
 import { carry, cite, citeOf, goTo, lookAt, lookedAt, noteOf } from "./src/core/context.ts";
-import { everyone, gather, hand } from "./src/core/opening.ts";
+import { assign, everyone, gather, hand } from "./src/core/opening.ts";
 import type { Draft } from "./src/core/press.ts";
-import { talkOf } from "./src/core/pressing.ts";
+import { held, talkOf } from "./src/core/pressing.ts";
 import { Store } from "./src/core/store.ts";
 import { setLanguage, ui } from "./src/core/translate.ts";
+import { openCircle } from "./src/gallery/circle.ts";
 import { row } from "./src/gallery/row.ts";
 import type { BoardLesson, ChatSeat, PressReply, Quote, Row, SettingsView } from "./src/gen/views.ts";
 import { components } from "./vite.config.ts";
@@ -25,6 +26,7 @@ const { Box } = await server.ssrLoadModule("/src/assistant/box.tsx");
 const { Context } = await server.ssrLoadModule("/src/organisms/context.tsx");
 const { LessonEntry } = await server.ssrLoadModule("/src/molecules/lesson.tsx");
 const { Speaking } = await server.ssrLoadModule("/src/assistant/speaking.tsx");
+const { type } = await server.ssrLoadModule("/src/molecules/answering.tsx");
 const { layOut } = await server.ssrLoadModule("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../Daoris.UI/src/conversation/core/story.ts") as typeof import("../Daoris.UI/src/conversation/core/story");
 const spoken = await server.ssrLoadModule("/src/core/translate.ts");
 
@@ -52,9 +54,9 @@ function table(seats = [seat(chat, "wren", "Wren", "writer"), seat(rooks, "rook"
 async function open(rows: Row[], place = chat, answer: () => PressReply | Promise<PressReply> = () => ({ retryable: false })) {
   setLanguage("en");
   spoken.setLanguage("en");
-  const sent: { row: string; verb: string; payload: Partial<Draft> & { bring?: unknown } }[] = [], keys: string[] = [];
+  const sent: { row: string; verb: string; rejoin?: boolean; payload: Partial<Draft> & { bring?: unknown } }[] = [], keys: string[] = [];
   const store = new Store(async ({ place }) => ({ status: { stream: 1, revision: 1, ready: true, asks: [], receipts: [], places: [] }, snapshot: { place, seq: 1, rows } }) as never, paint => paint(),
-    async () => { throw Error("unused"); }, async ({ row, verb, payload, operationId }) => { if (verb === "read") return { retryable: false, settings }; sent.push({ row, verb, payload: payload as Partial<Draft> }); keys.push(operationId); return verb === "send" ? answer() : { retryable: false }; });
+    async () => { throw Error("unused"); }, async ({ row, verb, payload, operationId, rejoin }) => { if (verb === "read") return { retryable: false, settings }; sent.push({ row, verb, rejoin, payload: payload as Partial<Draft> }); keys.push(operationId); return verb === "send" || verb === "start" ? answer() : { retryable: false }; });
   await store.open({ place });
   await store.roles.ask({});
   Object.assign(store.read(), { settings });
@@ -188,6 +190,175 @@ test("several are asked from the start, each as what they last worked in, and it
   gather(store, ["rook", "wren"]);
   everyone(store);
   assert.equal(store.actions.draft("home").others, undefined, "the team is not a chat");
+});
+
+// Wren and Rook are asked from Home with a file, Rook as something other than what they last were. Wren's session is the chat, and Rook's did not start.
+const beds = { name: "beds.txt", text: "north, east" }, question = "Where do the tulips go?";
+async function asking() {
+  const answers: ((reply: PressReply) => void)[] = [], old = table().map(one => one.id === chat ? { ...one, seats: undefined, sessions: undefined } : one.id === rooks ? { ...one, circle: undefined } : one);
+  const at = await open([row("place/home", "page", { version: 3 }), row("settings", "settings"), ...old], "home", () => new Promise(resolve => answers.push(resolve)));
+  const { store } = at, { actions } = store;
+  actions.edit("home", { text: question, materials: [beds], companion: "wren" });
+  gather(store, ["wren", "rook"]);
+  assign(store, "rook", "writer");
+  void hand(store, 3, true);
+  const reply = async (more: Partial<PressReply> = {}) => { answers.shift()!({ retryable: false, ...more }); await new Promise(setImmediate); };
+  return { ...at, actions, reply, partly: () => reply({ session: "1", missed: ["companion/rook"], refusal: { words: { key: "views.partlySent" }, text: "Rook: no account is free" } }),
+    box: () => drawn(store, Box, { place: chat, editor: createRef(), go() {} }), pressed: (verb: string) => at.sent.filter(press => press.verb === verb) };
+}
+const absent = () => ui("chat.absent", { who: "Rook" });
+
+test("a new chat somebody could not join opens all the same, says who and why, and asks them alone again", async () => {
+  const { store, actions, partly, reply, box, pressed } = await asking();
+  actions.edit("home", { text: question + "\nAnd what of the shed?" });
+  await partly();
+  assert.equal(store.read().place, chat, "the person goes along into the chat there is");
+  assert.deepEqual([actions.draft("home").text, actions.draft("home").materials], ["And what of the shed?", undefined], "what they wrote meanwhile is all that stays behind");
+  const { text, materials, to } = actions.draft(chat);
+  assert.deepEqual([text, materials, to], [question, [beds], ["companion/rook"]]);
+  for (const words of [absent(), "Rook: no account is free"]) assert.ok(box().includes(words), words);
+
+  // Another beginning is another chat. It takes nothing from this one.
+  assert.equal(held(actions, "home", "start"), undefined);
+  void hand(store, 3, true);
+  assert.ok(box().includes(absent()));
+  await reply({ session: "9" });
+
+  talkOf(store, store.read().rows.get(chat)!)!.send();
+  await reply();
+  const [again, ...rest] = pressed("send");
+  assert.deepEqual([again!.row, again!.payload.text, again!.payload.materials, again!.payload.to, again!.payload.bring, rest.length],
+    [chat, question, [beds], [], [{ companion: "rook", role: "writer" }], 0], "as what they were asked in the first place");
+  assert.equal(pressed("start").filter(({ payload }) => payload.text === question).length, 1, "the chat is opened once");
+  assert.equal(actions.draft(chat).text, "");
+  assert.ok(!box().includes(absent()), "once they are asked again the old answer goes");
+});
+
+test("words begun in the new chat keep their own hearers, and what somebody missed waits beside them", async () => {
+  const { store, actions, partly, box } = await asking();
+  await store.open({ place: chat });
+  actions.edit(chat, { text: "Thank you, Wren", to: [chat] });
+  await store.open({ place: "home" });
+  await partly();
+  assert.equal(store.read().place, "home", "whoever went elsewhere is not fetched");
+  assert.deepEqual([actions.draft(chat).text, actions.draft(chat).to], ["Thank you, Wren", [chat]]);
+  const home = drawn(store, Home, {});
+  for (const words of [ui("chat.absentThere", { who: "Rook" }), ui("editor.openArrived")]) assert.ok(home.includes(words), words);
+  assert.ok(!home.includes(ui("press.takeBack")), "the words belong in the chat, where nobody is asked twice");
+  assert.ok(box().includes(ui("press.takeBack")));
+  actions.edit(chat, { text: "" });
+  actions.takeBack(actions.returned(chat)[0]!.request.operationId);
+  const { text, materials, to, others } = actions.draft(chat);
+  assert.deepEqual([text, materials, to, others], [question, [beds], ["companion/rook"], [{ companion: "rook", role: "writer" }]]);
+  assert.ok(!drawn(store, Home, {}).includes(ui("chat.absentThere", { who: "Rook" })));
+});
+
+// The box holds what Rook missed. `joined` is the chat once they are in it.
+async function missing(before?: (actions: Store["actions"]) => void) {
+  const at = await asking(), { store, actions } = at, now = () => store.read().rows.get(chat)!;
+  before?.(actions);
+  await at.partly();
+  return { ...at, whom: () => actions.draft(chat).to, joined: () => store.receive({ stream: 1, change: { seq: 2, remove: [], upsert: table() } }),
+    send: () => { talkOf(store, now())!.send(); return at.pressed("send").at(-1)!.payload; } };
+}
+
+test("once whoever was missing has joined, the next words are for everyone again", async () => {
+  const { actions, reply, send, joined, whom } = await missing();
+  await actions.run(chat, 7, "pin");
+  assert.deepEqual([send().bring, whom()], [[{ companion: "rook", role: "writer" }], ["companion/rook"]], "another press of the chat leaves them alone");
+  // They write on before it is known that Rook came.
+  actions.edit(chat, { text: question + "\nThanks both" });
+  joined();
+  await reply();
+  assert.deepEqual([actions.draft(chat).text, whom()], ["Thanks both", []]);
+  const { text, to, bring } = send();
+  assert.deepEqual([text, to, bring], ["Thanks both", [chat, rooks], []]);
+  await reply();
+});
+
+test("whom the person chose themselves stays, before the invitation came back or over it", async () => {
+  const before = await missing(actions => actions.edit(chat, { to: [chat] }));
+  assert.deepEqual(before.whom(), ["companion/rook"]);
+  before.send();
+  before.joined();
+  await before.reply();
+  assert.deepEqual(before.whom(), [chat], "the choice they had made there is back");
+
+  const over = await missing();
+  over.actions.edit(chat, { to: ["companion/rook", "companion/finch"] });
+  assert.ok(!over.box().includes(absent()), "it is not for the missing alone any more");
+  over.send();
+  await over.reply();
+  assert.deepEqual(over.whom(), ["companion/rook", "companion/finch"]);
+});
+
+test("an invitation that fails again keeps the words for that one, and what was typed meanwhile is for everyone", async () => {
+  const { actions, reply, send, whom } = await missing(), refused = { refusal: { words: { key: "views.messageRefused" }, text: "Rook: still unavailable" } };
+  send();
+  await reply(refused);
+  assert.deepEqual([actions.draft(chat).text, whom()], [question, ["companion/rook"]]);
+  send();
+  actions.edit(chat, { text: question + "\nWren, go on" });
+  await reply(refused);
+  assert.deepEqual([actions.draft(chat).text, whom()], ["Wren, go on", []]);
+  actions.edit(chat, { text: "" });
+  actions.takeBack(actions.returned(chat)[0]!.request.operationId);
+  assert.deepEqual([actions.draft(chat).text, whom()], [question, ["companion/rook"]]);
+  assert.deepEqual(send().bring, [{ companion: "rook", role: "writer" }]);
+  await reply();
+  assert.deepEqual(whom(), []);
+});
+
+test("words begun in place of those somebody missed are for everyone, and changing a word of them is not that", async () => {
+  const { actions, box, whom } = await missing(), over = (from: { start: number; end: number }, next: string) => type(actions, chat, [next], { reason: "type", from: { draft: [actions.draft(chat).text], ...from } });
+  over({ start: 0, end: 5 }, "And w" + question.slice(1));
+  assert.deepEqual(whom(), ["companion/rook"]);
+  over({ start: 0, end: actions.draft(chat).text.length }, "And");
+  assert.deepEqual([actions.draft(chat).text, whom()], ["And", []], "typed over all of it, though it begins alike");
+  assert.ok(!box().includes(absent()), "nothing offers to send the old words any more");
+  const emptied = await missing();
+  emptied.actions.edit(chat, { text: "" });
+  emptied.actions.edit(chat, { text: "Wren, why the north wall?" });
+  assert.equal(emptied.send().bring, undefined);
+  await emptied.reply();
+});
+
+test("a message only some of a chat got leaves the choice the person had made when the rest have it", async () => {
+  let missed: string[] | undefined = ["companion/finch"];
+  const three = [chat, rooks, "companion/finch"], { store, say, sent } = await open(table(), chat, () => ({ retryable: false, ...missed && { missed, refusal: { words: { key: "views.partlySent" } } } }));
+  await say({ text: "All of you: when?", to: three });
+  assert.deepEqual(store.actions.draft(chat).to, ["companion/finch"]);
+  missed = undefined;
+  await say({});
+  assert.deepEqual([sent[1]!.payload.to, store.actions.draft(chat).to], [[], three]);
+});
+
+test("an opening nobody heard back from is asked about and not begun twice, and whoever missed it is still told of", async () => {
+  const { store, actions, keys, sent, reply, partly, box, pressed } = await asking(), late = { retryable: true, refusal: { words: { key: "views.pressTimeout" } } };
+  await reply(late);
+  const id = actions.operation("home", "start")!.request.operationId, again = () => { void hand(store, 3, true); return pressed("start").map(({ rejoin }) => !!rejoin); };
+  const offers = () => { const home = drawn(store, Home, {}); return [ui("retry"), ui("editor.check"), "du-prompt-notice-close"].map(words => home.includes(words)); };
+  assert.deepEqual(offers(), [true, true, false], "it can be asked about, not put away");
+  void actions.check(id);
+  assert.deepEqual([again(), actions.draft("home").text, held(actions, "home", "start")], [[false, true], question, ui("editor.checking")]);
+  await reply(late);
+  assert.deepEqual(offers(), [false, true, false], "from then on it is only asked about");
+  assert.deepEqual(again(), [false, true]);
+  void actions.check(id);
+  await partly();
+  assert.deepEqual(keys.filter((_, i) => sent[i]!.verb === "start"), [id, id, id]);
+  assert.deepEqual([store.read().place, actions.draft("home").text, actions.draft(chat).text, actions.draft(chat).to], ["home", "", question, ["companion/rook"]]);
+  assert.ok(box().includes(absent()));
+});
+
+test("the sample of a chat somebody could not join says it was the folder, and goes on with both", async () => {
+  const { store } = await openCircle(paint => paint(), "circle-absent"), at = "session/60", { actions } = store, now = () => store.read().rows.get(at)!;
+  const { missed, refusal } = actions.forRow(at).find(({ reply }) => reply?.missed)!.reply!;
+  assert.deepEqual(missed, ["companion/moss"]);
+  assert.match(refusal!.text!, /^Moss: '.+' is not there, or a folder on the way is not$/);
+  talkOf(store, now())!.send();
+  await new Promise(done => setTimeout(done, 5));
+  assert.deepEqual([actions.draft(at).to, now().seats?.map(({ named }) => named)], [[], ["Wren", "Moss"]]);
 });
 
 test("what came of somebody's words is kept for the one it changed, with the lines it came from and whose they are", async () => {

@@ -407,6 +407,29 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_call_guarded_by_a_receipt_does_not_commit_the_work_it_checks()
+    {
+        await using var kernel = Open(store);
+        var (_, maker, reader) = await Callers(kernel);
+        var question = Act(reader.Consumer);
+        var first = maker.CallAsync(question);
+        var take = await Next(reader);
+        using var unit = reader.BeginUnit();
+        var probe = unit.Call(Act(maker.Consumer), forReceipt: take.Receipt);
+        await unit.CommitAsync().WaitAsync(Patience.Token);
+        var check = await Next(maker);
+        await maker.Acknowledge(check.Receipt, Answered());
+        await probe.Answer.WaitAsync(Patience.Token);
+        using var rejected = reader.BeginUnit();
+        rejected.Forward(take.Receipt, Act(maker.Consumer) with { Key = "forward" });
+        rejected.Acknowledge(0, Answered());
+        Assert.Equal(Verdict.Undone, (await rejected.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+        Assert.Equal(question.Deadline, store.Load().Requests.Single(r => r.Seq == take.Message.Seq).Deadline);
+        await reader.Acknowledge(take.Receipt, Answered());
+        await first.WaitAsync(Patience.Token);
+    }
+
+    [Fact]
     public async Task Rejoining_an_absent_key_and_calling_after_the_take_ended_leave_the_key_unused()
     {
         await using var kernel = Open(store);

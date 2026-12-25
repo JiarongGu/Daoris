@@ -34,18 +34,90 @@ public sealed class VerbTests
     }
 
     [Fact]
+    public async Task A_failed_first_invitation_leaves_the_chat_and_only_that_invitation_to_retry()
+    {
+        var settings = System.Text.Json.Nodes.JsonNode.Parse(Rig.Machine())!;
+        settings["companions"] = System.Text.Json.Nodes.JsonNode.Parse("""{"wren":{"name":"Wren","instructions":"Welcome visitors."}}""");
+        await using var rig = await Rig.Open(settings.ToJsonString(), null, new Scripted(Rig.Provider, handsBack: false));
+        const string guests = """[{"companion":"wren","role":"builder"}]""";
+        var opening = new Message(Start, "window") { Key = "weekend", Request = true, Deadline = rig.Clock.Now.AddHours(1),
+            Body = "when?", Attrs = Attrs.None.With("role", "builder").With(OthersAttr, guests) };
+        rig.Finding = (_, _) => throw new ArgumentException("folder unavailable");
+        var first = (await rig.Window.CallAsync(opening).WaitAsync(Patience.Token)).Reply!;
+        var answer = first.Message;
+        Assert.Equal(Started, answer.Kind);
+        Assert.Contains("Wren", answer.Text);
+        Assert.Contains("folder unavailable", answer.Text);
+        Assert.Equal(guests, Assert.IsType<Value.Text>(answer.Attrs[BringAttr]).V);
+        // Lose power after the guest has answered but before the person hears. The folder is available again.
+        var cut = Array.FindIndex(rig.Store.Commits.ToArray(), c => c.Messages.Any(m => m.Seq == first.Seq));
+        await using var next = await rig.Lost(cut, new Scripted(Rig.Provider, handsBack: false));
+        var replay = (await next.Window.CallAsync(opening).WaitAsync(Patience.Token)).Reply!.Message;
+        Assert.Equal((Started, answer.Subject, answer.Text), (replay.Kind, replay.Subject, replay.Text));
+        Assert.Equal(guests, Assert.IsType<Value.Text>(replay.Attrs[BringAttr]).V);
+        var retry = new Message(Say, answer.Subject) { Key = "retry", Request = true, Deadline = opening.Deadline,
+            Body = opening.Body, Attrs = Attrs.None.With(BringAttr, guests) };
+        Assert.Equal(Queued, (await next.Window.CallAsync(retry).WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(2, next.Record().Count(m => m.Message.Kind == Requested));
+        Assert.Equal(1, Heard(next, answer.Subject, opening.Body));
+    }
+
+    static Message Opening(Rig rig) => new(Start, "window") { Key = "open", Request = true, Deadline = rig.Clock.Now.AddHours(1),
+        Body = "hello", Attrs = Attrs.None.With("role", "builder").With(OthersAttr, """[{"role":"builder"}]""") };
+
+    [Fact]
+    public async Task A_restart_during_the_first_invitation_returns_the_same_chat_and_joins_each_guest_once()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var opening = Opening(rig);
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Finding = (_, until) => { reached.TrySetResult(); return new TaskCompletionSource<string?>().Task.WaitAsync(until); };
+        var first = rig.Window.CallAsync(opening);
+        await reached.Task.WaitAsync(Patience.Token);
+        Assert.False(first.IsCompleted);
+        var chat = Assert.Single(rig.Record(), m => m.Message.Kind == Requested).Message.Subject;
+        await using var next = await rig.Restart(quit: true);
+        var again = (await next.Window.CallAsync(opening).WaitAsync(Patience.Token)).Reply!.Message;
+        Assert.Equal((Started, chat), (again.Kind, again.Subject));
+        Assert.Null(again.Attrs[BringAttr]);
+        Assert.Equal(2, next.Record().Count(m => m.Message.Kind == Requested));
+    }
+
+    [Fact]
+    public async Task Stopping_an_existing_speaker_does_not_wait_for_a_guests_folder_or_the_words_behind_it()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var folder = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Finding = (_, until) => { reached.TrySetResult(); return folder.Task.WaitAsync(until); };
+        var first = rig.Window.CallAsync(Opening(rig));
+        await reached.Task.WaitAsync(Patience.Token);
+        var chat = Assert.Single(rig.Record(), m => m.Message.Kind == Requested).Message.Subject;
+        await rig.Until(Rig.Became(chat, SessionState.WaitingOnPerson));
+        var more = rig.Call(Say, chat, "one more thing");
+        try
+        {
+            Assert.Equal(CarriedOut, (await rig.Call(Stop, chat)).Reply?.Message.Kind);
+            Assert.False(first.IsCompleted);
+        }
+        finally { folder.TrySetResult(null); }
+        Assert.Equal(Started, (await first.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(Refused, (await more).Reply?.Message.Kind);
+    }
+
+    [Fact]
     public async Task A_sleep_past_the_lease_leaves_a_group_send_one_round_and_its_sender_the_answer()
     {
         await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
         var (chat, guest, both) = await Pair(rig);
         var release = Occupied(rig, guest);
-        var words = rig.Window.CallAsync(both with { Deadline = rig.Clock.Now.AddDays(1) });
+        var words = rig.Window.CallAsync(both with { Deadline = rig.Clock.Now.AddSeconds(1) });
         await rig.Until(m => Rig.Written(Entered, chat)(m) && m.Message.Body.Contains("both"));
 
         await rig.SleepUntil(rig.Clock.Now + FakeClock.Lease);
         await rig.Call(Context, chat);
-        Assert.False(words.IsCompleted);
-        release.SetResult();
+        try { Assert.False(words.IsCompleted); }
+        finally { release.SetResult(); }
 
         Assert.Equal(Queued, (await words.WaitAsync(Patience.Token)).Reply?.Message.Kind);
         Assert.Equal((1, 1), (Heard(rig, chat, "both"), Heard(rig, guest, "both")));

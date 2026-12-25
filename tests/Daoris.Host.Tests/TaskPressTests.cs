@@ -176,6 +176,19 @@ public sealed class TaskPressTests : HostFixture
     }
 
     [Fact]
+    public void A_partial_open_reports_the_invitee_and_still_takes_the_person_to_the_new_chat()
+    {
+        var reply = Presses.Reply(new("home", 1, "start", null, "op"), new(9, new(10, null, default, new(Started, "s")
+        {
+            Text = "Wren: folder unavailable",
+            Attrs = Attrs.None.With(BringAttr, """[{"companion":"wren","role":"guest"}]"""),
+        }), null, null, null));
+        Assert.Equal("s", reply.Session);
+        Assert.Equal(["companion/wren"], reply.Missed!);
+        Assert.Equal(("views.partlySent", "Wren: folder unavailable"), (reply.Refusal?.Words.Key, reply.Refusal?.Text));
+    }
+
+    [Fact]
     public void A_send_only_some_of_a_chat_took_names_the_others_as_the_page_sends_to_them()
     {
         var reply = Presses.Reply(new("session/s", 2, "send", null, "op"), new(9, new(10, null, default, new(Refused, "s")
