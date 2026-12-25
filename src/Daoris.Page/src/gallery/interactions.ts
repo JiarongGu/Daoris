@@ -18,7 +18,7 @@ export const checks = {
   "task-timeline": timeline, "task-landing": landing, "task-checks": output,
   stream, navigation, settings, "settings-back": wayHome, "settings-empty": firstUse, "settings-accounts": accounts, "settings-companion": portrait, "settings-posts": posted, "settings-roles": roles, "settings-role": cast, "settings-handing": assigned, "settings-models": castAnew, "kit-models": catalogue, direction, "direction-accounts": apart, "direction-unreported": untold,
   "settings-permissions": permissions, "settings-extensions": extensions, "settings-grants": grants, "settings-conflict": conflict, "settings-rejected": rejected, "account-menu": menu,
-  switch: change, "switch-tuned": retuned, "switch-tuning": queued, circle: each, "switch-waiting": awaited, "switch-refused": stays, "switch-program": unnamed, "switch-unread": unread,
+  switch: change, "switch-tuned": retuned, "switch-tuning": queued, circle: each, "circle-absent": asksAgain, "switch-waiting": awaited, "switch-refused": stays, "switch-program": unnamed, "switch-unread": unread,
   refused: () => draft(false), ask: () => draft(true),
   history: () => history(false), restart: () => history(true), "return-line": resumed, "return-taken": wentOn, "return-unsent": unsent, welcome: welcomed, "welcome-give": relieved, "welcome-card": placed,
 };
@@ -1530,6 +1530,20 @@ async function each() {
   await look("orchard summer 5.1 high");
   await key("Enter");
   await until("Nothing says whose change waits", () => waits()?.textContent.startsWith("Fern · " + ui("tune.after.turn", { to: "high" })));
+}
+
+// Whoever could not join is named with the reason, and the words that wait are for them alone. Once those have gone nothing is left to say, and
+// the next ones are for everyone.
+async function asksAgain() {
+  const told = () => [...document.querySelectorAll<HTMLElement>(".du-prompt-notice")].find(item => item.textContent.includes(ui("chat.absent", { who: "Moss" })));
+  const to = () => document.querySelector<HTMLElement>(".du-prompt-to")?.textContent ?? "";
+  if (!told()?.textContent.includes("is not there")) throw Error("Nothing says who is missing and why");
+  if (lang === "en" && !/\b1 line\b/.test(dock().textContent)) throw Error("The attachment should show one line");
+  if (!to().includes("Moss") || to().includes("Wren") || !words() || !dock().textContent.includes("去年开放日.txt"))
+    throw Error("The opening or its attachment is missing or addressed to " + to());
+  await click([...dock().querySelectorAll<HTMLElement>(".du-prompt-send")].at(-1)!);
+  await until("The words or the old answer stayed after they were sent again", () => !told() && !words());
+  await until("The next words are not for everyone: " + to(), () => to().includes(ui("chat.everyone")));
 }
 
 async function unread() {

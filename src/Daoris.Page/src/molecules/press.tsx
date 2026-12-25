@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button, Callout, InlineMessage, Row, Spinner, Text, Truncate } from "@daoris/ui/foundation";
 import type { Words } from "../gen/views.ts";
-import { type Actions, canRetry, definite, gist, type Operation } from "../core/press.ts";
+import { type Actions, canCheck, canDiscard, canRetry, definite, gist, type Operation } from "../core/press.ts";
 import { pressLabel, say, toldOf, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Paragraph } from "../atoms/text.tsx";
@@ -17,19 +17,20 @@ export const Underway = ({ children }: { children: ReactNode }) => <InlineMessag
 
 // The editor moved on while these words were under way. They can come back in front of what was typed since.
 export function TakeBack({ actions, operation }: { actions: Actions; operation: Operation }) {
-  if (!operation.displaced) return null;
+  if (!operation.displaced || !definite(operation.reply)) return null;
   return <>
     <Truncate>{gist(operation.draft) ?? ""}</Truncate>
     <Button size="sm" onClick={() => actions.takeBack(operation.request.operationId)}>{ui("press.takeBack")}</Button>
   </>;
 }
 
-// Asked again, a press that went without an answer is the same press.
+// Asked again, a press that went without an answer is the same press. Words are never let go of here: the host is asked whether they arrived.
 function Again({ actions, operation }: { actions: Actions; operation: Operation }) {
-  const { reply, request: { operationId: id } } = operation;
-  return canRetry(operation) && <>
-    <Button size="sm" onClick={() => void actions.retry(id)}>{ui("retry")}</Button>
-    {reply && <Button size="sm" variant="ghost" onClick={() => actions.discard(id)}>{ui("discard")}</Button>}
+  const { operationId: id } = operation.request;
+  return <>
+    {canRetry(operation) && <Button size="sm" onClick={() => void actions.retry(id)}>{ui("retry")}</Button>}
+    {canCheck(operation) && <Button size="sm" variant="ghost" onClick={() => void actions.check(id)}>{ui("editor.check")}</Button>}
+    {canDiscard(operation) && <Button size="sm" variant="ghost" onClick={() => actions.discard(id)}>{ui("discard")}</Button>}
   </>;
 }
 

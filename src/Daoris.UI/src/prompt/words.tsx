@@ -125,7 +125,7 @@ export const en: PromptWords = {
   },
   attach: {
     add: "Add content", pick: "Add files or images", tray: "Added content", remove: name => `Remove ${name}`, retry: name => `Add ${name} again`, loading: "Adding", failed: "Could not add",
-    more: n => `${n} more`, less: "Show less", clear: "Remove all", total: n => `${n} items`, progress: (done, all) => `Adding, ${done}/${all}`, failures: n => `${n} not added`, kept: "Included every turn", lines: n => `${n} lines`,
+    more: n => `${n} more`, less: "Show less", clear: "Remove all", total: n => `${n} items`, progress: (done, all) => `Adding, ${done}/${all}`, failures: n => `${n} not added`, kept: "Included every turn", lines: n => n === 1 ? "1 line" : `${n} lines`,
     drop: "Drop to add", dropDetail: "Files, images, folders and text", refused: "This cannot be added here", open: name => `View ${name}`,
     forms: { file: "File", image: "Image", text: "Text", link: "Web page", folder: "Folder", paste: "Pasted text", selection: "Selection", screenshot: "Screenshot", document: "Document", conversation: "Conversation", branch: "Branch" },
   },

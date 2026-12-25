@@ -15,6 +15,8 @@ export type Part = { title: string; brief: string; role: string; companion?: str
   tasks?: string[]; /** The files that go along, by name. */ materials?: string[] };
 /// A companion asked into a chat, and what they are there as.
 export type Called = { companion: string; role: string };
+/// How the words of a chat name somebody who is not in it yet.
+export const joins = (companion: string) => "companion/" + companion;
 export type Draft = {
   text: string;
   title?: string;
@@ -35,7 +37,7 @@ export type Draft = {
   role?: string;
   /** Who takes it up, by the id the settings name them by. Without one it is nobody in particular. */
   companion?: string;
-  /** The others who hear the opening with them, each in a session of their own (note 152). */
+  /** The others who hear the opening with them, each in a session of their own (note 152). In the chat, those who have yet to join and what they were asked in as. */
   others?: Called[];
   /** Companions whose roles the person chose in this opening, even where they chose the suggested role. */
   fixedRoles?: string[];
@@ -43,6 +45,8 @@ export type Draft = {
   met?: string;
   /** Whom of a chat the words are for: sessions that are in it, and companions who join with them. An empty list is everyone there. */
   to?: string[];
+  /** `to` was filled in for whoever missed these words, and the person did not choose it. This is whom the box was for, and is for again once the words are gone. */
+  back?: string[];
   workspace?: string;
   repository?: string;
   room?: string;
@@ -151,11 +155,15 @@ function remaining(now: Draft, sent: Draft): Draft {
     quotes: rest(now.quotes, sent.quotes), materials: rest(now.materials, sent.materials), lost: rest(now.lost, sent.lost) };
 }
 
+// For whom the box was before it held what somebody had missed.
+const regrouped = (draft: Draft): Draft => draft.back ? { ...draft, to: draft.back, back: undefined } : draft;
+
 /// The place a press made: the task or the conversation its reply names.
 export const placeOf = (reply?: PressReply) => reply?.taskId ? "task/" + reply.taskId : reply?.session ? "session/" + reply.session : undefined;
 
-// Whom the words are for goes out as the chat's own list, never as the box holds it.
-const carried = ({ to: _, fixedRoles: _fixed, ...draft }: Draft): Draft => draft.quotes?.length ? { ...draft, text: worded(draft), quotes: undefined } : draft;
+// Whom the words are for goes out as the chat's own list, never as the box holds it. Only an opening names others beside them.
+const carried = ({ to: _, back: _back, fixedRoles: _fixed, others, ...draft }: Draft, opens = false): Draft =>
+  ({ ...draft, ...opens && others && { others }, ...draft.quotes?.length && { text: worded(draft), quotes: undefined } });
 const writes = ["send", "start", "open", "redirect"];
 // What a role preview does not read. Editing it leaves the preview standing.
 const content = new Set(["text", "quotes", "materials", "reading", "unreadable", "lost", "roomy"]);
@@ -184,7 +192,16 @@ export type Operation = {
   finish?: () => void;
 };
 
+/// An opening that somebody did not come to. The chat is there, so what is left of it belongs to the box of that chat, and Home can begin another.
+export const housed = ({ request, box }: Operation) => request.verb === "start" && box.startsWith("session/");
+
 export const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
+// Words of the person's go with it. Made a second time, they would be heard twice.
+const speaks = ({ own, request }: Operation) => own || request.verb === "send";
+const unanswered = ({ reply }: Operation) => !!reply && !definite(reply);
+/// Whether the person can let go of a press nobody answered. Words of theirs may have been heard all the same, so what became of those is asked instead.
+export const canDiscard = (op: Operation) => unanswered(op) && !speaks(op);
+export const canCheck = (op: Operation) => unanswered(op) && speaks(op);
 // Installing a plugin starts its programs once to list their tools, for as long as each takes to answer.
 export const waitsForHost = (verb: string, row?: string) =>
   row === "plugins" || row === "extensions" || ["folder", "stop", "interrupt", "resume", "move"].includes(verb);
@@ -195,7 +212,8 @@ export const quiet = ["seen", "mute", "unmute", "groupBy"];
 // A dialog may still be open, or its reply may have been lost. The host
 // joins the same dialog or returns the choice already made for this key.
 export function canRetry({ request, reply }: Operation) {
-  return reply ? !definite(reply) : request.verb === "folder";
+  // One the host is only asked about is not made again.
+  return reply ? !definite(reply) && !request.rejoin : request.verb === "folder";
 }
 
 // Only presentation belongs here. Draw each offered act in its slot, without
@@ -272,8 +290,17 @@ export class Actions {
     return this.on(row).filter(op => op.displaced && op.box === row);
   }
   private put(row: string, draft?: Draft) {
+    const had = this.drafts.get(row);
+    // Those who missed some words were filled in for these words alone. Another message is for whoever the box was for before.
+    if (draft?.back && (!written(draft) || !draft.text.trim() && had?.text.trim())) draft = regrouped(draft);
     if (draft) this.drafts.set(row, draft); else this.drafts.delete(row);
     this.keeper?.write(row, draft);
+    if (had?.back && !draft?.back) for (const op of this.operations.values()) if (op.box === row && op.reply?.missed && !op.displaced) this.replace(op);
+  }
+  // The words of this box go again to those who missed them, and to nobody else.
+  private only(row: string, missed: string[]) {
+    const now = this.draft(row);
+    this.put(row, { ...now, to: missed, back: now.back ?? now.to ?? [] });
   }
   /// The same drafts and operations for one part of the page, which notes everything read through them.
   through(note: Note): Actions {
@@ -296,7 +323,8 @@ export class Actions {
       op.rewritten = true;
       this.track(op);
     }
-    this.put(row, patch && { ...this.draft(row), ...patch });
+    // Whoever the person names is their own choice, for these words and the next.
+    this.put(row, patch && { ...this.draft(row), ...patch.to && { back: undefined }, ...patch });
     if (patch && Object.keys(patch).some(key => !content.has(key))) this.replace(this.operation(row, "preview"));
     this.paint();
   }
@@ -321,13 +349,17 @@ export class Actions {
   waiting() {
     return this.note("waiting", () => [...new Set([...this.drafts.keys(), ...[...this.operations.values()].flatMap(op => op.displaced ? [op.box] : [])])].filter(row => this.unsent(row) !== undefined));
   }
-  /// Brings back the words of a press that failed, in front of what was typed meanwhile, and lets the press go.
+  /// Brings back the words of a press that failed, in front of what was typed meanwhile, and lets the press go. Until it is known that they failed they stay
+  /// where they are, or they could be sent twice.
   takeBack(id: string) {
     const op = this.operations.get(id);
-    if (!op?.displaced) return;
+    if (!op?.displaced || !definite(op.reply)) return;
     this.release(op);
     this.restore(op.box, op.draft);
-    if (op.reply?.missed) this.edit(op.box, { to: op.reply.missed });
+    const missed = op.reply!.missed ?? (op.draft.back && op.draft.to);
+    if (!missed) return;
+    this.only(op.box, missed);
+    this.paint();
   }
   /// Puts words back into an editor, in front of what is there. Words on their way keep the front, so they can still be told from the rest when they arrive.
   /// Those of a new direction open its box again.
@@ -353,14 +385,24 @@ export class Actions {
     this.put(row, remaining(this.draft(row), sent));
     this.paint();
   }
+  // The words of an opening go on to the chat it made, for those who are not there yet and as what they were asked. Whatever the person began there
+  // meanwhile keeps its own hearers, and the first words wait beside it.
+  private house(op: Operation, chat: string, missed: string[]) {
+    const { draft: { text, quotes, materials, lost, others } } = op, there = this.draft(chat), here = op.box === chat;
+    const free = !here && !written(there) && !there.reading && !there.unreadable, asked = others?.filter(one => missed.includes(joins(one.companion)));
+    Object.assign(op, { box: chat, lifetime: "independent", absent: undefined, displaced: !free && written(op.draft) || undefined });
+    if (!here) this.put(chat, { ...there, others: asked, ...free && { text, quotes, materials, lost, to: missed, back: there.to ?? [] } });
+    if (op.displaced) this.track(op);
+  }
   // The presses still on their way with what an editor held.
   private leaving(box: string) {
     return [...this.operations.values()].filter(op => op.own && op.box === box && !definite(op.reply));
   }
   // Written down before it leaves, so no moment exists in which it is sent and the next window does not know. What it said goes along, so that what is
   // typed after it is never taken for it.
-  private track({ own, request: { row, verb, version, operationId }, box, draft, rewritten }: Operation) {
-    if (own) this.keeper?.sending({ row, verb, version, operationId, box, draft, rewritten });
+  private track(op: Operation) {
+    const { own, request: { row, verb, version, operationId }, box, draft, rewritten } = op;
+    if (own) this.keeper?.sending({ row, verb, version, operationId, box, draft, rewritten }, housed(op));
   }
   private release(op: Operation) {
     op.finish?.();
@@ -379,7 +421,7 @@ export class Actions {
     return held();
   }
   operation(row: string, verb: string) {
-    return this.on(row).find(op => op.absent !== "replaced" && op.request.verb === verb);
+    return this.on(row).find(op => op.absent !== "replaced" && op.request.verb === verb && (op.box === row || !housed(op)));
   }
   forRow(row: string) {
     return this.on(row).filter(op => !op.absent);
@@ -487,7 +529,7 @@ export class Actions {
     if (this.readingFiles(row, verb) && !apart) return;
     if (own) {
       if (this.unanswered(box)) return;
-      for (const op of this.operations.values()) if (op.request.rejoin && op.box === box) this.replace(op);
+      for (const op of this.operations.values()) if (op.box === box && (op.request.rejoin || housed(op) && !op.displaced)) this.replace(op);
     }
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
@@ -513,7 +555,7 @@ export class Actions {
     if (group) {
       for (const op of group) if (definite(op.reply)) this.replace(op);
     } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
-    const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? carried(draft) : undefined),
+    const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? carried(draft, verb !== "send") : undefined),
       operationId: crypto.randomUUID() };
     const op: Operation = { request, draft, box, settled, lifetime, own, navigation: navigate ? {} : undefined };
     this.operations.set(request.operationId, op);
@@ -524,11 +566,20 @@ export class Actions {
     const op = this.operations.get(id);
     if (op && canRetry(op)) await this.submit(op);
   }
+  /// Asks the host what became of words nobody has answered, as the next window would. They may be on record all the same, or still be at work. The answer says
+  /// whether they leave the box or can be sent, and until then the box sends nothing.
+  async check(id: string) {
+    const op = this.operations.get(id);
+    if (!op || !canCheck(op)) return;
+    const { row, verb, version } = op.request;
+    Object.assign(op, { request: { row, verb, version, operationId: id, rejoin: true }, lifetime: "independent", absent: undefined, navigation: undefined });
+    return this.submit(op);
+  }
+  /// Lets go of a press nobody has answered.
   discard(id: string) {
     const op = this.operations.get(id);
-    if (!op?.reply || definite(op.reply)) return;
+    if (!op || !canDiscard(op)) return;
     this.release(op);
-    if (op.request.verb === "start") this.clearSubmitted(op);
     this.paint();
   }
   /// Lets go of a press whose end the person has read, and of the words it still holds.
@@ -551,6 +602,8 @@ export class Actions {
     // Where they come from went with the opening. Whoever the person turned to while it was on its way keeps their own.
     const left = this.drafts.get(box);
     if ((verb === "start" || verb === "open") && left?.met && left.met === draft.met) this.put(box, { ...left, met: undefined });
+    // Whoever had missed these words has them now, and is there. Any other press of the place says nothing of that.
+    if (own && left && draft.back) this.put(box, { ...regrouped(left), others: union(left.others?.filter(one => !draft.to?.includes(joins(one.companion)))) });
   }
   private completed(operation: Operation, reply: PressReply) {
     const { row, verb, operationId } = operation.request;
@@ -569,24 +622,30 @@ export class Actions {
       operation.finish = () => clearTimeout(timer);
     }
     // What did not arrive is still in the editor, where sending it is a first time, or this press holds the only copy of it. The next window hears of that one too.
-    const failed = !!reply.refusal || !!reply.unsent;
-    const { box, draft, own, rewritten } = operation, now = this.drafts.get(box);
-    operation.displaced = failed && (own || verb === "send") && written(draft) && !(rewritten || reply.missed ? unchanged(draft, now) : holds(now, draft)) || undefined;
+    const chat = verb === "start" && reply.missed && placeOf(reply), failed = !chat && (!!reply.refusal || !!reply.unsent);
+    const { box, draft, own, rewritten } = operation, now = this.drafts.get(box), some = reply.missed || definite(reply) && draft.back;
+    operation.displaced = failed && speaks(operation) && written(draft) && !(rewritten || some ? unchanged(draft, now) : holds(now, draft)) || undefined;
+    if (chat) {
+      if (box !== chat) this.clearSubmitted(operation);
+      this.house(operation, chat, reply.missed!);
+    }
     if (definite(reply)) {
       if (operation.absent && !operation.displaced) this.operations.delete(operationId);
       if (own && !operation.displaced) this.keeper?.settled(operationId);
       operation.settled?.(reply, !!operation.navigation);
     }
     // Only the original message goes back to those who missed it. Appended words keep their own audience.
-    if (reply.missed && now) {
-      if (!operation.displaced) this.put(box, { ...now, to: reply.missed });
-      else if (own && !rewritten && holds(now, draft)) this.put(box, remaining(now, draft));
+    if (failed && some && now) {
+      if (operation.displaced) {
+        const left = own && !rewritten && holds(now, draft) ? remaining(now, draft) : now;
+        this.put(box, draft.back ? regrouped(left) : left);
+      } else if (reply.missed) this.only(box, reply.missed);
     }
     if (failed) return;
     // Whoever asked for the folder knows what it is for.
     if (verb === "folder" && reply.folder && !operation.settled) this.put(row, { ...this.draft(row), folder: reply.folder });
 
-    this.clearSubmitted(operation);
+    if (!chat) this.clearSubmitted(operation);
     const place = placeOf(reply);
     if (operation.navigation && place) {
       operation.navigation.destination = place;

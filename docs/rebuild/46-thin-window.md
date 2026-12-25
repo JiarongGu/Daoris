@@ -191,14 +191,15 @@ When the bridge rejects a [query](../../src/Daoris.Page/src/core/press.ts), Page
 the reading as unavailable and retains the diagnostic.
 A timeout or retryable failure on an action leaves its outcome uncertain.
 If the row or control is gone, Home shows the operation once as **Not confirmed**
-with **Try again** and **Discard**. Retry uses the original key, version and payload to rejoin
+with recovery actions. Retry uses the original key, version and payload to rejoin
 the request or retrieve its recorded ending. A late definite reply can still settle that key.
 
 A Send keeps its draft through hand-back. Seeing its operation id on a message entry in a
 snapshot or change confirms recording, even if the bridge never replies. Confirmation
-clears what was submitted and leaves what was typed since. Discard keeps the words because the Send
-may never have reached the host, and lets go of the page's key. A reload keeps the key and asks what became of it
-([note 92](92-writing.md)). After Discard the message may still appear. Sending the words again uses a new key and can repeat them.
+clears what was submitted and leaves what was typed since. For words whose delivery is uncertain,
+the page can check the original key just as it does on reload ([note 92](92-writing.md)).
+This retrieves the outcome without sending another copy. A [group opening](231-opening-a-group.md)
+can both open a chat and leave invitations there to try again.
 Session Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
 - **Settings** reads the selected scope through `config.read@1` on the first snapshot, a scope switch,

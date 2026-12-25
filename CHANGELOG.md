@@ -7,6 +7,11 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- When some invitations fail as you start a group chat, you can see who could not join and why.
+  The chat keeps the opening message ready to send to just those people in their original roles.
+  Group sends and invitations already sent survive a long shutdown. You can stop an active speaker
+  while another person is still joining.
+
 - A message receipt now confirms queuing. Starting a helper tells the agent how to wait for its result.
   Agents take queued corrections and replies before handing back a final result. Earlier results stay with their files.
   Group sends now report which recipients could not take the message.

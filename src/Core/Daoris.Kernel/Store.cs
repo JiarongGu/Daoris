@@ -18,7 +18,7 @@ public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = nu
 
 /// <summary>A request not yet ended: its maker (none where it is the kernel's ask); the consumer it is about, if any; its read position; by when it must be
 /// taken; for an ask, the message it holds, the rules it asks, each with the level of the chain it stood at, and the levels no rule allowed; and whether a
-/// take holds it (its deadline stops until the last take goes back, whether or not work started).</summary>
+/// take holds it. The deadline stops until the last take goes back. Committing a forward retires that deadline.</summary>
 public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false,
     bool WatchEnd = false, string? Revision = null)

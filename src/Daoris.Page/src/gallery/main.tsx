@@ -72,7 +72,7 @@ async function open(id: string, moved?: (id: string) => void): Promise<Shown> {
   if (!states.includes(id)) throw new Error(`No fixture is called ${id}.`);
   holdClock(held);
   if (kits.includes(id)) return {};
-  return chapters.includes(id) ? openMarket(id, moved) : switches.includes(id) ? openSwitch(id) : returning.includes(id) ? openReturning(id) : welcoming.includes(id) ? openWelcoming(id) : id === "handed-out" ? openWeekend() : id === "asked" || id === "asked-there" ? openCompany(id === "asked" ? undefined : asked) : starts.includes(id) || ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? openParlour(id) : id === "circle" || id === "learned" || id === "regulars" ? openCircle(undefined, id === "regulars") : { store: await openFixture(id) };
+  return chapters.includes(id) ? openMarket(id, moved) : switches.includes(id) ? openSwitch(id) : returning.includes(id) ? openReturning(id) : welcoming.includes(id) ? openWelcoming(id) : id === "handed-out" ? openWeekend() : id === "asked" || id === "asked-there" ? openCompany(id === "asked" ? undefined : asked) : starts.includes(id) || ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? openParlour(id) : id === "circle" || id === "circle-absent" || id === "learned" || id === "regulars" ? openCircle(undefined, id) : { store: await openFixture(id) };
 }
 
 const drawn = (id: string, { store }: Shown) => store ? <Window store={store} /> : <Kit id={id} />;

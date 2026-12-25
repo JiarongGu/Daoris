@@ -1,23 +1,25 @@
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { ToolInput } from "@daoris/ui/conversation";
 import { Button, Stack } from "@daoris/ui/foundation";
-import { ComposerNotice, draftOf, draftText, rebaseDraft, type PromptComposerProps, type PromptEditorHandle } from "@daoris/ui/prompt";
+import { ComposerNotice, draftLength, draftOf, draftText, rebaseDraft, type DraftMeta, type PromptComposerProps, type PromptDraft, type PromptEditorHandle } from "@daoris/ui/prompt";
 import type { Permission, Row } from "../gen/views.ts";
+import type { Named } from "../core/regulars.ts";
+import { companionName } from "../core/settings.ts";
 import { named } from "../core/input.ts";
 import { attach, lengthy, paste, pasteFiles } from "../core/materials.ts";
 import { usePageBox } from "../core/page-box.ts";
-import { canRetry, definite, gist, placeOf, written, type Actions } from "../core/press.ts";
+import { canCheck, canDiscard, canRetry, definite, gist, housed, placeOf, written, type Actions } from "../core/press.ts";
 import { unsettled } from "../core/pressing.ts";
 import type { Store } from "../core/store.ts";
-import { lang, pressLabel, rule, toldOf, ui } from "../core/translate.ts";
+import { lang, listed, pressLabel, rule, toldOf, ui } from "../core/translate.ts";
 import { sameFolder } from "../core/where.ts";
 import { addQuote, attachmentsOf, fileActs, quotesOf, removeQuote } from "./draft.ts";
 import { speaker, voiceOf } from "./people.ts";
 
 /// What became of the presses of these places where something is left to do: sent again, let go, or its words taken back into the box. An act named in `told`
-/// says so where its own control stands.
-export function Notices({ actions, rows, told = [], visit, folderHeld }: {
-  actions: Actions; rows: readonly string[]; told?: readonly string[]; visit: (place: string) => void;
+/// says so where its own control stands. A chat that somebody did not come to is told of where it was begun too, and only there is it asked for again.
+export function Notices({ actions, settings, rows, told = [], visit, folderHeld }: {
+  actions: Actions; settings: Named; rows: readonly string[]; told?: readonly string[]; visit: (place: string) => void;
   folderHeld?: (session: string, operation: string) => ReactNode;
 }) {
   const open = new Set(rows.flatMap(row => unsettled(actions, row)).filter(({ request }) => !told.includes(request.verb))), left = new Set(rows.flatMap(row => actions.departed(row) ?? []));
@@ -34,14 +36,27 @@ export function Notices({ actions, rows, told = [], visit, folderHeld }: {
       const { request: { operationId: id, verb }, reply, draft, displaced } = operation;
       const words = reply?.refusal?.words, holder = words?.key === "views.folderHeld" && words.args?.session;
       if (holder && !displaced && !sameFolder(draft.folder ?? "", actions.draft(operation.box).folder ?? "")) return null;
-      return <ComposerNotice key={id} tone="warning" detail={displaced ? gist(draft) : undefined}
-        onDismiss={reply && (() => definite(reply) ? actions.dismiss(id) : actions.discard(id))} acts={<>
+      const missed = housed(operation) && reply?.missed, who = missed && listed(missed.map(one => companionName(settings, one.slice(one.indexOf("/") + 1)) ?? ui("companion")));
+      if (who && !rows.includes(operation.box)) return <ComposerNotice key={id} tone="warning" detail={reply.refusal?.text} onDismiss={displaced ? undefined : () => actions.dismiss(id)}
+        acts={<Button size="sm" variant="ghost" onClick={() => visit(operation.box)}>{ui("editor.openArrived")}</Button>}>{ui("chat.absentThere", { who })}</ComposerNotice>;
+      return <ComposerNotice key={id} tone="warning" detail={[who && reply.refusal?.text, displaced && gist(draft)].filter(Boolean).join("\n") || undefined}
+        onDismiss={definite(reply) ? () => actions.dismiss(id) : canDiscard(operation) ? () => actions.discard(id) : undefined} acts={<>
           {holder && !displaced && folderHeld?.(holder, id)}
           {canRetry(operation) && <Button size="sm" variant="ghost" onClick={() => void actions.retry(id)}>{ui("retry")}</Button>}
-          {displaced && <Button size="sm" variant="ghost" onClick={() => actions.takeBack(id)}>{ui("press.takeBack")}</Button>}
-        </>}>{!reply || reply.refusal ? <>{pressLabel(verb)} · {reply?.refusal ? toldOf(reply.refusal) : ui("views.pending")}</> : ui("editor.unsent")}</ComposerNotice>;
+          {canCheck(operation) && <Button size="sm" variant="ghost" onClick={() => void actions.check(id)}>{ui("editor.check")}</Button>}
+          {displaced && definite(reply) && <Button size="sm" variant="ghost" onClick={() => actions.takeBack(id)}>{ui("press.takeBack")}</Button>}
+        </>}>{who ? ui("chat.absent", { who }) : !reply || reply.refusal ? <>{pressLabel(verb)} · {reply?.refusal ? toldOf(reply.refusal) : ui("views.pending")}</> : ui("editor.unsent")}</ComposerNotice>;
     })}
   </>;
+}
+
+/// Takes over what was typed in a box. The last words can leave a moment before the box has drawn itself without them, so what is typed in that moment is taken
+/// alone, never with what has gone out. Typed over all of the words that somebody had missed, it is another message, as if the box had been emptied first.
+export function type(actions: Actions, key: string, next: PromptDraft, { reason, from }: DraftMeta) {
+  if (reason === "clear") return;
+  const { text: now, back } = actions.draft(key), text = draftText(from ? rebaseDraft(from, next, draftOf(now)) : next);
+  if (back && from?.start === 0 && from.end === draftLength(from.draft)) actions.edit(key, { text: "" });
+  actions.edit(key, { text });
 }
 
 /// What every box shares: the draft the store keeps under `key`, with its files and the passages it answers. The store lets go of the words once they are on
@@ -58,8 +73,7 @@ export function useDraft(store: Store, key: string, editor?: RefObject<PromptEdi
     addQuote(actions, key, text, said && (said.step ? speaker(said.step.who) : voiceOf(said, rows)).name);
   } });
   return {
-    // The last words can leave a moment before the box has drawn itself without them. What is typed in that moment is taken alone, never with what has gone out.
-    draft: words, onDraftChange(next, { reason, from }) { if (reason !== "clear") actions.edit(key, { text: draftText(from ? rebaseDraft(from, next, draftOf(actions.draft(key).text)) : next) }); },
+    draft: words, onDraftChange: (next, meta) => type(actions, key, next, meta),
     attachments, quotes: quotesOf(draft), attach: acts,
     quote: { onRemove: id => removeQuote(actions, key, id) },
     onFiles(files, via) {

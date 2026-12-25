@@ -60,7 +60,7 @@ function Permit({ card, store, visit, more }: { card: Permission; store: Store; 
 function Question({ row, store, visit }: Props) {
   const { actions } = store, { rows, status, settings } = store.read(), keys = useChoiceKeys(row.id + row.question);
   const sent = actions.operation(row.id, "send"), arrived = !!sent && !sent.request.rejoin && definite(sent.reply) && !sent.reply!.refusal;
-  const notices = <Notices actions={actions} rows={[row.id]} visit={visit} />, { title, about } = rowWords(row, rows, settings), { words, choices } = asked(row.question ?? "");
+  const notices = <Notices actions={actions} settings={settings} rows={[row.id]} visit={visit} />, { title, about } = rowWords(row, rows, settings), { words, choices } = asked(row.question ?? "");
   const open = !arrived && controls(row, status?.asks).composer.includes("send"), shut = !!held(actions, row.id, "send") || !status?.ready;
   const reply = (options: readonly string[], delegated?: boolean) => void actions.run(row.id, row.version, "send", { text: answerWords(choices, { options, delegated }) });
   return <RequestCard from={companionIn(row, settings) ?? agent(row.who)} lead={about} about={<TextButton onClick={() => visit(row.id, "answer")}>{ui("attention.conversation")}</TextButton>} title={title} onKeyDown={keys}>
@@ -102,14 +102,14 @@ const bearer = (row: Row, rows: Rows) => agent(row.detail?.args?.who || bearerOf
 /// A task that goes on only once the person has decided: why, what it rests on, and every answer to it. What it can do next stands first, and words about
 /// what should change go straight to it. A task of which only the line is here is decided on its own page.
 function Decision({ row, store, visit }: Props) {
-  const { actions } = store, { rows } = store.read(), { task } = row;
+  const { actions } = store, { rows, settings } = store.read(), { task } = row;
   const { next, brakes, more } = task ? taskControls(row) : { next: [], brakes: [], more: [] }, rest = [...brakes, ...more].filter(verb => plain.has(verb));
   const chosen = actions.draft(formOf(row.id)).kind, asked = chosen && [...next, ...rest].includes(chosen) && plain.has(chosen) ? chosen : undefined;
   const begin = (verb: string) => { if (!store.tasks.begin(row, verb)) void store.tasks.run(row.id, row.version, verb, {}); };
   // The act is let go of and the keyboard stays on the decision.
   const cancel = (from: HTMLElement) => { from.closest<HTMLElement>("[data-request]")?.focus(); store.tasks.drop(row.id); };
   const { findings, text } = task?.result ?? {}, place = [task?.repository && projectName(task.repository), task?.branch].filter(Boolean).join(" · ");
-  const notices = <Notices actions={actions} rows={[row.id]} told={["requirements", "record"]} visit={visit} />;
+  const notices = <Notices actions={actions} settings={settings} rows={[row.id]} told={["requirements", "record"]} visit={visit} />;
   const { title, about } = rowWords(row, rows);
   return <RequestCard from={bearer(row, rows)} title={title} lead={[about, place, untilOf(row, instant)].filter(Boolean).join(" · ")}
     about={<TextButton onClick={() => visit(row.id)}>{ui("attention.task")}</TextButton>}

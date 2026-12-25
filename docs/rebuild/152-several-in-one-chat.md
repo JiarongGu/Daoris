@@ -39,7 +39,8 @@ the box and comes back addressed to whoever missed it.
 
 The start of the chat and the invitations share the same queue until the first session is in the table. Otherwise a guest could reach the folder
 before the runtime knew whose it was. If quitting interrupts the folder lookup, the invitation goes back for the next start. The interrupted
-lookup used to be taken for a refusal, leaving one colleague out after a restart.
+lookup used to be taken for a refusal, leaving one colleague out after a restart. A stop or interrupt of a speaker already
+there reaches that speaker even while later words wait behind a guest's folder lookup.
 
 | Press | Fields | Who hears it |
 |---|---|---|
@@ -48,12 +49,14 @@ lookup used to be taken for a refusal, leaving one colleague out after a restart
 | `session/<chat>` `send` | `text` alone | the session the chat began with, as ever |
 
 A press that names someone unknown, someone who is there already or someone who cannot take words now is refused, and says who.
-Nobody hears it then. Only the person speaks to several.
+Nobody hears it then. Once the [opening](231-opening-a-group.md) has committed, a failed invitation leaves the chat in place.
+The reply names whoever could not join. Only the person speaks to several.
 
 ## What each of them hears
 
 - **The same words, alone.** Words for several are told to all of them from one state of the chat. Nobody is given another's
-  answer to them, and each is told who else was asked and that everyone answers alone.
+  answer to them, and each is told who else was asked and that everyone answers alone. This holds within a round.
+  Inviting an absent guest again begins another round. They can hear what the others have said in the meantime.
 - **What passed since, when they are called.** With the next words for one of them comes what the others said and what the
   person said to the others, each under the name of whoever said it. That is
   [Heard](../../src/Daoris.Runtime.Protocol/Heard.cs). The runtime counts these words in the receiving session's context window.
@@ -76,7 +79,8 @@ maker and a compaction find it there, and [a lesson can name it](153-what-change
 - **Whom the words are for** stands over the box. At first it is whoever was spoken to last. The person's choice stays until
   they change it. Someone who is not there can be named as well, or asked in from the menu beside the box while there is only
   one. When someone the person named cannot hear, the words stay in the box and go to nobody else. Words for several stay
-  there until everyone has answered, also where the page shows one copy already.
+  there until everyone has answered, also where the page shows one copy already. A partial delivery temporarily selects
+  whoever missed the message. After retry the previous audience returns unless the person made another choice.
 - **Taking back a queued message** uses its entry number for one recipient, or its common round across several sessions. Two
   messages with identical text remain distinct. Each session checks that its copy is still pending.
 - **What each of them works from** is in the column beside the chat, for one of them at a time.
@@ -99,7 +103,7 @@ maker and a compaction find it there, and [a lesson can name it](153-what-change
 - Words changed after another has heard them are not told to that one again.
 - Words that wait for one of them can be taken back where they stand, and not changed there.
 - Only companions named in Settings can join. A role without a name can only be the first.
-- A start with several is answered once the chat is there. Nobody tells the person where someone invited with it could not join.
+- Joining means the session has taken the opening words. Its model may still fail to run. The chat shows that separately for each speaker.
 
 ## Where it is held
 

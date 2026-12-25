@@ -51,7 +51,7 @@ smaller frame. A small editor of the page's own is left in the forms of a task's
   Words typed after the message are the next message, in the new window as well. A new direction is asked about the same way.
 - **Failures.** Refused words stay in the editor. If the person had already typed on, the refusal shows the first ones
   and puts them back in front with one press. They stay there through later messages and a restart until the person takes
-  them back or lets them go. An answer that never came offers the retry and the discard it always had.
+  them back or lets them go. While delivery is uncertain, checking the key tells whether those words went out.
 
 A new request and a conversation with one agent share the editor on Home, so the words, the files and the caret stay
 where they are when the person changes their mind about how to hand them over. Role, folder and repository stand under it.
@@ -74,7 +74,7 @@ and from the watch.
 **A press knows its box.** An `Operation` names the draft its words came from (`box`), which for a new direction is not
 the row it is pressed on. It also holds what was sent, so the page can tell that from what the person added or wrote
 afresh. Once a press has failed and its box no longer shows the words, the press is their only copy (`displaced`).
-Nothing but `takeBack`, `dismiss`, `discard` or sending the same words again releases it. The key written down before a press leaves
+The person can put those words back or dismiss them once their outcome is known. The key written down before a press leaves
 carries the box and the words, and marks each file by its place, or a text by its length. Both are kept with the draft.
 
 **A missing card is no ending.** A host that starts again publishes an empty list of cards before it offers them again,

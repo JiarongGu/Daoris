@@ -8,7 +8,7 @@ namespace Daoris.Kernel;
 /// starting, acknowledging, giving back or renewing a take by its receipt, the takes and calls of a handle that detached (the loop's own), and time passing.</summary>
 public abstract record Command
 {
-    public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false, long? ForReceipt = null) : Command;
+    public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false, long? ForReceipt = null, bool Forward = false) : Command;
     internal sealed record Rejoin(long From, string Key) : Command;
     internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null, string? Group = null) : Command;
@@ -303,6 +303,10 @@ public static partial class Core
                 return new(0, Verdict.Denied, "the request is no longer open");
             if (request.Revision != Revision(s, request.Maker))
                 return new(0, Verdict.Denied, "the admitted revision changed, send a new request");
+            // Forwarding commits the work with the calls. A new reader may have to collect their replies
+            // after the original deadline for taking the work. A refused unit rolls this back with the calls.
+            if (send.Forward && request.Deadline != DateTimeOffset.MaxValue)
+                Keep(s, x, request with { Deadline = DateTimeOffset.MaxValue });
         }
         if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier))
         {

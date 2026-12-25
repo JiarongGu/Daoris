@@ -37,7 +37,7 @@ export const requests: Record<string, string> = {
 };
 /// The shared components by themselves, in the states a place seldom shows all at once.
 export const kits = ["kit-controls", "kit-fields", "kit-floating", "kit-lists", "kit-states", "kit-charts", "kit-models"];
-export const states = [...chapters, ...kits, ...homes, ...Object.keys(requests), "conversation", "handed-out", "asked", "asked-there", "companion", "along", "keep", "relay", "relay-waiting", ...switches, ...returning, ...welcoming, "circle", "learned", "regulars", "direction", "direction-accounts", "direction-unreported",
+export const states = [...chapters, ...kits, ...homes, ...Object.keys(requests), "conversation", "handed-out", "asked", "asked-there", "companion", "along", "keep", "relay", "relay-waiting", ...switches, ...returning, ...welcoming, "circle", "circle-absent", "learned", "regulars", "direction", "direction-accounts", "direction-unreported",
   "navigation", "search", "settings", "settings-back", "settings-empty", "settings-conflict", "settings-rejected",
   "settings-accounts", "settings-account", "settings-sign-in", "settings-companions", "settings-companion", "settings-posts", "settings-roles", "settings-role", "settings-handing", "settings-models", "settings-project", "settings-all", "account-menu",
   "settings-permissions", "settings-grants", "settings-history", "settings-extensions",
@@ -48,7 +48,7 @@ export const states = [...chapters, ...kits, ...homes, ...Object.keys(requests),
 
 /// The place a fixture opens at.
 export const placeOf = (id: string): string => requests[id] ??
-  (id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : id === "conversation" ? "session/21" : id === "handed-out" ? "session/40" : id === "asked" ? "session/90" : id === "asked-there" ? "session/91" : ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? "session/70" : switches.includes(id) ? switched : returning.includes(id) ? id === "return-taken" ? "session/61" : "session/60" : welcoming.includes(id) ? id === "welcome-card" ? "settings" : id === "welcome-give" ? "task/21" : "session/81" : id === "circle" || id === "learned" || id === "regulars" ? "session/60" : "session/7");
+  (id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : id === "conversation" ? "session/21" : id === "handed-out" ? "session/40" : id === "asked" ? "session/90" : id === "asked-there" ? "session/91" : ["companion", "along", "keep", "relay", "relay-waiting"].includes(id) ? "session/70" : switches.includes(id) ? switched : returning.includes(id) ? id === "return-taken" ? "session/61" : "session/60" : welcoming.includes(id) ? id === "welcome-card" ? "settings" : id === "welcome-give" ? "task/21" : "session/81" : id === "circle" || id === "circle-absent" || id === "learned" || id === "regulars" ? "session/60" : "session/7");
 
 /// One fixture in one frame, beside `gallery.html`.
 export const frameAddress = (id: string, frame: Pick<Frame, "theme" | "lang">): string => `gallery.html?id=${id}&theme=${frame.theme}&lang=${frame.lang}`;

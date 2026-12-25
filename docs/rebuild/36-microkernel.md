@@ -99,7 +99,8 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   its maker or the consumer it is about (with the exceptions at open above), `unread` at once where no taking group reads it, at its deadline if untaken,
   or interrupted when a started take is lost. An interruption records the decision and tells a live maker.
   A deadline is a take-by time (D26). Any take stops it, even before work starts. A give-back restores it
-  once no take holds the request (two taking groups may each hold one). A request that ends is in no
+  once no take holds the request (two taking groups may each hold one). A [committed forward](43-once.md)
+  retires the take-by deadline so the next taker can collect the replies. A request that ends is in no
   reading any more, taken or not. A taken request that ends
   without its taker's answer (its maker's withdrawal or end, or another taker's answer or interruption, where two taking
   groups read its kind) loses any holds awaiting resume. A live taker gets `kernel.ended` about it, and its take's token fires, so an act no one

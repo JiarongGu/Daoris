@@ -21,8 +21,12 @@ describes commit and undo. A watch advances at read. Storing its cursor with out
 A unit can wait again for an earlier call by key with `Rejoin`. The kernel judges the original
 message for the current caller, as on a resend. A missing key returns `Unread` with sequence zero
 and writes nothing. A `Call` that names a receipt can commit only while that take and its
-revision still hold. [Group sends](152-several-in-one-chat.md) use the two together to recover
-all their answers after a restart without issuing a second round.
+revision still hold. `Forward` makes the same check and passes the work on. Committing retires its take-by deadline
+on the open request. The original message stays the same for a retry by key. While collecting
+answers an interrupted reader can give the request back, even overnight. A refused unit rolls
+back that change. A call that only checks a receipt, such as asking for admission, leaves
+the deadline alone. [Group sends](152-several-in-one-chat.md) use forwarding and rejoining together
+to recover all their answers after a restart without issuing a second round.
 
 In [the runtime](41-runtime.md), `Machine.Step` projects the transition.
 [`Commit.cs`](../../src/Daoris.Runtime/Commit.cs) adds the bus operations in `ApplyAsync`
@@ -32,7 +36,7 @@ Driver actions follow. A step with nothing to write acts directly.
 
 | Boundary | What commits together |
 |---|---|
-| Start | `session.requested` and `session.started`. Losing the receipt leaves no session to prepare |
+| Start | A single start commits `session.requested` with `session.started`. A [group opening](231-opening-a-group.md) commits the first session with the calls to the guests, then rejoins those calls to finish `session.started` |
 | Attempt | `session.opened`, first entries if any, keyed calls to rejoin, any replacement reset and the resume reply if due |
 | Verb | The first step starts a receipt if an answer must wait. The answering step acknowledges it alongside its facts |
 | Turn | `turn.started` names the input before dispatch. The end includes any partial text, cut-offs, work reply and change of state |

@@ -109,6 +109,8 @@ const told: Group[] = [
     state("welcome-card", "伙伴的卡片上也有", "The same on a companion's card", say("给了项目以后，那里停着的工作就在这一行下面。", "Once they have a project, what stands still there is under its line.")),
     state("circle", "几位伙伴在同一次聊天里", "Several companions in one chat",
       say("同一句话三位都听到了。一位答完又被追问，一位答得晚，标着答的是哪一句，还有一位正在说。", "All three were asked the same thing. One answered and was asked on, one answers late and shows which words it is to, and one is still writing.")),
+    state("circle-absent", "开了群，有人没进来", "A new chat somebody could not join",
+      say("聊天已经建好，Wren 也答了。轮到 Moss 时文件夹打不开，原因写在输入框上面，原话和文件还在。再发一次只请 Moss，之后的话又是说给大家的。", "The chat is there and Wren has answered. The folder did not open for Moss, which stands over the box, and the words and the file are still in it. Sent again they ask Moss alone, and what comes after is for everyone.")),
     state("learned", "聊天里各自学到的", "What each of a chat took from it",
       say("听了 Moss 的一句话，Wren 换了想法。那句话、是谁说的、后来又怎么改的，都在这里，也只跟着 Wren。", "Something Moss said changed Wren’s mind. The words, whose they are and how Wren put it since are all here, and go with Wren alone.")),
     state("regulars", "项目的常用伙伴", "Whom a project usually works with",

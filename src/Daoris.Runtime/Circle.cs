@@ -21,6 +21,7 @@ public sealed partial class RuntimeService
 
     /// <summary>Whom a request to several names: those who are there by their session, then whoever joins. A receipt is asked for in this order.</summary>
     static (string[] To, Called[] Bring) Recipients(Message m) =>
+        m.Kind == Start ? ([], Carried<Called[]>(m, OthersAttr) ?? []) :
         (m.Attrs[ToAttr] is Value.Texts named ? [.. named.V.Distinct()] : [], Carried<Called[]>(m, BringAttr) ?? []);
     static string PassKey(Read read, int at) => $"pass/{read.Message.Seq}/{at}";
 
@@ -112,6 +113,26 @@ public sealed partial class RuntimeService
 
     /// <summary>After a restart or a sleep past the lease, rejoin the whole round before checking who can hear it now.
     /// Only a reader that still holds the original receipt can publish, so a missed lookup cannot race a late first send.</summary>
+    async Task<bool> RejoinRoundAsync(Read read, Message accepted)
+    {
+        if (read.Attempt == 1) return false;
+        var (to, bring) = Recipients(read.Message.Message);
+        var count = to.Length + bring.Length;
+        if (count == 0) return false;
+        var prior = await writes.RetryAsync(async () =>
+        {
+            using var unit = handle.BeginUnit();
+            Task<Answer>[] pending = [.. Enumerable.Range(0, count).Select(at => unit.Rejoin(PassKey(read, at)))];
+            var sent = await unit.CommitAsync().ConfigureAwait(false);
+            return (pending, sent);
+        }, stop.Token).ConfigureAwait(false);
+        if (prior.sent[0] is { Verdict: Verdict.Unread, Seq: 0 }) return false;
+        if (prior.sent.Any(s => s.Verdict is Verdict.Denied or Verdict.Unread))
+            await AnswerAsync(read, Refusal(read.Message.Message, "the runtime could not recover the recipients' receipts")).ConfigureAwait(false);
+        else Collect(read, accepted, prior.pending);
+        return true;
+    }
+
     async Task ConveneAsync(Read read)
     {
         var m = read.Message.Message;
@@ -119,23 +140,7 @@ public sealed partial class RuntimeService
         if (Services.From(read.Sender!) != Person) { await Denied("only the person speaks to several in one chat").ConfigureAwait(false); return; }
         if (read.Group is null) { await Denied("send the words as a broadcast so the runtime can recover them").ConfigureAwait(false); return; }
         var (to, bring) = Recipients(m);
-        if (read.Attempt > 1 && to.Length + bring.Length > 0)
-        {
-            var prior = await writes.RetryAsync(async () =>
-            {
-                using var unit = handle.BeginUnit();
-                Task<Answer>[] pending = [.. Enumerable.Range(0, to.Length + bring.Length).Select(at => unit.Rejoin(PassKey(read, at)))];
-                var sent = await unit.CommitAsync().ConfigureAwait(false);
-                return (pending, sent);
-            }, stop.Token).ConfigureAwait(false);
-            if (prior.sent[0] is not { Verdict: Verdict.Unread, Seq: 0 })
-            {
-                if (prior.sent.Any(s => s.Verdict is Verdict.Denied or Verdict.Unread))
-                    await Denied("the runtime could not recover the recipients' receipts").ConfigureAwait(false);
-                else Collect(read, prior.pending);
-                return;
-            }
-        }
+        if (await RejoinRoundAsync(read, Accepted(m)).ConfigureAwait(false)) return;
         if (Table().GetValueOrDefault(m.Subject) is not { Circle: null, Leased: false, Parent: null } root)
         {
             await Denied("a chat of several starts from a conversation the person opened").ConfigureAwait(false);
@@ -159,39 +164,45 @@ public sealed partial class RuntimeService
             .. to.Select((id, i) => Pass(read, i, Say, id, Attrs.None, round, HeardBy(sessions, root.Id, sessions[id], Others(i)))),
             .. joining.Select((j, i) => Joins(read, to.Length + i, j.Who, root.Id, root.Place, root.Folder, round, HeardBy(sessions, root.Id, null, Others(to.Length + i)))),
         ];
+        await SendRoundAsync(read, Machine.Nothing, passed, Accepted(m)).ConfigureAwait(false);
+    }
+
+    async Task SendRoundAsync(Read read, Machine.Step step, Message[] passed, Message accepted)
+    {
         var replies = new Task<Answer>[passed.Length];
-        if (!await WriteAsync(Machine.Nothing, (unit, on) =>
+        if (!await WriteAsync(step, (unit, on) =>
         {
             for (var i = 0; i < passed.Length; i++)
             {
-                var (index, answer) = unit.Call(passed[i], forReceipt: read.Receipt);
+                var (index, answer) = unit.Forward(read.Receipt, passed[i]);
                 replies[i] = answer;
-                on(index, () => Denied("the runtime could not pass it on"));
+                on(index, () => AnswerAsync(read, Refusal(read.Message.Message, "the runtime could not pass it on")));
             }
         }).ConfigureAwait(false)) return;
-        Collect(read, replies);
+        Collect(read, accepted, replies);
     }
 
     /// <summary>Tell the sender once every recipient has answered. Where only some have the words, the refusal names the others as the request did, so
     /// sending again to those reaches nobody twice. The loop takes what was passed on, so this waits beside it.</summary>
-    void Collect(Read read, Task<Answer>[] replies) => _ = Aside(read, async ct =>
+    void Collect(Read read, Message accepted, Task<Answer>[] replies) => _ = Aside(read, async ct =>
     {
         var m = read.Message.Message;
         var (to, bring) = Recipients(m);
         var answers = await Task.WhenAll(replies).WaitAsync(ct).ConfigureAwait(false);
         bool Missed(int at) => answers[at].Reply?.Message.Kind is not (Queued or Started);
         var (left, absent) = (to.Where((_, i) => Missed(i)).ToArray(), bring.Where((_, i) => Missed(to.Length + i)).ToArray());
-        if (left.Length + absent.Length == 0) { await AnswerAsync(read, Accepted(m), ct).ConfigureAwait(false); return; }
+        if (left.Length + absent.Length == 0) { await AnswerAsync(read, accepted, ct).ConfigureAwait(false); return; }
 
-        var root = Table()[m.Subject];
+        var root = Table()[accepted.Subject];
         List<string> names = [.. left.Select(id => Table()[id].Called)];
-        foreach (var who in absent) names.Add((await NameAsync(who, root.Id, root.Place).ConfigureAwait(false)).Name ?? who.Role);
+        foreach (var who in absent) names.Add((await NameAsync(who, root.Id, root.Place).ConfigureAwait(false)).Name ?? who.Companion ?? who.Role);
         // Each has said why in a refusal of its own.
         var why = answers.Where((_, i) => Missed(i)).Select(a => a.Reply?.Message.Text?.Split(" is refused: ", 2)[^1] ?? a.Reason ?? a.Word);
-        var reply = Refusal(m, string.Join("; ", names.Zip(why, (name, reason) => $"{name}: {reason}")));
-        if (left.Length + absent.Length < answers.Length)
+        var detail = string.Join("; ", names.Zip(why, (name, reason) => $"{name}: {reason}"));
+        var reply = m.Kind == Start ? accepted with { Text = detail } : Refusal(m, detail);
+        if (m.Kind == Start || left.Length + absent.Length < answers.Length)
         {
-            var attrs = Attrs.None;
+            var attrs = reply.Attrs;
             if (left.Length > 0) attrs = attrs.With(ToAttr, Value.List(left));
             if (absent.Length > 0) attrs = attrs.With(BringAttr, Carry(absent));
             reply = reply with { Attrs = attrs };

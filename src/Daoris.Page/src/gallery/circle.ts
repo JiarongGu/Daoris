@@ -44,21 +44,27 @@ function learned(session: string, [first, one, , , late]: Row[]): BoardLesson[] 
 // The same chat in a project that has companions of its own (note 156): one of them is here, one works elsewhere in it, and one was never asked.
 const project = "garden", regulars = [{ workspace: project, people: [{ companion: "wren", role: "writer" }, { companion: "reed", role: "reviewer", for: "核对日期和数字" }, { companion: "moss", for: "陪第一次来的人" }] }];
 
-/// The chat as it opens, over a host that takes every press.
-export async function openCircle(schedule: (paint: () => void) => void = requestAnimationFrame, usual = false): Promise<{ store: Store }> {
-  const seats = usual ? table.slice(0, 1) : table, where = usual ? { workspace: project } : {};
-  const book = settings("market"), said = usual ? lines().slice(0, 2) : lines(), ok: PressReply = { retryable: false }, nav = { position: 4, seen: 4, unread: false, pinned: false, archived: false, muted: false };
+// The folder that chat works in, on a drive that went away between one start and the next. In the runtime's own words, as the window shows them.
+const shared = "E:/花园/开放日";
+
+/// The chat as it opens, over a host that takes every press. In `circle-absent` it was begun with Moss as well, for whom the
+/// folder did not open. Asked again, Moss comes in.
+export async function openCircle(schedule: (paint: () => void) => void = requestAnimationFrame, id = "circle"): Promise<{ store: Store }> {
+  const usual = id === "regulars", absent = id === "circle-absent", alone = usual || absent, seats = alone ? table.slice(0, 1) : table, where = usual ? { workspace: project } : {};
+  const book = settings("market"), said = alone ? lines().slice(0, 2) : lines(), ok: PressReply = { retryable: false }, nav = { position: 4, seen: 4, unread: false, pinned: false, archived: false, muted: false };
   const companions = ["Wren", "Moss", "Fern", "Reed"].map(name => ({ id: name.toLowerCase(), name, instructions: "Speaks from what they have seen." }));
   const on = { ...casts };
   const talk = (seat: ChatSeat, fields: Partial<Row>) => row(seat.row, "session", { who: seat.who, named: seat.named, section: seat.section, signal: seat.signal, detail: seat.detail, acts: seat.acts, since: at("11:42"),
-    groups: { role: seat.role, ...where }, evidence: { seq: 4, request: { session: seat.row.slice(8), role: seat.role, companion: seat.companion, brief: said[0]!.text, folder: "", place: { ...where, names: [] }, lessons: [] }, resolved: on[seat.row] ?? casts[fern] } as unknown as Row["evidence"], ...fields });
+    groups: { role: seat.role, ...where }, evidence: { seq: 4, request: { session: seat.row.slice(8), role: seat.role, companion: seat.companion, brief: said[0]!.text, folder: absent ? shared : "", place: { ...where, names: [] }, lessons: [] }, resolved: on[seat.row] ?? casts[fern] } as unknown as Row["evidence"], ...fields });
   const rows = [row("accounts", "accounts", { acts: ["inspect"], providers: manyProviders() }), row("sessions", "list", { groupBy: "repository", children: [chat] }), row("attention", "attention"), ...said, row("place/" + chat, "page", { children: said.map(({ id }) => id) }),
-    talk(seats[0]!, usual ? { text: "开放日先做哪一件", navigation: nav, acts: ["send", "move", "split"], latest: said[1]!.text }
+    talk(seats[0]!, alone ? { text: "开放日先做哪一件", navigation: nav, acts: ["send", "move", "split"], latest: said[1]!.text }
       : { text: "开放日先做哪一件", seats, sessions: [moss, fern], navigation: nav, section: "active", signal: "live", detail: table[2]!.detail, acts: ["send", "move", "stop"], latest: said[4]!.text }),
     ...usual ? [talk({ ...table[2]!, row: "session/63", companion: "reed", named: "Reed", role: "reviewer" }, { text: "核对开放日的日期", navigation: nav })] : [],
     ...seats.slice(1).map(seat => talk(seat, { circle: chat }))];
   const store = new Store(async (): Promise<OpenReply> => ({ status: { stream: 1, revision: 1, ready: true, asks: [] }, snapshot: { place: chat, seq: 1, rows } }), schedule,
-    async (session): Promise<ContextReply> => ({ entries: [], waiting: [], runs: [], cuts: [], fill: 0, learned: usual ? [] : learned(session, said) }), async ({ row: asked, verb, payload }): Promise<PressReply> => verb === "move" ? (setTimeout(() => put(asked, payload as Cast)), ok) : verb === "read" ? { ...ok, settings: { ...book.read((payload ?? {}) as object), companions, ...usual && { regulars } } }
+    async (session): Promise<ContextReply> => ({ entries: [], waiting: [], runs: [], cuts: [], fill: 0, learned: alone ? [] : learned(session, said) }), async ({ row: asked, verb, payload }): Promise<PressReply> => verb === "move" ? (setTimeout(() => put(asked, payload as Cast)), ok) : verb === "read" ? { ...ok, settings: { ...book.read((payload ?? {}) as object), companions, ...usual && { regulars } } }
+      : verb === "start" ? { ...ok, session: chat.slice(8), missed: ["companion/moss"], refusal: { words: { key: "views.partlySent" }, text: `Moss: '${shared}' is not there, or a folder on the way is not` } }
+      : verb === "send" && absent ? (setTimeout(join), ok)
       : verb === "inspect" ? { ...ok, index: { stamp: "circle", artifacts: [], steps: [], tasks: [] } } : ok);
   // One of them goes on with what was picked for them. The others stay as they are.
   let seq = 1;
@@ -67,8 +73,16 @@ export async function openCircle(schedule: (paint: () => void) => void = request
     on[id] = to;
     store.receive({ stream: 1, change: { seq: ++seq, upsert: [{ ...now, version: now.version + 1, evidence: { ...now.evidence, resolved: to } }], remove: [] } });
   };
+  const join = () => {
+    const now = store.read().rows.get(chat)!, comes: ChatSeat = { ...table[1]!, section: "active", signal: "live", detail: { key: "views.state.Working" }, acts: ["send", "interrupt"] };
+    store.receive({ stream: 1, change: { seq: ++seq, upsert: [{ ...now, version: now.version + 1, seats: [table[0]!, comes], sessions: [moss], section: comes.section, signal: comes.signal, detail: comes.detail }, talk(comes, { circle: chat })], remove: [] } });
+  };
   await store.open({ place: chat });
   await store.editor.inspect();
   if (usual) store.choosePane({ tab: "work" });
+  if (absent) {
+    store.actions.edit("home", { text: said[0]!.text!, materials: [{ name: "去年开放日.txt", text: "两位老人走到一半就回去了。" }], direct: true, companion: "wren", role: "writer", others: [{ companion: "moss", role: "reviewer" }] });
+    await store.actions.run("home", 1, "start");
+  }
   return { store };
 }

@@ -30,20 +30,22 @@ public sealed class Unit : IDisposable
 
     /// <summary>Send with a waiter. Commit arms cancellation as for Handle.CallAsync. A refused unit ends every call
     /// with kernel.refused. If the commit throws, its answer tasks fail with it.</summary>
-    public (int Index, Task<Answer> Answer) Call(Message message, Handle? by = null, int? re = null, CancellationToken cancel = default, long? forReceipt = null)
-    {
-        by ??= owner;
-        var caller = new Waits.Caller(by, cancel);
-        var index = Add(by, new Command.Send(by.Consumer, message, Call: true, ForReceipt: forReceipt), re, caller);
-        return (index, caller.Done.Task);
-    }
+    public (int Index, Task<Answer> Answer) Call(Message message, Handle? by = null, int? re = null, CancellationToken cancel = default, long? forReceipt = null) =>
+        Wait(by ?? owner, new Command.Send((by ?? owner).Consumer, message, Call: true, ForReceipt: forReceipt), re, cancel);
+
+    /// <summary>Commit work on the request by passing it on. Its take can go back for another reader
+    /// to collect the replies even after the original take-by deadline.</summary>
+    public (int Index, Task<Answer> Answer) Forward(long receipt, Message message) =>
+        Wait(owner, new Command.Send(owner.Consumer, message, Call: true, ForReceipt: receipt, Forward: true));
 
     /// <summary>Wait on a previous send under the same gate as a resend. An unused key returns Unread with sequence zero and stays unused.</summary>
-    public Task<Answer> Rejoin(string key, CancellationToken cancel = default)
+    public Task<Answer> Rejoin(string key, CancellationToken cancel = default) =>
+        Wait(owner, new Command.Rejoin(owner.Consumer, key), cancel: cancel).Answer;
+
+    (int Index, Task<Answer> Answer) Wait(Handle by, Command command, int? re = null, CancellationToken cancel = default)
     {
-        var caller = new Waits.Caller(owner, cancel);
-        Add(owner, new Command.Rejoin(owner.Consumer, key), caller: caller);
-        return caller.Done.Task;
+        var caller = new Waits.Caller(by, cancel);
+        return (Add(by, command, re, caller), caller.Done.Task);
     }
 
     /// <summary>Withdraw a send if it still waits. For a request under a different maker, the unit's owner

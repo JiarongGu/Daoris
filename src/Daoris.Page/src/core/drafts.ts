@@ -11,7 +11,8 @@ export type DraftKeeper = {
   write: (row: string, draft?: Draft) => void;
   /** `now` gives what is in an editor, so what was sent and is still there is the same thing. */
   sent: (now: (box: string) => Draft) => Sending[];
-  sending: (press: Sending) => void;
+  /** `alone` says that no editor shows these words any more, so their files are kept with them. */
+  sending: (press: Sending, alone?: boolean) => void;
   settled: (operationId: string) => void;
 };
 
@@ -60,9 +61,9 @@ export function draftKeeper(storage: Pick<Storage, "getItem" | "setItem" | "remo
     const open = draft;
     if (row.startsWith(form)) draft = draft && (handsOn(draft) ? draft : draft.aside?.find(handsOn));
     const away = draft !== open || undefined, aside = row.startsWith(form) ? undefined : draft?.aside;
-    const { kind, parts, ordered, brought, text, title, role, companion, others, fixedRoles, met, to, workspace, repository, room, folder, guessed, direct, quotes, lost, roomy, materials, from, initial, provider, model, effort, account, reading, unreadable, assist } = draft ?? { text: "" } as Draft;
+    const { kind, parts, ordered, brought, text, title, role, companion, others, fixedRoles, met, to, back, workspace, repository, room, folder, guessed, direct, quotes, lost, roomy, materials, from, initial, provider, model, effort, account, reading, unreadable, assist } = draft ?? { text: "" } as Draft;
     // A task's folder comes from the repository's registration, which is read again when it is chosen.
-    const value = { ...kind === "split" && { kind, parts, ordered, brought: brought && { text: brought.text, quotes: brought.quotes, files: brought.materials?.map(marked) }, away }, aside, assist, from, initial, provider, model, effort, account, text, title, role, companion, others, fixedRoles, met, to, workspace, repository, room, guessed, direct, quotes, roomy,
+    const value = { ...kind === "split" && { kind, parts, ordered, brought: brought && { text: brought.text, quotes: brought.quotes, files: brought.materials?.map(marked) }, away }, aside, assist, from, initial, provider, model, effort, account, text, title, role, companion, others, fixedRoles, met, to, back, workspace, repository, room, guessed, direct, quotes, roomy,
       // A file that is still being read, or could not be, is not here yet. A window that closes now asks for it again.
       lost: union(lost, reading && [...reading.keys()], unreadable && [...unreadable.keys()]), folder: direct || from || !repository ? folder : undefined };
     if (Object.values(value).some(Boolean)) keep(words + row, value); else put(words + row);
@@ -108,16 +109,17 @@ export function draftKeeper(storage: Pick<Storage, "getItem" | "setItem" | "remo
   }
 
   type Brought = Pick<Draft, "text" | "quotes"> & { files?: Marked[] };
-  type Sent = Omit<Sending, "operationId" | "draft"> & Pick<Draft, "text" | "quotes" | "from" | "met"> & { files: Marked[] };
-  function sending({ operationId, draft: { text, quotes, from, met, materials = [] }, ...press }: Sending) {
-    keep(sends + operationId, { ...press, text, quotes, from, met, files: materials.map(marked) } satisfies Sent);
+  type Sent = Omit<Sending, "operationId" | "draft"> & Pick<Draft, "text" | "quotes" | "from" | "met" | "others" | "to" | "back" | "materials"> & { files: Marked[] };
+  function sending({ operationId, draft: { text, quotes, from, met, others, to, back, materials = [] }, ...press }: Sending, alone?: boolean) {
+    const sent: Sent = { ...press, text, quotes, from, met, others, to, back, files: materials.map(marked) };
+    if (!alone || !materials.length || !put(sends + operationId, { ...sent, materials })) keep(sends + operationId, sent);
   }
   function sent(now: (box: string) => Draft) {
     return under(sends).flatMap(({ key, name: operationId }) => {
       try {
-        const { text, quotes, from, met, files, ...press } = JSON.parse(storage.getItem(key)!) as Sent, here = now(press.box);
-        const took = found(here, files);
-        return [{ ...press, operationId, draft: { text, from, met, quotes: passages(here, quotes),
+        const { text, quotes, from, met, others, to, back, files, materials, ...press } = JSON.parse(storage.getItem(key)!) as Sent, here = now(press.box);
+        const took = found(materials ? { text, materials } : here, files);
+        return [{ ...press, operationId, draft: { text, from, met, others, to, back, quotes: passages(here, quotes),
           materials: took.filter(file => typeof file !== "string"), lost: took.filter(file => typeof file === "string") } }];
       } catch {
         // Nothing can be asked about an entry that does not read.

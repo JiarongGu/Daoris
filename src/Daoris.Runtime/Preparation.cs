@@ -42,11 +42,13 @@ public sealed partial class RuntimeService
     // Only a folder somebody named can be on a share that sleeps, so a conversation in its own folder never waits here.
     readonly SemaphoreSlim folders = new(2, 2);
 
-    /// <summary>Record the start and give out its id, the start's seq, together.</summary>
+    /// <summary>A start's sequence names the chat. Its invitations commit with it, and their receipts finish the reply.</summary>
     async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit, CancellationToken until)
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
+        var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
+        if (Text(m, OthersAttr) is not null && await RejoinRoundAsync(read, reply).ConfigureAwait(false)) return;
         var (branch, unknown) = Branch.Read(m, Table());
         if (unknown is not null)
         {
@@ -152,16 +154,12 @@ public sealed partial class RuntimeService
         }
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         if (taken is not null) step = taken.Open(step, id, m.Body, Services.From(read.Sender!), Services.Seat(read), FilesOf(m));
-        var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
-            await WithFolderAsync(folder, id, denied => denied is null
-                ? WriteAsync(step, (u, on) =>
-                {
-                    on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask);
-                    foreach (var other in joining) on(u.Send(other), () => AnswerAsync(read, Refusal(m, "the runtime could not pass it on")));
-                })
-                : AnswerAsync(read, Refusal(m, denied)), branch?.Origin.Session ?? circle?.Id).ConfigureAwait(false);
+            await WithFolderAsync(folder, id, denied => denied is not null ? AnswerAsync(read, Refusal(m, denied))
+                : joining.Length > 0 ? SendRoundAsync(read, step, joining, reply)
+                : WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)),
+                branch?.Origin.Session ?? circle?.Id).ConfigureAwait(false);
         }
         catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
     }

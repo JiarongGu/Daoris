@@ -338,6 +338,9 @@ public sealed partial class RuntimeService
     Task InOrderAsync(Read read)
     {
         var m = read.Message.Message;
+        // Stop and interrupt address the live speaker. A later message waiting for somebody else's
+        // folder must not keep control of that speaker. An opening of the speaker itself still goes first.
+        if (m.Kind is Stop or Interrupt && Table().ContainsKey(m.Subject)) return ServeAsync(read, stop.Token);
         var starts = m.Kind == Start;
         List<string> keys = [starts ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : m.Subject];
         if (starts && Text(m, "folder") is { } folder) keys.Add($"folder/{folder}");

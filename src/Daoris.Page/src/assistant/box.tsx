@@ -102,9 +102,9 @@ function Unchanged({ store, session }: { store: Store; session: Row }) {
 /// Whom the words of a conversation are for. Where several are in it, or the person has asked one in, that stands over the words and is changed there. Until then
 /// a companion is asked in from the menu beside the box. Nobody who is not named hears of it until they are spoken to themselves.
 function useAudience(store: Store, row: Row, editor: Props["editor"]): Pick<PromptComposerProps, "to" | "tools"> {
-  const { rows, settings } = store.read(), { to } = store.actions.draft(row.id), choose = (to: string[]) => store.actions.edit(row.id, { to });
+  const { rows, settings } = store.read(), { to, others } = store.actions.draft(row.id), choose = (to: string[]) => store.actions.edit(row.id, { to });
   if (row.task || !row.seats && (!openTo(row) || !settings?.companions?.length)) return {};
-  const { people, chosen } = audienceOf({ rows, settings }, row, to), mates = matesAt(settings, row.evidence.request?.place ?? {});
+  const { people, chosen } = audienceOf({ rows, settings }, row, to, others), mates = matesAt(settings, row.evidence.request?.place ?? {});
   const listed = people.map(one => { const mate = mates.find(({ id }) => id === one.companion); return { one, who: seated({ ...one, row: one.seat?.row ?? one.id, named: one.name, who: one.seat?.who }), about: mate ? aboutMate(settings, mate) : {} }; });
   const outside = listed.filter(({ one }) => !one.seat);
   if (!several(row, to)) return { tools: outside.length ? [{ type: "menu", id: "invite", label: ui("chat.invite"), icon: "personAdd", entries: outside.map(({ one: { id, name, role }, who, about }) =>
@@ -147,7 +147,7 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
   const handoff = hand && <PromptChip icon="share" data-command="handout" aria-label={ui("handout.do")} bare={!steer} folds
     hint={ui("handout.hint")} disabled={hand.busy} onClick={hand.run}>{ui("handout.do")}</PromptChip>;
   const notices = <>
-    <Notices actions={actions} rows={[key, place]} told={["requirements", "record", "move"]} visit={visit} />
+    <Notices actions={actions} settings={settings} rows={[key, place]} told={["requirements", "record", "move"]} visit={visit} />
     {!over(row) && <Standing store={store} session={row.task ? undefined : row} visit={visit} />}
     {(row.seats ? row.seats.flatMap(seat => seatRow(rows, row, seat.row) ?? []) : session ? [session] : []).map(one => <Fragment key={one.id}><Awaited store={store} session={one} /><Unchanged store={store} session={one} /></Fragment>)}
     {revising.moved && <ComposerNotice tone="warning" onDismiss={revising.read}>{ui("queue.moved")}</ComposerNotice>}
@@ -204,7 +204,7 @@ function useSuccessor(store: Store, row: Row, visit: Visit): PromptComposerProps
 
 // The new conversation takes along everything up to the line it leaves from. The words for it have a draft of their own.
 const Direction = part(function Direction({ store, place, editor, visit, go }: Props) {
-  const { actions } = store, { rows } = store.read(), row = rows.get(place)!, key = branchOf(place), draft = actions.draft(key);
+  const { actions } = store, { rows, settings } = store.read(), row = rows.get(place)!, key = branchOf(place), draft = actions.draft(key);
   const shared = useDraft(store, key, editor), folder = folderOf(row, draft), run = useSuccessor(store, row, visit);
   if (!draft.from) return null;
   const { entry, instead } = draft.from, line = linesOf(rows, row).find(item => item.evidence.entry?.n === entry);
@@ -212,7 +212,7 @@ const Direction = part(function Direction({ store, place, editor, visit, go }: P
     attach={shared.attach} quote={shared.quote} onFiles={shared.onFiles} onLongText={shared.onLongText}
     editorRef={editor} autoFocus label={ui(instead ? "branch.reworded" : "branch.words")} placeholder={ui(instead ? "branch.reworded" : "branch.words")}
     notice={<>
-      <Notices actions={actions} rows={[key, place]} visit={visit} />
+      <Notices actions={actions} settings={settings} rows={[key, place]} visit={visit} />
       <ComposerNotice tone="accent" icon="branch" detail={line?.text?.split("\n")[0]} onDismiss={() => setAside(store, place)}
         acts={line && <Button size="sm" variant="ghost" onClick={() => go(line.id)}>{ui("branch.goLine")}</Button>}>{ui(instead ? "branch.titleInstead" : "branch.title")}</ComposerNotice>
     </>}

@@ -41,8 +41,8 @@ const known = (row: Row, settings: Named) => companionAt(row, settings) ?? [row.
 // What the person can do with one agent without leaving the page they read. The words are the conversation's own draft and every act is one the
 // conversation offers, so both places always agree on what is typed and what may be done.
 function StepIn({ row, store, visit, close }: Props & { row: Row; close: () => void }) {
-  const { actions } = store, { status, refusal } = store.read(), talk = talkOf(store, row), offers = offersOf(store, row);
-  const panel = useRef<HTMLElement>(null), shared = useDraft(store, row.id, undefined, row), who = callsOf(row, store.read().settings);
+  const { actions } = store, { status, refusal, settings } = store.read(), talk = talkOf(store, row), offers = offersOf(store, row);
+  const panel = useRef<HTMLElement>(null), shared = useDraft(store, row.id, undefined, row), who = callsOf(row, settings);
   const running = controls(row, status?.asks).composer.includes("interrupt");
   // The box takes the focus by itself. Without one the first act has it.
   useLayoutEffect(() => { if (!talk) panel.current?.querySelector("button")?.focus(); }, []);
@@ -55,11 +55,11 @@ function StepIn({ row, store, visit, close }: Props & { row: Row; close: () => v
     {row.latest && <Paragraph tone="soft" lines clamp>{row.latest}</Paragraph>}
     {talk ? <PromptComposer variant="compact" autoFocus draft={shared.draft} onDraftChange={shared.onDraftChange} attachments={shared.attachments} quotes={shared.quotes}
       attach={shared.attach} quote={shared.quote} onFiles={shared.onFiles} onLongText={shared.onLongText} label={ui("team.tell", { who })} placeholder={ui("team.tell", { who })} foot={ui("team.tellHint")}
-      notice={<Notices actions={actions} rows={[row.id]} visit={visit} />} blocked={held(actions, row.id, "send")}
+      notice={<Notices actions={actions} settings={settings} rows={[row.id]} visit={visit} />} blocked={held(actions, row.id, "send")}
       activity={!status?.ready || refusal ? "offline" : running ? actions.busy(row.id, "interrupt") ? "stopping" : "running" : "idle"}
       whileRunning="queue" alternate="queue" send={{ ways: ["queue"] }} escapeStops={false}
       onSubmit={() => talk.send()} onStop={running ? () => void actions.run(row.id, row.version, "interrupt") : undefined} />
-      : <><Notices actions={actions} rows={[row.id]} visit={visit} /><Text tone="soft">{ui("team.notNow")}</Text></>}
+      : <><Notices actions={actions} settings={settings} rows={[row.id]} visit={visit} /><Text tone="soft">{ui("team.notNow")}</Text></>}
     {offers.length > 0 && <Box layout="toolbar">
       {offers.map(({ verb, danger, busy, opens, run }) => <Press key={verb} size="sm" variant="outline" tone={danger ? "danger" : "neutral"} busy={busy} data-command={verb} onClick={opens ? () => visit(row.id, verb) : run}>{pressLabel(verb)}</Press>)}
     </Box>}

@@ -205,7 +205,9 @@ static class Presses
             // A cast nothing here can run has no account ready either. What it needs says more than that refusal.
             return new(Preview: preview, Refusal: preview.Missing is null && given.Refusal is { } why ? new(new("views.denied"), why) : null);
         },
-        [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
+        [RuntimeProtocol.Started] = (message, _) => message.Attrs[RuntimeProtocol.BringAttr] is not null
+            ? Partly(message) with { Session = message.Subject }
+            : new(Session: message.Subject, Outcome: new("views.started")),
         [RuntimeProtocol.Queued] = (_, _) => new(Outcome: new("views.done.send")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
         [RuntimeProtocol.Done] = (message, verb) => verb switch

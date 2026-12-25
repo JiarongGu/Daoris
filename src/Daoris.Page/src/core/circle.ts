@@ -1,6 +1,6 @@
 import type { ChatSeat, Row } from "../gen/views.ts";
 import { linesOf } from "./navigation.ts";
-import type { Actions, Called } from "./press.ts";
+import { joins, type Actions, type Called } from "./press.ts";
 import { matesAt, type Named } from "./regulars.ts";
 import { companionName } from "./settings.ts";
 import type { Rows, Screen, Store } from "./store.ts";
@@ -30,7 +30,6 @@ export function speakerOf(row: Row, settings?: Settings) {
 export const hears = ({ acts }: ChatSeat) => acts.includes("send");
 const left = (seat: ChatSeat) => seat.section === "earlier" && !hears(seat);
 
-const joins = (companion: string) => "companion/" + companion;
 const companionIn = (id: string) => id.startsWith("companion/") ? id.slice(10) : undefined;
 
 /// Whoever is in a chat, the one it began with first. A conversation nobody was asked into has its own agent alone.
@@ -56,24 +55,25 @@ export type Audience = { people: Hearer[]; chosen: string[]; heard: Hearer[]; bl
 
 /// Everyone the words of a conversation can go to: those who are in it, then the companions who are not, whoever is usual there first and in the role they
 /// usually have. The words are for whoever the person named, and until
-/// they do for the ones they spoke to last. A choice stands until they change it, so nothing that happens meanwhile sends the words elsewhere.
-export function audienceOf({ rows, settings }: Pick<Screen, "rows" | "settings">, row: Row, named?: readonly string[]): Audience {
+/// they do for the ones they spoke to last. A choice stands until they change it, so nothing that happens meanwhile sends the words elsewhere. Whoever was `asked`
+/// in already and is not there comes as what they were asked.
+export function audienceOf({ rows, settings }: Pick<Screen, "rows" | "settings">, row: Row, named?: readonly string[], asked: readonly Called[] = []): Audience {
   const here = present(row), role = row.groups?.role ?? "", at = row.evidence.request?.place ?? {};
   const inside = here.map((seat): Hearer => {
     const gone = left(seat), { companion } = seat, back = gone && companion !== undefined && companionName(settings, companion) !== undefined;
     return { id: back ? joins(companion) : seat.row, name: calledIn(seat, settings), role: seat.role, companion, seat: back ? undefined : seat, why: hears(seat) || back ? undefined : label(seat.detail) ?? "" };
   });
   const outside = matesAt(settings, at).filter(({ id }) => !here.some(({ companion }) => companion === id))
-    .map(({ id, name, regular }): Hearer => ({ id: joins(id), name, role: regular?.role ?? roleOf(rows, id, role), companion: id, usual: !!regular }));
+    .map(({ id, name, regular }): Hearer => ({ id: joins(id), name, role: asked.find(({ companion }) => companion === id)?.role || (regular?.role ?? roleOf(rows, id, role)), companion: id, usual: !!regular }));
   const people = [...inside, ...outside];
   // Someone taken out of the settings before they joined stays in the line, so the words do not go to the others instead.
   for (const id of named ?? []) if (companionIn(id) && !people.some(one => one.id === id || one.companion === companionIn(id)))
     people.push({ id, name: ui(settings ? "companion.gone" : "companion"), role: "", companion: companionIn(id), why: ui(settings ? "companion.goneHelp" : "views.pending") });
   // Whoever is named by a session that is over, or by the companion they were before they joined, is found by who they are.
   const find = (id: string) => people.find(one => one.id === id) ?? people.find(({ companion }) => companion !== undefined && companion === (companionIn(id) ?? row.seats?.find(seat => seat.row === id)?.companion));
-  const last = named ?? linesOf(rows, row).findLast(({ to }) => to)?.to, asked = [...new Set(last?.flatMap(id => find(id) ?? []))];
-  const all = inside.filter(({ seat }) => seat), everyone = !asked.length || asked.length === all.length && all.every(one => asked.includes(one));
-  const heard = everyone ? all.filter(({ why }) => why === undefined) : asked;
+  const last = named ?? linesOf(rows, row).findLast(({ to }) => to)?.to, chosen = [...new Set(last?.flatMap(id => find(id) ?? []))];
+  const all = inside.filter(({ seat }) => seat), everyone = !chosen.length || chosen.length === all.length && all.every(one => chosen.includes(one));
+  const heard = everyone ? all.filter(({ why }) => why === undefined) : chosen;
   return { people, heard, chosen: everyone && heard.length === all.length ? [] : heard.map(({ id }) => id), blocked: heard.find(({ why }) => why !== undefined) };
 }
 
@@ -82,9 +82,9 @@ export const several = (row: Row, named?: readonly string[]) => !!row.seats || o
 
 /// The words of a box as they go out to some of a chat. Where nobody else is there and nobody was named, they go the way they always have.
 export function tell(actions: Actions, screen: Pick<Screen, "rows" | "settings">, row: Row) {
-  const { to } = actions.draft(row.id);
+  const { to, others } = actions.draft(row.id);
   if (!several(row, to)) return actions.run(row.id, row.version, "send");
-  const { heard, blocked } = audienceOf(screen, row, to);
+  const { heard, blocked } = audienceOf(screen, row, to, others);
   if (blocked || !heard.length) return;
   return actions.address(row, { to: heard.flatMap(({ seat }) => seat?.row ?? []), bring: heard.flatMap(({ seat, companion, role }): Called[] => seat || !companion ? [] : [{ companion, role }]) });
 }

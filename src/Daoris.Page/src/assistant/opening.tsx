@@ -44,7 +44,7 @@ export const Opening = part(function Opening({ store, visit }: { store: Store; v
     <PromptComposer variant="hero" draft={shared.draft} onDraftChange={shared.onDraftChange} attachments={shared.attachments} quotes={shared.quotes}
       attach={shared.attach} quote={shared.quote} onFiles={shared.onFiles} onLongText={shared.onLongText}
       editorRef={editor} label={ui("brief")} placeholder={direct && called.length === 1 ? ui("home.message", { who: settings?.companions.find(c => c.id === draft.companion)?.name ?? ui("companion") }) : ui("home.example")} activity={!status?.ready || refusal || !page ? "offline" : "idle"}
-      notice={<Notices actions={actions} rows={["home"]} told={["preview", "requirements", "impact"]} visit={visit}
+      notice={<Notices actions={actions} settings={settings} rows={["home"]} told={["preview", "requirements", "impact"]} visit={visit}
         folderHeld={(holder, id) => <>
           <Button size="sm" variant="ghost" onClick={() => visit(chatOf(rows, "session/" + holder))}>{ui("attention.conversation")}</Button>
           <Button size="sm" variant="ghost" onClick={() => { actions.dismiss(id); choose(store, { kind: "none" }); back(); }}>{ui("where.none")}</Button>
