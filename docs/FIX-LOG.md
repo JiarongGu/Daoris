@@ -35,7 +35,8 @@ Ended at that very point with a signed-in Claude, the old build stopped the sess
 The checks of the page once counted a frame as answered although its Edge had been ended. Two orders lead there. Edge's helper processes can end before
 it, and it then still says of an open frame that its page did not open (`net::ERR_ABORTED`). Or this process is held past a frame's deadline, and
 the deadline fires before the browser's end is heard. The first even lost the reason why the run ended. `visit` now asks the browser for a sign
-of life before a fault counts against a frame or a window, and the end of the browser answers for all of them. The test ends the helpers first,
+of life before a fault counts against a frame, and the end of the browser answers for all that were open. It first asked after a window that did not
+open too. That cost another half minute where a browser never answered, and hid the reason, so it is gone. The test ends the helpers first,
 which failed every time before. The earlier test, eight at once, went from 0 of 48 to 48 of 48.
 
 ## A connector's test waited for an answer that could not come
