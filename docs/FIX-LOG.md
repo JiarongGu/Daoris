@@ -17,6 +17,7 @@ The `startup_failure_reason` of that result, `resume_target_not_found`, now refu
 [as a missing transcript does](rebuild/42-claude-driver.md#the-window-and-its-mark), so the run opens cold with its whole window and the
 waiting input. In the trial before, stopped at the same point, the file was not there yet and the run went that way. Claude Code 2.1.355 gives
 the same line for a transcript of those two lines in an empty account home. The driver's test failed on the old code with a run in place of the refusal.
+Ended at that very point with a signed-in Claude, the old build stopped the session both times it was tried. This one opened cold and answered once, both times.
 
 ## A changed date never reached the one who was writing
 

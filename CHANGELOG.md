@@ -7,8 +7,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
-- A Claude agent that was cut off in the first seconds of its work goes on when Daoris opens again. Before, it failed
-  and the work came back as abandoned.
+- A Claude agent that was cut off in the first seconds of its work goes on when Daoris opens again. Before, it could
+  fail and its work come back as abandoned.
 - A role that can give work to others can also change or stop what it gave out, under the same choice: allowed, asked first or
   refused. Tell the coordinator that a date has moved and it passes that on to whoever is at work. Settings shows
   that these two follow *Assign work* and where that was set, and each can still be set by itself. Starter roles already in your

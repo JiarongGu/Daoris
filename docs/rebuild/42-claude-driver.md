@@ -358,6 +358,8 @@ The file can also be there and hold no conversation: Claude writes its own first
 first message, and a stop within seconds of the first turn leaves just those. Asked to resume it, Claude Code 2.1.355
 writes a `result` in place of the handshake, with `startup_failure_reason` set to `resume_target_not_found`,
 and exits with 1. It says the same without a file. On a launch that resumes, this refuses the mark too.
+The CLI also uses this reason for a conversation it cannot reach for now. Opening cold from Daoris's own record is right there too:
+only what Claude alone had kept is lost.
 Only that field decides, never the words in `errors`. A result with any other reason, or on a launch that
 resumes nothing, is a broken launch.
 A warm launch that loses stdout before the `initialize` reply or receives an initialization error
