@@ -1,6 +1,6 @@
 // What a person writes while something else changes the box: only their own words are added to what is there now. The box itself is put to the test in the
 // gallery (`return-unsent`), where it has a browser.
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { draftOf, draftText, movePosition, rebaseDraft } from "../src/prompt/core/draft.ts";
 import type { PromptDraft, PromptToken } from "../src/prompt/types.ts";

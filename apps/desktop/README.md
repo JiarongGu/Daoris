@@ -6,7 +6,7 @@ Electron 桌面分三块，各在一个目录，用 electron-vite 一份配置�
 | --- | --- |
 | `src/main` | 主进程：开窗，外部链接交给系统浏览器 |
 | `src/preload` | 预加载：页面能碰到的本机能力只有这里列出的几项，页面里叫 `window.daoris` |
-| `src/renderer` | 页面：现在直接显示[组件库](../../packages/ui/README.md)的目录 |
+| `src/renderer` | 页面：先放[组件库](../../packages/ui/README.md)里“工作中的会话”那个示例，数据都是假的 |
 
 页面用 Electron 的默认设置运行：上下文隔离，进沙箱，没有 Node。
 

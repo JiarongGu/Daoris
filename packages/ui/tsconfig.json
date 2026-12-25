@@ -22,9 +22,9 @@
   },
   "include": [
     "src",
-    "catalog",
+    "pages",
     "tests",
-    "emit-types.ts",
-    "vite.config.ts"
+    ".storybook",
+    "*.ts"
   ]
 }

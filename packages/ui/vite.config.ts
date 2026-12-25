@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import ts from "typescript";
-import { declarations } from "./catalog/declarations.ts";
 
 function entries() {
   const files = ts.sys.readDirectory("src", [".ts"], undefined, ["*/index.ts"]);
@@ -8,11 +7,10 @@ function entries() {
   return { index: "src/index.ts", ...Object.fromEntries(groups) };
 }
 
-export default defineConfig(({ mode }) => ({
-  base: "./",
-  plugins: mode === "library" ? [] : [declarations()],
-  build: mode === "library" ? {
+// `--mode library` builds the package. Storybook and the tests read this file too and bring their own build.
+export default defineConfig(({ mode }) => mode !== "library" ? {} : {
+  build: {
     lib: { entry: entries(), formats: ["es"], fileName: (_, name) => name + ".js", cssFileName: "style" },
     rollupOptions: { external: [/^react(?:-dom)?(?:\/|$)/, "@daoris/documents"] },
-  } : { outDir: "site", assetsInlineLimit: () => true, cssCodeSplit: false, rollupOptions: { output: { inlineDynamicImports: true } } },
-}));
+  },
+});

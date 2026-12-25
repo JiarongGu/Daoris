@@ -1,6 +1,6 @@
 // One reader serves whatever a program writes: how it reads, where the person is in it, what they look for and what they take from it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { restyle } from "../src/developer/core/ansi.ts";
 import { TerminalReading } from "../src/developer/core/terminal-reading.ts";
 import { breaks } from "../src/developer/core/terminal-rows.ts";
