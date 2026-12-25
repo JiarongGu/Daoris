@@ -39,7 +39,7 @@ export { formatRanges, type LineRange } from "./core/ranges.ts";
 export type { ScrollAlign } from "./hooks/virtual.ts";
 
 // 文字
-export { developerChinese, developerEnglish, DeveloperWordsProvider, type DeveloperWords } from "./words.ts";
+export { developerWords, type DeveloperWords } from "./words.ts";
 
 // 不依赖界面的部分
 export {

@@ -18,43 +18,6 @@
 
 /* ---------- 输入 ---------- */
 
-.du-files-rename {
-  position: relative;
-  display: block;
-  min-width: 0;
-  flex: 1;
-}
-
-.du-files-rename-input {
-  height: var(--du-row-sm);
-  padding: 0 var(--du-space-1h);
-  border-radius: var(--du-radius-xs);
-  user-select: text;
-}
-
-.du-files-rename-note {
-  position: absolute;
-  z-index: 3;
-  top: calc(100% + 5px);
-  left: 0;
-  width: max-content;
-  max-width: 240px;
-  padding: var(--du-space-1) var(--du-space-2);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-warning-soft);
-  color: var(--du-warning-ink);
-  font-size: var(--du-text-xs);
-  line-height: var(--du-leading-dense);
-  text-align: left;
-  white-space: normal;
-  box-shadow: var(--du-shadow-2);
-}
-
-.du-files-rename-note[data-tone="danger"] {
-  background: var(--du-danger-soft);
-  color: var(--du-danger-ink);
-}
-
 /* ---------- 勾选 ---------- */
 
 /* ---------- 并排的选择 ---------- */
@@ -261,22 +224,4 @@
   height: 8px;
   border-radius: 50%;
   background: var(--du-files-hue, var(--du-subtle));
-}
-
-.du-files-avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--du-files-hue-soft, var(--du-muted));
-  color: var(--du-files-hue, var(--du-subtle));
-  font-size: var(--du-text-2xs);
-  font-weight: var(--du-weight-strong);
-  line-height: 1;
-}
-
-.du-files-avatar[data-agent] {
-  border-radius: var(--du-radius-sm);
 }

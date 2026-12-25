@@ -1,3 +1,4 @@
+import { InlineEdit } from "../../forms/inputs/Inline.tsx";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AvatarGroup } from "../../foundation/avatar.tsx";
@@ -186,27 +187,9 @@ export interface ProjectHeaderProps extends RootProps, Omit<ProjectActions, "onO
 /** 项目页的开头。名字和目标点一下就能改，回车保存，Esc 放弃。 */
 export function ProjectHeader({ project, onBack, onChange, onManageAccess, children, className, id, ...actions }: ProjectHeaderProps) {
   const { project: w, common } = useContextWords();
-  const [editing, setEditing] = useState<"name" | "description">();
-  const [draft, setDraft] = useState("");
   const [asking, setAsking] = useState(false);
   const task = useTask();
   const canEdit = Boolean(onChange) && project.role !== "viewer";
-  const start = (field: "name" | "description") => { setDraft(project[field] ?? ""); setEditing(field); task.clear(); };
-  const save = () => {
-    if (!editing || task.pending) return;
-    const next = draft.trim();
-    if (next === (project[editing] ?? "") || (editing === "name" && !next)) { setEditing(undefined); return; }
-    void task.run(() => onChange?.({ [editing]: next })).then((done) => { if (done) setEditing(undefined); });
-  };
-  const field = (kind: "name" | "description", label: string) => (
-    <input autoFocus className={cx("du-context-inline", kind === "name" && "du-context-inline-title")} aria-label={label} value={draft} readOnly={task.pending} aria-busy={task.pending || undefined}
-      onFocus={(event) => event.target.select()} onChange={(event) => setDraft(event.target.value)} onBlur={save}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
-        if (event.key === "Enter") save();
-        if (event.key === "Escape") { event.stopPropagation(); setEditing(undefined); task.clear(); }
-      }} />
-  );
   const menu = useProjectMenu(project, actions, (action) => void task.run(action), () => setAsking(true));
   return (
     <header id={id} className={cx("du-context", "du-context-project-header", className)}>
@@ -214,14 +197,10 @@ export function ProjectHeader({ project, onBack, onChange, onManageAccess, child
       <div className="du-context-project-title">
         <ProjectMark project={project} size="lg" />
         <div className="du-context-grow">
-          {editing === "name" ? field("name", w.name) : (
-            <h1>{canEdit ? <button type="button" className="du-context-editable" title={w.rename} onClick={() => start("name")}>{project.name}<Icon name="edit" size="sm" /></button> : project.name}</h1>
-          )}
-          {editing === "description" ? field("description", w.goal) : (
-            canEdit
-              ? <button type="button" className={cx("du-context-editable", "du-context-note", !project.description && "du-context-faint")} onClick={() => start("description")}>{project.description || w.addGoal}<Icon name="edit" size="sm" /></button>
-              : project.description && <p className="du-context-note">{project.description}</p>
-          )}
+          <h1>{canEdit ? <InlineEdit value={project.name} label={w.name} onCommit={(name) => onChange?.({ name })} /> : project.name}</h1>
+          {canEdit
+            ? <InlineEdit allowEmpty value={project.description ?? ""} label={w.goal} placeholder={w.addGoal} className="du-context-goal" onCommit={(description) => onChange?.({ description })} />
+            : project.description && <p className="du-context-note">{project.description}</p>}
         </div>
         <div className="du-context-actions">
           {onManageAccess && (

@@ -4,8 +4,8 @@ export { addScopes, compareScopes, dropScopes, heaviest, neededBy, presetOf, set
 export { checkFields, forgetSecrets, givenValues, isWebAddress, shownFields, startingValues, type FieldMessages } from "./core/fields.ts";
 export { cleanSecret, concealHandle, groupCode, looksBroken } from "./core/secret.ts";
 export { qrMatrix } from "./core/qr.ts";
-export { AccessProvider, useAccessSettings, useAccessWords, type AccessProviderProps, type AccessSettings, type AccessWordChanges } from "./settings.tsx";
-export { en, zh, type AccessWords } from "./words.ts";
+export { AccessProvider, accessWords, useAccessSettings, useAccessWords, type AccessProviderProps, type AccessSettings } from "./settings.tsx";
+export type { AccessWords } from "./words.ts";
 export { useReport, type Reporting } from "./parts/act.ts";
 export { Handle, LinkStatus, ManagedMark, ProblemText, TimeLeft, type LinkStatusProps, type TimeLeftProps } from "./parts/bits.tsx";
 export { ConfigFields, FormDialog, PairsField, readPairs, useConfigForm, type ConfigFieldsProps, type ConfigForm, type ConfigFormOptions, type FieldEditorProps, type FormDialogProps } from "./parts/fields.tsx";

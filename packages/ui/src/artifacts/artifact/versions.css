@@ -6,34 +6,3 @@
 
 .du-artifacts-version-notice { align-items: center; flex: none; padding: var(--du-space-2) var(--du-space-2h) var(--du-space-2) var(--du-space-3h); border-radius: 0; }
 
-.du-artifacts-history { display: flex; flex-direction: column; gap: var(--du-space-2); padding: var(--du-space-2); font-size: var(--du-text-sm); }
-.du-artifacts-history > ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.du-artifacts-history li { position: relative; padding: var(--du-space-2) var(--du-space-2) var(--du-space-3) var(--du-space-8); border-radius: var(--du-radius); }
-.du-artifacts-history li:hover { background-color: var(--du-hover); }
-.du-artifacts-history li[data-on] { background-color: var(--du-selected); }
-
-/* 一根线穿起所有版本，正在看的那一粒是实心 */
-.du-artifacts-history li::before { position: absolute; top: 0; bottom: 0; left: 14px; width: 1px; background-color: var(--du-line); content: ""; }
-.du-artifacts-history li:first-child::before { top: 20px; }
-.du-artifacts-history li:last-child::before { bottom: calc(100% - 20px); }
-.du-artifacts-history li:only-child::before { display: none; }
-.du-artifacts-history li::after { position: absolute; top: 15px; left: 10px; width: 9px; height: 9px; border: 2px solid var(--du-line-strong); border-radius: 50%; background-color: var(--du-surface); content: ""; }
-.du-artifacts-history li[data-on]::after { border-color: var(--du-accent); background-color: var(--du-accent); }
-
-.du-artifacts-history-line { display: flex; align-items: center; gap: var(--du-space-1h); min-height: var(--du-control-xs); }
-.du-artifacts-history-open { min-width: 0; padding: 0; overflow: hidden; border: 0; outline: none; background: none; color: var(--du-ink); cursor: pointer; font: inherit; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-.du-artifacts-history-open::before { position: absolute; z-index: 1; inset: 0; border-radius: var(--du-radius); content: ""; }
-.du-artifacts-history-open:focus-visible::before { outline: 2px solid var(--du-accent); outline-offset: -2px; }
-.du-artifacts-history-open span { margin-inline-start: var(--du-space-2); color: var(--du-faint); font-weight: var(--du-weight-normal); }
-.du-artifacts-history-menu { position: relative; z-index: 2; margin-inline-start: auto; opacity: 0; transition: opacity var(--du-fast); }
-.du-artifacts-history li:is(:hover, :focus-within, [data-on]) .du-artifacts-history-menu { opacity: 1; }
-.du-artifacts-history p { margin: 1px 0 0; color: var(--du-ink); line-height: var(--du-leading); overflow-wrap: anywhere; }
-.du-artifacts-history blockquote { display: -webkit-box; margin: var(--du-space-1) 0 0; padding-inline-start: var(--du-space-2); overflow: hidden; border-inline-start: 2px solid var(--du-line-strong); color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.du-artifacts-history .du-artifacts-history-problem { display: flex; align-items: center; gap: var(--du-space-1); color: var(--du-danger); font-size: var(--du-text-xs); }
-.du-artifacts-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2h); margin-top: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
-
-.du-artifacts-changes { display: inline-flex; gap: var(--du-space-1h); font-family: var(--du-font-mono); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; }
-.du-artifacts-changes > :first-child { color: var(--du-success-ink); }
-.du-artifacts-changes > :last-child { color: var(--du-danger-ink); }
-
-@media (hover: none) { .du-artifacts-history-menu { opacity: 1; } }

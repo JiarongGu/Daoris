@@ -2,7 +2,7 @@
   组件自己会说的话。中文先写，英文同一套键。应用用 PromptProvider 整套换掉，或只换其中几句。
   模型名、账号名、权限名这些由应用给，这里只有组件的提示、状态与读屏用语。
 */
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../foundation/words.tsx";
 import { formatShare } from "../foundation/format.ts";
 import type { AccountState, AttachmentForm, DeliveryStage, SendHow, VoicePhase, VoiceProblem } from "./types.ts";
 
@@ -191,31 +191,5 @@ export const en: PromptWords = {
   shortcuts: { title: "Shortcuts", send: "Send", newline: "New line", mention: "Add files, people and conversations", command: "Use a command", recall: "Recall what you said", history: "Search what you said", mode: "Switch permissions", stop: "Stop", alternate: "Steer", undo: "Undo" },
 };
 
-export type PromptWordChanges = { [K in keyof PromptWords]?: PromptWords[K] extends (...args: never[]) => unknown ? PromptWords[K] : PromptWords[K] extends object ? Partial<PromptWords[K]> : PromptWords[K] };
-
-const Words = createContext<PromptWords>(zh);
-export const usePromptWords = (): PromptWords => use(Words);
-
-export interface PromptProviderProps {
-  /** zh 开头用中文，其余用英文。不写就沿用外层，最外层是中文。 */
-  locale?: string;
-  /** 只写要换的句子。 */
-  words?: PromptWordChanges;
-  children: ReactNode;
-}
-
-export function PromptProvider({ locale, words, children }: PromptProviderProps) {
-  const outer = use(Words);
-  const value = useMemo(() => {
-    const base = locale === undefined ? outer : { ...(locale.toLowerCase().startsWith("zh") ? zh : en), locale };
-    if (!words) return base as PromptWords;
-    const next: Record<string, unknown> = { ...base };
-    for (const [key, change] of Object.entries(words)) {
-      const own = next[key];
-      if (change === undefined) continue;
-      next[key] = typeof change === "object" && typeof own === "object" ? { ...own, ...change } : change;
-    }
-    return next as unknown as PromptWords;
-  }, [outer, locale, words]);
-  return <Words value={value}>{children}</Words>;
-}
+export const promptWords = defineWords<PromptWords>("prompt", zh, en);
+export const usePromptWords = (): PromptWords => useTable(promptWords);

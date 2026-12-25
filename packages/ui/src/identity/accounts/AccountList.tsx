@@ -96,7 +96,7 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
           return (
             <Item key={id} {...order.item(id)} quiet={state === "off"}
               lead={accounts.length > 1 && (may(account, "move") ? <button type="button" className="du-identity-grip" aria-label={w.grip(account.name)} {...order.handle(id)}><Icon name="drag" size="sm" /></button> : <span className="du-identity-grip" />)}
-              title={may(account, "rename") ? <InlineEdit value={account.name} name={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", account: id, name: next }, id) : false)} /> : <span>{account.name}</span>}
+              title={may(account, "rename") ? <InlineEdit value={account.name} label={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", account: id, name: next }, id) : false)} /> : <span>{account.name}</span>}
               tags={<>{account.owner && <Badge size="sm" icon="people">{account.owner}</Badge>}{account.managed && <ManagedMark managed={account.managed} />}</>}
               detail={[account.handle && <Handle>{account.handle}</Handle>, account.method, account.plan, !!account.using && w.using(account.using)]}
               below={<><AccountNote account={account} />{extra && state !== "off" && <div className="du-identity-item-extra">{extra}</div>}<Trouble of={report} at={id} /></>}

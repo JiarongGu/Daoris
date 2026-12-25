@@ -1,7 +1,8 @@
 export type { MenuEntry as ConversationMenuEntry } from "../navigation/overlay/Menu.tsx";
 // The conversation: its flow and everything that can stand in it, the list of conversations, and work that passes between agents.
-export { ConversationProvider, useConversationSettings, type ConversationProviderProps, type ConversationSettings, type WordChanges } from "./provider";
-export { en as conversationWordsEn, zh as conversationWordsZh, type ConversationWords } from "./words";
+export { ConversationProvider, useConversationSettings, type ConversationProviderProps, type ConversationSettings } from "./provider";
+export { conversationWords } from "./provider";
+export type { ConversationWords } from "./words";
 export * from "./types";
 
 export { Conversation, ConversationHeader, ConversationOutline, type ConversationHeaderProps, type ConversationOutlineProps, type ConversationProps } from "./conversation";

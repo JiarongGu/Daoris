@@ -147,7 +147,8 @@ button.du-forms-inline:disabled { cursor: default; }
 .du-forms-inline.is-editing > input { width: 100%; padding: 0; border: 0; outline: none; background: none; font: inherit; }
 .du-forms-inline-size { visibility: hidden; overflow: hidden; white-space: pre; }
 .du-forms-inline.is-wrong { box-shadow: 0 0 0 1px var(--du-danger), 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent); }
-.du-forms-inline-note { position: absolute; inset-block-start: calc(100% + 5px); inset-inline-start: 0; z-index: 3; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-danger-soft); color: var(--du-danger-ink); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); white-space: nowrap; }
+.du-forms-inline-note { position: absolute; inset-block-start: calc(100% + 5px); inset-inline-start: 0; z-index: 3; width: max-content; max-width: 280px; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-danger-soft); box-shadow: var(--du-shadow-2); color: var(--du-danger-ink); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); white-space: normal; }
+.du-forms-inline-note[data-tone="warning"] { background: var(--du-warning-soft); color: var(--du-warning-ink); }
 
 /* ---------- 汇总与收尾 ---------- */
 

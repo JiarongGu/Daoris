@@ -1,5 +1,6 @@
 // 停在某一刻的样子。活的示例里要等或要碰运气才见得到的，都在这里。
 import { useMemo, type ReactNode } from "react";
+import { WordsProvider } from "../../foundation/words.tsx";
 import {
   AccessProvider, ConnectionCheck, Handle, LinkStatus, Pairing, ReconnectNotice, SecretField, SecretOnce, SignIn, linkLook, type BrokenLink, type LinkState, type PairAttempt, type SignInAttempt,
 } from "../index.ts";
@@ -44,7 +45,7 @@ export function StateGallery() {
           </div>
         </Sample>
         <Sample title="遮住邮箱" note="录屏时用，按一下只露这一个。"><AccessProvider conceal><Handle>lin@studio.example.com</Handle></AccessProvider></Sample>
-        <Sample title="换成英文"><AccessProvider locale="en"><SignIn hideHeader provider={songyan} attempt={sign("waiting", { ...device, expiresAt: now + MINUTE })} onEvent={nothing} /></AccessProvider></Sample>
+        <Sample title="换成英文"><WordsProvider locale="en"><SignIn hideHeader provider={songyan} attempt={sign("waiting", { ...device, expiresAt: now + MINUTE })} onEvent={nothing} /></WordsProvider></Sample>
       </div>
     </AccessProvider>
   );

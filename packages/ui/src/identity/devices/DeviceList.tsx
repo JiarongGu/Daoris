@@ -66,7 +66,7 @@ function DeviceRow({ device, report, onLeave }: { device: Device; report: Report
   ];
   return (
     <Item mark={<DeviceMark kind={device.kind} />} quiet={state === "blocked"} aria-current={device.current || undefined}
-      title={may("rename") ? <InlineEdit value={device.name} name={w.name} onCommit={(name: string) => (name ? report.send({ type: "rename", device: id, name }, id) : false)} /> : <span>{device.name}</span>}
+      title={may("rename") ? <InlineEdit value={device.name} label={w.name} onCommit={(name: string) => (name ? report.send({ type: "rename", device: id, name }, id) : false)} /> : <span>{device.name}</span>}
       tags={<>{device.current && <Badge size="sm" tone="accent">{w.here}</Badge>}{device.trusted && !device.current && <Badge size="sm" icon="shieldCheck">{w.trusted}</Badge>}{device.managed && <ManagedMark managed={device.managed} />}</>}
       detail={[device.system, device.place, state === "online" || device.current ? w.online : state === "blocked" ? w.blocked : device.seenAt !== undefined && <>{w.seen} <Timestamp at={device.seenAt} /></>, !!device.running && w.running(device.running), !!device.abilities?.length && words.common.list(device.abilities)]}
       below={<Trouble of={report} at={id} />}

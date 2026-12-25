@@ -1,7 +1,8 @@
-import type { ContextWordsChange } from "../core/words.tsx";
+import type { WordChange } from "../../foundation/words.tsx";
+import type { ContextWords } from "../core/words.tsx";
 
 /** `ContextGauge` 与 `ContextMap` 会说的话的英文。其余组件的英文由使用方给。 */
-export const contextEnglish: ContextWordsChange = {
+export const contextEnglish: WordChange<ContextWords> = {
   common: { loading: "Reading", failed: "Could not read it", retry: "Try again", tokens: (text) => `${text} tokens` },
   contextWindow: {
     title: "Context",

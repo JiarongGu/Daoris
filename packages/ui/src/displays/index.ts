@@ -11,7 +11,7 @@ export { DisplayBoundary, type DisplayBoundaryProps } from "./Boundary.tsx";
 export { DisplayLink, displayPlace, DisplayProvider, type DisplayLinkProps, type DisplayPlace, type DisplayProviderProps } from "./host.tsx";
 export { displayRenderer, displaysIn, isDisplayBlock } from "./core.ts";
 
-export { displayChinese, displayEnglish, type DisplayWords } from "./words.tsx";
+export { displayWords, type DisplayWords } from "./words.tsx";
 export type {
   Display, DisplayAction, DisplayActionEvent, DisplayActionName, DisplayBlock, DisplayCell, DisplayDrawing, DisplayOpenChange, DisplayOpenReason,
   DisplayProblem, DisplayProblemReason, DisplayRenderer, DisplayRendererEntry, DisplayRenderers, DisplaySpot, DisplayState, DisplayTarget, DisplayVisit,

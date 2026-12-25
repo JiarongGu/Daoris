@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../foundation/words.tsx";
 import type { CalloutTone } from "@daoris/documents";
 import type { HighlightTone } from "./core/people.ts";
 import type { RevisionKind } from "./core/revise.ts";
@@ -196,7 +196,7 @@ export interface DocumentWords {
   more: string;
 }
 
-export const documentChinese: DocumentWords = {
+const documentChinese: DocumentWords = {
   callout: { note: "说明", tip: "提示", important: "重要", warning: "注意", caution: "当心" },
   code: "代码",
   codeLines: (count) => `${count} 行`,
@@ -380,7 +380,7 @@ export const documentChinese: DocumentWords = {
 
 const several = (count: number, one: string, many = one + "s"): string => `${count} ${count === 1 ? one : many}`;
 
-export const documentEnglish: DocumentWords = {
+const documentEnglish: DocumentWords = {
   callout: { note: "Note", tip: "Tip", important: "Important", warning: "Warning", caution: "Caution" },
   code: "Code",
   codeLines: (count) => several(count, "line"),
@@ -562,18 +562,5 @@ export const documentEnglish: DocumentWords = {
   more: "More",
 };
 
-const DocumentWordsContext = createContext<DocumentWords>(documentChinese);
-
-export interface DocumentWordsProviderProps {
-  /** 在外层的词表上覆盖这些句子。 */
-  words: Partial<DocumentWords>;
-  children: ReactNode;
-}
-
-export function DocumentWordsProvider({ words, children }: DocumentWordsProviderProps) {
-  const outer = use(DocumentWordsContext);
-  const merged = useMemo(() => ({ ...outer, ...words }), [outer, words]);
-  return <DocumentWordsContext value={merged}>{children}</DocumentWordsContext>;
-}
-
-export const useDocumentWords = (): DocumentWords => use(DocumentWordsContext);
+export const documentWords = defineWords("documents", documentChinese, documentEnglish);
+export const useDocumentWords = (): DocumentWords => useTable(documentWords);

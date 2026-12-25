@@ -1,3 +1,4 @@
+import { useFileWords } from "../../files/words.ts";
 import type { ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, IconButton } from "../core/foundation.ts";
@@ -41,7 +42,7 @@ export function ArtifactCard({
   title, kind, format, status = "ready", version, outdated, progress, problem, detail, thumbnail, active, size = "md",
   onOpen, onStop, onRetry, onResume, menu = [], className,
 }: ArtifactCardProps) {
-  const t = useArtifactWords();
+  const t = useArtifactWords(), v = useFileWords();
   const look = useKind(kind);
   const act = useAct((work: () => unknown) => work());
   const said = act.problem ?? problem;
@@ -51,7 +52,7 @@ export function ArtifactCard({
       ? <span className="du-artifacts-card-problem">{said ?? (status === "blocked" ? t.card.blocked : t.card.failed)}</span>
       : status === "stopped"
         ? <span>{t.card.stopped}</span>
-        : detail ?? <>{!(outdated && version !== undefined) && <span>{[look.label, format].filter(Boolean).join(" · ")}</span>}{version !== undefined && <span>{t.version.number(version)}{outdated && ` · ${t.card.outdated}`}</span>}</>;
+        : detail ?? <>{!(outdated && version !== undefined) && <span>{[look.label, format].filter(Boolean).join(" · ")}</span>}{version !== undefined && <span>{v.version.number(version)}{outdated && ` · ${t.card.outdated}`}</span>}</>;
 
   return (
     <article className={cx("du-artifacts-card", `du-artifacts-card-${size}`, className)} data-status={status} data-active={active || undefined} data-still={!onOpen || undefined}>

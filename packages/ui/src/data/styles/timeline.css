@@ -86,3 +86,9 @@
   .du-data-upcoming li { grid-template-columns: auto minmax(0, 1fr); }
   .du-data-upcoming-when { display: flex; flex-wrap: wrap; gap: 0 var(--du-space-2); grid-column: 2; }
 }
+
+.du-data-event-changes { display: grid; gap: var(--du-space-half); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-data-event-changes > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1); }
+.du-data-event-changes > span > svg { color: var(--du-faint); }
+.du-data-event-changes del { color: var(--du-faint); text-decoration: line-through; }
+.du-data-event-changes ins { color: var(--du-ink); }

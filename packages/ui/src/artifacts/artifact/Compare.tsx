@@ -1,9 +1,9 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { versionNumber } from "../core/format.ts";
+import { ChangeCount, versionNumber } from "../../files/VersionHistory.tsx";
+import { useFileWords } from "../../files/words.ts";
 import { cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
-import { ChangeCount } from "./Versions.tsx";
 import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
 import { NativeSelect } from "../../foundation/input.tsx";
 import "./compare.css";
@@ -30,11 +30,11 @@ export interface CompareViewProps {
 
 /** 比较两个版本。画什么由应用给，这里负责选哪两版、怎么摆。 */
 export function CompareView({ versions, from, to, onChange, renderVersion, renderChanges, layout, defaultLayout, onLayoutChange, stats, onClose, className }: CompareViewProps) {
-  const t = useArtifactWords();
+  const t = useArtifactWords(), v = useFileWords();
   const [chosen, setLayout] = useControlled<CompareLayout>(layout, defaultLayout ?? (renderChanges ? "changes" : "side"), onLayoutChange);
   const older = versions.find((version) => version.id === from);
   const newer = versions.find((version) => version.id === to);
-  const options = [...versions].reverse().map((version) => ({ value: version.id, label: [t.version.number(versionNumber(versions, version)), version.name].filter(Boolean).join(" · ") }));
+  const options = [...versions].reverse().map((version) => ({ value: version.id, label: [v.version.number(versionNumber(versions, version)), version.name].filter(Boolean).join(" · ") }));
   const layouts: SegmentOption<CompareLayout>[] = [
     ...(renderChanges ? [{ value: "changes" as const, label: t.compare.changes, icon: "diff" as const }] : []),
     ...(renderVersion ? [{ value: "side" as const, label: t.compare.side, icon: "panelRight" as const }, { value: "swipe" as const, label: t.compare.swipe, icon: "layers" as const }] : []),
@@ -57,11 +57,11 @@ export function CompareView({ versions, from, to, onChange, renderVersion, rende
       {!older || !newer || from === to
         ? <p className="du-artifacts-compare-same">{t.compare.same}</p>
         : current === "changes" ? <div className="du-artifacts-compare-body">{renderChanges?.(older, newer)}</div>
-          : current === "swipe" ? <Swipe before={renderVersion?.(older)} after={renderVersion?.(newer)} beforeLabel={t.version.number(versionNumber(versions, older))} afterLabel={t.version.number(versionNumber(versions, newer))} />
+          : current === "swipe" ? <Swipe before={renderVersion?.(older)} after={renderVersion?.(newer)} beforeLabel={v.version.number(versionNumber(versions, older))} afterLabel={v.version.number(versionNumber(versions, newer))} />
             : (
               <div className="du-artifacts-compare-side">
                 {[older, newer].map((version) => (
-                  <figure key={version.id}><figcaption>{t.version.number(versionNumber(versions, version))}</figcaption><div>{renderVersion?.(version)}</div></figure>
+                  <figure key={version.id}><figcaption>{v.version.number(versionNumber(versions, version))}</figcaption><div>{renderVersion?.(version)}</div></figure>
                 ))}
               </div>
             )}
@@ -70,7 +70,7 @@ export function CompareView({ versions, from, to, onChange, renderVersion, rende
 }
 
 function Swipe({ before, after, beforeLabel, afterLabel }: { before: ReactNode; after: ReactNode; beforeLabel: string; afterLabel: string }) {
-  const t = useArtifactWords();
+  const t = useArtifactWords(), v = useFileWords();
   const box = useRef<HTMLDivElement>(null);
   const [part, setPart] = useState(50);
   const [dragging, setDragging] = useState(false);

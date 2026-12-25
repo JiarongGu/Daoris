@@ -1,10 +1,9 @@
 // A whole conversation: its head, the flow, the place to write at its foot and what stands beside it. Each part is given; this only arranges them.
-import { Input } from "../foundation/input.tsx";
+import { InlineField } from "../forms/inputs/Inline.tsx";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "../foundation/button.tsx";
-import { composing, cx, stride, useAction, useLatest, useSize } from "./core/hooks";
+import { cx, stride, useLatest, useSize } from "./core/hooks";
 import { previewText } from "@daoris/documents";
-import { Problem } from "./parts/bar";
 import { StateMark } from "./parts/mark";
 import { ParticipantMark, ParticipantStack } from "./parts/person";
 import { readingLine } from "./core/follow";
@@ -37,26 +36,6 @@ export interface ConversationHeaderProps {
   size?: ConversationSize;
 }
 
-/** 原地改名。回车或移开焦点保存，Esc 保留原名。 */
-export function NameField({ name, label, onSave, onClose }: { name: string; label: string; onSave: (name: string) => Handled; onClose: () => void }) {
-  const [text, setText] = useState(name), save = useAction(onSave), ref = useRef<HTMLInputElement>(null), over = useRef(false);
-  useEffect(() => { ref.current?.focus({ preventScroll: true }); ref.current?.select(); }, []);
-  const close = () => { over.current = true; onClose(); };
-  const keep = async () => {
-    const next = text.trim();
-    if (over.current || save.busy) return;
-    if (!next || next === name || await save.run(next)) close();
-    else ref.current?.focus();
-  };
-  return <span className="du-conversation-name-field"><Input size="sm" ref={ref} value={text} aria-label={label} readOnly={save.busy} aria-busy={save.busy} maxLength={200} onChange={next => { setText(next); save.clear(); }} onBlur={() => { if (!save.problem) void keep(); }}
-    onClick={event => event.stopPropagation()} onKeyDown={event => {
-      event.stopPropagation();
-      if (composing(event)) return;
-      if (event.key === "Enter") { event.preventDefault(); void keep(); }
-      if (event.key === "Escape") { event.preventDefault(); if (!save.busy) close(); }
-    }} /><Problem>{save.problem}</Problem></span>;
-}
-
 export function ConversationHeader({ title, detail, people = [], state, onRename, onBack, menu = [], children, size }: ConversationHeaderProps) {
   const words = useWords(), scale = useSize(size), say = words.header, [naming, setNaming] = useState(false), name = useRef<HTMLButtonElement>(null), back = useRef(false), shown = title || say.untitled, mark = state === "idle" || state === "done" ? undefined : state;
   useEffect(() => { if (!naming && back.current) { back.current = false; name.current?.focus(); } }, [naming]);
@@ -65,7 +44,7 @@ export function ConversationHeader({ title, detail, people = [], state, onRename
     {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
     {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size="sm" /> : <ParticipantMark who={people[0]!} size="md" label />}</span>}
     <div className="du-conversation-header-words" data-marked={mark !== undefined && !naming || undefined}>
-      {naming && onRename ? <NameField name={title} label={say.renameLabel} onSave={onRename} onClose={() => { back.current = true; setNaming(false); }} />
+      {naming && onRename ? <InlineField value={title} label={say.renameLabel} onCommit={onRename} onClose={() => { back.current = true; setNaming(false); }} />
         : <h2>{mark && <StateMark state={mark} label />}{onRename ? <button ref={name} type="button" title={say.rename} onClick={() => setNaming(true)}>{shown}</button> : <span title={shown}>{shown}</span>}</h2>}
       {detail && <div className="du-conversation-header-detail">{detail}</div>}
     </div>

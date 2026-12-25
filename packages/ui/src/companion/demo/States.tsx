@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { WordsProvider } from "../../foundation/words.tsx";
 import { Button, Segmented, Switch } from "../base.ts";
 import {
-  AppLinks, CompanionWordsProvider, companionChinese, companionEnglish, DropIntake, LinkGate, MaterialList, NoticeStack, readSessionLink, ReturnBar, RewritePanel, SessionReturn, TrayIcon, TrayPanel, WindowPicker,
+  AppLinks, companionWords, DropIntake, LinkGate, MaterialList, NoticeStack, readSessionLink, ReturnBar, RewritePanel, SessionReturn, TrayIcon, TrayPanel, WindowPicker,
   type CompanionStatus, type IncomingDrag, type LinkGateProps, type Material, type ReturnDelivery,
 } from "../index.ts";
 import { apps, links, notices, paragraphs, results, sessions, shots, targets, tasks, trayItems, trayKeys, wait, ways } from "./data.ts";
@@ -99,7 +100,7 @@ export function ReturnStates() {
   const [, props, address] = gates[gate]!;
   const drop = (ids: readonly string[]) => setList((old) => old.filter((item) => !ids.includes(item.id)));
   return (
-    <CompanionWordsProvider words={english ? companionEnglish : companionChinese}>
+    <WordsProvider locale={english ? "en" : "zh"}>
       <div className="du-companion-demo-grid">
         <Piece title="收到外来的链接" note="链接谁都能写，所以先问一声。带来的文字全部摆出来，只进输入框。">
           <Segmented size="sm" aria-label="链接的情形" value={gate} onChange={setGate} options={Object.entries(gates).map(([value, [label]]) => ({ value, label }))} />
@@ -114,11 +115,11 @@ export function ReturnStates() {
           {list.length < notices.length && <Button size="sm" variant="ghost" icon="undo" onClick={() => setList(notices)}>重新放出来</Button>}
         </Piece>
         <Piece title="托盘" note="图标的形状各不相同，去掉颜色也分得清。">
-          <ul className="du-companion-demo-marks">{statuses.map((status) => <li key={status}><TrayIcon status={status} size={20} decorative /><span>{(english ? companionEnglish : companionChinese).status[status]}</span></li>)}</ul>
+          <ul className="du-companion-demo-marks">{statuses.map((status) => <li key={status}><TrayIcon status={status} size={20} decorative /><span>{(english ? companionWords.en : companionWords.zh).status[status]}</span></li>)}</ul>
           <TrayPanel items={trayItems} shortcuts={trayKeys} onPausedChange={() => wait(400)} onOpen={() => {}} onAct={() => wait(400)} />
         </Piece>
       </div>
       <Switch checked={english} onChange={setEnglish} label="换成英文" />
-    </CompanionWordsProvider>
+    </WordsProvider>
   );
 }

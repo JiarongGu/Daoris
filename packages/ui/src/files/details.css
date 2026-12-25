@@ -47,10 +47,6 @@
   gap: var(--du-space-2);
 }
 
-.du-files-info-title > .du-files-rename {
-  margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1h) * -1);
-}
-
 .du-files-info-name {
   flex: 1;
   min-width: 0;

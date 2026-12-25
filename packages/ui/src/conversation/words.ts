@@ -1,5 +1,4 @@
 // Every word the components say. Chinese is the one written first; English has the same keys. An application replaces any of them through the provider.
-import { documentChinese, documentEnglish } from "../documents/words.tsx";
 import type { FindingAct, HitSource, ToolCallData, ToolKind } from "./types";
 
 type Verb = Record<ToolCallData["state"], string>;
@@ -51,7 +50,6 @@ export const zh = {
   attachment: { revision: (n: number) => `版本 ${n}`, loading: "正在读取", failed: "没读成", label: "带上的文件", total: (n: number, size: string) => [`共 ${n} 个`, size].filter(Boolean).join(" · ") },
   code: { plain: "文本" },
   // Said by the document a message is drawn as
-  prose: documentChinese,
 
   // Reasoning
   reasoning: { running: "正在思考", done: (time: string) => `思考了 ${time}`, doneUntimed: "思考过程", stopped: "思考到一半停了", withheld: "这家服务不提供思考内容" },
@@ -159,7 +157,6 @@ export const en: ConversationWords = {
   },
   attachment: { revision: n => `Version ${n}`, loading: "Reading", failed: "Could not read", label: "Files that came with it", total: (n, size) => [plural(n, "file"), size].filter(Boolean).join(" · ") },
   code: { plain: "Text" },
-  prose: documentEnglish,
 
   reasoning: { running: "Thinking", done: time => `Thought for ${time}`, doneUntimed: "Reasoning", stopped: "Stopped while thinking", withheld: "This maker does not share its reasoning" },
 

@@ -34,7 +34,7 @@ export function ProfileCard({ profile, onEvent, children }: ProfileCardProps) {
           if (picked) report.send({ type: "picture", file: picked }, "picture");
         }} />
         <div>
-          <strong className="du-identity-profile-name">{managed ? profile.name : <InlineEdit value={profile.name} name={w.name} check={(next: string) => (next ? undefined : w.needName)} onCommit={(name: string) => report.send({ type: "rename", name }, "name")} />}</strong>
+          <strong className="du-identity-profile-name">{managed ? profile.name : <InlineEdit value={profile.name} label={w.name} check={(next: string) => (next ? undefined : w.needName)} onCommit={(name: string) => report.send({ type: "rename", name }, "name")} />}</strong>
           <span className="du-identity-item-detail">{profile.handle && <Handle>{profile.handle}</Handle>}{profile.joinedAt !== undefined && <span>{w.joined} <Timestamp at={profile.joinedAt} look="date" hint={false} /></span>}{managed && <ManagedMark managed={managed} />}</span>
         </div>
       </div>

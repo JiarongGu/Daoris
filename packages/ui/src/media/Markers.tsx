@@ -1,8 +1,9 @@
-import { Input } from "../foundation/input.tsx";
+import { UndoNotice } from "../foundation/toast.tsx";
+import { InlineField } from "../forms/inputs/Inline.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { IconButton } from "../foundation/button.tsx";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
@@ -100,11 +101,7 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
           {sorted.map((marker) => (
             <li key={marker.id} data-tone={marker.tone ?? "accent"} aria-current={marker === current ? "true" : undefined}>
               {editing === marker.id ? (
-                <MarkerEditor marker={marker} onLeave={() => setEditing(null)}
-                  onSave={(text) => {
-                    update(marker.id, { label: text });
-                    setEditing(null);
-                  }} />
+                <InlineField value={marker.label} label={words.markerLabel} onCommit={(text) => update(marker.id, { label: text })} onClose={() => setEditing(null)} />
               ) : (
                 <button type="button" className="du-media-marker-main" onClick={() => go(marker)}
                   onDoubleClick={onChange ? () => setEditing(marker.id) : undefined}>
@@ -135,41 +132,13 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
         </ul>
       ) : empty ?? <Empty icon="flag" size="line" title={words.markerEmpty} />}
       {gone && onChange && (
-        <div className="du-media-marker-gone" role="status">
-          <span>{words.markerRemoved(gone.label)}</span>
-          <Button size="sm" variant="ghost" onClick={() => {
+        <UndoNotice key={gone.id} onClose={() => setGone(null)} onUndo={() => {
             // 撤销期间可能又加了同号的，换个号放回去
             onChange([...markers, markers.some((marker) => marker.id === gone.id) ? { ...gone, id: freshId(markers) } : gone]);
             setGone(null);
-          }}>{words.undo}</Button>
-          <IconButton size="sm" icon="close" label={words.close} onClick={() => setGone(null)} />
-        </div>
+          }}>{words.markerRemoved(gone.label)}</UndoNotice>
       )}
     </section>
   );
 }
 
-function MarkerEditor({ marker, onSave, onLeave }: { marker: Marker; onSave: (label: string) => void; onLeave: () => void }) {
-  const words = useMediaWords();
-  const [text, setText] = useState(marker.label);
-  const input = useRef<HTMLInputElement>(null);
-  const left = useRef(false);
-  useEffect(() => input.current?.select(), []);
-  const settle = (save: boolean) => {
-    // 回车之后输入框消失，还会再来一次 blur
-    if (left.current) return;
-    left.current = true;
-    if (save && text.trim() && text.trim() !== marker.label) onSave(text.trim());
-    else onLeave();
-  };
-  const keys = (event: KeyboardEvent) => {
-    if (isComposing(event)) return;
-    if (event.key === "Enter") settle(true);
-    else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      settle(false);
-    }
-  };
-  return <Input size="sm" ref={input} value={text} aria-label={words.markerLabel} onChange={setText} onKeyDown={keys} onBlur={() => settle(true)} />;
-}

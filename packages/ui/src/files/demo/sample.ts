@@ -1,4 +1,4 @@
-import type { FileEntry, FileTag, FileVersion, PathSegment } from "../index.ts";
+import type { FileEntry, FileTag, PathSegment, Version } from "../index.ts";
 
 /* 示例讲一件事：几个人一起办冬日市集。所有时间都相对打开页面的那一刻。 */
 
@@ -100,16 +100,16 @@ export const people = {
   budget: { name: "预算助手", kind: "agent", hue: 7 },
 } as const;
 
-export const versions: readonly FileVersion[] = [
-  { id: "v12", at: ago(12), actor: people.man, size: 1.4 * MB, summary: "入场时间从一点改成两点，补了雨雪天的安排。" },
-  { id: "v11", at: ago(40), actor: people.writer, size: 1.39 * MB, summary: "按核对意见改了三处错字。" },
-  { id: "v10", at: ago(3 * hour), actor: people.writer, size: 1.38 * MB, name: "发给场地方的", pinned: true, summary: "第一次对外发出。" },
-  { id: "v9", at: ago(day + 2 * hour), actor: people.man, size: 1.31 * MB },
-  { id: "v8", at: ago(day + 2 * hour + 14), actor: people.man, size: 1.31 * MB },
-  { id: "v7", at: ago(day + 2 * hour + 31), actor: people.man, size: 1.3 * MB },
-  { id: "v6", at: ago(day + 2 * hour + 52), actor: people.man, size: 1.27 * MB },
-  { id: "v5", at: ago(day + 5 * hour), actor: people.ye, size: 1.2 * MB, restoredFrom: "v3", summary: "摊位编号改乱了，先换回来。" },
-  { id: "v4", at: ago(3 * day), actor: people.writer, size: 1.22 * MB, summary: "重排了摊位编号。" },
-  { id: "v3", at: ago(3 * day + 4 * hour), actor: people.man, size: 1.2 * MB, name: "大家都同意的那版" },
-  { id: "v1", at: ago(9 * day), actor: people.man, size: 0.8 * MB, gone: true },
+export const versions: readonly Version[] = [
+  { id: "v1", at: ago(9 * day), by: people.man, size: 0.8 * MB, gone: true },
+  { id: "v3", at: ago(3 * day + 4 * hour), by: people.man, size: 1.2 * MB, name: "大家都同意的那版" },
+  { id: "v4", at: ago(3 * day), by: people.writer, size: 1.22 * MB, summary: "重排了摊位编号。" },
+  { id: "v5", at: ago(day + 5 * hour), by: people.ye, size: 1.2 * MB, restoredFrom: "v3", summary: "摊位编号改乱了，先换回来。" },
+  { id: "v6", at: ago(day + 2 * hour + 52), by: people.man, size: 1.27 * MB },
+  { id: "v7", at: ago(day + 2 * hour + 31), by: people.man, size: 1.3 * MB },
+  { id: "v8", at: ago(day + 2 * hour + 14), by: people.man, size: 1.31 * MB },
+  { id: "v9", at: ago(day + 2 * hour), by: people.man, size: 1.31 * MB },
+  { id: "v10", at: ago(3 * hour), by: people.writer, size: 1.38 * MB, name: "发给场地方的", pinned: true, summary: "第一次对外发出。" },
+  { id: "v11", at: ago(40), by: people.writer, size: 1.39 * MB, summary: "按核对意见改了三处错字。" },
+  { id: "v12", at: ago(12), by: people.man, size: 1.4 * MB, summary: "入场时间从一点改成两点，补了雨雪天的安排。" },
 ];

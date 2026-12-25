@@ -1,4 +1,4 @@
-export { FormsProvider, useFormsSettings, useWords, zh, en } from "./core/words.tsx";
+export { FormsProvider, formsWords, useFormsSettings, useWords } from "./core/words.tsx";
 export type { FormsProviderProps, FormsSettings, Words } from "./core/words.tsx";
 export type { ChangeMeta, ChangeReason, Size, ValueChange } from "./core/base.ts";
 export { matchText } from "./core/match.ts";
@@ -17,8 +17,8 @@ export {
 } from "./form/rules.ts";
 export type { Issue, Rule, RuleContext, RuleResult } from "./form/rules.ts";
 
-export { InlineEdit, PasswordField, passwordStrength, SearchField, TextArea, TextField } from "./inputs/Text.tsx";
-export type { InlineEditProps, PasswordFieldProps, SearchFieldProps, TextAreaProps, TextFieldProps } from "./inputs/Text.tsx";
+export { PasswordField, passwordStrength, SearchField, TextArea, TextField } from "./inputs/Text.tsx";
+export type { PasswordFieldProps, SearchFieldProps, TextAreaProps, TextFieldProps } from "./inputs/Text.tsx";
 export { calculate, NumberField } from "./inputs/Number.tsx";
 export type { NumberFieldProps } from "./inputs/Number.tsx";
 export { RangeSlider, Slider } from "./inputs/Slider.tsx";
@@ -72,3 +72,5 @@ export { useSelection } from "./selection/useSelection.ts";
 export type { Selection, SelectionOptions } from "./selection/useSelection.ts";
 export { useReorder } from "./core/reorder.ts";
 export type { ReorderOptions } from "./core/reorder.ts";
+
+export { InlineEdit, InlineField, type InlineFieldProps } from "./inputs/Inline.tsx";

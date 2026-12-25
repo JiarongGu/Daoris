@@ -1,3 +1,4 @@
+export { InlineEdit } from "../../forms/inputs/Inline.tsx";
 // 别的目录已经做好的部件都从这一处引入。对方改名或搬家时只改这个文件。
 export { announce } from "../../foundation/announce.ts";
 export { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
@@ -22,6 +23,6 @@ export { Checkbox, Chips, RadioGroup, Segmented, Switch } from "../../forms/choi
 export { Field, FieldInside } from "../../forms/field/Field.tsx";
 export { NumberField } from "../../forms/inputs/Number.tsx";
 export { PinField } from "../../forms/inputs/Special.tsx";
-export { InlineEdit, PasswordField, SearchField, TextArea, TextField } from "../../forms/inputs/Text.tsx";
+export { PasswordField, SearchField, TextArea, TextField } from "../../forms/inputs/Text.tsx";
 export { Select } from "../../forms/select/Select.tsx";
 export { TokenField } from "../../forms/select/Tokens.tsx";

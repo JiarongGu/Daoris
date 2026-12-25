@@ -1,3 +1,4 @@
+import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { Chip } from "../../foundation/chip.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -5,7 +6,6 @@ import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
 import { toDate } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
-import { EditableTitle } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactSummary } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./library.css";
@@ -197,7 +197,7 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
       <div aria-hidden="true" className="du-artifacts-tile-face">{item.thumbnail ?? <KindMark kind={item.kind} size="lg" />}</div>
       <div className="du-artifacts-tile-text">
         {renaming && onRename
-          ? <EditableTitle as="span" value={item.title} label={t.common.rename} editing onEditingChange={setRenaming} onRename={onRename} />
+          ? <InlineField value={item.title} label={t.common.rename} onCommit={onRename} onClose={() => setRenaming(false)} />
           : <button type="button" className="du-artifacts-tile-open" tabIndex={reachable ? 0 : -1} title={item.title} onFocus={onFocus} onClick={onOpen}><Highlight query={query}>{item.title}</Highlight></button>}
         <p>
           {item.status === "generating" ? <span className="du-artifacts-shimmer">{t.card.generating}</span> : item.status === "failed" ? <span data-problem>{t.card.failed}</span> : <span>{[look.label, item.from].filter(Boolean).join(" · ")}</span>}

@@ -41,5 +41,5 @@ export { DataNotice, type DataNoticeProps, type NoticeKind } from "./state/DataN
 
 // 写法与词。体积、相对时间、时刻组件在 foundation
 export { addDays, dayKey, formatDate, formatDuration, formatMoney, formatNumber, formatPercent, type DateShape, type NumberStyle } from "./core/format.ts";
-export { dataChinese, dataEnglish, DataWordsProvider, type DataWords, type DataWordsProviderProps } from "./core/words.tsx";
+export { dataWords, type DataWords } from "./core/words.tsx";
 export type { DataColor } from "./core/palette.ts";

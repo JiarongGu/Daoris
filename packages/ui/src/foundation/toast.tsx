@@ -1,3 +1,4 @@
+import { useLatest } from "./hooks.ts";
 import {
   createContext, use, useCallback, useEffect, useRef, useState, useSyncExternalStore,
   type AnimationEvent, type ReactNode,
@@ -192,6 +193,34 @@ function ToastCard({ entry, store, paused }: { entry: ToastEntry; store: ToastSt
       </div>
       {action && <Button size="sm" variant="soft" onClick={() => { action.onPress(); dismiss(); }}>{action.label}</Button>}
       <IconButton icon="close" size="xs" label={words.close} hint={false} onClick={dismiss} />
+    </div>
+  );
+}
+
+export interface UndoNoticeProps {
+  children: ReactNode;
+  onUndo?: (() => void) | undefined;
+  /** 自己到点、按关闭或按 Escape。撤销之后由外面收起。 */
+  onClose: () => void;
+  /** 停多久，毫秒。指针或焦点在上面时不走，0 表示一直留着。 */
+  duration?: number;
+  className?: string | undefined;
+}
+
+/** 刚做完一件事，就在原处说一句，给一次撤销的机会。样子和通知一样。换一条时给它新的 key，计时从头来。 */
+export function UndoNotice({ children, onUndo, onClose, duration = 7000, className }: UndoNoticeProps) {
+  const words = useWords(), [held, setHeld] = useState(false), left = useRef(duration), close = useLatest(onClose);
+  useEffect(() => {
+    if (duration <= 0 || held) return;
+    const since = performance.now(), timer = setTimeout(() => close(), left.current);
+    return () => { clearTimeout(timer); left.current = Math.max(1200, left.current - (performance.now() - since)); };
+  }, [duration, held, close]);
+  return (
+    <div role="status" className={cx("du-foundation-toast du-foundation-toast-here", className)} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
+      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
+      <div className="du-foundation-toast-words">{children}</div>
+      {onUndo && <Button size="sm" variant="soft" onClick={onUndo}>{words.undo}</Button>}
+      <IconButton icon="close" size="xs" label={words.close} hint={false} onClick={close} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // Every conversation, and what can be done with one or several of them from the pointer or the keyboard alone: finding, telling apart, putting in place and putting away.
 // What stands beside an open conversation, its details and its minimised panels, is exported from here too, so a desk is put together from one place.
+import { InlineField } from "../forms/inputs/Inline.tsx";
 import { useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from "react";
 import { announce } from "../foundation/announce.ts";
 import { Icon } from "../foundation/icon.tsx";
@@ -13,7 +14,6 @@ import { daysBetween, moment, useNow } from "./core/clock";
 import { arrive, conversationProjectNames, glance, group, narrow, plainListView, seek, seekPlaces, type ConversationArrangement, type ConversationGroup, type ConversationGrouping, type ConversationListItem, type ConversationListView, type ConversationProject, type ConversationSection } from "./core/groups";
 import { composing, stride, useAction, useControlled, useLatest, useSize, useStable } from "./core/hooks";
 import type { ConversationListWords } from "./core/list-words";
-import { NameField } from "./conversation";
 import { intoActs } from "./list/acts";
 import { useCarry, type Landing } from "./list/drag";
 import { Heading, PlaceLine } from "./list/heading";
@@ -462,8 +462,8 @@ export function ConversationList({
     ...onArchive ? [{ type: "separator" as const }, { id: "archive", label: back ? say.unarchive : say.archive, icon: back ? "unarchive" as const : "archive" as const, onSelect: () => void putAway([...picked], !back) }] : [],
     ...onDelete ? [{ id: "delete", label: say.remove, icon: "trash" as const, danger: true, onSelect: () => setSure(true) }] : [],
   ];
-  const titled = (ids: string[], id?: string) => <NameField name={sections.find(one => one.id === id)?.title ?? ""} label={own.sectionName} onClose={() => { if (ids[0]) refocus.current = ids[0]; setTitling(undefined); }}
-    onSave={async title => { if (!onArrange) return; const next: ConversationArrangement = id ? { type: "rename", id, title } : { type: "create", id: newId("section"), title, ids }; await onArrange(next); if (!id && ids.length) { setPicked(new Set()); announce(ids.length > 1 ? own.placedMany(ids.length, `「${title}」`) : own.placed(titleOf(ids[0]!), `「${title}」`)); } }} />;
+  const titled = (ids: string[], id?: string) => <InlineField value={sections.find(one => one.id === id)?.title ?? ""} label={own.sectionName} onClose={() => { if (ids[0]) refocus.current = ids[0]; setTitling(undefined); }}
+    onCommit={async title => { if (!onArrange) return; const next: ConversationArrangement = id ? { type: "rename", id, title } : { type: "create", id: newId("section"), title, ids }; await onArrange(next); if (!id && ids.length) { setPicked(new Set()); announce(ids.length > 1 ? own.placedMany(ids.length, `「${title}」`) : own.placed(titleOf(ids[0]!), `「${title}」`)); } }} />;
   const tops = groups.filter(({ within }) => within === undefined), shelf = projects !== unlisted && view.groupBy === "project" && !filtered(view) ? tops.findIndex(({ kind }) => kind === "project" || kind === "archived") : undefined;
   const lines = tops.filter(({ kind, of }) => kind === "project" && of), keeps = new Set(projects.flatMap(({ id, kept }) => kept ? id : []));
   // The word over the projects is the one over the list where nothing stands before them. It stays when there is no project yet, and what makes the first one is
@@ -491,7 +491,7 @@ export function ConversationList({
           onMenu={entries.length ? event => { event.preventDefault(); setAsked({ of: "group", id, ...menuPlace(event) }); } : undefined} onMore={entries.length ? (at, keyed) => ask({ of: "group", id, at, keyed }) : undefined}
           onCreate={onCreate && (kind === "section" || kind === "project" && (of || titles.has(""))) ? () => onCreate(kind === "section" ? { section: of } : { project: of }) : undefined} />}
       <Fold open={!closed}>
-        {naming && <div className="du-conversation-list-making" data-rooming><NameField name="" label={own.roomName} onClose={() => setRooming(undefined)} onSave={name => onCreateRoom?.(of!, name)} /></div>}
+        {naming && <div className="du-conversation-list-making" data-rooming><InlineField value="" label={own.roomName} onClose={() => setRooming(undefined)} onCommit={name => onCreateRoom?.(of!, name)} /></div>}
         {items.length ? <ul>{shown.map(item => row(item, kind !== "project", id === "yesterday"))}</ul>
           : kind === "project" ? !rooms.length && !naming && <p className="du-conversation-list-hollow">{own.hollow}{onCreate && <button type="button" className="du-conversation-list-more" onClick={() => onCreate({ project: of })}>{own.begin}</button>}</p>
           : <p className="du-conversation-list-hollow">{own.dropHere}</p>}

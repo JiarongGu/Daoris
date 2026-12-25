@@ -98,8 +98,4 @@ export function addDays(value: Moment, count: number): number {
   return day.getTime();
 }
 
-/** 本地日期写成 2026-12-22，适合存进筛选和网址。 */
-export function dayKey(value: Moment): string {
-  const day = new Date(toTime(value));
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-}
+export { dayKey } from "../../foundation/format.ts";

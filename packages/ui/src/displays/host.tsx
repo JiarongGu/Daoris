@@ -6,7 +6,8 @@ import { Link } from "../foundation/text.tsx";
 import { commandKey, cx } from "../foundation/utils.ts";
 import { findRenderer } from "./core.ts";
 import type { Display, DisplayActionEvent, DisplayProblem, DisplayRendererEntry, DisplayRenderers, DisplaySpot, DisplayVisit } from "./types.ts";
-import { displayChinese, type DisplayWords } from "./words.tsx";
+import { displayWords, type DisplayWords } from "./words.tsx";
+import { useTable } from "../foundation/words.tsx";
 import "./displays.css";
 
 /** 一个地址通向哪里。href 有值就能用中键、右键打开。 */
@@ -35,7 +36,6 @@ interface Host {
   act: ((event: DisplayActionEvent) => unknown) | undefined;
   tell: (problem: DisplayProblem) => void;
   again: ((problem: DisplayProblem) => unknown) | undefined;
-  words: DisplayWords;
 }
 
 function roads(placeOf: Host["placeOf"], went: Went | undefined): Pick<Host, "placeOf" | "went" | "visit" | "leads"> {
@@ -62,11 +62,11 @@ function roads(placeOf: Host["placeOf"], went: Went | undefined): Pick<Host, "pl
 
 const alone: Host = {
   find: () => undefined, ...roads(displayPlace, undefined),
-  act: undefined, tell: () => undefined, again: undefined, words: displayChinese,
+  act: undefined, tell: () => undefined, again: undefined,
 };
 
 const HostContext = createContext<Host>(alone);
-export const useHost = (): Host => use(HostContext);
+export const useHost = (): Host & { words: DisplayWords } => ({ ...use(HostContext), words: useTable(displayWords) });
 
 /** 显示一更新就换的部分单独放，没变的块不会跟着重画。 */
 interface Given { displays: readonly Display[]; place: string | undefined }
@@ -94,12 +94,11 @@ export interface DisplayProviderProps {
   onRetry?: (problem: DisplayProblem) => unknown;
   /** 换掉认地址的办法。返回 undefined 的只显示文字，不能点。 */
   places?: (to: string) => DisplayPlace | undefined;
-  words?: Partial<DisplayWords>;
   children?: ReactNode;
 }
 
 /** 告诉里面的面板和分块：用什么画、事情交给谁。可以一层套一层，里层只写不同的部分。 */
-export function DisplayProvider({ renderers, displays, place, onVisit, onAction, onProblem, onRetry, places, words, children }: DisplayProviderProps) {
+export function DisplayProvider({ renderers, displays, place, onVisit, onAction, onProblem, onRetry, places, children }: DisplayProviderProps) {
   const outer = use(HostContext);
   const visited = useLatest(onVisit);
   const acted = useLatest(onAction);
@@ -115,8 +114,7 @@ export function DisplayProvider({ renderers, displays, place, onVisit, onAction,
     act: canAct ? acted : outer.act,
     tell: canTell ? told : outer.tell,
     again: canRetry ? retried : outer.again,
-    words: words ? { ...outer.words, ...words } : outer.words,
-  }), [outer, road, renderers, words, canAct, canTell, canRetry, acted, told, retried]);
+  }), [outer, road, renderers, canAct, canTell, canRetry, acted, told, retried]);
   const known = use(GivenContext);
   const [all, at] = [displays ?? known.displays, place ?? known.place];
   const given = useMemo<Given>(() => ({ displays: all, place: at }), [all, at]);

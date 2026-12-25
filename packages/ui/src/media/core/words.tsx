@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../../foundation/words.tsx";
 import type { CaptionProblem } from "./captions.ts";
 import type { CropHandle } from "./geometry.ts";
 import type { DeckProblem } from "./deck.ts";
@@ -145,7 +145,7 @@ function spoken(seconds: number): string {
   return parts.filter(([value]) => value > 0).map(([value, unit]) => `${value} ${unit}`).join(" ") || "0 秒";
 }
 
-export const mediaChinese: MediaWords = {
+const mediaChinese: MediaWords = {
   close: "关闭",
   cancel: "取消",
   save: "保存",
@@ -282,7 +282,7 @@ export const mediaChinese: MediaWords = {
   factAdded: "添加时间",
 };
 
-export const mediaEnglish: MediaWords = {
+const mediaEnglish: MediaWords = {
   close: "Close",
   cancel: "Cancel",
   save: "Save",
@@ -420,19 +420,5 @@ export const mediaEnglish: MediaWords = {
   factAdded: "Added",
 };
 
-const WordsContext = createContext<MediaWords>(mediaChinese);
-
-export interface MediaWordsProviderProps {
-  /** 覆盖外层词表里的这些句子；整套换成英文传 mediaEnglish。 */
-  words: Partial<MediaWords>;
-  children: ReactNode;
-}
-
-/** 给里面的媒体组件换一套说法。 */
-export function MediaWordsProvider({ words, children }: MediaWordsProviderProps) {
-  const outer = use(WordsContext);
-  const merged = useMemo(() => ({ ...outer, ...words }), [outer, words]);
-  return <WordsContext value={merged}>{children}</WordsContext>;
-}
-
-export const useMediaWords = (): MediaWords => use(WordsContext);
+export const mediaWords = defineWords("media", mediaChinese, mediaEnglish);
+export const useMediaWords = (): MediaWords => useTable(mediaWords);

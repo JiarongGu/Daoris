@@ -1,3 +1,4 @@
+export { InlineEdit } from "../../forms/inputs/Inline.tsx";
 // 别的目录已经做好的部件，都从这一处引入：按钮与图标来自基础层，浮层来自导航，字段来自表单，时间控件来自日历，头像来自会话。
 // 对方改名或搬家时只改这个文件。
 
@@ -19,7 +20,7 @@ export { Popover } from "../../navigation/overlay/Popover";
 export { Checkbox, Chips, RadioGroup, Segmented, Switch, type Choice } from "../../forms/choice/Choice.tsx";
 export { Field } from "../../forms/field/Field.tsx";
 export { NumberField } from "../../forms/inputs/Number.tsx";
-export { InlineEdit, SearchField, TextArea, TextField } from "../../forms/inputs/Text.tsx";
+export { SearchField, TextArea, TextField } from "../../forms/inputs/Text.tsx";
 export { Select } from "../../forms/select/Select.tsx";
 export { DateTimeField } from "../../calendar/DateField.tsx";
 export { TimeField, TimeRangeField } from "../../calendar/TimeField.tsx";

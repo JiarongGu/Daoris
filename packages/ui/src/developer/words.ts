@@ -1,6 +1,5 @@
 /** 这个目录里的部件说的每一句话。先写中文，英文一一对应；应用可以逐句替换。 */
-import { createContext, createElement, use, useMemo, type ReactNode } from "react";
-import { useWords as useSharedWords } from "../foundation/words.tsx";
+import { defineWords, useTable } from "../foundation/words.tsx";
 import type { ChangeStatus } from "./core/diff.ts";
 import type { Severity } from "./core/paths.ts";
 import type { ReviewVerdict } from "./core/review.ts";
@@ -9,7 +8,7 @@ import type { TerminalState } from "./terminal/TerminalView.tsx";
 
 const number = (value: number) => value.toLocaleString("en-US");
 
-export const developerChinese = {
+const developerChinese = {
   /* 共用 */
   failed: "没有完成，请再试一次",
   close: "关闭", cancel: "取消", save: "保存", edit: "编辑", remove: "删除", retry: "重试", more: "更多", collapse: "收起", loading: "正在载入",
@@ -85,7 +84,7 @@ export type DeveloperWords = typeof developerChinese;
 
 const some = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;
 
-export const developerEnglish: DeveloperWords = {
+const developerEnglish: DeveloperWords = {
   failed: "That did not work. Try again",
   close: "Close", cancel: "Cancel", save: "Save", edit: "Edit", remove: "Delete", retry: "Try again", more: "More", collapse: "Collapse", loading: "Loading",
   loadMore: "Load more", copyText: "Copy text", copyPath: "Copy path", copySelected: "Copy selection", copyAll: "Copy all", clearFilter: "Clear filter", nothingLeft: "Nothing matches",
@@ -149,18 +148,5 @@ export const developerEnglish: DeveloperWords = {
   commandCount: (count) => some(count, "command"), runningNow: "A command is running", noCommands: "No commands yet", noCommandsHint: "Type below and press Enter", commandPlaceholder: "Type a command", runCommand: "Run", completion: (text) => `Press Right to complete ${text}`,
 };
 
-const Changes = createContext<Partial<DeveloperWords> | null>(null);
-
-/** 逐句替换；没写到的照 foundation 的语言来。 */
-export function DeveloperWordsProvider({ words, children }: { words: Partial<DeveloperWords>; children: ReactNode }) {
-  const outer = use(Changes);
-  const value = useMemo(() => ({ ...outer, ...words }), [outer, words]);
-  return createElement(Changes, { value }, children);
-}
-
-export function useWords(): DeveloperWords {
-  const { locale } = useSharedWords();
-  const changes = use(Changes);
-  const base = locale.toLowerCase().startsWith("zh") ? developerChinese : developerEnglish;
-  return useMemo(() => changes ? { ...base, ...changes } : base, [base, changes]);
-}
+export const developerWords = defineWords("developer", developerChinese, developerEnglish);
+export const useWords = (): DeveloperWords => useTable(developerWords);

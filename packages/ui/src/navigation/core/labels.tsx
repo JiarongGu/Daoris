@@ -1,8 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../../foundation/words.tsx";
 import type { Size } from "./react";
 
 /** Every word the components say by themselves. Chinese is the one they are written in; a caller replaces any of them. */
-export const zhLabels = {
+const zhLabels = {
   close: "关闭", cancel: "取消", confirm: "确定", retry: "重试", loading: "正在加载", empty: "这里还没有内容", failed: "没有加载出来",
   more: "更多", moreActions: "更多操作", clear: "清除", back: "后退", forward: "前进", rename: "重命名", expand: "展开", collapse: "收起",
   // layout
@@ -35,7 +36,7 @@ export const zhLabels = {
 
 export type NavigationLabels = typeof zhLabels;
 
-export const enLabels: NavigationLabels = {
+const enLabels: NavigationLabels = {
   close: "Close", cancel: "Cancel", confirm: "OK", retry: "Retry", loading: "Loading", empty: "Nothing here yet", failed: "This did not load",
   more: "More", moreActions: "More actions", clear: "Clear", back: "Back", forward: "Forward", rename: "Rename", expand: "Expand", collapse: "Collapse",
   skip: "Skip to main content", sidebar: "Sidebar", inspector: "Details", main: "Main content", statusBar: "Status bar", titleBar: "Title bar",
@@ -60,29 +61,22 @@ export const enLabels: NavigationLabels = {
   recordInvalid: "Add a modifier such as Ctrl or Alt", conflict: name => `Also used by "${name}"`, takeOver: "Use it here", resetOne: "Reset", resetAll: "Reset all", then: "then",
 };
 
-interface Settings { labels: NavigationLabels; size: Size; container: HTMLElement | null }
-const Context = createContext<Settings>({ labels: zhLabels, size: "md", container: null });
+export const navigationWords = defineWords("navigation", zhLabels, enLabels);
+export const useLabels = (): NavigationLabels => useTable(navigationWords);
 
-export interface NavigationProviderProps {
-  /** Words to replace, over the Chinese ones or over a whole other set. */
-  labels?: Partial<NavigationLabels>;
-  /** The size of every component below that is not given its own. */
-  size?: Size;
-  /** Where floating layers are placed. The page's body unless a caller says otherwise. */
-  container?: HTMLElement | null;
-  children: ReactNode;
-}
+interface Settings { size: Size; container: HTMLElement | null }
+const Context = createContext<Settings>({ size: "md", container: null });
 
-export function NavigationProvider({ labels, size, container, children }: NavigationProviderProps) {
+export interface NavigationProviderProps extends Partial<Settings> { children: ReactNode }
+
+/** The size of every component below that is not given its own, and where floating layers are placed: the page's body unless a caller says otherwise. */
+export function NavigationProvider({ size, container, children }: NavigationProviderProps) {
   const above = useContext(Context);
-  const value = useMemo<Settings>(() => ({
-    labels: labels ? { ...above.labels, ...labels } : above.labels, size: size ?? above.size, container: container ?? above.container,
-  }), [above, labels, size, container]);
+  const value = useMemo<Settings>(() => ({ size: size ?? above.size, container: container ?? above.container }), [above, size, container]);
   return <Context value={value}>{children}</Context>;
 }
 
 export const useSettings = () => useContext(Context);
-export const useLabels = () => useContext(Context).labels;
 /** Lines here are tighter than a form's, so a button among them is one size down. */
 export const controlSize = { sm: "xs", md: "sm", lg: "md" } as const satisfies Record<Size, string>;
 export const useSize = (own?: Size): Size => { const { size } = useContext(Context); return own ?? size; };

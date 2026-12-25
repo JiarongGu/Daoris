@@ -1,7 +1,8 @@
+import { VersionHistory } from "../../files/VersionHistory.tsx";
 import { useState } from "react";
 import { Button } from "../core/foundation.ts";
 import {
-  ArtifactCard, ArtifactStage, ArtifactTabs, BrowserActivity, ControlBanner, QuickExport, RevisionList, SiteActionRequest, VersionHistory,
+  ArtifactCard, ArtifactStage, ArtifactTabs, BrowserActivity, ControlBanner, QuickExport, RevisionList, SiteActionRequest,
   type ArtifactKind, type ArtifactSummary, type SiteAction,
 } from "../index.ts";
 import { ago, helper } from "./content.ts";

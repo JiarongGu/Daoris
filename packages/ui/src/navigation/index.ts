@@ -1,6 +1,6 @@
 /** Navigation: the window and its parts, what leads through them, what opens over them, and what can be done. */
 
-export { NavigationProvider, zhLabels, enLabels, type NavigationLabels, type NavigationProviderProps } from "./core/labels";
+export { NavigationProvider, navigationWords, type NavigationLabels, type NavigationProviderProps } from "./core/labels";
 export { floating, type DismissReason } from "./core/layers";
 export type { Align, Side } from "./core/position";
 export type { IconLike } from "./core/icon";

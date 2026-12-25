@@ -1,9 +1,10 @@
+import { Timeline } from "../data/timeline/Timeline.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AnnotatedText, AssigneePicker, Avatar, AvatarStack, Checklist, DiscussionThread, Handoff, Inbox, Participants, PersonChip, Poll,
-  PriorityPicker, Review, ReviewBadge, StatusPicker, TaskBoard, TaskCard, Timeline, Workload, applyChecklistChange, moveCard, translateMove,
+  PriorityPicker, Review, ReviewBadge, StatusPicker, TaskBoard, TaskCard, Workload, applyChecklistChange, moveCard, translateMove,
 } from "./index.ts";
 import type {
   Annotation, AssigneeOption, BoardColumn, BoardMove, ChecklistChange, ChecklistItem, Discussion, HandoffState, InboxItem, Participant,
@@ -704,27 +705,25 @@ function InboxDemo() {
 // ---------- 活动记录 ----------
 
 function TimelineDemo() {
-  const [earlier, setEarlier] = useState(false);
+  const [earlier, setEarlier] = useState<"idle" | "loading" | "error" | "done">("idle");
   const fault = useFault();
+  const by = (person: Person) => ({ actor: person.name, icon: <Avatar person={person} size="xs" decorative /> });
   return (
     <Section title="活动记录" text="一件事从头到尾发生过什么，改动写成「原来 → 现在」。" switches={<Switch on={fault.armed} onClick={fault.toggle}>下次载入失败</Switch>}>
       <div className="du-workspace-demo-grid" data-wide="">
         <Timeline
-          initialCount={4}
-          onLoadEarlier={earlier ? undefined : async () => {
-            await fault.pass();
-            setEarlier(true);
-          }}
+          most={4} time="relative"
+          earlier={earlier === "done" ? undefined : { state: earlier, load: () => { setEarlier("loading"); fault.pass().then(() => setEarlier("done"), () => setEarlier("error")); } }}
           events={[
-            { id: "e1", actor: zhou, text: "改了场地安排", at: ago(20 * 60_000), changes: [{ field: "时段", from: "周六全天", to: "周六上午" }, { field: "备注", to: "下午让给合唱团" }] },
-            { id: "e2", actor: abacus, text: "核对了预算", at: ago(2 * HOUR), tone: "success", detail: "各项合计与分项一致，备用金占 12%。" },
-            { id: "e3", text: "回信截止日前三天，已提醒 6 位没有回信的摊主", at: ago(5 * HOUR), tone: "info" },
-            { id: "e4", actor: he, text: "退回了预算第二版", at: ago(27 * HOUR), tone: "warning", detail: "漏了雨天的帐篷。" },
-            { id: "e5", actor: lin, text: "把摊位数从三十加到四十", at: ago(3 * DAY), changes: [{ field: "摊位", from: "30", to: "40" }] },
-            ...(earlier ? [{ id: "e6", actor: lin, text: "发起了市集筹备", at: ago(12 * DAY) }] : []),
+            { key: "e1", ...by(zhou), title: "改了场地安排", at: ago(20 * 60_000), changes: [{ field: "时段", from: "周六全天", to: "周六上午" }, { field: "备注", to: "下午让给合唱团" }] },
+            { key: "e2", ...by(abacus), title: "核对了预算", at: ago(2 * HOUR), tone: "success", detail: "各项合计与分项一致，备用金占 12%。" },
+            { key: "e3", title: "回信截止日前三天，已提醒 6 位没有回信的摊主", at: ago(5 * HOUR), tone: "info" },
+            { key: "e4", ...by(he), title: "退回了预算第二版", at: ago(27 * HOUR), tone: "warning", note: "漏了雨天的帐篷。" },
+            { key: "e5", ...by(lin), title: "把摊位数从三十加到四十", at: ago(3 * DAY), changes: [{ field: "摊位", from: "30", to: "40" }] },
+            ...(earlier === "done" ? [{ key: "e6", ...by(lin), title: "发起了市集筹备", at: ago(12 * DAY) }] : []),
           ]}
         />
-        <Timeline events={[]} emptyText="这件事还没有动静" />
+        <Timeline events={[]} />
       </div>
     </Section>
   );

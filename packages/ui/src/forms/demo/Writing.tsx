@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, TextButton } from "../../foundation/button.tsx";
 import {
   AttachmentEditor, blockCommands, commandTrigger, Composer, emptyDoc, Field, mentionTrigger, RichEditor, RichText, Segmented, SelectableList, Select, Switch, toMarkdown,
-  useAttachments, zh,
+  useAttachments, formsWords,
 } from "../index.ts";
 import type { ComposerMessage, ComposerReference, Doc, QueuedMessage, Trigger, Upload } from "../index.ts";
 import { files, makePicture, models, pause, people, sample } from "./data.ts";
@@ -23,7 +23,7 @@ function useTriggers(): Trigger[] {
     commandTrigger([
       { value: "review", label: "审阅改动", description: "逐个文件看一遍", group: "命令", keywords: ["review"], run: ({ store }) => store.insert("请审阅当前的改动：") },
       { value: "log", label: "记一笔", group: "命令", run: () => say("命令", "记一笔") },
-      ...blockCommands(zh),
+      ...blockCommands(formsWords.zh),
     ]),
   ], [say]);
 }

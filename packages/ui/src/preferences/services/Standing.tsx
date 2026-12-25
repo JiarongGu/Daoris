@@ -8,7 +8,7 @@ import type { ExtensionItem } from "../extensions.tsx";
 import { gained } from "./changes.ts";
 import { isListed, layerKey, layersOf, phaseOf, pluginWork, shownEntry, standsOf, startsNext, workOf } from "./model.ts";
 import type { LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, ServiceStance, ServiceTarget } from "./types.ts";
-import { serviceChinese, useServiceWords, type ServiceWords } from "./words.tsx";
+import { serviceWords, useServiceWords, type ServiceWords } from "./words.tsx";
 import "./services.css";
 
 interface Look { icon: IconName; tone: Tone }
@@ -152,7 +152,7 @@ const cardTone = { success: "success", warning: "warning", danger: "danger" } as
  * 把一个插件变成扩展目录里的一张卡。卡上的状态只说启用到哪一步，每一层自己说此刻在做什么。
  * 作者、简介、可做的操作由宿主补上：{ ...pluginItem(plugin), author, actions }。
  */
-export function pluginItem(plugin: PluginPair, words: ServiceWords = serviceChinese): ExtensionItem {
+export function pluginItem(plugin: PluginPair, words: ServiceWords = serviceWords.zh): ExtensionItem {
   const entry = shownEntry(plugin), phase = phaseOf(plugin), { tone } = phaseLook[phase];
   return {
     id: plugin.name, title: plugin.name, version: entry.version, installed: isListed(plugin), enabled: startsNext(plugin),

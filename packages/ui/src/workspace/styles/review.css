@@ -270,10 +270,6 @@
 }
 
 /* ---------- 活动记录 ---------- */
-.du-workspace-timeline {
-  display: grid;
-  gap: var(--du-space-3);
-}
 
 .du-workspace-day {
   padding-block: var(--du-space-2) var(--du-space-1);
@@ -282,86 +278,4 @@
   font-weight: var(--du-weight-medium);
 }
 
-.du-workspace-event {
-  position: relative;
-  display: flex;
-  gap: var(--du-space-3);
-  padding-block-end: var(--du-space-3);
-}
-
 /* 连线只在同一天的两条之间 */
-.du-workspace-event:not(:last-child)::before {
-  position: absolute;
-  inset-block: 26px 2px;
-  inset-inline-start: 11px;
-  inline-size: 1px;
-  background: var(--du-line);
-  content: "";
-}
-
-.du-workspace-event-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 22px;
-  block-size: 22px;
-}
-
-.du-workspace-event[data-tone="success"] > .du-workspace-event-mark { color: var(--du-success); }
-.du-workspace-event[data-tone="warning"] > .du-workspace-event-mark { color: var(--du-warning); }
-.du-workspace-event[data-tone="danger"] > .du-workspace-event-mark { color: var(--du-danger); }
-
-.du-workspace-event-main {
-  display: grid;
-  flex: 1;
-  gap: var(--du-space-1);
-  min-inline-size: 0;
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-event-main > p {
-  overflow-wrap: anywhere;
-}
-
-.du-workspace-event-main > p > b {
-  margin-inline-end: 0.3em;
-  font-weight: var(--du-weight-medium);
-}
-
-.du-workspace-event-main > p > time {
-  margin-inline-start: var(--du-space-2);
-  color: var(--du-subtle);
-  white-space: nowrap;
-}
-
-.du-workspace-changes > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--du-space-2);
-}
-
-.du-workspace-changes dt {
-  color: var(--du-subtle);
-}
-
-.du-workspace-changes dd {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--du-space-1);
-}
-
-.du-workspace-changes del {
-  color: var(--du-subtle);
-}
-
-.du-workspace-changes ins {
-  text-decoration: none;
-}
-
-.du-workspace-event-detail {
-  padding: var(--du-space-2) var(--du-space-3);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-sunken);
-  overflow-wrap: anywhere;
-}

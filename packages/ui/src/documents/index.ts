@@ -25,7 +25,7 @@ export {
 } from "./core/revise.ts";
 
 /* 文字 */
-export { documentChinese, documentEnglish, DocumentWordsProvider, useDocumentWords, type DocumentWords, type DocumentWordsProviderProps } from "./words.tsx";
+export { documentWords, useDocumentWords, type DocumentWords } from "./words.tsx";
 
 /* 文章 */
 export {

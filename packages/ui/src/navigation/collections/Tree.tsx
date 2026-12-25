@@ -1,3 +1,4 @@
+import { InlineField, type InlineFieldProps } from "../../forms/inputs/Inline.tsx";
 import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
@@ -8,7 +9,7 @@ import { Icon } from "../../foundation/icon.tsx";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Announce, InlineEdit, State, type InlineEditProps } from "../core/parts";
+import { Announce, State } from "../core/parts";
 import type { Box } from "../core/position";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -51,7 +52,7 @@ export interface TreeProps<T = unknown> {
   /** Shows only what matches and the way to it, with the letters marked. Pinyin initials are found too. */
   filter?: string;
   onRename?: (node: TreeNode<T>, name: string) => void;
-  checkName?: (node: TreeNode<T>, name: string) => ReturnType<NonNullable<InlineEditProps["check"]>>;
+  checkName?: (node: TreeNode<T>, name: string) => ReturnType<NonNullable<InlineFieldProps["check"]>>;
   /** Lets nodes be dragged, or moved with Alt and the arrows. `moveNodes` does what it says. */
   onMove?: (ids: string[], target: TreeTarget) => void;
   /** Whether these may go there. A leaf takes nothing in unless this says so. */
@@ -279,8 +280,8 @@ export function Tree<T = unknown>({
               onDoubleClick={event => event.stopPropagation()} aria-hidden="true">{row.branch && <Icon name="chevronRight" />}</span>
             {ticks && <Tick on={mark ?? false} disabled={node.disabled} onPress={() => onTickedChange?.(tick(node, ticks))} />}
             {icon && <span className="du-navigation-row-icon">{drawIcon(icon)}</span>}
-            {renaming === row.id ? <InlineEdit value={node.label} label={labels.rename} stem={!row.branch} check={name => checkName?.(node, name)}
-              onCommit={(name, byKey) => { setRenaming(null); onRename?.(node, name); if (byKey) box.current?.focus({ preventScroll: true }); }} onCancel={byKey => { setRenaming(null); if (byKey) box.current?.focus({ preventScroll: true }); }} />
+            {renaming === row.id ? <InlineField value={node.label} label={labels.rename} stem={!row.branch} check={name => checkName?.(node, name)} onCommit={name => onRename?.(node, name)}
+              onClose={byKey => { setRenaming(null); if (byKey) box.current?.focus({ preventScroll: true }); }} />
               : <span className="du-navigation-row-words" title={node.label}><span className="du-navigation-row-name"><Highlight ranges={ranges}>{node.label}</Highlight></span>{node.description && <span className="du-navigation-row-beside">{node.description}</span>}</span>}
             {node.meta != null && renaming !== row.id && <span className="du-navigation-row-meta">{node.meta}</span>}
             {(actions || menu) && renaming !== row.id && !node.disabled && <span className="du-navigation-row-acts" onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>{actions?.(node)}

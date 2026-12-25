@@ -1,362 +1,196 @@
-import { Badge } from "../foundation/status.tsx";
-import { Input } from "../foundation/input.tsx";
-import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
-import { useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useActing } from "../foundation/act.ts";
+import { Avatar, type PersonKind } from "../foundation/avatar.tsx";
+import { Button, IconButton } from "../foundation/button.tsx";
+import { CheckInput } from "../foundation/check.tsx";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
-import { Spinner } from "../foundation/spinner.tsx";
+import { Callout } from "../foundation/feedback.tsx";
+import { dayKey, formatBytes, type Moment } from "../foundation/format.ts";
 import { Icon } from "../foundation/icon.tsx";
-import { Button } from "../foundation/button.tsx";
-import "./base.css";
-import "./history.css";
-import { hueVars } from "./columns.tsx";
-import { daysApart, formatBytes, formatDay, formatFullTime, formatTimeOfDay, formatWhen, toDate } from "./format.ts";
-import { composing, cx, useControlled, useNow } from "./hooks.ts";
-import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { SkeletonRows } from "../foundation/loading.tsx";
-import type { FileHue, FileTime } from "./types.ts";
+import { Person } from "../foundation/person.tsx";
+import { Badge } from "../foundation/status.tsx";
+import { Timestamp } from "../foundation/time.tsx";
+import { cx } from "../foundation/utils.ts";
+import { useWords } from "../foundation/words.tsx";
+import { InlineField } from "../forms/inputs/Inline.tsx";
+import { Menu, type MenuEntryList } from "../navigation/overlay/Menu.tsx";
+import { useFileWords } from "./words.ts";
+import "./versions.css";
 
-export interface FileActor {
-  name: string;
-  /** agent 画成方头像，人画成圆的。 */
-  kind?: "person" | "agent";
-  hue?: FileHue;
-}
+/** 谁改的、谁做的。 */
+export interface VersionAuthor { name: string; kind?: PersonKind; hue?: number; avatar?: ReactNode }
 
-export function Actor({ actor, size }: { actor: FileActor; size?: number }) {
-  return (
-    <span className="du-files-avatar" data-agent={actor.kind === "agent" || undefined} style={{ ...hueVars(actor.hue ?? 6), ...(size ? { width: size, height: size } : {}) }} aria-hidden="true">
-      {[...actor.name][0] ?? "?"}
-    </span>
-  );
-}
-
-export interface FileVersion {
+export interface Version {
   id: string;
-  at: FileTime;
-  actor?: FileActor;
+  /** 第几版。不给就按数组顺序从 1 数。 */
+  number?: number;
+  at?: Moment;
+  by?: VersionAuthor;
   /** 人起的名字，例如“交给印刷厂的”。起了名字的不会被收起。 */
   name?: string;
-  /** 这一版改了什么。 */
+  /** 这一版改了什么，一句话。 */
   summary?: string;
+  /** 促成这一版的那句话。 */
+  request?: string;
+  changes?: { added: number; removed: number };
   size?: number;
-  /** 留着不自动清理。 */
-  pinned?: boolean;
   /** 从哪一版恢复来的。 */
   restoredFrom?: string;
+  /** 正在对外分享的就是这一版。 */
+  published?: boolean;
+  /** 留着不自动清理。 */
+  pinned?: boolean;
   /** 内容已经清掉，只剩记录。 */
   gone?: boolean;
-  cover?: ReactNode;
+  /** 这一版自己有问题，例如打不开。 */
+  problem?: string;
 }
 
-export interface VersionHistoryProps {
-  /** 从新到旧。第一个就是现在的内容。 */
-  versions: readonly FileVersion[];
-  label?: string;
-  selectedId?: string | null;
-  onSelect?: (version: FileVersion) => void;
-  onOpen?: (version: FileVersion) => void;
-  /** 恢复会新增一版，不会抹掉后面的。 */
-  onRestore?: (version: FileVersion) => void;
-  restoringId?: string | null;
-  onName?: (version: FileVersion, name: string) => void;
-  onPin?: (version: FileVersion, pinned: boolean) => void;
-  onDownload?: (version: FileVersion) => void;
-  /** 选两版来比。older 总是较早的那版。 */
-  onCompare?: (older: FileVersion, newer: FileVersion) => void;
-  /** 正在比的两版。 */
-  comparing?: readonly string[];
-  onComparingChange?: (ids: readonly string[]) => void;
-  /** 连着几版没名字时收成一行，默认 3；0 表示不收。 */
-  foldAfter?: number;
-  loading?: boolean;
-  error?: string | null;
-  onRetry?: () => void;
-  hasMore?: boolean;
-  onLoadMore?: () => void;
-  now?: FileTime;
-  className?: string;
+export const versionNumber = (versions: readonly Version[], version: Version): number => version.number ?? versions.indexOf(version) + 1;
+
+export interface VersionHistoryProps<T extends Version = Version> {
+  /** 从旧到新，最后一个是现在的内容。 */
+  versions: readonly T[];
+  /** 正在看的版本。不给就是最新的。 */
+  value?: string | null | undefined;
+  onChange: (id: string) => void;
+  /** 恢复是新建一版，不会丢东西，所以不追问。 */
+  onRestore?: ((version: T) => unknown) | undefined;
+  /** 请求比较。from 是旧的，to 是新的。 */
+  onCompare?: ((from: T, to: T) => void) | undefined;
+  onNameVersion?: ((version: T, name: string) => unknown) | undefined;
+  onPin?: ((version: T, pinned: boolean) => unknown) | undefined;
+  onDuplicate?: ((version: T) => unknown) | undefined;
+  onDownload?: ((version: T) => unknown) | undefined;
+  /** 每一版菜单里另外的动作。 */
+  menuFor?: ((version: T) => MenuEntryList) | undefined;
+  /** 连着几次没有说明的自动保存收成一行，默认 3；0 表示不收。 */
+  foldAfter?: number | undefined;
+  loading?: boolean | undefined;
+  error?: string | null | undefined;
+  onRetry?: (() => unknown) | undefined;
+  /** 还有更早的没取来。 */
+  onLoadMore?: (() => unknown) | undefined;
+  className?: string | undefined;
 }
 
-type Part = { type: "version"; version: FileVersion; index: number } | { type: "fold"; id: string; versions: FileVersion[] };
+const plain = (version: Version) => !version.name && !version.summary && !version.request && !version.pinned && !version.restoredFrom && !version.published && !version.problem;
 
-/** 版本。恢复前先问一次，恢复之后原来的还在，随时能再换回去。 */
-export function VersionHistory(props: VersionHistoryProps) {
-  const { versions, label = "版本", selectedId = null, onSelect, onOpen, onRestore, restoringId = null, onName, onPin, onDownload, onCompare, foldAfter = 3, loading, error, onRetry, hasMore, onLoadMore, className } = props;
-  const [comparing, setComparing] = useControlled<readonly string[]>(props.comparing, [], props.onComparingChange);
-  const [choosing, setChoosing] = useState(false);
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
-  const [asking, setAsking] = useState<string | null>(null);
-  const [naming, setNaming] = useState<string | null>(null);
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const now = useNow(props.now);
-
-  /* 按天分段；同一天里连着的自动保存收成一行。 */
+/** 版本历史，新的在上，按天分段。方向键上下走，回车查看，F2 起名；每一版说清谁、何时、为什么改。 */
+export function VersionHistory<T extends Version>({ versions, value, onChange, onRestore, onCompare, onNameVersion, onPin, onDuplicate, onDownload, menuFor, foldAfter = 3, loading, error, onRetry, onLoadMore, className }: VersionHistoryProps<T>) {
+  const w = useFileWords().version, { locale } = useWords();
+  const list = useRef<HTMLDivElement>(null), act = useActing(w.actionFailed);
+  const [naming, setNaming] = useState<string>(), [opened, setOpened] = useState<ReadonlySet<string>>(new Set()), [picked, setPicked] = useState<readonly string[]>();
+  const latest = versions.at(-1), now = versions.find((version) => version.id === value) ?? latest;
   const days = useMemo(() => {
-    const result: { day: string; parts: Part[] }[] = [];
-    const base = toDate(now) ?? new Date();
-    let last: number | null = null;
-    versions.forEach((version, index) => {
-      const date = toDate(version.at) ?? base;
-      const apart = daysApart(date, base);
-      if (apart !== last) result.push({ day: formatDay(version.at, now), parts: [] });
-      last = apart;
-      result.at(-1)?.parts.push({ type: "version", version, index });
-    });
-    if (foldAfter <= 0) return result;
-    return result.map(({ day, parts }) => {
-      const kept: Part[] = [];
-      let run: FileVersion[] = [];
-      const close = () => {
-        const id = run[0]?.id;
-        if (id !== undefined && run.length >= foldAfter && !opened.has(id)) kept.push({ type: "fold", id, versions: run });
-        else for (const version of run) kept.push({ type: "version", version, index: versions.indexOf(version) });
-        run = [];
-      };
-      for (const part of parts) {
-        if (part.type !== "version") continue;
-        const { version } = part;
-        const plain = part.index > 0 && !version.name && !version.pinned && !version.restoredFrom && version.id !== selectedId && !comparing.includes(version.id);
-        if (plain) run.push(version);
-        else {
-          close();
-          kept.push(part);
-        }
-      }
-      close();
-      return { day, parts: kept };
-    });
-  }, [versions, now, foldAfter, opened, selectedId, comparing]);
-
-  const visible = days.flatMap((day) => day.parts).flatMap((part) => (part.type === "version" ? [part.version] : []));
-  const current = visible.find((version) => version.id === (focusId ?? selectedId))?.id ?? visible[0]?.id ?? null;
-
-  const mark = (id: string) => {
-    const next = comparing.includes(id) ? comparing.filter((one) => one !== id) : [...comparing.slice(-1), id];
-    setComparing(next);
-  };
-  const pair = comparing.length === 2 ? versions.filter((version) => comparing.includes(version.id)) : [];
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (composing(event) || (event.target as Element).closest("input, button")) return;
-    const at = visible.findIndex((version) => version.id === current);
-    const version = visible[at];
-    const go = (to: FileVersion | undefined) => {
-      event.preventDefault();
-      if (!to) return;
-      setFocusId(to.id);
-      Array.from(list.current?.querySelectorAll<HTMLElement>("[data-version]") ?? []).find((element) => element.dataset.version === to.id)?.focus();
+    const out: { key: string; at: Moment | undefined; rows: (T | T[])[] }[] = [];
+    let run: T[] = [];
+    const close = () => {
+      const rows = out.at(-1)?.rows;
+      if (rows) { if (foldAfter > 0 && run.length >= foldAfter && !opened.has(run[0]!.id)) rows.push(run); else rows.push(...run); }
+      run = [];
     };
-    if (event.key === "ArrowDown") go(visible[at + 1]);
-    else if (event.key === "ArrowUp") go(visible[at - 1]);
-    else if (event.key === "Home") go(visible[0]);
-    else if (event.key === "End") go(visible.at(-1));
-    else if ((event.key === "Enter" || event.key === " ") && version) {
-      event.preventDefault();
-      if (choosing) mark(version.id);
-      else if (event.key === "Enter" && selectedId === version.id) onOpen?.(version);
-      else onSelect?.(version);
-    } else if (event.key === "Escape" && (choosing || asking)) {
-      event.preventDefault();
-      event.stopPropagation();
-      setChoosing(false);
-      setComparing([]);
-      setAsking(null);
-    } else if (event.key === "F2" && version && onName) {
-      event.preventDefault();
-      setNaming(version.id);
+    for (const version of [...versions].reverse()) {
+      const key = version.at === undefined ? "" : dayKey(version.at);
+      if (out.at(-1)?.key !== key) { close(); out.push({ key, at: version.at, rows: [] }); }
+      if (plain(version) && version !== latest && version !== now) run.push(version); else { close(); out.at(-1)!.rows.push(version); }
     }
+    close();
+    return out;
+  }, [versions, latest, now, foldAfter, opened]);
+
+  if (error) return <ErrorState title={w.failed} description={error} onRetry={onRetry} />;
+  if (!versions.length) return loading ? <SkeletonRows /> : <Empty icon="history" title={w.none} description={w.noneText} />;
+
+  const titleOf = (version: T) => version.name ?? w.number(versionNumber(versions, version));
+  const walk = (event: KeyboardEvent) => {
+    if (!(event.target as HTMLElement).matches(".du-files-versions-open")) return;
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0, id = (event.target as HTMLElement).closest<HTMLElement>("[data-version]")?.dataset.version;
+    if (event.key === "F2" && onNameVersion && id) { event.preventDefault(); setNaming(id); return; }
+    if (!step) return;
+    event.preventDefault();
+    const all = [...(list.current?.querySelectorAll<HTMLElement>(".du-files-versions-open") ?? [])];
+    all[all.indexOf(event.target as HTMLElement) + step]?.focus();
   };
+  const pick = (id: string) => setPicked((before = []) => before.includes(id) ? before.filter((one) => one !== id) : [...before.slice(-1), id]);
+  const pair = versions.filter((version) => picked?.includes(version.id));
 
-  const row = (version: FileVersion, index: number) => {
-    const isCurrent = index === 0;
-    const picked = comparing.includes(version.id);
-    const source = version.restoredFrom === undefined ? undefined : versions.find((other) => other.id === version.restoredFrom);
-    const items: MenuEntry[] = [];
-    if (onOpen && !version.gone) items.push({ id: "open", label: "打开看看", icon: <Icon name="external" />, onSelect: () => onOpen(version) });
-    if (onRestore && !isCurrent && !version.gone) items.push({ id: "restore", label: "恢复成这一版", icon: <Icon name="undo" />, onSelect: () => setAsking(version.id) });
-    if (onCompare && !isCurrent && !version.gone && versions[0]) {
-      const latest = versions[0];
-      items.push({ id: "compare", label: "和现在的比", icon: <Icon name="columns" />, onSelect: () => onCompare(version, latest) });
-    }
-    items.push({ type: "separator" });
-    if (onName) items.push({ id: "name", label: version.name ? "改名字" : "给这一版起名", icon: <Icon name="edit" />, onSelect: () => setNaming(version.id) });
-    if (onPin) items.push({ id: "pin", label: version.pinned ? "不再一直留着" : "一直留着", icon: <Icon name="pin" />, onSelect: () => onPin(version, !version.pinned) });
-    if (onDownload && !version.gone) items.push({ id: "download", label: "下载这一版", icon: <Icon name="download" />, onSelect: () => onDownload(version) });
-
+  const row = (version: T) => {
+    const isLatest = version === latest, on = version === now, older = versions[versions.indexOf(version) - 1], from = version.restoredFrom ? versions.find((other) => other.id === version.restoredFrom) : undefined;
+    const entries: MenuEntryList = [
+      onRestore && !isLatest && !version.gone && { id: "restore", label: w.restore, description: w.restoreHint, icon: "undo", onSelect: () => void act.run(version.id, () => onRestore(version)) },
+      onCompare && latest && !isLatest && !version.gone && { id: "compare-latest", label: w.compareLatest, icon: "diff", onSelect: () => onCompare(version, latest) },
+      onCompare && older && !older.gone && !version.gone && { id: "compare-previous", label: w.comparePrevious, icon: "diff", onSelect: () => onCompare(older, version) },
+      { type: "separator" },
+      onNameVersion && { id: "name", label: version.name ? w.rename : w.name, icon: "flag", shortcut: "F2", onSelect: () => setNaming(version.id) },
+      onPin && { id: "pin", label: version.pinned ? w.unpin : w.pin, icon: "pin", onSelect: () => void act.run(version.id, () => onPin(version, !version.pinned)) },
+      onDuplicate && !version.gone && { id: "duplicate", label: w.duplicate, icon: "copy", onSelect: () => void act.run(version.id, () => onDuplicate(version)) },
+      onDownload && !version.gone && { id: "download", label: w.download, icon: "download", onSelect: () => void act.run(version.id, () => onDownload(version)) },
+      { type: "separator" },
+      ...(menuFor?.(version) ?? []),
+    ];
     return (
-      <div
-        key={version.id}
-        role="option"
-        data-version={version.id}
-        data-now={isCurrent || undefined}
-        data-named={version.name !== undefined || undefined}
-        data-gone={version.gone || undefined}
-        data-picked={picked || undefined}
-        aria-selected={choosing ? picked : version.id === selectedId}
-        aria-current={isCurrent || undefined}
-        tabIndex={version.id === current ? 0 : -1}
-        className="du-files-version"
-        onFocus={() => setFocusId(version.id)}
-        onClick={(event) => {
-          if ((event.target as Element).closest("button, input, [data-ask]")) return;
-          if (choosing) {
-            if (!version.gone) mark(version.id);
-          } else onSelect?.(version);
-        }}
-        onDoubleClick={(event) => {
-          if (!choosing && !version.gone && !(event.target as Element).closest("button, input")) onOpen?.(version);
-        }}
-      >
-        <span className="du-files-version-dot" aria-hidden="true">
-          {choosing && !version.gone ? <span className="du-files-version-pick">{picked ? (pair[0]?.id === version.id ? "新" : pair.length === 2 ? "旧" : "1") : ""}</span> : null}
-        </span>
-        <div className="du-files-version-main">
-          <div className="du-files-version-line">
-            {naming === version.id ? (
-              <VersionName
-                value={version.name ?? ""}
-                onCommit={(name) => {
-                  setNaming(null);
-                  if (name !== (version.name ?? "")) onName?.(version, name);
-                }}
-                onCancel={() => setNaming(null)}
-              />
-            ) : (
-              <strong title={formatFullTime(version.at)}>{version.name ?? formatTimeOfDay(version.at)}</strong>
+      <li key={version.id} data-version={version.id} data-on={on || undefined} data-gone={version.gone || undefined}>
+        <div className="du-files-versions-line">
+          {picked && !version.gone && <CheckInput className="du-files-versions-pick" checked={picked.includes(version.id)} aria-label={w.pick(titleOf(version))} onChange={() => pick(version.id)} />}
+          {naming === version.id && onNameVersion
+            ? <InlineField value={version.name ?? ""} label={w.name} allowEmpty maxLength={60} onCommit={(name) => onNameVersion(version, name)} onClose={() => setNaming(undefined)} />
+            : (
+              <button type="button" className="du-files-versions-open" aria-current={on ? "true" : undefined} onClick={() => picked ? version.gone || pick(version.id) : onChange(version.id)}>
+                {titleOf(version)}{version.name && <span>{w.number(versionNumber(versions, version))}</span>}
+              </button>
             )}
-            {isCurrent && <Badge size="sm" tone="accent">现在的</Badge>}
-            {version.pinned && <Icon name="pin" size="xs" className="du-files-version-pin" label="一直留着" />}
-          </div>
-          <p className="du-files-version-meta">
-            {version.actor && (
-              <span>
-                <Actor actor={version.actor} size={15} />
-                {version.actor.name}
-              </span>
-            )}
-            {version.name && <span>{formatTimeOfDay(version.at)}</span>}
-            {version.size !== undefined && <span className="du-files-num">{formatBytes(version.size)}</span>}
-            {version.gone && <span>内容已清理</span>}
-          </p>
-          {source && <p className="du-files-version-from">恢复自{source.name ? `“${source.name}”` : ` ${formatWhen(source.at, now)} 的版本`}</p>}
-          {version.summary && <p className="du-files-version-text">{version.summary}</p>}
-          {asking === version.id && (
-            <div className="du-files-ask" data-ask role="group" aria-label="确认恢复">
-              <p>恢复成这一版？现在的内容会留成一个版本，还能换回来。</p>
-              <div>
-                <Button size="sm" variant="solid" autoFocus onClick={() => {
-                    setAsking(null);
-                    onRestore?.(version);
-                  }}>
-                  恢复
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>
-                  先不
-                </Button>
-              </div>
-            </div>
-          )}
+          {isLatest && <Badge size="sm">{w.latest}</Badge>}
+          {version.published && <Badge size="sm" tone="success">{w.published}</Badge>}
+          {version.pinned && <Icon name="pin" size="xs" label={w.pinned} />}
+          <span className="du-files-versions-menu"><Menu label={w.more(titleOf(version))} entries={entries} align="end" trigger={<IconButton icon="more" label={w.more(titleOf(version))} size="xs" busy={act.busy === version.id} />} /></span>
         </div>
-        {restoringId === version.id ? <Spinner size="sm" label="正在恢复" /> : !choosing && items.length > 0 && <MenuButton label={`${version.name ?? formatFullTime(version.at)} 的操作`} entries={items} align="end" size="sm" className="du-files-version-more" />}
-      </div>
+        {(version.summary || from) && <p>{version.summary ?? w.restoredFrom(versionNumber(versions, from!))}</p>}
+        {version.request && <blockquote>{version.request}</blockquote>}
+        {version.problem && <p className="du-files-versions-problem"><Icon name="alert" size="sm" />{version.problem}</p>}
+        <div className="du-files-versions-meta">
+          {version.by && <Person name={version.by.name} avatar={version.by.avatar ?? <Avatar decorative kind={version.by.kind ?? "person"} hue={version.by.hue} name={version.by.name} size="xs" />} />}
+          {version.at !== undefined && <Timestamp at={version.at} />}
+          {version.size !== undefined && <span>{formatBytes(version.size, locale)}</span>}
+          {version.changes && <ChangeCount {...version.changes} />}
+          {version.gone && <span>{w.gone}</span>}
+        </div>
+      </li>
     );
   };
 
   return (
-    <section aria-label={label} className={cx("du-files-root du-files-versions", className)} data-choosing={choosing || undefined}>
-      {onCompare && versions.length > 1 && (
+    <div className={cx("du-files-versions", className)} role="group" aria-label={w.title}>
+      {onCompare && versions.length > 2 && (
         <div className="du-files-versions-bar">
-          {choosing ? (
-            <>
-              <span role="status">{comparing.length === 0 ? "选两版来比" : comparing.length === 1 ? "再选一版" : "选好了"}</span>
-              <Button size="sm" variant="ghost" onClick={() => {
-                  setChoosing(false);
-                  setComparing([]);
-                }}>
-                取消
-              </Button>
-              <Button size="sm" variant="solid" disabled={pair.length !== 2} onClick={() => pair[0] && pair[1] && onCompare(pair[1], pair[0])}>
-                比一比
-              </Button>
-            </>
-          ) : (
-            <>
-              <span>{versions.length} 个版本</span>
-              <Button size="sm" variant="ghost" icon="columns" onClick={() => setChoosing(true)}>
-                选两版比较
-              </Button>
-            </>
-          )}
+          {picked ? <>
+            <span role="status">{w.choosing(pair.length)}</span>
+            <CancelButton onClick={() => setPicked(undefined)} />
+            <Button size="sm" variant="solid" disabled={pair.length !== 2} onClick={() => onCompare(pair[0]!, pair[1]!)}>{w.compare}</Button>
+          </> : <Button size="sm" variant="ghost" icon="columns" onClick={() => setPicked([])}>{w.choose}</Button>}
         </div>
       )}
-      {error ? (
-        <ErrorState title="没有取到版本" actions={onRetry && <Button size="sm" icon="refresh" busy={loading} onClick={onRetry}>再试一次</Button>} description={error} />
-      ) : versions.length === 0 ? (
-        loading ? (
-          <SkeletonRows rows={4} label="正在取版本" />
-        ) : (
-          <Empty art={<Icon name="clock" size="xl" />} title="还没有旧版本" description="改过一次之后，这里会留下之前的样子。" />
-        )
-      ) : (
-        <div ref={list} role="listbox" aria-label={label} aria-multiselectable={choosing || undefined} className="du-files-versions-list" onKeyDown={onKeyDown}>
-          {days.map(({ day, parts }) => (
-            <div key={day} role="group" aria-label={day}>
-              <p className="du-files-day" aria-hidden="true">
-                {day}
-              </p>
-              {parts.map((part) =>
-                part.type === "version" ? (
-                  row(part.version, part.index)
-                ) : (
-                  <button key={`fold-${part.id}`} type="button" className="du-files-version-fold" onClick={() => setOpened((before) => new Set([...before, part.id]))}>
-                    <span aria-hidden="true" />
-                    {part.versions.length} 次自动保存，{formatTimeOfDay(part.versions.at(-1)?.at)} 到 {formatTimeOfDay(part.versions[0]?.at)}
-                  </button>
-                ),
-              )}
-            </div>
-          ))}
-          {hasMore && onLoadMore && (
-            <Button size="sm" variant="ghost" busy={loading} onClick={onLoadMore} className="du-files-history-more">
-              再往前看
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
+      {act.problem && <Callout size="sm" tone="danger" live onDismiss={act.clear}>{act.problem}</Callout>}
+      <div ref={list} onKeyDown={walk}>
+        {days.map((day) => (
+          <section key={day.key || "all"}>
+            {day.at !== undefined && days.length > 1 && <h4><Timestamp look="date" hint={false} at={day.at} /></h4>}
+            <ol>{day.rows.map((one) => Array.isArray(one)
+              ? <li key={one[0]!.id} data-folded><Button size="xs" variant="ghost" icon="chevronDown" onClick={() => setOpened(new Set([...opened, one[0]!.id]))}>{w.folded(one.length)}</Button></li>
+              : row(one))}</ol>
+          </section>
+        ))}
+      </div>
+      {onLoadMore && <Button size="sm" variant="ghost" block busy={loading} action={onLoadMore}>{w.earlier}</Button>}
+    </div>
   );
 }
 
-function VersionName({ value, onCommit, onCancel }: { value: string; onCommit: (name: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState(value);
-  const done = useRef(false);
-  const id = useId();
-  const finish = (save: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    if (save) onCommit(text.trim());
-    else onCancel();
-  };
-  return (
-    <Input
-      id={id}
-      autoFocus
-      className="du-files-rename-input"
-      aria-label="这一版的名字"
-      placeholder="例如：交给印刷厂的"
-      maxLength={60}
-      value={text}
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={setText}
-      onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (composing(event)) return;
-        if (event.key === "Enter") finish(true);
-        else if (event.key === "Escape") finish(false);
-      }}
-    />
-  );
+const CancelButton = ({ onClick }: { onClick: () => void }) => <Button size="sm" variant="ghost" onClick={onClick}>{useWords().cancel}</Button>;
+
+/** 增减行数。颜色之外还有正负号。 */
+export function ChangeCount({ added, removed }: { added: number; removed: number }) {
+  const { version: w } = useFileWords();
+  return <span className="du-files-changes" role="img" aria-label={w.changes(added, removed)}><span>+{added}</span><span>−{removed}</span></span>;
 }

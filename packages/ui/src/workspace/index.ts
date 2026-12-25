@@ -54,5 +54,3 @@ export type { InboxProps } from "./Inbox.tsx";
 export { INBOX_FILTERS, snoozeChoices } from "./inboxModel.ts";
 export type { InboxAction, InboxFilter, InboxItem, SnoozeChoice } from "./inboxModel.ts";
 
-export { Timeline } from "./Timeline.tsx";
-export type { ActivityChange, ActivityEvent, TimelineProps } from "./Timeline.tsx";

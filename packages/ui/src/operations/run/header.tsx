@@ -36,7 +36,7 @@ export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, onDue, no
       {above && <div className="du-operations-header-above">{above}</div>}
       <div className="du-operations-header-main">
         <div className="du-operations-header-words">
-          <h2>{onRename ? <InlineEdit value={run.title} name={words.rename} onCommit={async (title) => { await onRename(run.id, title); }} /> : run.title}</h2>
+          <h2>{onRename ? <InlineEdit value={run.title} label={words.rename} onCommit={async (title) => { await onRename(run.id, title); }} /> : run.title}</h2>
           <div className="du-operations-header-facts">
             <PhaseTag phase={run.phase} />
             <Who who={run.who} maker />

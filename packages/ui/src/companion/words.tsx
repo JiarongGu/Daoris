@@ -1,9 +1,9 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../foundation/words.tsx";
 import type { LinkFault } from "./core/link.ts";
 import type { AppLink, CompanionStatus, DesktopNotice, DropKind, MaterialKind, RegionMode, ReturnDelivery, SourceState } from "./types.ts";
 
 /** 桌面伴随组件自己会说的话。默认中文；换语言时整套或逐组替换。 */
-export const companionChinese = {
+const companionChinese = {
   locale: "zh-Hans-CN",
   failed: "没有办成，再试一次",
   close: "关闭",
@@ -92,7 +92,7 @@ export const companionChinese = {
 
 export type CompanionWords = typeof companionChinese;
 
-export const companionEnglish: CompanionWords = {
+const companionEnglish: CompanionWords = {
   locale: "en",
   failed: "That did not work. Try again.",
   close: "Close",
@@ -174,25 +174,5 @@ export const companionEnglish: CompanionWords = {
   },
 };
 
-const WordsContext = createContext<CompanionWords>(companionChinese);
-
-export interface CompanionWordsProviderProps {
-  /** 在外层的词表上按组覆盖。 */
-  words: { [Group in keyof CompanionWords]?: CompanionWords[Group] extends object ? Partial<CompanionWords[Group]> : CompanionWords[Group] };
-  children: ReactNode;
-}
-
-export function CompanionWordsProvider({ words, children }: CompanionWordsProviderProps) {
-  const outer = use(WordsContext);
-  const merged = useMemo(() => {
-    const next: Record<string, unknown> = { ...outer };
-    for (const [group, value] of Object.entries(words)) {
-      const base = outer[group as keyof CompanionWords];
-      next[group] = typeof base === "object" && typeof value === "object" ? { ...base, ...value } : value;
-    }
-    return next as CompanionWords;
-  }, [outer, words]);
-  return <WordsContext value={merged}>{children}</WordsContext>;
-}
-
-export const useCompanionWords = (): CompanionWords => use(WordsContext);
+export const companionWords = defineWords("companion", companionChinese, companionEnglish);
+export const useCompanionWords = (): CompanionWords => useTable(companionWords);

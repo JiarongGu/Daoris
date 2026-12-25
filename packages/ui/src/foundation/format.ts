@@ -124,3 +124,9 @@ export function formatShare(share: number | null | undefined, locale = "zh-Hans-
   const near = (rounded === 0 && share !== 0) || (rounded === 100 && share !== 1);
   return numberFormat(locale, { style: "percent", maximumFractionDigits: near ? 1 : digits }).format(share < 1 ? Math.min(0.999, share) : share);
 }
+
+/** 哪一天，用来分段：2026-12-26。 */
+export function dayKey(value: Moment): string {
+  const date = new Date(toTime(value));
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}

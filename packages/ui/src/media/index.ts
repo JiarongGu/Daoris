@@ -27,7 +27,7 @@ export { renderCrop, type CropOutput, type CropValue } from "./core/crop.ts";
 export { useObjectUrl } from "./core/source.ts";
 export { describeFile, kindOf, releaseAsset, type AssetStatus, type MediaAsset } from "./core/asset.ts";
 export { formatBytes, formatTime, parseTime, type TimeFormat } from "./core/time.ts";
-export { mediaChinese, mediaEnglish, MediaWordsProvider, useMediaWords, type MediaWords, type MediaWordsProviderProps } from "./core/words.tsx";
+export { mediaWords, useMediaWords, type MediaWords } from "./core/words.tsx";
 export type { AlbumLayout } from "./core/geometry.ts";
 export type {
   CaptionTrack, Chapter, Cue, Marker, MarkerTone, MediaKind, PictureItem, Point, Rect, Size, Span,

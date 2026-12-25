@@ -1,3 +1,4 @@
+import type { Version } from "../files/VersionHistory.tsx";
 import type { ReactNode } from "react";
 import type { IconSource } from "./core/foundation.ts";
 
@@ -28,26 +29,8 @@ export interface KindLook {
  */
 export type ArtifactStatus = "generating" | "ready" | "failed" | "stopped" | "blocked";
 
-export interface ArtifactVersion {
-  id: string;
-  /** 第几版。不给就按数组顺序从 1 数。 */
-  number?: number;
-  at?: When;
-  by?: Actor;
-  /** 这一版改了什么，一句话。 */
-  summary?: string;
-  /** 促成这一版的那句话。 */
-  request?: string;
-  /** 起过名字的版本，历史里会更显眼。 */
-  name?: string;
-  changes?: { added: number; removed: number };
-  /** 从哪一版恢复来的。 */
-  restoredFrom?: string;
-  /** 正在对外分享的就是这一版。 */
-  published?: boolean;
-  /** 这一版自己有问题，例如打不开。 */
-  problem?: string;
-}
+/** 一版。样子和文件的版本一样。 */
+export type ArtifactVersion = Version;
 
 export interface ArtifactSummary {
   id: string;

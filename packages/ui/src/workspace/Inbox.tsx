@@ -1,3 +1,4 @@
+import { UndoNotice } from "../foundation/toast.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { Avatar } from "./People.tsx";
 import { useAnnouncer, useControlled, useNow } from "./internal/hooks.ts";
 import { hasModifier, isComposing, messageOf } from "./internal/util.ts";
 import { clock, dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
-import { LiveRegion, UndoBar } from "./internal/Feedback.tsx";
+import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { SkeletonRows } from "../foundation/loading.tsx";
@@ -313,9 +314,9 @@ export function Inbox({
           )}
         </div>
         {archived.length > 0 && onRestore && (
-          <UndoBar
+          <UndoNotice
             key={archived.join()}
-            onExpire={() => setArchived([])}
+            onClose={() => setArchived([])}
             onUndo={() => {
               const back = archived;
               wanted.current = back[0] ?? null;
@@ -326,7 +327,7 @@ export function Inbox({
             }}
           >
             已归档 {archived.length} 条
-          </UndoBar>
+          </UndoNotice>
         )}
       </div>
       {split && (

@@ -1,6 +1,5 @@
 /** 这个目录里的部件说的每一句话。先写中文，英文一一对应；应用可以逐句替换。 */
-import { createContext, use, useMemo } from "react";
-import { useWords as useSharedWords } from "../foundation/words.tsx";
+import { defineWords, useTable } from "../foundation/words.tsx";
 import type { OutputExtent, OutputKind, OutputSection, OutputState } from "./types.ts";
 
 type Unit = OutputExtent["unit"];
@@ -12,7 +11,7 @@ const names: Record<Unit, string> = { line: "line", row: "row", page: "page", it
 const counted = (value: number, unit: Unit) => `${n(value)} ${names[unit]}${value === 1 ? "" : "s"}`;
 const many = (value: number, one: string, more = `${one}s`) => `${n(value)} ${value === 1 ? one : more}`;
 
-export const outputsChinese = {
+const outputsChinese = {
   /* 总称 */
   outputs: "产出", outputsCount: (total: number, unseen: number) => [total ? `产出，交付 ${total} 项` : "产出", unseen && `${unseen} 项没看过`].filter(Boolean).join("，"),
   kinds: {
@@ -59,7 +58,7 @@ export const outputsChinese = {
 
 export type OutputsWords = typeof outputsChinese;
 
-export const outputsEnglish: OutputsWords = {
+const outputsEnglish: OutputsWords = {
   outputs: "Outputs", outputsCount: (total, unseen) => ["Outputs", total && many(total, "result"), unseen && `${unseen} not seen yet`].filter(Boolean).join(", "),
   kinds: {
     command: "Command", task: "Background task", tool: "Tool", change: "Changes", document: "Document", report: "Report", sheet: "Sheet", slides: "Slides", image: "Image", page: "Page", artifact: "Artifact", file: "File",
@@ -96,11 +95,5 @@ export const outputsEnglish: OutputsWords = {
   made: (title) => `Ready: ${title}`, broke: (title) => `Failed: ${title}`,
 };
 
-export const WordChanges = createContext<Partial<OutputsWords> | null>(null);
-
-export function useWords(): OutputsWords {
-  const { locale } = useSharedWords();
-  const changes = use(WordChanges);
-  const base = locale.toLowerCase().startsWith("zh") ? outputsChinese : outputsEnglish;
-  return useMemo(() => changes ? { ...base, ...changes } : base, [base, changes]);
-}
+export const outputsWords = defineWords("outputs", outputsChinese, outputsEnglish);
+export const useWords = (): OutputsWords => useTable(outputsWords);

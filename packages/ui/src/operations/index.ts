@@ -1,5 +1,5 @@
-export { OperationsProvider, useOperationsSettings, type OperationsProviderProps, type OperationsSettings, type WordChanges } from "./settings.tsx";
-export { en as operationsEnglish, zh as operationsChinese, type OperationsWords } from "./words.ts";
+export { OperationsProvider, operationsWords, useOperationsSettings, type OperationsProviderProps, type OperationsSettings } from "./settings.tsx";
+export type { OperationsWords } from "./words.ts";
 export type * from "./types.ts";
 
 // 规则：不带界面，宿主和测试也能用

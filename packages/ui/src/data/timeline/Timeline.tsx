@@ -22,6 +22,8 @@ export interface TimelineEvent {
   tone?: Tone;
   /** 正在进行。 */
   live?: boolean;
+  /** 改了哪几项，写成“原来 → 现在”。没有 to 就是清空了。 */
+  changes?: readonly { field: string; from?: string; to?: string }[];
   /** 展开后才看的内容。 */
   detail?: ReactNode;
   /** 右侧的附加信息，如用时。 */
@@ -43,6 +45,8 @@ export interface TimelineProps {
   size?: "sm" | "md";
   onEventOpen?: (key: string) => void;
   current?: string | null;
+  /** 先露出几条，其余点开再看。 */
+  most?: number;
   /** 更早的还没取。 */
   earlier?: { state: "idle" | "loading" | "error"; load: () => void };
   /** 日期吸在滚动容器顶端多远处。 */
@@ -70,19 +74,21 @@ export function foldSimilar(events: readonly TimelineEvent[], open: ReadonlySet<
 }
 
 /** 发生过的事，从上到下一条线。上下方向键逐条走，回车打开或展开。 */
-export function Timeline({ label, events, order = "newest", byDay = true, time = "clock", now = Date.now(), size = "md", onEventOpen, current, earlier, stickyTop = 0, empty, className }: TimelineProps) {
+export function Timeline({ label, events, order = "newest", byDay = true, time = "clock", now = Date.now(), size = "md", onEventOpen, current, most, earlier, stickyTop = 0, empty, className }: TimelineProps) {
   const w = useDataWords();
   const root = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set()), [all, setAll] = useState(false);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const flip = (set: ReadonlySet<string>, key: string) => { const next = new Set(set); if (!next.delete(key)) next.add(key); return next; };
+  const cut = !all && most !== undefined && events.length > most;
   const days = useMemo(() => {
-    const sorted = [...events].sort((a, b) => (toTime(a.at) - toTime(b.at)) * (order === "newest" ? -1 : 1));
+    const whole = [...events].sort((a, b) => (toTime(a.at) - toTime(b.at)) * (order === "newest" ? -1 : 1));
+    const sorted = !cut ? whole : order === "newest" ? whole.slice(0, most) : whole.slice(-most!);
     if (!byDay) return [{ key: "", at: 0, lines: foldSimilar(sorted, unfolded) }];
     const groups = new Map<string, TimelineEvent[]>();
     for (const event of sorted) { const key = dayKey(event.at), list = groups.get(key); if (list) list.push(event); else groups.set(key, [event]); }
     return [...groups].map(([key, list]) => ({ key, at: toTime(list[0]!.at), lines: foldSimilar(list, unfolded) }));
-  }, [events, order, byDay, unfolded]);
+  }, [events, order, byDay, unfolded, cut, most]);
 
   if (!events.length) return empty ?? <DataNotice kind="empty" small />;
   const dayName = (at: number) => { const gap = daysBetween(at, now); const date = formatDate(at, "weekday", w.locale); return gap === 0 ? `${w.today} · ${date}` : gap === 1 ? `${w.yesterday} · ${date}` : date; };
@@ -96,11 +102,12 @@ export function Timeline({ label, events, order = "newest", byDay = true, time =
     event.preventDefault();
     next.focus();
   };
-  const older = earlier && <div className="du-data-timeline-earlier">{earlier.state === "loading" ? <><Spinner />{w.loadingMore}</> : <>{earlier.state === "error" && <span className="du-data-bad">{w.loadFailed}</span>}<Button size="xs" variant="ghost" icon={earlier.state === "error" ? "refresh" : undefined} onClick={earlier.load}>{earlier.state === "error" ? w.retry : w.loadEarlier}</Button></>}</div>;
+  const older = cut ? <div className="du-data-timeline-earlier"><Button size="xs" variant="ghost" icon="chevronDown" onClick={() => setAll(true)}>{w.showMore(events.length - most!)}</Button></div> : earlier && <div className="du-data-timeline-earlier">{earlier.state === "loading" ? <><Spinner />{w.loadingMore}</> : <>{earlier.state === "error" && <span className="du-data-bad">{w.loadFailed}</span>}<Button size="xs" variant="ghost" icon={earlier.state === "error" ? "refresh" : undefined} onClick={earlier.load}>{earlier.state === "error" ? w.retry : w.loadEarlier}</Button></>}</div>;
 
   const draw = (event: TimelineEvent) => {
     const opens = Boolean(onEventOpen || event.detail), expanded = open.has(event.key);
-    const words = <><span className="du-data-event-title">{event.actor && <b>{event.actor}</b>}<span>{event.title}</span>{event.live && <em>{w.running}</em>}</span>{event.note && <span className="du-data-event-note">{event.note}</span>}</>;
+    const words = <><span className="du-data-event-title">{event.actor && <b>{event.actor}</b>}<span>{event.title}</span>{event.live && <em>{w.running}</em>}</span>{event.note && <span className="du-data-event-note">{event.note}</span>}
+      {event.changes?.length ? <span className="du-data-event-changes">{event.changes.map((change) => <span key={change.field}>{change.field}{change.from !== undefined && <del>{change.from}</del>}<Icon name="arrowRight" size="xs" label={w.changedTo} />{change.to !== undefined ? <ins>{change.to}</ins> : <i>{w.cleared}</i>}</span>)}</span> : null}</>;
     return <li key={event.key} className="du-data-event" data-tone={event.tone} data-live={event.live || undefined} data-current={current === event.key || undefined}>
       <span className="du-data-event-mark" data-icon={event.icon ? "" : undefined} aria-hidden="true">{renderIcon(event.icon, "sm")}</span>
       <div className="du-data-event-body">

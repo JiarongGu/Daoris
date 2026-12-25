@@ -4,19 +4,11 @@
 /* ---- 几选一 ---- */
 
 /* ---- 标题 ---- */
-.du-artifacts-title { position: relative; display: block; min-width: 0; margin: 0; font-size: inherit; font-weight: var(--du-weight-medium); line-height: var(--du-leading-normal); }
-.du-artifacts-title-text, .du-artifacts-title-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-artifacts-title-button { max-width: calc(100% + 6px); margin: 0 0 0 calc(var(--du-space-1h) * -1); padding: var(--du-space-half) var(--du-space-1h); border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; cursor: text; font: inherit; text-align: start; }
-.du-artifacts-title-button:hover { background-color: var(--du-hover); }
-.du-artifacts-title-button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -1px; }
-.du-artifacts-title-input { width: 100%; min-width: 120px; margin: 0 0 0 calc(var(--du-space-1h) * -1); padding: 1px var(--du-space-1); border: 1px solid var(--du-accent); border-radius: var(--du-radius-sm); outline: none; background-color: var(--du-surface); box-shadow: var(--du-focus-field); color: inherit; font: inherit; }
-.du-artifacts-title-input[aria-invalid="true"] { border-color: var(--du-danger); }
+.du-artifacts-title { min-width: 0; margin: 0; overflow: hidden; font-size: inherit; font-weight: var(--du-weight-medium); line-height: var(--du-leading-normal); text-overflow: ellipsis; white-space: nowrap; }
+.du-artifacts-title:has(> .is-editing) { overflow: visible; }
 /* 说明压在副标题的位置上，副标题先让开。 */
-.du-artifacts-title:has(> .du-artifacts-title-problem) + small { visibility: hidden; }
-.du-artifacts-title-problem { position: absolute; z-index: 2; top: calc(100% + 6px); width: max-content; max-width: 280px; box-shadow: 0 0 0 1px var(--du-surface), var(--du-shadow-2); left: -6px; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); background-color: var(--du-danger-soft); color: var(--du-danger-ink); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); white-space: normal; }
 
 /* ---- 时间与人 ---- */
-.du-artifacts-time { color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---- 空 ---- */
 .du-artifacts-empty-icon { display: grid; width: 44px; height: 44px; margin-bottom: var(--du-space-1h); place-items: center; border-radius: var(--du-radius-lg); background-color: var(--du-muted); color: var(--du-subtle); }

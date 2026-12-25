@@ -1,11 +1,1 @@
-.du-navigation-edit { position: relative; display: flex; flex: 1; min-width: 0; }
-.du-navigation-edit-field {
-  width: 100%; min-width: 0; height: calc(var(--du-nav-row) - 8px); margin-inline: calc(var(--du-space-1) * -1) 0; padding: 0 var(--du-space-1);
-  border: 1px solid var(--du-accent); border-radius: var(--du-radius-xs); background: var(--du-surface); color: var(--du-ink); user-select: text;
-}
-.du-navigation-edit-field:focus-visible { outline: 2px solid var(--du-nav-accent-soft); outline-offset: 0; }
-.du-navigation-edit-field[aria-invalid] { border-color: var(--du-danger); }
-.du-navigation-edit-problem {
-  position: absolute; inset-block-start: calc(100% + 4px); inset-inline-start: -5px; z-index: 5; max-width: 280px; padding: var(--du-space-1) var(--du-space-2); white-space: normal;
-  border-radius: var(--du-radius-sm); background: var(--du-danger); color: var(--du-on-danger); font-size: var(--du-nav-small); box-shadow: var(--du-nav-float);
-}
+.du-navigation-row .du-forms-inline, .du-navigation-sidebar-item .du-forms-inline { flex: 0 1 auto; }

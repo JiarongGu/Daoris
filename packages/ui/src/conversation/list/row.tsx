@@ -1,10 +1,10 @@
 // One conversation in the list, and the places in it where the searched words were said.
+import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { memo, useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { previewText } from "@daoris/documents";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { escapePattern } from "../../foundation/utils.ts";
-import { NameField } from "../conversation";
 import { clockTime, moment, when } from "../core/clock";
 import { busy, type ConversationListItem } from "../core/groups";
 import { useAction } from "../core/hooks";
@@ -91,7 +91,7 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acts
 
   if (removing) return <li className="du-conversation-row" data-removing role="alertdialog" aria-label={say.confirmRemove(1)} onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); acts.keep(id); } }}>
     <p>{say.confirmRemove(1)}</p><Problem>{remove.problem}</Problem><div className="du-conversation-acts"><Button size="xs" tone="danger" busy={remove.busy} onClick={() => void remove.run(id)}>{say.remove}</Button><Button size="xs" variant="ghost" ref={keep} disabled={remove.busy} onClick={() => acts.keep(id)}>{words.cancel}</Button></div></li>;
-  if (naming && acts.rename) return <li className="du-conversation-row" data-naming><NameField name={title} label={words.header.renameLabel} onSave={next => acts.rename!(id, next)} onClose={() => acts.named(id)} /></li>;
+  if (naming && acts.rename) return <li className="du-conversation-row" data-naming><InlineField value={title} label={words.header.renameLabel} onCommit={next => acts.rename!(id, next)} onClose={() => acts.named(id)} /></li>;
 
   const said = item.preview ? query ? around(item.preview, query) : previewText(item.preview, 120) : undefined, draftText = draft && item.draftText ? previewText(item.draftText, 120) : undefined;
   // One line under the title at the most: where it belongs when nothing around it says so, then what matters now, which is what it does or waits for, then the

@@ -10,7 +10,7 @@ import { peekOf } from "./core/facts.ts";
 import { bundle, countAfter, isDelivery, isLive, isNews, isSettled, isTrouble, latestOutput, outputsOf, stampOf, standing, type OutputBundle } from "./core/gather.ts";
 import type { ShelfPeekSource } from "./shelf/peek.tsx";
 import type { OutputHandlers, OutputItem, OutputPlacement, OutputSection, OutputsView, OutputTurn } from "./types.ts";
-import { useWords, WordChanges, type OutputsWords } from "./words.ts";
+import { useWords } from "./words.ts";
 
 export interface OutputsState {
   session: string;
@@ -80,7 +80,6 @@ export interface OutputsProviderProps extends OutputHandlers {
   /** 第一次看到一个会话时从哪里开始。可以按会话取出上次存下的。 */
   startView?: Partial<OutputsView> | ((session: string) => Partial<OutputsView> | undefined);
   onViewChange?: (session: string, view: OutputsView) => void;
-  words?: Partial<OutputsWords>;
   /** 做好了、没成时让读屏说一句，默认开。 */
   announces?: boolean;
   children: ReactNode;
@@ -89,13 +88,7 @@ export interface OutputsProviderProps extends OutputHandlers {
 const blank: OutputsView = { placement: "closed", following: false, folded: [], query: "", seen: {} };
 const noTurns: readonly OutputTurn[] = [];
 
-export function OutputsProvider({ words, ...rest }: OutputsProviderProps) {
-  const outer = use(WordChanges);
-  const merged = useMemo(() => words || outer ? { ...outer, ...words } : null, [outer, words]);
-  return <WordChanges value={merged}><Outputs {...rest} /></WordChanges>;
-}
-
-function Outputs({ session, items: all, reference, turns: allTurns = noTurns, waiting = false, startView, onViewChange, announces = true, children, ...given }: Omit<OutputsProviderProps, "words">) {
+export function OutputsProvider({ session, items: all, reference, turns: allTurns = noTurns, waiting = false, startView, onViewChange, announces = true, children, ...given }: OutputsProviderProps) {
   const words = useWords();
   const handlers = useStable<OutputHandlers>(given);
   const items = useMemo(() => outputsOf(all, session), [all, session]);

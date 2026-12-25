@@ -30,7 +30,6 @@
 .du-conversation-header h2 > button:focus-visible { outline-offset: -2px; }
 .du-conversation-header-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: var(--du-leading-dense); }
 .du-conversation-header-acts { flex: none; display: flex; align-items: center; gap: var(--du-space-half); }
-.du-conversation-name-field { display: grid; gap: var(--du-space-half); width: 100%; max-width: 364px; }
 
 /* The outline is a row of marks until the pointer or the keyboard comes to it. */
 .du-conversation-outline { display: none; }

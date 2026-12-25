@@ -1,3 +1,4 @@
+import { InlineField } from "../../forms/inputs/Inline.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
@@ -45,7 +46,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
   const { threads: w, common } = useContextWords();
   const now = useNow(60_000);
   const [query, setQuery] = useState("");
-  const [renaming, setRenaming] = useState<{ id: string; text: string }>();
+  const [renaming, setRenaming] = useState<string>();
   const [deleting, setDeleting] = useState<ProjectConversation>();
   const task = useTask();
   const groups = useMemo(() => {
@@ -57,11 +58,6 @@ export function ProjectConversations({ conversations, status = "ready", error, o
       return days <= 0 ? w.today : days < 7 ? w.week : w.earlier;
     }).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   }, [conversations, query, now, w]);
-  const rename = (each: ProjectConversation) => {
-    const title = renaming?.text.trim();
-    if (!title || title === each.title) { setRenaming(undefined); return; }
-    void task.run(() => onRename?.(each, title)).then((done) => { if (done) setRenaming(undefined); });
-  };
   return (
     <Section id={id} className={className} title={w.title} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>}>
       {children}
@@ -76,10 +72,9 @@ export function ProjectConversations({ conversations, status = "ready", error, o
                 <li key={each.id} className="du-context-thread du-context-hit">
                   {each.by ? <ActorMark actor={each.by} size="sm" /> : <Icon name="chat" size="md" className="du-context-faint" />}
                   <div className="du-context-grow">
-                    {renaming?.id === each.id ? (
-                      <input autoFocus className="du-context-inline du-context-over" aria-label={w.rename} value={renaming.text} onFocus={(event) => event.target.select()} onChange={(event) => setRenaming({ id: each.id, text: event.target.value })} onBlur={() => rename(each)}
-                        onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (event.key === "Enter") rename(each); if (event.key === "Escape") { event.stopPropagation(); setRenaming(undefined); } }} />
-                    ) : (
+                    {renaming === each.id ? (
+                        <InlineField value={each.title} label={w.rename} onCommit={(title) => onRename?.(each, title)} onClose={() => setRenaming(undefined)} />
+                      ) : (
                       <div className="du-context-row">
                         <button type="button" className="du-context-cover du-context-clip" data-unread={each.unread || undefined} onClick={() => onOpen(each)}><Highlight query={query}>{each.title}</Highlight></button>
                         {each.state && each.state !== "done" && <Badge tone={tones[each.state]} icon={each.state === "working" ? <i className="du-context-pulse" /> : undefined}>{w[each.state]}</Badge>}
@@ -91,7 +86,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
                   <div className="du-context-over">
                     <MenuButton label={`${each.title}，${common.more}`} entries={[
                       onPin && { id: "pin", label: each.pinned ? w.unpin : w.pinned, icon: "pin", onSelect: () => void task.run(() => onPin(each, !each.pinned)) },
-                      onRename && { id: "rename", label: w.rename, icon: "edit", onSelect: () => setRenaming({ id: each.id, text: each.title }) },
+                      onRename && { id: "rename", label: w.rename, icon: "edit", onSelect: () => setRenaming(each.id) },
                       onMove && { id: "move", label: w.move, icon: "folder", onSelect: () => onMove(each) },
                       onMoveOut && { id: "out", label: w.moveOut, icon: "logout", onSelect: () => void task.run(() => onMoveOut(each)) },
                       onDelete && { type: "separator" },

@@ -1,5 +1,5 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
-import { useWords } from "../../foundation/words.tsx";
+import { useMemo } from "react";
+import { defineWords, useTable, useWords } from "../../foundation/words.tsx";
 
 /** 数据组件自己会说的话。跟随外层语言，也可以逐句替换。 */
 export interface DataWords {
@@ -32,7 +32,7 @@ export interface DataWords {
   // 指标
   up: string; down: string; flat: string; versus: string; goal: string; noData: string; left: (text: string) => string;
   // 时间线
-  timeline: string; loadEarlier: string; similar: (count: number) => string; hideSimilar: string; running: string; newer: (count: number) => string; spans: string;
+  timeline: string; loadEarlier: string; showMore: (count: number) => string; changedTo: string; cleared: string; similar: (count: number) => string; hideSimilar: string; running: string; newer: (count: number) => string; spans: string;
   // 明细与钻取
   path: string; copyPath: string; copyValue: string; items: (count: number) => string; fields: (count: number) => string; previousItem: string; nextItem: string; closeDetail: string; resizePane: string; trail: string; notSet: string;
   positionOf: (at: number, total: number) => string;
@@ -40,7 +40,7 @@ export interface DataWords {
 
 const grouped = (count: number) => count.toLocaleString("zh-CN");
 
-export const dataChinese: DataWords = {
+const dataChinese: DataWords = {
   loading: "正在取数据", refreshing: "正在更新", retry: "重试", refresh: "刷新",
   empty: "还没有数据", emptyNote: "有了记录之后会出现在这里。", noMatch: "没有符合条件的结果", noMatchNote: "放宽或清除筛选条件再看看。", clearFilters: "清除筛选",
   failed: "数据没有取到", failedNote: "原来的内容没有变，可以再试一次。", denied: "没有查看权限", deniedNote: "请向负责人申请这份数据的访问。", offline: "现在离线", offlineNote: "连上之后会自动更新，先看上次留下的。",
@@ -65,14 +65,14 @@ export const dataChinese: DataWords = {
   unreported: "未报告", noRecord: "没有记录", atLeast: (text) => `至少 ${text}`, partlyRead: "有一部分没有报告，实际不低于这个数", earlierDays: (count) => `更早还有 ${grouped(count)} 天，这里放不下`, inTime: (time) => `${time}后`,
   upLevel: "上一级", previous: "上期", openPart: (name) => `打开${name}`, now: "现在", overview: "总览", clearRange: "取消选区",
   up: "上升", down: "下降", flat: "持平", versus: "较上期", goal: "目标", noData: "暂无数据", left: (text) => `剩余 ${text}`,
-  timeline: "时间线", loadEarlier: "看更早的", similar: (count) => `还有 ${count} 条相近的活动`, hideSimilar: "收起相近的活动", running: "进行中", newer: (count) => `${count} 条新活动`, spans: "时间跨度",
+  timeline: "时间线", loadEarlier: "看更早的", showMore: (count) => `再看 ${count} 条`, changedTo: "改为", cleared: "清空", similar: (count) => `还有 ${count} 条相近的活动`, hideSimilar: "收起相近的活动", running: "进行中", newer: (count) => `${count} 条新活动`, spans: "时间跨度",
   path: "路径", copyPath: "复制路径", copyValue: "复制内容", items: (count) => `${count} 项`, fields: (count) => `${count} 个字段`, previousItem: "上一条", nextItem: "下一条", closeDetail: "关闭详情", resizePane: "调整详情宽度", trail: "当前位置", notSet: "未填写",
   positionOf: (at, total) => `第 ${grouped(at)} 条，共 ${grouped(total)} 条`,
 };
 
 const plural = (count: number, one: string, many = one + "s") => `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
-export const dataEnglish: DataWords = {
+const dataEnglish: DataWords = {
   loading: "Loading data", refreshing: "Updating", retry: "Try again", refresh: "Refresh",
   empty: "Nothing here yet", emptyNote: "Records will appear here once there are some.", noMatch: "No results match", noMatchNote: "Loosen or clear the filters and look again.", clearFilters: "Clear filters",
   failed: "The data did not arrive", failedNote: "Nothing was changed. You can try again.", denied: "You cannot view this", deniedNote: "Ask its owner for access.", offline: "You are offline", offlineNote: "This updates when you reconnect. Showing what was last here.",
@@ -97,27 +97,17 @@ export const dataEnglish: DataWords = {
   unreported: "Unreported", noRecord: "No record", atLeast: (text) => `At least ${text}`, partlyRead: "Part of this was never reported, so it is at least this much", earlierDays: (count) => `${plural(count, "earlier day")} not shown for lack of room`, inTime: (time) => `in ${time}`,
   upLevel: "Up one level", previous: "Previous", openPart: (name) => `Open ${name}`, now: "Now", overview: "Overview", clearRange: "Clear range",
   up: "up", down: "down", flat: "no change", versus: "vs previous", goal: "Goal", noData: "No data", left: (text) => `${text} left`,
-  timeline: "Timeline", loadEarlier: "Show earlier", similar: (count) => `${count} similar activities`, hideSimilar: "Hide similar activities", running: "Running", newer: (count) => `${count} new`, spans: "Spans",
+  timeline: "Timeline", loadEarlier: "Show earlier", showMore: (count) => `Show ${count} more`, changedTo: "changed to", cleared: "cleared", similar: (count) => `${count} similar activities`, hideSimilar: "Hide similar activities", running: "Running", newer: (count) => `${count} new`, spans: "Spans",
   path: "Path", copyPath: "Copy path", copyValue: "Copy value", items: (count) => plural(count, "item"), fields: (count) => plural(count, "field"), previousItem: "Previous", nextItem: "Next", closeDetail: "Close details", resizePane: "Resize details", trail: "Where you are", notSet: "Not set",
   positionOf: (at, total) => `${at} of ${total}`,
 };
 
-const Override = createContext<Partial<DataWords> | null>(null);
+export const dataWords = defineWords("data", dataChinese, dataEnglish);
 
-export interface DataWordsProviderProps { words: Partial<DataWords>; children: ReactNode }
-
-/** 只换其中几句。没给的仍跟随外层语言。 */
-export function DataWordsProvider({ words, children }: DataWordsProviderProps) {
-  const outer = use(Override);
-  const merged = useMemo(() => ({ ...outer, ...words }), [outer, words]);
-  return <Override value={merged}>{children}</Override>;
-}
-
-/** 数据组件的词，加上语言标记和“刚刚”，后两样来自外层，写时间时要用。 */
+/** 数据组件的词，加上语言标记和“刚刚”，写时间时要用。 */
 export type SpokenWords = DataWords & { locale: string; justNow: string };
 
 export function useDataWords(): SpokenWords {
-  const { locale, justNow } = useWords();
-  const override = use(Override);
-  return useMemo(() => ({ ...(locale.toLowerCase().startsWith("zh") ? dataChinese : dataEnglish), ...override, locale, justNow }), [locale, justNow, override]);
+  const { locale, justNow } = useWords(), words = useTable(dataWords);
+  return useMemo(() => ({ ...words, locale, justNow }), [words, locale, justNow]);
 }

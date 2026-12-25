@@ -1,8 +1,7 @@
 // The words of the reading aids: the question kept in sight, the ways back, and the trail behind an answer. Chinese first, English with the same keys.
-import { createContext, use } from "react";
-import { useConversationSettings } from "./provider";
+import { defineWords, useTable } from "../foundation/words.tsx";
 
-export const readingWordsZh = {
+const readingWordsZh = {
   /** 停在顶上的提问 */
   asked: "正在看的回答，对应这一问", toAsk: (text: string) => `回到这一问：${text}`, toSection: (text: string) => `回到这一节的开头：${text}`, previousAsk: "上一段问答", nextAsk: "下一段问答", place: (n: number, all: number) => `第 ${n} 问，共 ${all} 问`,
   /** 回信晚到：它接着的那一问，和从那一问过去的路 */
@@ -20,7 +19,7 @@ export type ReadingWords = typeof readingWordsZh;
 
 const many = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
 
-export const readingWordsEn: ReadingWords = {
+const readingWordsEn: ReadingWords = {
   asked: "The question this answers", toAsk: text => `Back to the question: ${text}`, toSection: text => `Back to the start of this section: ${text}`, previousAsk: "Previous exchange", nextAsk: "Next exchange", place: (n, all) => `Question ${n} of ${all}`,
   late: "Back to an earlier question", lateOf: n => `Back to ${many(n, "earlier thing")}`, lateSent: "Back to a part handed out earlier", later: "Later answer", toLater: text => `To the later answer: ${text}`, toOrigin: "To what it answers", toReply: "Where the reply was read",
   attached: names => `Attached: ${names}`,
@@ -29,11 +28,5 @@ export const readingWordsEn: ReadingWords = {
   letters: n => many(n, "character"), rows: n => many(n, "line"), results: n => many(n, "result"),
 };
 
-const Changed = createContext<Partial<ReadingWords> | undefined>(undefined);
-/** 换掉这里的字。没写的保留原样，语言跟着 `ConversationProvider` 走。 */
-export const ReadingWordsProvider = Changed.Provider;
-
-export function useReadingWords(): ReadingWords {
-  const { locale } = useConversationSettings(), changed = use(Changed), base = locale.toLowerCase().startsWith("zh") ? readingWordsZh : readingWordsEn;
-  return changed ? { ...base, ...changed } : base;
-}
+export const readingWords = defineWords("reading", readingWordsZh, readingWordsEn);
+export const useReadingWords = (): ReadingWords => useTable(readingWords);

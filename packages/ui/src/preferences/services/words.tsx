@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../../foundation/words.tsx";
 import type { LayerWork, PluginPhase, ServiceStance } from "./types.ts";
 
 /** 服务实况这一组自己说的话。时间写法和关闭、重试这类公用的在 foundation 的词表里。 */
@@ -84,7 +84,7 @@ export interface ServiceWords {
 /** 名字以西文结尾时，和后面的汉字之间空一格。 */
 const before = (name: string) => /[\w)]$/.test(name) ? `${name} ` : name;
 
-export const serviceChinese: ServiceWords = {
+const serviceChinese: ServiceWords = {
   contracts: { platform: "系统", drivers: "驱动", formats: "插件格式", services: "服务", displays: "面板" },
   stances: { intercepts: "拦截", takes: "接收", follows: "旁听" },
   stanceAbout: {
@@ -176,7 +176,7 @@ export const serviceChinese: ServiceWords = {
   },
 };
 
-export const serviceEnglish: ServiceWords = {
+const serviceEnglish: ServiceWords = {
   contracts: { platform: "System", drivers: "Driver", formats: "Plugin format", services: "Service", displays: "Panel" },
   stances: { intercepts: "Intercepts", takes: "Takes", follows: "Follows" },
   stanceAbout: {
@@ -268,18 +268,5 @@ export const serviceEnglish: ServiceWords = {
   },
 };
 
-const WordsContext = createContext<ServiceWords>(serviceChinese);
-
-export interface ServiceWordsProviderProps {
-  /** 在外层的词表上覆盖这些句子。整套英文用 serviceEnglish。 */
-  words: Partial<ServiceWords>;
-  children: ReactNode;
-}
-
-export function ServiceWordsProvider({ words, children }: ServiceWordsProviderProps) {
-  const outer = use(WordsContext);
-  const merged = useMemo(() => ({ ...outer, ...words }), [outer, words]);
-  return <WordsContext value={merged}>{children}</WordsContext>;
-}
-
-export const useServiceWords = (): ServiceWords => use(WordsContext);
+export const serviceWords = defineWords("services", serviceChinese, serviceEnglish);
+export const useServiceWords = (): ServiceWords => useTable(serviceWords);

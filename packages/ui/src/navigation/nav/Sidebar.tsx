@@ -1,3 +1,4 @@
+import { InlineField, type InlineFieldProps } from "../../forms/inputs/Inline.tsx";
 import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
@@ -9,7 +10,6 @@ import { useLabels, useSize } from "../core/labels";
 import { IconButton } from "../../foundation/button.tsx";
 import { Hint } from "../../foundation/hint.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { InlineEdit, type InlineEditProps } from "../core/parts";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useWorkspace } from "../layout/Workspace";
 import { Menu, MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
@@ -120,7 +120,7 @@ export interface SidebarItemProps {
   onRenameStart?: () => void;
   onRename?: (next: string) => void;
   onRenameEnd?: () => void;
-  checkName?: InlineEditProps["check"];
+  checkName?: InlineFieldProps["check"];
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -187,7 +187,7 @@ export function SidebarItem({
       }}>
       {branch && <button type="button" className="du-navigation-sidebar-branch" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Icon name="chevronRight" className="du-navigation-sidebar-turn" data-open={open ? "" : undefined} /></button>}
       {renaming ? <span className="du-navigation-sidebar-item" data-renaming="">{mark && <span className="du-navigation-sidebar-icon">{mark}</span>}
-        <InlineEdit value={label} label={labels.rename} check={checkName} onCommit={(next, byKey) => { again.current = byKey; onRename?.(next); onRenameEnd?.(); }} onCancel={byKey => { again.current = byKey; onRenameEnd?.(); }} /></span> : make()}
+        <InlineField value={label} label={labels.rename} check={checkName} onCommit={next => onRename?.(next)} onClose={byKey => { again.current = byKey; onRenameEnd?.(); }} /></span> : make()}
       {!renaming && (menu || actions) && <span className="du-navigation-sidebar-acts">{actions}
         {menu && <Menu align="start" size={size} label={label} entries={entries()} trigger={<IconButton size="xs" tabIndex={-1} icon="more" label={`${labels.moreActions}：${label}`} hint={labels.moreActions} />} />}
       </span>}

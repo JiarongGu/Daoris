@@ -37,7 +37,7 @@ export {
   type OutputBundle, type OutputGroup, type OutputOutline, type OutputStop,
 } from "./core/gather.ts";
 
-export { outputsChinese, outputsEnglish, type OutputsWords } from "./words.ts";
+export { outputsWords, type OutputsWords } from "./words.ts";
 export type {
   OutputChange, OutputColumn, OutputContent, OutputExtent, OutputHandlers, OutputItem, OutputKind, OutputLoadRequest, OutputPiece, OutputPlacement,
   OutputSection, OutputShown, OutputState, OutputsView, OutputTurn,

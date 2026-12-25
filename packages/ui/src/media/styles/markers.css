@@ -137,22 +137,3 @@
     opacity: 1;
   }
 }
-
-.du-media-marker-gone {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-1);
-  padding: var(--du-space-1) var(--du-space-1h) var(--du-space-1) var(--du-space-3);
-  border-top: 1px solid var(--du-line);
-  background: var(--du-muted);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-.du-media-marker-gone > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

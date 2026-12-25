@@ -1,4 +1,5 @@
-import { Input } from "../foundation/input.tsx";
+import { UndoNotice } from "../foundation/toast.tsx";
+import { InlineField } from "../forms/inputs/Inline.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ClipboardEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -13,7 +14,7 @@ import { applyChecklistChange, parseChecklist } from "./checklistModel.ts";
 import { useAnnouncer, useLatest, useNow, useShift } from "./internal/hooks.ts";
 import { arrayMove, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
 import { dueInfo, fullTime } from "./internal/time.ts";
-import { LiveRegion, UndoBar } from "./internal/Feedback.tsx";
+import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/board.css";
 import { SkeletonRows } from "../foundation/loading.tsx";
@@ -287,13 +288,8 @@ export function Checklist({
                     onChange={(on) => send({ type: "toggle", id: item.id, done: on })}
                   />
                 {editing === item.id ? (
-                  <EditText
-                    text={item.text}
-                    onDone={(text, byKey) => {
-                      if (byKey) wanted.current = boxId;
-                      stopEditing(item, text);
-                    }}
-                  />
+                  <InlineField value={item.text} label="修改内容" allowEmpty onCommit={(text) => stopEditing(item, text)}
+                    onClose={(byKey, saved) => { if (byKey) wanted.current = boxId; if (!saved) stopEditing(item, null); }} />
                 ) : (
                   <span className="du-workspace-check-body">
                     <label htmlFor={boxId}>{item.text}</label>
@@ -341,9 +337,9 @@ export function Checklist({
         </ul>
       )}
       {removed && (
-        <UndoBar
+        <UndoNotice
           key={removed.item.id}
-          onExpire={() => setRemoved(null)}
+          onClose={() => setRemoved(null)}
           onUndo={() => {
             wanted.current = `${id}-box-${removed.item.id}`;
             send({ type: "restore", item: removed.item, index: removed.index });
@@ -351,7 +347,7 @@ export function Checklist({
           }}
         >
           已删除「{removed.item.text}」
-        </UndoBar>
+        </UndoNotice>
       )}
       {editable && !loading && (
         <div className="du-workspace-check-add">
@@ -379,37 +375,3 @@ export function Checklist({
   );
 }
 
-/** 就地修改：回车和失焦保存，Esc 放弃。 */
-function EditText({ text, onDone }: { text: string; onDone: (text: string | null, byKey: boolean) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(text);
-  const closed = useRef(false);
-  const close = (next: string | null, byKey: boolean) => {
-    // 回车保存之后元素被移除，浏览器可能再触发一次失焦
-    if (closed.current) return;
-    closed.current = true;
-    onDone(next, byKey);
-  };
-  useEffect(() => {
-    input.current?.focus();
-    input.current?.select();
-  }, []);
-  return (
-    <Input
-      ref={input}
-      className="du-workspace-check-edit"
-      value={value}
-      aria-label="修改内容"
-      onChange={setValue}
-      onBlur={() => close(value, false)}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (isComposing(event)) return;
-        if (event.key === "Enter") close(value, true);
-        else if (event.key === "Escape") close(null, true);
-        else return;
-        event.preventDefault();
-      }}
-    />
-  );
-}

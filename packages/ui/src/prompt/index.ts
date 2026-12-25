@@ -3,7 +3,7 @@ export { Segments } from "../foundation/segments.tsx";
 /* 输入这一侧的全部公开内容。用法见 README.md。 */
 
 export * from "./types.ts";
-export { PromptProvider, en as promptWordsEn, usePromptWords, zh as promptWordsZh, type PromptProviderProps, type PromptWordChanges, type PromptWords } from "./words.tsx";
+export { promptWords, usePromptWords, type PromptWords } from "./words.tsx";
 
 export { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, tidyDraft, tokensIn, trimDraft } from "./core/draft.ts";
 export { findTrigger, type TriggerMatch, type TriggerRule } from "./core/trigger.ts";

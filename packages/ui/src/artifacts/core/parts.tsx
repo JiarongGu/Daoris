@@ -1,101 +1,11 @@
 import { Person } from "../../foundation/person.tsx";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { useArtifactWords } from "../words.tsx";
-import type { Actor, When } from "../types.ts";
-import { useAct } from "./act.ts";
-import { fullTime, relativeTime, toDate } from "./format.ts";
-import { cx, Hint, isComposing, useNow, useSharedWords, Avatar, type AvatarSize } from "./foundation.ts";
+import { useRef, useState, type PointerEvent } from "react";
+import type { Actor } from "../types.ts";
+import { cx, Avatar, type AvatarSize } from "./foundation.ts";
 import "./parts.css";
 import "../browser/browser.css";
 
-/* ---------- 可以就地改的标题 ---------- */
-
-export interface EditableTitleProps {
-  value: string;
-  /** 不给就只是标题，不能改。返回 Promise 时等它做完；失败会留在编辑里并说明。 */
-  onRename?: ((next: string) => unknown) | undefined;
-  label: string;
-  maxLength?: number | undefined;
-  as?: "h2" | "h3" | "span" | undefined;
-  className?: string | undefined;
-  /** 由外面（例如菜单里的“重命名”）打开编辑。 */
-  editing?: boolean | undefined;
-  onEditingChange?: ((editing: boolean) => void) | undefined;
-}
-
-export function EditableTitle({ value, onRename, label, maxLength = 120, as: Tag = "h2", className, editing: outside, onEditingChange }: EditableTitleProps) {
-  const [inside, setInside] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const editing = Boolean(onRename) && (outside ?? inside);
-  const input = useRef<HTMLInputElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const settled = useRef(false);
-  const words = useArtifactWords();
-  const act = useAct(onRename);
-  const problemId = useId();
-
-  const setEditing = (next: boolean) => { setInside(next); onEditingChange?.(next); };
-  useEffect(() => {
-    if (!editing) return;
-    settled.current = false;
-    setDraft(value);
-    act.clear();
-    requestAnimationFrame(() => input.current?.select());
-    // 只在进入编辑的那一刻取原来的名字。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing]);
-
-  const leave = (refocus: boolean) => {
-    settled.current = true;
-    setEditing(false);
-    if (refocus) requestAnimationFrame(() => button.current?.focus());
-  };
-  const save = async (refocus: boolean) => {
-    if (settled.current || act.busy) return;
-    const next = draft.trim();
-    if (!next || next === value) { leave(refocus); return; }
-    if (await act.run(next)) leave(refocus);
-    else input.current?.focus();
-  };
-
-  if (editing) {
-    return (
-      <span className={cx("du-artifacts-title", className)}>
-        <input ref={input} value={draft} maxLength={maxLength} aria-label={label} aria-invalid={Boolean(act.problem)} {...(act.problem ? { "aria-describedby": problemId } : {})}
-          readOnly={act.busy} className="du-artifacts-title-input" onChange={(event) => { setDraft(event.target.value); act.clear(); }}
-          onBlur={() => void save(false)}
-          onKeyDown={(event: KeyboardEvent) => {
-            event.stopPropagation();
-            if (isComposing(event)) return;
-            if (event.key === "Enter") { event.preventDefault(); void save(true); }
-            if (event.key === "Escape") { event.preventDefault(); leave(true); }
-          }} />
-        {act.problem && <span id={problemId} role="alert" className="du-artifacts-title-problem">{act.problem}</span>}
-      </span>
-    );
-  }
-  return (
-    <Tag className={cx("du-artifacts-title", className)} title={value}>
-      {onRename && (outside === undefined || onEditingChange)
-        ? <Hint content={words.common.rename}><button ref={button} type="button" className="du-artifacts-title-button" onClick={() => setEditing(true)}>{value}</button></Hint>
-        : <span className="du-artifacts-title-text">{value}</span>}
-    </Tag>
-  );
-}
-
 /* ---------- 时间与人 ---------- */
-
-export function Time({ at, className }: { at: When; className?: string | undefined }) {
-  const now = useNow(30_000);
-  const shared = useSharedWords();
-  const date = toDate(at);
-  if (Number.isNaN(date.getTime())) return null;
-  return (
-    <time dateTime={date.toISOString()} title={fullTime(date, shared.locale)} className={cx("du-artifacts-time", className)}>
-      {relativeTime(date, now, shared.locale, shared.justNow)}
-    </time>
-  );
-}
 
 /** 小头像加名字。nameless 时名字只给读屏。 */
 export const Byline = ({ actor, nameless, size = "xs" }: { actor: Actor; nameless?: boolean | undefined; size?: AvatarSize | undefined }) =>

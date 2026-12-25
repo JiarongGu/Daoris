@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { kindOf, uniqueName } from "../index.ts";
-import type { FileActor, FileEntry, FileOperation, OperationType, PathSegment } from "../index.ts";
+import type { VersionAuthor, FileEntry, FileOperation, OperationType, PathSegment } from "../index.ts";
 import { people, root, shelf } from "./sample.ts";
 import type { Item } from "./sample.ts";
 
@@ -54,14 +54,14 @@ export function useShelf() {
     [alive, byId],
   );
 
-  const commit = (type: OperationType, changes: readonly Change[], about: Partial<FileOperation>, added: readonly Item[] = [], actor: FileActor = people.man) => {
+  const commit = (type: OperationType, changes: readonly Change[], about: Partial<FileOperation>, added: readonly Item[] = [], by: VersionAuthor = people.man) => {
     const next = apply([...items, ...added], changes, "after");
     const names = new Map(next.map((item) => [item.id, item]));
     const targets = changes.flatMap(({ id }) => {
       const item = names.get(id);
       return item ? [{ id, name: item.name, kind: kindOf(item) }] : [];
     });
-    const operation: FileOperation = { id: fresh("op"), type, at: Date.now(), actor, targets, state: "done", ...about };
+    const operation: FileOperation = { id: fresh("op"), type, at: Date.now(), by, targets, state: "done", ...about };
     setItems(next);
     setLog((before) => [{ operation, changes }, ...before]);
     return operation;

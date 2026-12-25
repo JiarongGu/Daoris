@@ -3,7 +3,7 @@
   全部只显示宿主报告的情形，再把决定交回去；不截屏、不读剪贴板、不注册快捷键、不打开链接。用法见 README.md。
 */
 export type * from "./types.ts";
-export { CompanionWordsProvider, companionChinese, companionEnglish, useCompanionWords, type CompanionWords, type CompanionWordsProviderProps } from "./words.tsx";
+export { companionWords, useCompanionWords, type CompanionWords } from "./words.tsx";
 
 export { CompanionWindow, type CompanionWindowProps, type HideReason } from "./window/CompanionWindow.tsx";
 export { CompanionHandle, dockSpot, type CompanionHandleProps, type DockEdge, type DockSpot, type HandleMove } from "./window/CompanionHandle.tsx";

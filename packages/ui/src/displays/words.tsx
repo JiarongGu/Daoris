@@ -1,3 +1,4 @@
+import { defineWords } from "../foundation/words.tsx";
 import type { DisplayActionName, DisplayState } from "./types.ts";
 
 /** 这一组组件自己说的话。时间、重试、关闭这类公用的在 foundation 的词表里。 */
@@ -32,7 +33,7 @@ export interface DisplayWords {
   no: string;
 }
 
-export const displayChinese: DisplayWords = {
+const displayChinese: DisplayWords = {
   panels: "扩展面板",
   states: { live: "正在更新", idle: "暂无新内容", done: "已结束", stopped: "已停止更新", withdrawn: "已撤回" },
   actions: { refresh: "重新获取", stop: "停止更新", resume: "继续更新", dismiss: "移除" },
@@ -63,7 +64,7 @@ export const displayChinese: DisplayWords = {
   no: "否",
 };
 
-export const displayEnglish: DisplayWords = {
+const displayEnglish: DisplayWords = {
   panels: "Extension panels",
   states: { live: "Updating", idle: "Nothing new", done: "Finished", stopped: "No longer updating", withdrawn: "Withdrawn" },
   actions: { refresh: "Get it again", stop: "Stop updating", resume: "Resume updating", dismiss: "Remove" },
@@ -93,3 +94,5 @@ export const displayEnglish: DisplayWords = {
   yes: "Yes",
   no: "No",
 };
+
+export const displayWords = defineWords("displays", displayChinese, displayEnglish);

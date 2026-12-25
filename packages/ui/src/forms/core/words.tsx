@@ -1,9 +1,9 @@
-import { createContext, useContext, useMemo } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { defineWords, useTable, useWords as useSharedWords } from "../../foundation/words.tsx";
 import type { Size } from "./base.ts";
 
 /** 库里自带的每一句话。默认中文；整套换语言或只改几句都走 FormsProvider。 */
-export const zh = {
+const zh = {
   close: "关闭",
   cancel: "取消",
   apply: "应用",
@@ -203,7 +203,7 @@ export const zh = {
 
 export type Words = typeof zh;
 
-export const en: Words = {
+const en: Words = {
   close: "Close",
   cancel: "Cancel",
   apply: "Apply",
@@ -401,40 +401,28 @@ export const en: Words = {
   selectRow: (name) => `Select ${name}`,
 };
 
-export interface FormsSettings {
+export const formsWords = defineWords("forms", zh, en);
+export const useWords = (): Words => useTable(formsWords);
+
+interface Given { size: Size; disabled: boolean }
+export interface FormsSettings extends Given {
   words: Words;
   /** 数字与排序用的语言标记 */
   locale: string;
-  size: Size;
-  disabled: boolean;
 }
 
-const Settings = createContext<FormsSettings>({ words: zh, locale: "zh-Hans-CN", size: "md", disabled: false });
+const Settings = createContext<Given>({ size: "md", disabled: false });
 
-export interface FormsProviderProps {
-  /** 只写要改的几句，其余沿用外层 */
-  words?: Partial<Words>;
-  locale?: string;
-  size?: Size;
-  disabled?: boolean;
-  children: ReactNode;
-}
+export interface FormsProviderProps extends Partial<Given> { children: ReactNode }
 
-export function FormsProvider({ words, locale, size, disabled, children }: FormsProviderProps) {
+/** 里面每个控件的大小，和整片停用。 */
+export function FormsProvider({ size, disabled, children }: FormsProviderProps) {
   const outer = useContext(Settings);
-  const value = useMemo<FormsSettings>(() => ({
-    words: words ? { ...outer.words, ...words } : outer.words,
-    locale: locale ?? outer.locale,
-    size: size ?? outer.size,
-    disabled: disabled ?? outer.disabled,
-  }), [outer, words, locale, size, disabled]);
+  const value = useMemo<Given>(() => ({ size: size ?? outer.size, disabled: disabled ?? outer.disabled }), [outer, size, disabled]);
   return <Settings.Provider value={value}>{children}</Settings.Provider>;
 }
 
 export function useFormsSettings(): FormsSettings {
-  return useContext(Settings);
-}
-
-export function useWords(): Words {
-  return useContext(Settings).words;
+  const given = useContext(Settings), words = useWords(), { locale } = useSharedWords();
+  return useMemo(() => ({ ...given, words, locale }), [given, words, locale]);
 }

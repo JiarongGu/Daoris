@@ -18,7 +18,6 @@
 .du-artifacts-note .du-artifacts-note-sent { display: flex; align-items: center; gap: var(--du-space-1h); color: var(--du-accent-ink); font-size: var(--du-text-xs); }
 .du-artifacts-note .du-artifacts-note-problem, .du-artifacts-note-problem { margin: 0; color: var(--du-danger); font-size: var(--du-text-xs); }
 
-
 /* ---- 清单 ---- */
 .du-artifacts-notelist { display: flex; flex-direction: column; gap: var(--du-space-2h); padding: var(--du-space-1) var(--du-space-3) var(--du-space-3h); font-size: var(--du-text-sm); }
 .du-artifacts-notelist > ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }

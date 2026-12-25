@@ -65,7 +65,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.du-workspace-inbox-side > :is(.du-foundation-callout, .du-workspace-undo) {
+.du-workspace-inbox-side > .du-foundation-callout {
   margin: var(--du-space-2);
 }
 

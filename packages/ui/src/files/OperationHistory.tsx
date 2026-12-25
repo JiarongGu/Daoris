@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { Avatar } from "../foundation/avatar.tsx";
+import { Person } from "../foundation/person.tsx";
+import { useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
 import { formatDay, formatFullTime, formatTimeOfDay, toDate, daysApart } from "./format.ts";
 import { FileLabel } from "./glyph.tsx";
-import { commandKey, composing, cx, useEvent, useNow } from "./hooks.ts";
+import { commandKey, composing, cx, useNow } from "./hooks.ts";
 import { Icon, type FilesIconName } from "./icons.tsx";
 import type { FileEntry, FileTime } from "./types.ts";
-import { Actor } from "./VersionHistory.tsx";
-import type { FileActor } from "./VersionHistory.tsx";
+import type { VersionAuthor } from "./VersionHistory.tsx";
 import "./base.css";
 import "./history.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
@@ -25,7 +26,7 @@ export interface FileOperation {
   id: string;
   type: OperationType;
   at: FileTime;
-  actor?: FileActor;
+  by?: VersionAuthor;
   targets: readonly Pick<FileEntry, "id" | "name" | "kind">[];
   /** 改名前的名字，或移动前的位置。 */
   from?: string;
@@ -116,7 +117,7 @@ export function OperationHistory(props: OperationHistoryProps) {
   const list = useRef<HTMLOListElement>(null);
   const now = useNow(props.now);
 
-  const shown = operations.filter((operation) => (types.length === 0 || types.includes(operation.type)) && (people.length === 0 || people.includes(operation.actor?.name ?? "")));
+  const shown = operations.filter((operation) => (types.length === 0 || types.includes(operation.type)) && (people.length === 0 || people.includes(operation.by?.name ?? "")));
   const base = toDate(now) ?? new Date();
   const days: { key: number; day: string; list: FileOperation[] }[] = [];
   for (const operation of shown) {
@@ -138,7 +139,7 @@ export function OperationHistory(props: OperationHistoryProps) {
   const nameCounts = new Map<string, number>();
   for (const operation of operations) {
     typeCounts.set(operation.type, (typeCounts.get(operation.type) ?? 0) + 1);
-    if (operation.actor) nameCounts.set(operation.actor.name, (nameCounts.get(operation.actor.name) ?? 0) + 1);
+    if (operation.by) nameCounts.set(operation.by.name, (nameCounts.get(operation.by.name) ?? 0) + 1);
   }
   const toggle = <T,>(all: readonly T[], one: T) => (all.includes(one) ? all.filter((other) => other !== one) : [...all, one]);
   const narrowed = types.length + people.length > 0;
@@ -278,12 +279,7 @@ export function OperationHistory(props: OperationHistoryProps) {
                           {state === "undone" && <em>已撤销</em>}
                         </p>
                         <p className="du-files-version-meta">
-                          {operation.actor && (
-                            <span>
-                              <Actor actor={operation.actor} size={15} />
-                              {operation.actor.name}
-                            </span>
-                          )}
+                          {operation.by && <Person name={operation.by.name} avatar={operation.by.avatar ?? <Avatar decorative kind={operation.by.kind ?? "person"} hue={operation.by.hue} name={operation.by.name} size="xs" />} />}
                           <time title={formatFullTime(operation.at)}>{formatTimeOfDay(operation.at)}</time>
                           {operation.type === "move" && operation.from && <span>原来在“{operation.from}”</span>}
                           {many && (
@@ -376,74 +372,3 @@ export function OperationHistory(props: OperationHistoryProps) {
   );
 }
 
-/* ---------- 刚做完时的一句提示 ---------- */
-
-export interface UndoNoticeProps {
-  /** 换一个值就重新计时。null 表示没有要说的。 */
-  id: string | null;
-  children: ReactNode;
-  onUndo?: () => void;
-  undoLabel?: string;
-  onClose: () => void;
-  /** 停多久，毫秒。鼠标或焦点在上面时不走。0 表示不自动关。 */
-  duration?: number;
-  tone?: "neutral" | "danger";
-  busy?: boolean;
-  className?: string;
-}
-
-/** 做完之后底下出现的一条：说清做了什么，给一次撤销的机会。 */
-export function UndoNotice(props: UndoNoticeProps) {
-  /* 换了 id 就是新的一条，计时从头来。 */
-  return props.id === null ? null : <Notice key={props.id} {...props} />;
-}
-
-function Notice({ children, onUndo, undoLabel = "撤销", onClose, duration = 7000, tone = "neutral", busy, className }: UndoNoticeProps) {
-  const [held, setHeld] = useState(false);
-  const left = useRef(duration);
-  const close = useEvent(onClose);
-  useEffect(() => {
-    if (duration <= 0 || held || busy) return;
-    const start = Date.now();
-    const timer = setTimeout(close, left.current);
-    return () => {
-      clearTimeout(timer);
-      /* 至少再留一秒，免得刚移开就没了。 */
-      left.current = Math.max(1000, left.current - (Date.now() - start));
-    };
-  }, [held, busy, duration, close]);
-  return (
-    <div
-      role={tone === "danger" ? "alert" : "status"}
-      className={cx("du-files-root du-files-notice", className)}
-      data-tone={tone}
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          close();
-        }
-      }}
-    >
-      {duration > 0 && !busy && (
-        <svg className="du-files-notice-clock" data-held={held || undefined} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.25" />
-          <circle cx="8" cy="8" r="6.25" pathLength={1} style={{ animationDuration: `${duration}ms` }} />
-        </svg>
-      )}
-      {busy && <Spinner size="sm" />}
-      <span className="du-files-notice-text">{children}</span>
-      {onUndo && (
-        <button type="button" className="du-files-notice-undo" disabled={busy} onClick={onUndo}>
-          {undoLabel}
-        </button>
-      )}
-      <button type="button" className="du-files-notice-close" aria-label="关掉" title="关掉" onClick={close}>
-        <Icon name="close" size="sm" />
-      </button>
-    </div>
-  );
-}

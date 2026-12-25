@@ -1,4 +1,5 @@
 import { toTime } from "../../foundation/format.ts";
+import { versionNumber } from "../../files/VersionHistory.tsx";
 import type { ArtifactVersion, When } from "../types.ts";
 
 /** relativeTime：一周之内说“多久以前”，再早就写日期。clock：秒数写成 3:07 或 1:02:09。 */
@@ -8,9 +9,6 @@ export { moveItem as moved } from "../../foundation/utils.ts";
 export const toDate = (when: When): Date => new Date(toTime(when));
 
 /* ---------- 版本 ---------- */
-
-export const versionNumber = (versions: readonly ArtifactVersion[], version: ArtifactVersion): number =>
-  version.number ?? versions.indexOf(version) + 1;
 
 export interface VersionSpot {
   version: ArtifactVersion | undefined;

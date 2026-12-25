@@ -22,10 +22,11 @@ export { describeTransfers, totalTransfers, TransferQueue, TransferSummary } fro
 export type { Transfer, TransferDirection, TransferFilter, TransferQueueProps, TransferState, TransferSummaryProps, TransferTotals } from "./TransferQueue.tsx";
 export { ConflictResolver } from "./ConflictResolver.tsx";
 export type { ConflictAction, ConflictDecision, ConflictDecisions, ConflictResolverProps, ConflictSide, FileConflict } from "./ConflictResolver.tsx";
-export { VersionHistory } from "./VersionHistory.tsx";
-export type { FileActor, FileVersion, VersionHistoryProps } from "./VersionHistory.tsx";
-export { describeOperation, OperationHistory, UndoNotice } from "./OperationHistory.tsx";
-export type { FileOperation, OperationHistoryProps, OperationState, OperationType, UndoNoticeProps } from "./OperationHistory.tsx";
+export { ChangeCount, VersionHistory } from "./VersionHistory.tsx";
+export { fileWords } from "./words.ts";
+export type { Version, VersionAuthor, VersionHistoryProps } from "./VersionHistory.tsx";
+export { describeOperation, OperationHistory } from "./OperationHistory.tsx";
+export type { FileOperation, OperationHistoryProps, OperationState, OperationType } from "./OperationHistory.tsx";
 
 export { FileGlyph, FileLabel, FileName, FileThumb } from "./glyph.tsx";
 export type { FileGlyphProps, FileNameProps, FileThumbProps } from "./glyph.tsx";

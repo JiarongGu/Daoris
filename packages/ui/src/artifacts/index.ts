@@ -1,7 +1,7 @@
 export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 /* 产物与应用工作台。用法见 README.md，能动手试的例子在 Demo.tsx。 */
 export * from "./types.ts";
-export { ArtifactsProvider, chineseArtifacts, useArtifactWords, type ArtifactSettings, type ArtifactsProviderProps, type ArtifactWordChanges, type ArtifactWords } from "./words.tsx";
+export { ArtifactsProvider, artifactWords, useArtifactWords, type ArtifactsProviderProps, type ArtifactWords } from "./words.tsx";
 export { englishArtifacts } from "./english.ts";
 
 /* 产物 */
@@ -9,7 +9,7 @@ export { KindMark, useKind } from "./artifact/kind.tsx";
 export { ArtifactCard, type ArtifactCardProps } from "./artifact/Card.tsx";
 export { ArtifactStage, RepairBox, RuntimeProblems, StageSkeleton, type ArtifactStageProps, type RuntimeProblemsProps, type StageProblem } from "./artifact/Stage.tsx";
 export { ArtifactTabs, ArtifactWorkbench, type ArtifactTabsProps, type ArtifactWorkbenchProps, type WorkbenchContext, type WorkbenchSide, type WorkbenchView } from "./artifact/Workbench.tsx";
-export { ChangeCount, VersionHistory, VersionNotice, VersionStepper, type VersionHistoryProps, type VersionNoticeProps, type VersionStepperProps } from "./artifact/Versions.tsx";
+export { VersionNotice, VersionStepper, type VersionNoticeProps, type VersionStepperProps } from "./artifact/Versions.tsx";
 export { CompareView, type CompareLayout, type CompareViewProps } from "./artifact/Compare.tsx";
 export { PlainSource, SourcePane, type LineRange, type PlainSourceProps, type SourceFile, type SourcePaneProps, type SourceRenderContext } from "./artifact/Source.tsx";
 

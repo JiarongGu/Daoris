@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { WordsProvider } from "../../foundation/words.tsx";
 import {
-  Checkbox, Chips, Combobox, Field, FieldGroup, FormsProvider, MultiSelect, NumberField, PinField, RadioGroup, Segmented, Select, Slider, Switch, TextArea, TextField, TokenField, en,
+  Checkbox, Chips, Combobox, Field, FieldGroup, FormsProvider, MultiSelect, NumberField, PinField, RadioGroup, Segmented, Select, Slider, Switch, TextArea, TextField, TokenField,
 } from "../index.ts";
 import type { FieldProps, Size } from "../index.ts";
 import { cities, thousands } from "./data.ts";
@@ -62,11 +63,11 @@ export function StatesDemo() {
         </FieldGroup>
       </Block>
       <Block title="English">
-        <FormsProvider words={en} locale="en-US">
+        <WordsProvider locale="en-US">
           <Field label="City" optional><Select options={[{ value: "a", label: "Shanghai" }, { value: "b", label: "Lisbon" }]} clearable searchable /></Field>
           <Field label="Budget"><NumberField defaultValue={1234567.5} step={0.5} prefix="$" /></Field>
           <Field label="Tags"><TokenField /></Field>
-        </FormsProvider>
+        </WordsProvider>
       </Block>
     </div>
   );

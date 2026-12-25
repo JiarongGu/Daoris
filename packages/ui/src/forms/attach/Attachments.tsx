@@ -19,13 +19,14 @@ import { useWords } from "../core/words.tsx";
 import type { Words } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
-import { InlineEdit, TextArea } from "../inputs/Text.tsx";
+import { TextArea } from "../inputs/Text.tsx";
 import { ImageEditor } from "./ImageEditor.tsx";
 import { linesOf } from "./store.ts";
 import type { Attachment, AttachmentStore } from "./store.ts";
 import "../styles/base.css";
 import "../styles/select.css";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { InlineEdit } from "../inputs/Inline.tsx";
 import "../styles/attach.css";
 
 /** 状态一句话：不只靠颜色和图标 */
@@ -310,10 +311,10 @@ export function AttachmentEditor({ attachments: store, layout = "list", captions
               </button>
               <div className="du-forms-attach-words">
                 <InlineEdit
-                  name={words.fileName}
+                  label={words.fileName}
                   value={item.name}
                   disabled={still}
-                  selection={(name) => [0, splitName(name).stem.length]}
+                  stem
                   check={(name) => (/[\\/:*?"<>|]/.test(name) ? '\\ / : * ? " < > |' : null)}
                   onCommit={(name) => store.rename(item.id, name)}
                 />
@@ -322,7 +323,7 @@ export function AttachmentEditor({ attachments: store, layout = "list", captions
                   {stateText(item, words)}
                 </span>
                 {captions ? (
-                  <InlineEdit name={words.caption} value={item.caption ?? ""} placeholder={words.captionHint} disabled={still} className="is-caption" onCommit={(text) => store.caption(item.id, text)} />
+                  <InlineEdit allowEmpty label={words.caption} value={item.caption ?? ""} placeholder={words.captionHint} disabled={still} className="is-caption" onCommit={(text) => store.caption(item.id, text)} />
                 ) : null}
               </div>
               {still ? null : (

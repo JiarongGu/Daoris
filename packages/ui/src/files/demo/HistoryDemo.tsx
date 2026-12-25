@@ -1,26 +1,26 @@
+import { UndoNotice } from "../../foundation/toast.tsx";
 import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { describeOperation, OperationHistory, UndoNotice, VersionHistory } from "../index.ts";
-import type { FileOperation, FileVersion } from "../index.ts";
+import { describeOperation, OperationHistory, VersionHistory } from "../index.ts";
+import type { FileOperation, Version } from "../index.ts";
 import { Segments } from "../../foundation/segments.tsx";
 import { ago, people, versions } from "./sample.ts";
 
 const operations: readonly FileOperation[] = [
-  { id: "o1", type: "rename", at: ago(3), actor: people.man, targets: [{ id: "a", name: "市集安排 第3版.docx" }], from: "市集安排.docx", to: "市集安排 第3版.docx" },
-  { id: "o2", type: "move", at: ago(18), actor: people.writer, targets: [{ id: "b", name: "入口灯串.jpg" }, { id: "c", name: "热红酒摊.jpg" }, { id: "d", name: "手工蜡烛.jpg" }], from: "冬日市集", to: "现场照片" },
-  { id: "o3", type: "delete", at: ago(41), actor: people.man, targets: [{ id: "e", name: "草稿_横版.png" }] },
-  { id: "o4", type: "tag", at: ago(95), actor: people.budget, targets: [{ id: "f", name: "预算与实际支出.xlsx" }] },
-  { id: "o5", type: "copy", at: ago(60 * 25), actor: people.ye, targets: [{ id: "g", name: "主海报.psd" }], to: "海报", state: "failed", reason: "复制出来的那份正被另一个程序打开" },
-  { id: "o6", type: "upload", at: ago(60 * 26), actor: people.ye, targets: [{ id: "h", name: "合唱_排练录音.wav" }, { id: "i", name: "雪夜小调.mp3" }], to: "暖场音乐" },
-  { id: "o7", type: "create", at: ago(60 * 24 * 9), actor: people.man, targets: [{ id: "market", name: "冬日市集", kind: "folder" }], locked: "已经过了三十步，只留记录" },
+  { id: "o1", type: "rename", at: ago(3), by: people.man, targets: [{ id: "a", name: "市集安排 第3版.docx" }], from: "市集安排.docx", to: "市集安排 第3版.docx" },
+  { id: "o2", type: "move", at: ago(18), by: people.writer, targets: [{ id: "b", name: "入口灯串.jpg" }, { id: "c", name: "热红酒摊.jpg" }, { id: "d", name: "手工蜡烛.jpg" }], from: "冬日市集", to: "现场照片" },
+  { id: "o3", type: "delete", at: ago(41), by: people.man, targets: [{ id: "e", name: "草稿_横版.png" }] },
+  { id: "o4", type: "tag", at: ago(95), by: people.budget, targets: [{ id: "f", name: "预算与实际支出.xlsx" }] },
+  { id: "o5", type: "copy", at: ago(60 * 25), by: people.ye, targets: [{ id: "g", name: "主海报.psd" }], to: "海报", state: "failed", reason: "复制出来的那份正被另一个程序打开" },
+  { id: "o6", type: "upload", at: ago(60 * 26), by: people.ye, targets: [{ id: "h", name: "合唱_排练录音.wav" }, { id: "i", name: "雪夜小调.mp3" }], to: "暖场音乐" },
+  { id: "o7", type: "create", at: ago(60 * 24 * 9), by: people.man, targets: [{ id: "market", name: "冬日市集", kind: "folder" }], locked: "已经过了三十步，只留记录" },
 ];
 
 export function HistoryDemo() {
   const [state, setState] = useState<"normal" | "loading" | "empty" | "failed">("normal");
   const [log, setLog] = useState(operations);
-  const [list, setList] = useState<readonly FileVersion[]>(versions);
-  const [selected, setSelected] = useState<string | null>("v10");
-  const [restoring, setRestoring] = useState<string | null>(null);
+  const [list, setList] = useState<readonly Version[]>(versions);
+  const [selected, setSelected] = useState("v10");
   const [notice, setNotice] = useState<{ id: string; text: string; undo?: () => void } | null>(null);
 
   const turn = (ids: readonly string[], to: "done" | "undone") => {
@@ -28,7 +28,7 @@ export function HistoryDemo() {
     setLog((before) => before.map((one) => (ids.includes(one.id) ? { ...one, state: "working" } : one)));
     setTimeout(() => setLog((before) => before.map((one) => (ids.includes(one.id) ? { ...one, state: to, reason: undefined } : one))), 600);
   };
-  const change = (version: FileVersion, patch: Partial<FileVersion>) => setList((before) => before.map((one) => (one.id === version.id ? { ...one, ...patch } : one)));
+  const change = (version: Version, patch: Partial<Version>) => setList((before) => before.map((one) => (one.id === version.id ? { ...one, ...patch } : one)));
   const failed = state === "failed" ? "记录在另一台电脑上，现在连不上。" : null;
 
   return (
@@ -49,9 +49,7 @@ export function HistoryDemo() {
           看撤销提示
         </Button>
         <div className="du-files-demo-inline">
-          <UndoNotice id={notice?.id ?? null} onUndo={notice?.undo} onClose={() => setNotice(null)}>
-            {notice?.text}
-          </UndoNotice>
+          {notice && <UndoNotice key={notice.id} onUndo={notice.undo} onClose={() => setNotice(null)}>{notice.text}</UndoNotice>}
         </div>
       </div>
       <div className="du-files-demo-two">
@@ -62,26 +60,18 @@ export function HistoryDemo() {
             loading={state === "loading"}
             error={failed}
             onRetry={() => setState("normal")}
-            selectedId={selected}
-            onSelect={(version) => setSelected(version.id)}
-            onOpen={(version) => setNotice({ id: `open-${Date.now()}`, text: `应用会打开${version.name ? `“${version.name}”` : "这一版"}` })}
-            onCompare={(older, newer) => setNotice({ id: `compare-${Date.now()}`, text: `应用会比较“${older.name ?? older.id}”和“${newer.name ?? newer.id}”` })}
-            onName={(version, name) => change(version, { name: name || undefined })}
+            value={selected}
+            onChange={setSelected}
+            onCompare={(from, to) => setNotice({ id: `compare-${Date.now()}`, text: `应用会比较“${from.name ?? from.id}”和“${to.name ?? to.id}”` })}
+            onNameVersion={(version, name) => change(version, { name: name || undefined })}
             onPin={(version, pinned) => change(version, { pinned })}
             onDownload={(version) => setNotice({ id: `download-${Date.now()}`, text: `应用会下载 ${version.name ?? version.id}` })}
-            restoringId={restoring}
-            onRestore={(version) => {
-              setRestoring(version.id);
-              setTimeout(() => {
-                const id = `restored-${Date.now()}`;
-                setList((before) => [{ id, at: Date.now(), actor: people.man, size: version.size, restoredFrom: version.id }, ...before]);
-                setRestoring(null);
-                setSelected(id);
-                setNotice({ id, text: "恢复好了，之前的内容也还在", undo: () => {
-                  setList((before) => before.filter((one) => one.id !== id));
-                  setNotice(null);
-                } });
-              }, 800);
+            onRestore={async (version) => {
+              await new Promise((done) => setTimeout(done, 800));
+              const id = `restored-${Date.now()}`;
+              setList((before) => [...before, { id, at: Date.now(), by: people.man, size: version.size, restoredFrom: version.id }]);
+              setSelected(id);
+              setNotice({ id, text: "恢复好了，之前的内容也还在", undo: () => { setList((before) => before.filter((one) => one.id !== id)); setNotice(null); } });
             }}
           />
         </div>

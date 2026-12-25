@@ -19,11 +19,6 @@ export const englishArtifacts: ArtifactWords = {
     failed: "Could not be made", failedText: "Something went wrong while generating. Earlier versions are still there.", fallback: "Back to the last working version", line: (n) => `line ${n}`, loading: "Loading", noCall: "This preview does not offer that", strayed: "This page tried to go to another address. It was stopped.", strayedBack: "Back to the page", partial: "Stopped partway", repair: "Ask for a fix", repairAll: "Fix them all",
     repairNote: "Add a note (optional)", resume: "Continue", retry: "Regenerate", runtime: (n) => `${n} error${s(n)} while running`, stopped: "Stopped partway", stoppedText: "Continue from here, or start over.",
   },
-  version: {
-    all: (n) => `All ${n} versions`, changes: (added, removed) => `${added} line${s(added)} added, ${removed} removed`, compareLatest: "Compare with latest", comparePrevious: "Compare with previous", duplicate: "Save as a new artifact", earlier: "Earlier versions",
-    latest: "Latest", name: "Name this version", next: "Next version", none: "No versions yet", noneText: "Every change adds one here.", nowOf: (n, all) => `Version ${n} of ${all}`, number: (n) => `Version ${n}`, previous: "Previous version", published: "Shared",
-    rename: "Rename", restore: "Restore this version", restoreHint: "Adds a new version. The current one stays in history", restoredFrom: (n) => `Restored from version ${n}`, title: "Version history", toLatest: "Go to latest", viewingOld: (n, latest) => `Viewing version ${n}. The latest is version ${latest}`,
-  },
   compare: { changes: "Changes", close: "Stop comparing", divider: "Divider between versions", from: "Older version", layout: "Layout", same: "Pick two different versions to compare.", side: "Side by side", swap: "Swap", swipe: "Overlay", title: "Compare versions", to: "Newer version" },
   source: {
     clearLines: "Clear selection", copyFile: "Copy all", copyLines: "Copy lines", discard: "Discard", edit: "Edit", empty: "No source", emptyText: "This artifact has no source files to show.", files: "Files", line: (n) => `Line ${n}`,

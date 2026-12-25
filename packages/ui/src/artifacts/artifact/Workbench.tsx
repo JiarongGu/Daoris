@@ -1,13 +1,16 @@
+import { useFileWords } from "../../files/words.ts";
+import { InlineEdit } from "../../forms/inputs/Inline.tsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { findVersion } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useCopy, useElementSize, announce, type IconSource } from "../core/foundation.ts";
-import { EditableTitle, Resizer } from "../core/parts.tsx";
+import { Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { Artifact, ArtifactSummary, ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { KindMark, useKind } from "./kind.tsx";
-import { VersionHistory, VersionNotice, VersionStepper } from "./Versions.tsx";
+import { VersionHistory } from "../../files/VersionHistory.tsx";
+import { VersionNotice, VersionStepper } from "./Versions.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
 import { Timestamp } from "../../foundation/time.tsx";
@@ -108,7 +111,7 @@ export function ArtifactWorkbench({
   onRestore, onCompare, onNameVersion, sides = [], side, onSideChange, onRename, copyText, copyMenu = [], onRefresh, onShare, shared,
   menu = [], tools, expanded, onExpandedChange, onClose, cover, overlay, footer, className,
 }: ArtifactWorkbenchProps) {
-  const t = useArtifactWords();
+  const t = useArtifactWords(), v = useFileWords();
   const look = useKind(artifact.kind);
   const root = useRef<HTMLElement>(null);
   const size = useElementSize(root);
@@ -141,7 +144,7 @@ export function ArtifactWorkbench({
   const context: WorkbenchContext = { artifact, version: spot.version, number: spot.number, latest: spot.latest, reloads, width };
 
   const history: WorkbenchSide[] = artifact.versions.length > 1 ? [{
-    id: "history", label: t.version.title, icon: "history",
+    id: "history", label: v.version.title, icon: "history",
     render: () => <VersionHistory versions={artifact.versions} value={spot.version?.id} onChange={showVersion} onRestore={onRestore} onCompare={onCompare} onNameVersion={onNameVersion} />,
   }] : [];
   const allSides = [...history, ...sides];
@@ -207,7 +210,7 @@ export function ArtifactWorkbench({
         <div className="du-artifacts-workbench-name">
           <KindMark kind={artifact.kind} size="sm" />
           <div>
-            <EditableTitle value={artifact.title} label={t.common.rename} onRename={onRename} editing={renaming} onEditingChange={setRenaming} />
+            <h2 className="du-artifacts-title" title={artifact.title}>{onRename ? <InlineEdit value={artifact.title} label={t.common.rename} onCommit={onRename} editing={renaming} onEditingChange={setRenaming} /> : artifact.title}</h2>
             {!narrow && <small>{[look.label, artifact.format].filter(Boolean).join(" · ")}{artifact.updatedAt !== undefined && wide && <> · <Timestamp at={artifact.updatedAt} /></>}</small>}
           </div>
           {switcher.length > 1 && onSelectArtifact && <Menu label={t.workbench.others} entries={switcher} trigger={<IconButton icon="chevronUpDown" label={t.workbench.others} size="xs" />} />}
@@ -278,7 +281,7 @@ export interface ArtifactTabsProps {
 
 /** 同时开着几个产物时的标签条。Delete 关掉当前的，中键也行。 */
 export function ArtifactTabs({ artifacts, value, onChange, onClose, className }: ArtifactTabsProps) {
-  const t = useArtifactWords();
+  const t = useArtifactWords(), v = useFileWords();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { revealWithin(row.current, row.current?.querySelector("[aria-selected=true]")); }, [value]);
   const focusAt = (index: number) => row.current?.querySelectorAll<HTMLElement>("[role=tab]")[index]?.focus();

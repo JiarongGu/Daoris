@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { FootLine, PromptComposer, PromptProvider } from "../../prompt/index.ts";
-import { ContextWordsProvider, contextChinese } from "../core/words.tsx";
-import { contextEnglish } from "../window/english.ts";
+import { WordsProvider } from "../../foundation/words.tsx";
+import { FootLine, PromptComposer } from "../../prompt/index.ts";
 import { ContextBreakdown } from "../window/breakdown.tsx";
 import { ContextGauge, type ContextAside, type ContextCompaction } from "../window/gauge.tsx";
 import type { ContextUsage } from "../window/types.ts";
@@ -81,16 +80,14 @@ export function GaugeDemo() {
           <Button size="sm" aria-pressed={box} onClick={() => setBox(!box)}>有输入框</Button>
           <Button size="sm" aria-pressed={manual} onClick={() => setManual(!manual)}>可以手动压缩</Button>
         </div>
-        <PromptProvider locale={en ? "en" : "zh"}>
-          <ContextWordsProvider words={en ? contextEnglish : contextChinese}>
+        <WordsProvider locale={en ? "en" : "zh"}>
             <div>
               {box && <PromptComposer onSubmit={({ text }) => say(`onSubmit(${text})`)} />}
               <FootLine end={<ContextGauge name={name} usage={usage} detail={status === "ready" ? detail : undefined} status={status} error={en ? "The sample refused it on purpose." : "示例里故意没有读到。"} onRetry={retry} asides={asides}
                 onDetails={() => say("onDetails()")} onCompact={manual ? compact : undefined} compaction={manual ? compaction : undefined} />}>{folder}</FootLine>
             </div>
             {detail && <div className="du-context-demo-side"><ContextBreakdown usage={{ ...detail, contents: undefined, uncounted: undefined }} /></div>}
-          </ContextWordsProvider>
-        </PromptProvider>
+        </WordsProvider>
       </div>
     </Piece>
   );

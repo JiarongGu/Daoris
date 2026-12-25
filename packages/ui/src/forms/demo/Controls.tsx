@@ -24,7 +24,7 @@ export function InputsDemo() {
         <Field label="搜索"><SearchField hotkey="k" placeholder="按 Ctrl K 到这里" onSearch={(query) => say("发出查询", query)} /></Field>
         <Field label="点标题就能改" group hint="F2 或点按开始，回车保存，Esc 放弃；改成空的会被拦下">
           <strong className="du-forms-demo-title">
-            <InlineEdit name="标题" value={title} check={(value) => (value ? null : "标题不能空着")} onCommit={async (value) => {
+            <InlineEdit label="标题" value={title} check={(value) => (value ? null : "标题不能空着")} onCommit={async (value) => {
               await pause(500);
               setTitle(value);
               say("标题已保存", value);

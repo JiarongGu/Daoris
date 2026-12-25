@@ -1,8 +1,9 @@
+import { UndoNotice } from "../../foundation/toast.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import {
-  describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, SelectionBar, StorageMeter, UndoNotice, VersionHistory,
+  describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, SelectionBar, StorageMeter, VersionHistory,
 } from "../index.ts";
 import type { FileColumnId, FileDrag, FileEntry, FileGrouping, FileKind, FileLayout, FileMoveEvent, FileOperation, FileSort, FileTag, FileTileSize, FileViewHandle, FolderNode, OutsideFiles } from "../index.ts";
 import { Icon } from "../icons.tsx";
@@ -329,7 +330,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                   onNoteChange={(entry, note) => shelf.patch([entry.id], () => ({ note }))}
                 />
               ) : tab === "versions" ? (
-                <VersionHistory versions={single?.id === "plan" ? versions : []} onOpen={(version) => say(`应用会打开 ${version.name ?? "这一版"}`)} onRestore={() => say("应用会收到“恢复”")} />
+                <VersionHistory versions={single?.id === "plan" ? versions : []} onChange={(id) => say(`应用会打开 ${id}`)} onRestore={() => say("应用会收到“恢复”")} />
               ) : (
                 <OperationHistory
                   operations={shelf.operations}
@@ -389,8 +390,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
             onRetry={() => setScene("normal")}
           />
           <div className="du-files-demo-notice">
-            <UndoNotice
-              id={notice?.id ?? null}
+            {notice && <UndoNotice key={notice.id}
               onClose={() => setNotice(null)}
               onUndo={
                 notice?.undo &&
@@ -399,9 +399,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                   setNotice(null);
                 })
               }
-            >
-              {notice?.text}
-            </UndoNotice>
+            >{notice.text}</UndoNotice>}
           </div>
         </FileShell>
       </div>

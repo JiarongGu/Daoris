@@ -1,8 +1,10 @@
 import { createContext, use, useMemo, type ReactNode } from "react";
+import { defineWords, useTable } from "../foundation/words.tsx";
+import { englishArtifacts } from "./english.ts";
 import type { KindLook } from "./types.ts";
 
 /** 组件自己会说的话。中文先写，英文有同样的键；应用可以逐句替换。 */
-export const chineseArtifacts = {
+const chineseArtifacts = {
   common: {
     actionsOf: (name: string) => `${name}的更多动作`, back: "返回", cancel: "取消", clear: "清空", close: "关闭", copied: "已复制", copy: "复制", copyFailed: "没复制成", done: "完成",
     failed: "没办成，再试一次", less: (name: string) => `减小${name}`, more: (name: string) => `增大${name}`, moreActions: "更多", open: "打开", remove: "删除", rename: "重命名", required: "这一项要填", retry: "重试", save: "保存",
@@ -20,11 +22,6 @@ export const chineseArtifacts = {
     blocked: "这里不能显示", blockedText: "当前的设置不允许预览这类内容。", clearProblems: "清掉这些报错", copyDetail: "复制报错", detail: "完整报错", empty: "还没有内容", emptyText: "写好之后会显示在这里。",
     failed: "没有做成", failedText: "生成时出了问题，原来的版本都还在。", fallback: "回到上一个能用的版本", line: (n: number) => `第 ${n} 行`, loading: "正在载入", noCall: "这个预览没有提供这项能力", strayed: "这一页想自己跳去别的地址，已经拦下了。", strayedBack: "回到原来的页面", partial: "写到一半停了", repair: "让助手修好", repairAll: "一起修好",
     repairNote: "补一句情况，可以不写", resume: "接着写", retry: "重新生成", runtime: (n: number) => `运行时有 ${n} 个报错`, stopped: "写到一半停了", stoppedText: "可以接着写，也可以从头再来。",
-  },
-  version: {
-    all: (n: number) => `全部 ${n} 个版本`, changes: (added: number, removed: number) => `增加 ${added} 行，减少 ${removed} 行`, compareLatest: "和最新的比", comparePrevious: "和上一版比", duplicate: "另存成新的产物", earlier: "更早的版本",
-    latest: "最新", name: "给这一版起名字", next: "后一版", none: "还没有版本", noneText: "每改一次，这里就多一版。", nowOf: (n: number, all: number) => `第 ${n} 版，共 ${all} 版`, number: (n: number) => `版本 ${n}`, previous: "前一版", published: "正在分享",
-    rename: "改名字", restore: "恢复这一版", restoreHint: "会新建一版，现在的内容还在历史里", restoredFrom: (n: number) => `从版本 ${n} 恢复`, title: "版本历史", toLatest: "看最新的", viewingOld: (n: number, latest: number) => `正在看版本 ${n}，最新的是版本 ${latest}`,
   },
   compare: { changes: "逐行改动", close: "结束比较", divider: "两版的分界", from: "旧的一版", layout: "怎么摆", same: "选两个不同的版本来比。", side: "并排", swap: "对调", swipe: "叠在一起", title: "比较版本", to: "新的一版" },
   source: {
@@ -111,41 +108,23 @@ export const chineseArtifacts = {
 };
 
 type Loose<T> = T extends string ? string : T extends (...args: infer A) => string ? (...args: A) => string : { [K in keyof T]: Loose<T[K]> };
-type Some<T> = T extends string | ((...args: never[]) => string) ? T : { [K in keyof T]?: Some<T[K]> };
 export type ArtifactWords = Loose<typeof chineseArtifacts>;
-export type ArtifactWordChanges = Some<ArtifactWords>;
 
-function blend<T extends object>(base: T, changes: Some<T> | undefined): T {
-  if (!changes) return base;
-  const next = { ...base } as Record<string, unknown>;
-  for (const [key, value] of Object.entries(changes)) {
-    const from = next[key];
-    if (value !== undefined) next[key] = typeof value === "object" && value !== null && typeof from === "object" && from !== null ? blend<object>(from, value) : value;
-  }
-  return next as T;
-}
+export const artifactWords = defineWords<ArtifactWords>("artifacts", chineseArtifacts, englishArtifacts);
+export const useArtifactWords = (): ArtifactWords => useTable(artifactWords);
 
-export interface ArtifactSettings {
-  words: ArtifactWords;
-  kinds: Readonly<Record<string, KindLook>>;
-}
-
-const Settings = createContext<ArtifactSettings>({ words: chineseArtifacts, kinds: {} });
+type Kinds = Readonly<Record<string, KindLook>>;
+const KindsContext = createContext<Kinds>({});
 
 export interface ArtifactsProviderProps {
-  /** 逐句替换，没写的用外层的。换整套语言时给 englishArtifacts。 */
-  words?: ArtifactWordChanges | undefined;
   /** 登记应用自己的产物种类，也能改内置种类的图标和叫法。 */
-  kinds?: Readonly<Record<string, KindLook>> | undefined;
+  kinds: Kinds;
   children: ReactNode;
 }
 
-/** 不放也能用，默认中文。 */
-export function ArtifactsProvider({ words, kinds, children }: ArtifactsProviderProps) {
-  const outer = use(Settings);
-  const value = useMemo<ArtifactSettings>(() => ({ words: blend<ArtifactWords>(outer.words, words), kinds: kinds ? { ...outer.kinds, ...kinds } : outer.kinds }), [outer, words, kinds]);
-  return <Settings value={value}>{children}</Settings>;
+export function ArtifactsProvider({ kinds, children }: ArtifactsProviderProps) {
+  const outer = use(KindsContext);
+  return <KindsContext value={useMemo(() => ({ ...outer, ...kinds }), [outer, kinds])}>{children}</KindsContext>;
 }
 
-export const useArtifactSettings = (): ArtifactSettings => use(Settings);
-export const useArtifactWords = (): ArtifactWords => use(Settings).words;
+export const useArtifactSettings = (): { words: ArtifactWords; kinds: Kinds } => ({ words: useArtifactWords(), kinds: use(KindsContext) });

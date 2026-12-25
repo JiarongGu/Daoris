@@ -170,26 +170,6 @@
 }
 
 /* ---------- 提示 ---------- */
-.du-workspace-undo {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3);
-  border-radius: var(--du-radius-sm);
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-undo {
-  border: 1px solid var(--du-line);
-  background: var(--du-raised);
-  box-shadow: var(--du-shadow-2);
-}
-
-.du-workspace-notice-text {
-  flex: 1;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 
 /* ---------- 浮层与菜单 ---------- */
 .du-workspace-floating {

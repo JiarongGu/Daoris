@@ -44,7 +44,7 @@ export function CredentialList({ credentials, onEvent, providers = [], addFields
             ];
             return (
               <Item key={id} mark={<Emblem name={from?.name ?? one.name} icon={from?.icon ?? "key"} hue={from?.hue} />}
-                title={may(one, "rename") ? <InlineEdit value={one.name} name={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", credential: id, name: next }, id) : false)} /> : <span>{one.name}</span>}
+                title={may(one, "rename") ? <InlineEdit value={one.name} label={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", credential: id, name: next }, id) : false)} /> : <span>{one.name}</span>}
                 tags={one.managed && <ManagedMark managed={one.managed} />}
                 detail={[one.tail && <code className="du-identity-tail" aria-label={w.endsWith(one.tail)}>····{one.tail}</code>, one.kind, one.store && w.storedIn(one.store),
                   one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : w.neverUsed, one.expiresAt !== undefined && <>{w.expires} <Timestamp at={one.expiresAt} look="date" /></>, !!one.usedBy?.length && w.usedBy(one.usedBy)]}
