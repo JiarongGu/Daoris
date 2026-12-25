@@ -1,2 +1,0 @@
-[data-region="beside-head"] { flex: none; min-height: var(--size-pane-head); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-[data-region="beside-view"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }

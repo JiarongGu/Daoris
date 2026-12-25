@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\Rebuild.props" />
-  <ItemGroup>
-    <ProjectReference Include="..\Packages\Daoris.Admission.Scheduling\Daoris.Admission.Scheduling.csproj" />
-    <ProjectReference Include="..\Core\Daoris.Kernel\Daoris.Kernel.csproj" />
-    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,4 +1,0 @@
-/* The terminal takes the height it is given: the output fills it and the line to type on stays at its foot. */
-[data-terminal] { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-width: 0; }
-[data-shell] { display: flex; flex-direction: column; flex: 1 0 var(--code-least); min-height: 0; min-width: 0; }
-[data-earlier] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }

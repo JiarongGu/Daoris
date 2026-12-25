@@ -1,9 +1,0 @@
-/* The reset the page's own controls are drawn on, and their one focus ring. It ends where an independent component begins (`apart.ts`). */
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-button { font: inherit; color: inherit; cursor: pointer; }
-a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: var(--space-0); }
-iframe { flex: none; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); }
-/* One ring for everything the keyboard reaches. It stands just off a control and just inside what fills its place, so no edge cuts it. */
-:focus-visible { outline: var(--size-edge) solid var(--accent); outline-offset: 1px; }
-:is(main, [role="tabpanel"], [role="region"], [data-command]:not(button)):focus-visible { outline-offset: calc(-1 * var(--size-edge)); }

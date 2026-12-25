@@ -1,7 +1,0 @@
-.signal { width: var(--size-mark); height: var(--size-mark); flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--ink-faint); }
-.signal.you, .signal.live, .signal.person { fill: currentColor; stroke: none; }
-.signal.you { color: var(--you); }
-.signal.live { color: var(--accent); }
-.signal.person, .signal.move { color: var(--ink-soft); }
-.signal.ok { color: var(--ok); stroke-width: 2; }
-.signal.fail { color: var(--fail); stroke-width: 2; }

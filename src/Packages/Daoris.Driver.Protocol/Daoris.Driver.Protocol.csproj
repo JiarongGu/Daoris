@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\..\Rebuild.props" />
-  <Import Project="..\..\Banned.props" />
-  <PropertyGroup>
-    <Description>Offer tools over MCP or call those of another program, over streams or in an envelope of your own.</Description>
-    <PackageGuide>165-mcp-tools.md</PackageGuide>
-  </PropertyGroup>
-  <Import Project="..\..\Package.props" />
-</Project>

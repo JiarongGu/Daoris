@@ -1,5 +1,0 @@
-/* What the page draws among words the components lay out. Their passages keep the space above themselves, so a part of the page's does too. */
-.prose-part { min-width: 0; }
-:scope:not(:first-child) > .prose-part { margin-top: var(--space-4); }
-.prose-part > .grid { border-block: 0; font-size: var(--text-body); }
-.reference { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-ink); text-align: start; text-decoration: underline dotted; text-underline-offset: var(--space-1); }

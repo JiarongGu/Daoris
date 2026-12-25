@@ -1,9 +1,0 @@
-.shown-tree { margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--line-subtle); border-radius: var(--radius-card); background: var(--raised); font-size: var(--text-small); line-height: var(--leading-body); max-height: 60vh; overflow: auto; }
-.shown-tree [role="treeitem"] { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-control-sm); padding: var(--space-0) var(--space-2); border-radius: var(--radius-control); }
-.shown-tree [role="treeitem"][aria-expanded] { cursor: pointer; }
-.shown-tree [role="treeitem"]:hover { background: var(--hover); }
-.shown-tree [role="treeitem"]:focus-visible { outline: var(--size-edge) solid var(--accent); outline-offset: calc(-1 * var(--size-edge)); }
-.shown-twist { display: inline-flex; flex: none; width: var(--size-icon); color: var(--ink-faint); transition: rotate var(--duration-quick); }
-.shown-twist[data-open] { rotate: 90deg; }
-.shown-tree-label { min-width: 0; overflow-wrap: anywhere; }
-.shown-tree small { flex: none; margin-inline-start: auto; color: var(--ink-faint); font-size: var(--text-caption); }

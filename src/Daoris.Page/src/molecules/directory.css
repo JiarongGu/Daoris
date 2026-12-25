@@ -1,6 +1,0 @@
-/* As tall as its cards need, up to a height that keeps the dialog in the window. A long list has that height from the start, so the search and the buttons hold
-   still while the cards under them come down to one. */
-[data-directory] { display: flex; flex-direction: column; gap: var(--space-3); max-height: min(62vh, var(--size-directory)); color: var(--ink); font-size: var(--text-body); }
-[data-directory="long"] { height: min(62vh, var(--size-directory)); }
-/* The room around the cards is for the focus ring of those at the edge. */
-[data-directory-results] { flex: 1 1 auto; min-height: 0; margin: calc(-1 * var(--space-1)); padding: var(--space-1); align-content: start; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }

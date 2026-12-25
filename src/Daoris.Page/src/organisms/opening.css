@@ -1,2 +1,0 @@
-[data-region="opening-fields"] { min-height: 0; gap: var(--space-3); overflow: auto; }
-[data-region="opening-summary"] { display: block; max-width: min(var(--size-menu), 36vw); }

@@ -1,9 +1,0 @@
-[data-item] { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: center; }
-[data-item="marked"] { grid-template-columns: var(--size-icon) minmax(0, 1fr) auto; }
-[data-item-mark] { display: inline-flex; justify-content: center; }
-[data-item-title] { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
-[data-item-line] { grid-column: 1 / -1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
-[data-item="marked"] > [data-item-line] { grid-column: 2 / -1; }
-[data-item-words] { flex: 1 1 0; }
-[data-item-line] > *, [data-item-title] > * { min-width: 0; }
-[data-agent] { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: var(--space-2); }

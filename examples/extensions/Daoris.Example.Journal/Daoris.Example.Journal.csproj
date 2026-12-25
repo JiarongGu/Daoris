@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup Condition="'$(DaorisFolder)' == ''">
-    <ProjectReference Include="..\..\..\src\Daoris.Extension.Services\Daoris.Extension.Services.csproj" />
-    <ProjectReference Include="..\..\..\src\Packages\Daoris.Runtime.Facts\Daoris.Runtime.Facts.csproj" />
-    <ProjectReference Include="..\..\..\src\Packages\Daoris.Views.Display\Daoris.Views.Display.csproj" />
-  </ItemGroup>
-  <Import Project="..\Extension.props" />
-</Project>

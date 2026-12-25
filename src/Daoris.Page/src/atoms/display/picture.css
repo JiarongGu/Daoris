@@ -1,7 +1,0 @@
-.shown-picture { display: grid; justify-items: start; gap: var(--space-2); margin: 0; min-width: 0; }
-.shown-picture img { display: block; max-width: 100%; max-height: 50vh; height: auto; border: 1px solid var(--line-subtle); border-radius: var(--radius-card); background: var(--sunken); object-fit: contain; }
-.shown-picture figcaption { color: var(--ink-soft); font-size: var(--text-caption); line-height: var(--leading-caption); }
-.shown-picture p { margin: 0; padding: var(--space-4); border: 1px dashed var(--line); border-radius: var(--radius-card); color: var(--ink-soft); font-size: var(--text-small); }
-.shown-illustrated { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
-.shown-illustrated > .shown-picture { flex: 1 1 var(--size-form-field); max-width: 100%; }
-.shown-beside { display: grid; gap: var(--space-3); flex: 2 1 var(--size-side); min-width: 0; }

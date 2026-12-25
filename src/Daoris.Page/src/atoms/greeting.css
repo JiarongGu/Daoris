@@ -1,5 +1,0 @@
-.greeting { margin: 0; font-size: var(--text-hero); line-height: var(--leading-hero); font-weight: var(--weight-hero); letter-spacing: var(--tracking-hero); text-align: center; text-wrap: balance; }
-.greeting-mark { display: inline-flex; align-items: center; height: var(--leading-hero); margin-inline-end: var(--space-3); vertical-align: top; }
-.greeting-mark[data-stacked] { display: flex; justify-content: center; height: auto; margin: 0 auto var(--space-4); }
-/* With the page to itself the mark is as tall as a line of the question. */
-.greeting-mark[data-stacked] .mark { width: var(--leading-hero); height: var(--leading-hero); color: color-mix(in srgb, var(--accent) 73%, var(--ink-disabled)); }
