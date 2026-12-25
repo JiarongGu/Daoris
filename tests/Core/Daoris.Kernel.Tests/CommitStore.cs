@@ -65,14 +65,14 @@ class CommitStore(IStore? record = null) : IStore
         return await Xunit.Assert.ThrowsAsync<IOException>(() => lost!.WaitAsync(until));
     }
 
-    // A direct notice's acknowledgement is memory-only. Deliver the same notice
-    // through a taking group so the store can refuse exactly that acknowledgement.
+    // A direct acknowledgement is memory-only. Redirect the notice once through a taking group.
+    // Only the acknowledgement should get a transient failure, or the original sender will retry too.
     public async Task<Changes> RollBackAcknowledgementAsync(Handle sender, Handle reader, string kind,
         Action beforeDelivery, CancellationToken until)
     {
         var notice = new TaskCompletionSource<Message>(TaskCreationOptions.RunContinuationsAsynchronously);
         FailOnce(c => c.Messages.Any(m => m.Message.Kind == kind && m.Message.About == reader.Consumer &&
-            notice.TrySetResult(m.Message)), new IOException("redirect notice"));
+            notice.TrySetResult(m.Message)), new InvalidOperationException("redirect notice"));
         var message = await notice.Task.WaitAsync(until);
         const string group = "test.notices";
         await reader.DeclareAndJoinAsync(group, [kind], 1, Testing.FakeClock.Lease, until: until);
