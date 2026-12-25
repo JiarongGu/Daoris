@@ -85,7 +85,7 @@ export const asks = (entry: ConversationEntry | undefined): entry is ByPerson | 
 /** Said by one of those who take part. */
 export const answers = (entry: ConversationEntry | undefined): entry is Said => isSaid(entry) && !isGiven(entry) && entry.message.from.kind !== "person" && entry.message.from.kind !== "system";
 /** Words that still wait in line, or never arrived, are not what is being answered. */
-const arrived = ({ message: { state } }: Said) => state !== "queued" && state !== "failed";
+const arrived = ({ message: { state } }: Said) => state !== "queued" && state !== "failed" && state !== "stopped";
 /** Whether a turn begins at these words, and whether they stand ahead of one that has yet to begin. */
 export const startsTurn = (entry: ConversationEntry): entry is ByPerson | Brought => asks(entry) && arrived(entry);
 export const isAhead = (entry: ConversationEntry): boolean => asks(entry) && !arrived(entry);

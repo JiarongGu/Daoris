@@ -140,7 +140,7 @@ public static partial class Machine
             Input.FromRun { What: Report.RunEnded } when withdrawn && s.Turning && !s.Summarising => new([], [new Do.Close()]),
             _ when Summary(s, held, input, budget) is { } summary => summary,
             Input.Adjusted answer => Adjusted(s, held, answer, budget),
-            Input.Published p => Published(s, held, p).Following(p.Answer.Seq),
+            Input.Published p => Published(s, held, p, budget).Following(p.Answer.Seq),
             Input.Routed r => s.Inactive || !s.Questions.ContainsKey(r.Question) ? Nothing
                 : new([new SessionFact.QuestionSent(s.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
             Input.Unread u => s.Inactive || !s.Questions.ContainsKey(u.Question) ? Nothing : new([], [new Do.Ask(u.Question)]),

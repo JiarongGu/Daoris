@@ -21,7 +21,10 @@ returns to whoever asked. Answering another session's question follows its exist
 
 Stopping after a result with more messages waiting saves that reply and leaves those messages
 for resume. The transcript shows the answer above the turn footer. The output index includes
-the intermediate answers alongside the final one, with their own turn numbers.
+the intermediate answers alongside the final one, with their own turn numbers. A withdrawn
+message cannot become the question that an output links back to. Whether the door or the
+turn ends first, the next message uses the same context budget. When even compaction cannot
+make it fit, the limit is reported and the previous result is still available.
 
 The runtime tests exercise the turn and door finishing in either order, a withdrawn message,
 two successive additions on one run, a helper and recovery across the return boundary.

@@ -170,6 +170,12 @@ async function gathered(parts: ReturnType<typeof sent>[], lines = asked) {
   return { session, store, drawn, works };
 }
 
+test("a withdrawn addition cannot become the question behind the result", async () => {
+  const { works } = await gathered([], [line(1, "person", "draft"), line(2, "person", "withdrawn", { state: { key: "status.unsaid" } }),
+    line(3, "agent", "first"), over(4), line(5, "person", "revise"), line(6, "agent", "second"), over(7)]);
+  assert.deepEqual(works.turns.map(turn => turn.ask), ["draft", "revise"]);
+});
+
 test("what another project handed back stands with the reply that had it, and leads back to the line that brought it", async () => {
   setLanguage("en");
   const parts = [sent("2", "Lake", "Reed Bridge at 06:40", 30), sent("3", "Star", "Galaxy Gate at 19:25", 20)], { drawn, works } = await gathered(parts);

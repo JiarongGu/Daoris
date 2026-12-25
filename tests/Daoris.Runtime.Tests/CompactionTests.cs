@@ -402,12 +402,14 @@ public sealed class CompactionTests
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         driver.Current.Fill(490, 32_000);
-        await rig.Call(Say, id, new string('m', 120));
+        var say = await rig.Call(Say, id, new string('m', 120));
         if (handingBack) driver.Current.Report(new Report.ActProposed(new(1, 1, "done"), ActClass.Door, Session.HandBack, "built"));
         driver.Current.End("yielded");
-        var close = Rig.Body((await rig.Until(Rig.Written(Closed, id)))[^1]);
-        if (handingBack) Assert.Equal("built", close["result"]?.ToString());
-        else Assert.Contains("limit", close["failed"]?.ToString());
+        var read = await Next(rig, id, say.Reply!.Seq);
+        Assert.Equal(Closed, read[^1].Message.Kind);
+        Assert.Contains("limit", Rig.Body(read[^1])["failed"]?.ToString());
+        if (handingBack)
+            Assert.Contains(read.Where(Rig.Written(Entered, id)), m => Rig.Body(m)["entry"]!["text"]!.ToString() == "built");
     }
 
     // Three turns leave nothing old enough for an ordinary compaction, and so does a first one. The provider's refusal reaches into them.

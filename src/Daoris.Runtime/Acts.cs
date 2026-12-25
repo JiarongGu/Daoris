@@ -31,7 +31,7 @@ public static partial class Machine
     static Step TurnedAway(Session s, Verb? held, Input.TurnedAway away) => !s.InTurn(away.Intent.Act) ? Nothing
         : new([away.Intent, Outcome(Session.Fold(s, away.Intent), away.Intent.Act, ActEnd.Refused, away.Why, away.Tokens)], []);
 
-    static Step Published(Session s, Verb? held, Input.Published publication)
+    static Step Published(Session s, Verb? held, Input.Published publication, WindowBudget? budget)
     {
         var (act, answer, recovery) = publication;
         if (!s.Open.TryGetValue(act, out var open)) return Nothing;
@@ -76,7 +76,7 @@ public static partial class Machine
         var files = end == ActEnd.Done && open.Intent.Door == Session.HandBack && answer.Reply!.Message.Body is { Length: > 0 } kept
             ? JsonSerializer.Deserialize<IReadOnlyList<KeptFile>>(kept, SessionFact.Wire) : null;
         var outcome = Outcome(s, act, end, text, question: question) with { Files = files, With = along };
-        return Settled(s, held, made is null ? outcome : outcome with { Result = outcome.Result with { Files = made } }, then, recovery);
+        return Settled(s, held, made is null ? outcome : outcome with { Result = outcome.Result with { Files = made } }, then, recovery, budget);
     }
 
     /// <summary>What an answer proves of a door's act, none where it may have taken effect. The kernel refuses or times out only what nobody took.
@@ -97,7 +97,7 @@ public static partial class Machine
     static SessionFact.ActEnded Outcome(Session s, ActId act, ActEnd end, string text, int? tokens = null, long? question = null) =>
         new(s.Id, act, end, Next(s, Entry.ActResult, text) with { Act = act, Tokens = tokens }, question);
 
-    static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then, bool recovery = false)
+    static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then, bool recovery = false, WindowBudget? budget = null)
     {
         var after = Session.Fold(s, fact);
         // A reader has no more work once its verdict is in. End the turn in the
@@ -112,7 +112,7 @@ public static partial class Machine
             }
         }
         if (!after.Turning && s.Result is null && HandBack(after) is { } close)
-            return HandedBack(after, held, [fact], close);
+            return HandedBack(after, held, [fact], close, budget);
         if (recovery && after.State is Starting or Queued && !after.Busy) then = [.. then, new Do.Admit()];
         if (fact is SessionFact.ActEnded { Question: { } id } && !after.Inactive) then = [.. then, new Do.Ask(id)];
         if (after.State == WaitingOnPerson && after.HasNext && !HandingBack(after))
