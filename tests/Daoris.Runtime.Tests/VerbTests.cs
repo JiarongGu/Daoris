@@ -10,6 +10,22 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Fact]
+    public void Recovery_keeps_the_result_and_only_the_unstarted_message()
+    {
+        var s = new Session("s")
+        {
+            State = SessionState.Working, Run = 1, Turn = 1, Turning = true, Resident = true, Result = "first",
+            Entries = [new(1, Entry.Brief, "begin"), new(2, Entry.Message, "next", From: Person)], Waiting = [2],
+        };
+        var resumed = Machine.Recover(s, new Dictionary<string, Session>()).After(s);
+        Assert.Null(resumed.Result);
+        Assert.False(resumed.NeedsContinuation);
+        Assert.Equal(["next"], resumed.Waiting.Select(n => resumed.EntryAt(n).Text));
+        Assert.Equal("first", resumed.Entries.Single(e => e.Kind == Entry.Said).Text);
+        Assert.Empty(Machine.Recover(resumed, new Dictionary<string, Session>()).Written);
+    }
+
+    [Fact]
     public async Task Handing_back_keeps_each_result_and_runs_the_remaining_messages_in_the_same_conversation()
     {
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
