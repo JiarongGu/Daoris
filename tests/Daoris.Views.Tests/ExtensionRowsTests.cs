@@ -32,9 +32,9 @@ public sealed class ExtensionRowsTests : IDisposable
         },
     };
 
-    static Message State(string state, string? why = null, string? connector = null)
+    static Message State(string state, string? why = null, string? connector = null, string tag = "first")
     {
-        var attrs = Attrs.None.With("state", state);
+        var attrs = Attrs.None.With("state", state).With("tag", tag);
         return new(PluginService.State, "tidy") { Attrs = connector is null ? attrs : attrs.With("connector", connector).With("consumer", 7), Text = why };
     }
 
@@ -44,7 +44,9 @@ public sealed class ExtensionRowsTests : IDisposable
     public void A_plugin_says_what_its_files_and_programs_became_until_it_is_registered_again()
     {
         Send(new(ConfigurationService.Loaded, "settings") { Body = Settings("1", Tidy("first")) });
+        Send(State("running", connector: "tidy", tag: "retiring"));
         Send(State("running", connector: "tidy"));
+        Send(State("stopped", connector: "tidy", tag: "retiring"));
         Send(State("changed"));
         views.Watch.CaughtUp(pos);
         var plugin = Plugin();

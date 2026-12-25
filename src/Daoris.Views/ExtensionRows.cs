@@ -92,7 +92,7 @@ sealed class ExtensionRows
     readonly Dictionary<string, (string Text, DateTimeOffset At)> said = new(StringComparer.Ordinal);
     readonly Dictionary<string, (PluginFiles State, string? Why)> files = new(StringComparer.Ordinal);
     readonly Dictionary<(string Plugin, string Connector), string?> failures = [];
-    readonly HashSet<(string Plugin, string Connector, long Consumer)> running = [];
+    readonly HashSet<(string Plugin, string Connector, long Consumer, string? Tag)> running = [];
     readonly Dictionary<string, (Plugin Plugin, string Text)> registered = new(StringComparer.Ordinal);
     IReadOnlyList<ExtensionEntry>? listed;
     // Whether this start has told its list yet. The last one's names consumers that are gone.
@@ -127,7 +127,9 @@ sealed class ExtensionRows
             files[message.Subject] = (state switch { "changed" => PluginFiles.Changed, "failed" => PluginFiles.Failed, _ => PluginFiles.Ready }, message.Text);
             return;
         }
-        var beside = (message.Subject, connector, message.Attrs["consumer"] is Value.Number consumer ? (long)consumer.V : 0);
+        // A replacement can greet us while the previous program is still leaving the same session.
+        var beside = (message.Subject, connector, message.Attrs["consumer"] is Value.Number consumer ? (long)consumer.V : 0,
+            (message.Attrs["tag"] as Value.Text)?.V);
         if (state is "running" or "changed") running.Add(beside); else running.Remove(beside);
         if (state == "failed") failures[(message.Subject, connector)] = message.Text;
         else if (state is "running" or "changed") failures.Remove((message.Subject, connector));

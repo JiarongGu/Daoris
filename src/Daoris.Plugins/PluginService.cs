@@ -38,7 +38,7 @@ public sealed partial class PluginService
         programs = new(writes, closing, acknowledgeExitFirst: false);
         connectors = new(writes, programs, stop)
         {
-            Tell = (key, state, why) => TellAsync(key.Plugin, state, why, key),
+            Tell = (key, tag, state, why) => TellAsync(key.Plugin, state, why, (key, tag)),
             Changed = (name, plugin, tools) => plugin.Connectors.FirstOrDefault(c => c.Name == name)?.Read != Installed.Print(tools),
         };
     }
@@ -91,10 +91,10 @@ public sealed partial class PluginService
         return connectors.Running.Length > 0;
     }
 
-    Task TellAsync(string plugin, string state, string? why, Beside? beside = null)
+    Task TellAsync(string plugin, string state, string? why, (Beside Key, string Tag)? beside = null)
     {
         var attrs = Attrs.None.With("state", state);
-        if (beside is { } key) attrs = attrs.With("connector", key.Connector).With("consumer", key.Consumer);
+        if (beside is { } live) attrs = attrs.With("connector", live.Key.Connector).With("consumer", live.Key.Consumer).With("tag", live.Tag);
         return writes.RetryAsync(() => Handle.SendAdmittedAsync(new(State, plugin) { Attrs = attrs, Text = why }), stop);
     }
 

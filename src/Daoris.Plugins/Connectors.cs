@@ -31,7 +31,7 @@ sealed class Connectors(RecordWrites writes, ProgramRunner programs, Cancellatio
     }
 
     /// <summary>What to tell the record of a connector: its state, and why.</summary>
-    public required Func<Beside, string, string?, Task> Tell { get; init; }
+    public required Func<Beside, string, string, string?, Task> Tell { get; init; }
     public required Func<string, Installed, IReadOnlyList<Tool>, bool> Changed { get; init; }
 
     readonly HalClient hal = new(writes.Handle);
@@ -123,7 +123,7 @@ sealed class Connectors(RecordWrites writes, ProgramRunner programs, Cancellatio
             streams = started.Streams!;
             lines.Read(streams.Error);
             connection = await GreetAsync(opening.Driver, streams, start.Folder, lines, exit, stop.Token).ConfigureAwait(false);
-            await Tell(key, Changed(key.Connector, live.Plugin, connection.Tools) ? "changed" : "running", null).ConfigureAwait(false);
+            await Tell(key, name, Changed(key.Connector, live.Plugin, connection.Tools) ? "changed" : "running", null).ConfigureAwait(false);
             live.Ready.TrySetResult((connection, start.CallLimit));
             await exit.WaitAsync(stop.Token).ConfigureAwait(false);
             // At its run's end its input closes, and a well-behaved one then leaves by itself, with code 0. One that is killed after its grace did nothing wrong either.
@@ -145,7 +145,7 @@ sealed class Connectors(RecordWrites writes, ProgramRunner programs, Cancellatio
             finally { streams?.Dispose(); }
             // Closing the pipes starts Hal's grace period. Only the exit of this program proves it stopped.
             if (!failed && streams is not null) await exit.WaitAsync(closing).ConfigureAwait(false);
-            await Tell(key, failed ? "failed" : "stopped", why).ConfigureAwait(false);
+            await Tell(key, name, failed ? "failed" : "stopped", why).ConfigureAwait(false);
         }
         catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
         finally { programs.Forget(name); }

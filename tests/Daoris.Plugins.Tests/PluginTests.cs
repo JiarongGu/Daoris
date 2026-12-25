@@ -162,7 +162,11 @@ public sealed class PluginTests : IAsyncLifetime
         await Settings("repositories/garden", """{"version":1,"plugins":{"tidy":false}}""");
         var stopped = (await rig.Until(Told("stopped"), before))[^1];
         var exits = rig.Record().Where(m => m.Seq > before && m.Message.Kind == HalProtocol.ProcEnded);
-        Assert.True(Assert.Single(exits).Seq < stopped.Seq);
+        var exit = Assert.Single(exits);
+        Assert.True(exit.Seq < stopped.Seq);
+        var tag = Assert.IsType<Value.Text>(exit.Message.Attrs[HalProtocol.AttrNames.Tag]);
+        Assert.Equal(tag, stopped.Message.Attrs["tag"]);
+        Assert.Equal(tag, rig.Record().Last(Told("running")).Message.Attrs["tag"]);
         Assert.Equal(0, rig.Processes.Alive);
         Assert.Contains("turned off", await Text(agent, Call("a"), Refused));
         await Settings("repositories/garden", """{"version":1,"plugins":{"tidy":true}}""");
