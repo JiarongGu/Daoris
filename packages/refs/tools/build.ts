@@ -5,7 +5,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stageProcessAddon } from './native.ts'
-import { REPOS, readManifest, versionMismatches, workspaceMembers, type Repo } from './repos.ts'
+import { REPOS, readManifest, versionMismatches, wantedVersions, workspaceMembers, type Repo } from './repos.ts'
 
 const [orca] = REPOS as [Repo, Repo]
 
@@ -50,7 +50,8 @@ function refs(missing: Set<string>): Plugin {
         if (LEFT_OUT.has(name)) return { path: name, namespace: 'left-out' }
         if (NATIVE.has(name)) return { path, external: true }
         if (!readManifest(repo.deps).dependencies?.[name]) {
-          missing.add(`${repo.name}: ${name} is not listed in packages/refs/deps/${repo.name}, and its code uses it`)
+          const wanted = [...(wantedVersions(repo).get(name) ?? ['no version'])].join(' or ')
+          missing.add(`${repo.name}: its code uses ${name} (${wanted}), which packages/refs/deps/${repo.name} does not list`)
           return { path, external: true }
         }
         return bundle.resolve(path, { kind, resolveDir: repo.deps, pluginData: RESOLVED })

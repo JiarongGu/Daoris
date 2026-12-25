@@ -1,0 +1,206 @@
+// Stands in for an agent's program: `node stand-in.mjs <grok|opencode|codex|claude> <its arguments>`. A real process
+// speaking the maker's real protocol, doing the same thing whichever it is: it writes two pieces of an answer, waiting
+// between them for the file STAND_IN_GO, asks to run STAND_IN_COMMAND, and then waits to be stopped. It runs nothing.
+// What it was told goes to STAND_IN_REPORT.
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const [, , agent, ...args] = process.argv
+const VERSIONS = { grok: '0.1.0', opencode: '1.18.31', codex: 'codex-cli 0.158.0', claude: '2.1.300 (Claude Code)' }
+if (args.includes('--version')) {
+  console.log(VERSIONS[agent])
+  process.exit(0)
+}
+if (agent === 'opencode' && args[0] === 'models') {
+  console.log('stand/in\n{\n  "name": "Stand-in"\n}')
+  process.exit(0)
+}
+
+const command = process.env.STAND_IN_COMMAND ?? 'pwd'
+const report = { resumed: false, heard: [], answer: null, stopped: false }
+function told(what) {
+  Object.assign(report, what)
+  // Orca also starts an agent to list its models or commands; that one is in no conversation.
+  if (process.env.STAND_IN_REPORT && process.env.ORCA_AGENT_SESSION_ID) writeFileSync(process.env.STAND_IN_REPORT, JSON.stringify(report))
+}
+
+const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
+const waiting = new Map()
+/** Sends a request of the agent's own and waits for the reply. */
+const ask = (id, frame) =>
+  new Promise((resolve) => {
+    waiting.set(id, resolve)
+    send(frame)
+  })
+let stop = () => {}
+
+/** The one thing it does; `say` puts each step into the maker's words. */
+async function turn(heard, say) {
+  told({ heard: [...report.heard, heard] })
+  const stopped = new Promise((resolve) => (stop = resolve))
+  say.piece('First words')
+  while (process.env.STAND_IN_GO && !existsSync(process.env.STAND_IN_GO)) await delay(10)
+  say.piece(' and the rest.')
+  say.whole?.('First words and the rest.')
+  told({ answer: await say.ask() })
+  await stopped
+  told({ stopped: true })
+  say.end()
+}
+
+const acp = {
+  handle({ id, method, params, result }) {
+    if (method === undefined) return waiting.get(id)?.(result)
+    const reply = (value) => send({ jsonrpc: '2.0', id, result: value })
+    const models = { currentModelId: 'stand/in', availableModels: [{ modelId: 'stand/in', name: 'Stand-in' }] }
+    if (method === 'initialize') {
+      const agentCapabilities = { loadSession: true, promptCapabilities: { image: true } }
+      return reply({ protocolVersion: 1, agentCapabilities, agentInfo: { name: agent, version: VERSIONS[agent] }, _meta: { modelState: models } })
+    }
+    if (method === 'session/new') return reply({ sessionId: `ses_${randomUUID()}`, models })
+    if (method === 'session/load') return told({ resumed: true }), reply({})
+    if (method === 'session/cancel') return stop()
+    if (method === 'session/prompt') {
+      const { sessionId } = params
+      const _meta = { promptId: params._meta?.promptId }
+      const update = (value) => send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: value, _meta } })
+      const messageId = `msg_${randomUUID()}`
+      const toolCallId = `call_${randomUUID()}`
+      return void turn(params.prompt, {
+        piece: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text } }),
+        async ask() {
+          const toolCall = { toolCallId, title: command, kind: 'execute', status: 'pending', rawInput: { command } }
+          update({ sessionUpdate: 'tool_call', ...toolCall })
+          const options = [
+            { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'no', name: 'Reject', kind: 'reject_once' }
+          ]
+          const request = { jsonrpc: '2.0', id: toolCallId, method: 'session/request_permission', params: { sessionId, toolCall, options } }
+          return { yes: 'allow', no: 'deny' }[(await ask(toolCallId, request)).outcome.optionId]
+        },
+        end: () => reply({ stopReason: 'cancelled' })
+      })
+    }
+    if (id !== undefined) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
+  }
+}
+
+let threadId
+const codex = {
+  handle({ id, method, params, result }) {
+    if (method === undefined) return waiting.get(id)?.(result)
+    if (id === undefined) return
+    const reply = (value) => send({ id, result: value })
+    const notify = (name, value) => send({ method: name, params: { threadId, ...value } })
+    const LISTS = {
+      'model/list': { data: [{ model: 'stand-in', displayName: 'Stand-in', isDefault: true, supportedReasoningEfforts: [] }], nextCursor: null },
+      'config/read': { config: {} },
+      'account/read': { account: null, requiresOpenaiAuth: false },
+      'skills/list': { data: [] },
+      'thread/backgroundTerminals/list': { data: [], nextCursor: null },
+      'thread/turns/list': { data: [], nextCursor: null },
+      initialize: {},
+      'skills/extraRoots/set': {}
+    }
+    if (method in LISTS) return reply(LISTS[method])
+    if (method === 'thread/start' || method === 'thread/resume') {
+      threadId = params.threadId ?? randomUUID()
+      if (method === 'thread/resume') told({ resumed: true })
+      return reply({ thread: { id: threadId }, model: 'stand-in' })
+    }
+    if (method === 'turn/interrupt') return reply({}), stop()
+    if (method === 'turn/start') {
+      const turnId = randomUUID()
+      const itemId = `reply-${turnId}`
+      reply({ turn: { id: turnId, status: 'inProgress' } })
+      notify('thread/status/changed', { status: { type: 'active' } })
+      notify('turn/started', { turn: { id: turnId, status: 'inProgress' } })
+      const echo = { type: 'userMessage', id: `user-${turnId}`, clientId: params.clientUserMessageId, content: [] }
+      notify('item/started', { turnId, item: echo })
+      notify('item/completed', { turnId, item: echo })
+      notify('item/started', { turnId, item: { type: 'agentMessage', id: itemId, text: '' } })
+      return void turn(params.input, {
+        piece: (delta) => notify('item/agentMessage/delta', { turnId, itemId, delta }),
+        whole: (text) => notify('item/completed', { turnId, item: { type: 'agentMessage', id: itemId, text } }),
+        async ask() {
+          const request = { threadId, turnId, itemId: `command-${turnId}`, command, availableDecisions: ['accept', 'decline', 'cancel'] }
+          const { decision } = await ask(turnId, { id: turnId, method: 'item/commandExecution/requestApproval', params: request })
+          return { accept: 'allow', decline: 'deny' }[decision]
+        },
+        end() {
+          notify('thread/status/changed', { status: { type: 'idle' } })
+          notify('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
+        }
+      })
+    }
+    send({ id, error: { code: -32601, message: 'method not found' } })
+  }
+}
+
+function claudeStandIn() {
+  const option = (name) => {
+    const at = args.findIndex((argument) => argument === name || argument.startsWith(`${name}=`))
+    return at < 0 ? undefined : (args[at].split('=')[1] ?? args[at + 1])
+  }
+  const resumed = option('--resume')
+  const session = resumed ?? option('--session-id') ?? randomUUID()
+  if (resumed) report.resumed = true
+  const permissionMode = args.includes('--dangerously-skip-permissions') ? 'bypassPermissions' : (option('--permission-mode') ?? 'default')
+  const model = 'stand-in'
+  const usage = { input_tokens: 1, output_tokens: 1 }
+  const message = (content) => ({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: null, usage })
+  const say = (frame) => send({ session_id: session, uuid: randomUUID(), parent_tool_use_id: null, ...frame })
+  // Claude keeps a transcript in the account's folder, and Orca looks for it before it resumes.
+  const remember = (frame) => {
+    const folder = join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
+    mkdirSync(folder, { recursive: true })
+    appendFileSync(join(folder, `${session}.jsonl`), `${JSON.stringify({ uuid: randomUUID(), ...frame, sessionId: session })}\n`)
+  }
+  return {
+    handle(frame) {
+      if (frame.type === 'control_response') return waiting.get(frame.response.request_id)?.(frame.response.response)
+      if (frame.type === 'control_request') {
+        const { subtype } = frame.request
+        const response =
+          subtype === 'get_settings' ? { model, permissionMode } : { commands: [], models: [], capabilities: ['msg_lifecycle_v1'] }
+        send({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response } })
+        if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode })
+        if (subtype === 'interrupt') stop()
+        return
+      }
+      if (frame.type !== 'user') return
+      remember(frame)
+      send({ ...frame, session_id: session })
+      const event = (value) => say({ type: 'stream_event', event: value })
+      const reply = message([])
+      event({ type: 'message_start', message: reply })
+      event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })
+      void turn(frame.message.content, {
+        piece: (text) => event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }),
+        whole(text) {
+          event({ type: 'content_block_stop', index: 0 })
+          const whole = { type: 'assistant', message: { ...reply, content: [{ type: 'text', text }] } }
+          say(whole)
+          remember(whole)
+        },
+        async ask() {
+          const id = `toolu_${randomUUID()}`
+          const input = { command }
+          say({ type: 'assistant', message: message([{ type: 'tool_use', id, name: 'Bash', input }]) })
+          const request = { subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: id }
+          return (await ask(id, { type: 'control_request', request_id: id, request })).behavior
+        },
+        end: () =>
+          say({ type: 'result', subtype: 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
+      })
+    }
+  }
+}
+
+const { handle } = { grok: acp, opencode: acp, codex, claude: agent === 'claude' && claudeStandIn() }[agent]
+createInterface({ input: process.stdin })
+  .on('line', (line) => handle(JSON.parse(line)))
+  .on('close', () => process.exit(0))

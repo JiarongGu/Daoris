@@ -45,9 +45,13 @@ function restore(borrow: string | undefined): void {
 function use(name: string | undefined, commit: string | undefined): void {
   const repo = REPOS.find((candidate) => candidate.name === name)
   if (!repo || !/^[0-9a-f]{40}$/.test(commit ?? '')) throw new Error('use <orca|deepseek-harness> <full commit>')
-  run('git', ['fetch', '--depth', '1', 'origin', commit!], repo.dir)
+  // A borrowed clone may hold it already.
+  if (spawnSync('git', ['cat-file', '-e', `${commit}^{tree}`], { cwd: repo.dir }).status !== 0) {
+    run('git', ['fetch', '--depth', '1', 'origin', commit!], repo.dir)
+  }
   run('git', ['checkout', '--quiet', '--detach', commit!], repo.dir)
   run('git', ['add', path(repo)])
+  took('the repository is there')
 
   const manifest = readManifest(repo.deps)
   const wanted = wantedVersions(repo)
@@ -63,8 +67,12 @@ function use(name: string | undefined, commit: string | undefined): void {
   const npm = process.env.npm_execpath
   if (!npm) throw new Error('run this through npm: npm run refs -- use ...')
   run(process.execPath, [npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund'])
+  took('its third-party packages are installed')
   run(process.execPath, [npm, 'run', 'check', '-w', '@daoris/host'])
+  took('the host is built and its tests pass')
 }
+
+const took = (what: string) => console.log(`${what}, ${Math.round(performance.now() / 1000)} s`)
 
 const args = process.argv.slice(2)
 try {

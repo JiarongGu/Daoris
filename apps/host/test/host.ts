@@ -8,15 +8,9 @@ import { pathToFileURL } from 'node:url'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const HOST = join(import.meta.dirname, '..', 'dist', 'main.js')
-const ORCA = join(ROOT, 'refs', 'orca', 'src', 'main')
 
-/** Stands in for each maker's program: real processes that speak the real protocols, Orca's own but for Claude's. */
-export const STAND_INS = {
-  grok: join(ORCA, 'acp', '__fixtures__', 'grok-acp-scripted-cli.mjs'),
-  opencode: join(ORCA, 'acp', '__fixtures__', 'opencode-acp-scripted-cli.mjs'),
-  codex: join(ORCA, 'codex', '__fixtures__', 'codex-app-server-scripted-cli.mjs'),
-  claude: join(import.meta.dirname, 'claude-stand-in.mjs')
-}
+/** Each played by ./stand-in.mjs. Grok and OpenCode speak ACP, in two of its dialects. */
+export const AGENTS = ['grok', 'opencode', 'codex', 'claude']
 
 export type Item = { itemId: string; revision: number; body: Record<string, any> & { kind: string } }
 
@@ -31,9 +25,8 @@ export function place(name: string) {
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: at('workspace') })
   git('init', '--quiet')
   git('commit', '--quiet', '--allow-empty', '--message', 'start')
-  const commands = Object.fromEntries(
-    Object.entries(STAND_INS).map(([agent, file]) => [agent, `"${process.execPath}" "${file}"`])
-  )
+  const standIn = join(import.meta.dirname, 'stand-in.mjs')
+  const commands = Object.fromEntries(AGENTS.map((agent) => [agent, `"${process.execPath}" "${standIn}" ${agent}`]))
   writeFileSync(at('data', 'host.json'), JSON.stringify({ commands }))
   return at
 }

@@ -18,6 +18,7 @@
     "jsonc-parser": "^3.3.1",
     "mdast-util-gfm": "^3.1.0",
     "micromark-extension-gfm": "^3.0.0",
+    "mime-types": "3.0.2",
     "node-gyp": "13.2.0",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
