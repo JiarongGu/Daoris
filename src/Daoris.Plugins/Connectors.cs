@@ -142,14 +142,13 @@ sealed class Connectors(RecordWrites writes, ProgramRunner programs, Cancellatio
         try
         {
             try { if (connection is not null) await connection.DisposeAsync().ConfigureAwait(false); }
-            finally
-            {
-                streams?.Dispose();
-                programs.Forget(name);
-            }
+            finally { streams?.Dispose(); }
+            // Closing the pipes starts Hal's grace period. Only the exit of this program proves it stopped.
+            if (!failed && streams is not null) await exit.WaitAsync(closing).ConfigureAwait(false);
             await Tell(key, failed ? "failed" : "stopped", why).ConfigureAwait(false);
         }
         catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
+        finally { programs.Forget(name); }
         return why;
     }
 

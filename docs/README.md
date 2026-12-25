@@ -215,6 +215,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/228-the-writer-passes-it-on.md`|How a writer passes its own task to a colleague and a direct conversation leaves the work with the new writer|
 |`rebuild/229-the-next-message.md`|Keep the result and take the next queued message in the same conversation|
 |`rebuild/230-when-a-session-can-finish.md`|How a correction reaches the next turn before the session submits its result|
+|`rebuild/231-opening-a-group.md`|Opening a chat with several people and inviting just those who could not join|
 
 ## The rebuild's old notes (history)
 

@@ -7,6 +7,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- A connector reports that it stopped after its program has exited.
+
 - When some invitations fail as you start a group chat, you can see who could not join and why.
   The chat keeps the opening message ready to send to just those people in their original roles.
   Group sends and invitations already sent survive a long shutdown. You can stop an active speaker
