@@ -8,7 +8,7 @@ import { AGENTS, alive, lines, openHost, place, textOf, until } from './host.ts'
 describe('a host killed while an agent waits for an answer', { concurrency: true, timeout: 60_000 }, () => {
   for (const agent of AGENTS) test(`${agent}: leaves no program, and says where it stopped without doing it again`, async (t) => {
     const at = place(`killed-${agent}`)
-    const env = (run: string) => ({ STAND_IN_REPORT: at(`${run}.json`), STAND_IN_STAYS: 'yes', XDG_DATA_HOME: at('data', 'accounts', 'opencode') })
+    const env = (run: string) => ({ STAND_IN_REPORT: at(`${run}.json`), STAND_IN_STAYS: 'yes' })
 
     const first = await openHost(t, at, env('first'))
     const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace'), permission: 'ask' })
@@ -38,6 +38,25 @@ describe('a host killed while an agent waits for an answer', { concurrency: true
     assert.ok(!JSON.stringify(heard).includes('hello'), 'what was said before is not sent again')
     await second.close()
   })
+})
+
+test('a window that no longer listens ends the host as closing it does', { timeout: 60_000 }, async (t) => {
+  const at = place('deaf')
+  const first = await openHost(t, at, { STAND_IN_REPORT: at('report.json') })
+  const { sessionId } = await first.call('agentSession.create', { agent: 'claude', workspace: at('workspace') })
+  await first.call('agentSession.subscribe', { sessionId })
+  await first.call('agentSession.send', { sessionId, text: 'hello' })
+  await until('its question', () => first.find('approval'))
+  const exited = first.deafen()
+  // Its answer is the first thing the host cannot write.
+  first.call('agentSession.list').catch(() => {})
+  assert.equal(await exited, 0, first.log())
+  assert.equal(alive(lines(at('report.json'))[0].pid), false)
+
+  const second = await openHost(t, at)
+  const { items } = await second.call('agentSession.history', { sessionId })
+  assert.ok(items.some(({ body }: any) => body.kind === 'status' && /stopped/.test(body.text)), 'it says where it stopped')
+  await second.close()
 })
 
 test('a folder is served by one host: a second is refused, and a killed one gives way', { timeout: 60_000 }, async (t) => {

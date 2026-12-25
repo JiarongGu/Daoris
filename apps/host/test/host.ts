@@ -12,7 +12,7 @@ const HOST = join(import.meta.dirname, '..', 'dist', 'main.js')
 /** Each played by ./stand-in.mjs. Grok and OpenCode speak ACP, in two of its dialects. */
 export const AGENTS = ['grok', 'opencode', 'codex', 'claude']
 
-export type Item = { itemId: string; revision: number; body: Record<string, any> & { kind: string } }
+export type Item = { sessionId: string; itemId: string; revision: number; body: Record<string, any> & { kind: string } }
 
 /** An empty folder for one test, with a workspace and the host's data in it. */
 export function place(name: string) {
@@ -57,15 +57,16 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   const waiting = new Map<number, (frame: any) => void>()
   const items = new Map<string, Item>()
   const streamed: string[] = []
-  const mayChange = new Set<string>()
+  const asking = new Map<string, { mayChange: string[]; commands: Record<string, string> }>()
   let ready = false
   createInterface({ input: child.stdout }).on('line', (line) => {
     const frame = JSON.parse(line)
     if (frame.method === 'ready') ready = true
     else if (frame.method === 'agentSession.event') {
-      const { event } = frame.params
-      for (const itemId of frame.params.mayChange) mayChange.add(itemId)
-      for (const item of (event.page?.items ?? event.batch?.items ?? []) as Item[]) {
+      const { sessionId, event, mayChange, commands } = frame.params
+      asking.set(sessionId, { mayChange, commands })
+      for (const row of event.page?.items ?? event.batch?.items ?? []) {
+        const item: Item = { ...row, sessionId }
         items.set(item.itemId, item)
         if (item.body.kind === 'message' && item.body.role === 'assistant') streamed.push(textOf(item))
       }
@@ -91,8 +92,8 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     items,
     /** Every state an answer was shown in, in order. */
     streamed,
-    /** The questions the host marked as being about a call that may change something. */
-    mayChange,
+    /** What the host last said of each conversation's open questions. */
+    asking,
     log: () => log,
     find: (kind: string, which: (item: Item) => boolean = () => true) =>
       [...items.values()].findLast((item) => item.body.kind === kind && which(item)),
@@ -100,6 +101,11 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     async kill() {
       child.kill('SIGKILL')
       await exited
+    },
+    /** As a window does that is there and no longer listens. Says what the host exits with. */
+    async deafen() {
+      child.stdout.destroy()
+      return exited
     },
     /** As the window closing does. */
     async close() {

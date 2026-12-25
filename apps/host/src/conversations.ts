@@ -1,18 +1,16 @@
 // Conversations with any maker's agent, on Orca's session host running inside this process.
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
-  chatAsksNoApprovals,
+  agentChatPermissionModes,
   computeAgentSessionPayloadFingerprint,
   createNodeServiceEnvironment,
   createStructuredAgentSessionOperationId,
-  describeToolInput,
   ensureStructuredAgentSessionHost,
   resolveStructuredAgentCommandAsync,
   setAppEnvironment,
   stopStructuredAgentSessionRuntime,
   structuredAgentRuntimeMetadata,
   structuredAgentSessionSendBody,
-  toolCallHasSideEffects,
   type Answer,
   type ConversationEvent,
   type Envelope,
@@ -20,8 +18,9 @@ import {
 } from '@daoris/refs/orca'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { followQuestions, type Asking } from './questions.ts'
 
 const LOCAL = 'local'
 const CALLER = { callerKey: 'daoris' }
@@ -32,6 +31,18 @@ export type OpenOptions = {
   /** The program of an agent that is not simply on PATH. */
   commands: Readonly<Record<string, string>>
 }
+
+/** One program under two names, whose account is not a folder that one variable names. */
+const isOpenCode = (agent: string) => agent === 'opencode' || agent === 'opencode2'
+/** Where an agent signs in unless told otherwise: under the host's own data, never in the person's own folders. */
+const accountFolder = (data: string, agent: string) => join(data, 'accounts', isOpenCode(agent) ? 'opencode' : agent)
+/** The variables Orca sets for an OpenCode account it keeps itself. */
+const openCodeAccount = (folder: string) => ({
+  XDG_DATA_HOME: join(folder, 'data'),
+  XDG_STATE_HOME: join(folder, 'state'),
+  OPENCODE_DB: 'opencode.db',
+  OPENCODE_AUTH_CONTENT: ''
+})
 
 export async function openConversations({ data, state, commands }: OpenOptions) {
   const { environment, runQuitHandlers } = createNodeServiceEnvironment({
@@ -54,6 +65,7 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
     resolveLaunchArgs: () => [],
     resolveClaudeAuthPolicy: () => ({ account: 'system' }),
     resolveEnvironment: async () => process.env,
+    resolveAgentLaunchEnv: (agent) => (isOpenCode(agent) ? openCodeAccount(accountFolder(data, agent)) : {}),
     resolveAgentCommandSettings: () => programs,
     resolveCodexCommand: (options) => resolveStructuredAgentCommandAsync('codex', programs, options),
     resolveClaudeCommand: (options) => resolveStructuredAgentCommandAsync('claude', programs, options)
@@ -68,21 +80,20 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
 
   return {
     async create(input: { agent: string; workspace: string; permission?: PermissionMode; account?: string }) {
-      const { agent, workspace, permission = 'ask' } = input
+      const { agent, workspace, permission = 'ask', account = accountFolder(data, input.agent) } = input
       const metadata = structuredAgentRuntimeMetadata(agent)
       if (!metadata) throw new Error(`no agent is called ${agent}`)
-      // Orca would take the mode and it would change nothing.
-      if (permission !== 'full-access' && chatAsksNoApprovals(agent)) {
-        throw new Error(`${agent} never asks before it acts, so it can only be opened with full access`)
-      }
-      // Unless one is named, an agent signs in under the host's own data, never in the person's own folders.
-      const account = input.account ?? join(data, 'accounts', agent)
-      mkdirSync(account, { recursive: true })
+      // Orca would open it all the same, and ask, or never ask, without a word about what was given.
+      const modes = agentChatPermissionModes(agent)?.modes
+      if (!modes && permission !== 'full-access') throw new Error(`${agent} never asks before it acts, so it can only be opened with full access`)
+      if (modes && !modes.includes(permission)) throw new Error(`${agent} has no permission "${permission}", only ${modes.join(', ')}`)
       const variable = metadata.definition.accountHomeVariable
+      if (!variable && input.account !== undefined) throw new Error(`${agent} has one account here, and it cannot be given another`)
+      if (!isAbsolute(account)) throw new Error('an account is a folder, by its absolute path')
+      mkdirSync(account, { recursive: true })
       const accountHome = variable
         ? { variable, path: account }
-        : // An agent whose account is not one folder (OpenCode) finds it its own way.
-          await metadata.resolveAccountHome(
+        : await metadata.resolveAccountHome(
             { launchEnv: process.env, location: null, purpose: 'read', workspacePath: null },
             { stateDirectory: state, launchArgs: () => [] }
           )
@@ -128,9 +139,11 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
         agent: provider,
         workspace: location.workspaceId
       })),
-    /** `mayChange` names the questions in the event that are about a call that may change something. */
-    subscribe: (sessionId: string, emit: (event: ConversationEvent, mayChange: string[]) => void) =>
-      host.subscribe({ id: `daoris:${sessionId}`, sessionId, emit: (event) => emit(event, askingToChange(event)) }),
+    /** `asking` is about every open question of the conversation, not only the ones in the event. */
+    subscribe(sessionId: string, emit: (event: ConversationEvent, asking: Asking) => void) {
+      const follow = followQuestions()
+      return host.subscribe({ id: `daoris:${sessionId}`, sessionId, emit: (event) => emit(event, follow(event)) })
+    },
     async close() {
       await stopStructuredAgentSessionRuntime({ trigger: 'quit' })
       runQuitHandlers()
@@ -139,16 +152,6 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
 }
 
 export type Conversations = Awaited<ReturnType<typeof openConversations>>
-
-/** By Orca's reading of the command. It knows what only reads; everything else may change something. */
-function askingToChange(event: ConversationEvent): string[] {
-  const items = event.type === 'end' ? [] : 'page' in event ? event.page.items : event.batch.items
-  return items.flatMap(({ itemId, body }) => {
-    if (body.kind !== 'approval') return []
-    const command = body.detail === null ? body.title : describeToolInput(body.detail)
-    return toolCallHasSideEffects(body.toolName ?? 'Bash', { command }) ? itemId : []
-  })
-}
 
 function value<T>(answer: Answer<T>): T {
   if (answer.ok) return answer.value

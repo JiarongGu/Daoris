@@ -1,32 +1,35 @@
-// Everything Daoris uses from Orca (refs/orca), and where it comes from.
-// Its types as Daoris sees them are in ../types/orca.d.ts.
+/*!
+ * Orca, https://github.com/stablyai/orca
+ * Copyright (c) 2026 Lovecast Inc.
+ * MIT License, in full in refs/orca/LICENSE, and in licenses/orca.txt of every build.
+ * Used by reference at the commit pinned in refs/: nothing of it is copied or changed.
+ */
 
-/** The conversations: every maker's agents, their records, history and questions. */
-export {
-  ensureStructuredAgentSessionHost,
-  stopStructuredAgentSessionRuntime
-} from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
+/** Conversations with every maker's agents: their records, history and questions. */
+export { ensureStructuredAgentSessionHost, stopStructuredAgentSessionRuntime } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
 /** Which agents there are, and which variable names each one's account folder. */
 export { structuredAgentRuntimeMetadata } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-runtime-metadata'
-/** Finds an agent's program: the one the person names, or the one installed. */
+/** An agent's program: the one the person names, or the one installed. */
 export { resolveStructuredAgentCommandAsync } from '../../../refs/orca/src/main/native-chat/agent-launch/structured-agent-command-resolution'
-/** What every request to a conversation carries, checked before it acts. */
+/** The mark a request to a conversation carries, checked before it acts. */
 export { computeAgentSessionPayloadFingerprint } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+/** The id a request to a conversation carries, so that a repeat is not done again. */
 export { createStructuredAgentSessionOperationId } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+/** A message in the form a conversation takes. */
 export { structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-send-mutation'
-
-/** Reads a tool call, a shell command line included, and says whether it may change something. */
+/** Whether a tool call may change something, read from its shell command where it has one. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
-/** Finds the command, file or address in what an agent shows of a call, whichever way its maker wraps it. */
-export { describeToolInput } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
-/** Whether an agent acts without ever asking, whatever its permission mode says. */
-export { chatAsksNoApprovals } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
+/** What a tool was given, out of the text some makers wrap it in. */
+export { normalizeToolInput } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
+/** The permission modes each agent has, and which agents never ask. */
+export { agentChatPermissionModes } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
 /** The option that keeps a conversation's permission mode. */
 export { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
-
-/** One host for a data folder, and nothing it starts outliving it. */
+/** One host for a data folder. */
 export { acquireOrcadInstanceLock } from '../../../refs/orca/src/main/orcad/instance-lock/orcad-instance-lock'
+/** On Windows, nothing the host starts outlives it. */
 export { assignHostProcessToKillOnCloseJobWithNative } from '../../../refs/orca/src/main/windows/windows-host-job'
-/** Where its code finds the application's data folder. */
+/** Where its code finds the application it runs in. */
 export { setAppEnvironment } from '../../../refs/orca/src/shared/app-lifecycle/app-environment'
+/** That application, for a plain Node process. */
 export { createNodeServiceEnvironment } from '../../../refs/orca/src/main/backend/node-service-environment'

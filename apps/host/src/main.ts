@@ -56,7 +56,7 @@ async function main(): Promise<void> {
       following.get(sessionId)?.()
       following.set(
         sessionId,
-        await subscribe(sessionId, (event, mayChange) => window.notify('agentSession.event', { sessionId, event, mayChange }))
+        await subscribe(sessionId, (event, asking) => window.notify('agentSession.event', { sessionId, event, ...asking }))
       )
       return {}
     },
@@ -74,6 +74,7 @@ async function main(): Promise<void> {
 
   // The window going away closes this too: no second background is left behind.
   process.stdin.on('end', close)
+  process.stdout.on('error', close)
   process.on('SIGTERM', close)
   process.on('SIGINT', close)
   window.start()

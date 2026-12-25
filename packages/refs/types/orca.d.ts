@@ -35,12 +35,15 @@ export type ItemBody =
   | ({ kind: 'question'; question: string; questions?: readonly unknown[]; freeTextQuestionId?: string } & Prompt)
   | { kind: 'turn'; state: string }
   | { kind: 'diff'; path: string }
-export type Item = { itemId: string; revision: number; body: ItemBody }
-export type HistoryPage = { items: readonly Item[]; hasOlder: boolean }
+/** Rows of one turn share its id. */
+export type Item = { itemId: string; revision: number; body: ItemBody; turnScope?: { turnItemId?: string } }
+/** What is new, and what is gone since the last. */
+type Rows = { items: readonly Item[]; removedItemIds: readonly string[] }
+export type HistoryPage = Rows & { hasOlder: boolean }
 
 export type ConversationEvent =
   | { type: 'snapshot' | 'reset'; sessionId: string; page: HistoryPage }
-  | { type: 'batch'; sessionId: string; batch: { items: readonly Item[] } }
+  | { type: 'batch'; sessionId: string; batch: Rows }
   | { type: 'end' }
 
 export type ConversationRecord = {
@@ -106,6 +109,8 @@ export declare function ensureStructuredAgentSessionHost(deps: {
   resolveLaunchArgs(agent: string): string[]
   resolveClaudeAuthPolicy(): { account: 'system' }
   resolveEnvironment(): Promise<NodeJS.ProcessEnv>
+  /** Laid over that environment for one maker's agents. */
+  resolveAgentLaunchEnv(agent: string): Record<string, string>
   resolveAgentCommandSettings(): CommandSettings
   /** Without these two, Codex and Claude ignore the settings above and start what is installed. */
   resolveCodexCommand(options?: SearchOptions): Promise<Command>
@@ -114,7 +119,7 @@ export declare function ensureStructuredAgentSessionHost(deps: {
 export declare function stopStructuredAgentSessionRuntime(options?: { trigger?: 'quit' }): Promise<void>
 
 export declare function structuredAgentRuntimeMetadata(agent: string): {
-  /** The variable is missing for an agent whose account is not one folder. */
+  /** The variable is missing for OpenCode, whose account is not one folder. */
   definition: { agent: string; accountHomeVariable?: string }
   resolveAccountHome(
     request: { launchEnv: NodeJS.ProcessEnv; location: null; purpose: 'read'; workspacePath: null },
@@ -131,8 +136,10 @@ export declare function createStructuredAgentSessionOperationId(randomUuid: () =
 export declare function structuredAgentSessionSendBody(text: string, attachments: readonly never[]): SendBody
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
-export declare function describeToolInput(input: unknown): string
-export declare function chatAsksNoApprovals(agent: string): boolean
+/** The object in a text that is JSON; anything else as it is. */
+export declare function normalizeToolInput(input: unknown): unknown
+/** Null for an agent that never asks. */
+export declare function agentChatPermissionModes(agent: string): { modes: readonly PermissionMode[] } | null
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string
 
 /** Throws an error whose `code` is `orcad_instance_lock_held` while another process holds the folder. */

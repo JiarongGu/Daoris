@@ -1,6 +1,8 @@
 // Stands in for an agent's program: `node stand-in.mjs <grok|opencode|codex|claude> <its arguments>`. A real process
 // speaking the maker's real protocol, doing the same thing whichever it is: it writes two pieces of an answer, waiting
-// between them for the file STAND_IN_GO, asks to run STAND_IN_COMMAND, and then waits to be stopped. It runs nothing.
+// between them for the file STAND_IN_GO, asks to run a command, and then waits to be stopped. It runs nothing. A message
+// can say in JSON what to ask: { command }, { title, command } for a maker whose question shows a title, with { also }
+// for a command it has running beside, or { reads: path }.
 // With STAND_IN_QUESTIONS, a list of { question, options }, it asks those instead. With STAND_IN_STAYS it starts
 // a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT.
 import { spawn } from 'node:child_process'
@@ -21,9 +23,15 @@ if (agent === 'opencode' && args[0] === 'models') {
   process.exit(0)
 }
 
-const command = process.env.STAND_IN_COMMAND ?? 'pwd'
+/** What a message says to ask about. */
+function order(heard) {
+  const text = typeof heard === 'string' ? heard : heard.map((part) => part.text ?? '').join('')
+  return { command: 'pwd', ...(text.startsWith('{') ? JSON.parse(text) : {}) }
+}
+/** The folder it was given for its account. */
+const account = process.env[{ grok: 'GROK_HOME', opencode: 'XDG_DATA_HOME', codex: 'CODEX_HOME', claude: 'CLAUDE_CONFIG_DIR' }[agent]]
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
-const report = { pid: process.pid, resumed: false, heard: [], answer: null, stopped: false }
+const report = { pid: process.pid, account, resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.
@@ -50,7 +58,7 @@ async function turn(heard, say) {
   while (process.env.STAND_IN_GO && !existsSync(process.env.STAND_IN_GO)) await delay(10)
   say.piece(' and the rest.')
   say.whole?.('First words and the rest.')
-  told({ answer: await (questions ? say.choose() : say.ask()) })
+  told({ answer: await (questions ? say.choose() : say.ask(order(heard))) })
   await stopped
   told({ stopped: true })
   say.end()
@@ -76,9 +84,12 @@ const acp = {
       const toolCallId = `call_${randomUUID()}`
       return void turn(params.prompt, {
         piece: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text } }),
-        async ask() {
-          const toolCall = { toolCallId, title: command, kind: 'execute', status: 'pending', rawInput: { command } }
-          update({ sessionUpdate: 'tool_call', ...toolCall })
+        // As OpenCode does: a row for the call first, then the question, whose title is the command or the file.
+        async ask({ command, title = command, reads, also }) {
+          if (also) update({ sessionUpdate: 'tool_call', toolCallId: `${toolCallId}-also`, title: also, kind: 'execute', status: 'in_progress', rawInput: { command: also } })
+          const call = reads ? { title: 'read', kind: 'read', rawInput: { filePath: reads } } : { title, kind: 'execute', rawInput: { command } }
+          const toolCall = { toolCallId, status: 'pending', ...call, title: reads ?? title }
+          update({ sessionUpdate: 'tool_call', toolCallId, status: 'pending', ...call })
           const options = [
             { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
             { optionId: 'no', name: 'Reject', kind: 'reject_once' }
@@ -136,8 +147,10 @@ const codex = {
       return void turn(params.input, {
         piece: (delta) => notify('item/agentMessage/delta', { turnId, itemId, delta }),
         whole: (text) => notify('item/completed', { turnId, item: { type: 'agentMessage', id: itemId, text } }),
-        async ask() {
-          const request = { threadId, turnId, itemId: `command-${turnId}`, command, availableDecisions: ['accept', 'decline', 'cancel'] }
+        async ask({ command }) {
+          const call = { type: 'commandExecution', id: `command-${turnId}`, command, cwd: process.cwd(), status: 'inProgress', commandActions: [] }
+          notify('item/started', { turnId, item: call })
+          const request = { threadId, turnId, itemId: call.id, command, availableDecisions: ['accept', 'decline', 'cancel'] }
           const { decision } = await ask(turnId, { id: turnId, method: 'item/commandExecution/requestApproval', params: request })
           return { accept: 'allow', decline: 'deny' }[decision]
         },
@@ -208,7 +221,7 @@ function claudeStandIn() {
           say(whole)
           remember(whole)
         },
-        ask: async () => (await use('Bash', { command })).behavior,
+        ask: async ({ command, reads }) => (await (reads ? use('Read', { file_path: reads }) : use('Bash', { command }))).behavior,
         async choose() {
           const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))
           return (await use('AskUserQuestion', { questions: asked })).updatedInput.answers

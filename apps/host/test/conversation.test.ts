@@ -10,8 +10,8 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     const env = (run: string) => ({
       STAND_IN_REPORT: at(`${run}.json`),
       STAND_IN_GO: at('go'),
-      // OpenCode's account is wherever its data is; for this test, here.
-      XDG_DATA_HOME: at('data', 'accounts', 'opencode')
+      // Where the person's own OpenCode would be. Nothing may be written there.
+      XDG_DATA_HOME: at('..', 'elsewhere')
     })
     /** Waits for the agent to have been told what `check` looks for. */
     const told = (run: string, what: string, check: (told: any) => unknown) => until(what, () => lines(at(`${run}.json`)).find(check))
@@ -20,6 +20,9 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace') })
     await first.call('agentSession.subscribe', { sessionId })
     await first.call('agentSession.send', { sessionId, text: 'hello' })
+
+    const { account } = await told('first', 'the agent to be told something', ({ heard }) => heard.length)
+    assert.ok(account.startsWith(at('data', 'accounts', agent)), `${account} is not the host's own`)
 
     // The first words are shown while the agent is still waiting to write the rest.
     await until('the first words', () => first.streamed.length > 0)
