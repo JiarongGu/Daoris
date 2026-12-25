@@ -22,7 +22,6 @@ const SCHEMA = `
   CREATE TABLE subscriptions (
     consumer INTEGER NOT NULL, topic INTEGER NOT NULL, after INTEGER NOT NULL, PRIMARY KEY (consumer, topic)
   ) STRICT, WITHOUT ROWID;
-  CREATE TABLE unfinished (consumer INTEGER NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (consumer, seq)) STRICT, WITHOUT ROWID;
   CREATE TABLE timers (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, sender INTEGER NOT NULL, draft TEXT NOT NULL) STRICT;
 `
 
@@ -60,7 +59,7 @@ export class Store {
   close(): void { this.#db.close() }
 
   append({ at, from, about, kind, body, re, key, asks, ends, refused }: Entry): Message {
-    const seq = this.#one('SELECT coalesce(max(seq), 0) + 1 AS seq FROM messages')!.seq as number
+    const seq = this.last() + 1
     this.#run('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', seq, at, from, about, kind,
       JSON.stringify(body ?? null), re ?? null, key ?? null, asks === 'itself' ? seq : asks ?? null, ends ?? null, refused ?? null)
     return this.message(seq)!
@@ -89,7 +88,7 @@ export class Store {
   }
 
   questions(from: Id | undefined, after: number, open: boolean): number[] {
-    return this.#all(`SELECT seq FROM messages AS q WHERE asks = seq AND seq > ? AND (? IS NULL OR sender = ?)
+    return this.#all(`SELECT seq FROM messages AS q INDEXED BY messages_asks WHERE asks = seq AND seq > ? AND (? IS NULL OR sender = ?)
       AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages WHERE ends = q.seq)) ORDER BY seq`,
     after, from ?? null, from ?? null, Number(open)).map(row => row.seq as number)
   }
@@ -103,31 +102,29 @@ export class Store {
     this.#run('INSERT INTO identities (id, at, attributes) VALUES (?, ?, ?)', id, at, JSON.stringify(attributes))
   }
 
-  subscribe(consumer: Id, topic: Id, fromStart: boolean): void {
-    this.#run(`INSERT OR IGNORE INTO subscriptions
-      SELECT ?, ?, CASE ? WHEN 1 THEN 0 ELSE coalesce(max(seq), 0) END FROM messages`, consumer, topic, Number(fromStart))
+  last(): number {
+    return this.#one('SELECT coalesce(max(seq), 0) AS seq FROM messages')!.seq as number
+  }
+
+  subscribe(consumer: Id, topic: Id, after: number): void {
+    this.#run('INSERT INTO subscriptions VALUES (?, ?, ?)', consumer, topic, after)
+  }
+
+  keepPosition(consumer: Id, topic: Id, after: number): void {
+    this.#run('UPDATE subscriptions SET after = ? WHERE consumer = ? AND topic = ?', after, consumer, topic)
+  }
+
+  positions(consumer: Id): Map<Id, number> {
+    return new Map(this.#all('SELECT topic, after FROM subscriptions WHERE consumer = ?', consumer).map(row => [row.topic as Id, row.after as number]))
   }
 
   readersOf(topic: Id): Id[] {
     return this.#all('SELECT consumer FROM subscriptions WHERE topic = ? ORDER BY consumer', topic).map(row => row.consumer as Id)
   }
 
-  take(consumer: Id): Message | undefined {
-    const message = this.#messages(`SELECT m.* FROM subscriptions AS s JOIN messages AS m ON m.about = s.topic AND m.seq > s.after
-      WHERE s.consumer = ? AND m.refused IS NULL AND m.ends IS NULL AND (m.sender <> s.consumer OR m.about = s.consumer)
-      ORDER BY m.seq LIMIT 1`, consumer)[0]
-    if (!message) return
-    this.#run('UPDATE subscriptions SET after = ? WHERE consumer = ? AND topic = ?', message.seq, consumer, message.about)
-    this.#run('INSERT INTO unfinished VALUES (?, ?)', consumer, message.seq)
-    return message
-  }
-
-  unfinished(consumer: Id): Message[] {
-    return this.#messages('SELECT m.* FROM unfinished AS u JOIN messages AS m USING (seq) WHERE u.consumer = ? ORDER BY seq', consumer)
-  }
-
-  finish(consumer: Id, seq: number): void {
-    this.#run('DELETE FROM unfinished WHERE consumer = ? AND seq = ?', consumer, seq)
+  nextFor(consumer: Id, topic: Id, after: number): Message | undefined {
+    return this.#messages(`SELECT * FROM messages INDEXED BY messages_about WHERE about = ? AND seq > ? AND refused IS NULL AND ends IS NULL
+      AND (sender <> ? OR about = ?) ORDER BY seq LIMIT 1`, topic, after, consumer, consumer)[0]
   }
 
   schedule(at: number, from: Id, draft: Draft): void {

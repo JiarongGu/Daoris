@@ -40,11 +40,6 @@ export interface Message {
   readonly refused?: string
 }
 
-export interface Delivery extends Message {
-  /** It was read before the kernel last closed, and never finished. */
-  readonly again: boolean
-}
-
 export interface Question {
   readonly seq: number
   readonly message: Message
@@ -57,9 +52,9 @@ export interface Consumer {
   readonly id: Id
   /** Every identity reads what is about itself. Anything else it reads because it subscribes. */
   subscribe(topic: Id, from?: 'now' | 'start'): void
-  next(signal?: AbortSignal): Promise<Delivery>
-  /** What is not finished comes again after a restart. */
-  finish(...messages: readonly Message[]): void
+  next(signal?: AbortSignal): Promise<Message>
+  /** All it has read so far is dealt with. Whatever came after the last commit is read again after a restart. */
+  commit(): void
 
   publish(draft: Draft): Message
   later(at: number, draft: Draft): void

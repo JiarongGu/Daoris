@@ -47,20 +47,20 @@ test('a reader that waits is woken by what comes, and not by what it said itself
   kernel.close()
 })
 
-test('after a restart what was not finished comes again, once, and what was finished does not', async () => {
+test('after a restart a reader goes on from its last commit', async () => {
   const file = newFile()
   const before = start({}, file)
   const [a, b] = [before.register({ name: 'a' }), before.register({ name: 'b' })]
-  for (const body of ['finished', 'begun', 'unread']) a.publish({ kind: 'word', about: b.id, body })
-  b.finish(await b.next())
+  for (const body of ['dealt with', 'only read', 'unread']) a.publish({ kind: 'word', about: b.id, body })
+  await b.next()
+  b.commit()
   await b.next()
   assert.throws(() => start({}, file), /locked/)
   before.close()
 
   const kernel = start({}, file)
   const again = kernel.consumer(kernel.find({ name: 'b' })[0]!.id)
-  const [begun, unread] = [await again.next(), await again.next()]
-  assert.deepEqual([begun.body, begun.again, unread.body, unread.again], ['begun', true, 'unread', false])
+  assert.deepEqual([(await again.next()).body, (await again.next()).body], ['only read', 'unread'])
   assert.equal(await soon(again.next()), waiting)
   kernel.close()
 })
@@ -104,14 +104,22 @@ test('a result and the end of the work it came from are written together or not 
   const work = await b.next()
   assert.throws(() => before.atomically(() => {
     b.publish({ kind: 'result', about: a.id })
-    b.finish(work)
+    b.commit()
     throw new Error('the power went')
   }), /power/)
+  assert.throws(() => before.atomically(() => {
+    b.subscribe(before.register({}).id)
+    throw new Error('the power went')
+  }), /power/)
+  const place = before.register({ is: 'place' })
+  b.subscribe(place.id)
   before.close()
 
   const kernel = start({}, file)
   assert.equal((await kernel.consumer(b.id).next()).seq, work.seq)
   assert.deepEqual(kernel.messages(a.id), [])
+  assert.deepEqual(kernel.readersOf(place.id).map(one => one.id), [b.id, place.id])
+  assert.ok(kernel.register({}).id > place.id)
   kernel.close()
 })
 

@@ -14,6 +14,7 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
   let cancelTimer: (() => void) | undefined
 
   loadIdentities()
+  let lastId = Math.max(PUBLIC, ...identities.keys())
   armTimer()
 
   function loadIdentities(): void {
@@ -118,7 +119,7 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
   }
 
   function open(id: Id): Consumer {
-    const left = store.unfinished(id)
+    const positions = store.positions(id)
 
     function send(draft: Draft, asks?: 'itself'): Message {
       return atomically(() => {
@@ -137,17 +138,19 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
           if (!gate.mayRead(identity(id), topicOf(topic))) {
             throw new RefusedError(id, { kind: 'subscribe', about: topic }, `${id} may not read ${topic}`)
           }
-          store.subscribe(id, topic, from === 'start')
+          if (positions.has(topic)) return
+          positions.set(topic, from === 'start' ? 0 : store.last())
+          store.subscribe(id, topic, positions.get(topic)!)
         })
       },
       next: signal => until(() => {
-        const again = left.shift()
-        if (again) return { ...again, again: true }
-        const message = atomically(() => store.take(id))
-        return message && { ...message, again: false }
+        const [message] = [...positions].flatMap(([topic, after]) => store.nextFor(id, topic, after) ?? [])
+          .sort((one, other) => one.seq - other.seq)
+        if (message) positions.set(message.about, message.seq)
+        return message
       }, signal),
-      finish(...messages) {
-        atomically(() => { for (const { seq } of messages) store.finish(id, seq) })
+      commit() {
+        atomically(() => { for (const [topic, after] of positions) store.keepPosition(id, topic, after) })
       },
       publish: draft => send(draft),
       later(at, draft) {
@@ -187,9 +190,9 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
   const kernel: Kernel = {
     register(attributes) {
       return atomically(() => {
-        const id = identities.size + 1
+        const id = ++lastId
         describe(id, attributes)
-        store.subscribe(id, id, true)
+        store.subscribe(id, id, 0)
         return kernel.consumer(id)
       })
     },
