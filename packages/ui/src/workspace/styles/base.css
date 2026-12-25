@@ -177,10 +177,3 @@
   /* 浮层留在原来的 DOM 位置，会继承外层的可继承属性，这里改回来 */
   user-select: text;
 }
-
-.du-workspace-menu {
-  inline-size: max-content;
-  min-inline-size: 168px;
-  max-inline-size: 300px;
-  max-block-size: 360px;
-}

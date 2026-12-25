@@ -3,12 +3,12 @@ import type { Meta } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  AnnotatedText, AssigneePicker, Avatar, AvatarStack, Checklist, DiscussionThread, Handoff, Participants, PersonChip, Poll,
+  AssigneePicker, Avatar, AvatarStack, Checklist, Handoff, Participants, PersonChip, Poll,
   PriorityPicker, StatusPicker, TaskBoard, TaskCard, Workload, applyChecklistChange, moveCard, translateMove,
 } from "./index.ts";
 import type {
-  Annotation, AssigneeOption, BoardColumn, BoardMove, ChecklistChange, ChecklistItem, Discussion, HandoffState, Participant,
-  Person, PollOption, Priority, StatusOption, TaskData, TextBlock,
+  AssigneeOption, BoardColumn, BoardMove, ChecklistChange, ChecklistItem, HandoffState, Participant,
+  Person, PollOption, Priority, StatusOption, TaskData,
 } from "./index.ts";
 import "./styles/demo.css";
 
@@ -395,127 +395,6 @@ function PollDemo() {
   );
 }
 
-// ---------- 批注与讨论 ----------
-
-const firstText: TextBlock[] = [
-  { id: "p0", kind: "heading", text: "致摊主的邀请函" },
-  { id: "p1", text: "四月第二个周末，我们想请你带着自己做的器物，到河边的草坪上摆一天摊。不收摊位费，只请你留一只杯子给下一年的人。" },
-  { id: "p2", text: "现场有水、有电，有两座可以临时开火的小窑。若你愿意教人拉坯，请在回信里写明时长，我们会把它排进上午的安静时段。" },
-  { id: "p3", kind: "quote", text: "东西不必完美，但要是你自己会每天用的。" },
-  { id: "p4", text: "请在三月二十日前回信。下雨照常，草坪上会搭起帐篷。" },
-];
-
-function quoteAnchor(blockId: string, quote: string) {
-  const at = firstText.find((block) => block.id === blockId)?.text.indexOf(quote) ?? 0;
-  return { blockId, start: at, end: at + quote.length, quote };
-}
-
-const firstNotes: Annotation[] = [
-  {
-    id: "n1", anchor: quoteAnchor("p1", "不收摊位费，只请你留一只杯子给下一年的人"), comments: [
-      { id: "m1", author: he, text: "不收费的话，帐篷的钱从哪里出？", at: ago(26 * HOUR) },
-      { id: "m2", author: lin, text: "@算筹 已经在预算里留了这一项，见第 14 行。", at: ago(25 * HOUR) },
-      { id: "m3", author: abacus, text: "确认过：帐篷租金 2400 元，在备用金内。", at: ago(24 * HOUR) },
-      { id: "m4", author: he, text: "那我没问题了。", at: ago(5 * HOUR) },
-      { id: "m5", author: shen, text: "「留一只杯子」这句很好，不要改。", at: ago(3 * HOUR) },
-    ],
-  },
-  { id: "n2", anchor: quoteAnchor("p1", "留一只杯子"), comments: [{ id: "m6", author: zhou, text: "碗也可以吧？写「一件器物」更宽一些。", at: ago(2 * HOUR) }] },
-  { id: "n3", anchor: quoteAnchor("p2", "两座可以临时开火的小窑"), comments: [{ id: "m7", author: zhou, text: "消防那边只批了一座，数字要改。", at: ago(50 * 60_000) }] },
-  { id: "n4", anchor: quoteAnchor("p4", "三月二十日前"), resolved: { by: shen, at: ago(30 * HOUR) }, comments: [{ id: "m8", author: ink, text: "与报名须知里的日期一致。", at: ago(2 * DAY) }] },
-];
-
-function editThread<T extends Discussion>(list: readonly T[], id: string, change: (thread: T) => T): T[] {
-  return list.map((thread) => (thread.id === id ? change(thread) : thread));
-}
-
-function NotesDemo() {
-  const [blocks, setBlocks] = useState(firstText);
-  const [notes, setNotes] = useState<Annotation[]>(firstNotes);
-  const [loading, setLoading] = useState(false);
-  const fault = useFault();
-  const changed = blocks !== firstText;
-  const say = (text: string) => ({ id: fresh("comment"), author: lin, text, at: Date.now() });
-  return (
-    <Section
-      title="批注讨论"
-      text="选中一段文字就能批注，批注可以重叠。原文改动后，能找回位置的自动跟过去，找不回的列在下方，讨论不丢。"
-      switches={(
-        <>
-          <Switch on={changed} onClick={() => setBlocks(changed ? firstText : firstText.map((block) => (block.id === "p2" ? { ...block, text: "现场有水、有电，有一座小窑。若你愿意教人拉坯，请在回信里写明时长。" } : block.id === "p1" ? { ...block, text: `你好。${block.text}` } : block)))}>原文已改动</Switch>
-          <Switch on={loading} onClick={() => setLoading(!loading)}>载入中</Switch>
-          <Switch on={fault.armed} onClick={fault.toggle}>下次发送失败</Switch>
-        </>
-      )}
-    >
-      <AnnotatedText
-        label="邀请函第二稿"
-        blocks={blocks}
-        annotations={notes}
-        loading={loading}
-        currentUser={lin}
-        people={everyone}
-        defaultActiveId="n3"
-        onCreate={async (anchor, draft) => {
-          await fault.pass();
-          const id = fresh("note");
-          setNotes((list) => [...list, { id, anchor, comments: [say(draft.text)] }]);
-          return id;
-        }}
-        onReply={async (id, draft) => {
-          await fault.pass();
-          setNotes((list) => editThread(list, id, (note) => ({ ...note, comments: [...note.comments, say(draft.text)] })));
-        }}
-        onResolvedChange={async (id, resolved) => {
-          await wait(250);
-          setNotes((list) => editThread(list, id, (note) => ({ ...note, resolved: resolved ? { by: lin, at: Date.now() } : undefined })));
-        }}
-        onEdit={async (id, commentId, draft) => {
-          await wait(250);
-          setNotes((list) => editThread(list, id, (note) => ({ ...note, comments: note.comments.map((comment) => (comment.id === commentId ? { ...comment, text: draft.text, editedAt: Date.now() } : comment)) })));
-        }}
-        onDelete={async (id, commentId) => {
-          await wait(250);
-          setNotes((list) => editThread(list, id, (note) => ({ ...note, comments: note.comments.filter((comment) => comment.id !== commentId) })).filter((note) => note.comments.length > 0));
-        }}
-      />
-    </Section>
-  );
-}
-
-function ThreadDemo() {
-  const [thread, setThread] = useState<Discussion>({
-    id: "d1",
-    comments: [
-      { id: "d-1", author: zhou, text: "管理处说周六上午可以，下午要让给合唱团。", at: ago(4 * HOUR) },
-      { id: "d-2", author: lin, text: "这句没有发出去，点重试再发。", at: ago(3 * HOUR), state: "failed" },
-    ],
-  });
-  return (
-    <Section title="独立讨论" text="同一套讨论也能挂在图片、日期或任何东西旁边。这里设为回车发送，Shift+回车换行。">
-      <div className="du-workspace-demo-narrow">
-        <DiscussionThread
-          thread={thread}
-          currentUser={lin}
-          people={everyone}
-          submitKey="enter"
-          subject={<b>场地时段</b>}
-          onReply={async (_, draft) => {
-            await wait(400);
-            setThread((last) => ({ ...last, comments: [...last.comments, { id: fresh("comment"), author: lin, text: draft.text, at: Date.now() }] }));
-          }}
-          onRetry={(_, commentId) => {
-            const mark = (state: "sending" | undefined) => setThread((last) => ({ ...last, comments: last.comments.map((comment) => (comment.id === commentId ? { ...comment, state } : comment)) }));
-            mark("sending");
-            void wait(700).then(() => mark(undefined));
-          }}
-          onResolvedChange={(_, resolved) => setThread((last) => ({ ...last, resolved: resolved ? { by: lin, at: Date.now() } : undefined }))}
-        />
-      </div>
-    </Section>
-  );
-}
-
 // ---------- 交接 ----------
 
 function HandoffDemo() {
@@ -608,7 +487,5 @@ export const Cards = { name: "任务卡", render: () => <CardDemo /> };
 export const People = { name: "成员与选人", render: () => <PeopleDemo /> };
 export const Checks = { name: "清单", render: () => <ChecklistDemo /> };
 export const Votes = { name: "投票", render: () => <PollDemo /> };
-export const Notes = { name: "正文批注", render: () => <NotesDemo /> };
-export const Threads = { name: "讨论", render: () => <ThreadDemo /> };
 export const Handoffs = { name: "交接", render: () => <HandoffDemo /> };
 export const Times = { name: "经过", render: () => <TimelineDemo /> };

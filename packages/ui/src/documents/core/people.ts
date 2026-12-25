@@ -1,4 +1,3 @@
-import { fullTime as fullTimeOf } from "../../foundation/format.ts";
 import type { TextAnchor } from "./anchor.ts";
 import type { RevisionText } from "./revise.ts";
 
@@ -27,10 +26,10 @@ export interface Comment {
   state?: "sending" | "failed";
 }
 
-/** 钉在一段原文上的标注。没有 comments 就只是划线。 */
+/** 钉在一段原文上的标注。没有 comments 就只是划线；没有 anchor 就是挂在别的东西旁边的讨论，例如一张图、一个日期。 */
 export interface Annotation {
   id: string;
-  anchor: TextAnchor;
+  anchor?: TextAnchor;
   author: Person;
   at: Moment;
   tone?: HighlightTone;
@@ -46,20 +45,3 @@ export interface Revision extends RevisionText {
   reason?: string;
 }
 
-/** 刚过去的说“几分钟前”，隔天的说日期。 */
-export function whenText(moment: Moment, now: number, locale: string): string {
-  const time = new Date(moment);
-  const gone = (now - time.getTime()) / 1000;
-  if (Number.isNaN(gone)) return String(moment);
-  if (Math.abs(gone) < 86400 * 2) {
-    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    if (Math.abs(gone) < 60) return relative.format(0, "second");
-    if (Math.abs(gone) < 3600) return relative.format(-Math.round(gone / 60), "minute");
-    if (Math.abs(gone) < 86400) return relative.format(-Math.round(gone / 3600), "hour");
-    return relative.format(-Math.round(gone / 86400), "day");
-  }
-  const sameYear = time.getFullYear() === new Date(now).getFullYear();
-  return new Intl.DateTimeFormat(locale, { ...(sameYear ? {} : { year: "numeric" }), month: "long", day: "numeric" }).format(time);
-}
-
-export const fullTime = (moment: Moment, locale: string): string => fullTimeOf(moment, locale) || String(moment);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { useControlled, useElementSize, useLatest } from "../../foundation/hooks.ts";
 import { commandKey, cx, isComposing } from "../../foundation/utils.ts";
@@ -7,7 +7,7 @@ import { CommentPanel, CommentThread, MarginNotes, type CommentHandlers, type Ma
 import { CommentComposer } from "../annotate/composer.tsx";
 import { SelectionToolbar, useDraftHighlight, type SelectionAction, type TextSelection } from "../annotate/selection.tsx";
 import { Article, contentInView, headingNumbers, placeMarks, revealMark, type ArticleProps, type RevisionView } from "../article/article.tsx";
-import { indexContent, indexElement, LEAF, leafElement, leafElements, rangeOf, resolveAnchor } from "../core/anchor.ts";
+import { anchorAt, indexContent, indexElement, LEAF, leafElement, leafElements, rangeOf, resolveAnchor } from "../core/anchor.ts";
 import type { ResolvedAnchor, TextAnchor } from "../core/anchor.ts";
 import { firstRect, reveal, scrollerOf, viewOf } from "../core/dom.ts";
 import type { Block, DocumentContent } from "@daoris/documents";
@@ -29,6 +29,8 @@ export interface AnnotationDraft {
   anchor: TextAnchor;
   tone?: HighlightTone;
   text?: string;
+  /** 话里 @ 到的人。 */
+  mentions?: string[];
 }
 
 export interface SuggestionDraft {
@@ -54,6 +56,8 @@ export interface DocumentReaderProps extends Omit<HTMLAttributes<HTMLElement>, "
   annotations?: readonly Annotation[] | undefined;
   /** 给了它才能划线、写批注。返回 Promise 时等它完成。 */
   onAnnotate?: ((draft: AnnotationDraft) => unknown) | undefined;
+  /** 批注里可以 @ 的人。 */
+  people?: readonly Person[] | undefined;
   comments?: CommentHandlers | undefined;
 
   revisions?: readonly Revision[] | undefined;
@@ -90,7 +94,7 @@ const DRAFT = "du-draft";
  * 宽的时候三栏；窄一些目录收成一条细栏；再窄，批注改为贴着那段文字弹出。
  */
 export function DocumentReader({
-  title, content: given, state, header, notice, sources, me, annotations = none, onAnnotate, comments = {}, revisions = none, onSuggest, review = {},
+  title, content: given, state, header, notice, sources, me, annotations = none, onAnnotate, people, comments = {}, revisions = none, onSuggest, review = {},
   onQuote, selectionActions, activeMark, onActiveMarkChange, preferences: givenPreferences, onPreferencesChange, article: options = {}, leading, actions,
   defaultOutline = true, shortcuts = "inside", className, ...rest
 }: DocumentReaderProps) {
@@ -112,6 +116,8 @@ export function DocumentReader({
   const [panel, setPanel] = useState<Panel>();
   const [draft, setDraft] = useState<Draft>();
   const [view, setView] = useState<RevisionView>("marks");
+  /* 指针停在哪一段，那段旁边露出批注整段的按钮。 */
+  const [near, setNear] = useState<{ leaf: string; top: number }>();
 
   const paged = preferences.mode === "paged";
   const width = size?.width ?? 1200;
@@ -205,15 +211,27 @@ export function DocumentReader({
     return undefined;
   };
   const write = draft && (draft.kind === "comment"
-    ? <section aria-label={words.addComment} className="du-documents-thread" data-active=""><CommentComposer autoFocus onCancel={endDraft} onSubmit={(said) => settle(onAnnotate?.({ anchor: draft.anchor, text: said }))} /></section>
+    ? <section aria-label={words.addComment} className="du-documents-thread" data-active=""><CommentComposer people={people?.filter((person) => person.id !== me?.id)} autoFocus onCancel={endDraft} onSubmit={(said, mentions) => settle(onAnnotate?.({ anchor: draft.anchor, text: said, mentions }))} /></section>
     : <SuggestionComposer anchor={draft.anchor} onCancel={endDraft} onSubmit={(said) => settle(onSuggest?.({ anchor: draft.anchor, ...said }))} />);
+
+  const comment = (anchor: TextAnchor) => { setActive(undefined); setNear(undefined); setDraft({ kind: "comment", anchor }); };
+  const commentLeaf = (leaf: string) => {
+    if (!text.current) return;
+    const index = indexElement(text.current), at = index.places.get(leaf);
+    const anchor = at === undefined ? undefined : anchorAt(index, index.starts[at], index.starts[at] + index.leaves[at].text.length);
+    if (anchor) comment(anchor);
+  };
+  const pointNear = (event: PointerEvent<HTMLDivElement>) => {
+    const leaf = event.target instanceof Element ? event.target.closest<HTMLElement>(`[${LEAF}]`) : null, id = leaf?.getAttribute(LEAF);
+    if (leaf && id && id !== near?.leaf && leaf.textContent?.trim()) setNear({ leaf: id, top: leaf.getBoundingClientRect().top - event.currentTarget.getBoundingClientRect().top });
+  };
 
   /* ---------- 旁注 ---------- */
 
   const handlers: CommentHandlers = { ...comments, onShow: show };
   const cardOf = (id: string): ReactNode => {
     const annotation = annotations.find((item) => item.id === id);
-    if (annotation) return <CommentThread annotation={annotation} me={me?.id} active={active === id} onActivate={setActive} {...handlers} />;
+    if (annotation) return <CommentThread annotation={annotation} me={me?.id} people={people} active={active === id} onActivate={setActive} {...handlers} />;
     const revision = revisions.find((item) => item.id === id);
     return revision && (revision.state ?? "open") === "open" ? <RevisionCard revision={revision} active={active === id} onActivate={setActive} onAccept={review.onAccept} onReject={review.onReject} onUndo={review.onUndo} /> : null;
   };
@@ -328,7 +346,8 @@ export function DocumentReader({
             <div className="du-documents-reader-scroll">
               {notice && <div className="du-documents-reader-notice">{notice}</div>}
               <div className="du-documents-reader-page" data-margin={hasMargin || undefined}>
-                <div className="du-documents-reader-text">
+                <div className="du-documents-reader-text" onPointerOver={onAnnotate && ready ? pointNear : undefined} onPointerLeave={() => setNear(undefined)}>
+                  {near && !draft && room !== "narrow" && <IconButton size="xs" icon="chat" label={words.commentParagraph} className="du-documents-reader-near" style={{ top: near.top }} onClick={() => commentLeaf(near.leaf)} />}
                   {state || (content === undefined ? <DocumentSkeleton /> : empty ? <>{header}<DocumentState kind="empty" /></> : reads)}
                 </div>
                 {hasMargin && <MarginNotes notes={notes} root={text} active={draft ? DRAFT : active} version={`${layoutKey}|${view}|${width}`} />}
@@ -342,14 +361,14 @@ export function DocumentReader({
             <header><strong>{panel === "find" ? words.findResults : words.comments}</strong><IconButton size="xs" icon="close" label={common.close} hint={false} onClick={() => setPanel(undefined)} /></header>
             {panel === "find"
               ? <FindResults find={find} />
-              : <CommentPanel annotations={annotations} places={places} me={me?.id} active={active} onActivate={(id) => (places.has(id) ? show(id) : setActive(id))} {...handlers} />}
+              : <CommentPanel annotations={annotations} places={places} me={me?.id} people={people} active={active} onActivate={(id) => (places.has(id) ? show(id) : setActive(id))} {...handlers} />}
           </aside>
         )}
       </div>
       {ready && (
         <SelectionToolbar root={text} enabled={draft === undefined} actions={selectionActions} onQuote={onQuote}
           onHighlight={onAnnotate && ((selection, tone) => { void onAnnotate({ anchor: selection.anchor, tone }); })}
-          onComment={onAnnotate && ((selection) => { setActive(undefined); setDraft({ kind: "comment", anchor: selection.anchor }); })}
+          onComment={onAnnotate && ((selection) => comment(selection.anchor))}
           onSuggest={onSuggest && view === "marks" ? (selection) => { setActive(undefined); setDraft({ kind: "suggest", anchor: selection.anchor }); } : undefined} />
       )}
       {settings && ready && (

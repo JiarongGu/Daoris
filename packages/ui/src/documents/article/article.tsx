@@ -59,12 +59,12 @@ export function Prose({ scale, measure = "full", typeface, leading, indent, just
 /* ---------- 标注落在哪里 ---------- */
 
 /** 每条标注、建议现在对应哪一段。原文改得找不到的不在结果里。 */
-export function placeMarks(content: DocumentContent | readonly Block[], marks: readonly { id: string; anchor: TextAnchor }[]): Map<string, ResolvedAnchor> {
+export function placeMarks(content: DocumentContent | readonly Block[], marks: readonly { id: string; anchor?: TextAnchor | undefined }[]): Map<string, ResolvedAnchor> {
   const places = new Map<string, ResolvedAnchor>();
   if (marks.length === 0) return places;
   const index = indexContent(content);
   for (const mark of marks) {
-    const place = resolveAnchor(index, mark.anchor);
+    const place = mark.anchor && resolveAnchor(index, mark.anchor);
     if (place) places.set(mark.id, place);
   }
   return places;

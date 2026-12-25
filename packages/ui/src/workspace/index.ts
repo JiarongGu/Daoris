@@ -34,12 +34,6 @@ export type { PollProps } from "./Poll.tsx";
 export { tallyPoll } from "./pollModel.ts";
 export type { PollOption, PollResult, PollTally } from "./pollModel.ts";
 
-export { CommentComposer, DiscussionThread, MentionText } from "./Discussion.tsx";
-export type { CommentComposerHandle, CommentComposerProps, DiscussionThreadProps } from "./Discussion.tsx";
-export { AnnotatedText } from "./AnnotatedText.tsx";
-export type { AnnotatedTextProps } from "./AnnotatedText.tsx";
-export { layoutNotes, resolveAnchor, segmentText } from "./discussionModel.ts";
-export type { Annotation, Comment, CommentDraft, Discussion, NoteBox, ResolvedRange, TextAnchor, TextBlock, TextSegment } from "./discussionModel.ts";
 
 
 export { Handoff } from "./Handoff.tsx";

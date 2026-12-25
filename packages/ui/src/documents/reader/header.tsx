@@ -4,7 +4,8 @@ import { useNow } from "../../foundation/hooks.ts";
 import { cx } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import type { DocumentStats } from "../core/model.ts";
-import { fullTime, whenText } from "../core/people.ts";
+import { fullTime } from "../../foundation/format.ts";
+import { relativeTime } from "../../foundation/time.tsx";
 import type { Moment, Person } from "../core/people.ts";
 import { useDocumentWords } from "../words.tsx";
 import "./header.css";
@@ -25,10 +26,10 @@ export interface DocumentHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "
 /** 篇首：标题、摘要、谁写的、何时更新、要读多久。 */
 export function DocumentHeader({ eyebrow, title, summary, authors = [], updated, stats, tags, actions, className, ...rest }: DocumentHeaderProps) {
   const words = useDocumentWords();
-  const { locale } = useWords();
+  const common = useWords(), { locale } = common;
   const now = useNow(60_000);
   const facts = [
-    updated !== undefined && <time key="updated" title={fullTime(updated, locale)}>{words.updated(whenText(updated, now, locale))}</time>,
+    updated !== undefined && <time key="updated" title={fullTime(updated, locale)}>{words.updated(relativeTime(updated, now, common))}</time>,
     stats && stats.words > 0 && <span key="words">{words.wordCount(new Intl.NumberFormat(locale).format(stats.words))}</span>,
     stats && stats.minutes > 0 && <span key="minutes">{words.minutes(stats.minutes)}</span>,
   ].filter(Boolean);
@@ -42,7 +43,7 @@ export function DocumentHeader({ eyebrow, title, summary, authors = [], updated,
           {authors.length > 0 && (
             <span className="du-documents-header-authors">
               <AvatarGroup label={authors.map((person) => person.name).join("、")} size="sm" max={3} hiddenNames={authors.slice(3).map((person) => person.name)}>
-                {authors.map((person) => <Avatar key={person.id} name={person.name} src={person.avatar} shape={person.kind === "agent" ? "square" : "circle"} icon={person.kind === "agent" && !person.avatar ? "agent" : undefined} size="sm" decorative />)}
+                {authors.map((person) => <Avatar key={person.id} name={person.name} src={person.avatar} kind={person.kind} size="sm" decorative />)}
               </AvatarGroup>
               <span>{authors.slice(0, 2).map((person) => person.name).join("、")}</span>
             </span>

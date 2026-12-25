@@ -74,6 +74,9 @@ export interface DocumentWords {
   comments: string;
   commentBy: (name: string) => string;
   addComment: string;
+  commentParagraph: string;
+  /** @ 之后列出的人。 */
+  mention: string;
   commentPlaceholder: string;
   reply: string;
   replyPlaceholder: string;
@@ -260,6 +263,8 @@ const documentChinese: DocumentWords = {
   comments: "批注",
   commentBy: (name) => `${name}的批注`,
   addComment: "写批注",
+  commentParagraph: "批注这一段",
+  mention: "提到谁",
   commentPlaceholder: "写下你的看法",
   reply: "回复",
   replyPlaceholder: "回复",
@@ -444,6 +449,8 @@ const documentEnglish: DocumentWords = {
   comments: "Comments",
   commentBy: (name) => `Comment by ${name}`,
   addComment: "Add a comment",
+  commentParagraph: "Comment on this paragraph",
+  mention: "Mention someone",
   commentPlaceholder: "What do you think?",
   reply: "Reply",
   replyPlaceholder: "Reply",

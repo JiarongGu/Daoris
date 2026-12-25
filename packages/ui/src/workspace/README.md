@@ -108,9 +108,7 @@ import "@daoris/ui/style.css";
 
 纯函数 `tallyPoll(options, mode, voterCount)` 返回票数、占比和领先项；领先项多于一个就是平票。
 
-## 批注与讨论
-
-### AnnotatedText
+## AnnotatedText
 
 `blocks`：`{ id, text, kind? }[]`，`kind` 为 heading、paragraph、quote、item。
 `annotations`：`{ id, anchor, comments, resolved? }[]`，`anchor` 为 `{ blockId, start, end, quote }`。

@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Citation, CodeBlock, CommentComposer, defaultReading, HighlightSwatches, Markdown, Outline, outlineOf, PageJump, Prose, ReadingSettings, SourceList, ZoomControl,
+  Citation, CodeBlock, CommentComposer, CommentThread, defaultReading, HighlightSwatches, Markdown, Outline, outlineOf, PageJump, Prose, ReadingSettings, SourceList, ZoomControl,
   FindBar, useFind, type HighlightTone, type ReadingPreferences, type ZoomLevel,
 } from "../index.ts";
-import { article, sources } from "./data.ts";
+import { ago, article, me, people, sources } from "./data.ts";
+import { useNotes } from "./notes.ts";
 import { Piece, useReport } from "./kit.tsx";
 
 const callouts = `> [!NOTE]
@@ -55,6 +56,7 @@ export function Pieces() {
         <p className="du-documents-demo-sentence">这里总有人经过<Citation sources={sources.slice(1)} numbers={[2, 3]} onOpen={(source) => report(`打开资料：${source.title}`)} />，而房租不到一成半<Citation sources={sources.slice(0, 1)} look="name" />。</p>
       </Piece>
       <Piece title="批注输入" text="Ctrl 加回车发出。第一次会失败，字还在。"><Composer /></Piece>
+      <Piece title="挂在别的东西旁边的讨论" text="不钉在文字上，也能回复、@ 人、了结。这里用回车发出，Shift 加回车换行。"><Aside /></Piece>
       <Piece title="小控件">
         <div className="du-documents-demo-line">
           <HighlightSwatches value={tone} onChange={setTone} />
@@ -69,6 +71,18 @@ export function Pieces() {
     </div>
   );
 }
+
+function Aside() {
+  const { annotations: [thread], handlers } = useNotes(hours, me, false);
+  return thread ? <CommentThread annotation={thread} title="场地时段" me={me.id} people={people} sendKey="enter" active {...handlers} /> : null;
+}
+
+const hours = [{
+  id: "hours", author: people[1]!, at: ago(240), comments: [
+    { id: "h1", author: people[1]!, at: ago(240), text: "管理处说周六上午可以，下午要让给合唱团。" },
+    { id: "h2", author: me, at: ago(180), text: "那就排在上午，@苏砚 你把开场提前半小时。", state: "failed" as const },
+  ],
+}];
 
 function Composer() {
   const report = useReport();

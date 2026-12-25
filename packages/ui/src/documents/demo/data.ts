@@ -148,6 +148,7 @@ const zhou: Person = { id: "zhou", name: "周禾", role: "账目" };
 const su: Person = { id: "su", name: "苏砚", role: "活动" };
 export const helper: Person = { id: "helper", name: "审稿助手", kind: "agent" };
 export const authors = [me, su];
+export const people = [me, zhou, su, helper];
 
 const index = indexContent(article);
 export const ago = (minutes: number) => Date.now() - minutes * 60_000;
@@ -167,7 +168,7 @@ export const annotations: Annotation[] = [
       { id: "c1", author: zhou, at: ago(2900), text: "这是五月的数。暑假会不会好一些？只看两周，说服力不太够。" },
       { id: "c2", author: helper, at: ago(2880), text: "门口计数从三月起就有。把**三月到八月**放在一起，降幅在 34% 到 41% 之间。" },
       { id: "c3", author: me, at: ago(1500), text: "那就写成区间，脚注里把六个月都列出来。" },
-      { id: "c4", author: zhou, at: ago(1460), text: "可以，我来补。" },
+      { id: "c4", author: zhou, at: ago(1460), text: "可以，我来补。@审稿助手 帮我把三月的数也找出来。" },
     ],
   },
   { id: "note-stay", anchor: pin("让人愿意多待一会儿的理由"), author: me, at: ago(2600), tone: "green" },

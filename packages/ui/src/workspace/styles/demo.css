@@ -80,10 +80,6 @@
   min-inline-size: 0;
 }
 
-.du-workspace-demo-narrow {
-  inline-size: min(380px, 100%);
-}
-
 .du-workspace-demo-field {
   display: grid;
   gap: var(--du-space-1);

@@ -44,27 +44,6 @@
   padding: 0;
 }
 
-.du-workspace-palette-row {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding: var(--du-space-1h) var(--du-space-2);
-  border-radius: var(--du-radius-sm);
-  cursor: pointer;
-}
-
-.du-workspace-palette-row[data-active="true"] {
-  background: var(--du-active);
-}
-
-.du-workspace-palette-row[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
-.du-workspace-palette-row[aria-disabled="true"] .du-foundation-avatar {
-  opacity: 0.55;
-}
-
 .du-workspace-palette-foot {
   display: flex;
   align-items: center;

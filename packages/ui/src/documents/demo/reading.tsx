@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { writeClipboard } from "../../foundation/utils.ts";
 import { DocumentHeader, DocumentNotice, DocumentReader, setTask, statsOf } from "../index.ts";
-import { ago, annotations, article, authors, later, me, sources } from "./data.ts";
+import { ago, annotations, article, authors, later, me, people, sources } from "./data.ts";
 import { Toggle, useReport } from "./kit.tsx";
 import { useNotes } from "./notes.ts";
 
@@ -24,7 +24,7 @@ export function Reading() {
         <Button size="xs" disabled={news || latest} onClick={() => setNews(true)}>有人存了新版</Button>
         <span>选一段字试试。断网时发批注，字会留在输入框里。</span>
       </div>
-      <DocumentReader className="du-documents-demo-reader" title="关于搬去新街口的说明" content={content} sources={sources} me={me}
+      <DocumentReader className="du-documents-demo-reader" title="关于搬去新街口的说明" content={content} sources={sources} me={me} people={people}
         header={<DocumentHeader eyebrow="店务 / 搬迁" title="关于搬去新街口的说明" summary="理由、花费和步骤。请在旁边直接提意见。" authors={authors} updated={updated} stats={stats} />}
         notice={news && (
           <DocumentNotice icon="refresh" actions={<><Button size="xs" variant="ghost" onClick={() => setNews(false)}>稍后</Button><Button size="xs" onClick={() => { setContent(later); setUpdated(Date.now()); setLatest(true); setNews(false); }}>载入新版本</Button></>}>苏砚刚刚存了新版本</DocumentNotice>

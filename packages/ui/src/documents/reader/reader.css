@@ -93,7 +93,9 @@
 
 .du-documents-reader-page[data-margin] { grid-template-columns: minmax(0, max-content) 292px; }
 
-.du-documents-reader-text { min-width: 0; }
+.du-documents-reader-text { position: relative; min-width: 0; }
+/* 往左接着正文，指针移过去时不会离开这一栏 */
+.du-documents-reader-near { position: absolute; z-index: 1; inset-inline-start: calc(var(--du-control-xs) * -1 - var(--du-space-1)); }
 /* 短文章也占满该有的行宽，写着写着不会左右晃 */
 .du-documents-reader-text > .du-documents-article { width: var(--_line); max-width: 100%; outline: none; }
 .du-documents-reader-text > .du-documents-state { padding-top: 12dvh; }

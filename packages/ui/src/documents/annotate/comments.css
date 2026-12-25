@@ -22,36 +22,16 @@
 
 .du-documents-composer-acts > span { margin-inline-end: auto; }
 
+.du-documents-mentions { display: grid; min-width: 180px; padding: var(--du-space-1); }
+.du-documents-mentions > [role="option"] { display: flex; align-items: center; min-height: var(--du-row-md); padding-inline: var(--du-space-2); border-radius: var(--du-radius-sm); font-size: var(--du-text-sm); cursor: pointer; }
+.du-documents-mentions > [aria-selected="true"] { background-color: var(--du-hover); }
+
 /* ---------- 署名 ---------- */
 
-.du-documents-byline {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-1h);
-  min-width: 0;
-  color: var(--du-subtle);
-  font-family: var(--du-font);
-  font-size: var(--du-text-xs);
-  line-height: var(--du-leading-dense);
-  white-space: nowrap;
-}
-
-.du-documents-byline-name {
-  overflow: hidden;
-  color: var(--du-ink);
-  font-size: var(--du-text-sm);
-  font-weight: var(--du-weight-medium);
-  text-overflow: ellipsis;
-}
-
-.du-documents-byline-role {
-  padding: 0 var(--du-space-1);
-  border-radius: var(--du-radius-xs);
-  background-color: var(--du-muted);
-}
-
+.du-documents-byline { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; font-size: var(--du-text-sm); line-height: var(--du-leading-dense); white-space: nowrap; }
+.du-documents-byline .du-foundation-person-name { font-weight: var(--du-weight-medium); }
 .du-documents-byline > time,
-.du-documents-byline-note { color: var(--du-faint); }
+.du-documents-byline-note { color: var(--du-faint); font-size: var(--du-text-xs); }
 
 /* ---------- 讨论 ---------- */
 
@@ -92,6 +72,8 @@
 }
 
 .du-documents-thread[data-resolved] { background-color: var(--du-sunken); }
+
+.du-documents-thread-title { font-weight: var(--du-weight-medium); }
 
 .du-documents-thread-quote {
   display: grid;

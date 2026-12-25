@@ -1,15 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Avatar } from "../../foundation/avatar.tsx";
 import { ConfirmButton, IconButton, TextButton } from "../../foundation/button.tsx";
-import { useNow } from "../../foundation/hooks.ts";
+import { Person as PersonName } from "../../foundation/person.tsx";
+import { Badge } from "../../foundation/status.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { InlineMarkdown } from "../article/inline-markdown.tsx";
 import type { ResolvedAnchor } from "../core/anchor.ts";
-import { fullTime, whenText } from "../core/people.ts";
 import type { Annotation, Comment, HighlightTone, Moment, Person } from "../core/people.ts";
 import { useDocumentWords } from "../words.tsx";
-import { CommentComposer } from "./composer.tsx";
+import { CommentComposer, type CommentComposerProps } from "./composer.tsx";
 import { HighlightSwatches } from "./selection.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import "./comments.css";
@@ -19,30 +20,21 @@ import "./comments.css";
 /** 名字、身份与时间，一行。 */
 export function Byline({ person, at, note, size = "sm" }: { person: Person; at?: Moment | undefined; note?: ReactNode; size?: "xs" | "sm" }) {
   const words = useDocumentWords();
-  const { locale } = useWords();
-  const now = useNow(60_000);
   const agent = person.kind === "agent";
   return (
     <span className="du-documents-byline">
-      <Avatar name={person.name} src={person.avatar} size={size} shape={agent ? "square" : "circle"} icon={agent && !person.avatar ? "agent" : undefined} decorative />
-      <span className="du-documents-byline-name">{person.name}</span>
-      {(person.role || agent) && <span className="du-documents-byline-role">{person.role ?? words.agent}</span>}
-      {at !== undefined && <time dateTime={isoOf(at)} title={fullTime(at, locale)}>{whenText(at, now, locale)}</time>}
+      <PersonName name={person.name} avatar={<Avatar name={person.name} src={person.avatar} size={size} kind={person.kind} decorative />} tags={(person.role || agent) && <Badge size="sm">{person.role ?? words.agent}</Badge>} />
+      {at !== undefined && <Timestamp at={at} />}
       {note}
     </span>
   );
-}
-
-function isoOf(moment: Moment): string | undefined {
-  const time = new Date(moment);
-  return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
 }
 
 /* ---------- 一条讨论 ---------- */
 
 /** 没给的动作就没有对应的按钮，权限由应用决定给不给。 */
 export interface CommentHandlers {
-  onReply?: ((id: string, text: string) => unknown) | undefined;
+  onReply?: ((id: string, text: string, mentions: string[]) => unknown) | undefined;
   onEdit?: ((id: string, commentId: string, text: string) => unknown) | undefined;
   /** 删掉一条。删的是第一条时整串都没了，由应用处理。 */
   onDelete?: ((id: string, commentId: string) => unknown) | undefined;
@@ -56,10 +48,15 @@ export interface CommentHandlers {
   onRemove?: ((id: string) => void) | undefined;
 }
 
-export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id"> {
+export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes<HTMLElement>, "id" | "title"> {
   annotation: Annotation;
   /** 正在操作的人。只有自己的话能改能删。 */
   me?: string | undefined;
+  /** 可以 @ 的人。 */
+  people?: readonly Person[] | undefined;
+  sendKey?: CommentComposerProps["sendKey"];
+  /** 说的是什么，写在最上面。没有钉在文字上的讨论用它。 */
+  title?: ReactNode;
   active?: boolean | undefined;
   onActivate?: ((id: string) => void) | undefined;
   /** 原文已经找不到了。 */
@@ -69,13 +66,15 @@ export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes
 }
 
 export function CommentThread({
-  annotation, me, active, onActivate, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ...rest
+  annotation, me, people, sendKey, title, active, onActivate, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ...rest
 }: CommentThreadProps) {
   const words = useDocumentWords();
   const name = useId();
   const [allReplies, setAllReplies] = useState(false);
   const { id, comments = [], resolved } = annotation;
   const mine = me !== undefined && annotation.author.id === me;
+  const others = useMemo(() => people?.filter((person) => person.id !== me), [people, me]);
+  const everyone = useMemo(() => [...new Map([...(people ?? []), ...comments.map((comment) => comment.author)].map((person) => [person.id, person])).values()], [people, comments]);
   // 没在看的长讨论只露开头和最新一条
   const folds = !active && !allReplies && comments.length > 3;
   const shown = folds ? [comments[0], comments[comments.length - 1]] : comments;
@@ -87,8 +86,9 @@ export function CommentThread({
         if (event.target !== event.currentTarget || event.defaultPrevented) return;
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onActivate?.(id); }
       }}>
-      <span id={name} className="du-foundation-hidden">{comments[0] ? words.commentBy(comments[0].author.name) : words.highlight}：{annotation.anchor.quote.slice(0, 40)}</span>
-      {(quote || lost) && (
+      <span id={name} className="du-foundation-hidden">{comments[0] ? words.commentBy(comments[0].author.name) : words.highlight}{annotation.anchor && `：${annotation.anchor.quote.slice(0, 40)}`}</span>
+      {title && <div className="du-documents-thread-title">{title}</div>}
+      {annotation.anchor && (quote || lost) && (
         <button type="button" className="du-documents-thread-quote" disabled={lost || !onShow} title={lost ? undefined : words.showInText} onClick={(event) => { event.stopPropagation(); onShow?.(id); }}>
           <q>{annotation.anchor.quote.replace(/\n+/gu, " ")}</q>
           {lost && <small>{words.lostAnchor}</small>}
@@ -107,7 +107,7 @@ export function CommentThread({
         {shown.map((comment, at) => (
           <div key={comment.id} className="du-documents-thread-item">
             {folds && at === 1 && <TextButton onClick={(event) => { event.stopPropagation(); setAllReplies(true); }}>{words.moreReplies(comments.length - 2)}</TextButton>}
-            <CommentItem comment={comment} mine={me !== undefined && comment.author.id === me}
+            <CommentItem comment={comment} people={everyone} sendKey={sendKey} mine={me !== undefined && comment.author.id === me}
               onEdit={onEdit && ((text) => onEdit(id, comment.id, text))} onDelete={onDelete && (() => onDelete(id, comment.id))} onRetry={onRetry && (() => onRetry(id, comment.id))}
               tools={at === 0 && onResolve && (
                 <IconButton size="xs" icon={resolved ? "undo" : "check"} label={resolved ? words.reopen : words.resolve} onClick={(event) => { event.stopPropagation(); onResolve(id, !resolved); }} />
@@ -117,7 +117,7 @@ export function CommentThread({
       </div>
       {resolved && <p className="du-documents-thread-resolved">{words.resolvedBy(resolved.by.name)}</p>}
       {onReply && !resolved && (active || comments.length === 0) && (
-        <CommentComposer folded={comments.length > 0} placeholder={comments.length > 0 ? words.replyPlaceholder : words.commentPlaceholder} submitLabel={comments.length > 0 ? words.reply : words.send} onSubmit={(text) => onReply(id, text)} />
+        <CommentComposer people={others} sendKey={sendKey} folded={comments.length > 0} placeholder={comments.length > 0 ? words.replyPlaceholder : words.commentPlaceholder} submitLabel={comments.length > 0 ? words.reply : words.send} onSubmit={(text, mentions) => onReply(id, text, mentions)} />
       )}
     </section>
   );
@@ -125,6 +125,8 @@ export function CommentThread({
 
 interface CommentItemProps {
   comment: Comment;
+  people: readonly Person[];
+  sendKey: CommentComposerProps["sendKey"];
   mine: boolean;
   onEdit: ((text: string) => unknown) | undefined;
   onDelete: (() => unknown) | undefined;
@@ -132,7 +134,7 @@ interface CommentItemProps {
   tools: ReactNode;
 }
 
-function CommentItem({ comment, mine, onEdit, onDelete, onRetry, tools }: CommentItemProps) {
+function CommentItem({ comment, people, sendKey, mine, onEdit, onDelete, onRetry, tools }: CommentItemProps) {
   const words = useDocumentWords();
   const common = useWords();
   const [editing, setEditing] = useState(false);
@@ -147,7 +149,7 @@ function CommentItem({ comment, mine, onEdit, onDelete, onRetry, tools }: Commen
         </span>
       </header>
       {editing ? (
-        <CommentComposer initial={comment.text} autoFocus submitLabel={words.save} onCancel={() => setEditing(false)}
+        <CommentComposer initial={comment.text} people={people} sendKey={sendKey} autoFocus submitLabel={words.save} onCancel={() => setEditing(false)}
           extra={onDelete && <ConfirmButton size="xs" variant="ghost" confirmLabel={words.deleteConfirm} onConfirm={onDelete}>{words.deleteComment}</ConfirmButton>}
           onSubmit={(text) => {
             const result = onEdit?.(text);
@@ -155,7 +157,7 @@ function CommentItem({ comment, mine, onEdit, onDelete, onRetry, tools }: Commen
             setEditing(false);
             return undefined;
           }} />
-      ) : <div className="du-documents-comment-text"><InlineMarkdown basic text={comment.text} /></div>}
+      ) : <div className="du-documents-comment-text"><InlineMarkdown basic people={people} text={comment.text} /></div>}
       {comment.state === "sending" && <p className="du-documents-comment-state" role="status">{words.sending}</p>}
       {comment.state === "failed" && (
         <p className="du-documents-comment-state" role="alert" data-failed="">
@@ -256,6 +258,7 @@ export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<
   /** 各条现在的位置，来自 placeMarks。没给就不分“找不到原文”。 */
   places?: ReadonlyMap<string, ResolvedAnchor> | undefined;
   me?: string | undefined;
+  people?: readonly Person[] | undefined;
   active?: string | undefined;
   onActivate?: ((id: string) => void) | undefined;
   /** 只有划线、没有话的也列出来。 */
@@ -263,7 +266,7 @@ export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<
 }
 
 /** 全部批注，按正文先后排，可以只看没解决的。原文找不到的归在最后。 */
-export function CommentPanel({ annotations, places, me, active, onActivate, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ...rest }: CommentPanelProps) {
+export function CommentPanel({ annotations, places, me, people, active, onActivate, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ...rest }: CommentPanelProps) {
   const words = useDocumentWords();
   const list = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<CommentFilter>("open");
@@ -295,7 +298,7 @@ export function CommentPanel({ annotations, places, me, active, onActivate, high
       ) : (
         <div ref={list} className="du-documents-comments-list">
           {shown.map((annotation) => (
-            <CommentThread key={annotation.id} data-thread={annotation.id} annotation={annotation} quote me={me} active={annotation.id === active} onActivate={onActivate} lost={places ? !places.has(annotation.id) : false}
+            <CommentThread key={annotation.id} data-thread={annotation.id} annotation={annotation} quote me={me} people={people} active={annotation.id === active} onActivate={onActivate} lost={places ? !places.has(annotation.id) : false}
               onReply={onReply} onEdit={onEdit} onDelete={onDelete} onResolve={onResolve} onRetry={onRetry} onShow={onShow} onTone={onTone} onRemove={onRemove} />
           ))}
         </div>
