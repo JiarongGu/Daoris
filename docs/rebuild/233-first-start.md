@@ -61,6 +61,12 @@ On 25 December 2026, with WebView2 Runtime 159 installed.
 - The [page tests](../../tests/Daoris.Desktop.Tests/PageLifeTests.cs) hold the silent page to a clock of their own. With the three new rules
   taken out, five of them failed.
 - A whole copy was started six times in each build, in turn. The page was drawn after 2.7 seconds before and 2.6 after (median).
+- The keyboard test that rereads a changed file failed now and then: 7 times in 15 before this change, 2 in 15 with it, side by side. The
+  page was right. An article fetches its second page by itself, so the old version was refused only when the file changed before
+  that. The test then came back to the window, which reads the file again and takes the refusal away, and waited to see it.
+- That test now opens a file whose next page waits for the End key, so the old version is refused every time. It leaves the refusal
+  once by Retry and once by coming back to the window with the keyboard on Retry. It passed 15 times in 15, five at a time. It failed
+  with the page's rule for the keyboard taken out, and with the version left out of the request for the next page.
 
 ## Not covered
 
@@ -68,5 +74,3 @@ On 25 December 2026, with WebView2 Runtime 159 installed.
   computer itself, with Microsoft's address, was only read in the catalogue. So was the one for a runtime that is slow to start.
 - A runtime chosen by a policy of the computer's administrator gets the general sentence.
 - The archive is not signed. What Windows asks about a downloaded copy was not tried.
-- The keyboard test that rereads a changed file fails now and then on a loaded machine: 7 times in 15 before this change, 2 in 15
-  with it, both run side by side. It waits for a notice that a second read may already have taken away. It is not repaired here.

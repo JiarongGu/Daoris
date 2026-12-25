@@ -206,7 +206,8 @@ public sealed class WindowTests : DesktopFixture
         if (args is ["bring" or "later"]) return (Bring(profile.Folder, args is ["bring"]), null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
-        var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");
+        // An article asks for its next page by itself, code as the reader comes near the end.
+        var calendar = Hal.FilePath.Parse("/work/garden/calendar." + (args is ["previous"] ? "ics" : "md"));
         var missing = args is ["runtime" or "page" or "script"] ? Without(args[0], profile.Folder) : null;
         if (args is ["development"])
         {
@@ -226,7 +227,7 @@ public sealed class WindowTests : DesktopFixture
             var folder = Hal.FilePath.Parse("/work/garden");
             machine.Programs.Register("git", machine.Programs.HashObject);
             machine.Files.CreateFolder(folder);
-            machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'a', 80000).ToArray()).GetAwaiter().GetResult();
+            Write('a');
         }
         try { Program.Run(profile, machine.Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
@@ -243,6 +244,10 @@ public sealed class WindowTests : DesktopFixture
         if (missing is not null) return (reported ? 0 : 4, browser);
         if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);
         return (args is ["second"] ? opened ? 1 : 0 : verified && browser is not null ? 0 : 1, browser);
+
+        // More than one page of lines, all of one letter.
+        void Write(char letter) => machine.Files.WriteWholeAsync(calendar,
+            System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat(new string(letter, 7) + "\n", 10000)))).GetAwaiter().GetResult();
 
         // Host failure can close the form before Application.Idle first runs. Subscribe before Load.
         void Created(MainForm form)
@@ -348,25 +353,32 @@ public sealed class WindowTests : DesktopFixture
                     await Script(trigger + ".focus()");
                     await Key("E", 69, 10);
                     const string controls = "[...document.querySelectorAll('#inspector *')].filter(el => el.tabIndex >= 0)";
-                    const string file = controls + ".find(b => b.innerText === 'calendar.md')";
-                    const string output = "document.querySelector('#inspector [role=region][aria-label=\"calendar.md\"]')";
+                    var file = controls + $".find(b => b.innerText === '{calendar.Name}')";
+                    const string output = "[...document.querySelectorAll('#inspector [role=region][aria-label=\"calendar.md\"], #inspector [role=gridcell]')].map(part => part.textContent).join('')";
+                    const string kept = "document.querySelector('#inspector').contains(document.activeElement) || document.activeElement.outerHTML.slice(0, 220)";
                     await Wait(file);
                     await Script(file + ".focus()");
                     await Key("Enter", 13);
-                    await Wait(output + "?.textContent.startsWith('aaa')");
+                    await Wait(output + ".startsWith('aaa')");
                     if (args is ["previous"])
                     {
-                        await machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'b', 80000).ToArray(), until.Token);
                         const string alert = "document.querySelector('#inspector [role=alert]')";
-                        // Coming back to the window reads the file again, and so does the page after the first.
-                        await Script("window.dispatchEvent(new Event('focus'))");
-                        await Wait(alert);
-                        await Wait(alert + "?.querySelector('button')");
-                        await Script(alert + ".querySelector('button').focus()");
-                        await Key("Enter", 13);
-                        await Wait($"!{alert} && {output}?.textContent.startsWith('bbb')");
+                        foreach (var (old, now) in new[] { ('a', 'b'), ('b', 'c') })
+                        {
+                            Write(now);
+                            // The next page belongs to the old version. It is refused, and nothing reads the file again until the person does.
+                            await Script("document.querySelector('#inspector [role=grid]').focus()");
+                            await Key("End", 35);
+                            await Wait($"{alert}?.querySelector('button') && /^{old}+$/.test({output})");
+                            await Script(alert + ".querySelector('button').focus()");
+                            // Trying again reads the new version. So does coming back to the window, which takes the focused button away.
+                            if (now is 'b') await Key("Enter", 13);
+                            else await Script("window.dispatchEvent(new Event('focus'))");
+                            await Wait($"!{alert} && /^{now}+$/.test({output})");
+                            Assert.Equal("true", await Script(kept));
+                        }
                     }
-                    Assert.Equal("true", await Script("document.querySelector('#inspector').contains(document.activeElement) || document.activeElement.outerHTML.slice(0, 220)"));
+                    Assert.Equal("true", await Script(kept));
                     if (args is ["previous"]) await Script("document.activeElement.blur()");
                     await Key("Escape", 27);
                     await Wait("!document.querySelector('#inspector')");
