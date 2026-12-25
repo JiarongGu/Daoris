@@ -1,4 +1,5 @@
 // Several agents on one piece of work: who is at it, what they said to each other, what one found in another's work, and several answers to one question.
+import { Area, Input } from "../foundation/input.tsx";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { use, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import { Badge, Counter } from "../foundation/status.tsx";
@@ -51,7 +52,7 @@ function SayLine({ member, onSay, onClose }: { member: TeamMember; onSay: NonNul
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!event.repeat) void send(); }
     if (event.key === "Escape") { event.preventDefault(); onClose(); }
   };
-  return <div className="du-conversation-member-say"><textarea className="du-conversation-input" rows={1} autoFocus value={text} readOnly={say.busy} placeholder={words.team.say(member.who.name)} aria-label={words.team.say(member.who.name)} onChange={event => setText(event.target.value)} onKeyDown={keyed} />
+  return <div className="du-conversation-member-say"><Area size="sm" minRows={1} autoFocus value={text} readOnly={say.busy} placeholder={words.team.say(member.who.name)} aria-label={words.team.say(member.who.name)} onChange={setText} onKeyDown={keyed} />
     <Button size="sm" variant="solid" busy={say.busy} disabled={!text.trim()} onClick={() => void send()}>{words.send}</Button><small>{words.team.sayHint}</small><Problem>{say.problem}</Problem></div>;
 }
 
@@ -125,7 +126,7 @@ function FindingRow({ finding, onFinding, canShow, onLink, size }: { finding: Fi
     {where && (onFinding && (canShow?.(finding) ?? true) ? <button type="button" data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path" onClick={() => void press("show")} title={say.acts.show}>{where}</button> : <span data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path">{where}</span>)}
     {(detail || reply) && <Fold open={open} id={id}>{detail && <Prose part={`${own}/detail`} text={detail} onLink={onLink} size={size} />}{reply && <blockquote data-part={`${own}/reply`}>{reply}</blockquote>}</Fold>}
     <Problem>{act.problem}</Problem>
-    {why !== undefined ? <div className="du-conversation-member-say"><input className="du-conversation-input" autoFocus value={why} placeholder={say.why} aria-label={say.why} readOnly={act.busy} onChange={event => setWhy(event.target.value)} onKeyDown={event => {
+    {why !== undefined ? <div className="du-conversation-member-say"><Input size="sm" autoFocus value={why} placeholder={say.why} aria-label={say.why} readOnly={act.busy} onChange={setWhy} onKeyDown={event => {
       event.stopPropagation();
       if (composing(event)) return;
       if (event.key === "Enter") void press("dismiss", why.trim() || undefined).then(done => { if (done) setWhy(undefined); });

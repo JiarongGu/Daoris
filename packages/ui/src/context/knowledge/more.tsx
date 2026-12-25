@@ -9,7 +9,7 @@ import { compactNumber, estimateTokens, matches, percent } from "../core/text.ts
 import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
-import { Area, Field, Input } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import { kindIcon } from "./library.tsx";
 import type { KnowledgeDetails, KnowledgeItem, KnowledgePassage, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
@@ -17,6 +17,7 @@ import "./knowledge.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Area, Input } from "../../foundation/input.tsx";
 import "../projects/projects.css";
 
 export interface KnowledgeCapacityProps extends RootProps {
@@ -77,9 +78,9 @@ export function KnowledgeNoteDialog({ note, onSubmit, onClose }: KnowledgeNoteDi
     <Dialog open className="du-context" title={note ? w.noteEdit : w.note} width="lg" onOpenChange={onClose} busy={task.pending} error={task.error} dirty={title !== (note?.title ?? "") || text !== (note?.text ?? "")} onSubmit={submit}
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{note ? common.save : w.noteAdd}</Button></>}>
       <div className="du-context-stack">
-        <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={(event) => setTitle(event.target.value)} />}</Field>
+        <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={setTitle} />}</Field>
         <Field label={w.noteBody} error={tried && !text.trim() && common.required} side={text && `${common.about} ${common.tokens(compactNumber(estimateTokens(text)))}`}>
-          {(field) => <Area {...field} data-autofocus="" autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={(event) => setText(event.target.value)} />}
+          {(field) => <Area {...field} data-autofocus="" autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={setText} />}
         </Field>
       </div>
     </Dialog>

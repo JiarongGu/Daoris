@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import "./base.css";
@@ -73,7 +74,7 @@ export function NameField({ value, taken = [], folder, fresh, label = "新名字
   const shown = problem !== null && touched && (fresh || text.trim() !== value) ? problem : null;
   return (
     <span className={cx("du-files-rename", className)} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
-      <input
+      <Input
         ref={input}
         value={text}
         aria-label={label}
@@ -82,9 +83,9 @@ export function NameField({ value, taken = [], folder, fresh, label = "新名字
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
-        className="du-files-input du-files-rename-input"
-        onChange={(event) => {
-          setText(event.target.value);
+        className="du-files-rename-input"
+        onChange={(next) => {
+          setText(next);
           setTouched(true);
         }}
         onBlur={() => finish(true)}

@@ -1,4 +1,6 @@
 /** 交出审阅：结论、总评，以及一起发出去的那些攒着的评论。 */
+import { Area } from "../../foundation/input.tsx";
+import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
@@ -52,13 +54,13 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
         <legend>{words.verdict}</legend>
         {verdicts.map((item, index) => (
           <label key={item} data-verdict={item} data-checked={item === verdict || undefined}>
-            <input type="radio" name={id} value={item} checked={item === verdict} data-autofocus={index === 0 || undefined} onChange={() => setVerdict(item)} />
+            <CheckInput type="radio" name={id} value={item} checked={item === verdict} data-autofocus={index === 0 || undefined} onChange={() => setVerdict(item)} />
             <Icon name={ICONS[item]} size="md" />
             <span><strong>{words.verdicts[item]}</strong><small>{words.verdictHints[item]}</small></span>
           </label>
         ))}
       </fieldset>
-      <textarea value={summary} rows={3} readOnly={busy} placeholder={words.summaryPlaceholder} aria-label={words.summary} onChange={(event) => setSummary(event.target.value)} />
+      <Area size="sm" value={summary} minRows={3} readOnly={busy} placeholder={words.summaryPlaceholder} aria-label={words.summary} onChange={setSummary} />
       {notes.length > 0 && <ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul>}
       {problem && <p className="du-developer-composer-problem" role="alert">{words.notSent}：{problem}</p>}
       <footer>

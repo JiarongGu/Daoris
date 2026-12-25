@@ -26,64 +26,6 @@
 
 /* ---------- 滑块 ---------- */
 
-.du-media-range {
-  appearance: none;
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  height: 20px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.du-media-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--du-radius-full);
-  background: linear-gradient(to right, var(--du-accent) var(--du-media-share), var(--du-line-strong) var(--du-media-share));
-}
-
-.du-media-range::-moz-range-track {
-  height: 4px;
-  border-radius: var(--du-radius-full);
-  background: var(--du-line-strong);
-}
-
-.du-media-range::-moz-range-progress {
-  height: 4px;
-  border-radius: var(--du-radius-full);
-  background: var(--du-accent);
-}
-
-.du-media-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: calc(var(--du-space-1) * -1);
-  border: 2px solid var(--du-accent);
-  border-radius: 50%;
-  background: var(--du-surface);
-}
-
-.du-media-range::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--du-accent);
-  border-radius: 50%;
-  background: var(--du-surface);
-}
-
-.du-media-range:focus-visible {
-  outline: 2px solid var(--du-accent);
-  outline-offset: 1px;
-  border-radius: var(--du-radius-sm);
-}
-
-.du-media-range:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* ---------- 几选一 ---------- */
 
 /* ---------- 菜单 ---------- */

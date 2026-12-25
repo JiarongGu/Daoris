@@ -1,3 +1,4 @@
+import { CheckInput } from "../foundation/check.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
@@ -213,10 +214,7 @@ export function Inbox({
       >
         <span className="du-workspace-inbox-lead">
           {lead ? <Avatar person={lead} size="md" decorative /> : <span className="du-workspace-inbox-icon">{item.icon ?? <Icon name="bell" />}</span>}
-          <span className="du-workspace-check du-workspace-inbox-check">
-            <input type="checkbox" tabIndex={-1} checked={on} aria-label={`选择「${item.title}」`} onClick={(event) => check(item.id, event.shiftKey)} onChange={() => undefined} />
-            <Icon name="check" size="xs" />
-          </span>
+          <span className="du-workspace-inbox-check"><CheckInput tabIndex={-1} checked={on} aria-label={`选择「${item.title}」`} onClick={(event) => check(item.id, event.shiftKey)} onChange={() => undefined} /></span>
         </span>
         <div className="du-workspace-inbox-main">
           <p className="du-workspace-inbox-line">

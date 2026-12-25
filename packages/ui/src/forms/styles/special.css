@@ -23,7 +23,7 @@
 
 .du-forms-pin { position: relative; display: inline-flex; gap: var(--du-space-2); }
 .du-forms-pin > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; color: transparent; caret-color: transparent; font-size: var(--du-text-lg); letter-spacing: 1em; opacity: 0.01; cursor: text; }
-.du-forms-pin-cell { display: grid; place-items: center; width: 40px; height: 46px; border: 1px solid var(--du-forms-edge); border-radius: var(--du-radius); background: var(--du-surface); font-size: var(--du-text-xl); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-medium); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
+.du-forms-pin-cell { display: grid; place-items: center; width: 40px; height: 46px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background: var(--du-surface); font-size: var(--du-text-xl); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-medium); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
 .du-forms-pin[data-size="sm"] > .du-forms-pin-cell { width: 32px; height: 36px; font-size: var(--du-text-lg); }
 .du-forms-pin-cell.is-apart { margin-inline-start: var(--du-space-3); }
 .du-forms-pin-cell.is-here { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }

@@ -16,7 +16,6 @@
 .du-context-plan > li:is(:hover, :focus-within, [data-moving]) .du-context-grip { opacity: 1; }
 [data-moving] > .du-context-grip { cursor: grabbing; }
 .du-context-plan-no { flex: none; width: 1.5em; padding-top: var(--du-space-2); color: var(--du-faint); font-variant-numeric: tabular-nums; text-align: end; }
-.du-context-plan .du-context-area { border-color: transparent; background: none; box-shadow: none; }
 .du-context-plan > li > .du-foundation-button { margin: var(--du-space-2) var(--du-space-1h) 0 0; opacity: 0; }
 .du-context-plan > li:is(:hover, :focus-within) > .du-foundation-button { opacity: 1; }
 @media (hover: none) { .du-context-grip, .du-context-plan > li > .du-foundation-button { opacity: 1; } }
@@ -44,7 +43,6 @@
 .du-context-step-sources > li > button:hover { color: var(--du-accent-ink); text-decoration: underline; text-underline-offset: 3px; }
 .du-context-step-sources > li > .du-context-faint { flex: 0 1 auto; margin-inline-start: auto; font-size: var(--du-text-xs); }
 .du-context-steer { display: flex; flex-wrap: wrap; gap: var(--du-space-2); padding-top: var(--du-space-4); border-top: 1px solid var(--du-line); }
-.du-context-steer > .du-context-input { flex: 1 1 180px; width: auto; }
 .du-context-steer > p { flex-basis: 100%; }
 
 .du-context-source { display: flex; align-items: flex-start; gap: var(--du-space-3); padding: var(--du-space-3) var(--du-space-2) var(--du-space-3) var(--du-space-3); transition: background-color var(--du-slow); }

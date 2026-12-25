@@ -1,4 +1,5 @@
 // 出错之后。先说还剩下什么，再说自己在做什么，最后给人几条路；原始报错收在最下面。
+import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useState } from "react";
 import { useWords } from "../settings.tsx";
 import type { FailureData, Handled } from "../types.ts";
@@ -62,7 +63,7 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
         <div className="du-operations-options" role="radiogroup" aria-label={w.ways}>
           {options.map((one) => (
             <label key={one.id} className="du-operations-option">
-              <input type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
+              <CheckInput type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
               {one.icon && <span className="du-operations-option-icon">{one.icon}</span>}
               <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}{one.danger && <Badge tone="danger">{w.loses}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
             </label>

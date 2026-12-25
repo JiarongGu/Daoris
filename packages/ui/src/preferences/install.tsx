@@ -1,3 +1,4 @@
+import { NativeSelect } from "../foundation/input.tsx";
 import { useId, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import { ExtensionCard, type ExtensionItem, type ExtensionCardProps } from "./extensions.tsx";
@@ -89,10 +90,10 @@ export function CapabilityRules<T extends string>({ rules, onChange, labels }: C
           override={rule.override} format={format} error={rule.error} labels={labels}
           onChange={value => onChange(rule.id, value)}>
           {({ id, value, onChange: set, "aria-describedby": hint }) =>
-            <select id={id} value={value} aria-describedby={hint} disabled={!!rule.locked} title={rule.locked} onChange={event => set(event.target.value as T)}>
+            <NativeSelect size="sm" id={id} value={value} aria-describedby={hint} disabled={!!rule.locked} title={rule.locked} onChange={next => set(next as T)}>
               {!rule.options.some(option => option.value === value) && <option disabled value={value}>{format(value)}</option>}
               {rule.options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
-            </select>}
+            </NativeSelect>}
         </Preference>
       </div>;
     })}

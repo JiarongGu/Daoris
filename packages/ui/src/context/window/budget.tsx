@@ -1,3 +1,4 @@
+import { RangeInput } from "../../foundation/input.tsx";
 import { useMemo, type CSSProperties } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
@@ -107,8 +108,8 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
                 <span className="du-context-num du-context-small">{compactNumber(tokens)}</span>
                 <label className="du-context-row du-context-small du-context-faint">{w.auto}<Switch label={w.autoFor(share.label)} checked={auto} onChange={(on) => set(share, on ? undefined : tokens)} /></label>
               </div>
-              <input type="range" className="du-context-range" aria-label={w.shareOf(share.label)} aria-valuetext={common.tokens(compactNumber(tokens))} min={share.min ?? 0} max={share.max ?? total} step={step} value={tokens} data-auto={auto || undefined}
-                style={{ "--_at": `${((tokens - (share.min ?? 0)) / Math.max(1, (share.max ?? total) - (share.min ?? 0))) * 100}%` } as CSSProperties} onChange={(event) => set(share, Number(event.target.value))} />
+              <RangeInput aria-label={w.shareOf(share.label)} aria-valuetext={common.tokens(compactNumber(tokens))} min={share.min ?? 0} max={share.max ?? total} step={step} value={tokens} data-auto={auto || undefined}
+                style={{ "--_at": `${((tokens - (share.min ?? 0)) / Math.max(1, (share.max ?? total) - (share.min ?? 0))) * 100}%` } as CSSProperties} onChange={(next) => set(share, next)} />
               <p className="du-context-note">
                 {share.description}{share.description && share.needed !== undefined && "　"}
                 {share.needed !== undefined && (lack > step ? <span className="du-context-warn">{w.short(common.tokens(compactNumber(lack)))}</span> : <span className="du-context-faint">{w.needs(compactNumber(share.needed))}</span>)}

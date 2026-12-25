@@ -1,7 +1,7 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
-import { Select } from "../core/controls.tsx";
 import { toDate } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
 import { EditableTitle, EmptyState, Marked, Notice, Time } from "../core/parts.tsx";
@@ -12,6 +12,7 @@ import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { NativeSelect } from "../../foundation/input.tsx";
 import "../revise/ask.css";
 
 export interface LibraryItem extends ArtifactSummary {
@@ -107,7 +108,7 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
     <section aria-label={t.library.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-library", className)}>
       <div className="du-artifacts-library-bar">
         <SearchField size="sm" label={t.library.search} value={text} onChange={setText} />
-        <Select label={t.library.sort} value={sort} onChange={(value) => setSort(value as LibrarySort)} options={[{ value: "recent", label: t.library.recent }, { value: "name", label: t.library.name }, { value: "kind", label: t.library.kind }]} />
+        <NativeSelect size="sm" label={t.library.sort} value={sort} onChange={(value) => setSort(value as LibrarySort)} options={[{ value: "recent", label: t.library.recent }, { value: "name", label: t.library.name }, { value: "kind", label: t.library.kind }]} />
         <Segments iconOnly size="md" label={t.library.layout} value={shape} onChange={setShape} options={[{ value: "grid", label: t.library.grid, icon: "grid" }, { value: "list", label: t.library.list, icon: "list" }]} />
         {onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>}
       </div>
@@ -199,7 +200,7 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
         </p>
       </div>
       <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size="sm" label={label} />)}</div>
-      {onChoose && <label className="du-artifacts-tile-check"><input type="checkbox" checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onChoose} /></label>}
+      {onChoose && <label className="du-artifacts-tile-check"><CheckInput checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onChoose} /></label>}
       <div className="du-artifacts-tile-menu"><Menu label={t.common.actionsOf(item.title)} align="end" entries={list()} trigger={<IconButton icon="more" label={t.common.moreActions} size="xs" variant="outline" tabIndex={reachable ? 0 : -1} />} /></div>
       {context.menu}
     </li>

@@ -80,7 +80,6 @@ h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg
 .du-conversation-list-hollow { margin: 0 !important; padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-6) !important; border-radius: var(--du-radius-md); color: var(--du-subtle); font-size: var(--du-conversation-small); }
 .du-conversation-list-hollow > button { color: var(--du-accent-ink); }
 .du-conversation-list-making { padding: var(--du-space-2) 0 var(--du-space-1); }
-.du-conversation-list-making .du-conversation-input { margin-left: 0; }
 .du-conversation-list-making[data-rooming] { padding: var(--du-space-half) var(--du-space-1h) var(--du-space-half) var(--du-space-5); }
 
 .du-conversation-row { position: relative; border-radius: var(--du-radius-md); }
@@ -122,7 +121,6 @@ h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg
   .du-conversation-list-heading:has(> .du-conversation-list-acts) { padding-right: calc(var(--du-control-xs) * 2 + var(--du-space-2)) !important; }
 }
 .du-conversation-row[data-naming] { padding: var(--du-space-half) var(--du-space-1h); background: none; }
-.du-conversation-row[data-naming] .du-conversation-input { margin-left: 0; }
 .du-conversation-row[data-removing] { display: grid; gap: var(--du-space-1h); padding: var(--du-space-2); background: var(--du-danger-soft); animation: var(--du-motion-rise); }
 
 /* Where the words were said, hung under the conversation they were said in. */

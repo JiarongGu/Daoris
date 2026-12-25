@@ -13,16 +13,18 @@ export interface CheckMarkProps {
 export const CheckMark = ({ checked, className }: CheckMarkProps) =>
   <span aria-hidden="true" className={cx("du-foundation-check", className)} data-state={checked === "mixed" ? "mixed" : checked ? "on" : "off"} />;
 
-export interface CheckInputProps extends Omit<ComponentPropsWithRef<"input">, "type" | "size"> {
+export interface CheckInputProps extends Omit<ComponentPropsWithRef<"input">, "type" | "size" | "onChange"> {
+  onChange?: ((checked: boolean) => void) | undefined;
+  type?: "checkbox" | "radio";
   /** 只选中了下级的一部分。 */
   mixed?: boolean;
 }
 
-/** 一个不带字的勾选框，用在表格和列表的一行里，要给 aria-label。带字的用 Checkbox。 */
-export function CheckInput({ mixed = false, ref, className, ...rest }: CheckInputProps) {
+/** 一个不带字的勾选框或单选钮，用在表格和列表的一行里，要给 aria-label。带字的用 Checkbox 和 RadioGroup。 */
+export function CheckInput({ type = "checkbox", mixed = false, ref, className, onChange, ...rest }: CheckInputProps) {
   const own = useRef<HTMLInputElement>(null), merged = useMergedRef(own, ref);
   useLayoutEffect(() => { if (own.current) own.current.indeterminate = mixed; }, [mixed, rest.checked]);
-  return <input {...rest} ref={merged} type="checkbox" className={cx("du-foundation-check", className)} />;
+  return <input {...rest} ref={merged} type={type} onChange={(event) => onChange?.(event.target.checked)} className={cx("du-foundation-check", className)} />;
 }
 
 /** 开关的样子。能按的那一层自己说 role="switch"。 */

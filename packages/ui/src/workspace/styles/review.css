@@ -239,10 +239,6 @@
   cursor: pointer;
 }
 
-.du-workspace-cautions .du-workspace-check {
-  margin-block-start: 1px;
-}
-
 .du-workspace-materials {
   display: flex;
   flex-wrap: wrap;

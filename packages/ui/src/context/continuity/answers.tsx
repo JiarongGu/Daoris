@@ -11,12 +11,13 @@ import { toTime } from "../core/time.ts";
 import type { Actor, Awaitable, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Area, Field, Input } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import type { Claim, ConflictAnswer, PastAnswer, StandingAnswer } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { Area, Input } from "../../foundation/input.tsx";
 import "../projects/projects.css";
 
 export interface ConflictResolverProps extends RootProps {
@@ -86,9 +87,9 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
           </div>
         </div>
         {suggestion && !choice && <Notice tone="accent" title={`${w.suggest} ${letter(claims.findIndex((claim) => claim.id === suggestion.id))}`}>{suggestion.reason}</Notice>}
-        {choice === "@both" && claims.map((claim, at) => <Field key={claim.id} label={w.when(letter(at))} hint={claim.text}>{(field) => <Input {...field} autoFocus={at === 0} value={when[claim.id] ?? ""} placeholder={w.whenPlaceholder} onChange={(event) => setWhen({ ...when, [claim.id]: event.target.value })} />}</Field>)}
-        {choice === "@write" && <Field label={w.writeLabel}>{(field) => <Area {...field} autoFocus value={text} onChange={(event) => setText(event.target.value)} />}</Field>}
-        {choice && <Field label={w.why} optional>{(field) => <Area {...field} minRows={1} maxRows={5} value={reason} onChange={(event) => setReason(event.target.value)} />}</Field>}
+        {choice === "@both" && claims.map((claim, at) => <Field key={claim.id} label={w.when(letter(at))} hint={claim.text}>{(field) => <Input {...field} autoFocus={at === 0} value={when[claim.id] ?? ""} placeholder={w.whenPlaceholder} onChange={(next) => setWhen({ ...when, [claim.id]: next })} />}</Field>)}
+        {choice === "@write" && <Field label={w.writeLabel}>{(field) => <Area {...field} autoFocus value={text} onChange={setText} />}</Field>}
+        {choice && <Field label={w.why} optional>{(field) => <Area {...field} minRows={1} maxRows={5} value={reason} onChange={setReason} />}</Field>}
         {picked && <Notice tone="success" title={w.result}>{picked.text}</Notice>}
         {affected ? <p className="du-context-note">{w.affected(affected)}</p> : null}
         {task.error && <Notice tone="danger" live>{task.error}</Notice>}
@@ -140,7 +141,7 @@ export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, 
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       {writing ? (
         <form className="du-context-stack" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); answer(); }} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); answer(); } if (event.key === "Escape") { event.stopPropagation(); setWriting(false); } }}>
-          <Field label={w.answer}>{(field) => <Area {...field} autoFocus value={text} onChange={(event) => setText(event.target.value)} />}</Field>
+          <Field label={w.answer}>{(field) => <Area {...field} autoFocus value={text} onChange={setText} />}</Field>
           <div className="du-context-row du-context-wrap"><Checkbox size="sm" label={w.rememberNew} checked={always} onChange={setAlways} /><span className="du-context-grow" /><Button size="sm" variant="ghost" onClick={() => setWriting(false)}>{common.cancel}</Button><Button size="sm" type="submit" variant="solid" disabled={!text.trim()} busy={task.pending}>{w.send}</Button></div>
         </form>
       ) : (
@@ -184,7 +185,7 @@ export function StandingAnswers({ answers, onEdit, onStop, className, id }: Stan
               <div className="du-context-grow du-context-stack du-context-stack-tight">
                 <p className="du-context-note"><Marked text={each.question} query={query} /></p>
                 {editing?.id === each.id
-                  ? <Input autoFocus aria-label={w.edit} value={editing.text} onChange={(event) => setEditing({ id: each.id, text: event.target.value })} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter") save(each); if (event.key === "Escape") { event.stopPropagation(); setEditing(undefined); } }} />
+                  ? <Input autoFocus aria-label={w.edit} value={editing.text} onChange={(next) => setEditing({ id: each.id, text: next })} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter") save(each); if (event.key === "Escape") { event.stopPropagation(); setEditing(undefined); } }} />
                   : <p className="du-context-strong"><Marked text={each.answer} query={query} /></p>}
                 <Meta>{each.used !== undefined && <span>{w.saved(each.used)}</span>}{each.usedAt !== undefined && <Moment at={each.usedAt} />}{each.scope && <ScopeTag scope={each.scope} />}</Meta>
               </div>

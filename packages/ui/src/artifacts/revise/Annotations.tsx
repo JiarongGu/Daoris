@@ -1,3 +1,4 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing } from "../core/foundation.ts";
@@ -167,7 +168,7 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
           return (
             <li key={annotation.id} data-on={annotation.id === activeId || undefined} data-status={status}>
               {onSend && status === "open"
-                ? <label className="du-artifacts-notelist-check"><input type="checkbox" checked={!skipped.has(annotation.id)} aria-label={t.note.include(number)} onChange={() => flip(annotation.id)} /></label>
+                ? <label className="du-artifacts-notelist-check"><CheckInput checked={!skipped.has(annotation.id)} aria-label={t.note.include(number)} onChange={() => flip(annotation.id)} /></label>
                 : <span className="du-artifacts-notelist-check">{status === "sent" ? <Icon name="sparkle" size="sm" /> : status === "resolved" ? <Icon name="check" size="sm" /> : status === "lost" ? <Icon name="help" size="sm" /> : null}</span>}
               <div>
                 <button type="button" onClick={() => onActivate(annotation.id)}><b>{number}</b>{annotation.target.label}</button>

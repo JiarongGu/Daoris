@@ -1,3 +1,4 @@
+import { Input } from "../../foundation/input.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, useDelayed } from "../core/foundation.ts";
@@ -124,7 +125,7 @@ export function RepairBox({ onRepair, label, compact }: { onRepair: (note: strin
   const send = async () => { if (await act.run(note.trim())) setNote(""); };
   return (
     <div className="du-artifacts-repair" data-compact={compact || undefined}>
-      <input className="du-artifacts-input" value={note} aria-label={t.stage.repairNote} placeholder={t.stage.repairNote} onChange={(event) => setNote(event.target.value)}
+      <Input value={note} aria-label={t.stage.repairNote} placeholder={t.stage.repairNote} onChange={setNote}
         onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void send(); } }} />
       <Button variant="solid" size={compact ? "sm" : "md"} icon="sparkle" busy={act.busy} onClick={() => void send()}>{label ?? t.stage.repair}</Button>
       {act.problem && <p role="alert">{act.problem}</p>}

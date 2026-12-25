@@ -1,3 +1,4 @@
+import { RangeInput } from "../../foundation/input.tsx";
 import { useRef, useState } from "react";
 import { AssetBoard, DropZone, FileGlyph, FileName, kindLabel } from "../index.ts";
 import type { FileEntry, FileKind } from "../index.ts";
@@ -123,7 +124,7 @@ export function GlyphDemo() {
       </ul>
       <label className="du-files-demo-width">
         <span>名字从中间省略，拖动看看</span>
-        <input type="range" min={90} max={420} value={width} onChange={(event) => setWidth(Number(event.target.value))} />
+        <RangeInput min={90} max={420} value={width} onChange={setWidth} />
       </label>
       <div className="du-files-demo-names" style={{ width }}>
         <FileName name="冬日市集_场地布置与动线说明_第3版.docx" />

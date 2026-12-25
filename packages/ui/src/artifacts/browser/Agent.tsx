@@ -1,6 +1,6 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { Select } from "../core/controls.tsx";
 import { clock, hostOf } from "../core/format.ts";
 import { announce, Button, cx, Icon, IconButton, isComposing, renderIcon, useNow, type IconName, type IconSource } from "../core/foundation.ts";
 import { Byline, EmptyState, Time } from "../core/parts.tsx";
@@ -8,6 +8,7 @@ import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./agent.css";
 import "../core/controls.css";
+import { NativeSelect, Input } from "../../foundation/input.tsx";
 import "../revise/ask.css";
 
 /* ---------- 谁在操作 ---------- */
@@ -231,12 +232,12 @@ function SiteDecision({ action, onAllow, onDeny, allowances, preview, onTakeOver
       ) : null}
       {action.files?.length ? <ul aria-label={t.site.files}>{action.files.map((file) => <li key={file}><Icon name="file" size="sm" />{file}</li>)}</ul> : null}
       {allowance && high && (
-        <label className="du-artifacts-site-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />{t.site.checked[action.kind === "purchase" ? "purchase" : action.kind === "delete" ? "delete" : "other"]}</label>
+        <label className="du-artifacts-site-check"><CheckInput checked={checked} onChange={setChecked} />{t.site.checked[action.kind === "purchase" ? "purchase" : action.kind === "delete" ? "delete" : "other"]}</label>
       )}
       {act.problem && <p role="alert" className="du-artifacts-site-problem">{act.problem}</p>}
       {saying ? (
         <div className="du-artifacts-site-say">
-          <input className="du-artifacts-input" autoFocus value={reason} aria-label={t.site.why} placeholder={t.site.why} onChange={(event) => setReason(event.target.value)}
+          <Input autoFocus value={reason} aria-label={t.site.why} placeholder={t.site.why} onChange={setReason}
             onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); deny(); } if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setSaying(false); } }} />
           <Button size="sm" variant="ghost" onClick={() => setSaying(false)}>{t.common.back}</Button>
           <Button size="sm" tone="danger" busy={act.busy} onClick={deny}>{t.site.deny}</Button>
@@ -244,7 +245,7 @@ function SiteDecision({ action, onAllow, onDeny, allowances, preview, onTakeOver
       ) : (
         <footer>
           {allowance && <Button size="sm" variant="solid" tone={high ? "danger" : "accent"} shortcut="mod+enter" busy={act.busy} disabled={high && !checked} onClick={allow}>{t.site.allow[action.kind === "purchase" ? "purchase" : action.kind === "delete" ? "delete" : "other"]}</Button>}
-          {allowance && choices.length > 1 && <Select label={t.site.howLong} value={allowance} options={choices.map((value) => ({ value, label: t.site.allowance[value](host) }))} onChange={(value) => setAllowance(value as SiteAllowance)} />}
+          {allowance && choices.length > 1 && <NativeSelect size="sm" bare label={t.site.howLong} value={allowance} options={choices.map((value) => ({ value, label: t.site.allowance[value](host) }))} onChange={(value) => setAllowance(value)} />}
           <Button size="sm" disabled={act.busy} onClick={() => setSaying(true)}>{t.site.deny}</Button>
           <span />
           {left !== undefined && <time role="timer" aria-label={t.site.left(clock(left))}>{clock(left)}</time>}
@@ -285,7 +286,7 @@ export function SitePlanRequest({ plan, onApprove, onDeny, onEdit }: { plan: Sit
       <div role="group" aria-label={t.site.planSites}>
         <h4>{t.site.planSites}</h4>
         {plan.sites.map((site) => (
-          <label key={site.address}><input type="checkbox" checked={!skipped.has(site.address)} onChange={() => setSkipped((old) => { const next = new Set(old); if (!next.delete(site.address)) next.add(site.address); return next; })} />
+          <label key={site.address}><CheckInput checked={!skipped.has(site.address)} onChange={() => setSkipped((old) => { const next = new Set(old); if (!next.delete(site.address)) next.add(site.address); return next; })} />
             <span>{hostOf(site.address)}{site.why && <small>{site.why}</small>}</span></label>
         ))}
       </div>
@@ -327,7 +328,7 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
     <div className="du-artifacts-rules">
       {onAdd && (
         <div>
-          <input className="du-artifacts-input" value={text} aria-label={t.site.addSite} placeholder="example.com" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void add(); } }} />
+          <Input value={text} aria-label={t.site.addSite} placeholder="example.com" onChange={setText} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void add(); } }} />
           <Button disabled={!text.trim()} busy={act.busy} onClick={() => void add()}>{t.site.addSite}</Button>
         </div>
       )}
@@ -340,7 +341,7 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
               <span>{rule.host}{rule.lastUsed !== undefined && <small>{t.app.used} <Time at={rule.lastUsed} /></small>}</span>
               {rule.locked
                 ? <span className="du-artifacts-rules-locked"><Icon name="lock" size="sm" />{t.site.rules[rule.rule]}<small>{t.site.locked}</small></span>
-                : <Select label={t.site.ruleOf(rule.host)} value={rule.rule} options={(["ask", "allow", "block"] as const).map((value) => ({ value, label: t.site.rules[value] }))} onChange={(next) => void act.run(() => onChange(rule, next as SiteRule["rule"]))} />}
+                : <NativeSelect size="sm" bare label={t.site.ruleOf(rule.host)} value={rule.rule} options={(["ask", "allow", "block"] as const).map((value) => ({ value, label: t.site.rules[value] }))} onChange={(next) => void act.run(() => onChange(rule, next))} />}
               {onRemove && !rule.locked && <IconButton icon="close" label={t.site.removeRule(rule.host)} size="xs" onClick={() => void act.run(() => onRemove(rule))} />}
             </li>
           ))}

@@ -1,4 +1,5 @@
 /* 日程的详情和编辑。Scheduler 自带它们，也可以单独放进自己的页面。 */
+import { Input, NativeSelect, Area } from "../foundation/input.tsx";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../foundation/icon.tsx";
@@ -132,15 +133,15 @@ export function EventEditor(props: EventEditorProps) {
       {lockRepeat ? null : <RecurrenceField start={startDay} value={draft.repeat ?? null} onChange={(repeat) => change({ repeat: repeat ?? undefined })} preview={3} />}
       <div className="du-calendar-editor-line">
         <label htmlFor={`${id}-place`} className="du-calendar-label">地点</label>
-        <input id={`${id}-place`} className="du-calendar-text" value={draft.place ?? ""} placeholder="会议室或链接" autoComplete="off" onChange={(event) => change({ place: event.target.value || undefined })} />
+        <Input size="sm" id={`${id}-place`} value={draft.place ?? ""} placeholder="会议室或链接" autoComplete="off" onChange={(next) => change({ place: next || undefined })} />
       </div>
       {!!resources?.length && (
         <div className="du-calendar-editor-line">
           <label htmlFor={`${id}-resource`} className="du-calendar-label">安排给</label>
-          <select id={`${id}-resource`} className="du-calendar-select" data-wide="" value={draft.resource ?? ""} onChange={(event) => change({ resource: event.target.value || undefined })}>
+          <NativeSelect size="sm" id={`${id}-resource`} block value={draft.resource ?? ""} onChange={(next) => change({ resource: next || undefined })}>
             <option value="">未指定</option>
             {resources.map((resource) => <option key={resource.id} value={resource.id}>{resource.name}</option>)}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <div role="radiogroup" aria-label="颜色" className="du-calendar-hues" onKeyDown={(event) => {
@@ -161,25 +162,25 @@ export function EventEditor(props: EventEditorProps) {
         <>
           <div className="du-calendar-editor-line">
             <label htmlFor={`${id}-people`} className="du-calendar-label">参与的人</label>
-            <input id={`${id}-people`} className="du-calendar-text" value={people} placeholder="用顿号分开" autoComplete="off" onChange={(event) => { setPeople(event.target.value); onDraft?.(draft); }} />
+            <Input size="sm" id={`${id}-people`} value={people} placeholder="用顿号分开" autoComplete="off" onChange={(next) => { setPeople(next); onDraft?.(draft); }} />
           </div>
           <div className="du-calendar-editor-pair">
             <div className="du-calendar-editor-line">
               <label htmlFor={`${id}-status`} className="du-calendar-label">状态</label>
-              <select id={`${id}-status`} className="du-calendar-select" data-wide="" value={draft.status ?? "confirmed"} onChange={(event) => change({ status: event.target.value as EventStatus })}>
+              <NativeSelect size="sm" id={`${id}-status`} block value={draft.status ?? "confirmed"} onChange={(next) => change({ status: next as EventStatus })}>
                 {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-              </select>
+              </NativeSelect>
             </div>
             <div className="du-calendar-editor-line">
               <label htmlFor={`${id}-remind`} className="du-calendar-label">提醒</label>
-              <select id={`${id}-remind`} className="du-calendar-select" data-wide="" value={draft.reminders?.[0] ?? ""} onChange={(event) => change({ reminders: event.target.value === "" ? undefined : [Number(event.target.value)] })}>
+              <NativeSelect size="sm" id={`${id}-remind`} block value={draft.reminders?.[0] ?? ""} onChange={(next) => change({ reminders: next === "" ? undefined : [Number(next)] })}>
                 {REMINDERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
+              </NativeSelect>
             </div>
           </div>
           <div className="du-calendar-editor-line">
             <label htmlFor={`${id}-note`} className="du-calendar-label">备注</label>
-            <textarea id={`${id}-note`} className="du-calendar-text" rows={3} value={draft.note ?? ""} onChange={(event) => change({ note: event.target.value || undefined })} />
+            <Area size="sm" id={`${id}-note`} minRows={3} value={draft.note ?? ""} onChange={(next) => change({ note: next || undefined })} />
           </div>
         </>
       ) : <TextButton onClick={() => setMore(true)}>参与的人、状态、提醒、备注</TextButton>}

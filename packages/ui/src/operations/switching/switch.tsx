@@ -1,4 +1,5 @@
 // 半路换人、换型号。对方的窗口有多大、带什么过去、哪些只带摘要，换之前就看得清楚。
+import { CheckInput } from "../../foundation/check.tsx";
 import { useEffect, useId, useMemo, useState } from "react";
 import { carried, fitCarry, roomOf, sizeOf, wayOf, type CarryItem, type CarryWay } from "../core/carry.ts";
 import type { LimitLevel } from "../core/limits.ts";
@@ -113,7 +114,7 @@ export function SwitchDialog({ open, onOpenChange, from, targets, items, onTarge
         <div className="du-operations-options du-operations-targets" role="radiogroup" aria-label={w.to}>
           {targets.map((one) => (
             <label key={one.who.id} className="du-operations-option">
-              <input type="radio" name={name} checked={one.who.id === to} disabled={!!one.blocked || !!act.busy} onChange={() => take(one.who.id)} />
+              <CheckInput type="radio" name={name} checked={one.who.id === to} disabled={!!one.blocked || !!act.busy} onChange={() => take(one.who.id)} />
               <ParticipantMark who={one.who} size="sm" />
               <span className="du-operations-option-words">
                 <span>{one.who.name}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}{one.limit === "close" && <Badge tone="warning">{words.limits.close}</Badge>}{one.limit === "spent" && <Badge tone="danger">{words.limits.spent}</Badge>}</span>

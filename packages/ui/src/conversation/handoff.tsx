@@ -1,4 +1,6 @@
 // Work that goes from one agent to another: its line in the flow, the form that sends it, and everyone who has had it.
+import { Area } from "../foundation/input.tsx";
+import { CheckInput } from "../foundation/check.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { previewText } from "@daoris/documents";
@@ -155,9 +157,9 @@ export function HandoffForm({ candidates, items = [], from, initial, onSubmit, o
       </div>
     </fieldset>
     {items.length > 0 && <fieldset disabled={submit.busy}><legend>{say.chooseItems}<button type="button" onClick={() => setTaken(taken.size === items.length ? new Set() : new Set(items.map(({ id }) => id)))}>{taken.size === items.length ? say.nothing : say.all}</button></legend>
-      <div className="du-conversation-handoff-picks">{items.map(item => <label key={item.id}><input type="checkbox" checked={taken.has(item.id)} onChange={event => { const next = new Set(taken); if (event.target.checked) next.add(item.id); else next.delete(item.id); setTaken(next); }} />
+      <div className="du-conversation-handoff-picks">{items.map(item => <label key={item.id}><CheckInput checked={taken.has(item.id)} onChange={on => { const next = new Set(taken); if (on) next.add(item.id); else next.delete(item.id); setTaken(next); }} />
         <Icon name={itemIcons[item.kind]} /><span>{item.label}{item.detail && <small>{item.detail}</small>}</span></label>)}</div></fieldset>}
-    <fieldset disabled={submit.busy}><legend><label htmlFor={`${ids}-note`}>{say.noteLabel}</label><small>{words.optional}</small></legend><textarea id={`${ids}-note`} className="du-conversation-input" rows={3} value={note} placeholder={say.noteHint} onChange={event => setNote(event.target.value)} /></fieldset>
+    <fieldset disabled={submit.busy}><legend><label htmlFor={`${ids}-note`}>{say.noteLabel}</label><small>{words.optional}</small></legend><Area size="sm" id={`${ids}-note`} minRows={3} value={note} placeholder={say.noteHint} onChange={setNote} /></fieldset>
     {need && <Problem>{say.needOne}</Problem>}<Problem>{submit.problem}</Problem>
     <div className="du-conversation-acts"><Button size="sm" variant="solid" busy={submit.busy} onClick={() => void send()}>{say.submit}</Button>{onCancel && <Button size="sm" variant="ghost" disabled={submit.busy} onClick={onCancel}>{words.cancel}</Button>}</div>
   </form>;

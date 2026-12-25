@@ -2,6 +2,7 @@
   排期：一行一个人（或组、机器），一格一天。横着拖改日期，竖着拖换人，两头拖改长短，空白处拖出新的一段。
   还没排的放在下面，拖上去就排好了。
 */
+import { RangeInput } from "../foundation/input.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button } from "../foundation/button.tsx";
@@ -392,7 +393,7 @@ function TimelineDetails({ item, items, rows, readOnly, onChange, onRemove, onCl
       {broken.length > 0 && <p data-tone="danger"><Icon name="warning" size="sm" />要等{broken.map((other) => `“${other.title}”`).join("、")}完成，现在排早了</p>}
       {item.note && <p>{item.note}</p>}
       {!readOnly && item.progress !== undefined && (
-        <label className="du-calendar-timeline-progress">完成<input type="range" min={0} max={100} step={5} value={Math.round(item.progress * 100)} onChange={(event) => onChange({ ...item, progress: Number(event.target.value) / 100 })} /><span>{Math.round(item.progress * 100)}%</span></label>
+        <label className="du-calendar-timeline-progress">完成<RangeInput min={0} max={100} step={5} value={Math.round(item.progress * 100)} onChange={(next) => onChange({ ...item, progress: next / 100 })} /><span>{Math.round(item.progress * 100)}%</span></label>
       )}
       {!readOnly && <footer>{item.resource && <Button size="sm" onClick={() => { onClose(); onChange({ ...item, resource: undefined, start: undefined, end: undefined, days: item.start && item.end ? diffDays(item.start, item.end) + 1 : item.days }); }}>放回待排</Button>}
         <Button size="sm" tone="danger" onClick={onRemove}>删除</Button></footer>}

@@ -1,3 +1,4 @@
+import { Input } from "../../foundation/input.tsx";
 import { MenuAt } from "../../navigation/overlay/Menu.tsx";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
@@ -140,7 +141,7 @@ export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onU
     ]} />}
     {naming && <Float anchor={naming.anchor} onClose={() => setNaming(null)} label={naming.id ? w.renameView : w.saveView} width={248}>
       <form className="du-data-naming" onSubmit={(event) => { event.preventDefault(); save(); }}>
-        <input className="du-data-input" value={name} placeholder={w.viewName} aria-label={w.viewName} maxLength={40} onChange={(event) => setName(event.currentTarget.value)} />
+        <Input size="sm" value={name} placeholder={w.viewName} aria-label={w.viewName} maxLength={40} onChange={setName} />
         <Button size="sm" variant="solid" type="submit" disabled={!name.trim()}>{w.save}</Button>
       </form>
     </Float>}

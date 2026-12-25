@@ -178,24 +178,6 @@
   gap: var(--du-space-2);
 }
 
-.du-media-cue-editor :is(textarea, input) {
-  width: 100%;
-  padding: var(--du-space-1h) var(--du-space-2);
-  border: 1px solid var(--du-line-strong);
-  border-radius: var(--du-radius-sm);
-  outline: none;
-  background: var(--du-surface);
-  color: var(--du-ink);
-  font: inherit;
-  font-size: var(--du-text-md);
-  resize: vertical;
-}
-
-.du-media-cue-editor :is(textarea, input):focus {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
 .du-media-cue-times {
   display: flex;
   flex-wrap: wrap;

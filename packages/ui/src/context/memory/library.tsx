@@ -11,7 +11,7 @@ import { monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, Origin, Revision, RootProps, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Marked, Meta, Moment, Notice, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Area, Field } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
 import "../parts/parts.css";
@@ -19,6 +19,7 @@ import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx"
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "./memory.css";
 
 export const memoryIcon: Record<MemoryKind, IconName> = { preference: "heart", fact: "info", lesson: "bulb", rule: "flag", method: "tool" };
@@ -92,8 +93,8 @@ export function MemoryCard({
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); save(); }
                 if (event.key === "Escape") { event.stopPropagation(); setEditing(undefined); task.clear(); }
               }}>
-              <Area autoFocus aria-label={w.correct} minRows={2} value={editing.text} onChange={(event) => setEditing({ ...editing, text: event.target.value })} />
-              <Field label={w.reasonOf} optional>{(field) => <Area {...field} minRows={1} maxRows={4} value={editing.reason} onChange={(event) => setEditing({ ...editing, reason: event.target.value })} />}</Field>
+              <Area autoFocus aria-label={w.correct} minRows={2} value={editing.text} onChange={(next) => setEditing({ ...editing, text: next })} />
+              <Field label={w.reasonOf} optional>{(field) => <Area {...field} minRows={1} maxRows={4} value={editing.reason} onChange={(next) => setEditing({ ...editing, reason: next })} />}</Field>
               <div className="du-context-actions du-context-end">
                 <Button size="sm" variant="ghost" onClick={() => { setEditing(undefined); task.clear(); }}>{common.cancel}</Button>
                 <Button size="sm" type="submit" variant="solid" busy={task.pending} disabled={!editing.text.trim() || editing.text.trim() === memory.text}>{common.save}</Button>
@@ -162,7 +163,7 @@ function WithdrawDialog({ memories, onWithdraw, onClose }: { memories: Memory[];
       <div className="du-context-stack">
         {memories.slice(0, 3).map((memory) => <blockquote key={memory.id} className="du-context-quote">{memory.text}</blockquote>)}
         {memories.length > 3 && <p className="du-context-note">…（{memories.length}）</p>}
-        <Field label={w.withdrawWhy} optional>{(field) => <Area {...field} data-autofocus="" minRows={2} value={reason} onChange={(event) => setReason(event.target.value)} />}</Field>
+        <Field label={w.withdrawWhy} optional>{(field) => <Area {...field} data-autofocus="" minRows={2} value={reason} onChange={setReason} />}</Field>
       </div>
     </Dialog>
   );

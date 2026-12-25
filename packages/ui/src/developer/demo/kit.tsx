@@ -1,4 +1,5 @@
 /** 示例页自己的小架子：场景切换、开关、事件记录。 */
+import { CheckInput } from "../../foundation/check.tsx";
 import { createContext, use, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import type { DeveloperSize } from "../core/text.ts";
@@ -33,7 +34,7 @@ export function Stage<S extends string>({ scenes, scene, onScene, note, tools, f
 }
 
 export function Toggle({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
-  return <label className="du-developer-demo-toggle"><input type="checkbox" checked={on} onChange={(event) => onChange(event.target.checked)} />{children}</label>;
+  return <label className="du-developer-demo-toggle"><CheckInput checked={on} onChange={onChange} />{children}</label>;
 }
 
 export function Part({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {

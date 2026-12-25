@@ -48,37 +48,10 @@
 
 /* ---------- 输入框的外壳 ---------- */
 
-.du-forms-frame {
-  --du-forms-pad: var(--du-space-3);
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-1h);
-  width: 100%;
-  min-width: 0;
-  min-height: var(--du-control-md);
-  padding: 0 var(--du-forms-pad);
-  border: 1px solid var(--du-forms-edge);
-  border-radius: var(--du-radius);
-  background: var(--du-surface);
-  color: var(--du-ink);
-  font-size: var(--du-text-md);
-  cursor: text;
-  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease), background var(--du-fast);
-}
-
-.du-forms-frame[data-size="sm"] { --du-forms-pad: var(--du-space-2); min-height: var(--du-control-sm); border-radius: var(--du-radius-md); font-size: var(--du-text-sm); }
-.du-forms-frame[data-size="lg"] { --du-forms-pad: var(--du-space-3h); min-height: var(--du-control-lg); border-radius: var(--du-radius); font-size: var(--du-text-md); }
+.du-forms-frame { display: flex; align-items: center; gap: var(--du-space-1h); cursor: text; }
 
 .du-forms-search:not(.is-block) { max-width: 320px; }
 
-.du-forms-frame:hover { border-color: var(--du-forms-edge-hover); }
-.du-forms-frame:is(:focus-within, .is-active) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-forms-frame[data-tone="danger"] { border-color: var(--du-danger); }
-.du-forms-frame[data-tone="danger"]:is(:focus-within, .is-active) { box-shadow: var(--du-forms-ring-danger); }
-.du-forms-frame[data-tone="warning"] { border-color: var(--du-warning); }
-.du-forms-frame[data-tone="warning"]:is(:focus-within, .is-active) { box-shadow: var(--du-forms-ring-warning); }
-.du-forms-frame.is-readonly { background: var(--du-sunken); border-color: var(--du-line); }
-.du-forms-frame.is-disabled { background: var(--du-muted); border-color: var(--du-line); color: var(--du-disabled); cursor: not-allowed; }
 .du-forms-frame.is-disabled :is(.du-forms-slot, .du-forms-unit, .du-forms-affix) { color: var(--du-disabled); }
 
 .du-forms-input {
@@ -103,7 +76,7 @@
 .du-forms-input:-webkit-autofill { -webkit-text-fill-color: var(--du-ink); box-shadow: 0 0 0 40px var(--du-surface) inset; }
 
 .du-forms-frame > .du-forms-slot:last-child:has(.du-foundation-button),
-.du-forms-frame > .du-foundation-button:last-child { margin-inline-end: calc(var(--du-space-1) - var(--du-forms-pad)); }
+.du-forms-frame > .du-foundation-button:last-child { margin-inline-end: calc(var(--du-space-1) - var(--_pad)); }
 
 /* 清空：平时不露面，指到或在用时才有 */
 .du-forms-clear { opacity: 0; }
@@ -121,18 +94,18 @@
   white-space: nowrap;
 }
 
-.du-forms-affix.is-start { margin-inline-start: calc(-1 * var(--du-forms-pad)); padding: 0 var(--du-forms-pad); border-inline-end: 1px solid var(--du-line); border-start-start-radius: var(--du-radius-md); border-end-start-radius: var(--du-radius-md); }
-.du-forms-affix.is-end { margin-inline-end: calc(-1 * var(--du-forms-pad)); padding: 0 var(--du-forms-pad); border-inline-start: 1px solid var(--du-line); border-start-end-radius: var(--du-radius-md); border-end-end-radius: var(--du-radius-md); }
+.du-forms-affix.is-start { margin-inline-start: calc(-1 * var(--_pad)); padding: 0 var(--_pad); border-inline-end: 1px solid var(--du-line); border-start-start-radius: var(--du-radius-md); border-end-start-radius: var(--du-radius-md); }
+.du-forms-affix.is-end { margin-inline-end: calc(-1 * var(--_pad)); padding: 0 var(--_pad); border-inline-start: 1px solid var(--du-line); border-start-end-radius: var(--du-radius-md); border-end-end-radius: var(--du-radius-md); }
 
 .du-forms-counter { color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .du-forms-counter.is-near { color: var(--du-warning-ink); }
 .du-forms-counter.is-over { color: var(--du-danger); font-weight: var(--du-weight-medium); }
 
 .du-forms-frame.is-multiline { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
-.du-forms-frame.is-multiline > textarea { display: block; flex: none; padding: var(--du-space-2) var(--du-forms-pad); line-height: var(--du-leading); resize: none; }
+.du-forms-frame.is-multiline > textarea { display: block; flex: none; padding: var(--du-space-2) var(--_pad); line-height: var(--du-leading); resize: none; }
 .du-forms-frame.is-code :is(input, textarea),
 .du-forms-frame.is-code { font-family: var(--du-font-mono); font-size: var(--du-text-sm); tab-size: 2; }
-.du-forms-frame-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-2); padding: var(--du-space-1) var(--du-forms-pad, 11px) var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-forms-frame-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-2); padding: var(--du-space-1) var(--_pad) var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
 
 /* ---------- 数字 ---------- */
 
@@ -173,7 +146,7 @@ button.du-forms-inline:disabled { cursor: default; }
 .du-forms-inline.is-editing > input, .du-forms-inline-size { grid-area: 1 / 1; min-width: 0; }
 .du-forms-inline.is-editing > input { width: 100%; padding: 0; border: 0; outline: none; background: none; font: inherit; }
 .du-forms-inline-size { visibility: hidden; overflow: hidden; white-space: pre; }
-.du-forms-inline.is-wrong { box-shadow: 0 0 0 1px var(--du-danger), var(--du-forms-ring-danger); }
+.du-forms-inline.is-wrong { box-shadow: 0 0 0 1px var(--du-danger), 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent); }
 .du-forms-inline-note { position: absolute; inset-block-start: calc(100% + 5px); inset-inline-start: 0; z-index: 3; padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-danger-soft); color: var(--du-danger-ink); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); white-space: nowrap; }
 
 /* ---------- 汇总与收尾 ---------- */

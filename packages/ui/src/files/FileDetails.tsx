@@ -1,3 +1,4 @@
+import { Area } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Empty } from "../foundation/empty.tsx";
@@ -341,13 +342,13 @@ function Note({ note, onChange }: { note: string; onChange?: (note: string) => v
     <div className="du-files-info-part">
       <h4 id={id}>备注</h4>
       {onChange ? (
-        <textarea
+        <Area
           aria-labelledby={id}
-          className="du-files-input du-files-info-note"
+          className="du-files-info-note"
           value={draft}
           placeholder="写一句以后用得上的话"
-          rows={2}
-          onChange={(event) => setDraft(event.target.value)}
+          minRows={2}
+          onChange={setDraft}
           onBlur={() => draft !== note && onChange(draft)}
           onKeyDown={(event) => {
             if (composing(event)) return;

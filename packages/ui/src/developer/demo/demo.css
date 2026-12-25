@@ -34,9 +34,7 @@
 
 .du-developer-demo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--du-space-2h); }
 .du-developer-demo-pair > label { display: flex; flex-direction: column; gap: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-developer-demo-pair textarea { padding: var(--du-space-2) var(--du-space-3); resize: vertical; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); outline: 0; background: var(--du-surface); color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); }
 .du-developer-demo-pair[data-code] textarea { font-family: var(--du-font-mono); font-size: var(--du-text-xs); line-height: var(--du-leading); white-space: pre; }
-.du-developer-demo-pair textarea:focus { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-developer-demo-sentence { font-size: var(--du-text-md); }
 
 .du-developer-demo-stage:not([data-fill]) > .du-developer-demo-body { display: flex; flex-direction: column; gap: var(--du-space-8); width: 100%; max-width: 860px; margin-inline: auto; padding-block: var(--du-space-2) var(--du-space-10); }

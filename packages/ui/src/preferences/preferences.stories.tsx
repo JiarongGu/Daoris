@@ -1,3 +1,4 @@
+import { NativeSelect, RangeInput } from "../foundation/input.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
@@ -87,9 +88,9 @@ function InstallExample() {
         </>} />} />}
     <h3>工具权限</h3>
     <div className="du-preferences-bar">
-      <select aria-label="权限范围" value={scope} onChange={event => select(event.target.value)}>
+      <NativeSelect size="sm" aria-label="权限范围" value={scope} onChange={select}>
         {scopes.slice(1).map(layer => <option key={layer.id} value={layer.id}>{layer.name}</option>)}
-      </select>
+      </NativeSelect>
     </div>
     <CapabilityRules<string> rules={["读取潮位", "生成报告"].map((name, index) => ({
       id: name, title: name, description: packageInfo.title, options, override: choices[scope + name],
@@ -132,11 +133,11 @@ function SettingsExample() {
     <SettingsDirectory scopes={scopes} scope={scopes[active].id} onScopeChange={id => select(scopes.findIndex(s => s.id === id))}
       groups={[{ id: "reading", title: "阅读偏好", items: [
         setting("font", "正文字号", "预览当前范围使用的文字大小。", 15, (value, change, id, hint) =>
-          <label><input type="range" id={id} aria-describedby={hint} min={12} max={24} value={value} onChange={e => change(e.target.valueAsNumber)} /> {value} px</label>),
+          <label><RangeInput id={id} aria-describedby={hint} min={12} max={24} value={value} onChange={change} /> {value} px</label>),
         setting("tone", "配色", "切换项目使用的外观偏好。", "跟随系统", (value, change, id, hint) =>
-          <select id={id} aria-describedby={hint} value={value} onChange={e => change(e.target.value)}>
+          <NativeSelect size="sm" id={id} aria-describedby={hint} value={value} onChange={change}>
             {["跟随系统", "暖纸", "月白", "墨色"].map(name => <option key={name}>{name}</option>)}
-          </select>),
+          </NativeSelect>),
         setting("files", "打开新成果", "完成后在阅读栏展示最新文件。", true, (value, change, id, hint) =>
           <input type="checkbox" role="switch" id={id} aria-describedby={hint} checked={value} onChange={e => change(e.target.checked)} />),
       ] }]} />

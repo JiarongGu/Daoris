@@ -53,10 +53,6 @@
   user-select: none;
 }
 
-.du-workspace-check-row > .du-workspace-check {
-  margin-block-start: var(--du-space-half);
-}
-
 .du-workspace-grip {
   display: grid;
   flex: none;
@@ -110,13 +106,6 @@
   align-items: center;
   gap: var(--du-space-1h);
   min-block-size: 22px;
-}
-
-.du-workspace-input.du-workspace-check-edit {
-  flex: 1;
-  inline-size: auto;
-  min-block-size: var(--du-control-sm);
-  margin-block: calc(var(--du-space-1) * -1);
 }
 
 .du-workspace-check-empty {
@@ -280,3 +269,5 @@
   align-items: center;
   gap: var(--du-space-2);
 }
+
+.du-workspace-check-row > .du-foundation-check { margin-block-start: calc((1lh - var(--du-icon-md)) / 2); }

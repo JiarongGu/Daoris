@@ -1,4 +1,5 @@
 // A question only the person can answer. One press or one line settles it, and it can be left to the agent.
+import { Area } from "../foundation/input.tsx";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Badge } from "../foundation/status.tsx";
@@ -66,7 +67,7 @@ export function QuestionCard({ question, onAnswer, onLink, size }: QuestionCardP
     <h4 id={heading} data-part="title">{title}</h4>
     {detail && <Prose part="detail" text={detail} onLink={onLink} size={scale} />}
     {options.length > 0 && <div className="du-conversation-options" role={multiple ? "group" : "radiogroup"} aria-labelledby={heading}>{options.map(row)}{withOwn && row({ id: own, label: say.own }, 9)}</div>}
-    {writes && <textarea ref={field} className="du-conversation-input" rows={2} value={text} readOnly={answer.busy} placeholder={say.ownHint} aria-label={say.own} onChange={event => { setText(event.target.value); setNeed(false); }} />}
+    {writes && <Area size="sm" ref={field} minRows={2} value={text} readOnly={answer.busy} placeholder={say.ownHint} aria-label={say.own} onChange={next => { setText(next); setNeed(false); }} />}
     {need && <Problem>{say.need}</Problem>}
     <Problem>{answer.problem}</Problem>
     {onAnswer && <div className="du-conversation-acts"><Button size="sm" variant="solid" busy={answer.busy && !left} disabled={answer.busy && left} onClick={send}>{say.submit}</Button>

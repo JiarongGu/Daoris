@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
@@ -170,5 +171,5 @@ function MarkerEditor({ marker, onSave, onLeave }: { marker: Marker; onSave: (la
       settle(false);
     }
   };
-  return <input ref={input} className="du-media-marker-edit" value={text} aria-label={words.markerLabel} onChange={(event) => setText(event.currentTarget.value)} onKeyDown={keys} onBlur={() => settle(true)} />;
+  return <Input size="sm" ref={input} value={text} aria-label={words.markerLabel} onChange={setText} onKeyDown={keys} onBlur={() => settle(true)} />;
 }

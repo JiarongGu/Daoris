@@ -1,3 +1,5 @@
+import { Area } from "../foundation/input.tsx";
+import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge } from "../foundation/status.tsx";
@@ -182,7 +184,7 @@ export function Review({
             <div className="du-workspace-verdicts">
               {verdicts.map((item) => (
                 <label key={item} data-tone={TONE[item]} data-checked={verdict === item || undefined}>
-                  <input type="radio" name={`${id}-verdict`} checked={verdict === item} onChange={() => { setVerdict(item); setMissing(false); }} />
+                  <CheckInput type="radio" name={`${id}-verdict`} checked={verdict === item} onChange={() => { setVerdict(item); setMissing(false); }} />
                   <VerdictIcon verdict={item} />
                   <span>{words(item).label}{words(item).hint && <small>{words(item).hint}</small>}</span>
                 </label>
@@ -191,17 +193,16 @@ export function Review({
           </fieldset>
           <label className="du-workspace-field">
             <span>{mustExplain ? "理由（必填）" : "补充说明（可选）"}</span>
-            <textarea
+            <Area
               ref={area}
-              className="du-workspace-input"
-              rows={2}
+              minRows={2}
               value={comment}
               readOnly={action.pending !== null}
               aria-invalid={missing || undefined}
               aria-describedby={missing ? `${id}-missing` : undefined}
               placeholder={verdict === "changes" ? "说清要改哪里、改成什么样" : verdict === "reject" ? "说清为什么不行" : ""}
-              onChange={(event) => {
-                setComment(event.target.value);
+              onChange={(next) => {
+                setComment(next);
                 setMissing(false);
               }}
               onKeyDown={(event) => {

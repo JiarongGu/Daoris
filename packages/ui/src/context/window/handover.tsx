@@ -9,10 +9,11 @@ import { clamp, compactNumber, percent } from "../core/text.ts";
 import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
-import { Area, Field } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "./window.css";
 
 export type HandoverState = "same" | "latest" | "new" | "lost";
@@ -62,7 +63,7 @@ export function HandoverPreview({ ways, targets, defaultTarget, defaultNote = ""
             {misses.length > 0 && <div data-lost><h3 className="du-context-label">{w.misses}</h3><ul>{misses.map(row)}</ul></div>}
           </div>
           <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><ChoiceMenu label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size="xs" />, blocked: each.blocked }))} /></div>
-          <Field label={w.note} hint={w.noteHint} optional>{(field) => <Area {...field} minRows={2} value={note} placeholder={w.notePlaceholder} onChange={(event) => setNote(event.target.value)} />}</Field>
+          <Field label={w.note} hint={w.noteHint} optional>{(field) => <Area {...field} minRows={2} value={note} placeholder={w.notePlaceholder} onChange={setNote} />}</Field>
           {task.error && <Notice tone="danger" live>{task.error}</Notice>}
           <div className="du-context-actions du-context-end">
             {onCancel && <Button variant="ghost" onClick={onCancel} disabled={task.pending}>{common.cancel}</Button>}

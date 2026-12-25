@@ -148,7 +148,6 @@
 .du-data-pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
 .du-data-pager-count { flex: 1; }
 .du-data-pager-size { display: inline-flex; align-items: center; gap: var(--du-space-1h); white-space: nowrap; }
-.du-data-pager select { width: auto; height: var(--du-control-xs); padding: 0 var(--du-space-1); font-size: var(--du-text-xs); }
 .du-data-pager-pages { display: inline-flex; align-items: center; gap: var(--du-space-half); }
 .du-data-page { min-width: var(--du-control-xs); height: var(--du-control-xs); padding: 0 var(--du-space-1); border: 0; border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); font: inherit; cursor: pointer; }
 .du-data-page:hover { background: var(--du-hover); color: var(--du-ink); }

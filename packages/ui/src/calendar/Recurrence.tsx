@@ -1,4 +1,5 @@
 /* 重复规则：常用的一点就有，其余的展开来改，下面随时列出接下来是哪几天。 */
+import { NativeSelect } from "../foundation/input.tsx";
 import { useId, useMemo, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import {
@@ -98,15 +99,15 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
               onChange={(kind) => change(kind === "nth" ? { nth: nthOf(start), monthDays: undefined } : { nth: undefined, monthDays: [day] })} />
             {value.nth ? (
               <span className="du-calendar-rule-inline">
-                <select aria-label="第几个" className="du-calendar-select" disabled={disabled} value={value.nth.position}
-                  onChange={(event) => change({ nth: { ...value.nth!, position: Number(event.target.value) as NthPosition } })}>
+                <NativeSelect size="sm" aria-label="第几个" disabled={disabled} value={value.nth.position}
+                  onChange={(next) => change({ nth: { ...value.nth!, position: Number(next) as NthPosition } })}>
                   {POSITIONS.map((position) => <option key={position} value={position}>{nthName(position)}</option>)}
-                </select>
-                <select aria-label="星期几" className="du-calendar-select" disabled={disabled} value={value.nth.weekday}
-                  onChange={(event) => change({ nth: { ...value.nth!, weekday: event.target.value === "workday" ? "workday" : Number(event.target.value) as Weekday } })}>
+                </NativeSelect>
+                <NativeSelect size="sm" aria-label="星期几" disabled={disabled} value={value.nth.weekday}
+                  onChange={(next) => change({ nth: { ...value.nth!, weekday: next === "workday" ? "workday" : Number(next) as Weekday } })}>
                   {weekdayOrder(1).map((weekday) => <option key={weekday} value={weekday}>{weekdayName(weekday)}</option>)}
                   <option value="workday">工作日</option>
-                </select>
+                </NativeSelect>
               </span>
             ) : (
               <div className="du-calendar-monthdays" role="group" aria-label="几号">
@@ -194,16 +195,15 @@ export function RecurrenceField(props: RecurrenceFieldProps) {
   return (
     <div className="du-calendar-field">
       <label htmlFor={id} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</label>
-      <select id={id} className="du-calendar-select" data-wide="" disabled={disabled} value={editing ? "custom" : match?.key ?? "none"}
-        onChange={(event) => {
-          const { value: key } = event.target;
+      <NativeSelect size="sm" id={id} block disabled={disabled} value={editing ? "custom" : match?.key ?? "none"}
+        onChange={(key) => {
           setCustom(key === "custom");
           if (key === "custom") { if (!value) setValue({ every: "week", weekdays: [weekdayOf(start)] }); }
           else setValue(presets.find((preset) => preset.key === key)?.rule ?? null);
         }}>
         {presets.map((preset) => <option key={preset.key} value={preset.key}>{preset.label}</option>)}
         <option value="custom">{editing && value ? `自定义：${describeRecurrence(value, start)}` : "自定义…"}</option>
-      </select>
+      </NativeSelect>
       {editing && value && <RecurrenceEditor value={value} onChange={setValue} start={start} preview={preview} disabled={disabled} />}
     </div>
   );

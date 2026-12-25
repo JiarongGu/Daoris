@@ -1,3 +1,4 @@
+import { Input } from "../../foundation/input.tsx";
 import { useId, useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Button, ConfirmButton, IconButton } from "../../foundation/button.tsx";
 import { cx } from "../../foundation/utils.ts";
@@ -141,7 +142,7 @@ export function SuggestionComposer({ anchor, onSubmit, onCancel }: SuggestionCom
       <CommentComposer value={text} onChange={setText} placeholder={words.suggestPlaceholder} submitLabel={words.submitSuggestion} autoFocus allowEmpty blocked={same} onCancel={onCancel}
         onSubmit={(insert) => onSubmit({ insert, ...(reason.trim() ? { reason: reason.trim() } : {}) })}>
         {!same && <p className="du-documents-revision-text"><TextDiff before={anchor.quote} after={text} /></p>}
-        <input className="du-documents-suggestion-reason" value={reason} placeholder={words.suggestReason} aria-label={words.suggestReason} onChange={(event) => setReason(event.target.value)} />
+        <Input size="sm" value={reason} placeholder={words.suggestReason} aria-label={words.suggestReason} onChange={setReason} />
       </CommentComposer>
     </section>
   );

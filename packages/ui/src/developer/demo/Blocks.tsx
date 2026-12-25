@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useEffect, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { CodeBlock, CodeGroup, CodeText } from "../code/CodeBlock.tsx";
@@ -54,8 +55,8 @@ export function Blocks() {
       <Part title="一行与一句">
         <p>把 <CodeText value="const SAVE_DELAY = 400;" language="ts" /> 调小之后，快速翻页也不会丢进度。</p>
         <div className="du-developer-demo-pair">
-          <label>原来<textarea rows={2} value={before} onChange={(event) => setBefore(event.target.value)} /></label>
-          <label>现在<textarea rows={2} value={after} onChange={(event) => setAfter(event.target.value)} /></label>
+          <label>原来<Area size="sm" minRows={2} value={before} onChange={setBefore} /></label>
+          <label>现在<Area size="sm" minRows={2} value={after} onChange={setAfter} /></label>
         </div>
         <p className="du-developer-demo-sentence"><InlineDiff before={before} after={after} /></p>
       </Part>

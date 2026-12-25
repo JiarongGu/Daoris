@@ -1,3 +1,4 @@
+import { Area, Input } from "../foundation/input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../foundation/button.tsx";
@@ -253,11 +254,11 @@ function CueEditor({ cue, removable, onSave, onCancel, onRemove }: {
   };
   return (
     <div className="du-media-cue-editor" onKeyDown={keys}>
-      <textarea ref={box} rows={2} value={text} aria-label={words.cueText} aria-invalid={problem === words.cueBlank || undefined}
-        onChange={(event) => { setText(event.currentTarget.value); setProblem(""); }} />
+      <Area size="sm" ref={box} value={text} aria-label={words.cueText} aria-invalid={problem === words.cueBlank || undefined}
+        onChange={(next) => { setText(next); setProblem(""); }} />
       <div className="du-media-cue-times">
-        <label>{words.cueStart}<input value={start} inputMode="decimal" onChange={(event) => { setStart(event.currentTarget.value); setProblem(""); }} /></label>
-        <label>{words.cueEnd}<input value={end} inputMode="decimal" onChange={(event) => { setEnd(event.currentTarget.value); setProblem(""); }} /></label>
+        <label>{words.cueStart}<Input size="sm" value={start} inputMode="decimal" onChange={(next) => { setStart(next); setProblem(""); }} /></label>
+        <label>{words.cueEnd}<Input size="sm" value={end} inputMode="decimal" onChange={(next) => { setEnd(next); setProblem(""); }} /></label>
         <span className="du-media-gap" />
         {removable && <IconButton size="sm" icon="trash" label={words.remove} onClick={() => onRemove(cue)} />}
         <Button size="sm" variant="ghost" onClick={onCancel}>{words.cancel}</Button>

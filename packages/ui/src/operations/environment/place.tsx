@@ -1,4 +1,5 @@
 // 在哪里干活：这台电脑的文件夹、单独的一份副本、容器、别的机器、云端。
+import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useWords } from "../settings.tsx";
 import type { PlaceData, SetupStep, Tone } from "../types.ts";
@@ -42,7 +43,7 @@ export function PlaceList({ places, value, onChange, label, disabled }: PlaceLis
       <div className="du-operations-options" role="radiogroup" aria-label={label ?? words.place.choose}>
         {shown.map((place) => (
           <label key={place.id} className="du-operations-option">
-            <input type="radio" name={name} value={place.id} checked={place.id === value} disabled={disabled || !!place.blocked} onChange={() => onChange(place.id)} />
+            <CheckInput type="radio" name={name} value={place.id} checked={place.id === value} disabled={disabled || !!place.blocked} onChange={() => onChange(place.id)} />
             <Icon name={placeIcon[place.kind]} size="md" />
             <span className="du-operations-option-words">
               <span>{place.name}{place.recommended && <Badge tone="accent">{words.recommended}</Badge>}{place.state && place.state !== "ready" && <Badge tone={placeTone[place.state]}>{words.place.states[place.state]}</Badge>}</span>

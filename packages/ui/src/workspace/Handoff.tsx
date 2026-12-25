@@ -1,3 +1,5 @@
+import { Area } from "../foundation/input.tsx";
+import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge } from "../foundation/status.tsx";
@@ -126,10 +128,7 @@ export function Handoff({
               <li key={item}>
                 {answering ? (
                   <label>
-                    <span className="du-workspace-check">
-                      <input type="checkbox" checked={seen.includes(item)} onChange={(event) => setSeen(event.target.checked ? [...seen, item] : seen.filter((entry) => entry !== item))} />
-                      <Icon name="check" size="xs" />
-                    </span>
+                    <CheckInput checked={seen.includes(item)} onChange={(on) => setSeen(on ? [...seen, item] : seen.filter((entry) => entry !== item))} />
                     <span>{item}</span>
                   </label>
                 ) : <span>{item}</span>}
@@ -151,14 +150,13 @@ export function Handoff({
         <div className="du-workspace-decide">
           <label className="du-workspace-field">
             <span>还缺什么</span>
-            <textarea
+            <Area
               ref={reasonBox}
-              className="du-workspace-input"
-              rows={2}
+              minRows={2}
               value={reason}
               readOnly={action.pending !== null}
               placeholder="写明需要补上的内容，对方会直接看到"
-              onChange={(event) => setReason(event.target.value)}
+              onChange={setReason}
               onKeyDown={(event) => {
                 if (isComposing(event)) return;
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

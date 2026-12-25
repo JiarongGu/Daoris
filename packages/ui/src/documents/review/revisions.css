@@ -95,27 +95,6 @@
   font-size: var(--du-text-xs);
 }
 
-.du-documents-suggestion-reason {
-  box-sizing: border-box;
-  width: 100%;
-  height: 30px;
-  margin: 0;
-  padding: 0 var(--du-space-2);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-sm);
-  outline: none;
-  background-color: var(--du-surface);
-  color: var(--du-ink);
-  font: inherit;
-}
-
-.du-documents-suggestion-reason::placeholder { color: var(--du-faint); }
-
-.du-documents-suggestion-reason:focus {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
 /* ---------- 横条 ---------- */
 
 .du-documents-revision-bar {

@@ -138,21 +138,6 @@
   }
 }
 
-.du-media-marker-edit {
-  flex: 1;
-  min-width: 0;
-  height: var(--du-control-sm);
-  margin: var(--du-space-half) var(--du-space-1);
-  padding-inline: var(--du-space-2);
-  border: 1px solid var(--du-accent);
-  border-radius: var(--du-radius-xs);
-  outline: none;
-  background: var(--du-surface);
-  color: var(--du-ink);
-  box-shadow: var(--du-focus-field);
-  font: inherit;
-}
-
 .du-media-marker-gone {
   display: flex;
   align-items: center;

@@ -12,6 +12,7 @@ import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { Control, ControlProps } from "../field/Field.tsx";
 import { Marked } from "./List.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import "../styles/field.css";
 import "../styles/choice.css";
@@ -340,7 +341,7 @@ function TreeButton({ ref, control, open, popup, title, show, close, clear, chil
   return (
     <div
       ref={ref}
-      className={cx("du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly")}
+      className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly")}
       data-size={control.size}
       data-tone={control.tone}
     >

@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { RangeInput } from "../foundation/input.tsx";
+import { type ReactNode } from "react";
 import { Spinner } from "../foundation/spinner.tsx";
 import { cx } from "./core/hooks.ts";
 import { type MediaIconName, Icon } from "./core/icons.tsx";
@@ -23,12 +24,10 @@ export interface RangeProps {
 
 /** 平台自己的滑块，换了样子，键盘和触摸都是现成的。 */
 export function Range({ label, value, min = 0, max = 1, step = 0.01, rest, text, disabled, className, onChange }: RangeProps) {
-  const share = max > min ? (value - min) / (max - min) * 100 : 0;
   return (
-    <input type="range" className={cx("du-media-range", className)} aria-label={label} aria-valuetext={text} title={label}
+    <RangeInput className={cx("du-media-range", className)} aria-label={label} aria-valuetext={text} title={label}
       min={min} max={max} step={step} value={value} disabled={disabled}
-      style={{ "--du-media-share": `${share}%` } as CSSProperties}
-      onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+      onChange={onChange}
       onDoubleClick={rest === undefined ? undefined : () => onChange(rest)} />
   );
 }
@@ -39,7 +38,6 @@ export interface Option<T extends string = string> {
   icon?: MediaIconName;
 }
 
-/** 并排放得下的几个选项，选一个。 */
 /** 盖在画面正中的等待。晚一点才出现，快的时候不闪。 */
 export function Waiting({ label }: { label: string }) {
   return <span className="du-media-waiting"><Spinner size="xl" label={label} /></span>;

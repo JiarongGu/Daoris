@@ -50,8 +50,8 @@ export function Checkbox(props: CheckboxProps) {
         aria-readonly={control.readOnly || undefined}
         aria-required={control.required || undefined}
         onClick={(event) => { shift.current = event.shiftKey; }}
-        onChange={(event) => {
-          if (!control.readOnly) set(event.target.checked, { shift: shift.current });
+        onChange={(on) => {
+          if (!control.readOnly) set(on, { shift: shift.current });
           shift.current = false;
         }}
       />

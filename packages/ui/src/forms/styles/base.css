@@ -1,14 +1,3 @@
-/* 颜色、圆角、字号全部取自 foundation/tokens.css。这里只补输入控件自己要用的几个。 */
-:root,
-[data-theme],
-[data-density],
-[data-text-size] {
-  --du-forms-edge: var(--du-line-strong);
-  --du-forms-edge-hover: color-mix(in srgb, var(--du-line-strong) 70%, var(--du-subtle));
-  --du-forms-ring-danger: 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent);
-  --du-forms-ring-warning: 0 0 0 3px color-mix(in srgb, var(--du-warning) 20%, transparent);
-}
-
 :where([class^="du-forms-"], [class*=" du-forms-"]),
 :where([class^="du-forms-"], [class*=" du-forms-"])::before,
 :where([class^="du-forms-"], [class*=" du-forms-"])::after {

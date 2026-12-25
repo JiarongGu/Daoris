@@ -1,3 +1,4 @@
+import { RangeInput } from "../foundation/input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { listening } from "../navigation/overlay/Menu.tsx";
 import type { MenuAction } from "../navigation/overlay/Menu.tsx";
@@ -120,14 +121,13 @@ export function FileToolbar(props: FileToolbarProps) {
         <label className="du-files-tools-size">
           <span className="du-foundation-hidden">缩略图大小</span>
           <Icon name="grid" size="xs" />
-          <input
-            type="range"
+          <RangeInput
             min={0}
             max={2}
             step={1}
             value={["sm", "md", "lg"].indexOf(size)}
             aria-valuetext={{ sm: "小", md: "中", lg: "大" }[size]}
-            onChange={(event) => onSizeChange((["sm", "md", "lg"] as const)[Number(event.target.value)] ?? "md")}
+            onChange={(next) => onSizeChange((["sm", "md", "lg"] as const)[next] ?? "md")}
           />
         </label>
       )}

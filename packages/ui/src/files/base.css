@@ -18,35 +18,6 @@
 
 /* ---------- 输入 ---------- */
 
-.du-files-input {
-  width: 100%;
-  min-width: 0;
-  height: var(--du-control-md);
-  padding: 0 var(--du-space-2h);
-  border: 1px solid var(--du-line-strong);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-surface);
-  outline: none;
-  transition: border-color var(--du-fast), box-shadow var(--du-fast);
-}
-
-.du-files-input::placeholder {
-  color: var(--du-faint);
-}
-
-.du-files-input:focus {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
-.du-files-input[aria-invalid="true"] {
-  border-color: var(--du-danger);
-}
-
-.du-files-input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--du-danger) 18%, transparent);
-}
-
 .du-files-rename {
   position: relative;
   display: block;

@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -628,15 +629,14 @@ function AddCard({ label, column, onAdd }: { label: string; column: string; onAd
         void submit();
       }}
     >
-      <input
+      <Input
         ref={input}
-        className="du-workspace-input"
         value={title}
         readOnly={action.pending !== null}
         aria-label={`「${column}」的新卡片标题`}
         aria-invalid={action.error ? true : undefined}
         placeholder="写下要做的事，回车添加"
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={setTitle}
         onKeyDown={(event) => {
           if (isComposing(event)) {
             if (event.key === "Enter") event.preventDefault();

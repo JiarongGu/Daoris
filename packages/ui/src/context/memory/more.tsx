@@ -8,12 +8,13 @@ import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, LoadStatus, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, Moment, Notice, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
-import { Area, Field } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox, Switch } from "../../forms/choice/Choice.tsx";
 import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "./memory.css";
 
 export interface MemorySummarySection { id: string; title: string; text: string; /** 由几条记忆整理而来。 */ sources?: number }
@@ -59,7 +60,7 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
       </Load>
       {onAsk && (
         <form className="du-context-ask" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); send(); }}>
-          <Area aria-label={w.ask} minRows={1} maxRows={6} value={text} readOnly={ask.pending} placeholder={w.askPlaceholder} onChange={(event) => setText(event.target.value)}
+          <Area aria-label={w.ask} minRows={1} maxRows={6} value={text} readOnly={ask.pending} placeholder={w.askPlaceholder} onChange={setText}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); send(); } }} />
           <Button type="submit" variant="solid" disabled={!text.trim()} busy={ask.pending}>{w.send}</Button>
         </form>
@@ -164,7 +165,7 @@ export function MemoryImportDialog({ scopes, isKnown, onImport, onClose }: Memor
             <p className="du-context-note">{w.ask}</p>
             <blockquote className="du-context-quote">{w.prompt}</blockquote>
           </div>
-          <Field label={w.paste}>{(field) => <Area {...field} data-autofocus="" minRows={6} maxRows={12} value={text} placeholder={w.pastePlaceholder} onChange={(event) => setText(event.target.value)} />}</Field>
+          <Field label={w.paste}>{(field) => <Area {...field} data-autofocus="" minRows={6} maxRows={12} value={text} placeholder={w.pastePlaceholder} onChange={setText} />}</Field>
         </div>
       ) : found.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={w.none} /> : (
         <div className="du-context-stack">
@@ -332,7 +333,7 @@ export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, childr
                 {draft ? (
                   <form className="du-context-stack du-context-stack-tight" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (draft.text.trim() && draft.text.trim() !== rule.text) void task.run(() => onNarrow(rule, draft.text.trim())).then((done) => { if (done) setEditing(undefined); }); }}
                     onKeyDown={(event) => { if (event.key === "Escape" && !isComposing(event)) { event.stopPropagation(); setEditing(undefined); } }}>
-                    <Area autoFocus aria-label={w.narrowLabel} value={draft.text} onChange={(event) => setEditing({ id: rule.id, text: event.target.value })} />
+                    <Area autoFocus aria-label={w.narrowLabel} value={draft.text} onChange={(next) => setEditing({ id: rule.id, text: next })} />
                     <div className="du-context-actions du-context-end"><Button size="sm" variant="ghost" onClick={() => setEditing(undefined)}>{common.cancel}</Button><Button size="sm" type="submit" variant="solid" busy={task.pending} disabled={!draft.text.trim() || draft.text.trim() === rule.text}>{w.save}</Button></div>
                   </form>
                 ) : (

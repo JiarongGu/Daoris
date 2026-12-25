@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useMemo, useState } from "react";
 import { applyDecisions, diffText, type FileChange } from "../core/diff.ts";
 import type { DiffMode } from "../core/rows.ts";
@@ -73,8 +74,8 @@ export function Comparing() {
     if (scene === "own") return (
       <div className="du-developer-demo-split">
         <div className="du-developer-demo-pair" data-code="">
-          <label>原来<textarea spellCheck={false} rows={8} value={before} onChange={(event) => setBefore(event.target.value)} /></label>
-          <label>现在<textarea spellCheck={false} rows={8} value={after} onChange={(event) => setAfter(event.target.value)} /></label>
+          <label>原来<Area mono size="sm" spellCheck={false} minRows={8} value={before} onChange={setBefore} /></label>
+          <label>现在<Area mono size="sm" spellCheck={false} minRows={8} value={after} onChange={setAfter} /></label>
         </div>
         <DiffFile {...shared} file={own} />
       </div>

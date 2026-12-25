@@ -122,17 +122,8 @@ button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
 .du-context-budget-bar > span { overflow: hidden; padding: 0 var(--du-space-2); background-color: var(--_soft); color: var(--_hue); font-size: var(--du-text-xs); line-height: 26px; text-overflow: ellipsis; white-space: nowrap; transition: none; }
 .du-context-budget-bar > span:not([data-auto]) { box-shadow: inset 0 -3px var(--_hue); }
 .du-context-budget { display: grid; gap: var(--du-space-1); padding: var(--du-space-2h) var(--du-space-3); }
-.du-context-range { --_track: linear-gradient(to right, var(--_hue) var(--_at), var(--du-line) var(--_at)); width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; appearance: none; }
-.du-context-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
-.du-context-range::-moz-range-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
-.du-context-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: calc(var(--du-space-1h) * -1); border: 2px solid var(--_hue); border-radius: 50%; background-color: var(--du-surface); box-shadow: var(--du-shadow-1); appearance: none; }
-.du-context-range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid var(--_hue); border-radius: 50%; background-color: var(--du-surface); }
-.du-context-range:focus-visible { outline: none; }
-.du-context-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--du-accent); outline-offset: 2px; }
-.du-context-range[data-auto] { opacity: 0.6; }
 .du-context-range[data-auto]:is(:hover, :focus-visible) { opacity: 1; }
 .du-context-threshold { margin-top: var(--du-space-2); }
-.du-context-threshold > .du-context-range { flex: 1; min-width: 80px; max-width: 220px; }
 
 .du-context-compare { display: grid; justify-items: start; gap: var(--du-space-2); padding: var(--du-space-3) var(--du-space-4); border-radius: var(--du-radius); background-color: var(--du-sunken); }
 .du-context-compare > div { display: grid; grid-template-columns: 4em 1fr auto; align-items: center; gap: var(--du-space-3); width: 100%; }

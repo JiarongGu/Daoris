@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useMemo, useState } from "react";
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import { Button } from "../../foundation/button.tsx";
@@ -50,5 +51,5 @@ function Inside() {
 function Local() {
   const say = useSay();
   useCommands([{ id: "local.save", title: "保存草稿", group: "草稿框", shortcut: "Mod+S", run: () => say("保存的是草稿，不是整个文件") }]);
-  return <label className="du-navigation-demo-form">焦点在这里时，Ctrl S 保存草稿<textarea rows={3} placeholder="局部命令优先于窗口的同名快捷键" /></label>;
+  return <label className="du-navigation-demo-form">焦点在这里时，Ctrl S 保存草稿<Area size="sm" minRows={3} placeholder="局部命令优先于窗口的同名快捷键" /></label>;
 }

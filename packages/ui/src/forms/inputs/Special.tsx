@@ -11,6 +11,7 @@ import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
 import { Slider } from "./Slider.tsx";
 import { TextField } from "./Text.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import "../styles/field.css";
 import "../styles/special.css";
@@ -141,7 +142,7 @@ export function ShortcutField({ value, defaultValue = "", onChange: onValueChang
 
   return (
     <div className={cx("du-forms-shortcut", className)}>
-      <div className={cx("du-forms-frame", recording && "is-active", control.disabled && "is-disabled")} data-size={control.size} data-tone={problem ? "danger" : control.tone}>
+      <div className={cx("du-foundation-field du-forms-frame", recording && "is-active", control.disabled && "is-disabled")} data-size={control.size} data-tone={problem ? "danger" : control.tone}>
         <button
           {...control.native}
           ref={box}
@@ -248,7 +249,7 @@ export function ColorField({ value, defaultValue = "", onChange: onValueChange, 
         {...control.native}
         ref={anchor}
         type="button"
-        className="du-forms-frame du-forms-color-face"
+        className="du-foundation-field du-forms-frame du-forms-color-face"
         data-size={control.size}
         data-tone={control.tone}
         disabled={control.disabled || control.readOnly}

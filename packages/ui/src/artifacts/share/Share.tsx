@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { Select } from "../core/controls.tsx";
 import { hostOf } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, type IconSource, Badge } from "../core/foundation.ts";
 import { Byline, Notice, Time } from "../core/parts.tsx";
@@ -10,6 +9,7 @@ import "../core/controls.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { Switch, RadioGroup, type Choice } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { NativeSelect, Input } from "../../foundation/input.tsx";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */
@@ -103,7 +103,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
             {embedCode && <Segments size="sm" as="tabs" label={t.share.how} value={tab} onChange={setTab} options={[{ value: "link", label: t.share.link, icon: "link" }, { value: "embed", label: t.share.embed, icon: "code" }]} />}
             {tab === "link" || !embedCode ? (
               <div className="du-artifacts-share-link">
-                <input readOnly value={value.url} aria-label={t.share.link} className="du-artifacts-input" onFocus={(event) => event.currentTarget.select()} />
+                <Input readOnly value={value.url} aria-label={t.share.link} onFocus={(event) => event.currentTarget.select()} />
                 <CopyButton value={value.url} variant="solid" size="md">{t.share.copyLink}</CopyButton>
                 {onOpenLink && <IconButton icon="external" label={t.share.open} variant="outline" onClick={() => onOpenLink(value.url ?? "")} />}
               </div>
@@ -124,7 +124,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
                 <li key={person.id}>
                   <Byline actor={person} size="sm" />
                   {person.pending && <Badge size="sm">{t.share.pending}</Badge>}
-                  {onRole ? <Select label={t.share.roleOf(person.name)} value={person.role} options={roleOptions} onChange={(role) => void act.run(() => onRole(person, role))} /> : <span>{roleOptions.find((role) => role.value === person.role)?.label ?? person.role}</span>}
+                  {onRole ? <NativeSelect size="sm" bare label={t.share.roleOf(person.name)} value={person.role} options={roleOptions} onChange={(role) => void act.run(() => onRole(person, role))} /> : <span>{roleOptions.find((role) => role.value === person.role)?.label ?? person.role}</span>}
                   {onRemovePerson && <IconButton icon="close" label={t.share.removePerson(person.name)} size="xs" onClick={() => void act.run(() => onRemovePerson(person))} />}
                 </li>
               ))}
@@ -160,9 +160,9 @@ function InviteRow({ roles, onInvite }: { roles: readonly { value: string; label
   const send = async () => { if (who.trim() && await act.run(who.trim(), role)) setWho(""); };
   return (
     <div className="du-artifacts-share-invite">
-      <input className="du-artifacts-input" value={who} aria-label={t.share.invitee} placeholder={t.share.invitee} aria-invalid={Boolean(act.problem) || undefined} onChange={(event) => { setWho(event.target.value); act.clear(); }}
+      <Input value={who} aria-label={t.share.invitee} placeholder={t.share.invitee} aria-invalid={Boolean(act.problem) || undefined} onChange={(next) => { setWho(next); act.clear(); }}
         onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void send(); } }} />
-      <Select label={t.share.role} value={role} options={roles} onChange={setRole} />
+      <NativeSelect label={t.share.role} value={role} options={roles} onChange={setRole} />
       <Button busy={act.busy} disabled={!who.trim()} onClick={() => void send()}>{t.share.invite}</Button>
       {act.problem && <p role="alert">{act.problem}</p>}
     </div>
@@ -186,7 +186,7 @@ function DomainList({ domains, busy, onChange }: { domains: readonly string[]; b
       <small>{domains.length === 0 ? t.share.noDomains : t.share.domainsAbout}</small>
       <div>
         {domains.map((domain) => <span key={domain} className="du-artifacts-chip">{domain}<IconButton icon="close" label={t.share.removeDomain(domain)} size="xs" hint={false} disabled={busy} onClick={() => void onChange(domains.filter((item) => item !== domain))} /></span>)}
-        <input className="du-artifacts-input" value={text} placeholder="example.com" aria-label={t.share.addDomain} aria-invalid={wrong || undefined} onChange={(event) => { setText(event.target.value); setWrong(false); }}
+        <Input value={text} placeholder="example.com" aria-label={t.share.addDomain} aria-invalid={wrong || undefined} onChange={(next) => { setText(next); setWrong(false); }}
           onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void add(); } }} />
         <Button size="sm" disabled={busy || !text.trim()} onClick={() => void add()}>{t.share.addDomain}</Button>
       </div>

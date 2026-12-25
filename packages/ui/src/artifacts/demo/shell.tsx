@@ -1,3 +1,4 @@
+import { NativeSelect } from "../../foundation/input.tsx";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { cx } from "../core/foundation.ts";
 
@@ -67,9 +68,9 @@ export function Situation<T extends string>({ label, value, options, onChange }:
   return (
     <label className="du-artifacts-demo-situation">
       <span>{label}</span>
-      <select value={value} onChange={(event) => { const next = options.find((option) => option.value === event.target.value); if (next) onChange(next.value); }}>
+      <NativeSelect size="sm" value={value} onChange={(text) => { const next = options.find((option) => option.value === text); if (next) onChange(next.value); }}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

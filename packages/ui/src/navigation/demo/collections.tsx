@@ -1,3 +1,4 @@
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
@@ -25,7 +26,7 @@ export function CollectionsPage() {
   const name = (id: string) => findNode(files, id)?.label ?? id;
   return <Board>
     <Piece title="文件树" note="F2 改名，拖动或 Alt 加方向键移动，Shift 与 Ctrl 多选，右键有菜单。直接打字可以跳到，拼音首字母也行。">
-      <Line><input className="du-navigation-demo-input" value={query} onChange={event => setQuery(event.target.value)} placeholder="筛选，如 zlg 或 整理稿" aria-label="筛选文件" />
+      <Line><SearchField size="sm" value={query} onChange={setQuery} label="筛选文件" placeholder="筛选，如 zlg 或 整理稿" />
         <Button size="sm" onClick={() => tree.current?.reveal("r2")}>定位到第二场录音</Button></Line>
       <Frame height={340}><Tree ref={tree} label="项目文件" nodes={nodes} selectionMode="multiple" defaultExpanded={["interview", "plan"]} filter={query} onActivate={node => say("打开 " + node.label)}
         loadChildren={async (node, signal) => { await wait(900, signal); if (node.id === "broken") throw new Error("服务器没有回应"); return ["年度总结.pdf", "品牌手册.pdf", "会议照片"].map((label, at) => ({ id: `${node.id}-${at}`, label, icon: at === 2 ? "folder" as const : "file" as const, children: at === 2 ? [] : undefined })); }}
@@ -41,7 +42,7 @@ export function CollectionsPage() {
       <Frame height={180}><Tree label="大量记录" size="sm" nodes={huge} defaultExpanded={everything} /></Frame>
     </Piece>
     <Piece title="列表：多选与续载" note="勾选框、Shift 连选、Ctrl A 全选。滚到底部自动续载，第三页会失败一次。">
-      <Line><input className="du-navigation-demo-input" value={listQuery} onChange={event => setListQuery(event.target.value)} placeholder="筛选，如 hdys" aria-label="筛选任务" /><span className="du-navigation-demo-small">共 {items.length} 条</span></Line>
+      <Line><SearchField size="sm" value={listQuery} onChange={setListQuery} label="筛选任务" placeholder="筛选，如 hdys" /><span className="du-navigation-demo-small">共 {items.length} 条</span></Line>
       <Frame height={360}><List label="任务" items={items} selectionMode="multiple" boxes selected={chosen} onSelectedChange={setChosen} filter={listQuery} hasMore={items.length < 200} loadingMore={more === "busy"} moreProblem={more === "failed" ? "没有续上" : undefined} onLoadMore={add}
         onActivate={item => say("打开 " + item.label)} menu={(item, ids) => [{ id: "done", label: ids.length > 1 ? `完成 ${ids.length} 项` : "标为完成", icon: "check", onSelect: () => say(`${item.label} 等 ${ids.length} 项已完成`) }, { id: "copy", label: "复制链接", icon: "copy", onSelect: () => say("已复制") }]}
         bar={(ids, clear) => <><Button size="sm" variant="ghost" icon="archive" onClick={() => { setItems(all => all.filter(item => !ids.includes(item.id))); clear(); say(`归档了 ${ids.length} 项`); }}>归档</Button><Button size="sm" variant="ghost" icon="trash" onClick={() => { setItems(all => all.filter(item => !ids.includes(item.id))); clear(); say(`删除了 ${ids.length} 项`); }}>删除</Button></>} /></Frame>

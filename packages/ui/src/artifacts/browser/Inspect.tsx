@@ -1,6 +1,6 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { Select } from "../core/controls.tsx";
 import { formatBytes } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, Spinner, useSharedWords, type IconName } from "../core/foundation.ts";
 import type { ContentTarget, When } from "../types.ts";
@@ -8,6 +8,7 @@ import { useArtifactWords } from "../words.tsx";
 import type { ConsoleLevel, ElementFacts } from "./PreviewFrame.tsx";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { NativeSelect } from "../../foundation/input.tsx";
 import "./inspect.css";
 
 export interface ConsoleEntry {
@@ -51,7 +52,7 @@ export function ConsolePanel({ entries, onClear, onSend }: ConsolePanelProps) {
   return (
     <div className="du-artifacts-console">
       <header>
-        <Select label={t.inspect.level} value={level} onChange={(value) => setLevel(value as typeof level)} options={[{ value: "all", label: t.inspect.all }, { value: "warn", label: t.inspect.warnings }, { value: "error", label: t.inspect.errors }]} />
+        <NativeSelect size="xs" label={t.inspect.level} value={level} onChange={(value) => setLevel(value as typeof level)} options={[{ value: "all", label: t.inspect.all }, { value: "warn", label: t.inspect.warnings }, { value: "error", label: t.inspect.errors }]} />
         <SearchField size="sm" label={t.inspect.filter} value={query} onChange={setQuery} />
         {onSend && errors.length > 0 && <Button size="xs" variant="soft" tone="accent" icon="sparkle" busy={act.busy} hint={act.problem} onClick={() => void act.run(errors)}>{t.inspect.sendErrors}</Button>}
         <CopyButton size="xs" label={t.inspect.copyAll} value={() => shown.map((entry) => `[${entry.level}] ${entry.text}`).join("\n")} />
@@ -109,7 +110,7 @@ export function NetworkPanel({ entries, onClear, renderDetail }: NetworkPanelPro
     <div className="du-artifacts-console">
       <header>
         <SearchField size="sm" label={t.inspect.filter} value={query} onChange={setQuery} />
-        <label className="du-artifacts-console-only"><input type="checkbox" checked={only} onChange={(event) => setOnly(event.target.checked)} />{t.inspect.onlyFailed}</label>
+        <label className="du-artifacts-console-only"><CheckInput checked={only} onChange={setOnly} />{t.inspect.onlyFailed}</label>
         {onClear && <IconButton icon="ban" label={t.inspect.clear} size="xs" onClick={onClear} />}
       </header>
       {shown.length === 0 ? <p className="du-artifacts-quiet">{entries.length === 0 ? t.inspect.noNetwork : t.inspect.noMatch}</p> : (

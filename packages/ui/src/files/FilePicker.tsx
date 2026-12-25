@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -300,16 +301,15 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
         {save && (
           <label className="du-files-picker-name">
             <span>名字</span>
-            <input
+            <Input
               ref={field}
-              className="du-files-input"
               value={name}
               spellCheck={false}
               autoComplete="off"
               aria-invalid={badName !== null && trimmed !== ""}
               disabled={busy}
-              onChange={(event) => {
-                setName(event.target.value);
+              onChange={(next) => {
+                setName(next);
                 setReplacing(null);
               }}
               onKeyDown={(event) => {

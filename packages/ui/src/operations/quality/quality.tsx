@@ -1,4 +1,5 @@
 // 做得好不好、有没有在原地打转。复核的结论、一轮轮的修补、绕圈时怎么拉回来。
+import { CheckInput } from "../../foundation/check.tsx";
 import { useId, useState } from "react";
 import type { Attempt, LoopFinding } from "../core/loops.ts";
 import { useWords } from "../settings.tsx";
@@ -157,7 +158,7 @@ export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, pa
       <div className="du-operations-options" role="radiogroup" aria-label={w.ways}>
         {choices.map((one) => (
           <label key={one.id} className="du-operations-option">
-            <input type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
+            <CheckInput type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
             {one.icon && <Icon name={one.icon} size="md" />}
             <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
           </label>

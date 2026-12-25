@@ -27,7 +27,6 @@
 .du-artifacts-tile-flags:empty { display: none; }
 .du-artifacts-tile-check, .du-artifacts-tile-menu { position: absolute; z-index: 1; opacity: 0; transition: opacity var(--du-fast); }
 .du-artifacts-tile-check { top: 8px; left: 8px; display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid var(--du-line); border-radius: var(--du-radius-md); background-color: var(--du-raised); cursor: pointer; }
-.du-artifacts-tile-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--du-accent); cursor: pointer; }
 .du-artifacts-tile-menu { top: 8px; right: 8px; }
 .du-artifacts-tile:is(:hover, :focus-within, [data-chosen]) :is(.du-artifacts-tile-check, .du-artifacts-tile-menu),
 .du-artifacts-tiles[data-choosing] .du-artifacts-tile-check { opacity: 1; }

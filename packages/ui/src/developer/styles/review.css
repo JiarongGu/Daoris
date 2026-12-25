@@ -128,8 +128,6 @@
 .du-developer-submit label > span { display: flex; flex-direction: column; line-height: var(--du-leading-dense); }
 .du-developer-submit label strong { font-weight: var(--du-weight-medium); }
 .du-developer-submit label small { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-developer-submit > textarea { width: 100%; min-height: 72px; max-height: 240px; padding: var(--du-space-2) var(--du-space-3); resize: none; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); outline: 0; background: var(--du-surface); color: inherit; field-sizing: content; font: inherit; }
-.du-developer-submit > textarea:focus { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-developer-submit > ul { display: flex; flex-direction: column; gap: var(--du-space-half); margin: 0; padding: 0; color: var(--du-subtle); font-size: var(--du-text-xs); list-style: none; }
 .du-developer-submit > .du-developer-composer-problem { padding: 0; }
 .du-developer-submit > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-2h); color: var(--du-subtle); font-size: var(--du-text-xs); }

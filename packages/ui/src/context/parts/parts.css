@@ -106,25 +106,8 @@
 .du-context-field-side { color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); font-variant-numeric: tabular-nums; }
 .du-context-field-hint { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-context-field-error { display: flex; align-items: center; gap: var(--du-space-1); color: var(--du-danger-ink); font-size: var(--du-text-xs); }
-
-.du-context-input {
-  width: 100%;
-  min-width: 0;
-  height: var(--du-control-md);
-  padding: 0 var(--du-space-3);
-  border: 1px solid var(--du-line-strong);
-  border-radius: var(--du-radius);
-  background-color: var(--du-surface);
-  color: var(--du-ink);
-  font: inherit;
-  transition: border-color var(--du-fast), box-shadow var(--du-fast);
-}
-.du-context-input::placeholder, .du-context-search input::placeholder { color: var(--du-faint); opacity: 1; }
-.du-context-input:hover:not(:disabled, :focus) { border-color: color-mix(in srgb, var(--du-ink) 30%, var(--du-line-strong)); }
-.du-context-input:focus { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-context-input[aria-invalid="true"] { border-color: var(--du-danger); }
+.du-context-search input::placeholder { color: var(--du-faint); opacity: 1; }
 .du-context-input:is(:disabled, [readonly]) { background-color: var(--du-muted); color: var(--du-subtle); }
-.du-context-area { height: auto; padding: var(--du-space-2) var(--du-space-3); resize: none; line-height: var(--du-leading); overflow-y: auto; overscroll-behavior: contain; }
 
 .du-context-search { display: flex; align-items: center; gap: var(--du-space-2); height: var(--du-control-md); min-width: 0; padding: 0 var(--du-space-1h) 0 var(--du-space-2h); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background-color: var(--du-surface); color: var(--du-faint); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
 .du-context-search:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }

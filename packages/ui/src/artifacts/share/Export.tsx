@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { ControlList, controlDefault, missingControls, Select, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
+import { ControlList, controlDefault, missingControls, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
 import { formatBytes, safeFileName } from "../core/format.ts";
 import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSource } from "../core/foundation.ts";
 import { Meter, Notice } from "../core/parts.tsx";
@@ -8,6 +8,7 @@ import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { NativeSelect, Input } from "../../foundation/input.tsx";
 import "./export.css";
 
 export interface ExportFormat {
@@ -118,7 +119,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
           <div className="du-artifacts-control">
             <label htmlFor={nameId}>{t.export.name}</label>
             <span className="du-artifacts-suffix">
-              <input id={nameId} className="du-artifacts-input" value={file} disabled={running} aria-invalid={(checked && !clean) || undefined} onChange={(event) => setFile(event.target.value)}
+              <Input id={nameId} value={file} disabled={running} aria-invalid={(checked && !clean) || undefined} onChange={setFile}
                 onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); start(); } }} />
               {format && <span>.{format.extension}</span>}
             </span>
@@ -127,7 +128,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
           {places.length > 1 && (
             <div className="du-artifacts-control">
               <span>{t.export.place}</span>
-              <Select label={t.export.place} value={placeId ?? ""} disabled={running} options={places.filter((place) => !place.disabledReason).map((place) => ({ value: place.id, label: place.label }))} onChange={setPlace} />
+              <NativeSelect block label={t.export.place} value={placeId ?? ""} disabled={running} options={places.filter((place) => !place.disabledReason).map((place) => ({ value: place.id, label: place.label }))} onChange={setPlace} />
               {places.find((place) => place.id === placeId)?.detail && <p className="du-artifacts-control-help">{places.find((place) => place.id === placeId)?.detail}</p>}
             </div>
           )}
@@ -211,7 +212,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
         <div className="du-artifacts-control">
           <label htmlFor={id}>{t.export.name}</label>
           <span className="du-artifacts-suffix">
-            <input id={id} className="du-artifacts-input" value={file} disabled={act.busy} aria-invalid={!clean || undefined} data-autofocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => setFile(event.target.value)}
+            <Input id={id} value={file} disabled={act.busy} aria-invalid={!clean || undefined} data-autofocus onFocus={(event) => event.currentTarget.select()} onChange={setFile}
               onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void save(); } }} />
             {extension && <span>.{extension}</span>}
           </span>

@@ -2,6 +2,7 @@
   可以直接操作的日程：日、三日、工作周、周、月、列表、全年。
   数据由使用者保管。每次操作给出一条变更，返回 Promise 时先照改过的样子画出来，失败了退回并说明。
 */
+import { CheckInput } from "../foundation/check.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
@@ -382,7 +383,7 @@ export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
         <div role="radiogroup" aria-labelledby={id}>
           {usable.map((option, index) => (
             <label key={option.value}>
-              <input type="radio" name={id} value={option.value} checked={chosen === option.value} data-autofocus={index === 0 ? "" : undefined} onChange={() => setScope(option.value)} />
+              <CheckInput type="radio" name={id} value={option.value} checked={chosen === option.value} data-autofocus={index === 0 ? "" : undefined} onChange={() => setScope(option.value)} />
               <span><strong>{option.label}</strong><span>{option.detail}</span></span>
             </label>
           ))}

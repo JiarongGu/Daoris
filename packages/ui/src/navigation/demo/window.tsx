@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import type { MenuEntryList } from "../overlay/Menu.tsx";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
@@ -27,7 +28,7 @@ function ChatPage({ chat, onDraft }: { chat: Chat | undefined; onDraft: (dirty: 
         : <p>写下要做的事，或把材料拖进来。</p>}
     </div>
     {chat && <div className="du-navigation-demo-ticks"><Outline variant="ticks" items={parts} scroll={scroll} label="对话目录" /></div>}
-    <textarea value={draft} rows={2} aria-label="消息" placeholder="写一句，再把这个标签拖到另一侧：草稿、滚动和光标都会留着" onChange={event => { setDraft(event.target.value); onDraft(!!event.target.value); }} />
+    <Area size="sm" value={draft} minRows={2} aria-label="消息" placeholder="写一句，再把这个标签拖到另一侧：草稿、滚动和光标都会留着" onChange={next => { setDraft(next); onDraft(!!next); }} />
   </div>;
 }
 

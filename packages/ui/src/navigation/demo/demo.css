@@ -13,14 +13,10 @@
 .du-navigation-demo-pad { display: grid; gap: var(--du-space-2); padding: var(--du-space-3h) var(--du-space-1); }
 .du-navigation-demo-pane { display: grid; place-items: center; height: 100%; color: var(--du-subtle); }
 .du-navigation-demo-resize { width: 100%; min-width: 120px; max-width: 100%; padding: var(--du-space-2); border-radius: var(--du-radius); box-shadow: 0 0 0 1px var(--du-line); resize: horizontal; overflow: hidden; }
-.du-navigation-demo-input, .du-navigation-demo :is(input:not([class]), select:not([class]), textarea:not([class])), .du-navigation-dialog :is(input:not([class]), select:not([class]), textarea:not([class])), .du-navigation-popover select:not([class]) { min-width: 0; padding: var(--du-space-1) var(--du-space-2h); border: 1px solid var(--du-line); border-radius: var(--du-radius-md); background: var(--du-surface); color: var(--du-ink); font: inherit; }
-.du-navigation-demo-input { flex: 1 1 150px; height: var(--du-nav-row); }
-.du-navigation-demo-input:focus-visible, .du-navigation-demo :is(input, select, textarea):not([class]):focus-visible, .du-navigation-dialog :is(input, select, textarea):not([class]):focus-visible { border-color: var(--du-accent); outline: 2px solid var(--du-nav-accent-soft); }
 .du-navigation-demo-target { display: grid; place-items: center; min-height: 84px; padding: var(--du-space-3); border: 1px dashed var(--du-line-strong); border-radius: var(--du-radius); color: var(--du-subtle); }
 .du-navigation-demo-target[data-menu-open] { border-color: var(--du-accent); }
 .du-navigation-demo-form { display: grid; gap: var(--du-space-3); }
 .du-navigation-demo-form label, label.du-navigation-demo-form { display: grid; gap: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-navigation-demo-form :is(input, select, textarea) { font-size: var(--du-text-sm) !important; }
 .du-navigation-demo-link { color: var(--du-accent-ink); font-weight: var(--du-weight-medium); text-decoration: none; }
 .du-navigation-demo-box { position: relative; display: grid; place-items: center; align-content: center; gap: var(--du-space-1h); height: 170px; border-radius: var(--du-radius); box-shadow: 0 0 0 1px var(--du-line); overflow: hidden; }
 .du-navigation-demo-tips { display: grid; gap: var(--du-space-1); margin: 0; padding-inline-start: var(--du-space-5); color: var(--du-subtle); }

@@ -1,3 +1,5 @@
+import { Input } from "../foundation/input.tsx";
+import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ClipboardEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { Empty } from "../foundation/empty.tsx";
@@ -275,17 +277,13 @@ export function Checklist({
                     <Icon name="drag" size="sm" />
                   </button>
                 )}
-                <span className="du-workspace-check">
-                  <input
+                <CheckInput
                     id={boxId}
-                    type="checkbox"
                     checked={item.done}
                     disabled={readOnly || Boolean(item.locked)}
                     aria-describedby={item.locked || item.note ? `${boxId}-note` : undefined}
-                    onChange={(event) => send({ type: "toggle", id: item.id, done: event.target.checked })}
+                    onChange={(on) => send({ type: "toggle", id: item.id, done: on })}
                   />
-                  <Icon name="check" size="xs" />
-                </span>
                 {editing === item.id ? (
                   <EditText
                     text={item.text}
@@ -395,12 +393,12 @@ function EditText({ text, onDone }: { text: string; onDone: (text: string | null
     input.current?.select();
   }, []);
   return (
-    <input
+    <Input
       ref={input}
-      className="du-workspace-input du-workspace-check-edit"
+      className="du-workspace-check-edit"
       value={value}
       aria-label="修改内容"
-      onChange={(event) => setValue(event.target.value)}
+      onChange={setValue}
       onBlur={() => close(value, false)}
       onKeyDown={(event) => {
         event.stopPropagation();

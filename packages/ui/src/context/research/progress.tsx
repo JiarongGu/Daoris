@@ -10,10 +10,10 @@ import { duration, toTime } from "../core/time.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Notice, Progress } from "../parts/basics.tsx";
-import { Input } from "../parts/fields.tsx";
 import { SourceMark } from "./sources.tsx";
 import type { ResearchPhase, ResearchSource, ResearchStep, StepState } from "./types.ts";
 import "../parts/parts.css";
+import { Input } from "../../foundation/input.tsx";
 import "./research.css";
 
 const stepIcon: Record<Exclude<StepState, "working">, IconName> = { waiting: "circleDashed", done: "success", skipped: "minus", failed: "failure" };
@@ -97,7 +97,7 @@ export function ResearchProgress({ question, phase, steps, sources = [], started
       </ol>
       {onSteer && (running || phase === "paused") && (
         <form className="du-context-steer" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); send(); }}>
-          <Input aria-label={w.steer} value={text} placeholder={w.steerPlaceholder} readOnly={steer.pending} onChange={(event) => { setText(event.target.value); setSent(false); }} onKeyDown={(event) => { if (event.key === "Enter" && isComposing(event)) event.stopPropagation(); }} />
+          <Input aria-label={w.steer} value={text} placeholder={w.steerPlaceholder} readOnly={steer.pending} onChange={(next) => { setText(next); setSent(false); }} onKeyDown={(event) => { if (event.key === "Enter" && isComposing(event)) event.stopPropagation(); }} />
           <Button type="submit" disabled={!text.trim()} busy={steer.pending}>{w.send}</Button>
           {(sent || steer.error) && <p role="status" className={steer.error ? "du-context-field-error" : "du-context-field-hint"}>{steer.error ?? w.queued}</p>}
         </form>

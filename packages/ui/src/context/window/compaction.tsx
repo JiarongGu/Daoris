@@ -9,10 +9,11 @@ import { compactNumber, estimateTokens, percent } from "../core/text.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
-import { Area, Field } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
+import { Area, RangeInput } from "../../foundation/input.tsx";
 import "./window.css";
 
 export type CompactionFate = "keep" | "summarize" | "drop";
@@ -81,7 +82,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
       )}
       {phase.kind === "review" && (
         <div className="du-context-stack">
-          <Field label={w.review} hint={w.reviewHint} side={`${common.about} ${common.tokens(compactNumber(estimateTokens(summary)))}`}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(event) => setEdited({ from: phase.summary, text: event.target.value })} />}</Field>
+          <Field label={w.review} hint={w.reviewHint} side={`${common.about} ${common.tokens(compactNumber(estimateTokens(summary)))}`}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
           <div className="du-context-actions du-context-end">
             <Button size="sm" variant="ghost" icon="refresh" action={start}>{w.redo}</Button>
             {onApply && <Button size="sm" variant="solid" disabled={!summary.trim()} action={() => task.run(() => onApply(summary.trim()))}>{w.apply}</Button>}
@@ -106,7 +107,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
               </li>
             ))}
           </ul>
-          <Field label={w.focus} optional>{(field) => <Area {...field} minRows={2} maxRows={6} placeholder={w.focusPlaceholder} value={wish} onChange={(event) => { if (focus === undefined) setOwn(event.target.value); onFocusChange?.(event.target.value); }} />}</Field>
+          <Field label={w.focus} optional>{(field) => <Area {...field} minRows={2} maxRows={6} placeholder={w.focusPlaceholder} value={wish} onChange={(next) => { if (focus === undefined) setOwn(next); onFocusChange?.(next); }} />}</Field>
           <div className="du-context-actions du-context-end"><Button variant="solid" disabledReason={before - after <= 0 ? w.nothing : undefined} action={start}>{w.start}</Button></div>
         </>
       ))}
@@ -116,7 +117,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
         {auto.enabled && onAutoChange && (
           <div className="du-context-row du-context-threshold">
             <label htmlFor={range} className="du-context-note">{w.threshold}</label>
-            <input id={range} type="range" className="du-context-range" min={0.5} max={0.95} step={0.05} value={auto.at} aria-valuetext={percent(auto.at, 1)} style={{ "--_hue": "var(--du-accent)", "--_at": `${((auto.at - 0.5) / 0.45) * 100}%` } as CSSProperties} onChange={(event) => void onAutoChange({ ...auto, at: Number(event.target.value) })} />
+            <RangeInput id={range} min={0.5} max={0.95} step={0.05} value={auto.at} aria-valuetext={percent(auto.at, 1)} style={{ "--_hue": "var(--du-accent)", "--_at": `${((auto.at - 0.5) / 0.45) * 100}%` } as CSSProperties} onChange={(next) => void onAutoChange({ ...auto, at: next })} />
             <span className="du-context-num du-context-small">{percent(auto.at, 1)}</span>
           </div>
         )}

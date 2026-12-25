@@ -1,3 +1,4 @@
+import { Input } from "../../foundation/input.tsx";
 import { useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { Split, SplitPanel, TabList, TabPanel, Tabs, TabStrip, Toolbar, type SplitHandle, type TabItem } from "../index";
@@ -12,7 +13,7 @@ export function TabsPage() {
   return <Board>
     <Piece title="页内标签" note="方向键切换，禁用项跳过。选中变粗时宽度不变，旁边的标签不会挪动。">
       <Tabs defaultValue="all"><TabList label="任务范围" items={parts} />
-        {parts.map(part => <TabPanel key={part.id} id={part.id} keep><div className="du-navigation-demo-pad">{part.label}的内容。<label>切走再回来，写的字还在：<input placeholder="写点什么" /></label></div></TabPanel>)}</Tabs>
+        {parts.map(part => <TabPanel key={part.id} id={part.id} keep><div className="du-navigation-demo-pad">{part.label}的内容。<label>切走再回来，写的字还在：<Input size="sm" placeholder="写点什么" /></label></div></TabPanel>)}</Tabs>
       <Tabs defaultValue="mine" activation="manual"><TabList variant="soft" label="手动切换" items={parts} /></Tabs>
       <p className="du-navigation-demo-small">上面这一排是手动切换：方向键只移动焦点，回车才切换。</p>
     </Piece>

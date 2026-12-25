@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useEffect, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { Markdown } from "../index.ts";
@@ -48,7 +49,7 @@ export function Writing() {
         <span>没写完的加粗、代码和表格先按写完的样子显示，记号不会闪。</span>
       </div>
       <div className="du-documents-demo-split">
-        <textarea className="du-documents-demo-source" value={text} aria-label="Markdown 原文" spellCheck={false} onChange={(event) => { setShown(undefined); setText(event.target.value); }} />
+        <Area mono maxRows={40} value={text} aria-label="Markdown 原文" spellCheck={false} onChange={(next) => { setShown(undefined); setText(next); }} />
         <div>
           <Markdown text={running ? text.slice(0, shown) : text} streaming={running} breaks={breaks} sources={sources} measure="full" onLink={(href, event) => { event.preventDefault(); report(`打开链接 ${href}`); }} />
         </div>

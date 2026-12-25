@@ -1,5 +1,6 @@
 // One message. A person's words stand to one side in a bubble, as they were typed. An agent's run across the column as a document. Words that were given to the
 // agents from elsewhere are neither: they stand in a frame that says what they are.
+import { Area } from "../foundation/input.tsx";
 import { memo, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
@@ -92,7 +93,7 @@ export function MessageEditor({ text: first, label, hint, onSave, onCancel }: Me
     else if (/^(Arrow|Home|End)/.test(event.key)) event.stopPropagation();
   };
   return <div className="du-conversation-message-editor">
-    <textarea ref={ref} className="du-conversation-input" rows={2} value={text} aria-label={label ?? words.message.editLabel} readOnly={save.busy} onChange={event => { setText(event.target.value); save.clear(); }} onKeyDown={keyed} />
+    <Area size="sm" ref={ref} minRows={2} value={text} aria-label={label ?? words.message.editLabel} readOnly={save.busy} onChange={next => { setText(next); save.clear(); }} onKeyDown={keyed} />
     <Problem>{save.problem}</Problem>
     <div className="du-conversation-acts"><small title={words.message.keys}>{hint ?? words.message.editHint}</small><Button size="sm" variant="ghost" disabled={save.busy} onClick={onCancel}>{words.cancel}</Button>
       <Button size="sm" variant="solid" busy={save.busy} disabled={!text.trim()} onClick={() => void send()}>{words.save}</Button></div>

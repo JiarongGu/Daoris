@@ -1,3 +1,4 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { memo, use, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { CopyButton, IconButton, TextButton } from "../../foundation/button.tsx";
@@ -288,8 +289,8 @@ function ListView({ block }: { block: ListBlock }) {
   const items = block.items.map((item) => (
     <li key={item.id} data-task={item.checked === undefined ? undefined : item.checked ? "done" : "open"}>
       {item.checked !== undefined && (
-        <input type="checkbox" className="du-documents-task" data-du-skip="" checked={item.checked} disabled={!task} aria-label={words.task(firstText(item.children))}
-          onChange={(event) => task?.(item.id, event.target.checked)} />
+        <CheckInput className="du-documents-task" data-du-skip="" checked={item.checked} disabled={!task} aria-label={words.task(firstText(item.children))}
+          onChange={(on) => task?.(item.id, on)} />
       )}
       <Blocks blocks={item.children} />
     </li>

@@ -15,7 +15,6 @@
 .du-data-rule-op { display: flex; align-items: center; gap: var(--du-space-2h); }
 .du-data-rule-op strong { flex: none; font-weight: var(--du-weight-medium); }
 .du-data-rule .du-data-search { display: flex; }
-.du-data-rule-op select { flex: 1; }
 .du-data-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--du-space-2); }
 .du-data-choices { display: grid; max-height: 252px; margin: 0 calc(var(--du-space-1) * -1); overflow: auto; }
 .du-data-choices label { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-sm); padding: var(--du-space-half) var(--du-space-1h); border-radius: var(--du-radius-sm); cursor: pointer; }

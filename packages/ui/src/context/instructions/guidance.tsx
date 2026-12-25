@@ -7,11 +7,12 @@ import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Area, Field } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "../window/window.css";
 
 export interface GuidanceReach {
@@ -76,7 +77,7 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
         </div>
       )}
       <Field label={replaces ? w.text : w.textAdd} error={tried && (!text ? common.required : same && w.unchanged)}>
-        {(field) => <Area {...field} data-autofocus="" value={value.text} minRows={2} maxRows={10} placeholder={w.textPlaceholder} onChange={(event) => setValue({ ...value, text: event.target.value })} />}
+        {(field) => <Area {...field} data-autofocus="" value={value.text} minRows={2} maxRows={10} placeholder={w.textPlaceholder} onChange={(next) => setValue({ ...value, text: next })} />}
       </Field>
       {replaces && text && !same && (
         <div className="du-context-field"><div className="du-context-field-top"><span>{w.preview}</span></div><div className="du-context-revision-text"><TextDiff before={replaces.text} after={text} /></div></div>
@@ -93,7 +94,7 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
         <RadioGroup layout="cards" size="sm" aria-label={w.reach} columns={2} value={value.reach} onChange={(next) => setValue({ ...value, reach: next })} options={reaches.map((each) => ({ value: each.id, label: each.label, description: each.description, icon: each.icon, disabledReason: each.blocked }))} />
       </div>
       <Field label={w.why} optional={!reach?.needsReason} error={tried && needsReason && w.whyRequired}>
-        {(field) => <Area {...field} value={value.reason} minRows={1} maxRows={6} placeholder={w.whyPlaceholder} onChange={(event) => setValue({ ...value, reason: event.target.value })} />}
+        {(field) => <Area {...field} value={value.reason} minRows={1} maxRows={6} placeholder={w.whyPlaceholder} onChange={(next) => setValue({ ...value, reason: next })} />}
       </Field>
       {reach?.effect && <Notice title={w.effect}>{reach.effect}</Notice>}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}

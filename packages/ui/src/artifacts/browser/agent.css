@@ -62,9 +62,6 @@
 .du-artifacts-site .du-artifacts-site-problem { margin: 0; color: var(--du-danger); }
 .du-artifacts-site > footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
 .du-artifacts-site > footer > span { flex: 1; }
-.du-artifacts-site > footer select { height: var(--du-control-sm); max-width: 220px; border-color: transparent; background-color: transparent; color: var(--du-subtle); }
-.du-artifacts-site > footer select:hover { background-color: var(--du-hover); }
-.du-artifacts-site > footer > .du-artifacts-select { flex: none; }
 .du-artifacts-site > footer time { color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
 .du-artifacts-site-say { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); }
 .du-artifacts-site-say > input { flex: 1 1 180px; width: auto; min-height: var(--du-control-sm); padding-block: var(--du-space-1); }
@@ -95,9 +92,6 @@
 .du-artifacts-rules li > svg { color: var(--du-subtle); }
 .du-artifacts-rules li > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .du-artifacts-rules li small { display: block; color: var(--du-faint); font-size: var(--du-text-xs); }
-.du-artifacts-rules li select { height: var(--du-control-sm); border-color: transparent; background-color: transparent; }
-.du-artifacts-rules li select:hover { background-color: var(--du-hover); }
-.du-artifacts-rules li > .du-artifacts-select { flex: none; }
 .du-artifacts-rules li > .du-artifacts-rules-locked { display: inline-flex; flex: none; align-items: center; gap: var(--du-space-1); color: var(--du-subtle); }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,5 @@
 // A whole conversation: its head, the flow, the place to write at its foot and what stands beside it. Each part is given; this only arranges them.
+import { Input } from "../foundation/input.tsx";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "../foundation/button.tsx";
 import { composing, cx, stride, useAction, useLatest, useSize } from "./core/hooks";
@@ -47,7 +48,7 @@ export function NameField({ name, label, onSave, onClose }: { name: string; labe
     if (!next || next === name || await save.run(next)) close();
     else ref.current?.focus();
   };
-  return <span className="du-conversation-name-field"><input ref={ref} className="du-conversation-input" value={text} aria-label={label} readOnly={save.busy} aria-busy={save.busy} maxLength={200} onChange={event => { setText(event.target.value); save.clear(); }} onBlur={() => { if (!save.problem) void keep(); }}
+  return <span className="du-conversation-name-field"><Input size="sm" ref={ref} value={text} aria-label={label} readOnly={save.busy} aria-busy={save.busy} maxLength={200} onChange={next => { setText(next); save.clear(); }} onBlur={() => { if (!save.problem) void keep(); }}
     onClick={event => event.stopPropagation()} onKeyDown={event => {
       event.stopPropagation();
       if (composing(event)) return;

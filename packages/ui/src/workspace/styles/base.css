@@ -133,37 +133,6 @@
 }
 
 /* ---------- 输入 ---------- */
-.du-workspace-input {
-  display: block;
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: var(--du-control-md);
-  padding: var(--du-space-1h) var(--du-space-2);
-  border: 1px solid var(--du-line-strong);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-surface);
-  outline: none;
-  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
-}
-
-textarea.du-workspace-input {
-  max-block-size: 240px;
-  resize: none;
-}
-
-.du-workspace-row > .du-workspace-input {
-  flex: 1 1 160px;
-  inline-size: auto;
-}
-
-.du-workspace-input:focus {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
-.du-workspace-input[aria-invalid="true"] {
-  border-color: var(--du-danger);
-}
 
 .du-workspace-root ::placeholder {
   color: var(--du-faint);
@@ -186,60 +155,6 @@ textarea.du-workspace-input {
 }
 
 /* 复选框：真正的 input 铺满方格，勾画在上面 */
-.du-workspace-check {
-  position: relative;
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
-}
-
-.du-workspace-check input {
-  grid-area: 1 / 1;
-  inline-size: 100%;
-  block-size: 100%;
-  border: 1.5px solid var(--du-line-strong);
-  border-radius: var(--du-radius-xs);
-  appearance: none;
-  background: var(--du-surface);
-  cursor: pointer;
-  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
-}
-
-.du-workspace-check input:hover:not(:disabled) {
-  border-color: var(--du-accent);
-}
-
-.du-workspace-check input:checked {
-  border-color: var(--du-accent);
-  background: var(--du-accent);
-}
-
-.du-workspace-check input:disabled {
-  background: var(--du-muted);
-}
-
-.du-workspace-check input:checked:disabled {
-  border-color: var(--du-disabled);
-  background: var(--du-disabled);
-}
-
-.du-workspace-check svg {
-  grid-area: 1 / 1;
-  z-index: 1;
-  color: var(--du-on-accent);
-  stroke-width: 2.2;
-  opacity: 0;
-  scale: 0.6;
-  pointer-events: none;
-  transition: opacity var(--du-fast) var(--du-ease), scale var(--du-normal) var(--du-ease-spring);
-}
-
-.du-workspace-check input:checked + svg {
-  opacity: 1;
-  scale: 1;
-}
 
 .du-workspace-outcome {
   padding: var(--du-space-2) var(--du-space-3);

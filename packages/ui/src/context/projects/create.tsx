@@ -9,13 +9,14 @@ import { toTime } from "../core/time.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Marked, Notice } from "../parts/basics.tsx";
-import { Area, Field, Input } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { ProjectMark } from "./library.tsx";
 import type { Project } from "./types.ts";
 import "../parts/parts.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Area, Input } from "../../foundation/input.tsx";
 import "./projects.css";
 
 export interface ProjectStart { id: string; label: string; description?: string; icon?: IconSource; blocked?: string }
@@ -58,11 +59,11 @@ export function ProjectDialog({ project, starts, isNameFree, onSubmit, onClose }
           {(field) => (
             <div className="du-context-row">
               <ProjectMark project={{ id: project?.id ?? "new", name: name || "·", hue }} />
-              <Input {...field} data-autofocus="" autoFocus maxLength={80} placeholder={w.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} />
+              <Input {...field} data-autofocus="" autoFocus maxLength={80} placeholder={w.namePlaceholder} value={name} onChange={setName} />
             </div>
           )}
         </Field>
-        <Field label={w.goal} optional>{(field) => <Area {...field} minRows={3} maxRows={8} placeholder={w.goalPlaceholder} value={description} onChange={(event) => setDescription(event.target.value)} />}</Field>
+        <Field label={w.goal} optional>{(field) => <Area {...field} minRows={3} maxRows={8} placeholder={w.goalPlaceholder} value={description} onChange={setDescription} />}</Field>
         <div className="du-context-field">
           <div className="du-context-field-top"><span>{w.color}</span></div>
           <div role="radiogroup" aria-label={w.color} className="du-context-hues" onKeyDown={roving}>

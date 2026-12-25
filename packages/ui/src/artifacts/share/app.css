@@ -51,7 +51,6 @@
 .du-artifacts-live-panel li small { display: block; color: var(--du-danger); font-size: var(--du-text-xs); }
 .du-artifacts-live-panel li[data-problem] > svg { color: var(--du-danger); }
 .du-artifacts-live-panel > div { display: flex; gap: var(--du-space-2); }
-.du-artifacts-live-panel > div > .du-artifacts-select { flex: 1; }
 
 .du-artifacts-leave { display: flex; align-items: flex-start; gap: var(--du-space-1h); padding: var(--du-space-2h) var(--du-space-1h) var(--du-space-2h) var(--du-space-3h); border-radius: var(--du-radius); background-color: var(--du-muted); }
 .du-artifacts-leave code { flex: 1; max-height: 120px; overflow: auto; color: var(--du-subtle); font: var(--du-text-xs)/var(--du-leading-loose) var(--du-font-mono); overflow-wrap: anywhere; }

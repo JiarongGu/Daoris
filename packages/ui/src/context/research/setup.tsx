@@ -8,12 +8,13 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Notice, Section } from "../parts/basics.tsx";
-import { Area, Field, Input } from "../parts/fields.tsx";
+import { Field } from "../parts/fields.tsx";
 import type { ResearchDepth } from "./types.ts";
 import "../parts/parts.css";
 import "../projects/projects.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox, RadioGroup } from "../../forms/choice/Choice.tsx";
+import { Area, Input } from "../../foundation/input.tsx";
 import "./research.css";
 
 export interface ResearchPlace { id: string; label: string; description?: string; icon?: IconSource; /** 用不了的原因，例如没连接。 */ blocked?: string }
@@ -58,7 +59,7 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
   return (
     <form id={id} noValidate className={cx("du-context", "du-context-section", "du-context-stack-loose", className)} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); start(); }}
       onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isComposing(event)) { event.preventDefault(); start(); } }}>
-      <Field label={w.ask} error={tried && !request.question.trim() && common.required}>{(field) => <Area {...field} minRows={3} maxRows={10} value={request.question} placeholder={w.askPlaceholder} onChange={(event) => set({ question: event.target.value })} />}</Field>
+      <Field label={w.ask} error={tried && !request.question.trim() && common.required}>{(field) => <Area {...field} minRows={3} maxRows={10} value={request.question} placeholder={w.askPlaceholder} onChange={(next) => set({ question: next })} />}</Field>
       <div className="du-context-field"><div className="du-context-field-top"><span>{w.depth}</span></div>
         <RadioGroup layout="cards" size="sm" aria-label={w.depth} columns={3} value={request.depth} onChange={(depth) => set({ depth })} options={(["quick", "standard", "deep"] as const).map((each) => ({ value: each, label: w.depths[each], description: <>{w.depthHints[each]}{estimates[each] && <span className="du-context-block du-context-faint">{estimates[each]}</span>}</> }))} />
       </div>
@@ -72,7 +73,7 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
       <Fold summary={w.more} open={request.since !== "any" || request.only.length + request.avoid.length > 0 || undefined}>
         <div className="du-context-stack">
           <div className="du-context-row du-context-wrap"><span className="du-context-small">{w.since}</span><ChoiceMenu label={w.since} value={request.since} onChange={(since) => set({ since })} options={(["any", "year", "month", "week"] as const).map((each) => ({ value: each, label: w.sinceOptions[each] }))} /></div>
-          {(["only", "avoid"] as const).map((key) => <Field key={key} label={w[key]} optional error={badSite(request[key]) && w.badSite(badSite(request[key])!)}>{(field) => <Input {...field} value={text[key]} placeholder={w.sitesPlaceholder} spellCheck={false} onChange={(event) => setText({ ...text, [key]: event.target.value })} onBlur={() => set({ [key]: sites(text[key]) })} />}</Field>)}
+          {(["only", "avoid"] as const).map((key) => <Field key={key} label={w[key]} optional error={badSite(request[key]) && w.badSite(badSite(request[key])!)}>{(field) => <Input {...field} value={text[key]} placeholder={w.sitesPlaceholder} spellCheck={false} onChange={(next) => setText({ ...text, [key]: next })} onBlur={() => set({ [key]: sites(text[key]) })} />}</Field>)}
         </div>
       </Fold>
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
@@ -115,7 +116,7 @@ export function ResearchQuestions({ questions: list, onAnswer, onSkip, className
                   const on = picked.includes(option);
                   return <Button key={option} size="sm" aria-pressed={on} icon={on ? "check" : undefined} onClick={() => { setAnswers({ ...answers, [question.id]: on ? picked.filter((each) => each !== option) : question.many ? [...picked, option] : [option] }); if (!question.many) setOwn({ ...own, [question.id]: "" }); }}>{option}</Button>;
                 })}
-                <Input className="du-context-own" aria-label={`${question.text}，${w.own}`} placeholder={question.options?.length ? w.own : w.ownPlaceholder} value={own[question.id] ?? ""} onChange={(event) => { setOwn({ ...own, [question.id]: event.target.value }); if (!question.many && event.target.value) setAnswers({ ...answers, [question.id]: [] }); }} />
+                <Input className="du-context-own" aria-label={`${question.text}，${w.own}`} placeholder={question.options?.length ? w.own : w.ownPlaceholder} value={own[question.id] ?? ""} onChange={(next) => { setOwn({ ...own, [question.id]: next }); if (!question.many && next) setAnswers({ ...answers, [question.id]: [] }); }} />
               </div>
             </li>
           );
@@ -175,7 +176,7 @@ export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => 
               <Icon name="drag" size="md" />
             </button>
             <span className="du-context-plan-no" aria-hidden="true">{at + 1}</span>
-            <Area aria-label={`${w.title} ${at + 1}`} minRows={1} maxRows={5} value={step.text} placeholder={w.placeholder} onChange={(event) => onChange(steps.map((each) => (each.id === step.id ? { ...each, text: event.target.value.replaceAll("\n", " ") } : each)))}
+            <Area bare aria-label={`${w.title} ${at + 1}`} minRows={1} maxRows={5} value={step.text} placeholder={w.placeholder} onChange={(next) => onChange(steps.map((each) => (each.id === step.id ? { ...each, text: next.replaceAll("\n", " ") } : each)))}
               onKeyDown={(event) => {
                 if (isComposing(event)) return;
                 if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) { event.preventDefault(); if (step.text.trim()) insert(at + 1); }

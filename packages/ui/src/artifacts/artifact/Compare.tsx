@@ -1,11 +1,11 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Select } from "../core/controls.tsx";
 import { versionNumber } from "../core/format.ts";
 import { cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { ChangeCount } from "./Versions.tsx";
 import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
+import { NativeSelect } from "../../foundation/input.tsx";
 import "./compare.css";
 
 /** changes 逐行改动   side 并排   swipe 叠在一起，拖中线揭开 */
@@ -45,9 +45,9 @@ export function CompareView({ versions, from, to, onChange, renderVersion, rende
     <section aria-label={t.compare.title} className={cx("du-artifacts-compare", className)}>
       <header>
         <div className="du-artifacts-compare-pick">
-          <Select label={t.compare.from} value={from} options={options} onChange={(id) => onChange(id, to)} />
+          <NativeSelect size="sm" label={t.compare.from} value={from} options={options} onChange={(id) => onChange(id, to)} />
           <IconButton icon="arrowRight" label={t.compare.swap} size="xs" onClick={() => onChange(to, from)} />
-          <Select label={t.compare.to} value={to} options={options} onChange={(id) => onChange(from, id)} />
+          <NativeSelect size="sm" label={t.compare.to} value={to} options={options} onChange={(id) => onChange(from, id)} />
         </div>
         {stats && <ChangeCount {...stats} />}
         <span className="du-artifacts-compare-gap" />

@@ -8,12 +8,12 @@ import { compactNumber, estimateTokens } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Area } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "../window/window.css";
 
 export interface InstructionIssue {
@@ -101,7 +101,7 @@ export function InstructionEditor({
         </Notice>
       )}
       <div className="du-context-editor-frame" data-over={over || undefined}>
-        <Area ref={input} aria-label={label ?? w.title} aria-describedby={status} value={text} readOnly={readOnly} minRows={minRows} maxRows={26} spellCheck={false} placeholder={placeholder ?? w.placeholder} onChange={(event) => setText(event.target.value)} />
+        <Area bare ref={input} aria-label={label ?? w.title} aria-describedby={status} value={text} readOnly={readOnly} minRows={minRows} maxRows={26} spellCheck={false} placeholder={placeholder ?? w.placeholder} onChange={setText} />
         <footer className="du-context-editor-bar">
           <Meta id={status} className="du-context-grow">
             {dirty ? <span className="du-context-dirty">{w.unsaved}</span> : savedAt !== undefined && <Moment at={savedAt} prefix={`${w.savedAt} `} />}

@@ -1,3 +1,4 @@
+import { NativeSelect, Input, Area } from "../../foundation/input.tsx";
 import { useState } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { ConfirmDialog, ContextMenu, Dialog, DialogClose, Drawer, HoverCard, Menu, Menubar, MenubarMenu, MenuCheckItem, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSection, MenuSeparator, MenuSub, Popover, useConfirm, type MenuEntry } from "../index";
@@ -33,7 +34,7 @@ export function OverlaysPage() {
     <Piece title="提示、浮层与悬停卡片" note="提示停留半秒出现，移到旁边的按钮立即出现。浮层里 Tab 走到头会回到触发按钮之后。">
       <Line>{([["panelLeft", "侧栏", "Mod+B"], ["columns", "拆分", "Mod+\\"], ["copy", "复制", "Mod+C"], ["pin", "固定", undefined]] as const).map(([icon, label, keys]) => <IconButton key={icon} size="sm" icon={icon} label={label} shortcut={keys} />)}</Line>
       <Line>
-        <Popover title="分享对话" description="拿到链接的人可以阅读，不能回复。" closable trigger={<Button size="sm">分享</Button>}>{close => <div className="du-navigation-demo-form"><label>有效期<select defaultValue="7"><option value="1">一天</option><option value="7">一周</option></select></label>
+        <Popover title="分享对话" description="拿到链接的人可以阅读，不能回复。" closable trigger={<Button size="sm">分享</Button>}>{close => <div className="du-navigation-demo-form"><label>有效期<NativeSelect size="sm" defaultValue="7"><option value="1">一天</option><option value="7">一周</option></NativeSelect></label>
           <Menu label="权限" trigger={<Button size="sm" trailing="chevronDown">浮层里再开菜单</Button>} entries={[{ id: "read", label: "只读", checked: true }, { id: "note", label: "可批注", checked: false }]} /><Button size="sm" variant="solid" onClick={() => { close(); say("链接已创建"); }}>创建链接</Button></div>}</Popover>
         <Popover side="right" label="右侧浮层" trigger={<Button size="sm">靠右打开</Button>}>右边放不下时会翻到左边。</Popover>
         <HoverCard label="周宁" trigger={<a className="du-navigation-demo-link" href="#zhou" onClick={event => event.preventDefault()}>@周宁</a>}><b>周宁</b><p className="du-navigation-demo-small">产品经理，负责访谈与方案。<br />最近活动：十分钟前</p></HoverCard>
@@ -50,7 +51,7 @@ export function OverlaysPage() {
       <Dialog open={form} onOpenChange={setForm} title="新建项目" description="把相关的对话和材料放在一起。" busy={saving} onSubmit={() => { if (name.trim()) void save(); }}
         beforeClose={reason => reason === "close" || !name || ask({ title: "放弃填写的内容？", confirmLabel: "放弃", cancelLabel: "继续填写", tone: "danger" })}
         footerStart={<span>建好以后还能改名</span>} footer={<><DialogClose><Button size="sm" aria-disabled={saving || undefined}>取消</Button></DialogClose><Button size="sm" variant="solid" type="submit" busy={saving} aria-disabled={!name.trim() || undefined}>创建</Button></>}>
-        <div className="du-navigation-demo-form"><label>名称<input value={name} onChange={event => setName(event.target.value)} placeholder="例如：客户访谈" disabled={saving} /></label><label>说明<textarea rows={3} placeholder="可不填" disabled={saving} /></label>
+        <div className="du-navigation-demo-form"><label>名称<Input size="sm" value={name} onChange={setName} placeholder="例如：客户访谈" disabled={saving} /></label><label>说明<Area size="sm" minRows={3} placeholder="可不填" disabled={saving} /></label>
           <Line><Popover label="帮助" trigger={<Button size="sm">对话框里的浮层</Button>}>Esc 只关掉这一层。</Popover><Button size="sm" onClick={() => setInner(true)}>再开一层</Button></Line></div>
         <Dialog open={inner} onOpenChange={setInner} width="sm" title="第二层" footer={<DialogClose><Button size="sm" variant="solid">好</Button></DialogClose>}>关掉后，焦点回到刚才的按钮。</Dialog>
       </Dialog>

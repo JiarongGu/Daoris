@@ -5,6 +5,7 @@ import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import type { Control } from "../field/Field.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import "../styles/field.css";
 
@@ -29,7 +30,7 @@ export function Frame({ control, start, end, prefix, suffix, loading, onClear, m
   return (
     <div
       ref={ref}
-      className={cx("du-forms-frame", multiline && "is-multiline", control.disabled && "is-disabled", control.readOnly && "is-readonly", className)}
+      className={cx("du-foundation-field du-forms-frame", multiline && "is-multiline", control.disabled && "is-disabled", control.readOnly && "is-readonly", className)}
       data-size={control.size satisfies Size}
       data-tone={control.tone}
       // 点到框里的空白处也算点到输入框，且不打断正在进行的选字

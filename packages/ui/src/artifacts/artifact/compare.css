@@ -1,7 +1,6 @@
 .du-artifacts-compare { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background-color: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-sm); }
 .du-artifacts-compare > header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-3); padding: var(--du-space-2) var(--du-space-3); border-bottom: 1px solid var(--du-line); }
 .du-artifacts-compare-pick { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; }
-.du-artifacts-compare-pick select { height: var(--du-control-sm); max-width: 170px; border-color: var(--du-line); border-radius: var(--du-radius-md); }
 .du-artifacts-compare-gap { flex: 1; }
 .du-artifacts-compare-body { flex: 1; min-height: 0; overflow: auto; }
 .du-artifacts-compare-same { margin: auto; padding: var(--du-space-8); color: var(--du-subtle); }

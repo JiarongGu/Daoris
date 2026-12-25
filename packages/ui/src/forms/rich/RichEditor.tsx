@@ -22,6 +22,7 @@ import { useSuggest } from "./suggest.tsx";
 import type { Trigger } from "./suggest.tsx";
 import { atEdge, paint, pointFrom, rangeOf, readSpan, readText, rectOf, spoil, writeSpan } from "./surface.ts";
 import { MarkTools, RichToolbar, Tool, ToolRow } from "./Toolbar.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import "../styles/field.css";
 import "../styles/select.css";
@@ -442,7 +443,7 @@ export function RichEditor(props: RichEditorProps) {
   return (
     <div
       ref={shell}
-      className={cx("du-forms-rich", bare ? "is-bare" : "du-forms-frame is-multiline", control.disabled && "is-disabled", control.readOnly && "is-readonly", className)}
+      className={cx("du-forms-rich", bare ? "is-bare" : "du-foundation-field du-forms-frame is-multiline", control.disabled && "is-disabled", control.readOnly && "is-readonly", className)}
       data-size={control.size}
       data-tone={control.tone}
       style={size}

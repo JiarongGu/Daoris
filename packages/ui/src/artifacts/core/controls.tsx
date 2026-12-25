@@ -1,3 +1,4 @@
+import { RangeInput, Area, Input, NativeSelect } from "../../foundation/input.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { useId, useRef, type CSSProperties } from "react";
 import { useArtifactWords } from "../words.tsx";
@@ -138,24 +139,24 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
         {control.type === "range" && <output htmlFor={id}>{String(value)}{control.unit}</output>}
       </div>
       {control.type === "range" && (
-        <input id={id} type="range" min={control.min} max={control.max} step={control.step ?? 1} value={Number(value)} disabled={disabled} {...described}
-          aria-valuetext={`${value}${control.unit ?? ""}`} className="du-artifacts-range"
+        <RangeInput id={id} min={control.min} max={control.max} step={control.step ?? 1} value={Number(value)} disabled={disabled} {...described}
+          aria-valuetext={`${value}${control.unit ?? ""}`}
           style={{ "--_part": `${((Number(value) - control.min) / (control.max - control.min || 1)) * 100}%` } as CSSProperties}
-          onChange={(event) => onChange(event.target.valueAsNumber)}
+          onChange={onChange}
           onPointerUp={(event) => onCommit(event.currentTarget.valueAsNumber)} onKeyUp={(event) => { if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End" || event.key.startsWith("Page")) onCommit(event.currentTarget.valueAsNumber); }} />
       )}
       {control.type === "number" && (
         <NumberBox id={id} label={control.label} value={Number(value)} min={control.min} max={control.max} step={control.step} unit={control.unit} disabled={disabled} onChange={both} />
       )}
       {control.type === "text" && (control.multiline ? (
-        <textarea id={id} className="du-artifacts-input" rows={3} value={String(value)} placeholder={control.placeholder} maxLength={control.maxLength} disabled={disabled} required={control.required}
-          aria-invalid={missing || undefined} {...described} onChange={(event) => onChange(event.target.value)} onBlur={(event) => onCommit(event.target.value)} />
+        <Area id={id} minRows={3} value={String(value)} placeholder={control.placeholder} maxLength={control.maxLength} disabled={disabled} required={control.required}
+          aria-invalid={missing || undefined} {...described} onChange={onChange} onBlur={(event) => onCommit(event.target.value)} />
       ) : (
-        <input id={id} className="du-artifacts-input" value={String(value)} placeholder={control.placeholder} maxLength={control.maxLength} disabled={disabled} required={control.required}
-          aria-invalid={missing || undefined} {...described} onChange={(event) => onChange(event.target.value)} onBlur={(event) => onCommit(event.target.value)} />
+        <Input id={id} value={String(value)} placeholder={control.placeholder} maxLength={control.maxLength} disabled={disabled} required={control.required}
+          aria-invalid={missing || undefined} {...described} onChange={onChange} onBlur={(event) => onCommit(event.target.value)} />
       ))}
       {control.type === "choice" && (
-        <Select id={id} value={String(value)} options={control.options} disabled={disabled} onChange={both} {...described} />
+        <NativeSelect block id={id} value={String(value)} options={control.options} disabled={disabled} onChange={both} {...described} />
       )}
       {missing && <p role="alert" className="du-artifacts-control-problem">{words.common.required}</p>}
       {help}
@@ -164,19 +165,6 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
 }
 
 /* ---------- 单个控件 ---------- */
-
-export function Select({ id, label, value, options, onChange, disabled, className, ...rest }: {
-  id?: string; label?: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean | undefined; className?: string; "aria-describedby"?: string;
-}) {
-  return (
-    <span className={cx("du-artifacts-select", className)}>
-      <select {...rest} id={id} aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-      <Icon name="chevronDown" size="sm" />
-    </span>
-  );
-}
 
 
 function NumberBox({ id, label, value, min, max, step = 1, unit, disabled, onChange }: { id: string; label: string; value: number; min?: number | undefined; max?: number | undefined; step?: number | undefined; unit?: string | undefined; disabled?: boolean | undefined; onChange: (value: number) => void }) {

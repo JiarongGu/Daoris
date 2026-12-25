@@ -24,7 +24,6 @@
 .du-conversation-member-line:is(:hover, :focus-within) > .du-conversation-member-acts, .du-conversation-member-acts:has([aria-expanded="true"], [aria-pressed="true"]) { opacity: 1; }
 @media (hover: none) { .du-conversation-member-acts { position: static; opacity: 1; box-shadow: none; background: none; } }
 .du-conversation-member-say { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--du-space-1h); padding: var(--du-space-1) var(--du-space-2) var(--du-space-2) var(--du-space-10); }
-.du-conversation-member-say > .du-conversation-input { flex: 1 1 140px; width: auto; }
 .du-conversation-member-say > :is(small, .du-conversation-problem) { flex-basis: 100%; }
 .du-conversation-member > .du-conversation-problem { padding: 0 var(--du-space-2) var(--du-space-1h) var(--du-space-10); }
 .du-conversation-member-words .du-foundation-counter { align-self: center; }

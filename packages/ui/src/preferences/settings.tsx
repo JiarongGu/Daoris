@@ -1,3 +1,4 @@
+import { NativeSelect } from "../foundation/input.tsx";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { Button } from "../foundation/button.tsx";
@@ -92,9 +93,9 @@ export function SettingsDirectory({ groups, scopes, scope, onScopeChange, labels
   const name = labels?.search ?? "搜索设置";
   return <div className="du-preferences">
     <div className="du-preferences-bar">
-      {scopes && <select aria-label={labels?.scope ?? "设置范围"} value={scope} onChange={e => onScopeChange?.(e.target.value)}>
+      {scopes && <NativeSelect size="sm" aria-label={labels?.scope ?? "设置范围"} value={scope} onChange={onScopeChange}>
         {scopes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>}
+      </NativeSelect>}
       <SearchField label={name} value={query} onChange={search} />
       <Checkbox checked={changed} onChange={on => only(on)} label={labels?.changed ?? "仅看已修改"} />
     </div>

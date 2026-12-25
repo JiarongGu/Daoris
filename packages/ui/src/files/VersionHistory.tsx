@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -338,16 +339,16 @@ function VersionName({ value, onCommit, onCancel }: { value: string; onCommit: (
     else onCancel();
   };
   return (
-    <input
+    <Input
       id={id}
       autoFocus
-      className="du-files-input du-files-rename-input"
+      className="du-files-rename-input"
       aria-label="这一版的名字"
       placeholder="例如：交给印刷厂的"
       maxLength={60}
       value={text}
       onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => setText(event.target.value)}
+      onChange={setText}
       onBlur={() => finish(true)}
       onKeyDown={(event) => {
         event.stopPropagation();

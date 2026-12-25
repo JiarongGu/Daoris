@@ -8,13 +8,13 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, Origin, RootProps, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice, Progress, scopeIcon, Section } from "../parts/basics.tsx";
-import { Area } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import { memoryIcon } from "./library.tsx";
 import type { Memory } from "./types.ts";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Area } from "../../foundation/input.tsx";
 import "./memory.css";
 
 export interface MemorySuggestion {
@@ -104,7 +104,7 @@ export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, 
           <div className="du-context-review-top"><Progress label={w.title} value={(total - suggestions.length) / total} /><span className="du-context-count">{w.progress(total - suggestions.length, total)}</span></div>
           <div key={now.memory.id} className="du-context-review-card">
             <div className="du-context-row du-context-wrap"><Badge icon={memoryIcon[now.memory.kind]}>{m.kinds[now.memory.kind]}</Badge>{now.memory.trust && <span className="du-context-note">{m.trust[now.memory.trust]}</span>}</div>
-            {editing ? <Area autoFocus aria-label={w.edit} value={text} minRows={2} onChange={(event) => setDraft({ id: now.memory.id, scope: own?.scope, text: event.target.value })} />
+            {editing ? <Area autoFocus aria-label={w.edit} value={text} minRows={2} onChange={(next) => setDraft({ id: now.memory.id, scope: own?.scope, text: next })} />
               : now.replaces ? <div className="du-context-review-text"><TextDiff before={now.replaces.text} after={now.memory.text} /></div>
                 : <p className="du-context-review-text">{now.memory.text}</p>}
             {now.replaces && <Meta><span>{w.similarTo}</span>{now.replaces.by && <ActorName actor={now.replaces.by} />}{now.replaces.updatedAt !== undefined && <Moment at={now.replaces.updatedAt} />}</Meta>}

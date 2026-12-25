@@ -1,4 +1,5 @@
 // An act that waits for the person. It says what would happen, why, and what each answer means from now on.
+import { Area } from "../foundation/input.tsx";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Badge } from "../foundation/status.tsx";
@@ -71,7 +72,7 @@ export function PermissionCard({ permission, onAnswer, size }: PermissionCardPro
         {listOf(call.output).map((output, n) => <Part id={`call/asked/output/${n}`} key={n}><ToolOutputView output={output} size={scale} /></Part>)}</div></Fold>}
     </div>}
     {onAnswer && <>
-      {note !== undefined && refusal && <div className="du-conversation-asking-why"><textarea className="du-conversation-input" rows={2} autoFocus value={note} placeholder={say.why} aria-label={say.why} onChange={event => setNote(event.target.value)}
+      {note !== undefined && refusal && <div className="du-conversation-asking-why"><Area size="sm" minRows={2} autoFocus value={note} placeholder={say.why} aria-label={say.why} onChange={setNote}
         onKeyDown={event => {
           if (composing(event)) return;
           if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!event.repeat) void give(refusal); }

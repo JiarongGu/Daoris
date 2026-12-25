@@ -12,10 +12,10 @@
 .du-data-search input::placeholder { color: var(--du-faint); }
 .du-data-search input::-webkit-search-cancel-button { display: none; }
 
-.du-data-input, .du-data-rule select, .du-data-pager select {
+.du-data-input {
   width: 100%; min-width: 0; height: var(--du-control-sm); padding: 0 var(--du-space-2); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm); background: var(--du-surface); color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); font-variant-numeric: tabular-nums;
 }
-.du-data-input:focus, .du-data-rule select:focus-visible, .du-data-pager select:focus-visible { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-data-input:focus { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-data-input[aria-invalid] { border-color: var(--du-danger); }
 
 .du-data-mini { display: grid; gap: var(--du-space-1); min-width: 0; }

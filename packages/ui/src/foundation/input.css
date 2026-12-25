@@ -1,0 +1,76 @@
+/* 填字的框只在这里画。单独一个 input、textarea、select 直接用；几样东西合成的一个框，也把这个类名写在外框上。 */
+.du-foundation-field {
+  --_pad: var(--du-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--du-control-md);
+  padding: 0 var(--_pad);
+  border: 1px solid var(--du-line-strong);
+  border-radius: var(--du-radius);
+  outline: none;
+  background: var(--du-surface);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-md);
+  line-height: var(--du-leading-normal);
+  text-align: start;
+  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease), background var(--du-fast);
+}
+.du-foundation-field[data-size="xs"] { --_pad: var(--du-space-2); min-height: var(--du-control-xs); border-radius: var(--du-radius-sm); font-size: var(--du-text-xs); }
+.du-foundation-field[data-size="sm"] { --_pad: var(--du-space-2); min-height: var(--du-control-sm); border-radius: var(--du-radius-md); font-size: var(--du-text-sm); }
+.du-foundation-field[data-size="lg"] { --_pad: var(--du-space-3h); min-height: var(--du-control-lg); }
+
+.du-foundation-field:hover { border-color: color-mix(in srgb, var(--du-line-strong) 70%, var(--du-subtle)); }
+.du-foundation-field:is(:focus, :focus-within, .is-active) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-foundation-field:is([aria-invalid="true"], [data-tone="danger"]) { --_ring: var(--du-danger); border-color: var(--du-danger); }
+.du-foundation-field[data-tone="warning"] { --_ring: var(--du-warning); border-color: var(--du-warning); }
+.du-foundation-field:is([aria-invalid="true"], [data-tone="danger"], [data-tone="warning"]):is(:focus, :focus-within, .is-active) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--_ring) 18%, transparent); }
+.du-foundation-field:is(input:read-only, textarea:read-only, .is-readonly) { border-color: var(--du-line); background: var(--du-sunken); }
+.du-foundation-field:is(:disabled, .is-disabled) { border-color: var(--du-line); background: var(--du-muted); color: var(--du-disabled); cursor: not-allowed; opacity: 1; }
+.du-foundation-field::placeholder { color: var(--du-faint); opacity: 1; }
+
+textarea.du-foundation-field {
+  display: block;
+  min-height: calc(var(--_min, 2) * 1lh + 2 * var(--du-space-2) + 2px);
+  max-height: calc(var(--_max, 14) * 1lh + 2 * var(--du-space-2) + 2px);
+  padding-block: var(--du-space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  resize: none;
+  field-sizing: content;
+}
+
+.du-foundation-select { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.du-foundation-select[data-block] { width: 100%; }
+.du-foundation-select > select { padding-inline-end: calc(var(--_pad) + var(--du-space-5)); overflow: hidden; appearance: none; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.du-foundation-select > select:disabled { cursor: not-allowed; }
+.du-foundation-select > svg { position: absolute; inset-inline-end: var(--du-space-2h); color: var(--du-subtle); pointer-events: none; }
+.du-foundation-select > [data-size="xs"] + svg, .du-foundation-select > [data-size="sm"] + svg { inset-inline-end: var(--du-space-2); }
+
+/* 融进别处的不画框：下拉仍要看得出能点，所以指到时叠一层。 */
+.du-foundation-field[data-bare], .du-foundation-field[data-bare]:is(:hover, :focus, :read-only) { border-color: transparent; background: none; box-shadow: none; }
+select.du-foundation-field[data-bare]:hover:not(:disabled) { background: var(--du-hover); }
+select.du-foundation-field[data-bare]:focus-visible { box-shadow: var(--du-focus-field); }
+.du-foundation-field[data-mono] { font-family: var(--du-font-mono); font-size: var(--du-text-sm); line-height: var(--du-leading); tab-size: 2; }
+
+.du-foundation-range {
+  appearance: none;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: var(--du-space-5);
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  --_track: linear-gradient(to right, var(--_hue, var(--du-accent)) var(--_at), color-mix(in srgb, var(--du-ink) 14%, var(--du-surface)) var(--_at));
+}
+.du-foundation-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
+.du-foundation-range::-moz-range-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
+.du-foundation-range::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: calc(var(--du-space-1h) * -1); border: 1px solid color-mix(in srgb, var(--du-ink) 14%, transparent); border-radius: 50%; background: var(--du-paper); box-shadow: var(--du-shadow-1); }
+.du-foundation-range::-moz-range-thumb { width: 14px; height: 14px; border: 1px solid color-mix(in srgb, var(--du-ink) 14%, transparent); border-radius: 50%; background: var(--du-paper); box-shadow: var(--du-shadow-1); }
+.du-foundation-range:focus-visible { outline: none; }
+.du-foundation-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-foundation-range:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (forced-colors: active) { .du-foundation-field { border-color: CanvasText; } .du-foundation-field:is(:focus, :focus-within) { outline: 2px solid Highlight; } }

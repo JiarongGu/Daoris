@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button } from "../foundation/button.tsx";
@@ -150,14 +151,13 @@ export function Poll({
       </fieldset>
       {!over && onAddOption && (adding ? (
         <div className="du-workspace-row">
-          <input
-            className="du-workspace-input"
+          <Input
             autoFocus
             value={text}
             aria-label="新选项"
             placeholder="写一个新选项"
             readOnly={action.pending === "add"}
-            onChange={(event) => setText(event.target.value)}
+            onChange={setText}
             onKeyDown={(event) => {
               if (isComposing(event)) return;
               if (event.key === "Enter") {

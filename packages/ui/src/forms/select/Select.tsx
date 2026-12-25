@@ -14,6 +14,7 @@ import { Frame } from "../inputs/Frame.tsx";
 import { OptionList, useWalk } from "./List.tsx";
 import { buildRows, useRemembered, useSource } from "./options.ts";
 import type { Filter, Loader, Option, OptionValue, Row } from "./options.ts";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import "../styles/field.css";
 import "../styles/select.css";
@@ -156,7 +157,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
     <div className={cx("du-forms-select", look === "quiet" && "is-quiet", className)}>
       <div
         ref={outline}
-        className={cx("du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly", look === "quiet" && "is-quiet")}
+        className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly", look === "quiet" && "is-quiet")}
         data-size={control.size}
         data-tone={control.tone}
       >

@@ -1,3 +1,4 @@
+import { Input } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -322,15 +323,14 @@ export function ConflictResolver(props: ConflictResolverProps) {
             ))}
             {decision?.action === "keep-both" && (
               <div className="du-files-clash-rename">
-                <input
-                  className="du-files-input"
+                <Input
                   aria-label="新来的这份叫什么"
                   aria-invalid={problem !== null}
                   aria-describedby={problem ? `${id}-problem` : undefined}
                   value={decision.name ?? ""}
                   spellCheck={false}
                   disabled={busy}
-                  onChange={(event) => setDecisions({ ...decisions, [conflict.id]: { action: "keep-both", name: event.target.value } })}
+                  onChange={(next) => setDecisions({ ...decisions, [conflict.id]: { action: "keep-both", name: next } })}
                 />
                 {problem && (
                   <p id={`${id}-problem`} role="alert">

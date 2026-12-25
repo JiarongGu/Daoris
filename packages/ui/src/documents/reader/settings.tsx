@@ -1,3 +1,4 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import type { Leading } from "../article/article.tsx";
 import type { Measure } from "../article/article.tsx";
 import type { Typeface } from "../article/article.tsx";
@@ -59,8 +60,8 @@ export function ReadingSettings({ value, onChange, paged = true, className, ...r
       {paged && line(words.mode, <Segments<ReadingPreferences["mode"]> size="sm" label={words.mode} value={value.mode} onChange={(next) => set("mode", next)}
         options={[{ value: "scroll", label: words.modeScroll }, { value: "paged", label: words.modePaged }]} />)}
       <div className="du-documents-settings-checks">
-        <label><input type="checkbox" checked={value.indent} onChange={(event) => set("indent", event.target.checked)} />{words.indent}</label>
-        <label><input type="checkbox" checked={value.justify} onChange={(event) => set("justify", event.target.checked)} />{words.justify}</label>
+        <label><CheckInput checked={value.indent} onChange={(on) => set("indent", on)} />{words.indent}</label>
+        <label><CheckInput checked={value.justify} onChange={(on) => set("justify", on)} />{words.justify}</label>
       </div>
       <Button size="xs" variant="ghost" icon="undo" disabled={plain} onClick={() => onChange(defaultReading)}>{words.restore}</Button>
     </div>

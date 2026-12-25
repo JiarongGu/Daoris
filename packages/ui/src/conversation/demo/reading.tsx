@@ -1,4 +1,5 @@
 // 长问答：提问停在顶上，过程收成一行，跳走能回来，字写进来时眼前不动。
+import { CheckInput } from "../../foundation/check.tsx";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { ActivityBar, Conversation, ConversationFind, ConversationFlow, ConversationHeader, ConversationOutline, QuotedPassage, useConversationFind, type ActivityData, type ConversationEntry, type ConversationFlowHandle, type ConversationFlowProps, type MessageData, type Quote, type ToolCallData } from "../index";
@@ -107,7 +108,7 @@ function Reading({ talk, onTalk, onSay }: { talk: keyof typeof talks; onTalk: (t
   return <div className="du-conversation-demo-reading" data-width={width} onKeyDown={finding.onKeyDown}>
     <div className="du-conversation-demo-settings"><div role="group" aria-label="话从哪里来">{(Object.keys(talks) as (keyof typeof talks)[]).map(id => <Button key={id} size="xs" variant={talk === id ? "soft" : "ghost"} aria-pressed={talk === id} onClick={() => onTalk(id)}>{talks[id].name}</Button>)}</div>
       <div role="group" aria-label="宽窄">{widths.map(([id, name]) => <Button key={id} size="xs" variant={width === id ? "soft" : "ghost"} aria-pressed={width === id} onClick={() => setWidth(id)}>{name}</Button>)}</div>
-      <label><input type="checkbox" checked={open} onChange={event => setOpen(event.target.checked)} />过程总是摊开</label><label><input type="checkbox" checked={foot} onChange={event => setFoot(event.target.checked)} />跟着最末一行</label>
+      <label><CheckInput checked={open} onChange={setOpen} />过程总是摊开</label><label><CheckInput checked={foot} onChange={setFoot} />跟着最末一行</label>
       {talk === "asked" && <><Button size="xs" variant="ghost" onClick={() => flow.current?.toEntry("a1")}>跳到座位那一答</Button><Button size="xs" variant="ghost" onClick={() => flow.current?.toEntry("w2")}>跳进收起的过程</Button></>}<Button size="xs" variant="ghost" onClick={lengthen}>前面接上一千条</Button></div>
     <div className="du-conversation-demo-stage"><Conversation header={<ConversationHeader title={title} detail={detail} state={activity ? "running" : undefined}><IconButton size="sm" icon="search" label="在对话里找" shortcut="Ctrl+F" pressed={finding.open} onClick={() => { if (finding.open) finding.hide(); else finding.show(); }} /></ConversationHeader>}
       dock={<>{activity && <ActivityBar activity={activity} onStop={stop} onShow={() => { const now = entries.at(-1); if (now) flow.current?.toEntry(now.id); }} />}

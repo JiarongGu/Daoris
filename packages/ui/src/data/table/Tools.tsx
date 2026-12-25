@@ -1,3 +1,4 @@
+import { NativeSelect } from "../../foundation/input.tsx";
 import { useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
@@ -123,7 +124,7 @@ export function DataPager({ page, pageSize, total, onPageChange, pageSizes, onPa
   const go = (next: number) => { if (next >= 1 && next <= pages && next !== at) onPageChange(next); };
   return <nav className={cx("du-data-pager", className)} aria-label={w.page(at, pages)}>
     <span className="du-data-pager-count">{total ? `${((at - 1) * pageSize + 1).toLocaleString(w.locale)}–${Math.min(total, at * pageSize).toLocaleString(w.locale)} / ` : ""}{w.rows(total)}</span>
-    {onPageSizeChange && pageSizes && <label className="du-data-pager-size">{w.perPage}<select value={pageSize} onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}>{pageSizes.map((size) => <option key={size}>{size}</option>)}</select></label>}
+    {onPageSizeChange && pageSizes && <label className="du-data-pager-size">{w.perPage}<NativeSelect size="xs" value={pageSize} onChange={(next) => onPageSizeChange(Number(next))}>{pageSizes.map((size) => <option key={size}>{size}</option>)}</NativeSelect></label>}
     <span className="du-data-pager-pages">
       <IconButton size="xs" icon="chevronLeft" label={w.previousPage} disabled={at === 1} onClick={() => go(at - 1)} />
       {pageNumbers(at, pages).map((item, index) => item === "gap" ? <span key={`gap${index}`} className="du-data-pager-gap" aria-hidden="true">…</span>

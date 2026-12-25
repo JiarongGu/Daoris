@@ -7,8 +7,6 @@
 .du-preferences-list > div:not([hidden]) ~ div:not([hidden]) { border-block-start: 1px solid var(--du-line); }
 .du-preferences-row, .du-preferences-bar, .du-preferences-commands, .du-preferences-actions, .du-preferences-save, .du-preferences-tags, .du-preferences-blank { display: flex; align-items: center; gap: var(--du-space-2h); flex-wrap: wrap; }
 .du-preferences-row { padding: var(--du-space-4) var(--du-space-5); justify-content: space-between; }
-.du-preferences-bar input[type="search"] { flex: 1 1 190px; min-width: 0; }
-.du-preferences-bar input[type="search"], .du-preferences-control select { font: inherit; color: inherit; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); padding: var(--du-space-2) var(--du-space-3); }
 .du-preferences-name { flex: 1 1 248px; min-width: 0; overflow-wrap: anywhere; }
 .du-preferences-name > label { font-weight: var(--du-weight-strong); }
 .du-preferences-control { max-width: 100%; }
@@ -62,5 +60,4 @@
 .du-preferences-versions dt { font-size: var(--du-text-xs); color: var(--du-subtle); }
 .du-preferences-versions dd { margin: 0; font-weight: var(--du-weight-strong); overflow-wrap: anywhere; }
 .du-preferences-versions .du-preferences-actions { justify-content: flex-start; }
-.du-preferences-control select { max-width: 100%; }
 .du-preferences-progress progress { width: 100%; accent-color: var(--du-accent); }

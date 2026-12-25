@@ -65,26 +65,6 @@
 .du-documents-demo-split > * { min-width: 0; }
 .du-documents-demo-split > textarea { min-height: 520px; }
 
-.du-documents-demo-source {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  margin: 0;
-  padding: var(--du-space-3) var(--du-space-4);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius);
-  outline: none;
-  background-color: var(--du-surface);
-  color: var(--du-ink);
-  font: var(--du-text-sm)/var(--du-leading-loose) var(--du-font-mono);
-  resize: vertical;
-}
-
-.du-documents-demo-source:focus-visible {
-  border-color: var(--du-accent);
-  box-shadow: 0 0 0 3px var(--du-accent-soft);
-}
-
 .du-documents-demo-board {
   display: grid;
   gap: var(--du-space-10) var(--du-space-8);

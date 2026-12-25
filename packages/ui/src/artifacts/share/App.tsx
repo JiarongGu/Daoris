@@ -1,6 +1,6 @@
+import { CheckInput } from "../../foundation/check.tsx";
 import { useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { Select } from "../core/controls.tsx";
 import { formatBytes, hostOf } from "../core/format.ts";
 import { Button, ConfirmButton, CopyButton, cx, Icon, IconButton, renderIcon, useSharedWords, type IconName, type IconSource, Badge } from "../core/foundation.ts";
 import { Popover } from "../../navigation/overlay/Popover.tsx";
@@ -13,6 +13,7 @@ import { Menu } from "../../navigation/overlay/Menu.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { NativeSelect } from "../../foundation/input.tsx";
 import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";
@@ -64,7 +65,7 @@ export function CapabilityGate({ title, icon = "box", capabilities, onDecide, on
           </li>
         ))}
       </ul>
-      <label className="du-artifacts-gate-remember"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />{t.app.remember}</label>
+      <label className="du-artifacts-gate-remember"><CheckInput checked={remember} onChange={setRemember} />{t.app.remember}</label>
       {(act.problem ?? note) && <p role={act.problem ? "alert" : undefined} data-problem={Boolean(act.problem) || undefined}>{act.problem ?? note}</p>}
       {lacking && <p role="status">{t.app.lacking}</p>}
       <div>
@@ -212,7 +213,7 @@ export function LiveStatus({ state, at, sources = [], onRefresh, interval, inter
           </ul>
         )}
         <div>
-          {intervals && interval !== undefined && onIntervalChange && <Select label={t.live.every} value={interval} options={intervals} onChange={onIntervalChange} />}
+          {intervals && interval !== undefined && onIntervalChange && <NativeSelect size="sm" label={t.live.every} value={interval} options={intervals} onChange={onIntervalChange} />}
           {onRefresh && <Button size="md" icon="refresh" busy={shown === "refreshing"} onClick={() => void act.run()}>{t.live.refresh}</Button>}
         </div>
       </div>
@@ -249,7 +250,7 @@ export function LeaveDialog({ address, onClose, onOpen, onTrust }: LeaveDialogPr
         <CopyButton value={address ?? ""} />
       </div>
       {act.problem && <Notice tone="danger">{act.problem}</Notice>}
-      {onTrust && <label className="du-artifacts-gate-remember"><input type="checkbox" checked={trust} onChange={(event) => setTrust(event.target.checked)} />{t.leave.trust(host)}</label>}
+      {onTrust && <label className="du-artifacts-gate-remember"><CheckInput checked={trust} onChange={setTrust} />{t.leave.trust(host)}</label>}
     </Dialog>
   );
 }

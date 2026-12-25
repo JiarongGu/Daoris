@@ -30,7 +30,7 @@ export function ModelField({ models, makers, recent, onName, efforts, value, eff
   const label = control.region["aria-labelledby"];
   return (
     <div className="du-forms-select">
-      <div className={cx("du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly")} data-size={control.size} data-tone={control.tone}>
+      <div className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly")} data-size={control.size} data-tone={control.tone}>
         <button {...control.native} {...(label ? { "aria-labelledby": `${label} ${text}` } : {})} ref={anchor} type="button" className="du-forms-input du-forms-select-face" disabled={control.disabled}
           aria-haspopup="dialog" aria-expanded={open} title={name} onClick={() => show()}
           onKeyDown={event => {

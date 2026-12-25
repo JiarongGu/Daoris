@@ -1,3 +1,4 @@
+import { RangeInput } from "../../foundation/input.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { useControlled, useLatest } from "../../foundation/hooks.ts";
@@ -200,7 +201,7 @@ export function PagedArticle({ children, page: given, defaultPage = 1, onPageCha
       <IconButton className="du-documents-book-side" icon="chevronRight" round label={words.nextPage} hint={false} disabled={shown >= total} onClick={() => turn(shown + 1)} />
       {footer && (
         <footer className="du-documents-book-foot">
-          <input type="range" min={1} max={Math.max(2, total)} value={shown} disabled={total < 2} aria-label={words.pageInput} aria-valuetext={`${words.page(shown)}，${words.pageOf(total)}`} onChange={(event) => turn(Number(event.target.value), false)} />
+          <RangeInput min={1} max={Math.max(2, total)} value={shown} disabled={total < 2} aria-label={words.pageInput} aria-valuetext={`${words.page(shown)}，${words.pageOf(total)}`} onChange={(next) => turn(next, false)} />
           <span role="status">{shown} / {total}</span>
         </footer>
       )}

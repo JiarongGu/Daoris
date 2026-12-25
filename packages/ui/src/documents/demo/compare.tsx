@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useMemo, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { DocumentCompare, TextDiff } from "../index.ts";
@@ -21,7 +22,7 @@ export function Compare() {
       <DocumentCompare className="du-documents-demo-compare" before={article} after={after} sources={sources} beforeLabel="上周五的版本" afterLabel={pair === "versions" ? "今天的版本" : "上周五的版本"} />
       <Piece title="一句话的改动" text="下面随便改，上面逐词标出增删。汉字按词断开，不会一个字一个字地碎。" wide>
         <p className="du-documents-demo-diff"><TextDiff before={plain.before} after={typed} /></p>
-        <textarea className="du-documents-demo-source" rows={2} value={typed} aria-label="改后的句子" onChange={(event) => setTyped(event.target.value)} />
+        <Area minRows={2} value={typed} aria-label="改后的句子" onChange={setTyped} />
       </Piece>
     </>
   );
