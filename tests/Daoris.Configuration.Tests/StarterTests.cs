@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Xunit;
@@ -94,6 +95,42 @@ public sealed class StarterTests
         async Task<Door> Of(string role) => Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body).Doors["split"];
         Assert.Equal((DoorIs.Mcp, Cell.Allow), ((await Of("lead")).Is, (await Of("lead")).Cell));
         Assert.Equal(Cell.Refused, (await Of("reader")).Cell);
+    }
+
+    [Theory]
+    [InlineData("false", Verdict.Denied)]
+    [InlineData("\"ask\"", Verdict.Held)]
+    public async Task Changing_and_stopping_go_with_giving_work_for_a_starter_too_while_they_talk(string split, Verdict expected)
+    {
+        await using var rig = await Rig.WithSettings((Machine, TwoMakers));
+        await rig.Served(Prepare, Builder);
+        await rig.Told();
+        await using var agent = rig.Kernel.Attach(Given.FromBody((await rig.Served(Prepare, Lead)).Body).Consumer!.Value);
+        async Task Each(Verdict verdict)
+        {
+            foreach (var door in (string[])["split", "redirect", "stop"]) Assert.Equal((door, verdict), (door, (await agent.SendAsync(new(RuntimeProtocol.Act(door), "t"))).Verdict));
+        }
+        await Each(Verdict.Admitted);
+        var file = JsonNode.Parse((await rig.OnDisk(Machine))!)!;
+        file["roles"]!["lead"]!["doors"]!["split"] = JsonNode.Parse(split);
+        await rig.Edit(Machine, file.ToJsonString());
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        await Each(expected);
+    }
+
+    [Theory]
+    [InlineData(""" "defaults": { "doors": { "redirect": "ask" } } """, DoorIs.Tool, Cell.Ask)]
+    [InlineData(""" "doors": { "redirect": { "kind": "act.redirect@1", "is": "mcp" } }, "defaults": { "doors": { "redirect": "ask" } } """, DoorIs.Mcp, Cell.Ask)]
+    [InlineData(""" "doors": { "redirect": { "kind": "act.redirect@1", "is": "mcp" } } """, DoorIs.Mcp, Cell.Allow)]
+    public async Task What_the_persons_file_says_of_changing_given_work_stands_as_the_starters_are_copied(string said, DoorIs type, Cell cell)
+    {
+        await using var rig = await Rig.WithSettings((Machine, TwoMakers.Replace("\"version\": 1,", "\"version\": 1," + said + ",")));
+        await rig.Served(Prepare, Builder);
+        foreach (var (role, stop) in new[] { ("lead", Cell.Allow), ("reader", Cell.Refused) })
+        {
+            var doors = Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body).Doors;
+            Assert.Equal((role, type, cell, stop), (role, doors["redirect"].Is, doors["redirect"].Cell, doors["stop"].Cell));
+        }
     }
 
     [Theory]

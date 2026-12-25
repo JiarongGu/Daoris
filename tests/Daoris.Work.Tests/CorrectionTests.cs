@@ -125,7 +125,7 @@ public sealed partial class BoardTests
         var told = (await Carried(2)).ToDictionary(m => m.Subject, m => m.Body);
         Assert.All(["lead", "d2"], who => Assert.Contains($"Task {ids[0]} (活动安排) answered from what stood before.", told[who]));
         // Only the one that handed it out can send it on.
-        Assert.Contains("redirect", told["lead"]);
+        Assert.Contains("with redirect, if you have the tool,", told["lead"]);
         Assert.DoesNotContain("redirect", told["d2"]);
         await Quiet();
         Assert.Equal(2, Says().Length);

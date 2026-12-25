@@ -171,6 +171,12 @@ test("a role's card says whom it can give work to, whether it may, and who can g
   assert.equal(from(), follows + " · " + labelOf("settings.defaults"));
   redirect.effective.path = redirect.key;
   assert.equal(from(), labelOf("settings.here"));
+  // A project's own file can decide it too. The rule in that file follows nothing.
+  redirect.effective = { file: "/work/daoris.json", path: "rules.act.split@1", value: "ask" };
+  assert.equal(from(), follows + " · " + labelOf("settings.outside"));
+  redirect.path = ["roles", "lead", "doors", "outside/repositories/orchard/0"];
+  redirect.key = redirect.path.join(".");
+  assert.equal(settingsRows(view()).find(({ row }) => row.key === redirect.key)!.current.from, labelOf("settings.outside"));
 });
 
 test("a colleague and the permission to give them work are one save, and one press takes the permission back", async () => {
