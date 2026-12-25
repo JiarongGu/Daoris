@@ -6,7 +6,7 @@ const { files, bytes, packages } = await buildWithRefs({
   entry: join(import.meta.dirname, 'src', 'main.ts'),
   outdir: join(import.meta.dirname, 'dist')
 }).catch((error) => {
-  console.error(String(error))
+  console.error(error.message)
   process.exit(1)
 })
 const seconds = ((performance.now() - started) / 1000).toFixed(1)

@@ -10,8 +10,7 @@
   "scripts": {
     "build": "node build.ts",
     "typecheck": "tsc",
-    "test": "node --test \"test/*.test.ts\"",
-    "check": "npm run typecheck -w @daoris/refs && npm run typecheck && npm run build && npm test"
+    "test": "npm run build && node --test \"test/*.test.ts\""
   },
   "devDependencies": {
     "@daoris/refs": "file:../../packages/refs",

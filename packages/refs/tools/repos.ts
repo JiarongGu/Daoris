@@ -1,6 +1,7 @@
 // The two repositories this package reads, and where each one's third-party versions are written down.
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { notAsPinned } from './restore.ts'
 
 export const ROOT = join(import.meta.dirname, '..', '..', '..')
 
@@ -52,11 +53,19 @@ export function wantedVersions(repo: Repo): Map<string, Set<string>> {
 }
 
 /** Our list against its ranges: one line per package that no longer agrees. */
-export function versionMismatches(repo: Repo): string[] {
+function versionMismatches(repo: Repo): string[] {
   const wanted = wantedVersions(repo)
   return Object.entries(readManifest(repo.deps).dependencies ?? {}).flatMap(([name, ours]) => {
     const theirs = wanted.get(name)
     if (!theirs) return [`${repo.name}: ${name} is ${ours} here, and it no longer uses it`]
     return theirs.has(ours) ? [] : [`${repo.name}: ${name} is ${ours} here, it asks for ${[...theirs].join(' or ')}`]
   })
+}
+
+/** Says what to run, or what to change, when the two repositories cannot be used as they stand. */
+export function assertReady(): void {
+  const away = notAsPinned(ROOT)
+  if (away.length) throw new Error(`${away.join('\n')}\nBring both repositories to their pinned commits first: npm run refs`)
+  const versions = REPOS.flatMap(versionMismatches)
+  if (versions.length) throw new Error(`packages/refs/deps does not follow refs/:\n${versions.join('\n')}`)
 }

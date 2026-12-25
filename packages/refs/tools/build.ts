@@ -5,7 +5,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stageProcessAddon } from './native.ts'
-import { REPOS, readManifest, versionMismatches, wantedVersions, workspaceMembers, type Repo } from './repos.ts'
+import { assertReady, REPOS, readManifest, wantedVersions, workspaceMembers, type Repo } from './repos.ts'
 
 const [orca] = REPOS as [Repo, Repo]
 
@@ -16,12 +16,10 @@ type OrcaRecipe = {
   ORCAD_BUNDLE_PLUGINS: Plugin[]
   orcadChildOutputFilename(entry: string): string
 }
-const recipe: OrcaRecipe = await import(
-  pathToFileURL(join(orca.dir, 'config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs')).href
-)
+const RECIPE = join(orca.dir, 'config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs')
 
 /** Native addons: loaded from node_modules when something asks for them, never bundled. */
-const NATIVE = new Set(['node-pty', '@parcel/watcher', 'koffi', '@vscode/windows-process-tree'])
+const NATIVE = new Set(['node-pty', '@parcel/watcher', '@vscode/windows-process-tree'])
 /** Packages that only send data out. The build has none of them; loading one says so. */
 const LEFT_OUT = new Set(['posthog-node'])
 
@@ -74,6 +72,8 @@ export type Built = { files: number; bytes: number; packages: string[] }
 
 /** Bundles `entry` into `outdir`, with every worker Orca's recipe names, where its code looks for them, and both licences. */
 export async function buildWithRefs({ entry, outdir }: { entry: string; outdir: string }): Promise<Built> {
+  assertReady()
+  const recipe: OrcaRecipe = await import(pathToFileURL(RECIPE).href)
   mkdirSync(join(outdir, 'licenses'), { recursive: true })
   const workers = Object.values(recipe.ORCAD_CHILD_ENTRY_POINTS).map((file) => ({
     in: join(orca.dir, file),
@@ -95,8 +95,7 @@ export async function buildWithRefs({ entry, outdir }: { entry: string; outdir: 
     metafile: true,
     logLevel: 'error'
   })
-  const problems = [...REPOS.flatMap(versionMismatches), ...missing]
-  if (problems.length) throw new Error(`third-party packages do not follow refs/:\n  ${problems.join('\n  ')}`)
+  if (missing.size) throw new Error(`packages/refs/deps does not follow refs/:\n${[...missing].join('\n')}`)
   // The bundle is CommonJS, as Orca builds its own server; the packages around it are not.
   writeFileSync(join(outdir, 'package.json'), `${JSON.stringify({ private: true, type: 'commonjs' })}\n`)
   for (const { name, dir } of REPOS) copyFileSync(join(dir, 'LICENSE'), join(outdir, 'licenses', `${name}.txt`))
