@@ -1,50 +1,17 @@
-# Private, machine-specific, or otherwise never-tracked material.
-# `local/` holds absolute paths and private sibling names — it must never enter history.
+# Private or of one machine alone: absolute paths, the list of private names. It must never enter history.
 local/
 
 node_modules/
 
-# Scratch: fixtures, probes, dumps. Never OS temp (`AGENTS.md`, "This repository").
+# The tests' and tools' scratch. Never the system's temporary folder.
 _fixtures/
 
-# Agents' git worktrees — each is a checkout of its own branch, merged back by commit, never tracked.
+# Agents' git worktrees: each is a checkout of its own branch, merged back by commit, never tracked.
 .claude/worktrees/
-# The standing builder slot (the owner's choice): one worktree the builders reuse, reset between slices.
 .worktrees/
-
-# Published binaries.
-publish/
 
 *.log
 .DS_Store
 
-# .NET build output: listed per top folder, never a blanket `bin/` (a tool or package may track one). A new top folder of .NET
-# projects adds its pair here before its first `git add`: an obj/ committed once carried machine paths into history.
-
-# Test runs' own output: a blame collector's sequence files and the like (the durations are kept under _fixtures/test-timing).
-TestResults/
-
-# Git's own scratch while it merges a file (left behind when a merge is stopped mid-way), never a change.
+# Git's own scratch while it merges a file, left behind when a merge is stopped midway.
 .merge_file_*
-
-# The units and the tests (D18): one pair per folder, so a project that is added or renamed is covered by its folder alone.
-src/Daoris.*/bin/
-src/Daoris.*/obj/
-tests/Daoris.*/bin/
-tests/Daoris.*/obj/
-src/Core/Daoris.*/bin/
-src/Core/Daoris.*/obj/
-tests/Core/Daoris.*/bin/
-tests/Core/Daoris.*/obj/
-src/Packages/Daoris.*/bin/
-src/Packages/Daoris.*/obj/
-tests/Packages/Daoris.*/bin/
-tests/Packages/Daoris.*/obj/
-examples/extensions/*/bin/
-examples/extensions/*/obj/
-examples/programs/*/bin/
-examples/programs/*/obj/
-# The lean build's store of package files staged on the tree's volume (src/LeanBin.props).
-/obj/
-# The page's generated Views contract is tracked and checked for drift.
-src/Daoris.Page/dist/

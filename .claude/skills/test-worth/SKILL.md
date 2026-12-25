@@ -1,6 +1,6 @@
 ---
 name: test-worth
-description: you write, change, cut or quarantine a test, write the test of a fix, review a change whose tests grew faster than its code, or find a test that passes alone and fails beside others
+description: Use when you write, change, cut or quarantine a test, write the test of a fix, review a change whose tests grew faster than its code, or find a test that passes alone and fails beside others
 ---
 # A test earns its place, and says what it guards
 

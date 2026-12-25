@@ -1,6 +1,6 @@
 ---
 name: reaching-in
-description: you have written into another repository, are about to, or are repairing one you already touched
+description: Use when you have written into another repository, are about to, or are repairing one you already touched
 ---
 # Reaching into another repository
 
@@ -24,8 +24,8 @@ anyone else works it is stale at once.
 
 ## What to do
 
-- **Never write into another repository.** Publish the request: a quest where a request system exists, a message to its
-  owner where none does.
+- **Never write into another repository.** Publish the request, as an issue or a message to its owner. The
+  repositories under `refs/` are others' too: what Daoris needs of them stays in this one, or goes to their makers.
 - **Already written? Stop and report it**: what you touched and where. Do not undo it; the owner can, with context you
   lack, and losing their work while tidying is the realistic outcome.
 - **Never revert a file you do not own.** Reverting to the last commit silently discards the uncommitted work the file

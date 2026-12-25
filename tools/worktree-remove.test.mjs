@@ -1,47 +1,17 @@
 /**
  * A worktree removed without reaching through its links:
  *
- *   node --test tools/rebuild/
+ *   node --test tools/worktree-remove.test.mjs
  *
- * Scratch repositories live in a gitignored folder of this one. Each worktree holds a junction (a directory
- * symlink off Windows) to a scratch folder that stands for the main checkout's `node_modules`.
+ * Each worktree holds a junction (a directory symlink off Windows) to a scratch folder that stands for the main
+ * checkout's `node_modules`.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { removeWorktree } from '../worktree-remove.mjs';
-import { fixture as scratch } from './fixture.ts';
-
-const config = join(scratch('gitconfig'), 'gitconfig');
-const env = { ...process.env, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_SYSTEM: config, GIT_CONFIG_NOSYSTEM: '1' };
-for (const key of Object.keys(env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR)$/.test(key)) delete env[key];
-writeFileSync(config, '[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n');
-
-function git(cwd, ...args) {
-  const run = spawnSync('git', args, { cwd, env, encoding: 'utf8', windowsHide: true, timeout: 60_000 });
-  assert.equal(run.status, 0, `git ${args.join(' ')}: ${run.stderr}`);
-  return run.stdout;
-}
-
-/** A repository with one tracked file and a worktree of it; `shared` is a folder with two files the worktree links to. */
-function fixture() {
-  const base = scratch('case');
-  const repo = join(base, 'main');
-  mkdirSync(repo, { recursive: true });
-  git(repo, 'init', '-q', '-b', 'main');
-  writeFileSync(join(repo, 'tracked.txt'), 'kept\n');
-  git(repo, 'add', '-A');
-  git(repo, 'commit', '-q', '-m', 'one');
-  const tree = join(base, 'tree');
-  git(repo, 'worktree', 'add', '-q', '-b', 'side', tree);
-  const shared = join(base, 'shared');
-  mkdirSync(join(shared, 'deep'), { recursive: true });
-  writeFileSync(join(shared, 'a.txt'), 'a');
-  writeFileSync(join(shared, 'deep', 'b.txt'), 'b');
-  return { repo, tree, shared };
-}
+import { git, repository as fixture } from './fixture.mjs';
+import { removeWorktree } from './worktree-remove.mjs';
 
 const link = (target, path) => symlinkSync(target, path, 'junction');
 

@@ -1,6 +1,6 @@
 ---
 name: file-tools
-description: you are about to edit files through the shell, a script or a bulk replacement, or to run a destructive command
+description: Use when you are about to edit files through the shell, a script or a bulk replacement, or to run a destructive command
 ---
 # Use the file tools, and wait for the approval a command asks for
 

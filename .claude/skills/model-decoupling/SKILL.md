@@ -1,6 +1,6 @@
 ---
 name: model-decoupling
-description: you build a feature that uses a language model, an embedding model or any AI service
+description: Use when you build a feature that uses a language model, an embedding model or any AI service
 ---
 # The model is a deployment choice, not part of the feature
 

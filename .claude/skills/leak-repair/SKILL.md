@@ -1,6 +1,6 @@
 ---
 name: leak-repair
-description: a credential, machine path or private name is already committed, or a repository is about to be made public
+description: Use when a credential, machine path or private name is already committed, or a repository is about to be made public
 ---
 # Repairing a leak that is already committed
 
@@ -45,6 +45,7 @@ for the token and require zero results: two independent checks, because the one 
 
 ## Traps
 
-- An abbreviation survives a scrub of the full name: sweep for short forms and add each to the private-name list.
+- An abbreviation survives a scrub of the full name: sweep for short forms and add each to `local/sensitive-patterns.txt`,
+  which `node tools/names.ts` reads.
 - A forge keeps its own copies (pull requests, forks, cached views). Assume disclosure and rotate.
 - A full-history scan costs more as history grows: run it at moments (before going public, after a scrub), not per commit.

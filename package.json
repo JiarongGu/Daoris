@@ -12,9 +12,9 @@
     "packages/*"
   ],
   "scripts": {
-    "checks": "node tools/rebuild-checks.ts",
-    "land": "node tools/land.ts",
-    "census": "node tools/size-census.ts"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present && node --test \"tools/*.test.*\"",
+    "check": "npm run typecheck && npm test && node tools/names.ts"
   },
   "license": "MIT"
 }
