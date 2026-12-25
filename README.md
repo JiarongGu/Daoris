@@ -16,25 +16,28 @@ registration, checks and landing belong to that use of Daoris.
 
 ## Open the desktop on Windows
 
-There is no installer yet: run it from the source. With Node 26 and the .NET 10 SDK, clone this repository and run these
-from its folder. The first installs what the page is built with. The second builds everything and opens the window.
+If you have the Windows x64 zip, extract the entire folder and open `Daoris.exe`. It includes .NET and uses
+the WebView2 Runtime. [Start](docs/Start.md) covers first use and upgrades in Chinese and English.
+
+To build a local preview from source, use Node 26 and the .NET 10 SDK. Run these in the checkout.
 
 ```powershell
 npm ci --prefix src/Daoris.Page
 dotnet run --project src/Daoris.Desktop
 ```
 
-After fetching a newer version run both again.
+To make a zip instead, follow the dependency install with `node tools/desktop.ts 0.0.1-preview.1` on Windows.
+It publishes a self-contained desktop, checks an extracted copy, then writes the archive and its SHA-256 checksum
+to `publish/` or the folder you pass after the version. [The release rehearsal](docs/rebuild/232-desktop-distribution.md)
+explains what is checked.
 
-On Home, use **New task** to give the team a request and materials.
-Open a task on the work board to see its assignments and result. **New
-session** opens a conversation with one role. Settings holds the accounts
-and roles. With Claude Code installed and signed in, [adding an account by name](docs/rebuild/197-independent-desktop.md)
+In **New chat**, pick a companion or a team, then write a message. Files and projects are optional.
+Settings holds the accounts and roles. With Claude Code installed and signed in, [adding an account by name](docs/rebuild/197-independent-desktop.md)
 is all it takes to begin. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
 `DAORIS_HOME` to keep another project's desktop data separately. This build uses record version 47.
-If an earlier build created your home, keep that folder for the earlier build and bring what is in it into a new one:
-close Daoris, run `daoris-host.exe import <earlier folder> <new folder>` and point `DAORIS_HOME` at the new folder.
-[What comes along](docs/rebuild/227-bringing-an-earlier-home.md) says what to look for in its last lines.
+For records from versions 42 through 46, close the earlier desktop and open the new one. Choose **Import** to
+copy the work to a separate folder. Keep the original for the earlier build. [What comes along](docs/rebuild/227-bringing-an-earlier-home.md)
+also explains how to choose a destination yourself.
 
 ## Use Daoris from a terminal
 

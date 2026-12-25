@@ -48,6 +48,21 @@ public sealed class ImportTests : IDisposable
     Message Asked(string key, string subject = "task-1") => new("act@1", subject) { Request = true, Key = key, Deadline = clock.Now.AddDays(1), Body = $$"""{"at":"C:/old/{{key}}"}""" };
     static async Task<Read> Next(Handle handle) => await handle.ReadAsync() ?? throw new InvalidOperationException("its reads ended");
 
+    [Fact]
+    public void The_version_is_told_by_the_file_alone_wherever_it_lies_and_whoever_has_it_open()
+    {
+        var odd = Directory.CreateDirectory(Path.Combine(folder, "数据 #1%20 [a]")).FullName;
+        var record = Path.Combine(odd, "record.db");
+        Assert.Null(SqliteStore.VersionAt(record));
+        using (new SqliteStore(record)) { }
+        var before = Directory.GetLastWriteTimeUtc(odd);
+        Assert.Equal(SqliteStore.Version, SqliteStore.VersionAt(record));
+        Assert.Equal((before, 1), (Directory.GetLastWriteTimeUtc(odd), Directory.GetFiles(odd).Length));
+        using (new SqliteStore(record)) Assert.Equal(SqliteStore.Version, SqliteStore.VersionAt(record));
+        File.WriteAllText(record, new string('x', 5000));
+        Assert.Null(SqliteStore.VersionAt(record));
+    }
+
     [Theory]
     [InlineData(42)]
     [InlineData(46)]

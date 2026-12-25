@@ -9,7 +9,7 @@ public delegate string RecordText(string kind, string subject, string text);
 public sealed partial class SqliteStore
 {
     /// <summary>The earliest version a person can bring into a new home. It has the columns of this one, so one statement reads both.</summary>
-    const int Importable = 42;
+    public const int Importable = 42;
 
     /// <summary>A record of an earlier build, opened only to be brought into a new home (note 227). No start opens one.</summary>
     public static SqliteStore Earlier(string path) => new(path, Importable);

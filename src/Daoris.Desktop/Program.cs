@@ -16,7 +16,13 @@ static class Program
         if (Drivers.Installed.Enter(args) is { } done) return done;
         try
         {
-            var home = Home.Resolve(Drivers.Installed.Platform);
+            var (home, into) = Home.OpeningAsync(Drivers.Installed.Platform).GetAwaiter().GetResult();
+            if (into is not null)
+            {
+                // Before the window: it would keep its own files in a home that stays with the earlier build.
+                if (!EarlierHome.Bring(Drivers.Installed.Start(home), home, into)) return 0;
+                home = into;
+            }
             Run(home, Drivers.Installed.Start(home), args);
             return 0;
         }

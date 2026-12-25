@@ -23,9 +23,9 @@ public sealed class ImportException(Words why) : InvalidOperationException(why.K
 /// <summary>Brings an earlier home into a new folder and leaves the earlier one as it is (note 227). It runs once, because the person asked for it, and with neither home open. Everything in the
 /// home is copied. Its record is written anew in this build's shape, naming the new places, and every checkout of unfinished work gets a second one of its own in the
 /// person's repository. What does not come along is named. Until all of it is there the new folder does not open, and what fails on the way is taken back.</summary>
-sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, Action<Words> said, CancellationToken quit)
+sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, Action<Words> said, CancellationToken quit, string next = "import.next")
 {
-    const string Record = "record.db", Log = "-wal", Copies = "copies", Stage = "import", Account = "imported.txt";
+    const string Record = Home.Record, Log = "-wal", Copies = "copies", Stage = "import", Account = Home.Account;
     // Past this a file is copied unread. Nothing Daoris or a provider's program keeps as settings is near it.
     const long Largest = 64 << 20;
     static readonly TimeSpan Lease = TimeSpan.FromMinutes(10), Retry = TimeSpan.FromMilliseconds(100);
@@ -50,17 +50,20 @@ sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, 
         if (await files.StatAsync(from.Path / Record).ConfigureAwait(false) is not { Kind: EntryKind.File }) throw new ImportException(Say("import.none", ("folder", from.Folder)));
         var (there, here) = (await RealAsync(from.Path).ConfigureAwait(false), await RealAsync(to.Path).ConfigureAwait(false));
         if (there.RelativeTo(here, folders) is not null || here.RelativeTo(there, folders) is not null) throw new ImportException(Say("import.within"));
+        // One that was cut off here says itself what to do, unless it is still at work.
+        if (await files.StatAsync(to.Path / Home.Unfinished).ConfigureAwait(false) is not null)
+            using (await HoldAsync(to).ConfigureAwait(false)) await to.CheckCompleteAsync().ConfigureAwait(false);
         // Even a file named host.lock belongs to whoever kept it there until we know this is an empty folder.
         var known = await files.StatAsync(to.Path).ConfigureAwait(false);
         if (known is { Kind: EntryKind.File } || known is not null && await files.ListAsync(to.Path).AnyAsync(quit).ConfigureAwait(false))
             throw new ImportException(Say("import.taken", ("folder", to.Folder)));
 
-        using var kept = await from.HoldAsync().ConfigureAwait(false);
+        using var kept = await HoldAsync(from).ConfigureAwait(false);
         await from.CheckCompleteAsync().ConfigureAwait(false);
 
         // Check under the hold. Another import could have finished while we were getting it.
         await using var git = new Repositories(platform, clock);
-        var hold = await to.HoldAsync().ConfigureAwait(false);
+        var hold = await HoldAsync(to).ConfigureAwait(false);
         try
         {
             if (await files.ListAsync(to.Path).AnyAsync(entry => entry.Path.Name != Home.Lock, quit).ConfigureAwait(false))
@@ -71,7 +74,9 @@ sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, 
         {
             await MarkAsync().ConfigureAwait(false);
             var account = await BringAsync(there, git).ConfigureAwait(false);
-            await files.WriteWholeAsync(to.Path / Account, Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, account.Select(language.Say)) + Environment.NewLine), quit).ConfigureAwait(false);
+            // It begins with where all of it came from, before any words. By that a start knows it for the home it goes on from.
+            string[] lines = [from.Folder, .. await from.SourcesAsync().ConfigureAwait(false), "", .. account.Select(language.Say)];
+            await files.WriteWholeAsync(to.Path / Account, Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, lines) + Environment.NewLine), quit).ConfigureAwait(false);
             await files.DeleteAsync(to.Path / Home.Unfinished, ct: CancellationToken.None).ConfigureAwait(false);
             hold.Dispose();
             return account;
@@ -86,6 +91,12 @@ sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, 
             catch (FileFault) { said(Say("import.unfinished", ("file", to.File(Home.Unfinished)))); }
             throw;
         }
+    }
+
+    static async Task<IDisposable> HoldAsync(Home home)
+    {
+        try { return await home.HoldAsync().ConfigureAwait(false); }
+        catch (IOException e) when (e is not FileFault) { throw new ImportException(Say("import.held", ("folder", home.Folder))); }
     }
 
     async Task<FilePath> RealAsync(FilePath path) => await files.StatAsync(path).ConfigureAwait(false) is { } there ? there.Resolved ?? path
@@ -202,7 +213,7 @@ sealed class Import(Home from, Home to, TimeProvider clock, Catalogue language, 
         await files.DeleteAsync(to.Path / Stage, tree: true, quit).ConfigureAwait(false);
 
         return [Say("import.done", ("home", to.Folder), ("conversations", $"{starts.Count(s => s is { Parent: null, Lease: null })}"), ("files", $"{count}"), ("size", $"{bytes / (1 << 20)}")),
-            .. made.Select(m => Say("import.made", ("repository", Shown(m.Repository)), ("branch", m.Branch), ("path", Shown(m.Path)))), .. left, Say("import.next", ("home", to.Folder), ("earlier", from.Folder))];
+            .. made.Select(m => Say("import.made", ("repository", Shown(m.Repository)), ("branch", m.Branch), ("path", Shown(m.Path)))), .. left, Say(next, ("home", to.Folder), ("earlier", from.Folder), ("file", to.File(Account)))];
     }
 
     static SqliteStore Open(string path)

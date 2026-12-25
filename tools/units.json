@@ -1217,6 +1217,7 @@
         "tools/worktree-remove.mjs",
         "tools/timed.mjs",
         "tools/shenora-version.ts",
+        "tools/desktop.ts",
         "tools/bin-bytes.mjs"
       ],
       "tests": [

@@ -41,4 +41,22 @@
     <RemoveDir Directories="$(OutDir)page" />
     <Copy SourceFiles="@(PageFiles)" DestinationFiles="@(PageFiles->'$(OutDir)page\%(RecursiveDir)%(Filename)%(Extension)')" UseHardlinksIfPossible="$(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible)" />
   </Target>
+  <!-- The SDK collects publish files separately, even when using a previous build. -->
+  <Target Name="PublishDesktopFiles" AfterTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('$(TargetDir)page\index.html')" Text="The desktop page is missing. Publish again with the build enabled." />
+    <ItemGroup>
+      <DesktopFile Include="$(TargetDir)page\**\*" Prefix="page\" />
+      <DesktopFile Include="..\..\LICENSE;..\..\docs\Start.md;..\..\docs\desktop-notices.md" Prefix="" />
+      <GitBinary Include="@(NativeCopyLocalItems->WithMetadataValue('NuGetPackageId', 'LibGit2Sharp.NativeBinaries'))" />
+      <DesktopFile Include="@(GitBinary->'%(RootDir)%(Directory)..\..\..\libgit2\libgit2.license.txt'->Distinct())"
+                   Prefix="notices\LibGit2Sharp.NativeBinaries\" />
+      <DesktopFile Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE*;%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES*"
+                   Condition="'$(SelfContained)' == 'true' and '%(ResolvedRuntimePack.PackageDirectory)' != ''"
+                   Prefix="notices\%(ResolvedRuntimePack.Identity)\" />
+      <ResolvedFileToPublish Include="@(DesktopFile)">
+        <RelativePath>%(DesktopFile.Prefix)%(DesktopFile.RecursiveDir)%(DesktopFile.Filename)%(DesktopFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

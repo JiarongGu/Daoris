@@ -118,13 +118,30 @@ public sealed partial class SqliteStore : IStore
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 47;
+    /// <summary>The number of the one shape this build keeps a record in.</summary>
+    public const int Version = 47;
     readonly SqliteConnection db;
     SqliteCommand? get;
     readonly Lock use = new();
     public IRequestHistory History { get; }
 
     public SqliteStore(string path) : this(path, Version) { }
+
+    /// <summary>The number of the shape a record is kept in, as its file says: nothing is held, recovered or written, and a program that has it open is not in the way. None where that cannot be read.</summary>
+    public static int? VersionAt(string path)
+    {
+        var parts = path.Replace(Path.DirectorySeparatorChar, '/').Split('/').Select(Uri.EscapeDataString);
+        var address = $"file://{(path[0] == Path.DirectorySeparatorChar ? "" : "/")}{string.Join('/', parts)}?immutable=1";
+        try
+        {
+            using var file = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = address, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            file.Open();
+            using var ask = file.CreateCommand();
+            ask.CommandText = "SELECT value FROM meta WHERE key='version'";
+            return int.TryParse(ask.ExecuteScalar() as string, out var version) ? version : null;
+        }
+        catch (SqliteException) { return null; }
+    }
 
     SqliteStore(string path, int oldest)
     {

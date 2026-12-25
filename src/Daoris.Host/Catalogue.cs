@@ -35,7 +35,7 @@ public sealed class Catalogue
         _ => failure.Message,
     };
 
-    internal string Say(Words words) => words.Args is null ? this[words.Key] :
+    public string Say(Words words) => words.Args is null ? this[words.Key] :
         Regex.Replace(this[words.Key], @"\{(\w+)\}", match => words.Args.GetValueOrDefault(match.Groups[1].Value, match.Value));
 
     internal sealed class Translation(Catalogue words) : JsonConverter<Words>

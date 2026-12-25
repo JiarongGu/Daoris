@@ -24,6 +24,8 @@ public static class Installed
 
     public static HostRuntime Start(Home home) => HostRuntime.Create(home, Extensions, TimeProvider.System);
 
+    // An import names both its homes, and leaves the one a start would open alone.
     static async Task<int> Main(string[] args) =>
-        Enter(args) ?? await ConsoleSeat.RunAsync(args, () => Start(Home.Resolve(Platform))).ConfigureAwait(false);
+        Enter(args) ?? await ConsoleSeat.RunAsync(args, () => Start(args is ["import", ..] ? Home.Resolve(Platform)
+            : Home.OpeningAsync(Platform).GetAwaiter().GetResult().Home)).ConfigureAwait(false);
 }

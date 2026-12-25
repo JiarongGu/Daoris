@@ -285,5 +285,6 @@ the reasons for changes and report questions that only the person can decide.
 New makers declare their abilities and prove the common contract. Account and resource policy
 need usage evidence. A new integration needs a real project to use it. A release requires the
 declared checks and rehearsals. Adoption and publication remain the person's call. Development
-is currently unpublished `0.0.x`. There is no release workflow and no installer yet, so nothing stamps a version by itself. A local
+is currently unpublished `0.0.x`. The [Windows desktop archive](docs/rebuild/232-desktop-distribution.md)
+takes an explicit version. An installer and a public release workflow remain open. A local
 package build takes [the version it is given](docs/rebuild/140-packages.md#consume-a-build).

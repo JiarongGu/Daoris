@@ -44,6 +44,51 @@ public sealed class WindowTests : DesktopFixture
         await Passed(child);
     }
 
+    [Fact]
+    public async Task An_earlier_home_is_brought_along_in_the_systems_own_dialog()
+    {
+        await Seed();
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(home.Folder, "record.db")};Pooling=False"))
+        {
+            db.Open();
+            using var back = db.CreateCommand();
+            back.CommandText = $"UPDATE meta SET value='{Kernel.SqliteStore.Version - 1}' WHERE key='version'";
+            Assert.Equal(1, back.ExecuteNonQuery());
+        }
+        var brought = $"{home.Folder}-{Kernel.SqliteStore.Version}";
+        try
+        {
+            using (var later = Start("dotnet", typeof(WindowTests).Assembly.Location, "later")) await Passed(later);
+            Assert.False(Directory.Exists(brought));
+            using (var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "bring")) await Passed(child);
+            Assert.True(File.Exists(Path.Combine(brought, "record.db")));
+        }
+        finally { if (Directory.Exists(brought)) Directory.Delete(brought, recursive: true); }
+    }
+
+    // The same STA and process harness as the rest of the window tests.
+    static int Bring(string profile, bool taken)
+    {
+        var (home, into) = Home.OpeningAsync(Drivers.Installed.Platform, profile).GetAwaiter().GetResult();
+        var pages = new List<string>();
+        var brought = EarlierHome.Bring(Drivers.Installed.Start(home), home, into!, page =>
+        {
+            pages.Add($"{page.Heading} {page.Text}");
+            Console.WriteLine(pages[^1]);
+            // The page that shows how far it is goes on by itself.
+            if (page.ProgressBar!.State != TaskDialogProgressBarState.Marquee) SynchronizationContext.Current!.Post(_ => page.Buttons[pages.Count == 1 && !taken ? 1 : 0].PerformClick(), null);
+        });
+        if (brought)
+        {
+            // The main window still needs to post to this thread after the dialog closes.
+            var delivered = false;
+            new WindowsFormsSynchronizationContext().Post(_ => delivered = true, null);
+            Application.DoEvents();
+            if (!delivered) return 1;
+        }
+        return brought == taken && pages.Count == (taken ? 3 : 1) && pages[^1].Contains(into!.Folder) ? 0 : 1;
+    }
+
     delegate void WinEvent(nint hook, uint kind, nint window, int obj, int child, uint thread, uint time);
     [DllImport("user32.dll")]
     static extern nint SetWinEventHook(uint first, uint last, nint module, WinEvent callback, int process, uint thread, uint flags);
@@ -118,6 +163,7 @@ public sealed class WindowTests : DesktopFixture
         var machine = new Machine();
         var profile = machine.Profile();
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
+        if (args is ["bring" or "later"]) return (Bring(profile.Folder, args is ["bring"]), null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
         var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");

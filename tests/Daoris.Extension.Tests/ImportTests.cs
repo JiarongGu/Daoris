@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Configuration;
+using Daoris.Kernel;
 using Daoris.Views;
 using Microsoft.Data.Sqlite;
 using Xunit;
@@ -16,7 +17,8 @@ public sealed class ImportTests : HostProcess
 {
     const string Asked = "Plant 三棵 trees along the path.", Words = "What grows in the shade?", Rule = "Count the seedlings twice.";
     static readonly string? Earlier = Environment.GetEnvironmentVariable("DAORIS_EARLIER_HOST");
-    string New => Path.Combine(scratch, "new home");
+    string New { get; set; }
+    public ImportTests() => New = Path.Combine(scratch, "new home");
     // What the person asked for of the earlier home is not asked for of the new one.
     string Clear => $"Clear out {Path.Combine(scratch, "home").Replace('\\', '/')}/drafts when they are planted.";
 
@@ -173,6 +175,8 @@ public sealed class ImportTests : HostProcess
     public async Task An_unfinished_day_goes_on_in_a_new_home_and_the_earlier_one_stays_as_it_was(bool copied)
     {
         Plant();
+        // Beside the earlier one, under the number of this build's record, it needs no setting to be found again.
+        if (!copied) New = $"{Home}-{SqliteStore.Version}";
         var here = Host;
         if (Earlier is not null) Host = Earlier;
         var (task, writer, plain, conversation, checkout) = await Day();
@@ -215,7 +219,7 @@ public sealed class ImportTests : HostProcess
                 Assert.DoesNotContain(Directory.GetFiles(Path.Combine(New, folder), "*", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains(name + "\\\\", StringComparison.OrdinalIgnoreCase));
         }
 
-        Home = New;
+        if (copied) Home = New;
         await Serve(async seat =>
         {
             // Both agents are back at their question.

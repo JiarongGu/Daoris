@@ -38,6 +38,10 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
     internal Task<IReadOnlyList<Words>> ImportAsync(string from, string to, Catalogue language, Action<Words> said, CancellationToken quit) =>
         new Import(Home.Resolve(home.Platform, from), Home.Resolve(home.Platform, to), clock, language, said, quit).RunAsync();
 
+    /// <summary>The same for this home, into the folder where the next start finds it by itself (<see cref="Home.OpeningAsync"/>).</summary>
+    public Task<IReadOnlyList<Words>> ImportAsync(Home into, Catalogue language, Action<Words> said, CancellationToken quit) =>
+        new Import(home, into, clock, language, said, quit, "import.opens").RunAsync();
+
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry. The entry names the seat.
     /// The home is held first, then its extensions compose the system, and only then does its record open.</summary>
@@ -63,7 +67,7 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
         // person's own stays as it is.
         var person = new PersonPrograms(new ProgramEnvironment(system.Platform.ProgramEnvironment, names).Profile is { } profile ? paths.Portable(profile) : null)
             { Separate = (home.Path / "accounts").Text };
-        using var store = OpenStore(home.File("record.db"));
+        using var store = OpenStore(home.File(Home.Record));
         await using var kernel = Microkernel.Open(store, clock, system.Wiring.Charter, retry, leases.Direct);
         var members = system.Wiring.Attach(kernel);
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(quit);

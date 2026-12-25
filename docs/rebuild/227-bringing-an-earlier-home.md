@@ -7,7 +7,8 @@ all that was learned stayed with the old build. Now the person can bring them al
 
 ## How to do it
 
-Close Daoris. Then, from a terminal in the new build's folder:
+Close Daoris. Open the [new desktop](232-desktop-distribution.md) and choose **Import** to bring the work into a
+folder beside the earlier one. To choose the destination yourself, use a terminal in the new build's folder.
 
 ```powershell
 .\daoris-host.exe import "<earlier folder>" "<new folder>"

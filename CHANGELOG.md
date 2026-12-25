@@ -7,6 +7,10 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- Windows x64 previews can be unpacked and run without a development checkout. The archive brings the page, the
+  desktop, the command-line host, .NET, start instructions and notices. The desktop offers to copy work
+  from an earlier record into a separate folder and opens the copy on later starts.
+
 - A connector reports that it stopped after its program has exited. That notice no longer clears the running status of a replacement.
 
 - When some invitations fail as you start a group chat, you can see who could not join and why.
