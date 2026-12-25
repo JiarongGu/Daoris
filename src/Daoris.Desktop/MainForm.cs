@@ -156,7 +156,7 @@ sealed class MainForm : OptimizedForm
         core.NavigationStarting += (_, e) =>
         {
             e.Cancel |= !IsOwn(origin, e.Uri);
-            if (!e.Cancel) life.Loading();
+            if (!e.Cancel) life.Loading(packaged: IsOwn(Origin(Packaged), e.Uri));
         };
         core.FrameNavigationStarting += (_, e) => e.Cancel |= e.Uri != "about:srcdoc" && !IsOwn(origin, e.Uri);
         core.NewWindowRequested += (_, e) =>
@@ -170,7 +170,8 @@ sealed class MainForm : OptimizedForm
         core.WebMessageReceived += (_, _) => life.Spoke();
         core.NavigationCompleted += (_, e) =>
         {
-            if (e.IsSuccess || origin == Origin(Packaged) || e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted)
+            // A status means that a server answered. What it says of its own page stays in view.
+            if (e.IsSuccess || e.HttpStatusCode != 0 || origin == Origin(Packaged) || e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted)
             {
                 life.Loaded();
                 return;

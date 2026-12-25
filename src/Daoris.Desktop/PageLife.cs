@@ -7,8 +7,8 @@ namespace Daoris.Desktop;
 /// and a page that stopped answering while the machine was busy is alive. None of them ends anything. A page whose renderer is gone is loaded again at once by
 /// Shenora, but not twice within a few seconds, which is just when a machine short of memory takes it away again. It is then asked for here, a while later. Ending
 /// the window stops every agent at work, so that is left for when the page does not come back at all or the browser itself is gone: the Host never runs on behind
-/// a window that nothing will be drawn in. A page that lacks a file it starts from cannot come at all, and one that has them all but never speaks is asked for again
-/// in the same way.</summary>
+/// a window that nothing will be drawn in. The page beside the program cannot come at all when it lacks a file it starts from, and when it has them all but never
+/// speaks it is asked for again in the same way. One from a developer's page server is broken now and then and says so itself, so neither is held against it.</summary>
 sealed class PageLife(Action<Action> post, Action load, Action<WindowLostException> end, TimeProvider time) : IDisposable
 {
     /// <summary>How long a page without a renderer waits for somebody to load it before it is asked for here. Longer than Shenora's own pause between two loads.</summary>
@@ -20,7 +20,7 @@ sealed class PageLife(Action<Action> post, Action load, Action<WindowLostExcepti
 
     ITimer? timer;
     int tried;
-    bool silent;   // being loaded, and it has not said a word
+    bool silent;   // the page beside the program is being loaded, and it has not said a word
     DateTimeOffset last;
 
     /// <summary>One of the web view's processes failed. Like everything here, called on the window's own thread.</summary>
@@ -49,9 +49,9 @@ sealed class PageLife(Action<Action> post, Action load, Action<WindowLostExcepti
     }
 
     /// <summary>The page is being loaded, so somebody has taken care of it.</summary>
-    public void Loading()
+    public void Loading(bool packaged)
     {
-        silent = true;
+        silent = packaged;
         Stop();
     }
 

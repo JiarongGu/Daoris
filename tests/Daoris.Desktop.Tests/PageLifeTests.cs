@@ -35,7 +35,7 @@ public sealed class PageLifeTests
         {
             life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
             clock.Now += PageLife.Wait / 2;
-            life.Loading();
+            life.Loading(packaged: true);
             clock.Now += PageLife.Wait * 2;
         }
         Assert.Equal((0, 0), (asked, ended));
@@ -48,7 +48,7 @@ public sealed class PageLifeTests
         life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
         clock.Now += PageLife.Wait;
         Assert.Equal((1, 0), (asked, ended));
-        life.Loading();
+        life.Loading(packaged: true);
         clock.Now += TimeSpan.FromHours(1);
         Assert.Equal((1, 0), (asked, ended));
         life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
@@ -66,7 +66,7 @@ public sealed class PageLifeTests
         using var life = Life();
         for (var i = 0; i <= PageLife.Tries; i++)
         {
-            life.Loading();
+            life.Loading(packaged: true);
             clock.Now += TimeSpan.FromSeconds(2);
             life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
             clock.Now += PageLife.Wait;
@@ -78,10 +78,11 @@ public sealed class PageLifeTests
     public void A_page_that_never_speaks_is_loaded_again_and_ends_the_app_when_it_stays_silent()
     {
         using var life = Life();
+        life.Loading(packaged: false);   // from a page server that did not answer
         for (var i = 0; i <= PageLife.Tries; i++)
         {
             Assert.Equal((i, 0), (asked, ended));
-            life.Loading();
+            life.Loading(packaged: true);
             life.Loaded();
             clock.Now += PageLife.Wait;
         }
@@ -94,7 +95,7 @@ public sealed class PageLifeTests
     public void A_page_that_speaks_is_left_alone_and_may_ask_for_files_that_never_were(bool early)
     {
         using var life = Life();
-        life.Loading();
+        life.Loading(packaged: true);
         if (early) life.Spoke();
         life.Loaded();
         life.Spoke();
@@ -107,7 +108,7 @@ public sealed class PageLifeTests
     public void A_last_word_of_a_page_that_is_gone_does_not_stop_the_wait_for_it()
     {
         using var life = Life();
-        life.Loading();
+        life.Loading(packaged: true);
         life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
         life.Spoke();
         clock.Now += PageLife.Wait;
@@ -118,7 +119,7 @@ public sealed class PageLifeTests
     public void A_page_that_lacks_what_it_starts_from_ends_the_app_once_and_at_once()
     {
         using var life = Life();
-        life.Loading();
+        life.Loading(packaged: true);
         life.Missing("page/assets/index.css");
         life.Missing("page/assets/index.js");
         life.Loaded();
@@ -132,7 +133,7 @@ public sealed class PageLifeTests
     public void A_page_a_developer_serves_may_be_broken_for_as_long_as_it_has_a_renderer(string? lacks)
     {
         using var life = Life();
-        life.Loading();
+        life.Loading(packaged: false);
         if (lacks is not null) life.Missing(lacks);
         life.Loaded();
         clock.Now += TimeSpan.FromHours(1);

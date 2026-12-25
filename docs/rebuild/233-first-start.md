@@ -32,8 +32,9 @@ Where the window was at fault, the program still ended with 0, as a success does
 - **What to say.** `WindowLostException` carries its words, and [the catalogue](../../src/Daoris.Host/Catalogue.cs) translates
   them, as it does for an import. It also knows an assembly .NET could not find, for the desktop and the console alike.
 - **When a page counts as lost.** [PageLife](../../src/Daoris.Desktop/PageLife.cs) already waited for a page
-  [whose renderer was gone](212-words-kept-and-a-window-that-returns.md). A page that was loaded and has not sent its first message waits
-  in the same way. A file missing before that first message ends it at once.
+  [whose renderer was gone](212-words-kept-and-a-window-that-returns.md). The page beside the program, loaded and without its first message,
+  waits in the same way. A file missing before that first message ends it at once. Each load says by its address whether it is
+  that page.
 
 Nothing is looked for ahead of time and no process was added. The start does what it did, and listens to what
 WebView2 and Shenora say on the way. Until its first message the page draws nothing an agent wrote. After it, a
@@ -43,7 +44,9 @@ The page lies beside the program as files. Shenora calls the provider that serve
 here had taken that for how Daoris ships. Nothing is embedded, which is why a file can be missing at all.
 
 Development mode asks a page server on port 3920. When none answers, the window now takes the page beside the program, so the mode
-stays usable for driving a built window and does no harm on a computer that sets it for other work.
+stays usable for driving a built window and does no harm on a computer that sets it for other work. A server that answers
+counts as the developer's own. Its page may be blank or an error for as long as the mistake in the code stands, and the window and
+the agents go on. Only a renderer or a browser that is gone counts there, as it does for every page.
 
 ## What the person installs
 
@@ -59,7 +62,8 @@ On 25 December 2026, with WebView2 Runtime 159 installed.
 - The [window tests](../../tests/Daoris.Desktop.E2E.Tests/WindowTests.cs) take away the runtime, the page and the script, and set
   development mode with its server out of reach. On the code before they ran into their bound, behind a dialog or a blank page.
 - The [page tests](../../tests/Daoris.Desktop.Tests/PageLifeTests.cs) hold the silent page to a clock of their own. With the three new rules
-  taken out, five of them failed.
+  taken out, five of them failed. A page from the development server was held to the same rules at first: silent, it ended the
+  window after three more loads, and without a file at once. The two checks for it failed until the load told where it came from.
 - A whole copy was started six times in each build, in turn. The page was drawn after 2.7 seconds before and 2.6 after (median).
 - The keyboard test that rereads a changed file failed now and then: 7 times in 15 before this change, 2 in 15 with it, side by side. The
   page was right. An article fetches its second page by itself, so the old version was refused only when the file changed before
@@ -72,5 +76,7 @@ On 25 December 2026, with WebView2 Runtime 159 installed.
 
 - No computer without any WebView2 Runtime was at hand. The variable gives the same exception, and the sentence for the
   computer itself, with Microsoft's address, was only read in the catalogue. So was the one for a runtime that is slow to start.
+- A development server that answers with an error was not opened in a window. That its page stays in view rests on WebView2's description
+  of the status it reports, which is 0 only when no answer came.
 - A runtime chosen by a policy of the computer's administrator gets the general sentence.
 - The archive is not signed. What Windows asks about a downloaded copy was not tried.
