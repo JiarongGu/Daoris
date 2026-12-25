@@ -76,3 +76,7 @@
   .du-foundation-progress-track { border: 1px solid; }
   .du-foundation-progress-fill { background-color: Highlight; }
 }
+
+.du-foundation-skeleton-rows { display: flex; flex-direction: column; gap: var(--du-space-4); padding: var(--du-space-3); }
+.du-foundation-skeleton-rows > div { display: flex; align-items: center; gap: var(--du-space-3); }
+.du-foundation-skeleton-rows > div > span:last-child { display: grid; flex: 1; gap: var(--du-space-2); }

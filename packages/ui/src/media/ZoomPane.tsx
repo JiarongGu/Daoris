@@ -1,11 +1,13 @@
+import { Icon } from "./core/icons.tsx";
 import { useImperativeHandle, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Trouble, Waiting } from "./controls.tsx";
+import { Waiting } from "./controls.tsx";
 import { cx, isTyping, pointIn, useDrag } from "./core/hooks.ts";
 import type { Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { useZoom, type ZoomControl } from "./core/zoom.ts";
 import "./styles/base.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/zoom.css";
 
 export interface ZoomPaneHandle {
@@ -86,12 +88,10 @@ export function ZoomPane({
             {arrived && overlay && natural && <div className="du-media-zoom-overlay">{overlay({ zoom: zoom.view.zoom, size: natural })}</div>}
           </div>
         )}
-        {!src && <Trouble icon="image">{words.picturePending}</Trouble>}
+        {!src && <Empty icon="image" title={words.picturePending} />}
         {src && !arrived && <Waiting label={words.loading} />}
         {failed && (
-          <Trouble icon="broken" urgent action={<Button size="sm" onClick={() => setAttempt((old) => old + 1)}>{words.retry}</Button>}>
-            {words.pictureFailed}
-          </Trouble>
+          <Empty icon={<Icon name="broken" size="xl" />} tone="danger" actions={<Button size="sm" onClick={() => setAttempt((old) => old + 1)}>{words.retry}</Button>} title={words.pictureFailed} />
         )}
         {overview && arrived && !failed && src && !zoom.fitted && <Overview src={src} zoom={zoom} />}
       </div>

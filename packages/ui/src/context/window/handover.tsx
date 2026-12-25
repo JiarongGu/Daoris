@@ -8,12 +8,14 @@ import { useTask } from "../core/hooks.ts";
 import { clamp, compactNumber, percent } from "../core/text.ts";
 import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorMark, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { ActorMark, Meta, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Area } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./window.css";
 
 export type HandoverState = "same" | "latest" | "new" | "lost";
@@ -64,7 +66,7 @@ export function HandoverPreview({ ways, targets, defaultTarget, defaultNote = ""
           </div>
           <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><ChoiceMenu label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size="xs" />, blocked: each.blocked }))} /></div>
           <Field label={w.note} hint={w.noteHint} optional>{(field) => <Area {...field} minRows={2} value={note} placeholder={w.notePlaceholder} onChange={setNote} />}</Field>
-          {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+          {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
           <div className="du-context-actions du-context-end">
             {onCancel && <Button variant="ghost" onClick={onCancel} disabled={task.pending}>{common.cancel}</Button>}
             <Button variant="solid" disabled={!way || !target} action={() => task.run(() => onHandOver({ way: way!, target, note: note.trim() }))}>{w.confirm}</Button>
@@ -122,7 +124,7 @@ export function ContextFlow({ points, limit, compactAt, onSelect, className, id 
         <span className="du-context-flow-at" style={{ left: `${x(at)}%`, top: `${y(point.tokens)}%` }} />
       </div>
       <Meta hidden>
-        <span>{w.round(at + 1)}</span><span className="du-context-num">{common.tokens(compactNumber(point.tokens))}{limit && `（${percent(point.tokens, limit)}）`}</span>{point.event && <span>{w.events[point.event]}</span>}{point.label && <span>{point.label}</span>}{point.at !== undefined && <Moment at={point.at} />}
+        <span>{w.round(at + 1)}</span><span className="du-context-num">{common.tokens(compactNumber(point.tokens))}{limit && `（${percent(point.tokens, limit)}）`}</span>{point.event && <span>{w.events[point.event]}</span>}{point.label && <span>{point.label}</span>}{point.at !== undefined && <Timestamp at={point.at} />}
       </Meta>
     </Section>
   );

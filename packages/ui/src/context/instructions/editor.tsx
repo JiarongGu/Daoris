@@ -7,13 +7,15 @@ import { useTask } from "../core/hooks.ts";
 import { compactNumber, estimateTokens } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Fold, Load, Meta, Moment, Notice } from "../parts/basics.tsx";
+import { ActorName, Fold, Load, Meta } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area } from "../../foundation/input.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "../window/window.css";
 
 export interface InstructionIssue {
@@ -96,15 +98,15 @@ export function InstructionEditor({
   return (
     <div id={id} className={cx("du-context", "du-context-editor", className)} data-dirty={dirty || undefined} onKeyDown={key}>
       {clash && !comparing && (
-        <Notice tone="warning" live title={w.incomingTitle} actions={<Button size="sm" onClick={compare}>{w.compare}</Button>}>
+        <Callout size="sm" tone="warning" live title={w.incomingTitle} actions={<Button size="sm" onClick={compare}>{w.compare}</Button>}>
           {incoming.by && w.incomingBy(incoming.by.name)}{w.incomingNote}
-        </Notice>
+        </Callout>
       )}
       <div className="du-context-editor-frame" data-over={over || undefined}>
         <Area bare ref={input} aria-label={label ?? w.title} aria-describedby={status} value={text} readOnly={readOnly} minRows={minRows} maxRows={26} spellCheck={false} placeholder={placeholder ?? w.placeholder} onChange={setText} />
         <footer className="du-context-editor-bar">
           <Meta id={status} className="du-context-grow">
-            {dirty ? <span className="du-context-dirty">{w.unsaved}</span> : savedAt !== undefined && <Moment at={savedAt} prefix={`${w.savedAt} `} />}
+            {dirty ? <span className="du-context-dirty">{w.unsaved}</span> : savedAt !== undefined && <Timestamp at={savedAt} prefix={`${w.savedAt} `} />}
             {!dirty && savedBy && <ActorName actor={savedBy} mark={false} />}
             <span className="du-context-num">{common.about} {common.tokens(compactNumber(tokens))}{limit !== undefined && ` / ${compactNumber(limit)}`}</span>
           </Meta>
@@ -121,12 +123,12 @@ export function InstructionEditor({
         {limit !== undefined && (near || over) && <MeterTrack size="sm" share={tokens / Math.max(1, limit)} tone={over ? "danger" : "warning"} label={w.title} text={over ? w.over : w.near} />}
       </div>
       {(near || over) && <p className={over ? "du-context-field-error" : "du-context-field-hint"}>{over ? w.over : w.near}</p>}
-      {task.error && !comparing && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && !comparing && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {issues.length > 0 && (
         <Fold open summary={w.issues(issues.length)}>
           <ul className="du-context-stack du-context-stack-tight">
             {issues.map((issue) => (
-              <li key={issue.id}><Notice tone={issue.tone ?? "info"} actions={issue.quote && text.includes(issue.quote) && <Button size="xs" variant="ghost" onClick={() => locate(issue.quote!)}>{w.show}</Button>}>{issue.message}</Notice></li>
+              <li key={issue.id}><Callout size="sm" tone={issue.tone ?? "info"} actions={issue.quote && text.includes(issue.quote) && <Button size="xs" variant="ghost" onClick={() => locate(issue.quote!)}>{w.show}</Button>}>{issue.message}</Callout></li>
             ))}
           </ul>
         </Fold>

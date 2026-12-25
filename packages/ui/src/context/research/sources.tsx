@@ -13,7 +13,7 @@ import { fullTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useContextWords } from "../core/words.tsx";
-import { Fold, Marked, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
+import { Fold, Meta, Section } from "../parts/basics.tsx";
 import type { ReportClaim, ClaimStatus, ResearchSource, SourceKind, SourceTrust } from "./types.ts";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
@@ -21,6 +21,9 @@ import "../projects/projects.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./research.css";
 
 const kindIcon: Record<SourceKind, IconName> = { web: "globe", paper: "book", file: "fileText", conversation: "chat", data: "table" };
@@ -52,7 +55,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
   const task = useTask();
   const state = source.state ?? "read";
   const off = state === "rejected" || state === "failed";
-  const title = <Marked text={source.title} query={query} />;
+  const title = <Highlight query={query}>{source.title}</Highlight>;
   return (
     <article id={id} className={cx("du-context", "du-context-source", className)} data-lit={lit || undefined} data-off={off || undefined}>
       {number !== undefined ? <span className="du-context-source-no">{number}</span> : <SourceMark source={source} size="xs" />}
@@ -61,9 +64,9 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
           {onOpen ? <button type="button" className="du-context-link" onClick={() => onOpen(source)}>{title}</button> : source.url ? <a href={source.url} target="_blank" rel="noreferrer">{title}</a> : <span>{title}</span>}
         </div>
         <Meta>
-          {source.site && <span><Marked text={source.site} query={query} /></span>}
+          {source.site && <span><Highlight query={query}>{source.site}</Highlight></span>}
           {source.author && <span>{source.author}</span>}
-          {source.publishedAt !== undefined && <Moment at={source.publishedAt} prefix={`${w.published} `} />}
+          {source.publishedAt !== undefined && <Timestamp at={source.publishedAt} prefix={`${w.published} `} />}
           {source.trust && <Badge tone={trustTone[source.trust]}>{w.trust[source.trust]}</Badge>}
           {state !== "read" && <Badge tone={state === "failed" ? "danger" : "neutral"}>{w.states[state]}</Badge>}
           {cited ? <span>{w.cited(cited)}</span> : null}
@@ -74,7 +77,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
             <div className="du-context-stack du-context-stack-tight">{source.quotes.map((quote) => <blockquote key={quote.id} className="du-context-quote">{quote.text}{quote.locator && <span className="du-context-faint du-context-block">{quote.locator}</span>}</blockquote>)}</div>
           </Fold>
         )}
-        {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+        {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       </div>
       <MenuButton size="xs" label={`${source.title}，${common.more}`} entries={[
         { id: "copy", label: w.copy, icon: "copy", onSelect: () => void copy([source.author, source.title, source.site, source.publishedAt !== undefined && fullTime(source.publishedAt, locale), source.url].filter(Boolean).join("，")).then((done) => { if (done) announce(common.copy); }) },
@@ -154,7 +157,7 @@ export function ClaimList({ claims, sources, numbers, onOpenSource, onShow, onRe
   return (
     <Section id={id} className={className} level={3} title={w.title} description={claims.length > 0 ? w.summary(claims.filter((claim) => claim.status === "verified").length, claims.length) : w.hint}>
       {claims.length > 0 && <Segments label={w.title} value={filter} onChange={setFilter} options={[{ value: "all", label: w.all, count: claims.length }, ...order.filter((status) => claims.some((claim) => claim.status === status)).map((status) => ({ value: status, label: w.states[status], count: claims.filter((claim) => claim.status === status).length }))]} />}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {claims.length === 0 ? <Empty art={<Icon name="shieldCheck" size="xl" />} title={w.empty} /> : (
         <ul className="du-context-lines">
           {shown.map((claim) => (

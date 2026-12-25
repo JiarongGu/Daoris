@@ -1,16 +1,3 @@
-.du-navigation-mark { background: none; color: var(--du-accent-ink); font-weight: var(--du-weight-strong); }
-
-.du-navigation-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--du-space-1h); min-height: 120px; padding: var(--du-space-6) var(--du-space-5); color: var(--du-subtle); text-align: center; }
-.du-navigation-state > svg { width: var(--du-icon-lg); height: var(--du-icon-lg); }
-.du-navigation-state[data-kind="failed"] > svg { color: var(--du-danger); }
-.du-navigation-state-title { color: var(--du-ink); font-weight: var(--du-weight-medium); }
-.du-navigation-state[data-kind="loading"] .du-navigation-state-title { color: var(--du-subtle); font-weight: var(--du-weight-normal); }
-.du-navigation-state-detail { max-width: 36em; font-size: var(--du-nav-small); overflow-wrap: anywhere; }
-.du-navigation-state > button { margin-block-start: var(--du-space-1h); }
-.du-navigation-state[data-compact] { flex-direction: row; min-height: var(--du-nav-row); padding: 0 var(--du-nav-pad); justify-content: flex-start; }
-.du-navigation-state[data-compact] > button { margin: 0; }
-.du-navigation-state[data-compact] .du-navigation-state-title { font-weight: var(--du-weight-normal); color: inherit; }
-
 .du-navigation-edit { position: relative; display: flex; flex: 1; min-width: 0; }
 .du-navigation-edit-field {
   width: 100%; min-width: 0; height: calc(var(--du-nav-row) - 8px); margin-inline: calc(var(--du-space-1) * -1) 0; padding: 0 var(--du-space-1);

@@ -1,7 +1,7 @@
+import { Person as NameLine } from "../foundation/person.tsx";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Badge } from "../foundation/status.tsx";
-import { Icon } from "../foundation/icon.tsx";
+import { Badge, Tag } from "../foundation/status.tsx";
 import type { Person, Presence } from "./types.ts";
 import { cx, hueOf } from "./internal/util.ts";
 import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/avatar.tsx";
@@ -35,7 +35,7 @@ export function Avatar({ person, size = "md", decorative = false, showPresence =
       name={name}
       src={person.avatarUrl}
       size={size}
-      shape={kind === "human" ? "circle" : "square"}
+      kind={kind === "human" ? "person" : kind}
       hue={person.hue ?? hueOf(person.id)}
       presence={showPresence ? person.presence : undefined}
       decorative={decorative}
@@ -57,21 +57,15 @@ export interface PersonLineProps {
 
 /** 头像、名字、职责排成一行。 */
 export function PersonLine({ person, size = "md", tag, note, showPresence = true }: PersonLineProps) {
-  const second = note ?? person.role;
   return (
-    <span className="du-workspace-root du-workspace-person" data-size={size}>
-      <Avatar person={person} size={size} decorative showPresence={showPresence} />
-      <span className="du-workspace-person-text">
-        <span className="du-workspace-person-name">
-          <span className="du-workspace-clip">{person.name}</span>
-          {person.kind === "agent" && <Badge size="sm">智能体</Badge>}
-          {person.kind === "team" && <Badge size="sm">小组</Badge>}
-          {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
-        </span>
-        {second && <span className="du-workspace-person-note">{second}</span>}
-      </span>
-      {showPresence && person.presence && <span className="du-foundation-hidden">{PRESENCE[person.presence]}</span>}
-    </span>
+    <NameLine className="du-workspace-root du-workspace-person" name={person.name} avatar={<Avatar person={person} size={size} decorative showPresence={showPresence} />}
+      tags={<>
+        {person.kind === "agent" && <Badge size="sm">智能体</Badge>}
+        {person.kind === "team" && <Badge size="sm">小组</Badge>}
+        {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
+        {showPresence && person.presence && <span className="du-foundation-hidden">{PRESENCE[person.presence]}</span>}
+      </>}
+      description={note ?? person.role} />
   );
 }
 
@@ -83,15 +77,7 @@ export interface PersonChipProps {
 
 export function PersonChip({ person, onRemove, disabled }: PersonChipProps) {
   return (
-    <span className="du-workspace-root du-workspace-chip">
-      <Avatar person={person} size="xs" decorative />
-      <span className="du-workspace-clip">{person.name}</span>
-      {onRemove && (
-        <button type="button" className="du-workspace-chip-remove" aria-label={`移除${person.name}`} disabled={disabled} onClick={onRemove}>
-          <Icon name="close" size="xs" />
-        </button>
-      )}
-    </span>
+    <Tag icon={<Avatar person={person} size="xs" decorative />} onRemove={onRemove} removeLabel={`移除${person.name}`} disabled={disabled}>{person.name}</Tag>
   );
 }
 

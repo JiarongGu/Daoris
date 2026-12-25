@@ -1,4 +1,6 @@
 // 各处都用的小部件：处境、名字、倒数、报错、谁定的，还有列表里的一行。
+import { SectionHead } from "../../foundation/layout.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import { useEffect, useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { concealHandle } from "../core/secret.ts";
 import { linkLook } from "../core/state.ts";
@@ -6,7 +8,7 @@ import { countdown, toTime } from "../core/time.ts";
 import type { IconSource, LinkState, Managed, Moment, Problem } from "../core/types.ts";
 import { useAccessClock, useAccessSettings, useAccessWords } from "../settings.tsx";
 import type { Reporting } from "./act.ts";
-import { Avatar, Badge, Hint, Icon, IconButton, InlineMessage, Spinner, cx, useLatest, type AvatarSize } from "./shared.ts";
+import { Avatar, Badge, Hint, Icon, Spinner, cx, useLatest, type AvatarSize } from "./shared.ts";
 import "../styles/base.css";
 
 export interface LinkStatusProps {
@@ -65,14 +67,9 @@ export function TimeLeft({ to, say, onEnd }: TimeLeftProps) {
 
 /** 刚才那件事没办成。写在按下的地方旁边，可以关掉。 */
 export function Trouble<E>({ of, at }: { of: Reporting<E>; at: string }) {
-  const words = useAccessWords(), problem = of.problem(at);
+  const problem = of.problem(at);
   if (!problem) return null;
-  return (
-    <span className="du-identity-trouble">
-      <InlineMessage tone="danger">{problem}</InlineMessage>
-      <IconButton icon="close" size="xs" label={words.common.dismiss} hint={false} onClick={() => of.clear(at)} />
-    </span>
-  );
+  return <Callout size="sm" tone="danger" live onDismiss={() => of.clear(at)}>{problem}</Callout>;
 }
 
 /** 两句接在一起时，中文标点后面不再空一格。 */
@@ -102,14 +99,11 @@ export interface PanelProps extends Omit<ComponentPropsWithRef<"section">, "titl
 
 /** 有标题的一块。这个目录里成块的东西都是它，窄了自己换行。 */
 export function Panel({ title, detail, aside, level = 3, className, children, ...rest }: PanelProps) {
-  const id = useId(), Title = `h${level}` as const;
+  const id = useId();
   return (
     <section {...(title ? { "aria-labelledby": id } : {})} {...rest} className={cx("du-identity du-identity-panel", className)}>
       {(title || aside) && (
-        <header className="du-identity-head">
-          <div>{title && <Title id={id}>{title}</Title>}{detail && <p>{detail}</p>}</div>
-          {aside && <div className="du-identity-acts">{aside}</div>}
-        </header>
+        <SectionHead level={level} id={id} title={title} description={detail} actions={aside} />
       )}
       {children}
     </section>

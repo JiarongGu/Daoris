@@ -4,11 +4,11 @@ import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { clamp } from "../core/text.ts";
-import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { PathLabel } from "./CodeBlock.tsx";
 import type { CodeDiagnostic } from "./CodeView.tsx";
 import "../styles/base.css";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/code.css";
 
 export interface Problem extends CodeDiagnostic { path: string }
@@ -111,9 +111,9 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
         </label>
         {busy && <span className="du-developer-writing" role="status">{words.checking}</span>}
       </header>
-      {!problems.length ? <Blank icon={busy ? undefined : "success"} busy={busy} title={busy ? words.checking : words.noProblems} />
+      {!problems.length ? <Empty icon={busy ? undefined : "success"} busy={busy} title={busy ? words.checking : words.noProblems} />
         : !rows.length ? (
-          <Blank icon="filter" title={words.nothingLeft} action={<Button size="xs" onClick={() => { setFilter(""); setHidden(new Set()); }}>{words.clearFilter}</Button>} />
+          <Empty icon="filter" title={words.nothingLeft} actions={<Button size="xs" onClick={() => { setFilter(""); setHidden(new Set()); }}>{words.clearFilter}</Button>} />
         ) : (
           <div
             ref={root} className="du-developer-problem-rows" role="tree" tabIndex={0} aria-label={label ?? words.problems}

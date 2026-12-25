@@ -5,10 +5,11 @@ import { cx } from "../../foundation/utils.ts";
 import { compactNumber, percent } from "../core/text.ts";
 import type { RootProps } from "../core/types.ts";
 import { useContextWords, type ContextWords } from "../core/words.tsx";
-import { hueStyle, Notice, Section } from "../parts/basics.tsx";
+import { hueStyle, Section } from "../parts/basics.tsx";
 import { fitOf, fullnessOf, isRead, REST, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
 import "../parts/parts.css";
 import { Segments } from "../../foundation/segments.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./window.css";
 
 /** 一段的颜色。没有分项的那一段是灰的，不占分类色。 */
@@ -88,7 +89,7 @@ export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, 
           <p className="du-context-field-hint">{w.each(common.tokens(compactNumber(limit / CELLS)))}</p>
         </div>
       )}
-      {state !== "normal" && <Notice tone={state === "full" ? "danger" : state === "tight" ? "warning" : "neutral"}>{state !== "unknown" ? w[state] : read ? w.noLimit : w.unknown}</Notice>}
+      {state !== "normal" && <Callout size="sm" tone={state === "full" ? "danger" : state === "tight" ? "warning" : "neutral"}>{state !== "unknown" ? w[state] : read ? w.noLimit : w.unknown}</Callout>}
       {share && <div className="du-context-row"><Button size="sm" variant="ghost" icon="arrowLeft" onClick={() => setInside(undefined)}>{w.back}</Button><span className="du-context-strong" id={table}>{share.label}</span></div>}
       <ul className="du-context-lines" aria-labelledby={share ? table : undefined}>
         {rows.map((row) => (

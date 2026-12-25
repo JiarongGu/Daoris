@@ -3,11 +3,13 @@ import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing } from "../core/foundation.ts";
 import { Floating } from "../core/overlay.tsx";
-import { Byline, EmptyState, Time } from "../core/parts.tsx";
+import { Byline } from "../core/parts.tsx";
 import type { Annotation, Area, ContentTarget } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./annotations.css";
 import { Segments } from "../../foundation/segments.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../share/share.css";
 
 export interface AnnotationLayerProps {
@@ -111,7 +113,7 @@ export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onS
     <article className="du-artifacts-note">
       <header>
         <Byline actor={annotation.by} />
-        {annotation.at !== undefined && <Time at={annotation.at} />}
+        {annotation.at !== undefined && <Timestamp at={annotation.at} />}
         <span>
           {onResolve && <IconButton icon={resolved ? "undo" : "check"} label={resolved ? t.note.reopen : t.note.resolve} size="xs" busy={act.busy} onClick={() => void act.run(() => onResolve(annotation, !resolved))} />}
           {onDelete && <IconButton icon="trash" label={t.note.remove} size="xs" onClick={() => void act.run(() => onDelete(annotation))} />}
@@ -120,7 +122,7 @@ export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onS
       <p>{annotation.text}</p>
       {annotation.replies?.map((reply) => (
         <div key={reply.id} className="du-artifacts-note-reply">
-          <header><Byline actor={reply.by} />{reply.at !== undefined && <Time at={reply.at} />}</header>
+          <header><Byline actor={reply.by} />{reply.at !== undefined && <Timestamp at={reply.at} />}</header>
           <p>{reply.text}</p>
         </div>
       ))}
@@ -156,7 +158,7 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
   const chosen = ready.filter((annotation) => !skipped.has(annotation.id));
   const list = show === "open" ? rest : done;
   const flip = (id: string) => setSkipped((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
-  if (annotations.length === 0) return <>{empty ?? <EmptyState icon="chat" title={t.note.none}><p>{t.note.noneText}</p></EmptyState>}</>;
+  if (annotations.length === 0) return <>{empty ?? <Empty icon="chat" title={t.note.none} description={<p>{t.note.noneText}</p>} />}</>;
   return (
     <div className={cx("du-artifacts-notelist", className)}>
       {done.length > 0 && <Segments size="sm" block label={t.note.title} value={show} onChange={setShow} options={[{ value: "open", label: t.note.open, count: rest.length }, { value: "done", label: t.note.resolved, count: done.length }]} />}
@@ -176,7 +178,7 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
                 {status === "lost" && <small>{t.note.lost}</small>}
                 <footer>
                   <Byline actor={annotation.by} size="xs" />
-                  {annotation.at !== undefined && <Time at={annotation.at} />}
+                  {annotation.at !== undefined && <Timestamp at={annotation.at} />}
                   {annotation.replies?.length ? <span>{t.note.replies(annotation.replies.length)}</span> : null}
                   <span>
                     {onResolve && <IconButton icon={status === "resolved" ? "undo" : "check"} label={status === "resolved" ? t.note.reopen : t.note.resolve} size="xs" onClick={() => void act.run(() => onResolve(annotation, status !== "resolved"))} />}

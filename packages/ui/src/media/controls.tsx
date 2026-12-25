@@ -1,8 +1,7 @@
 import { RangeInput } from "../foundation/input.tsx";
-import { type ReactNode } from "react";
 import { Spinner } from "../foundation/spinner.tsx";
 import { cx } from "./core/hooks.ts";
-import { type MediaIconName, Icon } from "./core/icons.tsx";
+import { type MediaIconName } from "./core/icons.tsx";
 import "./styles/base.css";
 
 /* 目录内部共用的小控件，不对外导出。 */
@@ -43,22 +42,3 @@ export function Waiting({ label }: { label: string }) {
   return <span className="du-media-waiting"><Spinner size="xl" label={label} /></span>;
 }
 
-export interface TroubleProps {
-  icon?: MediaIconName;
-  children: ReactNode;
-  /** 出错时会读出来；只是没有内容时不打断人。 */
-  urgent?: boolean;
-  action?: ReactNode;
-  compact?: boolean;
-}
-
-/** 没有、没到、坏了：一个图标、一句话、一个出路。 */
-export function Trouble({ icon = "warning", children, urgent, action, compact }: TroubleProps) {
-  return (
-    <div className="du-media-trouble" role={urgent ? "alert" : undefined} data-compact={compact ? "" : undefined}>
-      <Icon name={icon} size={compact ? "lg" : "xl"} />
-      <p>{children}</p>
-      {action}
-    </div>
-  );
-}

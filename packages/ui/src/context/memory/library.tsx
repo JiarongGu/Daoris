@@ -10,8 +10,7 @@ import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, Origin, Revision, RootProps, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Load, Marked, Meta, Moment, Notice, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { ActorName, Load, Meta, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
 import "../parts/parts.css";
@@ -20,6 +19,10 @@ import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./memory.css";
 
 export const memoryIcon: Record<MemoryKind, IconName> = { preference: "heart", fact: "info", lesson: "bulb", rule: "flag", method: "tool" };
@@ -100,14 +103,14 @@ export function MemoryCard({
                 <Button size="sm" type="submit" variant="solid" busy={task.pending} disabled={!editing.text.trim() || editing.text.trim() === memory.text}>{common.save}</Button>
               </div>
             </form>
-          ) : <button type="button" className="du-context-memory-text" aria-expanded={shown} onClick={flip}><Marked text={memory.text} query={query} /></button>}
+          ) : <button type="button" className="du-context-memory-text" aria-expanded={shown} onClick={flip}><Highlight query={query}>{memory.text}</Highlight></button>}
           <Meta>
             <span>{w.kinds[memory.kind]}</span>
             <ScopeTag scope={memory.scope} />
             {status !== "active" && <Badge tone={statusTone[status]}>{w.states[status]}</Badge>}
             {memory.pinned && <Badge tone="accent" icon="pin">{w.pinned}</Badge>}
             {memory.origin && <span className="du-context-clip"><Icon name={originIcon[memory.origin.kind]} size="sm" />{memory.origin.title}</span>}
-            {memory.updatedAt !== undefined && <Moment at={memory.updatedAt} />}
+            {memory.updatedAt !== undefined && <Timestamp at={memory.updatedAt} />}
           </Meta>
         </div>
         <div className="du-context-row">
@@ -123,17 +126,17 @@ export function MemoryCard({
           ]} />
         </div>
       </div>
-      {status === "questioned" && !memory.conflicts?.length && onConfirm && <Notice tone="warning" actions={<><Button size="xs" action={() => task.run(() => onConfirm(memory))}>{w.confirm}</Button>{onWithdraw && <Button size="xs" variant="ghost" onClick={() => setAsking("withdraw")}>{w.withdraw}</Button>}</>}>{memory.reason ?? w.states.questioned}</Notice>}
-      {live && memory.conflicts && memory.conflicts.length > 0 && <Notice tone="warning" actions={onResolve && <Button size="xs" onClick={() => onResolve(memory)}>{w.resolve}</Button>}>{w.conflict(memory.conflicts.length)}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {status === "questioned" && !memory.conflicts?.length && onConfirm && <Callout size="sm" tone="warning" actions={<><Button size="xs" action={() => task.run(() => onConfirm(memory))}>{w.confirm}</Button>{onWithdraw && <Button size="xs" variant="ghost" onClick={() => setAsking("withdraw")}>{w.withdraw}</Button>}</>}>{memory.reason ?? w.states.questioned}</Callout>}
+      {live && memory.conflicts && memory.conflicts.length > 0 && <Callout size="sm" tone="warning" actions={onResolve && <Button size="xs" onClick={() => onResolve(memory)}>{w.resolve}</Button>}>{w.conflict(memory.conflicts.length)}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {shown && !editing && (
         <div className="du-context-memory-more">
           <Meta>
             {memory.trust && <span>{w.trust[memory.trust]}</span>}
             {memory.by && <ActorName actor={memory.by} />}
             <span>{memory.used ? w.used(memory.used) : w.unused}</span>
-            {memory.usedAt !== undefined && <Moment at={memory.usedAt} prefix={`${w.lastUsed} `} />}
-            {memory.expiresAt !== undefined && <Moment at={memory.expiresAt} prefix={`${w.expires} `} />}
+            {memory.usedAt !== undefined && <Timestamp at={memory.usedAt} prefix={`${w.lastUsed} `} />}
+            {memory.expiresAt !== undefined && <Timestamp at={memory.expiresAt} prefix={`${w.expires} `} />}
           </Meta>
           {memory.reason && status !== "questioned" && <p className="du-context-note">{w.reasonOf}：{memory.reason}</p>}
           <div className="du-context-tabs" role="tablist" aria-label={common.details} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setPane(pane === "origin" ? "revisions" : "origin"); (event.currentTarget.querySelector("[aria-selected='false']") as HTMLElement | null)?.focus(); } }}>

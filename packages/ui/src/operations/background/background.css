@@ -5,7 +5,6 @@
 
 .du-operations-job { border-radius: var(--du-radius); transition: background-color var(--du-fast); }
 .du-operations-job[data-open] { background-color: var(--du-sunken); }
-.du-operations-job > .du-operations-problem { margin: 0 var(--du-space-2) var(--du-space-2) !important; }
 .du-operations-job-line { display: flex; align-items: center; border-radius: inherit; }
 .du-operations-job-line:hover { background-color: var(--du-hover); }
 .du-operations-job-open { display: flex; flex: 1; align-items: center; gap: var(--du-space-2h); min-width: 0; padding: var(--du-space-2) var(--du-space-1) var(--du-space-2) var(--du-space-2); border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
@@ -35,3 +34,5 @@
   .du-operations-job-meter { display: none; }
   .du-operations-job-detail, .du-operations-job-address { padding-inline-start: var(--du-space-2h); }
 }
+
+.du-operations-job > .du-foundation-callout { margin: 0 var(--du-space-2) var(--du-space-2); }

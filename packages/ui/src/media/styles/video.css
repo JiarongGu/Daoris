@@ -47,11 +47,6 @@
   touch-action: manipulation;
 }
 
-.du-media-video > .du-media-trouble {
-  position: absolute;
-  inset: 0;
-}
-
 .du-media-video-start {
   appearance: none;
   position: absolute;
@@ -184,3 +179,5 @@
     height: 56px;
   }
 }
+
+.du-media-video > .du-foundation-empty { position: absolute; inset: 0; }

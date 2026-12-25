@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Person } from "../../foundation/person.tsx";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useArtifactWords } from "../words.tsx";
 import type { Actor, When } from "../types.ts";
 import { useAct } from "./act.ts";
 import { fullTime, relativeTime, toDate } from "./format.ts";
-import { cx, Hint, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar, type AvatarSize } from "./foundation.ts";
+import { cx, Hint, isComposing, useNow, useSharedWords, Avatar, type AvatarSize } from "./foundation.ts";
 import "./parts.css";
 import "../browser/browser.css";
 
@@ -97,75 +98,10 @@ export function Time({ at, className }: { at: When; className?: string | undefin
 }
 
 /** 小头像加名字。nameless 时名字只给读屏。 */
-export function Byline({ actor, nameless, size = "xs" }: { actor: Actor; nameless?: boolean | undefined; size?: AvatarSize | undefined }) {
-  const agent = actor.kind === "agent";
-  return (
-    <span className="du-artifacts-by">
-      {actor.avatar ?? <Avatar decorative name={actor.name} size={size} shape={agent ? "square" : "circle"} icon={agent ? "sparkle" : undefined} />}
-      <span className={nameless ? "du-foundation-hidden" : undefined}>{actor.name}</span>
-    </span>
-  );
-}
+export const Byline = ({ actor, nameless, size = "xs" }: { actor: Actor; nameless?: boolean | undefined; size?: AvatarSize | undefined }) =>
+  <Person name={actor.name} nameless={nameless} avatar={actor.avatar ?? <Avatar decorative kind={actor.kind === "agent" ? "agent" : "person"} name={actor.name} size={size} />} />;
 
 /* ---------- 空、提醒、进度 ---------- */
-
-export interface EmptyStateProps {
-  icon?: IconSource | undefined;
-  title: ReactNode;
-  children?: ReactNode;
-  actions?: ReactNode;
-  tone?: "neutral" | "danger" | undefined;
-  /** 撑满所在的区域并居中。 */
-  fill?: boolean | undefined;
-  className?: string | undefined;
-}
-
-export function EmptyState({ icon, title, children, actions, tone = "neutral", fill, className }: EmptyStateProps) {
-  return (
-    <div className={cx("du-artifacts-empty", fill && "du-artifacts-empty-fill", className)} data-tone={tone}>
-      {icon && <span className="du-artifacts-empty-icon">{renderIcon(icon, "xl")}</span>}
-      <strong>{title}</strong>
-      {children && <div className="du-artifacts-empty-text">{children}</div>}
-      {actions && <div className="du-artifacts-empty-actions">{actions}</div>}
-    </div>
-  );
-}
-
-export interface NoticeProps extends HTMLAttributes<HTMLDivElement> {
-  tone?: "neutral" | "accent" | "warning" | "danger" | "success" | "info" | undefined;
-  icon?: IconSource | undefined;
-  actions?: ReactNode;
-  onDismiss?: (() => void) | undefined;
-}
-
-const noticeIcons = { neutral: "info", accent: "sparkle", warning: "warning", danger: "alert", success: "success", info: "info" } as const;
-
-/** 一条贴在内容旁边的说明。失败用 role="alert"，其余安静地出现。 */
-export function Notice({ tone = "neutral", icon, actions, onDismiss, className, children, ...rest }: NoticeProps) {
-  const words = useSharedWords();
-  return (
-    <div role={tone === "danger" ? "alert" : "status"} {...rest} className={cx("du-artifacts-notice", className)} data-tone={tone}>
-      <span className="du-artifacts-notice-icon">{renderIcon(icon ?? noticeIcons[tone], "md")}</span>
-      <div className="du-artifacts-notice-text">{children}</div>
-      {actions && <div className="du-artifacts-notice-actions">{actions}</div>}
-      {onDismiss && <IconButton icon="close" label={words.close} size="xs" onClick={onDismiss} />}
-    </div>
-  );
-}
-
-/** 细进度条。不给 value 就是不知道还有多久。 */
-export function Meter({ value, label, tone = "accent", className }: { value?: number | undefined; label: string; tone?: "accent" | "success" | "danger" | undefined; className?: string | undefined }) {
-  const known = value !== undefined;
-  const part = Math.max(0, Math.min(1, value ?? 0));
-  return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} {...(known ? { "aria-valuenow": Math.round(part * 100) } : {})}
-      className={cx("du-artifacts-meter", className)} data-tone={tone} data-unknown={!known || undefined}>
-      <span style={known ? { transform: `scaleX(${part})` } : undefined} />
-    </div>
-  );
-}
-
-/* ---------- 可拖的分隔 ---------- */
 
 export interface ResizerProps {
   label: string;
@@ -217,10 +153,3 @@ export function Resizer({ label, value, min, max, side, onChange, initial }: Res
   );
 }
 
-/** 把一段话里命中的部分标出来。 */
-export function Marked({ text, query }: { text: string; query: string }) {
-  const needle = query.trim().toLocaleLowerCase();
-  const at = needle ? text.toLocaleLowerCase().indexOf(needle) : -1;
-  if (at < 0) return text;
-  return <>{text.slice(0, at)}<mark className="du-artifacts-mark">{text.slice(at, at + needle.length)}</mark>{text.slice(at + needle.length)}</>;
-}

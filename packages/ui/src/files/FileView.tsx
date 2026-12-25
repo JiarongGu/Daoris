@@ -9,7 +9,7 @@ import { Icon } from "../foundation/icon.tsx";
 import { Button } from "../foundation/button.tsx";
 import "./base.css";
 import "./view.css";
-import { ProgressBar } from "../foundation/loading.tsx";
+import { ProgressBar, Skeleton } from "../foundation/loading.tsx";
 import { extent, fitColumns, resolveColumns, StatusMark } from "./columns.tsx";
 import type { FileColumn, FileColumnId } from "./columns.tsx";
 import { beginFileDrag, isOutsideDrag, readFileDrag, readOutsideFiles, setFileDragImage, useFileDrag, wantsCopy } from "./drag.ts";
@@ -1181,16 +1181,16 @@ function Bones({ layout }: { layout: FileLayout }) {
           <div key={index} className={cx("du-files-row", `du-files-row-${layout}`, "du-files-row-bone")} aria-hidden="true">
             {layout === "grid" ? (
               <div className="du-files-tile">
-                <span className="du-files-bone du-files-tile-thumb" />
+                <Skeleton shape="block" className="du-files-tile-thumb" />
                 <span className="du-files-tile-text">
-                  <span className="du-files-bone" style={{ width: `${58 + ((index * 17) % 34)}%`, height: 11 }} />
-                  <span className="du-files-bone" style={{ width: "34%", height: 9 }} />
+                  <Skeleton width={`${58 + ((index * 17) % 34)}%`} />
+                  <Skeleton width="34%" />
                 </span>
               </div>
             ) : (
               <span className="du-files-cell du-files-cell-name">
-                <span className="du-files-bone" style={{ width: 20, height: 20 }} />
-                <span className="du-files-bone" style={{ width: `${28 + ((index * 23) % 36)}%`, height: 11 }} />
+                <Skeleton shape="block" width={20} height={20} />
+                <Skeleton width={`${28 + ((index * 23) % 36)}%`} />
               </span>
             )}
           </div>

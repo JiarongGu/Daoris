@@ -5,6 +5,7 @@ import { useControlled } from "./hooks.ts";
 import { Icon } from "./icon.tsx";
 import { cx, type Tone } from "./utils.ts";
 import { useWords } from "./words.tsx";
+import { findRanges } from "./search.ts";
 import "./text.css";
 
 export type TextScale = "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
@@ -163,15 +164,21 @@ export function Clamp({ lines = 3, expanded, defaultExpanded = false, onExpanded
 export interface HighlightProps {
   children: string;
   /** 要标出来的词。一句话按空格拆开，每个词都标。 */
-  query: string | readonly string[];
+  query?: string | readonly string[] | undefined;
+  /** 已经知道命中在哪里时直接给位置，例如按拼音首字母找到的。 */
+  ranges?: readonly (readonly [start: number, end: number])[] | undefined;
 }
 
-/** 搜索结果里标出命中的字，不分大小写。 */
-export function Highlight({ children, query }: HighlightProps) {
-  const parts = useMemo(() => {
-    const terms = (typeof query === "string" ? query.split(/\s+/u) : [...query]).filter(Boolean).sort((a, b) => b.length - a.length);
-    if (terms.length === 0) return [children];
-    return children.split(new RegExp(`(${terms.map((term) => term.replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&")).join("|")})`, "giu"));
-  }, [children, query]);
-  return <>{parts.map((part, at) => (at % 2 ? <mark key={at} className="du-foundation-mark">{part}</mark> : part))}</>;
+/** 搜索结果里标出命中的字，大小写和全角半角不论。 */
+export function Highlight({ children, query, ranges }: HighlightProps) {
+  const found = useMemo(() => ranges ?? (query ? findRanges(children, query) : []), [children, query, ranges]);
+  if (!found.length) return <>{children}</>;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of found) {
+    if (start > at) parts.push(children.slice(at, start));
+    parts.push(<mark key={start} className="du-foundation-mark">{children.slice(start, end)}</mark>);
+    at = end;
+  }
+  return <>{parts}{children.slice(at)}</>;
 }

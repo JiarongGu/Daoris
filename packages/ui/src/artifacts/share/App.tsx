@@ -4,7 +4,6 @@ import { useAct } from "../core/act.ts";
 import { formatBytes, hostOf } from "../core/format.ts";
 import { Button, ConfirmButton, CopyButton, cx, Icon, IconButton, renderIcon, useSharedWords, type IconName, type IconSource, Badge } from "../core/foundation.ts";
 import { Popover } from "../../navigation/overlay/Popover.tsx";
-import { EmptyState, Meter, Notice, Time } from "../core/parts.tsx";
 import type { When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/parts.css";
@@ -14,6 +13,10 @@ import { Segments } from "../../foundation/segments.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { NativeSelect } from "../../foundation/input.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";
@@ -88,17 +91,17 @@ export function CapabilityList({ capabilities, onChange, onReset, className }: C
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
   const [moving, setMoving] = useState<string>();
-  if (capabilities.length === 0) return <EmptyState icon="shieldCheck" title={t.app.nothing}><p>{t.app.nothingText}</p></EmptyState>;
+  if (capabilities.length === 0) return <Empty icon="shieldCheck" title={t.app.nothing} description={<p>{t.app.nothingText}</p>} />;
   return (
     <div className={cx("du-artifacts-capabilities", className)}>
-      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
       <ul>
         {capabilities.map((item) => (
           <li key={item.id} data-off={item.state === "denied" || undefined}>
             <Icon name={capabilityIcons[item.kind]} size="md" />
             <div>
               <span>{item.label}</span>
-              <small>{item.state === "ask" ? t.app.willAsk : item.state === "denied" ? t.app.denied : item.lastUsed !== undefined ? <>{t.app.used} <Time at={item.lastUsed} /></> : item.detail ?? t.app.allowed}</small>
+              <small>{item.state === "ask" ? t.app.willAsk : item.state === "denied" ? t.app.denied : item.lastUsed !== undefined ? <>{t.app.used} <Timestamp at={item.lastUsed} /></> : item.detail ?? t.app.allowed}</small>
             </div>
             <Switch label={item.label} checked={item.state === "allowed"} disabled={act.busy && moving === item.id} onChange={(on) => { setMoving(item.id); void act.run(() => onChange(item, on)); }} />
           </li>
@@ -144,11 +147,11 @@ export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExpo
       {quota !== undefined && (
         <div className="du-artifacts-storage-used">
           <span>{t.app.usedOf(formatBytes(used, locale), formatBytes(quota, locale))}</span>
-          <Meter label={t.app.space} value={used / quota} tone={used / quota > 0.9 ? "danger" : "accent"} />
+          <ProgressBar size="sm" max={1} label={t.app.space} value={used / quota} tone={used / quota > 0.9 ? "danger" : "accent"} />
         </div>
       )}
       <Segments size="sm" block label={t.app.whose} value={scope} onChange={setScope} options={[{ value: "mine", label: t.app.mine }, { value: "shared", label: t.app.shared }]} />
-      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
       {shown.length === 0 ? <p className="du-artifacts-quiet">{t.app.noData}</p> : (
         <ul>
           {shown.map((entry) => (
@@ -156,7 +159,7 @@ export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExpo
               <div>
                 {onOpen ? <button type="button" onClick={() => onOpen(entry)}>{entry.label}</button> : <span>{entry.label}</span>}
                 {entry.preview && <code>{entry.preview}</code>}
-                <small>{formatBytes(entry.bytes, locale)}{entry.updatedAt !== undefined && <> · <Time at={entry.updatedAt} /></>}</small>
+                <small>{formatBytes(entry.bytes, locale)}{entry.updatedAt !== undefined && <> · <Timestamp at={entry.updatedAt} /></>}</small>
               </div>
               {onDelete && <IconButton icon="trash" label={t.app.deleteEntry(entry.label)} size="xs" onClick={() => void act.run(() => onDelete(entry))} />}
             </li>
@@ -199,15 +202,15 @@ export function LiveStatus({ state, at, sources = [], onRefresh, interval, inter
   const shown = act.busy ? "refreshing" : act.problem ? "failed" : state;
   return (
     <Popover label={t.live.title} align="end" trigger={
-      <button type="button" className="du-artifacts-live" data-state={shown}><i aria-hidden="true" /><span>{t.live[shown]}</span>{at !== undefined && shown !== "refreshing" && <Time at={at} />}</button>
+      <button type="button" className="du-artifacts-live" data-state={shown}><i aria-hidden="true" /><span>{t.live[shown]}</span>{at !== undefined && shown !== "refreshing" && <Timestamp at={at} />}</button>
     }>
       <div className="du-artifacts-live-panel">
-        {act.problem && <Notice tone="danger">{act.problem}</Notice>}
+        {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
         {sources.length > 0 && (
           <ul>
             {sources.map((source) => (
               <li key={source.id} data-problem={Boolean(source.problem) || undefined}>
-                {renderIcon(source.icon ?? "plug", "md")}<span>{source.label}{source.problem && <small>{source.problem}</small>}</span>{source.at !== undefined && <Time at={source.at} />}
+                {renderIcon(source.icon ?? "plug", "md")}<span>{source.label}{source.problem && <small>{source.problem}</small>}</span>{source.at !== undefined && <Timestamp at={source.at} />}
               </li>
             ))}
           </ul>
@@ -249,7 +252,7 @@ export function LeaveDialog({ address, onClose, onOpen, onTrust }: LeaveDialogPr
         <code>{address && at >= 0 ? <>{address.slice(0, at)}<b>{host}</b>{address.slice(at + host.length)}</> : address}</code>
         <CopyButton value={address ?? ""} />
       </div>
-      {act.problem && <Notice tone="danger">{act.problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
       {onTrust && <label className="du-artifacts-gate-remember"><CheckInput checked={trust} onChange={setTrust} />{t.leave.trust(host)}</label>}
     </Dialog>
   );

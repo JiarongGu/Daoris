@@ -7,12 +7,13 @@ import { cx, type Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Meta, Notice, Section } from "../parts/basics.tsx";
+import { Meta, Section } from "../parts/basics.tsx";
 import { layerRepositories, reach, route } from "./graph.ts";
 import type { Repository } from "./types.ts";
 import "../parts/parts.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./projects.css";
 
 const stateTone: Record<NonNullable<Repository["state"]>, Tone> = { clean: "neutral", changed: "warning", ahead: "info", behind: "warning", missing: "danger", syncing: "info" };
@@ -70,8 +71,8 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
 
   return (
     <Section id={id} className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
-      {cycle.length > 0 && <Notice tone="warning">{w.cycle(names(cycle))}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {cycle.length > 0 && <Callout size="sm" tone="warning">{w.cycle(names(cycle))}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {repositories.length === 0 ? <Empty art={<Icon name="branch" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} /> : (
         <div ref={board} className="du-context-repos" onPointerLeave={() => setFocus(undefined)}>
           <svg aria-hidden="true" className="du-context-repo-lines">

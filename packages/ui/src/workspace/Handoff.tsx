@@ -10,8 +10,8 @@ import { PersonLine } from "./People.tsx";
 import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
 import { dueInfo, fullTime, relativeTime } from "./internal/time.ts";
-import { Notice } from "./internal/Feedback.tsx";
 import "./styles/base.css";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/review.css";
 
 export type HandoffState = "draft" | "offered" | "accepted" | "returned" | "withdrawn";
@@ -145,7 +145,7 @@ export function Handoff({
           })}
         </ul>
       )}
-      {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
+      {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
       {answering && returning && (
         <div className="du-workspace-decide">
           <label className="du-workspace-field">

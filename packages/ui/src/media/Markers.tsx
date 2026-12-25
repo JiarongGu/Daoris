@@ -3,7 +3,6 @@ import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Trouble } from "./controls.tsx";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
@@ -11,6 +10,7 @@ import type { Marker, MarkerTone } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
 import "./styles/markers.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/wave.css";
 
 export interface MarkerListProps {
@@ -133,7 +133,7 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
             </li>
           ))}
         </ul>
-      ) : empty ?? <Trouble icon="flag" compact>{words.markerEmpty}</Trouble>}
+      ) : empty ?? <Empty icon="flag" size="line" title={words.markerEmpty} />}
       {gone && onChange && (
         <div className="du-media-marker-gone" role="status">
           <span>{words.markerRemoved(gone.label)}</span>

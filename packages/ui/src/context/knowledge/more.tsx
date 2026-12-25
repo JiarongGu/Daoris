@@ -8,8 +8,7 @@ import { useTask } from "../core/hooks.ts";
 import { compactNumber, estimateTokens, matches, percent } from "../core/text.ts";
 import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { hueStyle, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { hueStyle, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
 import { kindIcon } from "./library.tsx";
 import type { KnowledgeDetails, KnowledgeItem, KnowledgePassage, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
@@ -18,6 +17,10 @@ import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area, Input } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "../projects/projects.css";
 
 export interface KnowledgeCapacityProps extends RootProps {
@@ -79,7 +82,7 @@ export function KnowledgeNoteDialog({ note, onSubmit, onClose }: KnowledgeNoteDi
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{note ? common.save : w.noteAdd}</Button></>}>
       <div className="du-context-stack">
         <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={setTitle} />}</Field>
-        <Field label={w.noteBody} error={tried && !text.trim() && common.required} side={text && `${common.about} ${common.tokens(compactNumber(estimateTokens(text)))}`}>
+        <Field label={w.noteBody} error={tried && !text.trim() && common.required} action={text && `${common.about} ${common.tokens(compactNumber(estimateTokens(text)))}`}>
           {(field) => <Area {...field} data-autofocus="" autoFocus minRows={10} maxRows={18} value={text} placeholder={w.noteBodyPlaceholder} onChange={setText} />}
         </Field>
       </div>
@@ -114,26 +117,26 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
         <Icon name={kindIcon[item.kind]} size="xl" className="du-context-faint" />
         <div className="du-context-grow">
           <h2 className="du-context-detail-title">{item.title}</h2>
-          <Meta><span>{w.kinds[item.kind]}</span>{item.source && <span>{item.source}</span>}{item.tokens !== undefined && <span>{common.tokens(compactNumber(item.tokens))}</span>}{item.updatedAt !== undefined && <Moment at={item.updatedAt} />}</Meta>
+          <Meta><span>{w.kinds[item.kind]}</span>{item.source && <span>{item.source}</span>}{item.tokens !== undefined && <span>{common.tokens(compactNumber(item.tokens))}</span>}{item.updatedAt !== undefined && <Timestamp at={item.updatedAt} />}</Meta>
         </div>
         <div className="du-context-actions">
           {onEdit && <Button size="sm" icon="edit" onClick={onEdit}>{common.edit}</Button>}
           {onOpenSource && <Button size="sm" icon="external" onClick={onOpenSource}>{w.openSource}</Button>}
         </div>
       </header>
-      {item.problem && <Notice tone={item.status === "failed" ? "danger" : "warning"}>{item.problem}</Notice>}
+      {item.problem && <Callout size="sm" tone={item.status === "failed" ? "danger" : "warning"}>{item.problem}</Callout>}
       {onUseChange && (
         <div className="du-context-row du-context-wrap">
           <Segments label={w.use} value={item.use ?? "search"} onChange={(use) => void task.run(() => onUseChange(use))} options={(["always", "search", "off"] as const).map((value) => ({ value, label: w.uses[value] }))} />
           <span className="du-context-note">{w.useHints[item.use ?? "search"]}</span>
         </div>
       )}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <Section level={3} title={w.text} description={w.textHint}>
         <Load status={status} filled={Boolean(details)} error={error} onRetry={onRetry}>
           {details && details.passages.length > 3 && <SearchField label={w.search} value={query} onChange={setQuery} />}
           <div className="du-context-lines du-context-passages" tabIndex={0} role="region" aria-label={w.text}>
-            {shown.map((each) => <div key={each.id} className="du-context-passage">{each.locator && <span className="du-context-label">{each.locator}</span>}<div className="du-context-text"><Marked text={each.text} query={query} /></div></div>)}
+            {shown.map((each) => <div key={each.id} className="du-context-passage">{each.locator && <span className="du-context-label">{each.locator}</span>}<div className="du-context-text"><Highlight query={query}>{each.text}</Highlight></div></div>)}
             {details && shown.length === 0 && <p className="du-context-note du-context-pad">{common.nothingFound(query)}</p>}
           </div>
         </Load>
@@ -146,7 +149,7 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
                 <li key={origin.id} className="du-context-thread du-context-hit">
                   <Icon name={originIcon[origin.kind]} size="md" className="du-context-faint" />
                   <div className="du-context-grow">{onOpenUse ? <button type="button" className="du-context-cover du-context-clip du-context-block" onClick={() => onOpenUse(origin)}>{origin.title}</button> : origin.title}{origin.quote && <p className="du-context-note du-context-clip">{origin.quote}</p>}</div>
-                  {origin.at !== undefined && <Moment at={origin.at} className="du-context-faint du-context-small" />}
+                  {origin.at !== undefined && <Timestamp at={origin.at} className="du-context-faint du-context-small" />}
                 </li>
               ))}
             </ul>
@@ -186,7 +189,7 @@ export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], clas
     <Section id={id} className={className} level={3} title={w.title} description={w.hint}>
       <div className="du-context-toolbar"><SearchField label={w.label} value={query} onChange={setQuery} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); run(query); } }} loading={task.pending} /><Button busy={task.pending} disabled={!query.trim()} onClick={() => run(query)}>{w.run}</Button></div>
       {!found && examples.length > 0 && <div className="du-context-actions">{examples.map((each) => <Button key={each} size="xs" variant="soft" onClick={() => run(each)}>{each}</Button>)}</div>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div aria-live="polite">
         {found && found.passages.length === 0 && <Empty art={<Icon name="search" size="xl" />} title={w.none} description={w.noneHint} />}
         {found && found.passages.length > 0 && (
@@ -202,7 +205,7 @@ export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], clas
                     <span className="du-context-grow" />
                     {each.taken === false ? onAlways && <Button size="xs" variant="ghost" action={() => task.run(() => onAlways(each))}>{w.always}</Button> : <Badge tone="success">{w.taken}</Badge>}
                   </div>
-                  <div className="du-context-text du-context-small"><Marked text={each.text} query={found.query} /></div>
+                  <div className="du-context-text du-context-small"><Highlight query={found.query}>{each.text}</Highlight></div>
                 </li>
               ))}
             </ol>

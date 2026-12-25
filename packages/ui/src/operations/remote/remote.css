@@ -1,7 +1,6 @@
 .du-operations-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-2h); padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--_soft); color: var(--_ink); }
 .du-operations-link > span { display: flex; flex: 1 1 220px; flex-wrap: wrap; gap: 0 var(--du-space-2h); min-width: 0; }
 .du-operations-link strong { font-weight: var(--du-weight-medium); }
-.du-operations-link > .du-operations-problem { flex: 1 0 100%; }
 
 .du-operations-pairing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-4) var(--du-space-5); padding: var(--du-space-3h) var(--du-space-4); border-radius: var(--du-radius); background-color: var(--du-sunken); }
 .du-operations-pairing > :last-child { display: grid; flex: 1 1 240px; gap: var(--du-space-2h); min-width: 0; }
@@ -20,3 +19,5 @@
 .du-operations-device-words { display: grid; flex: 1; min-width: 0; }
 .du-operations-device-words > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
 .du-operations-device-words > small { color: var(--du-subtle); }
+
+.du-operations-link > .du-foundation-callout { flex: 1 0 100%; }

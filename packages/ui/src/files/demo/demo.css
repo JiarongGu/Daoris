@@ -7,18 +7,6 @@
   min-width: 0;
 }
 
-:where(.du-files-root) .du-files-demo-chapter > h2 {
-  font-size: var(--du-text-xl);
-  font-weight: var(--du-weight-strong);
-}
-
-:where(.du-files-root) .du-files-demo-chapter > p {
-  max-width: 44em;
-  margin: var(--du-space-1) 0 var(--du-space-4);
-  color: var(--du-subtle);
-  font-size: var(--du-text-md);
-}
-
 .du-files-demo-bar {
   display: flex;
   flex-wrap: wrap;

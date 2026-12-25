@@ -1,7 +1,6 @@
 /* 只给示例用的版面。组件自己的样式不在这里。 */
 .du-artifacts-demo { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--du-bg); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); }
 .du-artifacts-demo[data-full] { height: 100vh; min-height: 560px; }
-.du-artifacts-demo-head button:is([aria-selected="true"], [aria-pressed="true"]) { background-color: var(--du-active); color: var(--du-ink); font-weight: var(--du-weight-medium); }
 .du-artifacts-demo-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: var(--du-space-3h) var(--du-space-4); }
 .du-artifacts-demo:not([data-full]) .du-artifacts-demo-body { padding: var(--du-space-6) var(--du-space-8) var(--du-space-10); }
 

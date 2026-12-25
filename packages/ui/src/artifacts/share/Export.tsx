@@ -3,12 +3,13 @@ import { useAct } from "../core/act.ts";
 import { ControlList, controlDefault, missingControls, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
 import { formatBytes, safeFileName } from "../core/format.ts";
 import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSource } from "../core/foundation.ts";
-import { Meter, Notice } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { NativeSelect, Input } from "../../foundation/input.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
 import "./export.css";
 
 export interface ExportFormat {
@@ -108,10 +109,10 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
       footer={running
         ? <>{onCancel && <Button onClick={() => void onCancel()}>{t.export.cancel}</Button>}<Button variant="solid" busy busyLabel={t.export.running}>{t.export.start}</Button></>
         : <><Button variant="ghost" onClick={onClose}>{t.common.cancel}</Button><Button variant="solid" icon="download" disabled={!format} onClick={start}>{problem ? t.export.retry : t.export.start}</Button></>}
-      footerStart={running && <Meter label={t.export.running} value={job?.status === "running" ? job.value : undefined} />}>
+      footerStart={running && <ProgressBar size="sm" max={1} label={t.export.running} value={job?.status === "running" ? job.value : undefined} />}>
       <div className="du-artifacts-export-grid" data-options={Boolean(format?.options?.length) || undefined}>
         <div>
-          {problem && <Notice tone="danger">{problem}</Notice>}
+          {problem && <Callout size="sm" tone="danger">{problem}</Callout>}
           <RadioGroup layout="cards" size="sm" aria-label={t.export.format} value={formatId} disabled={running} onChange={(id) => { setFormat(id); setChecked(false); }}
             options={formats.map((item) => ({ value: item.id, label: item.label, description: item.detail ?? `.${item.extension}`, icon: item.icon ?? "file", disabledReason: item.disabledReason }))} />
         </div>
@@ -208,7 +209,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
       footer={<><Button variant="ghost" disabled={act.busy} onClick={onClose}>{t.common.cancel}</Button>
         <Button variant="solid" tone={existing !== undefined && answer === "replace" ? "danger" : "accent"} busy={act.busy} disabled={!clean || !place} onClick={() => void save()}>{existing !== undefined && answer === "replace" ? t.saveAs.replace : t.common.save}</Button></>}>
       <div className="du-artifacts-controls">
-        {act.problem && <Notice tone="danger">{act.problem}</Notice>}
+        {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
         <div className="du-artifacts-control">
           <label htmlFor={id}>{t.export.name}</label>
           <span className="du-artifacts-suffix">
@@ -241,7 +242,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
         </div>
         {existing !== undefined && (
           <div role="group" aria-label={t.saveAs.conflict} className={cx("du-artifacts-conflict")}>
-            <Notice tone="warning"><p>{t.saveAs.exists(full)}</p>{existing && <small>{existing}</small>}</Notice>
+            <Callout size="sm" tone="warning"><p>{t.saveAs.exists(full)}</p>{existing && <small>{existing}</small>}</Callout>
             <RadioGroup layout="cards" size="sm" aria-label={t.saveAs.conflict} value={answer} onChange={(value) => setAnswer(value as "keep-both" | "replace")}
               options={[{ value: "keep-both", label: t.saveAs.keepBoth, description: t.saveAs.keepBothAbout }, { value: "replace", label: t.saveAs.replace, description: t.saveAs.replaceAbout }]} />
           </div>

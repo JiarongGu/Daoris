@@ -64,7 +64,6 @@
 
 .du-operations-batch { position: sticky; z-index: var(--du-z-sticky); bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); margin: var(--du-space-2h) var(--du-space-1) var(--du-space-1); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-3h); border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-raised); box-shadow: var(--du-shadow-2); animation: var(--du-motion-rise); }
 .du-operations-batch > strong { flex: 1 0 auto; font-weight: var(--du-weight-medium); }
-.du-operations-batch > .du-operations-problem { flex: 1 0 100%; }
 
 .du-operations-skeleton { display: grid; gap: var(--du-space-5); padding: var(--du-space-3h) var(--du-space-3); }
 .du-operations-skeleton > span { display: flex; align-items: center; gap: var(--du-space-3); animation: var(--du-motion-breathe); }
@@ -133,3 +132,5 @@
 .du-operations-points-title > svg { color: var(--du-accent); }
 .du-operations-points small { display: flex; flex-wrap: wrap; gap: 0 var(--du-space-2h); color: var(--du-subtle); }
 .du-operations-points-acts { display: flex; align-items: center; gap: var(--du-space-half); }
+
+.du-operations-batch > .du-foundation-callout { flex: 1 0 100%; }

@@ -11,7 +11,6 @@ import { TerminalReading, type TerminalFilter, type TerminalReadingOptions } fro
 import { TerminalBuffer } from "../core/terminal.ts";
 import type { DeveloperSize } from "../core/text.ts";
 import { typing, useControlled } from "../hooks/basics.ts";
-import { Blank } from "../parts/controls.tsx";
 import { FindBar } from "../parts/find.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
@@ -19,6 +18,7 @@ import { TerminalText } from "./TerminalText.tsx";
 import "../styles/base.css";
 import type { MenuEntry } from "../../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/terminal.css";
 
 export type TerminalState = "idle" | "running" | "done" | "failed" | "stopped";
@@ -223,7 +223,7 @@ export function TerminalView(props: TerminalViewProps) {
         </div>
       )}
       {empty ? (
-        <Blank icon={running ? undefined : "terminal"} busy={running} title={emptyLabel ?? (running ? words.waitingOutput : words.noOutput)}>{emptyHint}</Blank>
+        <Empty icon={running ? undefined : "terminal"} busy={running} title={emptyLabel ?? (running ? words.waitingOutput : words.noOutput)} description={emptyHint} />
       ) : (
         <div className="du-developer-body">
           <TerminalText reading={reading} label={said} lineNumbers={lineNumbers} times={times} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />

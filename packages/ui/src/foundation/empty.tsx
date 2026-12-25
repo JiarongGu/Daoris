@@ -2,6 +2,8 @@ import { useId, type HTMLAttributes, type ReactElement, type ReactNode } from "r
 import { Button, CopyButton } from "./button.tsx";
 import { Disclosure } from "./disclosure.tsx";
 import { Illustration, type IllustrationName } from "./illustration.tsx";
+import { renderIcon, type IconSource } from "./icon.tsx";
+import { Spinner } from "./spinner.tsx";
 import { cx } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./empty.css";
@@ -13,20 +15,29 @@ export interface EmptyProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"
   description?: ReactNode;
   /** 画的名字，或自己的图。 */
   art?: IllustrationName | ReactElement;
+  /** 不要画，只要一个图标。 */
+  icon?: IconSource | undefined;
+  /** 坏了用 danger，读屏会马上念。 */
+  tone?: "neutral" | "danger" | undefined;
+  /** 还在等：图标换成转圈。 */
+  busy?: boolean | undefined;
+  /** 撑满所在的区域，居中。 */
+  fill?: boolean | undefined;
   /** 主操作放第一个。 */
   actions?: ReactNode;
   /** page 占一整页；panel 放在侧栏或卡片里；line 只有一行。 */
   size?: "page" | "panel" | "line";
 }
 
-export function Empty({ title, description, art, actions, size = "panel", className, children, ...rest }: EmptyProps) {
+export function Empty({ title, description, art, icon, tone = "neutral", busy, fill, actions, size = "panel", className, children, ...rest }: EmptyProps) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} {...rest} className={cx("du-foundation-empty", `du-foundation-empty-${size}`, className)}>
+    <div {...(tone === "danger" ? { role: "alert" } : busy ? { role: "status" } : { role: "group", "aria-labelledby": id })} aria-busy={busy} {...rest} data-tone={tone} data-fill={fill || undefined} className={cx("du-foundation-empty", `du-foundation-empty-${size}`, className)}>
+      {busy ? <Spinner size={size === "line" ? "sm" : "lg"} /> : icon && (size === "line" ? renderIcon(icon, "md") : <span className="du-foundation-empty-icon">{renderIcon(icon, "xl")}</span>)}
       {size !== "line" && (typeof art === "string" ? <Illustration name={art} size={size === "page" ? 128 : 92} /> : art)}
       <div className="du-foundation-empty-words">
         <p id={id} className="du-foundation-empty-title">{title}</p>
-        {description && <p className="du-foundation-empty-description">{description}</p>}
+        {description && <div className="du-foundation-empty-description">{description}</div>}
       </div>
       {actions && <div className="du-foundation-empty-actions">{actions}</div>}
       {children}

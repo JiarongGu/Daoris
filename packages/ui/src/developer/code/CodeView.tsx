@@ -17,7 +17,7 @@ import { typing, useControlled, useHighlighter, useLanguageName, useLatest, useW
 import { rangeOf, strideOf, useRowDrag, useSelectionHold, type RowCursor } from "../hooks/lines.ts";
 import { useNearEnd } from "../hooks/follow.ts";
 import { useVirtualRows, type ScrollAlign } from "../hooks/virtual.ts";
-import { Blank, CodeSkeleton } from "../parts/controls.tsx";
+import { CodeSkeleton } from "../parts/controls.tsx";
 import { FindBar, GotoBar, selectedText, useFindState } from "../parts/find.tsx";
 import { LineText, type Mark } from "../parts/line.tsx";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
@@ -27,6 +27,7 @@ import { useWords } from "../words.ts";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { MenuAt, type MenuEntry, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/code.css";
 
 export interface CodeDiagnostic {
@@ -582,8 +583,8 @@ export function CodeView(props: CodeViewProps) {
       {notice && <div className="du-developer-notice">{notice}</div>}
       {status === "loading" ? <CodeSkeleton label={words.loading} />
         : status === "failed" ? (
-          <Blank icon="failure" tone="danger" title={words.codeFailed} action={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>}>{problem}</Blank>
-        ) : empty ? <Blank icon="file" title={words.emptyFile} />
+          <Empty icon="failure" tone="danger" title={words.codeFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />
+        ) : empty ? <Empty icon="file" title={words.emptyFile} />
           : (
             <div className="du-developer-body">
               <div

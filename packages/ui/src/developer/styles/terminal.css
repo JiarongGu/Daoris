@@ -36,7 +36,6 @@ code.du-developer-term-title { font-family: var(--du-font-mono); font-weight: va
 .du-developer-terminal[data-fit] > .du-developer-body { flex: none; padding-block: var(--du-space-2); }
 .du-developer-terminal[data-fit] > .du-developer-body > .du-developer-scroller { flex: none; max-height: calc(var(--du-developer-fit) * var(--du-developer-row)); padding-block: 0; }
 .du-developer-terminal[data-fit="whole"] > .du-developer-body > .du-developer-scroller { max-height: 72vh; }
-.du-developer-terminal[data-fit] > .du-developer-blank { min-height: 0; padding: var(--du-space-4); }
 
 /* 行的底色也铺在行号下面，横着滚时行号不透 */
 .du-developer-term-row { background: var(--_tint, transparent); }
@@ -128,3 +127,5 @@ code.du-developer-term-title { font-family: var(--du-font-mono); font-weight: va
 .du-developer-prompt-field > span > i { color: var(--du-faint); font-style: normal; }
 .du-developer-prompt-field > textarea { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; resize: none; border: 0; outline: 0; background: none; color: var(--du-ink); font: inherit; }
 .du-developer-prompt-field > textarea::placeholder { color: var(--du-faint); font-family: var(--du-font); }
+
+.du-developer-terminal[data-fit] > .du-foundation-empty { padding: var(--du-space-4); }

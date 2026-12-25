@@ -2,10 +2,13 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useAct } from "../core/act.ts";
 import { findVersion, versionNumber } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, Badge } from "../core/foundation.ts";
-import { Byline, EditableTitle, EmptyState, Notice, Time } from "../core/parts.tsx";
+import { Byline, EditableTitle } from "../core/parts.tsx";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "./versions.css";
 
 export interface VersionStepperProps {
@@ -64,13 +67,13 @@ export function VersionNotice({ versions, value, onLatest, onRestore, onCompare 
   const { version } = spot;
   if (!version || spot.latest) return null;
   return (
-    <Notice tone={act.problem ? "danger" : "info"} icon="history" className="du-artifacts-version-notice" actions={<>
+    <Callout size="sm" tone={act.problem ? "danger" : "info"} icon="history" className="du-artifacts-version-notice" actions={<>
       {onCompare && <Button size="xs" variant="ghost" onClick={onCompare}>{t.version.compareLatest}</Button>}
       {onRestore && <Button size="xs" hint={t.version.restoreHint} busy={act.busy} onClick={() => void act.run(version)}>{t.version.restore}</Button>}
       <Button size="xs" variant="solid" tone="neutral" onClick={onLatest}>{t.version.toLatest}</Button>
     </>}>
       {act.problem ?? t.version.viewingOld(spot.number, versionNumber(versions, versions[versions.length - 1] ?? version))}
-    </Notice>
+    </Callout>
   );
 }
 
@@ -100,7 +103,7 @@ export function VersionHistory({ versions, value, onChange, onRestore, onCompare
   const act = useAct((work: () => unknown) => work());
   const more = useAct(onLoadMore);
 
-  if (versions.length === 0) return <EmptyState icon="history" title={t.version.none}><p>{t.version.noneText}</p></EmptyState>;
+  if (versions.length === 0) return <Empty icon="history" title={t.version.none} description={<p>{t.version.noneText}</p>} />;
 
   const walk = (event: KeyboardEvent) => {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -112,7 +115,7 @@ export function VersionHistory({ versions, value, onChange, onRestore, onCompare
 
   return (
     <div className={cx("du-artifacts-history", className)}>
-      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
       <ol ref={list} onKeyDown={walk}>
         {[...versions].reverse().map((version) => {
           const number = versionNumber(versions, version);
@@ -152,7 +155,7 @@ export function VersionHistory({ versions, value, onChange, onRestore, onCompare
               {version.problem && <p className="du-artifacts-history-problem"><Icon name="alert" size="sm" />{version.problem}</p>}
               <div className="du-artifacts-history-meta">
                 {version.by && <Byline actor={version.by} size="xs" />}
-                {version.at !== undefined && <Time at={version.at} />}
+                {version.at !== undefined && <Timestamp at={version.at} />}
                 {version.changes && <ChangeCount {...version.changes} />}
               </div>
             </li>

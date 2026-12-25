@@ -55,6 +55,25 @@ export function SkeletonText({ lines = 3, className }: SkeletonTextProps) {
   );
 }
 
+export interface SkeletonRowsProps {
+  rows?: number;
+  /** 读屏听到的话，说在等什么。 */
+  label?: string | undefined;
+  className?: string | undefined;
+}
+
+/** 一列还没到的条目：每行一个圆、两条字。 */
+export function SkeletonRows({ rows = 4, label, className }: SkeletonRowsProps) {
+  const words = useWords();
+  return (
+    <div role="status" aria-label={label ?? words.loading} className={cx("du-foundation-skeleton-rows", className)}>
+      {Array.from({ length: rows }, (_, at) => (
+        <div key={at} aria-hidden="true"><Skeleton shape="circle" width={20} /><span><Skeleton width={["62%", "78%", "48%", "70%"][at % 4]!} /><Skeleton width={["38%", "26%", "44%", "30%"][at % 4]!} /></span></div>
+      ))}
+    </div>
+  );
+}
+
 export interface PendingProps extends HTMLAttributes<HTMLDivElement> {
   busy: boolean;
   /** 第一次加载时的占位，通常是几个 Skeleton。不给就把旧内容压淡，留在原处。 */

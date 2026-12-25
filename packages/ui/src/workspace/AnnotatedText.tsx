@@ -10,8 +10,9 @@ import { layoutNotes, resolveAnchor, segmentText } from "./discussionModel.ts";
 import { CommentComposer, DiscussionThread } from "./Discussion.tsx";
 import { useAnnouncer, useControlled, useWidth } from "./internal/hooks.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { LiveRegion, Skeleton } from "./internal/Feedback.tsx";
+import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
 import "./styles/discussion.css";
 
 export interface AnnotatedTextProps extends Pick<DiscussionThreadProps, "onReply" | "onResolvedChange" | "onEdit" | "onDelete" | "onRetry"> {
@@ -289,7 +290,7 @@ export function AnnotatedText({
     );
   };
 
-  if (loading) return <section className="du-workspace-root du-workspace-annotated"><Skeleton rows={6} label="正在载入正文" /></section>;
+  if (loading) return <section className="du-workspace-root du-workspace-annotated"><SkeletonRows rows={6} label="正在载入正文" /></section>;
 
   return (
     <section ref={root} className="du-workspace-root du-workspace-annotated" aria-label={label} data-side={side || undefined}>

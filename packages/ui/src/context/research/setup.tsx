@@ -7,14 +7,15 @@ import { cx, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Fold, Notice, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { Fold, Section } from "../parts/basics.tsx";
 import type { ResearchDepth } from "./types.ts";
 import "../parts/parts.css";
 import "../projects/projects.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox, RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Area, Input } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./research.css";
 
 export interface ResearchPlace { id: string; label: string; description?: string; icon?: IconSource; /** 用不了的原因，例如没连接。 */ blocked?: string }
@@ -76,7 +77,7 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
           {(["only", "avoid"] as const).map((key) => <Field key={key} label={w[key]} optional error={badSite(request[key]) && w.badSite(badSite(request[key])!)}>{(field) => <Input {...field} value={text[key]} placeholder={w.sitesPlaceholder} spellCheck={false} onChange={(next) => setText({ ...text, [key]: next })} onBlur={() => set({ [key]: sites(text[key]) })} />}</Field>)}
         </div>
       </Fold>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions du-context-end"><Button type="submit" variant="solid" icon="search" busy={task.pending} shortcut="mod+enter">{w.start}</Button></div>
     </form>
   );
@@ -122,7 +123,7 @@ export function ResearchQuestions({ questions: list, onAnswer, onSkip, className
           );
         })}
       </ol>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions"><span className="du-context-note du-context-grow">{w.answered(done, list.length)}</span>{onSkip && <Button variant="ghost" action={() => task.run(onSkip)}>{w.skip}</Button>}<Button variant="solid" disabled={done === 0} action={() => task.run(() => onAnswer(all))}>{w.go}</Button></div>
     </Section>
   );
@@ -187,7 +188,7 @@ export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => 
           </li>
         ))}
       </ol>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions"><Button size="sm" variant="ghost" icon="plus" onClick={() => insert(steps.length)}>{w.add}</Button><span className="du-context-grow" />{onStart && <Button variant="solid" disabledReason={real.length === 0 ? w.empty : undefined} action={() => task.run(onStart)}>{w.start}</Button>}</div>
     </Section>
   );

@@ -31,13 +31,6 @@
 }
 
 .du-operations-card[data-flush] { padding: var(--du-space-3h) 0 var(--du-space-1h); }
-.du-operations-card[data-flush] > .du-operations-head { padding-inline: var(--du-space-4); }
-.du-operations-head { display: flex; align-items: flex-start; gap: var(--du-space-2h); margin-bottom: var(--du-space-3); }
-.du-operations-head-icon { display: inline-flex; margin-top: var(--du-space-half); color: var(--_ink); }
-.du-operations-head-words { flex: 1; min-width: 0; }
-.du-operations-head-words > h3 { font-size: var(--du-text-md); overflow-wrap: anywhere; }
-.du-operations-head-words > p { color: var(--du-subtle); overflow-wrap: anywhere; }
-.du-operations-head-aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); max-width: 60%; }
 .du-operations-quiet { color: var(--du-subtle); }
 .du-operations-mono { font-family: var(--du-font-mono); font-size: 0.95em; overflow-wrap: anywhere; }
 .du-operations-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-2h); min-width: 0; }
@@ -49,18 +42,11 @@
 /* ---- 标签 ---- */
 /* ---- 时间与人 ---- */
 .du-operations-time { color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.du-operations-who { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; max-width: 100%; vertical-align: middle; }
-.du-operations-who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-operations-who > small { overflow: hidden; color: var(--du-subtle); text-overflow: ellipsis; white-space: nowrap; }
 .du-operations-delta { display: inline-flex; gap: var(--du-space-1h); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .du-operations-delta > ins { color: var(--du-success-ink); }
 .du-operations-delta > del { color: var(--du-danger-ink); }
 
 /* ---- 报错与空白 ---- */
-.du-operations-problem { display: flex; align-items: flex-start; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-2h) !important; border-radius: var(--du-radius-sm); background-color: var(--du-danger-soft); color: var(--du-danger-ink); overflow-wrap: anywhere; }
-.du-operations-problem > svg { margin-top: var(--du-space-half); }
-.du-operations-problem > span { flex: 1; min-width: 0; }
-.du-operations-problem > .du-foundation-button { margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1) * -1) calc(var(--du-space-half) * -1) 0; color: inherit; }
 
 /* ---- 可以选的一行：地点、接手的人、恢复办法都用它 ---- */
 .du-operations-options { display: grid; gap: var(--du-space-1h); }

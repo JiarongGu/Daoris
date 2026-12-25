@@ -2,11 +2,12 @@ import { Input } from "../../foundation/input.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, useDelayed } from "../core/foundation.ts";
-import { EmptyState, Meter } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactStatus, GenerationProgress, RuntimeProblem } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./stage.css";
 import "../core/controls.css";
+import { ProgressBar } from "../../foundation/loading.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../revise/ask.css";
 
 export interface StageProblem {
@@ -55,32 +56,30 @@ export function ArtifactStage({
   if (status === "generating") body = live ?? (has ? children : <StageSkeleton kind={kind} />);
   else if (status === "failed") {
     body = (
-      <EmptyState fill tone="danger" icon="alert" title={problem?.title ?? t.stage.failed}
+      <Empty fill tone="danger" icon="alert" title={problem?.title ?? t.stage.failed}
         actions={<>
           {onRetry && <Button variant={onRepair ? "outline" : "solid"} icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.stage.retry}</Button>}
           {onFallback && <Button variant="ghost" icon="history" onClick={() => void act.run(onFallback)}>{fallbackLabel ?? t.stage.fallback}</Button>}
-        </>}>
-        <p>{act.problem ?? problem?.message ?? t.stage.failedText}</p>
+        </>} description={<><p>{act.problem ?? problem?.message ?? t.stage.failedText}</p>
         {problem?.detail && <ProblemDetail text={problem.detail} />}
-        {onRepair && <RepairBox onRepair={onRepair} />}
-      </EmptyState>
+        {onRepair && <RepairBox onRepair={onRepair} />}</>} />
     );
   } else if (status === "blocked") {
-    body = <EmptyState fill icon="shield" title={problem?.title ?? t.stage.blocked} actions={blockedActions}><p>{problem?.message ?? t.stage.blockedText}</p></EmptyState>;
+    body = <Empty fill icon="shield" title={problem?.title ?? t.stage.blocked} actions={blockedActions} description={<p>{problem?.message ?? t.stage.blockedText}</p>} />;
   } else if (status === "stopped" && !has) {
     body = (
-      <EmptyState fill icon="circlePause" title={t.stage.stopped} actions={<>
+      <Empty fill icon="circlePause" title={t.stage.stopped} actions={<>
         {onResume && <Button variant="solid" icon="play" busy={act.busy} onClick={() => void act.run(onResume)}>{t.stage.resume}</Button>}
         {onRetry && <Button icon="refresh" onClick={() => void act.run(onRetry)}>{t.stage.retry}</Button>}
-      </>}><p>{act.problem ?? t.stage.stoppedText}</p></EmptyState>
+      </>} description={<p>{act.problem ?? t.stage.stoppedText}</p>} />
     );
   } else if (!has) {
-    body = <EmptyState fill icon="eye" title={t.stage.empty}><p>{t.stage.emptyText}</p></EmptyState>;
+    body = <Empty fill icon="eye" title={t.stage.empty} description={<p>{t.stage.emptyText}</p>} />;
   }
 
   return (
     <div className={cx("du-artifacts-stage", className)} data-status={status} aria-busy={status === "generating" || Boolean(loading)}>
-      {(dim || status === "generating") && <Meter className="du-artifacts-stage-meter" label={progress?.label ?? t.stage.loading} value={status === "generating" ? progress?.value : undefined} />}
+      {(dim || status === "generating") && <ProgressBar size="sm" max={1} className="du-artifacts-stage-meter" label={progress?.label ?? t.stage.loading} value={status === "generating" ? progress?.value : undefined} />}
       <div className="du-artifacts-stage-body" data-dim={dim || undefined}>{body}</div>
       {status === "generating" && (
         <div role="status" className="du-artifacts-stage-chip">

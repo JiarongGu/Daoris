@@ -13,9 +13,11 @@ import { Avatar } from "./People.tsx";
 import { useAnnouncer, useControlled, useNow } from "./internal/hooks.ts";
 import { hasModifier, isComposing, messageOf } from "./internal/util.ts";
 import { clock, dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
-import { LiveRegion, Notice, Skeleton, UndoBar } from "./internal/Feedback.tsx";
+import { LiveRegion, UndoBar } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/inbox.css";
 
 export interface InboxProps {
@@ -293,10 +295,10 @@ export function Inbox({
             </div>
           )}
         </header>
-        {failure && <Notice onRetry={failure.retry} onDismiss={() => setFailure(null)}>{failure.text}</Notice>}
+        {failure && <Callout size="sm" tone="danger" live onRetry={failure.retry} onDismiss={() => setFailure(null)}>{failure.text}</Callout>}
         <p id={`${id}-keys`} hidden>回车打开，空格选择，E 归档，U 切换未读。</p>
         <div className="du-workspace-inbox-list">
-          {error ? <Notice onRetry={onRetry}>{error}</Notice> : loading ? <Skeleton rows={6} label="正在载入收件箱" /> : rows.length === 0 ? (
+          {error ? <Callout size="sm" tone="danger" live onRetry={onRetry}>{error}</Callout> : loading ? <SkeletonRows rows={6} label="正在载入收件箱" /> : rows.length === 0 ? (
             <Empty art={<Icon name="inbox" size="lg" />} title={needle ? `没有找到「${query.trim()}」` : filter?.empty ?? "没有内容"} actions={needle ? <Button size="sm" onClick={() => setQuery("")}>清除搜索</Button> : undefined} />
           ) : (
             <>

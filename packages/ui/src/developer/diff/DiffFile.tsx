@@ -7,7 +7,7 @@ import { splitHunk, type FileChange } from "../core/diff.ts";
 import { formatPatch } from "../core/patch.ts";
 import { splitPath } from "../core/text.ts";
 import { useControlled } from "../hooks/basics.ts";
-import { Blank, CodeSkeleton } from "../parts/controls.tsx";
+import { CodeSkeleton } from "../parts/controls.tsx";
 import { Icon } from "../parts/icons.tsx";
 import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
@@ -18,6 +18,7 @@ import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/diff.css";
 
 export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"> {
@@ -87,16 +88,14 @@ export function DiffFile(props: DiffFileProps) {
 
   const body = () => {
     if (status === "loading") return <CodeSkeleton rows={6} />;
-    if (status === "failed") return <Blank icon="failure" tone="danger" title={words.diffFailed} action={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>}>{problem}</Blank>;
-    if (file.binary) return <Blank icon="file" title={words.binaryFile} action={onOpenFile && <Button size="sm" icon="external" onClick={onOpenFile}>{words.openFile}</Button>} />;
+    if (status === "failed") return <Empty icon="failure" tone="danger" title={words.diffFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />;
+    if (file.binary) return <Empty icon="file" title={words.binaryFile} actions={onOpenFile && <Button size="sm" icon="external" onClick={onOpenFile}>{words.openFile}</Button>} />;
     if (!file.hunks.length) {
       return (
-        <Blank icon={moved ? "arrowRight" : "file"} title={moved ? words.onlyMoved : file.oldMode && file.newMode ? words.onlyMode(file.oldMode, file.newMode) : words.noTextChange}>
-          {moved && <code>{file.oldPath} → {file.path}</code>}
-        </Blank>
+        <Empty icon={moved ? "arrowRight" : "file"} title={moved ? words.onlyMoved : file.oldMode && file.newMode ? words.onlyMode(file.oldMode, file.newMode) : words.noTextChange} description={moved && <code>{file.oldPath} → {file.path}</code>} />
       );
     }
-    if (heavy) return <Blank icon="diff" title={words.heavyChange(file.additions + file.deletions)} action={<Button size="sm" onClick={() => setShown(true)}>{words.showAnyway}</Button>} />;
+    if (heavy) return <Empty icon="diff" title={words.heavyChange(file.additions + file.deletions)} actions={<Button size="sm" onClick={() => setShown(true)}>{words.showAnyway}</Button>} />;
     return <DiffView {...diff} threads={placed} inset={diff.inset ?? (sticky ? FILE_HEADER : 0)} />;
   };
 

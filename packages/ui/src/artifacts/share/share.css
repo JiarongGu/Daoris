@@ -18,7 +18,6 @@
 .du-artifacts-share-invite > input { flex: 1 1 160px; width: auto; }
 .du-artifacts-share-people { display: flex; flex-direction: column; max-height: 220px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .du-artifacts-share-people > li { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-lg); }
-.du-artifacts-share-people > li > .du-artifacts-by { flex: 1; }
 .du-artifacts-share-people > .du-artifacts-quiet { justify-content: center; }
 
 .du-artifacts-share-stack > .du-artifacts-share-rows { gap: 0; padding: var(--du-space-half) 0; border-top: 1px solid var(--du-line); }
@@ -29,5 +28,7 @@
 .du-artifacts-published > header > div { flex: 1 1 200px; min-width: 0; }
 .du-artifacts-published h2 { margin: 0; overflow: hidden; font-size: var(--du-text-md); font-weight: var(--du-weight-medium); line-height: var(--du-leading-normal); text-overflow: ellipsis; white-space: nowrap; }
 .du-artifacts-published p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); margin: 0; color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-artifacts-published > .du-artifacts-notice { flex: none; border-radius: 0; }
 .du-artifacts-published > div:last-child { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
+
+.du-artifacts-published > .du-foundation-callout { flex: none; border-radius: 0; }
+.du-artifacts-share-people > li > .du-foundation-person { flex: 1; }

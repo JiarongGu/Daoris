@@ -7,7 +7,7 @@ import { useLabels, useSize } from "../core/labels";
 import { IconButton } from "../../foundation/button.tsx";
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { Announce, Marked, State } from "../core/parts";
+import { Announce, State } from "../core/parts";
 import { loopTab, Portal, useLayer, usePresence } from "../core/layers";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useCommandRegistry, useCommands, useCommandSnapshot } from "./Commands";
@@ -15,6 +15,7 @@ import { ranked, type Hit } from "./rank";
 import type { Command } from "./registry";
 import "../core/tokens.css";
 import "./command.css";
+import { Highlight } from "../../foundation/text.tsx";
 import "../overlay/dialog.css";
 
 /** Something else the palette looks through: conversations, files, people. */
@@ -177,7 +178,7 @@ function Panel({ open, close, registry, placeholder, sources, fallback, footer, 
       }}
       onMouseDown={event => event.preventDefault()} onClick={event => choose(command, event.ctrlKey || event.metaKey)}>
       <span className="du-navigation-palette-icon">{going ? <Spinner /> : drawIcon(command.icon)}</span>
-      <span className="du-navigation-palette-words"><span className="du-navigation-palette-name"><Marked text={command.title} ranges={hit.ranges} /></span>
+      <span className="du-navigation-palette-words"><span className="du-navigation-palette-name"><Highlight ranges={hit.ranges}>{command.title}</Highlight></span>
         {(typeof command.disabled === "string" || command.description) && <span className="du-navigation-palette-detail">{typeof command.disabled === "string" ? command.disabled : command.description}</span>}</span>
       {command.checked && <Icon name="check" className="du-navigation-palette-check" />}
       {on && command.aside && <span className="du-navigation-palette-aside"><Shortcut keys="Mod+Enter" />{command.aside}</span>}

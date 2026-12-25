@@ -7,13 +7,13 @@ import { formatDay, formatFullTime, formatTimeOfDay, toDate, daysApart } from ".
 import { FileLabel } from "./glyph.tsx";
 import { commandKey, composing, cx, useEvent, useNow } from "./hooks.ts";
 import { Icon, type FilesIconName } from "./icons.tsx";
-import { Bones } from "./parts.tsx";
 import type { FileEntry, FileTime } from "./types.ts";
 import { Actor } from "./VersionHistory.tsx";
 import type { FileActor } from "./VersionHistory.tsx";
 import "./base.css";
 import "./history.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { SkeletonRows } from "../foundation/loading.tsx";
 import "./navigate.css";
 
 export type OperationType = "create" | "upload" | "rename" | "move" | "copy" | "delete" | "restore" | "edit" | "tag" | "reorder";
@@ -234,7 +234,7 @@ export function OperationHistory(props: OperationHistoryProps) {
         <ErrorState title="没有取到历史" actions={onRetry && <Button size="sm" icon="refresh" busy={loading} onClick={onRetry}>再试一次</Button>} description={error} />
       ) : operations.length === 0 ? (
         loading ? (
-          <Bones lines={5} label="正在取历史" />
+          <SkeletonRows rows={5} label="正在取历史" />
         ) : (
           <Empty art={<Icon name="clock" size="xl" />} title="还没有动过" description="改名、移动、删除都会记在这里，能撤销。" />
         )

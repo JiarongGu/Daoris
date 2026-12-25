@@ -11,9 +11,10 @@ import { summarizeReview } from "./reviewModel.ts";
 import { PersonLine } from "./People.tsx";
 import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { dueInfo, fullTime, relativeTime } from "./internal/time.ts";
-import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/review.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/people.css";
 
 export interface VerdictText {
@@ -134,7 +135,7 @@ export function Review({
     } else refocus.current = false;
   };
 
-  if (loading) return <section className="du-workspace-root du-workspace-panel"><Skeleton rows={5} label="正在载入审核" /></section>;
+  if (loading) return <section className="du-workspace-root du-workspace-panel"><SkeletonRows rows={5} label="正在载入审核" /></section>;
 
   return (
     <section className="du-workspace-root du-workspace-panel du-workspace-review" aria-labelledby={`${id}-title`}>
@@ -170,7 +171,7 @@ export function Review({
           );
         })}
       </ul>
-      {remind.error && <Notice onDismiss={remind.clear}>{remind.error}</Notice>}
+      {remind.error && <Callout size="sm" tone="danger" live onDismiss={remind.clear}>{remind.error}</Callout>}
       {deciding && (
         <form
           className="du-workspace-decide"
@@ -213,7 +214,7 @@ export function Review({
             />
           </label>
           {missing && verdict && <p id={`${id}-missing`} className="du-workspace-field-error" role="alert">选择「{words(verdict).label}」时，请写明理由。</p>}
-          {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
+          {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
           <div className="du-workspace-row du-workspace-end">
             {changing && <Button size="md" variant="ghost" onClick={() => { refocus.current = true; setChanging(false); }}>不改了</Button>}
             <Button size="md" variant="solid" type="submit" busy={action.pending !== null} disabled={verdict === null}>{verdict ? `提交「${words(verdict).label}」` : "提交决定"}</Button>

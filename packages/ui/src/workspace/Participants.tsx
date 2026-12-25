@@ -8,10 +8,11 @@ import type { AssigneeOption } from "./AssigneePicker.tsx";
 import { PeoplePalette } from "./AssigneePicker.tsx";
 import { PersonLine } from "./People.tsx";
 import { useAction } from "./internal/hooks.ts";
-import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import { Floating } from "./internal/Floating.tsx";
 import "./styles/base.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/people.css";
 
 export interface Duty {
@@ -92,8 +93,8 @@ export function Participants({
       >
         <PeoplePalette options={open} selected={picked} onSelectedChange={setPicked} multiple onDone={confirm} label="可加入的人" />
       </Floating>
-      {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
-      {loading ? <Skeleton rows={3} label="正在载入参与者" /> : people.length === 0 ? (
+      {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
+      {loading ? <SkeletonRows rows={3} label="正在载入参与者" /> : people.length === 0 ? (
         <Empty art={<Icon name="person" size="lg" />} title="还没有人加入" description="加入之后，各自的分工会显示在这里。" />
       ) : (
         <ul className="du-workspace-list">

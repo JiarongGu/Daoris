@@ -10,14 +10,17 @@ import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
 import type { Actor, Awaitable, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { ActorName, Meta, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import type { Claim, ConflictAnswer, PastAnswer, StandingAnswer } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Area, Input } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "../projects/projects.css";
 
 export interface ConflictResolverProps extends RootProps {
@@ -75,7 +78,7 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
               <p id={`${group}-${at}`} className="du-context-claim-text">{claim.text}</p>
               {claim.origin?.quote && <blockquote className="du-context-quote">{claim.origin.quote}</blockquote>}
               <Meta>
-                {claim.by && <ActorName actor={claim.by} />}{claim.at !== undefined && <Moment at={claim.at} />}{claim.scope && <ScopeTag scope={claim.scope} />}{claim.used !== undefined && <span>{w.used(claim.used)}</span>}
+                {claim.by && <ActorName actor={claim.by} />}{claim.at !== undefined && <Timestamp at={claim.at} />}{claim.scope && <ScopeTag scope={claim.scope} />}{claim.used !== undefined && <span>{w.used(claim.used)}</span>}
                 {claim.origin && (onOpenOrigin && !claim.origin.missing ? <button type="button" className="du-context-link du-context-over" onClick={() => onOpenOrigin(claim.origin!, claim)}><Icon name={originIcon[claim.origin.kind]} size="sm" />{claim.origin.title}</button> : <span>{claim.origin.title}</span>)}
               </Meta>
             </div>
@@ -86,13 +89,13 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
             ))}
           </div>
         </div>
-        {suggestion && !choice && <Notice tone="accent" title={`${w.suggest} ${letter(claims.findIndex((claim) => claim.id === suggestion.id))}`}>{suggestion.reason}</Notice>}
+        {suggestion && !choice && <Callout size="sm" tone="accent" title={`${w.suggest} ${letter(claims.findIndex((claim) => claim.id === suggestion.id))}`}>{suggestion.reason}</Callout>}
         {choice === "@both" && claims.map((claim, at) => <Field key={claim.id} label={w.when(letter(at))} hint={claim.text}>{(field) => <Input {...field} autoFocus={at === 0} value={when[claim.id] ?? ""} placeholder={w.whenPlaceholder} onChange={(next) => setWhen({ ...when, [claim.id]: next })} />}</Field>)}
         {choice === "@write" && <Field label={w.writeLabel}>{(field) => <Area {...field} autoFocus value={text} onChange={setText} />}</Field>}
         {choice && <Field label={w.why} optional>{(field) => <Area {...field} minRows={1} maxRows={5} value={reason} onChange={setReason} />}</Field>}
-        {picked && <Notice tone="success" title={w.result}>{picked.text}</Notice>}
+        {picked && <Callout size="sm" tone="success" title={w.result}>{picked.text}</Callout>}
         {affected ? <p className="du-context-note">{w.affected(affected)}</p> : null}
-        {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+        {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
         <div className="du-context-actions du-context-end">
           {onLater && <Button variant="ghost" onClick={onLater} disabled={task.pending}>{w.later}</Button>}
           <Button variant="solid" disabled={!ready} busy={task.pending} onClick={settle}>{w.settle}</Button>
@@ -132,13 +135,13 @@ export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, 
       {why && <p className="du-context-note">{w.why}：{why}</p>}
       {last && !writing && (
         <div className="du-context-past">
-          <div className="du-context-row du-context-between"><span className="du-context-label">{w.last}</span><Moment at={last.at} className="du-context-faint du-context-small" /></div>
+          <div className="du-context-row du-context-between"><span className="du-context-label">{w.last}</span><Timestamp at={last.at} className="du-context-faint du-context-small" /></div>
           <p>{last.text}</p>
           {last.origin && onOpenOrigin && <div><button type="button" className="du-context-link du-context-small" onClick={() => onOpenOrigin(last.origin!)}>{last.origin.title}</button></div>}
         </div>
       )}
-      {differs && !writing && <Notice tone="warning" title={w.differs}>{answers.slice(1).filter((each) => each.text.trim() !== last?.text.trim()).map((each) => <span key={each.id} className="du-context-block">{each.text}<span className="du-context-faint">　<Moment at={each.at} /></span></span>)}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {differs && !writing && <Callout size="sm" tone="warning" title={w.differs}>{answers.slice(1).filter((each) => each.text.trim() !== last?.text.trim()).map((each) => <span key={each.id} className="du-context-block">{each.text}<span className="du-context-faint">　<Timestamp at={each.at} /></span></span>)}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {writing ? (
         <form className="du-context-stack" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); answer(); }} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); answer(); } if (event.key === "Escape") { event.stopPropagation(); setWriting(false); } }}>
           <Field label={w.answer}>{(field) => <Area {...field} autoFocus value={text} onChange={setText} />}</Field>
@@ -177,17 +180,17 @@ export function StandingAnswers({ answers, onEdit, onStop, className, id }: Stan
   return (
     <Section id={id} className={className} title={w.standing} description={w.standingHint}>
       {answers.length > 6 && <SearchField label={w.search} value={query} onChange={setQuery} />}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {answers.length === 0 ? <Empty art={<Icon name="help" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} /> : (
         <ul className="du-context-lines">
           {shown.map((each) => (
             <li key={each.id} className="du-context-standing">
               <div className="du-context-grow du-context-stack du-context-stack-tight">
-                <p className="du-context-note"><Marked text={each.question} query={query} /></p>
+                <p className="du-context-note"><Highlight query={query}>{each.question}</Highlight></p>
                 {editing?.id === each.id
                   ? <Input autoFocus aria-label={w.edit} value={editing.text} onChange={(next) => setEditing({ id: each.id, text: next })} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter") save(each); if (event.key === "Escape") { event.stopPropagation(); setEditing(undefined); } }} />
-                  : <p className="du-context-strong"><Marked text={each.answer} query={query} /></p>}
-                <Meta>{each.used !== undefined && <span>{w.saved(each.used)}</span>}{each.usedAt !== undefined && <Moment at={each.usedAt} />}{each.scope && <ScopeTag scope={each.scope} />}</Meta>
+                  : <p className="du-context-strong"><Highlight query={query}>{each.answer}</Highlight></p>}
+                <Meta>{each.used !== undefined && <span>{w.saved(each.used)}</span>}{each.usedAt !== undefined && <Timestamp at={each.usedAt} />}{each.scope && <ScopeTag scope={each.scope} />}</Meta>
               </div>
               <div className="du-context-actions">
                 {editing?.id === each.id ? <Button size="xs" variant="solid" busy={task.pending} onClick={() => save(each)}>{common.save}</Button> : onEdit && <Button size="xs" variant="ghost" onClick={() => setEditing({ id: each.id, text: each.answer })}>{w.edit}</Button>}

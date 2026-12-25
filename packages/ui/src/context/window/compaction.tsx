@@ -1,3 +1,4 @@
+import { MeterTrack } from "../../foundation/meter.tsx";
 import { useId, useState, type CSSProperties } from "react";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
@@ -8,12 +9,15 @@ import { useTask } from "../core/hooks.ts";
 import { compactNumber, estimateTokens, percent } from "../core/text.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Fold, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { Fold, Meta, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { Area, RangeInput } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./window.css";
 
 export type CompactionFate = "keep" | "summarize" | "drop";
@@ -71,18 +75,18 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
   const start = () => task.run(() => onStart(wish.trim()));
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {phase.kind === "done" && <Notice tone="success" live title={w.doneTitle} actions={onUndo && <Button size="sm" icon="undo" action={() => task.run(onUndo)}>{w.undo}</Button>}>{w.doneText(common.tokens(compactNumber(phase.before)), common.tokens(compactNumber(phase.after)))}{phase.at !== undefined && <>，<Moment at={phase.at} /></>}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
+      {phase.kind === "done" && <Callout size="sm" tone="success" live title={w.doneTitle} actions={onUndo && <Button size="sm" icon="undo" action={() => task.run(onUndo)}>{w.undo}</Button>}>{w.doneText(common.tokens(compactNumber(phase.before)), common.tokens(compactNumber(phase.after)))}{phase.at !== undefined && <>，<Timestamp at={phase.at} /></>}</Callout>}
       {phase.kind === "running" && (
         <div className="du-context-panel du-context-pad du-context-stack" role="status">
           <div className="du-context-row du-context-between"><span className="du-context-strong">{w.running}</span>{onStop && <Button size="sm" icon="stop" action={() => task.run(onStop)}>{w.stop}</Button>}</div>
-          <Progress label={w.running} value={phase.progress} />
+          <ProgressBar size="sm" max={1} label={w.running} value={phase.progress} />
           {phase.step && <p className="du-context-note">{phase.step}</p>}
         </div>
       )}
       {phase.kind === "review" && (
         <div className="du-context-stack">
-          <Field label={w.review} hint={w.reviewHint} side={`${common.about} ${common.tokens(compactNumber(estimateTokens(summary)))}`}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
+          <Field label={w.review} hint={w.reviewHint} action={`${common.about} ${common.tokens(compactNumber(estimateTokens(summary)))}`}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
           <div className="du-context-actions du-context-end">
             <Button size="sm" variant="ghost" icon="refresh" action={start}>{w.redo}</Button>
             {onApply && <Button size="sm" variant="solid" disabled={!summary.trim()} action={() => task.run(() => onApply(summary.trim()))}>{w.apply}</Button>}
@@ -93,7 +97,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
         <>
           <div className="du-context-compare">
             {([[w.before, before], [w.after, after]] as const).map(([label, tokens], at) => (
-              <div key={label}><span className="du-context-note">{label}</span><div className="du-context-meter" aria-hidden="true" data-tone={at ? "accent" : "neutral"}><span style={{ width: `${(tokens / scale) * 100}%` }} /></div><span className="du-context-num du-context-small">{compactNumber(tokens)}{limit && <span className="du-context-faint">（{percent(tokens, limit)}）</span>}</span></div>
+              <div key={label}><span className="du-context-note">{label}</span><MeterTrack label={label} share={tokens / scale} tone={at ? "accent" : "neutral"} text={compactNumber(tokens)} /><span className="du-context-num du-context-small">{compactNumber(tokens)}{limit && <span className="du-context-faint">（{percent(tokens, limit)}）</span>}</span></div>
             ))}
             <Badge tone="success">{w.saves(common.tokens(compactNumber(before - after)))}</Badge>
           </div>
@@ -145,14 +149,14 @@ export function CompactionMark({ reason, before, after, at, summary, kept = [], 
   const task = useTask();
   return (
     <div id={id} role="note" className={cx("du-context", "du-context-compacted", className)}>
-      <div className="du-context-compacted-line"><span><Icon name="layers" size="sm" />{w.mark[reason]}<span className="du-context-faint du-context-num">{compactNumber(before)} → {compactNumber(after)}</span>{at !== undefined && <Moment at={at} className="du-context-faint" />}</span></div>
+      <div className="du-context-compacted-line"><span><Icon name="layers" size="sm" />{w.mark[reason]}<span className="du-context-faint du-context-num">{compactNumber(before)} → {compactNumber(after)}</span>{at !== undefined && <Timestamp at={at} className="du-context-faint" />}</span></div>
       {(summary || kept.length > 0) && (
         <Fold summary={w.markSummary} className="du-context-compacted-fold">
           <div className="du-context-revision-text du-context-stack du-context-stack-tight">
             {summary && <div className="du-context-text">{summary}</div>}
             {kept.length > 0 && <Meta><span>{w.keptWhole}</span>{kept.map((each) => <span key={each}>{each}</span>)}</Meta>}
             {onUndo && <div><Button size="xs" variant="ghost" icon="undo" action={() => task.run(onUndo)}>{w.undo}</Button></div>}
-            {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+            {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
           </div>
         </Fold>
       )}

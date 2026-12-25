@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, IconButton } from "../core/foundation.ts";
-import { Meter } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactStatus, GenerationProgress } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { KindMark, useKind } from "./kind.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
 import "./card.css";
 
 export interface ArtifactCardProps {
@@ -70,7 +70,7 @@ export function ArtifactCard({
         {status === "stopped" && onResume && <Button size="sm" icon="play" busy={act.busy} onClick={() => void act.run(onResume)}>{t.card.resume}</Button>}
         <Menu label={t.common.actionsOf(title)} entries={menu} align="end" trigger={<IconButton icon="more" label={t.common.moreActions} size="sm" />} />
       </div>
-      {status === "generating" && <Meter className="du-artifacts-card-meter" label={t.card.progressOf(title)} value={progress?.value} />}
+      {status === "generating" && <ProgressBar size="sm" max={1} className="du-artifacts-card-meter" label={t.card.progressOf(title)} value={progress?.value} />}
     </article>
   );
 }

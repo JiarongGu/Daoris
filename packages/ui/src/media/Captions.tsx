@@ -1,8 +1,8 @@
+import { Icon } from "./core/icons.tsx";
 import { Area, Input } from "../foundation/input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Trouble } from "./controls.tsx";
 import { cueIndexAt, cuesAt } from "./core/captions.ts";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing, revealIn, useLatest } from "./core/hooks.ts";
@@ -10,6 +10,7 @@ import { formatTime, parseTime } from "./core/time.ts";
 import type { Cue } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/captions.css";
 
 export type CaptionSize = "small" | "medium" | "large";
@@ -148,7 +149,7 @@ export function Transcript({
               editing={editing === cue.id} editable={onCueChange !== undefined} removable={onCueRemove !== undefined} {...handlers} />
           ))}
         </ol>
-      ) : empty ?? <Trouble icon="captions">{words.transcriptEmpty}</Trouble>}
+      ) : empty ?? <Empty icon={<Icon name="captions" size="xl" />} title={words.transcriptEmpty} />}
       {lost && (
         <button type="button" className="du-media-transcript-back" onClick={() => {
           setFollow(true);

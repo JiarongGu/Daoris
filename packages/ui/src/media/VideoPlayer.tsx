@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { Icon } from "./core/icons.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import { CaptionLayer, type CaptionSize } from "./Captions.tsx";
-import { Trouble, Waiting } from "./controls.tsx";
+import { Waiting } from "./controls.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
 import { cx, useControlled, useLatest, useSize } from "./core/hooks.ts";
 import type { CaptionTrack, Chapter, Marker, Size } from "./core/types.ts";
@@ -12,6 +12,7 @@ import { useMediaWords } from "./core/words.tsx";
 import { SeekBar } from "./SeekBar.tsx";
 import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./transport.tsx";
 import "./styles/base.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/video.css";
 
 /** 按时间画一帧。画布已按屏幕密度缩放，坐标就是 size 里的像素。 */
@@ -176,7 +177,7 @@ export function VideoPlayer({
       <div className="du-media-video-touch" onPointerUp={tap} onDoubleClick={toggleFull} />
       {active && !covered && <CaptionLayer deck={deck} cues={active.cues} language={active.language} size={captionSize} raised={shown} />}
       {state.waiting && !broken && <Waiting label={words.buffering} />}
-      {!src && <Trouble icon="video">{words.playerPending}</Trouble>}
+      {!src && <Empty icon="video" title={words.playerPending} />}
       {src && !state.playing && !begun && !broken && (
         <button type="button" className="du-media-video-start" aria-label={`${words.play} ${title}`} onClick={deck.play}><PlayMark /></button>
       )}

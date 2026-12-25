@@ -22,70 +22,6 @@
   min-inline-size: 0;
 }
 
-.du-workspace-person-text {
-  display: grid;
-  min-inline-size: 0;
-  line-height: var(--du-leading-tight);
-}
-
-.du-workspace-person-name {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-1h);
-  min-inline-size: 0;
-  font-weight: var(--du-weight-medium);
-}
-
-.du-workspace-person[data-size="sm"] .du-workspace-person-name {
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-person-note {
-  overflow: hidden;
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.du-workspace-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-1);
-  max-inline-size: 100%;
-  min-block-size: var(--du-control-xs);
-  padding: var(--du-space-half) var(--du-space-2) var(--du-space-half) var(--du-space-1);
-  border-radius: var(--du-radius-full);
-  background: var(--du-muted);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-chip-remove {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
-  margin-inline-end: calc(var(--du-space-1) * -1);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--du-subtle);
-  cursor: pointer;
-}
-
-.du-workspace-chip-remove:hover {
-  background: var(--du-active);
-  color: var(--du-ink);
-}
-
-.du-workspace-chip-remove:focus-visible {
-  outline: 2px solid var(--du-accent);
-}
-
 .du-workspace-people-pop {
   min-inline-size: 180px;
   max-block-size: 300px;
@@ -141,7 +77,7 @@
   overscroll-behavior: contain;
 }
 
-.du-workspace-palette > :is(.du-workspace-skeleton, .du-workspace-notice) {
+.du-workspace-palette > :is(.du-foundation-skeleton-rows, .du-foundation-callout) {
   margin: var(--du-space-3);
 }
 
@@ -175,7 +111,7 @@
   cursor: not-allowed;
 }
 
-.du-workspace-palette-row[aria-disabled="true"] :is(.du-foundation-avatar, .du-workspace-person-name) {
+.du-workspace-palette-row[aria-disabled="true"] .du-foundation-avatar {
   opacity: 0.55;
 }
 

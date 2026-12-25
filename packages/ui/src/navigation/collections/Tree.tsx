@@ -8,7 +8,7 @@ import { Icon } from "../../foundation/icon.tsx";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Announce, InlineEdit, Marked, State, type InlineEditProps } from "../core/parts";
+import { Announce, InlineEdit, State, type InlineEditProps } from "../core/parts";
 import type { Box } from "../core/position";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -19,6 +19,7 @@ import { useRows, type SelectionMode } from "./selection";
 import { canPlace, filterTree, findNode, flatten, isBranch, outermost, pathTo, tick, tickOf, type Lazy, type TreeNode, type TreeRow, type TreeTarget } from "./tree-model";
 import "../core/tokens.css";
 import "./collections.css";
+import { Highlight } from "../../foundation/text.tsx";
 import "../core/ghost.css";
 
 export interface TreeHandle {
@@ -280,7 +281,7 @@ export function Tree<T = unknown>({
             {icon && <span className="du-navigation-row-icon">{drawIcon(icon)}</span>}
             {renaming === row.id ? <InlineEdit value={node.label} label={labels.rename} stem={!row.branch} check={name => checkName?.(node, name)}
               onCommit={(name, byKey) => { setRenaming(null); onRename?.(node, name); if (byKey) box.current?.focus({ preventScroll: true }); }} onCancel={byKey => { setRenaming(null); if (byKey) box.current?.focus({ preventScroll: true }); }} />
-              : <span className="du-navigation-row-words" title={node.label}><span className="du-navigation-row-name"><Marked text={node.label} ranges={ranges} /></span>{node.description && <span className="du-navigation-row-beside">{node.description}</span>}</span>}
+              : <span className="du-navigation-row-words" title={node.label}><span className="du-navigation-row-name"><Highlight ranges={ranges}>{node.label}</Highlight></span>{node.description && <span className="du-navigation-row-beside">{node.description}</span>}</span>}
             {node.meta != null && renaming !== row.id && <span className="du-navigation-row-meta">{node.meta}</span>}
             {(actions || menu) && renaming !== row.id && !node.disabled && <span className="du-navigation-row-acts" onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>{actions?.(node)}
               {menu && <IconButton size="xs" tabIndex={-1} icon="more" label={`${labels.moreActions}：${node.label}`} hint={labels.moreActions} onClick={event => ask(row, { at: event.currentTarget, keyed: event.detail === 0 })} />}</span>}

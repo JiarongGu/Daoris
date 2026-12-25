@@ -3,8 +3,6 @@
 /* 按钮来自地基；这里只加“正处于这个状态” */
 .du-data-on { --_fill: var(--du-selected); --_ink: var(--du-ink); }
 .du-data-page:focus-visible, .du-data-chip button:focus-visible, .du-data-views button:focus-visible, .du-data-legend button:focus-visible, .du-data-fold:focus-visible, .du-data-quick button:focus-visible, .du-data-trail button:focus-visible, .du-data-treemap-trail button:focus-visible, .du-data-hint:focus-visible { outline: 2px solid var(--du-accent); }
-.du-data-tick:is(:checked, :indeterminate) { border-color: var(--du-accent); background-color: var(--du-accent); }
-.du-data-tick:is(:checked, :indeterminate)::before { content: ""; display: block; width: 100%; height: 100%; background: var(--du-on-accent); clip-path: polygon(16% 47%, 40% 70%, 84% 21%, 94% 32%, 41% 90%, 6% 58%); }
 
 .du-data-search { display: inline-flex; align-items: center; gap: var(--du-space-2); min-width: 0; height: var(--du-control-sm); padding: 0 var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: var(--du-surface); color: var(--du-faint); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
 .du-data-search:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }

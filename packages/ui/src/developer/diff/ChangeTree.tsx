@@ -6,11 +6,11 @@ import { cx } from "../../foundation/utils.ts";
 import type { FileChange } from "../core/diff.ts";
 import { clamp } from "../core/text.ts";
 import { changeTree, type ChangeNode } from "../core/tree.ts";
-import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import "../styles/base.css";
 import { Segments } from "../../foundation/segments.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/review.css";
 
 export interface ChangeTreeProps {
@@ -115,7 +115,7 @@ export function ChangeTree({
         <button type="button" className="du-developer-chip du-developer-changes-left" aria-pressed={onlyLeft} onClick={() => setOnlyLeft(!onlyLeft)}>{words.onlyUnviewed}</button>
       )}
       {!nodes.length ? (
-        <Blank icon="filter" title={files.length ? words.nothingLeft : words.noChanges} action={files.length > 0 && <Button size="xs" onClick={() => { setText(""); setOnlyLeft(false); }}>{words.clearFilter}</Button>} />
+        <Empty icon="filter" title={files.length ? words.nothingLeft : words.noChanges} actions={files.length > 0 && <Button size="xs" onClick={() => { setText(""); setOnlyLeft(false); }}>{words.clearFilter}</Button>} />
       ) : (
         <div
           ref={root} className="du-developer-change-rows" role="tree" tabIndex={0} aria-label={label ?? words.changedFiles}

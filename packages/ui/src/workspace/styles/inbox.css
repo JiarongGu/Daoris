@@ -65,7 +65,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.du-workspace-inbox-side > :is(.du-workspace-notice, .du-workspace-undo) {
+.du-workspace-inbox-side > :is(.du-foundation-callout, .du-workspace-undo) {
   margin: var(--du-space-2);
 }
 
@@ -78,7 +78,7 @@
   scrollbar-color: var(--du-line-strong) transparent;
 }
 
-.du-workspace-inbox-list > :is(.du-workspace-notice, .du-workspace-skeleton) {
+.du-workspace-inbox-list > :is(.du-foundation-callout, .du-foundation-skeleton-rows) {
   margin: var(--du-space-3) var(--du-space-1);
 }
 

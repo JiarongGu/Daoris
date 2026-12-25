@@ -6,10 +6,11 @@ import { useTask } from "../core/hooks.ts";
 import { clamp, compactNumber } from "../core/text.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { hueStyle, Notice, Section } from "../parts/basics.tsx";
+import { hueStyle, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./window.css";
 
 export interface BudgetShare {
@@ -118,9 +119,9 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
           );
         })}
       </ul>
-      {over > step && <Notice tone="danger" live>{w.over(common.tokens(compactNumber(over)))}</Notice>}
+      {over > step && <Callout size="sm" tone="danger" live>{w.over(common.tokens(compactNumber(over)))}</Callout>}
       {over < -step && <p className="du-context-note du-context-num">{w.left} {common.tokens(compactNumber(-over))}</p>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions du-context-end">
         {changed && <Button size="sm" variant="ghost" onClick={() => setPlan(value)}>{common.undo}</Button>}
         <Button size="sm" variant={changed ? "solid" : "outline"} disabled={!changed} disabledReason={over > step ? w.over(common.tokens(compactNumber(over))) : undefined} action={() => task.run(() => onSave(plan))}>{changed ? w.save : w.saved}</Button>

@@ -3,7 +3,6 @@ import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
 import { ControlList, controlDefault, missingControls, type Control, type ControlValues } from "../core/controls.tsx";
 import { Button, cx, Icon, isComposing, renderIcon, type IconSource } from "../core/foundation.ts";
-import { EmptyState, Marked, Notice } from "../core/parts.tsx";
 import type { Actor, ArtifactKind } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { FilterChip } from "./Library.tsx";
@@ -12,6 +11,9 @@ import "./templates.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Highlight } from "../../foundation/text.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../revise/ask.css";
 
 export interface ArtifactTemplate {
@@ -74,10 +76,10 @@ export function TemplateGallery({ templates, onPreview, onUse, loading, problem,
           {categories.map((name) => <FilterChip key={name} on={category === name} onClick={() => setCategory(category === name ? "*" : name)}>{name}</FilterChip>)}
         </div>
       )}
-      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
-      {problem ? <EmptyState tone="danger" icon="alert" title={t.template.failed} actions={onRetry && <Button icon="refresh" onClick={onRetry}>{t.common.retry}</Button>}><p>{problem}</p></EmptyState>
+      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+      {problem ? <Empty tone="danger" icon="alert" title={t.template.failed} actions={onRetry && <Button icon="refresh" onClick={onRetry}>{t.common.retry}</Button>} description={<p>{problem}</p>} />
         : loading && templates.length === 0 ? <ul className="du-artifacts-template-grid">{Array.from({ length: 6 }, (_, at) => <li key={at} className="du-artifacts-tile du-artifacts-tile-blank"><span /><b /><i /></li>)}</ul>
-          : shown.length === 0 ? <EmptyState icon="search" title={t.template.noMatch} actions={onBlank && <Button icon="compose" onClick={onBlank}>{t.template.blank}</Button>}><p>{t.template.noMatchText}</p></EmptyState>
+          : shown.length === 0 ? <Empty icon="search" title={t.template.noMatch} actions={onBlank && <Button icon="compose" onClick={onBlank}>{t.template.blank}</Button>} description={<p>{t.template.noMatchText}</p>} />
             : (
               <ul className="du-artifacts-template-grid">
                 {shown.map((template) => (
@@ -96,7 +98,7 @@ function TemplateCard({ template, query, busy, onOpen, onUse }: { template: Arti
     <li className="du-artifacts-template" data-featured={template.featured || undefined}>
       <div aria-hidden="true" className="du-artifacts-template-face">{template.thumbnail ?? <KindMark kind={template.kind} size="lg" />}</div>
       <div className="du-artifacts-template-text">
-        <button type="button" onClick={onOpen}><Marked text={template.title} query={query} /></button>
+        <button type="button" onClick={onOpen}><Highlight query={query}>{template.title}</Highlight></button>
         {template.about && <p>{template.about}</p>}
         <footer>
           <small>{[look.label, template.own ? t.template.own : template.by?.name].filter(Boolean).join(" · ")}</small>
@@ -142,7 +144,7 @@ function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: Te
       <div className="du-artifacts-template-body">
         <div className="du-artifacts-template-view">{renderPreview?.(template, values) ?? template.thumbnail ?? <KindMark kind={template.kind} size="xl" />}</div>
         <div className="du-artifacts-template-side">
-          {act.problem && <Notice tone="danger">{act.problem}</Notice>}
+          {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
           <dl>
             <div><dt>{t.library.kind}</dt><dd>{look.label}</dd></div>
             {template.by && <div><dt>{t.template.by}</dt><dd>{template.by.name}</dd></div>}

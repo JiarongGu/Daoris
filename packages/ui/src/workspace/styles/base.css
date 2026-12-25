@@ -170,7 +170,6 @@
 }
 
 /* ---------- 提示 ---------- */
-.du-workspace-notice,
 .du-workspace-undo {
   display: flex;
   align-items: center;
@@ -178,15 +177,6 @@
   padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3);
   border-radius: var(--du-radius-sm);
   font-size: var(--du-text-sm);
-}
-
-.du-workspace-notice {
-  background: var(--du-danger-soft);
-  color: var(--du-danger-ink);
-}
-
-.du-workspace-notice .du-foundation-button {
-  --_ink: currentColor;
 }
 
 .du-workspace-undo {
@@ -199,10 +189,6 @@
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-.du-workspace-skeleton {
-  padding-block: var(--du-space-2);
 }
 
 /* ---------- 浮层与菜单 ---------- */

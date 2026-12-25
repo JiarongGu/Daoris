@@ -3,8 +3,8 @@ import { Icon } from "../foundation/icon.tsx";
 import type { Person } from "./types.ts";
 import { PersonLine } from "./People.tsx";
 import { useControlled } from "./internal/hooks.ts";
-import { Skeleton } from "./internal/Feedback.tsx";
 import "./styles/base.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
 import "./styles/people.css";
 
 export interface WorkloadEntry {
@@ -46,7 +46,7 @@ export function Workload({
   return (
     <section className="du-workspace-root du-workspace-workload" aria-label={title}>
       <header className="du-workspace-head"><h3>{title}</h3></header>
-      {loading ? <Skeleton rows={3} label="正在载入工作量" /> : rows.length === 0 ? <Empty art={<Icon name="person" size="lg" />} title="还没有人承担工作" /> : (
+      {loading ? <SkeletonRows rows={3} label="正在载入工作量" /> : rows.length === 0 ? <Empty art={<Icon name="person" size="lg" />} title="还没有人承担工作" /> : (
         <ul className="du-workspace-list">
           {rows.map((entry) => {
             const { person, active, waiting = 0, capacity } = entry;

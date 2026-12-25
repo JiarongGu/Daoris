@@ -11,11 +11,15 @@ import { groupBy } from "../core/text.ts";
 import { daysApart, monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Marked, Meta, Moment, Notice, Section, Skeleton } from "../parts/basics.tsx";
+import { ActorName, Meta, Section } from "../parts/basics.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
 import { Segments } from "../../foundation/segments.tsx";
+import { SkeletonRows } from "../../foundation/loading.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "../rail/rail.css";
 
 export interface ContinuityBriefProps extends RootProps {
@@ -52,7 +56,7 @@ export function ContinuityBrief({ away, text, needs = [], done = [], changed = [
         {onResume && <Button size="sm" variant="solid" trailing="arrowRight" action={() => task.run(onResume)}>{w.resume}</Button>}
       </header>
       {text && <p className="du-context-brief-text">{text}</p>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {groups.length === 0 && <p className="du-context-note">{w.nothing}</p>}
       <div className="du-context-brief-groups">
         {groups.map(([key, title, icon, items]) => {
@@ -65,7 +69,7 @@ export function ContinuityBrief({ away, text, needs = [], done = [], changed = [
                   <li key={item.id}>
                     {onOpen ? <button type="button" className="du-context-brief-item" onClick={() => onOpen(item)}>{item.title}</button> : <span>{item.title}</span>}
                     {item.from !== undefined && item.to !== undefined && <span className="du-context-shift"><s>{item.from}</s><Icon name="arrowRight" size="sm" /><span>{item.to}</span></span>}
-                    <Meta>{item.note && <span>{item.note}</span>}{item.by && <ActorName actor={item.by} mark={false} />}{item.at !== undefined && <Moment at={item.at} />}</Meta>
+                    <Meta>{item.note && <span>{item.note}</span>}{item.by && <ActorName actor={item.by} mark={false} />}{item.at !== undefined && <Timestamp at={item.at} />}</Meta>
                   </li>
                 ))}
               </ul>
@@ -110,7 +114,7 @@ export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className
                 <span className="du-context-rail-dot" data-kind={each.kind}><Icon name={milestoneIcon[each.kind]} size="sm" label={w.kinds[each.kind]} /></span>
                 {onOpen ? <button type="button" className="du-context-brief-item" onClick={() => onOpen(each)}>{each.title}</button> : <span>{each.title}</span>}
                 {each.note && <p className="du-context-note">{each.note}</p>}
-                <Meta>{each.by && <ActorName actor={each.by} />}<Moment at={each.at} /></Meta>
+                <Meta>{each.by && <ActorName actor={each.by} />}<Timestamp at={each.at} /></Meta>
                 {kind === "all" && gaps.has(each.id) && <p className="du-context-gap">{w.gap(gaps.get(each.id)!)}</p>}
               </li>
             ))}
@@ -193,18 +197,18 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
           {acrossProjects && <Segments label={w.scope} value={everywhere ? "all" : "here"} onChange={(value) => setEverywhere(value === "all")} options={[{ value: "here", label: w.here }, { value: "all", label: w.everywhere }]} />}
         </div>
       )}
-      {state.error && <Notice tone="danger" live actions={<Button size="sm" onClick={() => setAgain(again + 1)}>{common.retry}</Button>}>{state.error}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {state.error && <Callout size="sm" tone="danger" live actions={<Button size="sm" onClick={() => setAgain(again + 1)}>{common.retry}</Button>}>{state.error}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <span role="status" className="du-foundation-hidden">{state.busy ? w.searching : found && w.found(hits.length)}</span>
-      {!query.trim() ? <p className="du-context-note">{w.start}</p> : !found && state.busy ? <Skeleton rows={3} /> : found && hits.length === 0 && !state.busy ? <Empty art={<Icon name="search" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length > 0 && (
+      {!query.trim() ? <p className="du-context-note">{w.start}</p> : !found && state.busy ? <SkeletonRows rows={3} /> : found && hits.length === 0 && !state.busy ? <Empty art={<Icon name="search" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length > 0 && (
         <div ref={rows} role="listbox" id={list} aria-label={w.title} className="du-context-lines" data-busy={state.busy || undefined}>
           {shown.map((hit, index) => (
             <div key={hit.id} role="option" id={`${list}-${index}`} aria-selected={index === active} data-active={index === active || undefined} className="du-context-recall" onPointerMove={() => { if (index !== active) setAt(index); }} onClick={() => onOpen(hit)}>
               <Icon name={recallIcon[hit.kind]} size="md" className="du-context-faint" />
               <div className="du-context-grow">
-                <div className="du-context-row"><span className="du-context-strong du-context-clip"><Marked text={hit.title} query={found?.query} /></span></div>
-                <p className="du-context-recall-text"><Marked text={hit.text} query={found?.query} /></p>
-                <Meta><span>{w.kinds[hit.kind]}</span>{hit.place && <span>{hit.place}</span>}{hit.locator && <span>{hit.locator}</span>}{hit.by && <ActorName actor={hit.by} mark={false} />}{hit.at !== undefined && <Moment at={hit.at} />}</Meta>
+                <div className="du-context-row"><span className="du-context-strong du-context-clip"><Highlight query={found?.query}>{hit.title}</Highlight></span></div>
+                <p className="du-context-recall-text"><Highlight query={found?.query}>{hit.text}</Highlight></p>
+                <Meta><span>{w.kinds[hit.kind]}</span>{hit.place && <span>{hit.place}</span>}{hit.locator && <span>{hit.locator}</span>}{hit.by && <ActorName actor={hit.by} mark={false} />}{hit.at !== undefined && <Timestamp at={hit.at} />}</Meta>
               </div>
               {hit.used ? <Badge tone="success" icon="check">{w.using}</Badge> : onUse && <Button size="xs" tabIndex={-1} onClick={(event) => { event.stopPropagation(); use(hit); }}>{w.use}</Button>}
             </div>

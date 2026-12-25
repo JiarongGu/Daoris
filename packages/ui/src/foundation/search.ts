@@ -83,3 +83,11 @@ export function findByPrefix<T>(items: readonly T[], from: number, typed: string
   }
   return -1;
 }
+
+/** query 里的每个词在 text 里的位置，大小写和全角半角不论。 */
+export function findRanges(text: string, query: string | readonly string[]): TextRange[] {
+  const folded = fold(text), out: TextRange[] = [];
+  for (const term of (typeof query === "string" ? query.split(/\s+/u) : query).map(fold).filter(Boolean))
+    for (let at = folded.indexOf(term); at >= 0; at = folded.indexOf(term, at + term.length)) out.push([at, at + term.length]);
+  return joinRanges(out);
+}

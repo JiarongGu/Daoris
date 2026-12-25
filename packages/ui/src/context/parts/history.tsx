@@ -7,9 +7,11 @@ import { diffSize, diffText } from "../core/diff.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Awaitable, Origin, Revision, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Meta, Moment, Notice, originIcon } from "./basics.tsx";
+import { ActorName, Meta, originIcon } from "./basics.tsx";
 import "./parts.css";
 import { Segments } from "../../foundation/segments.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./history.css";
 
 export interface TextDiffProps extends RootProps {
@@ -47,7 +49,7 @@ export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className,
         <span className="du-context-note">{w.count(revisions.length)}</span>
         {revisions.length > 1 && <Segments label={w.view} value={whole ? "whole" : "changes"} onChange={(value) => setWhole(value === "whole")} options={[{ value: "changes", label: w.changes }, { value: "whole", label: w.whole }]} />}
       </div>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <ol className="du-context-rail">
         {revisions.map((revision, at) => {
           // 撤回的那一版没有文字，和再往前一版比才有意义
@@ -62,7 +64,7 @@ export function RevisionHistory({ revisions, onRestore, onOpenOrigin, className,
                   {at === 0 && <Badge tone="accent">{w.current}</Badge>}
                   <Meta>
                     {revision.by && <ActorName actor={revision.by} />}
-                    <Moment at={revision.at} />
+                    <Timestamp at={revision.at} />
                     {size && size.added > 0 && <span>{w.added(size.added)}</span>}
                     {size && size.removed > 0 && <span>{w.removed(size.removed)}</span>}
                     {revision.used !== undefined && revision.used > 0 && <span>{w.used(revision.used)}</span>}
@@ -111,7 +113,7 @@ export function ProvenanceTrail({ steps, onOpen, className, id }: ProvenanceTrai
                 <span>{step.note ?? common.origin[step.kind]}</span>
                 {step.by && <ActorName actor={step.by} mark={false} />}
                 {step.locator && <span>{step.locator}</span>}
-                {step.at !== undefined && <Moment at={step.at} />}
+                {step.at !== undefined && <Timestamp at={step.at} />}
               </Meta>
             </div>
             {step.quote && <blockquote className="du-context-quote">{step.quote}</blockquote>}

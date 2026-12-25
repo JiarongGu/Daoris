@@ -7,7 +7,7 @@
 .du-context-knowledge[data-picked] { background-color: color-mix(in srgb, var(--du-accent) 7%, transparent); }
 .du-context-knowledge[data-off] .du-context-cover { color: var(--du-faint); }
 .du-context-knowledge-source { display: inline-block; max-width: 22em; }
-.du-context-knowledge .du-context-meter { max-width: 280px; margin-top: var(--du-space-1h); }
+.du-context-knowledge .du-foundation-progress { max-width: 280px; margin-top: var(--du-space-1h); }
 .du-context-bad { color: var(--du-danger-ink); }
 .du-context-link { color: var(--du-ink); text-decoration: underline; text-decoration-color: var(--du-line-strong); text-underline-offset: 3px; }
 .du-context-link:hover { text-decoration-color: currentColor; }

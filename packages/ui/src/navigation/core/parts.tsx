@@ -1,6 +1,5 @@
+import { Empty } from "../../foundation/empty.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
 import { composing } from "./keys";
 import { useLabels } from "./labels";
 import { useEvent } from "./react";
@@ -9,31 +8,13 @@ import "./parts.css";
 
 /** Small pieces the components share among themselves. */
 
-/** The found letters of a text, marked. */
-export function Marked({ text, ranges }: { text: string; ranges?: readonly (readonly [number, number])[] }) {
-  if (!ranges?.length) return text;
-  const out: ReactNode[] = [];
-  let at = 0;
-  for (const [start, end] of ranges) {
-    if (start > at) out.push(text.slice(at, start));
-    out.push(<mark key={start} className="du-navigation-mark">{text.slice(start, end)}</mark>);
-    at = end;
-  }
-  out.push(text.slice(at));
-  return <>{out}</>;
-}
-
 /** On its way, nothing here, or did not come: the three states every collection has. */
 export function State({ kind, title, detail, action, compact }: {
   kind: "loading" | "empty" | "failed"; title?: ReactNode; detail?: ReactNode; action?: ReactNode; compact?: boolean;
 }) {
   const labels = useLabels();
-  return <div className="du-navigation-state" data-kind={kind} data-compact={compact ? "" : undefined} role={kind === "failed" ? "alert" : "status"}>
-    {kind === "loading" ? <Spinner size="sm" /> : kind === "failed" ? <Icon name="warning" /> : null}
-    <span className="du-navigation-state-title">{title ?? (kind === "loading" ? labels.loading : kind === "failed" ? labels.failed : labels.empty)}</span>
-    {detail && <span className="du-navigation-state-detail">{detail}</span>}
-    {action}
-  </div>;
+  return <Empty size={compact ? "line" : "panel"} busy={kind === "loading"} tone={kind === "failed" ? "danger" : "neutral"} icon={kind === "failed" ? "warning" : undefined}
+    title={title ?? (kind === "loading" ? labels.loading : kind === "failed" ? labels.failed : labels.empty)} description={detail} actions={action} />;
 }
 
 export interface InlineEditProps {

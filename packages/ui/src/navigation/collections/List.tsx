@@ -7,7 +7,7 @@ import { Ghost } from "../core/ghost";
 import { Icon } from "../../foundation/icon.tsx";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Announce, Marked, State } from "../core/parts";
+import { Announce, State } from "../core/parts";
 import type { Box } from "../core/position";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -19,6 +19,7 @@ import { useRows, type SelectionMode } from "./selection";
 import { rowHeights, Tick } from "./Tree";
 import "../core/tokens.css";
 import "./collections.css";
+import { Highlight } from "../../foundation/text.tsx";
 import "../core/ghost.css";
 
 export interface ListItem<T = unknown> {
@@ -215,7 +216,7 @@ export function List<T = unknown>({
               {many && <Tick on={on} disabled={item.disabled} onPress={event => { setActive(item.id); choose(item.id, event.shiftKey ? { extend: true, toggle: true } : { toggle: true }); }} />}
               {render ? render(item, state) : <>
                 {item.leading && <span className="du-navigation-row-icon">{item.leading}</span>}
-                <span className="du-navigation-row-words" data-lines={item.description != null ? "2" : undefined} title={item.label}><span className="du-navigation-row-name"><Marked text={item.label} ranges={state.ranges} /></span>
+                <span className="du-navigation-row-words" data-lines={item.description != null ? "2" : undefined} title={item.label}><span className="du-navigation-row-name"><Highlight ranges={state.ranges}>{item.label}</Highlight></span>
                   {item.description != null && <span className="du-navigation-row-beside">{item.description}</span>}</span>
                 {item.meta != null && <span className="du-navigation-row-meta">{item.meta}</span>}
               </>}

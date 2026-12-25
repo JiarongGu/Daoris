@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { hostOf } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, type IconSource, Badge } from "../core/foundation.ts";
-import { Byline, Notice, Time } from "../core/parts.tsx";
+import { Byline } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
@@ -10,6 +10,8 @@ import { Segments } from "../../foundation/segments.tsx";
 import { Switch, RadioGroup, type Choice } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { NativeSelect, Input } from "../../foundation/input.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */
@@ -86,16 +88,16 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
 
   return (
     <Dialog open={open} onOpenChange={onClose} title={t.share.title(title)} busy={act.busy} className="du-artifacts-share"
-      footerStart={live && value.publishedAt !== undefined ? <>{t.share.since} <Time at={value.publishedAt} /></> : undefined}
+      footerStart={live && value.publishedAt !== undefined ? <>{t.share.since} <Timestamp at={value.publishedAt} /></> : undefined}
       footer={<Button variant={live ? "outline" : "ghost"} disabled={act.busy} onClick={onClose}>{t.common.done}</Button>}>
       <div className="du-artifacts-share-stack" aria-busy={act.busy}>
-        {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+        {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
         <RadioGroup layout="cards" size="sm" aria-label={t.share.who} value={pending ?? value.audience} options={options} disabled={act.busy} onChange={(audience) => void setAudience(audience)} />
-        {warning && live && <Notice tone="warning">{warning}</Notice>}
+        {warning && live && <Callout size="sm" tone="warning">{warning}</Callout>}
         {behind && (
-          <Notice tone="info" icon="history" actions={onUpdate && <Button size="xs" busy={act.busy} onClick={() => void act.run(onUpdate)}>{t.share.update(latest)}</Button>}>
+          <Callout size="sm" tone="info" icon="history" actions={onUpdate && <Button size="xs" busy={act.busy} onClick={() => void act.run(onUpdate)}>{t.share.update(latest)}</Button>}>
             {t.share.behind(value.version ?? 0, latest)}
-          </Notice>
+          </Callout>
         )}
 
         {live && value.url && (
@@ -220,12 +222,12 @@ export function PublishedFrame({ title, by, at, about, onRemix, onReport, onOpen
     <section aria-label={title} className={cx("du-artifacts-published", className)}>
       <header>
         {onOpenHome && <IconButton icon="home" label={t.published.home} size="sm" onClick={onOpenHome} />}
-        <div><h2>{title}</h2><p>{by && <Byline actor={by} size="xs" />}{at !== undefined && <Time at={at} />}{about && <span>{about}</span>}</p></div>
+        <div><h2>{title}</h2><p>{by && <Byline actor={by} size="xs" />}{at !== undefined && <Timestamp at={at} />}{about && <span>{about}</span>}</p></div>
         {onReport && <Button size="sm" variant="ghost" icon="flag" onClick={onReport}>{t.published.report}</Button>}
         {onRemix && <Button size="sm" variant="solid" icon="edit" busy={remix.busy} hint={t.published.remixHint} onClick={() => void remix.run()}>{t.published.remix}</Button>}
       </header>
-      {remix.problem && <Notice tone="danger" onDismiss={remix.clear}>{remix.problem}</Notice>}
-      {unverified && !noted && <Notice icon={<Icon name="info" size="md" />} onDismiss={() => setNoted(true)}>{t.published.unverified}</Notice>}
+      {remix.problem && <Callout size="sm" tone="danger" onDismiss={remix.clear}>{remix.problem}</Callout>}
+      {unverified && !noted && <Callout size="sm" icon={<Icon name="info" size="md" />} onDismiss={() => setNoted(true)}>{t.published.unverified}</Callout>}
       <div>{children}</div>
     </section>
   );

@@ -23,6 +23,7 @@ export * from "./loading.tsx";
 export * from "./meter.tsx";
 export * from "./modal.ts";
 export * from "./place.ts";
+export * from "./person.tsx";
 export * from "./pressable.tsx";
 export * from "./segments.tsx";
 export * from "./shortcut.tsx";

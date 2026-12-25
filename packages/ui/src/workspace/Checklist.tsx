@@ -13,9 +13,11 @@ import { applyChecklistChange, parseChecklist } from "./checklistModel.ts";
 import { useAnnouncer, useLatest, useNow, useShift } from "./internal/hooks.ts";
 import { arrayMove, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
 import { dueInfo, fullTime } from "./internal/time.ts";
-import { LiveRegion, Notice, Skeleton, UndoBar } from "./internal/Feedback.tsx";
+import { LiveRegion, UndoBar } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/board.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/lists.css";
 
 export interface ChecklistProps {
@@ -242,8 +244,8 @@ export function Checklist({
           <span style={{ inlineSize: `${(done / settled.length) * 100}%` }} />
         </div>
       )}
-      {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
-      {loading ? <Skeleton rows={4} label="正在载入清单" /> : settled.length === 0 && readOnly ? (
+      {error && <Callout size="sm" tone="danger" live onDismiss={() => setError(null)}>{error}</Callout>}
+      {loading ? <SkeletonRows rows={4} label="正在载入清单" /> : settled.length === 0 && readOnly ? (
         <Empty art={<Icon name="success" size="lg" />} title={emptyText} />
       ) : (
         <ul ref={list} className="du-workspace-check-list" data-sorting={sorting ? true : undefined}>

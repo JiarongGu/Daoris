@@ -5,8 +5,8 @@ import { DecisionLog, DecisionNotice } from "../continuity/decisions.tsx";
 import { ContinuityBrief, ContinuityTimeline, RecallSearch } from "../continuity/recall.tsx";
 import type { Decision, RecallHit, StandingAnswer } from "../continuity/types.ts";
 import { matches } from "../core/text.ts";
-import { Notice } from "../parts/basics.tsx";
 import { ago, checker, day, he, me, scopes, su, writer } from "./data.ts";
+import { Callout } from "../../foundation/feedback.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const first: Decision[] = [
@@ -51,11 +51,11 @@ export function ContinuityDemo() {
         })} />
       </Piece>
       <Piece wide name="DecisionNotice" note="目的 11：动手之前发现和以前定的不一样">
-        {warned ? <Notice tone="success" actions={<Button size="sm" onClick={() => setWarned(undefined)}>重来</Button>}>{warned}</Notice>
+        {warned ? <Callout size="sm" tone="success" actions={<Button size="sm" onClick={() => setWarned(undefined)}>重来</Button>}>{warned}</Callout>
           : <DecisionNotice decision={first[0]!} proposal="给印厂的清单里，内页写成了 157 克涂布纸" onOpen={() => say("onOpen()")} onFollow={async () => { await act("onFollow()"); setWarned("照原来的办：120 克胶版纸。"); }} onChange={async () => { await act("onChange()"); setWarned("决定已改成 157 克涂布纸，影响到两件工作。"); }} onOnce={async () => { await act("onOnce()"); setWarned("只这一次例外，原来的决定不变。"); }} />}
       </Piece>
       <Piece name="RepeatQuestion" note="目的 6：同一个问题不再问第三遍">
-        {asked ? <Notice tone="success" actions={<Button size="sm" onClick={() => setAsked(undefined)}>重来</Button>}>{asked}</Notice> : (
+        {asked ? <Callout size="sm" tone="success" actions={<Button size="sm" onClick={() => setAsked(undefined)}>重来</Button>}>{asked}</Callout> : (
           <RepeatQuestion question="图注里要不要写学名？" by={writer} why="这一页有两种长得很像的蝴蝶" answers={[{ id: "1", text: "不写，正文里已经有了", at: ago(9 * day), origin: { id: "o", kind: "conversation", title: "蝴蝶那一页的插图说明" } }, { id: "2", text: "写，用小一号的字", at: ago(44 * day) }]} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)}
             onReuse={async (answer, always) => { await act(`onReuse(${always ? "以后都这样" : "这一次"})`); setAsked(always ? "以后都不写学名，不再来问。" : "这次不写学名。"); if (always) setAnswers((old) => [{ id: crypto.randomUUID(), question: "图注里要不要写学名？", answer: answer.text, used: 0, scope: scopes[1] }, ...old]); }}
             onAnswer={async (text, always) => { await act(`onAnswer(${text})`); setAsked(`已回答：${text}`); if (always) setAnswers((old) => [{ id: crypto.randomUUID(), question: "图注里要不要写学名？", answer: text, used: 0 }, ...old]); }} />
@@ -65,7 +65,7 @@ export function ContinuityDemo() {
         <StandingAnswers answers={empty ? [] : answers} onEdit={async (each, answer) => { await act("onEdit()", 300); setAnswers((old) => old.map((one) => (one.id === each.id ? { ...one, answer } : one))); }} onStop={async (each) => { await act("onStop()", 300); setAnswers((old) => old.filter((one) => one.id !== each.id)); }} />
       </Piece>
       <Piece wide name="ConflictResolver" note="数字键直接选；也可以写清各自什么时候适用">
-        {settled ? <Notice tone="success" actions={<Button size="sm" onClick={() => setSettled(undefined)}>重来</Button>}>{settled}</Notice> : (
+        {settled ? <Callout size="sm" tone="success" actions={<Button size="sm" onClick={() => setSettled(undefined)}>重来</Button>}>{settled}</Callout> : (
           <ConflictResolver affected={5} suggestion={{ id: "b", reason: "B 来自今天更新的官方公告，A 是九天前读到的旧版本。" }} onLater={() => say("onLater()")} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)} onSettle={async (answer) => { await act(`onSettle(${answer.kind})`); setSettled(answer.kind === "pick" ? "已经定下，另一条标成被取代。" : answer.kind === "both" ? "两条都留着，各自写明了场合。" : `以后按“${answer.text}”来。`); }}
             claims={[{ id: "a", text: "手册的成人票价写 40 元", by: checker, at: ago(9 * day), used: 5, scope: scopes[1], origin: { id: "1", kind: "web", title: "开放时间与票价公告（旧）", missing: true } }, { id: "b", text: "成人票价写 45 元", by: checker, at: ago(120), used: 0, scope: scopes[1], origin: { id: "2", kind: "web", title: "开放时间与票价公告", quote: "自三月一日起，成人票调整为 45 元。" } }]} />
         )}

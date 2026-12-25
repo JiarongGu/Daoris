@@ -1,10 +1,11 @@
+import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import { ProgressBar } from "../foundation/loading.tsx";
-import { Trouble } from "./controls.tsx";
 import { cx } from "./core/hooks.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/picture.css";
 
 export interface PictureProps {
@@ -88,10 +89,8 @@ export function Picture({
     <figure className={cx("du-media-picture", className)} style={style}>
       {phase === "failed" ? (
         <div {...frame}>
-          <Trouble icon="broken" urgent action={<Button size="sm" onClick={() => setAttempt((old) => old + 1)}>{words.retry}</Button>}>
-            {words.pictureFailed}
-            {alt && <small>{alt}</small>}
-          </Trouble>
+          <Empty icon={<Icon name="broken" size="xl" />} tone="danger" actions={<Button size="sm" onClick={() => setAttempt((old) => old + 1)}>{words.retry}</Button>} title={<>{words.pictureFailed}
+            {alt && <small>{alt}</small>}</>} />
         </div>
       ) : onOpen && src ? (
         // 加载前后是同一个按钮，换成别的元素会让图重新来一遍

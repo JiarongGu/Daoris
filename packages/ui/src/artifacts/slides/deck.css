@@ -11,8 +11,6 @@
 .du-artifacts-deck-stage { --_inset: 24px; position: relative; display: flex; flex: 1; min-height: 0; padding: var(--_inset); }
 .du-artifacts-deck-stage > .du-artifacts-fit:first-child > div { border-radius: var(--du-radius-sm); box-shadow: var(--du-shadow-2), 0 0 0 1px var(--du-line); }
 .du-artifacts-deck-wait { display: grid; width: 100%; height: 100%; place-items: center; background-color: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-3xl); }
-.du-artifacts-deck-stage .du-artifacts-empty { zoom: 1.7; color: var(--du-ink); }
-.du-artifacts-fit-page:has(> .du-artifacts-empty) { background-color: var(--du-surface); }
 
 /* ---- 缩略图 ---- */
 .du-artifacts-thumbs { display: flex; flex-direction: column; gap: var(--du-space-1); margin: 0; padding: var(--du-space-3) var(--du-space-2h); overflow: auto; overscroll-behavior: contain; border-inline-end: 1px solid var(--du-line); background-color: var(--du-surface); list-style: none; }
@@ -64,3 +62,6 @@
 .du-artifacts-deck[data-narrow][data-layout="page"] .du-artifacts-thumbs > li { width: 116px; }
 .du-artifacts-deck[data-narrow][data-layout="page"] :is(.du-artifacts-thumb-section, .du-artifacts-thumb-add) { display: none; }
 .du-artifacts-deck[data-narrow] .du-artifacts-deck-stage { --_inset: 12px; }
+
+.du-artifacts-deck-stage .du-foundation-empty { zoom: 1.7; }
+.du-artifacts-fit-page:has(> .du-foundation-empty) { background-color: var(--du-surface); }

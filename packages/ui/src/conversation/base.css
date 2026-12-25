@@ -58,8 +58,6 @@
 .du-conversation-name { display: inline-flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--du-space-1h); min-width: 0; }
 .du-conversation-name > :is(b, button) { font-weight: var(--du-weight-strong); overflow-wrap: anywhere; }
 .du-conversation-name > small { font-size: var(--du-conversation-small); color: var(--du-subtle); }
-.du-conversation-name-open { border-radius: var(--du-radius-xs); }
-.du-conversation-name-open:hover { text-decoration: underline; text-decoration-color: var(--du-line-strong); text-underline-offset: 3px; }
 
 /* Cards, their heads and their acts: one shape for everything that is acted on as a whole. */
 .du-conversation-card { border-radius: var(--du-radius-lg); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }

@@ -8,11 +8,13 @@ import { useTask } from "../core/hooks.ts";
 import { compactNumber, estimateTokens } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Load, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
+import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { LayerKind } from "./words.ts";
 import "../parts/parts.css";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./instructions.css";
 
 export interface InstructionLayer {
@@ -92,7 +94,7 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
         {onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}
       </>
     )}>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <Load status={status} filled={layers.length > 0} error={error} onRetry={onRetry}>
         {layers.length === 0 ? <Empty art={<Icon name="text" size="xl" />} title={w.empty} description={w.emptyHint} /> : merged ? (
           <div className="du-context-panel du-context-merged">
@@ -121,7 +123,7 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
                         {layer.parentId && <span>{w.importedBy(titleOf(layer.parentId))}</span>}
                         <span className="du-context-num">{common.tokens(compactNumber(size(layer)))}</span>
                         {layer.by && <ActorName actor={layer.by} mark={false} />}
-                        {layer.updatedAt !== undefined && <Moment at={layer.updatedAt} />}
+                        {layer.updatedAt !== undefined && <Timestamp at={layer.updatedAt} />}
                       </Meta>
                     </div>
                     <div className="du-context-actions">

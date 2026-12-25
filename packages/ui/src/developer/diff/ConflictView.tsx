@@ -9,12 +9,12 @@ import { highlightLines, type Token } from "../core/highlight.ts";
 import { languageOf, normalLanguage } from "../core/language.ts";
 import { splitLines, splitPath, type DeveloperSize } from "../core/text.ts";
 import { typing, useControlled, useTask } from "../hooks/basics.ts";
-import { Blank } from "../parts/controls.tsx";
 import { LineText } from "../parts/line.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/diff.css";
 
 export type ConflictChoices = Readonly<Record<string, ConflictChoice | undefined>>;
@@ -74,7 +74,7 @@ export function ConflictView({
     event.stopPropagation();
   };
 
-  if (!conflicts.length) return <div className={cx("du-developer-frame", className)}><Blank icon="success" title={words.noConflicts} /></div>;
+  if (!conflicts.length) return <div className={cx("du-developer-frame", className)}><Empty icon="success" title={words.noConflicts} /></div>;
   const chosen = conflicts.length - result.remaining;
   return (
     <section className={cx("du-developer-frame", "du-developer-conflicts", className)} data-size={size} aria-label={words.conflictsOf(path ?? "")} onKeyDown={press}>

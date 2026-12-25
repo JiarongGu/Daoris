@@ -13,7 +13,7 @@ import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorMark, Load, Marked, Meta, Moment, Notice } from "../parts/basics.tsx";
+import { ActorMark, Load, Meta } from "../parts/basics.tsx";
 import type { Project } from "./types.ts";
 import "../parts/parts.css";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
@@ -21,6 +21,9 @@ import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx"
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./projects.css";
 
 export type ProjectTab = "active" | "pinned" | "shared" | "archived";
@@ -80,16 +83,16 @@ export function ProjectCard({ project, view = "grid", query, current, className,
       <div className="du-context-project-main">
         <h3>
           {actions.onOpen
-            ? <button type="button" className="du-context-cover" aria-current={current || undefined} onClick={() => actions.onOpen!(project)}><Marked text={project.name} query={query} /></button>
-            : <Marked text={project.name} query={query} />}
+            ? <button type="button" className="du-context-cover" aria-current={current || undefined} onClick={() => actions.onOpen!(project)}><Highlight query={query}>{project.name}</Highlight></button>
+            : <Highlight query={query}>{project.name}</Highlight>}
           {project.pinned && <Icon name="pin" size="sm" label={w.pinnedTab} />}
         </h3>
-        {project.description && <p><Marked text={project.description} query={query} /></p>}
+        {project.description && <p><Highlight query={query}>{project.description}</Highlight></p>}
       </div>
       <Meta className="du-context-project-facts">
         {project.running ? <Badge tone="accent" icon={<i className="du-context-pulse" />}>{w.running(project.running)}</Badge> : null}
         {facts.map(([icon, count, say]) => count ? <span key={icon} title={say(count)} className="du-context-num"><Icon name={icon} size="sm" />{view === "grid" ? count : say(count)}<span className="du-foundation-hidden">{view === "grid" ? say(count) : ""}</span></span> : null)}
-        {project.updatedAt !== undefined && <Moment at={project.updatedAt} />}
+        {project.updatedAt !== undefined && <Timestamp at={project.updatedAt} />}
       </Meta>
       {project.members && project.members.length > 1 && (
         <AvatarGroup className="du-context-faces" label={w.members(project.members.length)} role="img" title={project.members.map((member) => member.name).join("、")} max={3} size="xs">
@@ -97,7 +100,7 @@ export function ProjectCard({ project, view = "grid", query, current, className,
         </AvatarGroup>
       )}
       <div className="du-context-over du-context-project-menu"><MenuButton label={`${project.name}，${common.more}`} entries={menu} busy={task.pending} /></div>
-      {task.error && <div className="du-context-over du-context-project-error"><Notice tone="danger" live>{task.error}</Notice></div>}
+      {task.error && <div className="du-context-over du-context-project-error"><Callout size="sm" tone="danger" live>{task.error}</Callout></div>}
       {asking && (
         <ConfirmDialog open title={w.removeAsk(project.name)} confirmLabel={w.remove} tone="danger" word={project.name} onOpenChange={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>
           {w.removeNote}
@@ -158,7 +161,7 @@ export function ProjectLibrary({
         <ChoiceMenu label={common.sort} value={order} onChange={setOrder} size="md" options={(["recent", "name", "created"] as const).map((value) => ({ value, label: w.sort[value] }))} align="end" />
         <Segments label={common.view} value={look} onChange={setLook} iconOnly options={[{ value: "grid", label: common.grid, icon: "grid" }, { value: "list", label: common.list, icon: "list" }]} />
       </div>
-      <Load status={status} filled={projects.length > 0} error={error} onRetry={onRetry} tall>
+      <Load status={status} filled={projects.length > 0} error={error} onRetry={onRetry}>
         {shown.length > 0 ? (
           <div ref={list} role="list" className={look === "grid" ? "du-context-project-grid" : "du-context-lines"}>
             {shown.map((project) => <div role="listitem" key={project.id}><ProjectCard {...handlers} project={project} view={look} query={query} current={project.id === currentId} /></div>)}
@@ -229,7 +232,7 @@ export function ProjectHeader({ project, onBack, onChange, onManageAccess, child
           {children}
         </div>
       </div>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {asking && <ConfirmDialog open title={w.removeAsk(project.name)} confirmLabel={w.remove} tone="danger" word={project.name} onOpenChange={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>{w.removeNote}</ConfirmDialog>}
     </header>
   );

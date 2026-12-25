@@ -1,32 +1,11 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { SkeletonText } from "../../foundation/loading.tsx";
-import { Icon } from "../../foundation/icon.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useLatest } from "./hooks.ts";
 import "../styles/base.css";
 
 export function LiveRegion({ message }: { message: string }) {
   return <div className="du-foundation-hidden" role="status" aria-live="polite" aria-atomic="true">{message}</div>;
-}
-
-export interface NoticeProps {
-  children: ReactNode;
-  retryLabel?: string;
-  onRetry?: () => void;
-  onDismiss?: () => void;
-}
-
-/** 失败说明。放在出错的地方旁边，不弹到角落。 */
-export function Notice({ children, retryLabel = "重试", onRetry, onDismiss }: NoticeProps) {
-  return (
-    <div className="du-workspace-notice" role="alert">
-      <Icon name="warning" />
-      <span className="du-workspace-notice-text">{children}</span>
-      {onRetry && <Button size="sm" variant="ghost" onClick={onRetry}>{retryLabel}</Button>}
-      {onDismiss && <IconButton size="xs" icon="close" label="关闭提示" onClick={onDismiss} />}
-    </div>
-  );
 }
 
 export interface UndoBarProps {
@@ -61,7 +40,3 @@ export function UndoBar({ children, onUndo, onExpire, duration = 7000 }: UndoBar
   );
 }
 
-/** 列表到来之前先占住位置，并说出在等什么。 */
-export function Skeleton({ rows = 3, label = "正在载入" }: { rows?: number; label?: string }) {
-  return <div className="du-workspace-skeleton" role="status" aria-label={label}><SkeletonText lines={rows} /></div>;
-}

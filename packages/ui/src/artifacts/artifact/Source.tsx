@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
-import { EmptyState } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import "./source.css";
+import { Empty } from "../../foundation/empty.tsx";
 import "../browser/browser.css";
 
 export interface SourceFile {
@@ -61,7 +61,7 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
   useEffect(() => { report.current = onDirtyChange; });
   useEffect(() => { report.current?.(dirtyAnywhere); }, [dirtyAnywhere]);
 
-  if (!file) return <EmptyState fill icon="code" title={t.source.empty}><p>{t.source.emptyText}</p></EmptyState>;
+  if (!file) return <Empty fill icon="code" title={t.source.empty} description={<p>{t.source.emptyText}</p>} />;
 
   const select = (range: LineRange | undefined) => { setOwn(range); onSelectionChange?.(file, range); };
   const drop = () => { setDrafts((old) => { const next = { ...old }; delete next[file.path]; return next; }); save.clear(); };

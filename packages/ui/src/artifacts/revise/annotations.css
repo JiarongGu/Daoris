@@ -12,7 +12,7 @@
 .du-artifacts-note { display: flex; flex-direction: column; gap: var(--du-space-2); font-size: var(--du-text-sm); }
 .du-artifacts-note header { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-xs); font-weight: var(--du-weight-medium); }
 .du-artifacts-note header > time { font-weight: var(--du-weight-normal); }
-.du-artifacts-note header > span:last-child:not(.du-artifacts-by) { display: flex; margin-inline-start: auto; }
+.du-artifacts-note header > span:last-child:not(.du-foundation-person) { display: flex; margin-inline-start: auto; }
 .du-artifacts-note p { margin: 0; line-height: var(--du-leading); overflow-wrap: anywhere; white-space: pre-wrap; }
 .du-artifacts-note-reply { padding-top: var(--du-space-2); border-top: 1px solid var(--du-line); }
 .du-artifacts-note .du-artifacts-note-sent { display: flex; align-items: center; gap: var(--du-space-1h); color: var(--du-accent-ink); font-size: var(--du-text-xs); }

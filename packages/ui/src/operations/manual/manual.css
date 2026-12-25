@@ -5,6 +5,7 @@
 .du-operations-takeover-words { display: grid; flex: 1 1 220px; min-width: 0; }
 .du-operations-takeover-words > strong { font-weight: var(--du-weight-medium); }
 .du-operations-takeover-words > span { color: var(--du-subtle); overflow-wrap: anywhere; }
-.du-operations-takeover > .du-operations-problem { flex: 1 0 100%; }
 .du-operations-fieldset { display: grid; gap: var(--du-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .du-operations-fieldset > legend { margin-bottom: var(--du-space-2); padding: 0; font-weight: var(--du-weight-medium); }
+
+.du-operations-takeover > .du-foundation-callout { flex: 1 0 100%; }

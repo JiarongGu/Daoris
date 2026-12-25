@@ -23,10 +23,12 @@ export interface TimestampProps extends Omit<TimeHTMLAttributes<HTMLTimeElement>
   look?: "relative" | "time" | "date" | "full";
   /** 悬停显示完整时间，默认开。 */
   hint?: boolean;
+  /** 写在时刻前面的字，例如“更新于”。 */
+  prefix?: string | undefined;
 }
 
 /** 一个时刻。所有相对时间共用一个半分钟走一次的钟。 */
-export function Timestamp({ at, look = "relative", hint = true, className, ...rest }: TimestampProps) {
+export function Timestamp({ at, look = "relative", hint = true, prefix, className, ...rest }: TimestampProps) {
   const words = useWords();
   const now = useNow(look === "relative" ? 30_000 : 0);
   const time = toTime(at);
@@ -36,7 +38,7 @@ export function Timestamp({ at, look = "relative", hint = true, className, ...re
   const text = look === "relative" ? relativeTime(time, now, words)
     : look === "time" ? clockTime(time, locale)
       : look === "date" ? dateFormat(locale, { dateStyle: "long" }).format(time) : full;
-  const node = <time {...rest} dateTime={new Date(time).toISOString()} className={cx("du-foundation-tabular", className)}>{text}</time>;
+  const node = <time {...rest} dateTime={new Date(time).toISOString()} className={cx("du-foundation-tabular", className)}>{prefix}{text}</time>;
   return hint && look !== "full" ? <Hint content={full} delay={600}>{node}</Hint> : node;
 }
 

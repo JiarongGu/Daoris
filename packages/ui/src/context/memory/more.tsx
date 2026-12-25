@@ -7,14 +7,16 @@ import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, LoadStatus, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Fold, Load, Meta, Moment, Notice, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox, Switch } from "../../forms/choice/Choice.tsx";
 import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./memory.css";
 
 export interface MemorySummarySection { id: string; title: string; text: string; /** 由几条记忆整理而来。 */ sources?: number }
@@ -42,9 +44,9 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
   const send = () => { if (text.trim() && onAsk) void ask.run(() => onAsk(text.trim())).then((done) => { if (done) setText(""); }); };
   return (
     <Section id={id} className={className} title={w.title} description={w.hint} actions={onRefresh && <Button size="sm" variant="ghost" icon="refresh" busyLabel={w.refreshing} action={() => refresh.run(onRefresh)}>{w.refresh}</Button>}>
-      {behind > 0 && <Notice tone="info">{w.stale(behind)}</Notice>}
-      {refresh.error && <Notice tone="danger" live>{refresh.error}</Notice>}
-      <Load status={status} filled={sections.length > 0} error={error} onRetry={onRetry} tall>
+      {behind > 0 && <Callout size="sm" tone="info">{w.stale(behind)}</Callout>}
+      {refresh.error && <Callout size="sm" tone="danger" live>{refresh.error}</Callout>}
+      <Load status={status} filled={sections.length > 0} error={error} onRetry={onRetry}>
         {sections.length === 0 ? <Empty art={<Icon name="person" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
           <div className="du-context-panel du-context-about" aria-busy={ask.pending || refresh.pending || undefined}>
             {sections.map((section) => (
@@ -54,7 +56,7 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
                 {section.sources !== undefined && (onOpenSection ? <button type="button" className="du-context-link du-context-small" onClick={() => onOpenSection(section)}>{w.sources(section.sources)}</button> : <span className="du-context-faint du-context-small">{w.sources(section.sources)}</span>)}
               </section>
             ))}
-            {updatedAt !== undefined && <Moment at={updatedAt} prefix={`${w.updated} `} className="du-context-faint du-context-small" />}
+            {updatedAt !== undefined && <Timestamp at={updatedAt} prefix={`${w.updated} `} className="du-context-faint du-context-small" />}
           </div>
         )}
       </Load>
@@ -65,7 +67,7 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
           <Button type="submit" variant="solid" disabled={!text.trim()} busy={ask.pending}>{w.send}</Button>
         </form>
       )}
-      {ask.error && <Notice tone="danger" live>{ask.error}</Notice>}
+      {ask.error && <Callout size="sm" tone="danger" live>{ask.error}</Callout>}
     </Section>
   );
 }
@@ -103,7 +105,7 @@ export function MemoryControls({ settings, onChange, onImport, onExport, onReset
   );
   return (
     <Section id={id} className={className} title={w.title}>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-panel du-context-switches">
         {row("enabled", w.enabled, w.enabledHint)}
         {row("learn", w.learn, w.learnHint)}
@@ -199,7 +201,7 @@ export function MemoryImpact({ works, onRecheck, onSkip, onOpen, className, id }
   const waiting = works.filter((work) => work.state === "unknown");
   return (
     <Section id={id} className={className} level={3} title={w.title} description={works.length > 0 && w.hint} actions={onRecheck && waiting.length > 1 && <Button size="sm" icon="refresh" action={() => task.run(() => onRecheck(waiting))}>{w.all}</Button>}>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {works.length === 0 ? <p className="du-context-note">{w.none}</p> : (
         <ul className="du-context-lines">
           {works.map((work) => (
@@ -207,7 +209,7 @@ export function MemoryImpact({ works, onRecheck, onSkip, onOpen, className, id }
               <Icon name={originIcon[work.origin.kind]} size="md" className="du-context-faint" />
               <div className="du-context-grow">
                 {onOpen ? <button type="button" className="du-context-link" onClick={() => onOpen(work)}>{work.origin.title}</button> : work.origin.title}
-                <Meta>{work.origin.by && <ActorName actor={work.origin.by} mark={false} />}{work.origin.at !== undefined && <Moment at={work.origin.at} />}{work.used && <span>{w.used}“{work.used}”</span>}</Meta>
+                <Meta>{work.origin.by && <ActorName actor={work.origin.by} mark={false} />}{work.origin.at !== undefined && <Timestamp at={work.origin.at} />}{work.used && <span>{w.used}“{work.used}”</span>}</Meta>
                 {work.note && <p className="du-context-note">{work.note}</p>}
               </div>
               <Badge tone={impactTone[work.state]}>{w[work.state]}</Badge>
@@ -249,7 +251,7 @@ export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, class
   const task = useTask();
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {methods.length === 0 ? <Empty art={<Icon name="tool" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
         <ul className="du-context-methods">
           {methods.map((method) => {
@@ -317,7 +319,7 @@ export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, childr
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
       {children}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {rules.length === 0 ? <Empty art={<Icon name="flag" size="xl" />} title={w.empty} /> : (
         <ul className="du-context-lines">
           {rules.map((rule) => {
@@ -326,7 +328,7 @@ export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, childr
             return (
               <li key={rule.id} className={cx("du-context-pad", "du-context-stack", "du-context-stack-tight")}>
                 <div className="du-context-row du-context-wrap"><p className="du-context-strong du-context-grow">{rule.text}</p>{rule.excessive && !rule.kept && <Badge tone="warning" icon="warning">{w.excessive}</Badge>}{rule.kept && <Badge tone="success" icon="check">{w.kept}</Badge>}</div>
-                <Meta><ActorName actor={rule.by} /><span>{w.made}</span>{rule.at !== undefined && <Moment at={rule.at} />}</Meta>
+                <Meta><ActorName actor={rule.by} /><span>{w.made}</span>{rule.at !== undefined && <Timestamp at={rule.at} />}</Meta>
                 {rule.reason && <p className="du-context-note">{rule.reason}</p>}
                 {effects.length > 0 && <div className="du-context-actions">{effects.map((key) => <Badge key={key} icon={effectIcon[key]}>{w.effects[key](rule.effects![key]!)}</Badge>)}</div>}
                 {rule.examples && rule.examples.length > 0 && <Fold summary={w.examples}><ul className="du-context-stack du-context-stack-tight">{rule.examples.map((origin) => <li key={origin.id} className="du-context-small">{onOpen ? <button type="button" className="du-context-link" onClick={() => onOpen(origin, rule)}>{origin.title}</button> : origin.title}{origin.note && <span className="du-context-faint">　{origin.note}</span>}</li>)}</ul></Fold>}

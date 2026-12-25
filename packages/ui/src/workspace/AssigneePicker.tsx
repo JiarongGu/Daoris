@@ -6,9 +6,10 @@ import type { Person, Size } from "./types.ts";
 import { useControlled } from "./internal/hooks.ts";
 import { cx, isComposing } from "./internal/util.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import { Avatar, AvatarStack, PersonLine } from "./People.tsx";
 import "./styles/base.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/people.css";
 
 export interface AssigneeOption extends Person {
@@ -120,7 +121,7 @@ export function PeoplePalette({
           onKeyDown={onKey}
         />
       </div>
-      {error ? <Notice onRetry={onRetry}>{error}</Notice> : loading ? <Skeleton rows={4} label="正在查找" /> : (
+      {error ? <Callout size="sm" tone="danger" live onRetry={onRetry}>{error}</Callout> : loading ? <SkeletonRows rows={4} label="正在查找" /> : (
         <div ref={list} id={`${id}-list`} role="listbox" aria-label={label} aria-multiselectable={multiple || undefined} className="du-workspace-palette-list">
           {rows.length === 0 && <p className="du-workspace-palette-empty">{query ? `${emptyText}：「${query}」` : emptyText}</p>}
           {rows.map((person, index) => {

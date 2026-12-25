@@ -20,7 +20,7 @@ import { treeOrder } from "../core/tree.ts";
 import { typing, useControlled, useLatest, useWidth } from "../hooks/basics.ts";
 import { DraftContext, useDraftStore } from "../hooks/drafts.ts";
 import { useNearEnd } from "../hooks/follow.ts";
-import { Blank, CodeSkeleton } from "../parts/controls.tsx";
+import { CodeSkeleton } from "../parts/controls.tsx";
 import { FindBar, selectedText, useFindState } from "../parts/find.tsx";
 import { Panel, usePanel } from "../parts/panel.tsx";
 import type { LineAction } from "../parts/picked.tsx";
@@ -34,6 +34,7 @@ import { ReviewSubmit, type ReviewSubmission } from "./ReviewSubmit.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/review.css";
 
 export interface ChangeReviewProps extends ReviewHandlersOfFiles {
@@ -432,8 +433,8 @@ export function ChangeReview(props: ChangeReviewProps) {
         </header>
         {find.open && <FindBar find={find} result={places} onStep={stepPlace} onClose={closeFind} placeholder={words.findInChanges} />}
         {status === "loading" ? <CodeSkeleton rows={14} className="du-developer-review-wait" />
-          : status === "failed" ? <Blank icon="failure" tone="danger" title={words.reviewFailed} action={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>}>{problem}</Blank>
-            : !files.length ? <Blank icon="success" title={words.noChanges} />
+          : status === "failed" ? <Empty icon="failure" tone="danger" title={words.reviewFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />
+            : !files.length ? <Empty icon="success" title={words.noChanges} />
               : (
                 <div className="du-developer-review-body" data-listing={listing || undefined} style={{ "--du-developer-side": `${side}px` } as CSSProperties}>
                   {listing && (

@@ -24,7 +24,7 @@
 
 /* ---- 地址 ---- */
 .du-artifacts-address { position: relative; z-index: 9; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); padding: var(--du-space-1h) var(--du-space-2); border-bottom: 1px solid var(--du-line); }
-.du-artifacts-address > div:not(.du-artifacts-address-box, .du-artifacts-meter) { display: flex; flex: none; gap: var(--du-space-half); }
+.du-artifacts-address > div:not(.du-artifacts-address-box, .du-foundation-progress) { display: flex; flex: none; gap: var(--du-space-half); }
 .du-artifacts-address-box { position: relative; display: flex; flex: 1 1 190px; align-items: center; gap: var(--du-space-2); min-width: 0; height: var(--du-control-sm); padding: 0 var(--du-space-1) 0 var(--du-space-3); border: 1px solid transparent; border-radius: var(--du-radius-full); background-color: var(--du-muted); color: var(--du-subtle); }
 .du-artifacts-address-box:hover { border-color: var(--du-line-strong); }
 .du-artifacts-address-box:focus-within:has(input:not([data-quiet])) { border-color: var(--du-accent); background-color: var(--du-surface); box-shadow: var(--du-focus-field); }

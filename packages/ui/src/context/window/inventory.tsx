@@ -8,12 +8,15 @@ import { useSelection, useTask } from "../core/hooks.ts";
 import { compactNumber, matches } from "../core/text.ts";
 import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
+import { ActorName, Fold, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
 import type { ContextEntry, ContextPart, EntryState } from "./types.ts";
 import "../parts/parts.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./window.css";
 
 const stateIcon: Record<EntryState, IconName> = { in: "circleDot", summarized: "circleHalf", dropped: "circleDashed", queued: "clock" };
@@ -59,7 +62,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
           {states.length > 1 && <ChoiceMenu label={w.filterState} size="md" align="end" value={state} onChange={setState} options={[{ value: "all", label: common.all }, ...states.map((value) => ({ value, label: w.states[value], hint: w.stateHints[value], icon: stateIcon[value] }))]} />}
         </div>
       )}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {chosen.length > 0 && (
         <div className="du-context-bulk" role="toolbar" aria-label={common.selected(chosen.length)}>
           <span>{common.selected(chosen.length)}，{w.selectedTokens(common.tokens(compactNumber(sum(chosen))))}</span>
@@ -86,7 +89,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
                         {canSelect && <Checkbox aria-label={common.select(entry.title)} disabled={Boolean(entry.locked)} checked={selection.has(entry.id)} onChange={(_, { shift }) => selection.toggle(entry.id, shift)} />}
                         <div className="du-context-grow du-context-stack du-context-stack-tight">
                           <div className="du-context-row du-context-wrap">
-                            <span className="du-context-entry-title"><Marked text={entry.title} query={query} /></span>
+                            <span className="du-context-entry-title"><Highlight query={query}>{entry.title}</Highlight></span>
                             {entry.pinned && <Badge tone="accent" icon="pin">{w.pinned}</Badge>}
                             {now !== "in" && <Badge tone={stateTone[now]} icon={stateIcon[now]} title={w.stateHints[now]}>{w.states[now]}</Badge>}
                             {entry.stale && <Badge tone="warning" icon="warning" title={entry.stale}>{w.stale}</Badge>}
@@ -94,10 +97,10 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
                           <Meta>
                             {entry.why && <span>{entry.why}</span>}
                             {entry.by && <ActorName actor={entry.by} mark={false} />}
-                            {entry.at !== undefined && <Moment at={entry.at} />}
+                            {entry.at !== undefined && <Timestamp at={entry.at} />}
                           </Meta>
                           {entry.stale && <p className="du-context-note">{entry.stale}</p>}
-                          {entry.text && <Fold summary={w.showText} open={Boolean(query) && matches(query, entry.text) || undefined}><div className="du-context-revision-text du-context-text"><Marked text={entry.text} query={query} /></div></Fold>}
+                          {entry.text && <Fold summary={w.showText} open={Boolean(query) && matches(query, entry.text) || undefined}><div className="du-context-revision-text du-context-text"><Highlight query={query}>{entry.text}</Highlight></div></Fold>}
                         </div>
                         <span className="du-context-num du-context-faint du-context-small">{compactNumber(entry.tokens)}</span>
                         <div className="du-context-row">

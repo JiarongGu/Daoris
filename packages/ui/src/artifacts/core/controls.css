@@ -33,4 +33,3 @@
 .du-artifacts-colors-own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ---- 带说明的选项 ---- */
-.du-artifacts-option:is([aria-disabled], :disabled) { color: var(--du-disabled); cursor: not-allowed; }

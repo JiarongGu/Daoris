@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { useAct } from "../core/act.ts";
 import { findVersion } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useCopy, useElementSize, announce, type IconSource } from "../core/foundation.ts";
-import { EditableTitle, Notice, Resizer, Time } from "../core/parts.tsx";
+import { EditableTitle, Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { Artifact, ArtifactSummary, ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -10,6 +10,8 @@ import { KindMark, useKind } from "./kind.tsx";
 import { VersionHistory, VersionNotice, VersionStepper } from "./Versions.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./workbench.css";
 
 /** 交给每个渲染函数的现场。 */
@@ -206,7 +208,7 @@ export function ArtifactWorkbench({
           <KindMark kind={artifact.kind} size="sm" />
           <div>
             <EditableTitle value={artifact.title} label={t.common.rename} onRename={onRename} editing={renaming} onEditingChange={setRenaming} />
-            {!narrow && <small>{[look.label, artifact.format].filter(Boolean).join(" · ")}{artifact.updatedAt !== undefined && wide && <> · <Time at={artifact.updatedAt} /></>}</small>}
+            {!narrow && <small>{[look.label, artifact.format].filter(Boolean).join(" · ")}{artifact.updatedAt !== undefined && wide && <> · <Timestamp at={artifact.updatedAt} /></>}</small>}
           </div>
           {switcher.length > 1 && onSelectArtifact && <Menu label={t.workbench.others} entries={switcher} trigger={<IconButton icon="chevronUpDown" label={t.workbench.others} size="xs" />} />}
         </div>
@@ -234,7 +236,7 @@ export function ArtifactWorkbench({
       </header>
       {narrow && (segments || (stepper && artifact.versions.length > 1)) && <div className="du-artifacts-workbench-second">{segments}{stepper}</div>}
       {!wide && tools && !cover && <div className="du-artifacts-workbench-second">{tools}</div>}
-      {act.problem && <Notice tone="danger" className="du-artifacts-workbench-strip" onDismiss={act.clear}>{act.problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger" className="du-artifacts-workbench-strip" onDismiss={act.clear}>{act.problem}</Callout>}
       {!cover && <VersionNotice versions={artifact.versions} value={spot.version?.id} onLatest={() => showVersion(null)} onRestore={onRestore}
         onCompare={onCompare && (() => { const latest = artifact.versions[artifact.versions.length - 1]; if (spot.version && latest) onCompare(spot.version, latest); })} />}
 

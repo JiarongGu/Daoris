@@ -46,7 +46,6 @@
 .du-artifacts-site > header > small { flex: none; padding: 0 var(--du-space-2); border-radius: var(--du-radius-sm); background-color: var(--du-muted); color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 21px; }
 .du-artifacts-site > header > small[data-risk="high"] { background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
 .du-artifacts-site-reason { display: flex; align-items: flex-start; gap: var(--du-space-2); margin: 0; color: var(--du-subtle); line-height: var(--du-leading); }
-.du-artifacts-site-reason .du-artifacts-by { margin-top: var(--du-space-half); }
 .du-artifacts-site-amount { margin: 0; font-size: var(--du-text-2xl); font-variant-numeric: tabular-nums; line-height: var(--du-leading-tight); }
 .du-artifacts-site-preview { overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); }
 .du-artifacts-site > dl { display: flex; flex-direction: column; max-height: 200px; margin: 0; padding: var(--du-space-1) var(--du-space-3h); overflow: auto; border-radius: var(--du-radius); background-color: var(--du-sunken); }
@@ -97,3 +96,5 @@
 @media (prefers-reduced-motion: reduce) {
   .du-artifacts-agent-pointer > i { display: none; }
 }
+
+.du-artifacts-site-reason .du-foundation-person { margin-top: var(--du-space-half); }

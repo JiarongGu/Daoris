@@ -8,8 +8,7 @@ import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { hueStyle, Marked, Notice } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { hueStyle } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { ProjectMark } from "./library.tsx";
 import type { Project } from "./types.ts";
@@ -17,6 +16,9 @@ import "../parts/parts.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area, Input } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./projects.css";
 
 export interface ProjectStart { id: string; label: string; description?: string; icon?: IconSource; blocked?: string }
@@ -126,7 +128,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
         aria-label={`${w.current}：${now?.name ?? w.none}`} onClick={() => { setOpen(!open); setAt(Math.max(0, rows.findIndex((row) => row.kind === "project" ? row.project.id === value : row.kind === "none" && !value))); }}>
         {now?.name ?? w.none}
       </Button>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       {open && (
         <Floating anchor={anchor} label={w.pick} onClose={close} className="du-context-picker">
           <div onKeyDown={(event) => {
@@ -147,7 +149,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
                     ref={(node) => { if (index === active) node?.scrollIntoView({ block: "nearest" }); }} onPointerMove={() => { if (index !== active) setAt(index); }} onClick={() => choose(row)}>
                     {row.kind === "project" ? <ProjectMark project={row.project} size="sm" /> : <span className="du-context-picker-icon"><Icon name={row.kind === "create" ? "plus" : "chat"} size="md" /></span>}
                     <span className="du-context-grow">
-                      <span className="du-context-clip du-context-block">{row.kind === "project" ? <Marked text={row.project.name} query={query} /> : row.kind === "create" ? (row.name ? `${w.create}“${row.name}”` : w.create) : w.none}</span>
+                      <span className="du-context-clip du-context-block">{row.kind === "project" ? <Highlight query={query}>{row.project.name}</Highlight> : row.kind === "create" ? (row.name ? `${w.create}“${row.name}”` : w.create) : w.none}</span>
                       {row.kind === "none" && <small className="du-context-faint">{w.noneHint}</small>}
                     </span>
                     {selected && <Icon name="check" size="md" />}

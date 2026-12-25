@@ -7,9 +7,10 @@ import type { Awaitable, Person, TimeInput, Tone } from "./types.ts";
 import { Avatar } from "./People.tsx";
 import { useAction, useNow } from "./internal/hooks.ts";
 import { dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
-import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/review.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/people.css";
 
 export interface ActivityChange {
@@ -65,13 +66,13 @@ export function Timeline({ events, label = "活动记录", order = "newest", ini
     <>
       {cut && <Button size="sm" variant="ghost" className="du-workspace-start" onClick={() => setAll(true)}>再看 {sorted.length - shown.length} 条</Button>}
       {!cut && onLoadEarlier && <Button size="sm" variant="ghost" className="du-workspace-start" busy={action.pending !== null} onClick={() => void action.run("earlier", onLoadEarlier)}>载入更早的</Button>}
-      {action.error && <Notice onRetry={onLoadEarlier && (() => void action.run("earlier", onLoadEarlier))}>{action.error}</Notice>}
+      {action.error && <Callout size="sm" tone="danger" live onRetry={onLoadEarlier && (() => void action.run("earlier", onLoadEarlier))}>{action.error}</Callout>}
     </>
   );
 
   return (
     <section className="du-workspace-root du-workspace-timeline" aria-label={label}>
-      {loading ? <Skeleton rows={4} label="正在载入活动" /> : events.length === 0 ? <Empty art={<Icon name="clock" size="lg" />} title={emptyText} /> : (
+      {loading ? <SkeletonRows rows={4} label="正在载入活动" /> : events.length === 0 ? <Empty art={<Icon name="clock" size="lg" />} title={emptyText} /> : (
         <>
           {order === "oldest" && more}
           {days.map((day) => (

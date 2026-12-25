@@ -10,12 +10,15 @@ import { groupBy, matches } from "../core/text.ts";
 import { daysApart, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorMark, Load, Marked, Moment, Notice, Section } from "../parts/basics.tsx";
+import { ActorMark, Load, Section } from "../parts/basics.tsx";
 import type { ProjectConversation } from "./types.ts";
 import "../parts/parts.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "./projects.css";
 
 export interface ProjectConversationsProps extends RootProps {
@@ -63,7 +66,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
     <Section id={id} className={className} title={w.title} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>}>
       {children}
       {conversations.length > 5 && <SearchField label={w.search} value={query} onChange={setQuery} />}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <Load status={status} filled={conversations.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => (
           <div key={title} className="du-context-stack du-context-stack-tight">
@@ -78,13 +81,13 @@ export function ProjectConversations({ conversations, status = "ready", error, o
                         onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (event.key === "Enter") rename(each); if (event.key === "Escape") { event.stopPropagation(); setRenaming(undefined); } }} />
                     ) : (
                       <div className="du-context-row">
-                        <button type="button" className="du-context-cover du-context-clip" data-unread={each.unread || undefined} onClick={() => onOpen(each)}><Marked text={each.title} query={query} /></button>
+                        <button type="button" className="du-context-cover du-context-clip" data-unread={each.unread || undefined} onClick={() => onOpen(each)}><Highlight query={query}>{each.title}</Highlight></button>
                         {each.state && each.state !== "done" && <Badge tone={tones[each.state]} icon={each.state === "working" ? <i className="du-context-pulse" /> : undefined}>{w[each.state]}</Badge>}
                       </div>
                     )}
-                    {each.preview && <p className="du-context-note du-context-clip"><Marked text={each.preview} query={query} /></p>}
+                    {each.preview && <p className="du-context-note du-context-clip"><Highlight query={query}>{each.preview}</Highlight></p>}
                   </div>
-                  <Moment at={each.updatedAt} className="du-context-faint du-context-small" />
+                  <Timestamp at={each.updatedAt} className="du-context-faint du-context-small" />
                   <div className="du-context-over">
                     <MenuButton label={`${each.title}，${common.more}`} entries={[
                       onPin && { id: "pin", label: each.pinned ? w.unpin : w.pinned, icon: "pin", onSelect: () => void task.run(() => onPin(each, !each.pinned)) },

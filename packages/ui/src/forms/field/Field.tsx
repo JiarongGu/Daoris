@@ -126,7 +126,8 @@ export interface FieldProps {
   className?: string;
   /** 表单里的路径，错误汇总靠它找到这里 */
   path?: string;
-  children: ReactNode;
+  /** 里面是原生输入时写成函数，把收到的几样交给它，标签和说明就接上了 */
+  children: ReactNode | ((native: Control["native"]) => ReactNode);
 }
 
 export function Field({
@@ -192,7 +193,9 @@ export function Field({
         </div>
       ) : null}
       <div className="du-forms-field-body">
-        <Context.Provider value={state}>{children}</Context.Provider>
+        <Context.Provider value={state}>
+          {typeof children === "function" ? children({ id: controlId, "aria-describedby": describedBy, ...(errors.length ? { "aria-invalid": true } : {}) }) : children}
+        </Context.Provider>
         <div id={noteId} className="du-forms-note" data-tone={busy ? undefined : tone} aria-live="polite">
           {busy ? (
             <span className="du-forms-note-line"><Spinner size="sm" />{words.checking}</span>

@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { hostOf } from "../core/format.ts";
 import { CopyButton, cx, Icon, IconButton, isComposing, renderIcon, Spinner, useControlled, useElementSize, type IconSource } from "../core/foundation.ts";
-import { Meter } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import { useArtifactWords } from "../words.tsx";
 import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
 import "./browser.css";
 
 /* ---------- 标签 ---------- */
@@ -160,7 +160,7 @@ export function AddressBar({ address, onNavigate, loading, progress, canGoBack, 
         )}
       </div>
       {tools && <div>{tools}</div>}
-      {loading && <Meter className="du-artifacts-address-meter" label={t.browser.loading} value={progress} />}
+      {loading && <ProgressBar size="sm" max={1} className="du-artifacts-address-meter" label={t.browser.loading} value={progress} />}
     </div>
   );
 }

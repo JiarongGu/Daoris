@@ -1,0 +1,8 @@
+.du-foundation-person, .du-foundation-person-line { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; max-width: 100%; vertical-align: middle; }
+.du-foundation-person-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.du-foundation-person small { overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.du-foundation-person-words { display: grid; min-width: 0; line-height: var(--du-leading-dense); }
+.du-foundation-person-words .du-foundation-person-name { font-weight: var(--du-weight-medium); }
+.du-foundation-person:has(> .du-foundation-person-words) { gap: var(--du-space-2); }
+button.du-foundation-person-name { padding: 0; border: 0; border-radius: var(--du-radius-xs); background: none; cursor: pointer; }
+button.du-foundation-person-name:hover { text-decoration: underline; text-underline-offset: 3px; }

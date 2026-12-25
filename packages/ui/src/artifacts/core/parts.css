@@ -2,7 +2,6 @@
 :where([class^="du-artifacts-"], [class*=" du-artifacts-"]) :where(*, *::before, *::after) { box-sizing: border-box; }
 
 /* ---- 几选一 ---- */
-.du-artifacts-segmented > button:is([aria-checked="true"], [aria-selected="true"]) { background-color: var(--du-raised); box-shadow: var(--du-shadow-1), 0 0 0 0.5px var(--du-line); color: var(--du-ink); }
 
 /* ---- 标题 ---- */
 .du-artifacts-title { position: relative; display: block; min-width: 0; margin: 0; font-size: inherit; font-weight: var(--du-weight-medium); line-height: var(--du-leading-normal); }
@@ -18,40 +17,15 @@
 
 /* ---- 时间与人 ---- */
 .du-artifacts-time { color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.du-artifacts-by { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; vertical-align: middle; }
 
 /* ---- 空 ---- */
-.du-artifacts-empty { display: flex; flex-direction: column; align-items: center; gap: var(--du-space-1h); max-width: 420px; margin: auto; padding: var(--du-space-8) var(--du-space-5); color: var(--du-ink); font-size: var(--du-text-md); text-align: center; }
-.du-artifacts-empty-fill { justify-content: center; min-height: 100%; }
-.du-artifacts-empty > strong { font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
 .du-artifacts-empty-icon { display: grid; width: 44px; height: 44px; margin-bottom: var(--du-space-1h); place-items: center; border-radius: var(--du-radius-lg); background-color: var(--du-muted); color: var(--du-subtle); }
-.du-artifacts-empty[data-tone="danger"] .du-artifacts-empty-icon { background-color: var(--du-danger-soft); color: var(--du-danger); }
-.du-artifacts-empty-text { max-width: 100%; color: var(--du-subtle); font-size: var(--du-text-sm); line-height: var(--du-leading); overflow-wrap: anywhere; }
-.du-artifacts-empty-text p { margin: 0; }
-.du-artifacts-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--du-space-2); margin-top: var(--du-space-3); }
 
 /* ---- 提醒 ---- */
-.du-artifacts-notice { --_tone: var(--du-subtle); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--du-space-1h) var(--du-space-2); padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-muted); color: var(--du-ink); font-size: var(--du-text-sm); line-height: var(--du-leading); }
-.du-artifacts-notice[data-tone="accent"] { --_tone: var(--du-accent); background-color: var(--du-accent-soft); }
-.du-artifacts-notice[data-tone="warning"] { --_tone: var(--du-warning); background-color: var(--du-warning-soft); }
-.du-artifacts-notice[data-tone="danger"] { --_tone: var(--du-danger); background-color: var(--du-danger-soft); }
-.du-artifacts-notice[data-tone="success"] { --_tone: var(--du-success); background-color: var(--du-success-soft); }
-.du-artifacts-notice[data-tone="info"] { --_tone: var(--du-info); background-color: var(--du-info-soft); }
-.du-artifacts-notice-icon { display: inline-flex; flex: none; padding-top: var(--du-space-half); color: var(--_tone); }
-.du-artifacts-notice-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-.du-artifacts-notice-text p { margin: 0; }
-.du-artifacts-notice-text small { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-artifacts-notice-actions { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); margin-block: calc(var(--du-space-half) * -1); }
 
 /* ---- 进度 ---- */
-.du-artifacts-meter { position: relative; height: 3px; overflow: hidden; border-radius: var(--du-radius-full); background-color: var(--du-active); }
-.du-artifacts-meter > span { position: absolute; inset: 0; border-radius: inherit; background-color: var(--du-accent); transform-origin: left; transition: transform var(--du-slow) var(--du-ease); }
-.du-artifacts-meter[data-tone="success"] > span { background-color: var(--du-success); }
-.du-artifacts-meter[data-tone="danger"] > span { background-color: var(--du-danger); }
-.du-artifacts-meter[data-unknown] > span { width: 36%; animation: var(--du-motion-travel); }
 
 /* ---- 搜索 ---- */
-.du-artifacts-mark { border-radius: var(--du-radius-xs); background-color: var(--du-warning-soft); color: inherit; }
 
 /* ---- 分隔 ---- */
 .du-artifacts-resizer { position: relative; z-index: 2; flex: none; outline: none; touch-action: none; }
@@ -64,11 +38,6 @@
 .du-artifacts-resizer-across:is(:focus-visible, [data-dragging])::before { transform: scaleX(3); }
 .du-artifacts-resizer-down:is(:focus-visible, [data-dragging])::before { transform: scaleY(3); }
 
-@media (prefers-reduced-motion: reduce) {
-  .du-artifacts-meter[data-unknown] > span { width: 100%; opacity: 0.5; }
-}
-
 @media (forced-colors: active) {
-  .du-artifacts-segmented > button:is([aria-checked="true"], [aria-selected="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
-  .du-artifacts-notice, .du-artifacts-floating { border: 1px solid; }
+  .du-artifacts-floating { border: 1px solid; }
 }

@@ -27,9 +27,6 @@
 .du-calendar-stepper button:hover:not(:disabled) { background: var(--du-hover); color: var(--du-ink); }
 .du-calendar-stepper button:disabled { color: var(--du-disabled); }
 .du-calendar-stepper input { width: 32px; height: 100%; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: var(--du-text-sm); font-variant-numeric: tabular-nums; }
-:is(.du-calendar-select, .du-calendar-text):hover:not(:disabled) { border-color: color-mix(in srgb, var(--du-line-strong), var(--du-ink) 25%); }
-:is(.du-calendar-select, .du-calendar-text):focus-visible { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-:is(.du-calendar-select, .du-calendar-text):disabled { background: var(--du-muted); color: var(--du-disabled); }
 
 /* ---------- 输入外框 ---------- */
 

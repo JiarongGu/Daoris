@@ -13,10 +13,10 @@ import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { cx, isComposing } from "./internal/util.ts";
 import { fullTime, relativeTime } from "./internal/time.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { Notice } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/people.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/discussion.css";
 
 /** 把正文里的「@名字」标出来；名字长的先匹配，「林见」不会抢走「林见青」。 */
@@ -167,7 +167,7 @@ export function CommentComposer({
             </Button>
           </div>
         </div>
-        {action.error && <Notice onRetry={() => void submit()} onDismiss={action.clear}>{action.error}</Notice>}
+        {action.error && <Callout size="sm" tone="danger" live onRetry={() => void submit()} onDismiss={action.clear}>{action.error}</Callout>}
       </div>
       <Floating open={listing} anchor={box} keepSelection className="du-workspace-menu" onClose={() => setMention(null)}>
         <div id={`${id}-mentions`} role="listbox" aria-label="提到谁">
@@ -260,7 +260,7 @@ export function DiscussionThread({
         {tail.map(show)}
       </ul>
       {!expanded && comments.length > 1 && <p className="du-workspace-hint">还有 {comments.length - 1} 条回复</p>}
-      {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
+      {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
       {expanded && !resolved && onReply && (
         <CommentComposer
           people={others}
@@ -329,7 +329,7 @@ function CommentView({ comment, now, people, mine, onEdit, onDelete, onRetry }: 
             }}
           />
         ) : <p className="du-workspace-comment-text"><MentionText text={comment.text} people={people} /></p>}
-        {comment.state === "failed" && <Notice onRetry={onRetry}>没有发出去</Notice>}
+        {comment.state === "failed" && <Callout size="sm" tone="danger" live onRetry={onRetry}>没有发出去</Callout>}
         {asking && onDelete && (
           <div className="du-workspace-row" role="group" aria-label="确认删除">
             <span className="du-workspace-hint">删除后不能恢复</span>
@@ -337,7 +337,7 @@ function CommentView({ comment, now, people, mine, onEdit, onDelete, onRetry }: 
             <Button size="sm" variant="solid" tone="danger" busy={action.pending !== null} onClick={() => void action.run("delete", onDelete)}>删除</Button>
           </div>
         )}
-        {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
+        {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
       </div>
     </li>
   );

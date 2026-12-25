@@ -6,13 +6,15 @@ import { cx, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Field } from "../parts/fields.tsx";
+import { ActorName, Meta } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Area } from "../../foundation/input.tsx";
+import { Field } from "../../forms/field/Field.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "../window/window.css";
 
 export interface GuidanceReach {
@@ -72,7 +74,7 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
       }}>
       {replaces && (
         <div className="du-context-field">
-          <div className="du-context-field-top"><span>{w.original}</span><Meta>{replaces.by && <ActorName actor={replaces.by} />}{replaces.at !== undefined && <Moment at={replaces.at} />}</Meta></div>
+          <div className="du-context-field-top"><span>{w.original}</span><Meta>{replaces.by && <ActorName actor={replaces.by} />}{replaces.at !== undefined && <Timestamp at={replaces.at} />}</Meta></div>
           <blockquote className="du-context-quote">{replaces.text}</blockquote>
         </div>
       )}
@@ -83,11 +85,11 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
         <div className="du-context-field"><div className="du-context-field-top"><span>{w.preview}</span></div><div className="du-context-revision-text"><TextDiff before={replaces.text} after={text} /></div></div>
       )}
       {similar.length > 0 && text && (
-        <Notice tone="info" title={w.similar}>
+        <Callout size="sm" tone="info" title={w.similar}>
           <ul className="du-context-stack du-context-stack-tight">
             {similar.map((each) => <li key={each.id} className="du-context-row"><span className="du-context-grow">{each.text}</span>{onUseSimilar && <Button size="xs" onClick={() => onUseSimilar(each.id)}>{w.useExisting}</Button>}</li>)}
           </ul>
-        </Notice>
+        </Callout>
       )}
       <div className="du-context-field">
         <div className="du-context-field-top"><span>{w.reach}</span></div>
@@ -96,8 +98,8 @@ export function GuidanceComposer({ reaches, defaultReach, replaces, draft, onDra
       <Field label={w.why} optional={!reach?.needsReason} error={tried && needsReason && w.whyRequired}>
         {(field) => <Area {...field} value={value.reason} minRows={1} maxRows={6} placeholder={w.whyPlaceholder} onChange={(next) => setValue({ ...value, reason: next })} />}
       </Field>
-      {reach?.effect && <Notice title={w.effect}>{reach.effect}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {reach?.effect && <Callout size="sm" title={w.effect}>{reach.effect}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions du-context-end">
         {onCancel && <Button variant="ghost" onClick={onCancel} disabled={task.pending}>{common.cancel}</Button>}
         <Button type="submit" variant="solid" busy={task.pending} shortcut="mod+enter">{replaces ? w.saveCorrection : reach?.action ?? (reach?.needsReason ? w.remember : w.send)}</Button>

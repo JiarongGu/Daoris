@@ -11,7 +11,7 @@ import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, relativeTime, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
+import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
@@ -20,6 +20,9 @@ import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx"
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "../window/window.css";
 
 const statusTone: Record<DecisionStatus, Tone> = { standing: "success", proposed: "accent", questioned: "warning", superseded: "neutral", withdrawn: "neutral" };
@@ -49,7 +52,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
   return (
     <article id={id} className={cx("du-context", "du-context-decision", className)} data-status={status}>
       <header className="du-context-row du-context-wrap">
-        <span className="du-context-label"><Marked text={decision.topic} query={query} /></span>
+        <span className="du-context-label"><Highlight query={query}>{decision.topic}</Highlight></span>
         {status !== "standing" && <Badge tone={statusTone[status]}>{w.states[status]}</Badge>}
         <span className="du-context-grow" />
         <MenuButton size="xs" label={`${decision.statement}，${common.more}`} entries={[
@@ -60,13 +63,13 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
           onWithdraw && live && { id: "withdraw", label: w.withdraw, icon: "ban", danger: true, onSelect: () => setAsking(true) },
         ]} />
       </header>
-      <p className="du-context-decision-text"><Marked text={decision.statement} query={query} /></p>
-      {decision.reason && <p className="du-context-note">{w.because}：<Marked text={decision.reason} query={query} /></p>}
-      {status === "questioned" && <Notice tone="warning" actions={<>{onConfirm && <Button size="xs" action={() => task.run(() => onConfirm(decision))}>{w.confirm}</Button>}{onChange && <Button size="xs" variant="ghost" onClick={() => onChange(decision)}>{w.change}</Button>}</>}>{decision.question ?? w.states.questioned}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      <p className="du-context-decision-text"><Highlight query={query}>{decision.statement}</Highlight></p>
+      {decision.reason && <p className="du-context-note">{w.because}：<Highlight query={query}>{decision.reason}</Highlight></p>}
+      {status === "questioned" && <Callout size="sm" tone="warning" actions={<>{onConfirm && <Button size="xs" action={() => task.run(() => onConfirm(decision))}>{w.confirm}</Button>}{onChange && <Button size="xs" variant="ghost" onClick={() => onChange(decision)}>{w.change}</Button>}</>}>{decision.question ?? w.states.questioned}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <Meta>
         {decision.by && <ActorName actor={decision.by} />}
-        <Moment at={decision.at} />
+        <Timestamp at={decision.at} />
         {decision.scope && <ScopeTag scope={decision.scope} />}
         {decision.affects && decision.affects.length > 0 && <span>{w.affects} {decision.affects.map((each) => each.title).join("、")}</span>}
       </Meta>
@@ -76,7 +79,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
           {earlier.length > 0 && (
             <Fold summary={w.history(earlier.length)}>
               <ol className="du-context-rail">
-                {earlier.map((each) => <li key={each.id}><span className="du-context-rail-dot" /><div className="du-context-small"><span className="du-context-faint">{each.statement}</span><Meta>{each.by && <ActorName actor={each.by} mark={false} />}<Moment at={each.at} />{each.reason && <span>{each.reason}</span>}</Meta></div></li>)}
+                {earlier.map((each) => <li key={each.id}><span className="du-context-rail-dot" /><div className="du-context-small"><span className="du-context-faint">{each.statement}</span><Meta>{each.by && <ActorName actor={each.by} mark={false} />}<Timestamp at={each.at} />{each.reason && <span>{each.reason}</span>}</Meta></div></li>)}
               </ol>
             </Fold>
           )}
@@ -122,7 +125,7 @@ export function DecisionLog({ decisions, status = "ready", error, onRetry, onAdd
           <ChoiceMenu label={common.sort} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "time", label: w.byTime }, { value: "topic", label: w.byTopic }]} />
         </div>
       )}
-      <Load status={status} filled={decisions.length > 0} error={error} onRetry={onRetry} tall>
+      <Load status={status} filled={decisions.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => (
           <div key={title} className="du-context-stack du-context-stack-tight">
             <h3 className="du-context-label">{title}</h3>
@@ -160,7 +163,7 @@ export function DecisionNotice({ decision, proposal, onFollow, onChange, onOnce,
         <div><dt>{w.noticeNow}</dt><dd>{proposal}</dd></div>
         <div><dt>{w.noticeThen}<span className="du-context-faint">　{decision.by && `${decision.by.name}，`}{relativeTime(decision.at, now, locale, justNow)}</span></dt><dd>{onOpen ? <button type="button" className="du-context-link" onClick={onOpen}>{decision.statement}</button> : decision.statement}{decision.reason && <p className="du-context-note">{decision.reason}</p>}</dd></div>
       </dl>
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <div className="du-context-actions du-context-end">
         {onOnce && <Button size="sm" variant="ghost" action={() => task.run(onOnce)}>{w.noticeOnce}</Button>}
         {onChange && <Button size="sm" action={() => task.run(onChange)}>{w.noticeChange}</Button>}

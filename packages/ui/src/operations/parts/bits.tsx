@@ -1,10 +1,13 @@
 // 各处都用的小部件：标签、进度、时间、人、空白和报错。
+import { Callout } from "../../foundation/feedback.tsx";
+import { Person } from "../../foundation/person.tsx";
+import { SectionHead } from "../../foundation/layout.tsx";
 import type { AvatarSize } from "../../foundation/avatar.tsx";
 import { useEffect, useId, useRef, type ComponentPropsWithRef, type ReactNode } from "react";
 import { clockText, HOUR, moment, momentText, spanParts } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
 import type { Moment, Participant, Tone } from "../types.ts";
-import { cx, Icon, IconButton, ParticipantMark, useLatest, type IconName } from "./shared.ts";
+import { cx, ParticipantMark, useLatest, type IconName } from "./shared.ts";
 import "../base.css";
 
 export interface CardProps extends Omit<ComponentPropsWithRef<"section">, "title"> {
@@ -24,16 +27,7 @@ export function Card({ title, note, icon, tone, aside, flush, className, childre
   const id = useId();
   return (
     <section {...(title ? { "aria-labelledby": id } : {})} {...rest} data-tone={tone} data-flush={flush || undefined} className={cx("du-operations du-operations-card", className)}>
-      {(title || aside) && (
-        <header className="du-operations-head">
-          {icon && <span className="du-operations-head-icon"><Icon name={icon} size="md" /></span>}
-          <div className="du-operations-head-words">
-            <h3 id={id}>{title}</h3>
-            {note && <p>{note}</p>}
-          </div>
-          {aside && <div className="du-operations-head-aside">{aside}</div>}
-        </header>
-      )}
+      {(title || aside) && <SectionHead level={3} id={id} title={title} description={note} icon={icon} actions={aside} />}
       {children}
     </section>
   );
@@ -73,27 +67,12 @@ export function When({ at, ahead }: { at: Moment | undefined; /** 说的是将�
 }
 
 /** 头像加名字。maker 为真时跟上厂家和型号。 */
-export function Who({ who, size = "xs", maker, role }: { who: Participant; size?: AvatarSize; maker?: boolean; role?: string }) {
-  const quiet = [role, maker && [who.maker, who.model].filter(Boolean).join(" ")].filter((part): part is string => !!part && part !== who.name);
-  return (
-    <span className="du-operations-who">
-      <ParticipantMark who={who} size={size} />
-      <span className="du-operations-who-name">{who.name}</span>
-      {quiet.map((part) => <small key={part}>{part}</small>)}
-    </span>
-  );
-}
+export const Who = ({ who, size = "xs", maker, role }: { who: Participant; size?: AvatarSize; maker?: boolean; role?: string }) =>
+  <Person name={who.name} avatar={<ParticipantMark who={who} size={size} />} details={[role, maker && [who.maker, who.model].filter(Boolean).join(" ")]} />;
 
-export function Problem({ children, onClose }: { children?: ReactNode; onClose?: () => void }) {
-  const words = useWords();
-  if (!children) return null;
-  return (
-    <p className="du-operations-problem" role="alert">
-      <Icon name="alert" size="md" /><span>{children}</span>
-      {onClose && <IconButton size="xs" icon="close" label={words.close} hint={false} onClick={onClose} />}
-    </p>
-  );
-}
+/** 刚才那一下没办成。没有话说就不画。 */
+export const Problem = ({ children, onClose }: { children?: ReactNode; onClose?: () => void }) =>
+  children ? <Callout size="sm" tone="danger" live onDismiss={onClose}>{children}</Callout> : null;
 
 /** 增删行数。颜色之外还有正负号，不靠颜色也读得出来。 */
 export function Delta({ files, added, removed }: { files?: number; added: number; removed: number }) {

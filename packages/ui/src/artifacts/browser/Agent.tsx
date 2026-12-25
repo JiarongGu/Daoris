@@ -3,12 +3,14 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { useAct } from "../core/act.ts";
 import { clock, hostOf } from "../core/format.ts";
 import { announce, Button, cx, Icon, IconButton, isComposing, renderIcon, useNow, type IconName, type IconSource } from "../core/foundation.ts";
-import { Byline, EmptyState, Time } from "../core/parts.tsx";
+import { Byline } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./agent.css";
 import "../core/controls.css";
 import { NativeSelect, Input } from "../../foundation/input.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../revise/ask.css";
 
 /* ---------- 谁在操作 ---------- */
@@ -89,7 +91,7 @@ const actionIcons: Record<BrowserActionKind, IconName> = {
 /** 助手在网页上一步步做了什么。换了网站时插一行网站名。 */
 export function BrowserActivity({ actions, onOpenShot, className }: { actions: readonly BrowserAction[]; onOpenShot?: ((action: BrowserAction) => void) | undefined; className?: string | undefined }) {
   const t = useArtifactWords();
-  if (actions.length === 0) return <EmptyState icon="globe" title={t.agent.noActions} />;
+  if (actions.length === 0) return <Empty icon="globe" title={t.agent.noActions} />;
   return (
     <ol className={cx("du-artifacts-activity", className)} aria-label={t.agent.activity}>
       {actions.map((action, index) => {
@@ -108,7 +110,7 @@ export function BrowserActivity({ actions, onOpenShot, className }: { actions: r
                 {action.problem && <small data-problem>{action.problem}</small>}
                 {action.shot && <button type="button" aria-label={t.agent.openShot} disabled={!onOpenShot} onClick={() => onOpenShot?.(action)}>{action.shot}</button>}
               </div>
-              {action.at !== undefined && <Time at={action.at} />}
+              {action.at !== undefined && <Timestamp at={action.at} />}
             </div>
           </li>
         );
@@ -338,7 +340,7 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
           {rules.map((rule) => (
             <li key={rule.id}>
               {renderIcon(rule.icon ?? "globe", "md")}
-              <span>{rule.host}{rule.lastUsed !== undefined && <small>{t.app.used} <Time at={rule.lastUsed} /></small>}</span>
+              <span>{rule.host}{rule.lastUsed !== undefined && <small>{t.app.used} <Timestamp at={rule.lastUsed} /></small>}</span>
               {rule.locked
                 ? <span className="du-artifacts-rules-locked"><Icon name="lock" size="sm" />{t.site.rules[rule.rule]}<small>{t.site.locked}</small></span>
                 : <NativeSelect size="sm" bare label={t.site.ruleOf(rule.host)} value={rule.rule} options={(["ask", "allow", "block"] as const).map((value) => ({ value, label: t.site.rules[value] }))} onChange={(next) => void act.run(() => onChange(rule, next))} />}

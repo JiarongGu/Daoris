@@ -3,10 +3,10 @@ import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, type IconSource } from "../core/foundation.ts";
 import { Floating } from "../core/overlay.tsx";
 import type { Area, ContentTarget, Rect, Revision, RevisionRequest } from "../types.ts";
-import { Time } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import { areaBetween, nudgeArea } from "./selection.ts";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./ask.css";
 
 const targetIcons = { text: "text", element: "target", area: "expand", slide: "monitor", lines: "code" } as const;
@@ -184,7 +184,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
             {revision.status === "working" ? <small className="du-artifacts-shimmer">{revision.reply ?? t.revision.working}</small>
               : (revision.problem ?? revision.reply) && <small data-problem={revision.status === "failed" || undefined}>{revision.problem ?? revision.reply}</small>}
             <div className="du-artifacts-revisions-foot">
-              {revision.at !== undefined && <Time at={revision.at} />}
+              {revision.at !== undefined && <Timestamp at={revision.at} />}
               {revision.status === "done" && revision.versionId && onOpenVersion && <Button size="xs" variant="ghost" onClick={() => onOpenVersion(revision.versionId ?? "")}>{t.revision.open}</Button>}
               {revision.status === "done" && onUndo && <Button size="xs" variant="ghost" icon="undo" onClick={() => void act.run(() => onUndo(revision))}>{t.revision.undo}</Button>}
               {revision.status === "failed" && onRetry && <Button size="xs" variant="ghost" icon="refresh" onClick={() => void act.run(() => onRetry(revision))}>{t.revision.retry}</Button>}

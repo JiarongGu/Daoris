@@ -9,11 +9,13 @@ import { useTask } from "../core/hooks.ts";
 import { duration, toTime } from "../core/time.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Fold, Meta, Notice, Progress } from "../parts/basics.tsx";
+import { Fold, Meta } from "../parts/basics.tsx";
 import { SourceMark } from "./sources.tsx";
 import type { ResearchPhase, ResearchSource, ResearchStep, StepState } from "./types.ts";
 import "../parts/parts.css";
 import { Input } from "../../foundation/input.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./research.css";
 
 const stepIcon: Record<Exclude<StepState, "working">, IconName> = { waiting: "circleDashed", done: "success", skipped: "minus", failed: "failure" };
@@ -67,12 +69,12 @@ export function ResearchProgress({ question, phase, steps, sources = [], started
           </div>
         </div>
         <h3>{question}</h3>
-        {phase !== "done" && <Progress label={w.phases[phase]} value={steps.length ? over / steps.length : undefined} />}
+        {phase !== "done" && <ProgressBar size="sm" max={1} label={w.phases[phase]} value={steps.length ? over / steps.length : undefined} />}
         {running && <p className="du-context-note du-context-clip">{now ?? w.leave}</p>}
       </header>
-      {phase === "interrupted" && <Notice tone="warning" title={w.phases.interrupted}>{error ? `${error} ` : ""}{w.resumeHint}</Notice>}
-      {phase === "failed" && error && <Notice tone="danger" live>{error}</Notice>}
-      {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+      {phase === "interrupted" && <Callout size="sm" tone="warning" title={w.phases.interrupted}>{error ? `${error} ` : ""}{w.resumeHint}</Callout>}
+      {phase === "failed" && error && <Callout size="sm" tone="danger" live>{error}</Callout>}
+      {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <ol aria-label={w.steps} className="du-context-steps">
         {steps.map((step) => {
           const own = (step.sources ?? []).flatMap((each) => known.get(each) ?? []);

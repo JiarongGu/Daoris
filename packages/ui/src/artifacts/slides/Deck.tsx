@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Keyb
 import { useAct } from "../core/act.ts";
 import { moved } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useElementSize } from "../core/foundation.ts";
-import { EmptyState, Notice, Resizer } from "../core/parts.tsx";
+import { Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { ArtifactStatus } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -12,6 +12,8 @@ import "../revise/ask.css";
 import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "./deck.css";
 
 export interface Slide {
@@ -99,7 +101,7 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
     ];
   };
 
-  if (!slide) return <EmptyState fill icon="monitor" title={t.slides.empty} actions={onAdd && <Button variant="solid" icon="plus" onClick={() => void act.run(() => onAdd(undefined))}>{t.slides.add}</Button>} />;
+  if (!slide) return <Empty fill icon="monitor" title={t.slides.empty} actions={onAdd && <Button variant="solid" icon="plus" onClick={() => void act.run(() => onAdd(undefined))}>{t.slides.add}</Button>} />;
   const context = (at: number, mode: SlideRenderContext["mode"]): SlideRenderContext => ({ number: at + 1, total: slides.length, mode });
 
   return (
@@ -115,11 +117,11 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
         onPick={go} onOpen={() => setLayout("page")} onMove={onReorder && place} onAdd={onAdd && (() => void act.run(() => onAdd(slides[slides.length - 1])))} />
       {layout === "page" && (
         <div className="du-artifacts-deck-main">
-          {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
+          {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
           <div className="du-artifacts-deck-stage">
             <SlideFit width={width} height={height}>
               {slide.status === "generating" ? <div className="du-artifacts-deck-wait"><span className="du-artifacts-shimmer">{t.slides.making(index + 1)}</span></div>
-                : slide.status === "failed" ? <EmptyState fill tone="danger" icon="alert" title={t.slides.failed} actions={onRetry && <Button busy={act.busy} icon="refresh" onClick={() => void act.run(() => onRetry(slide))}>{t.common.retry}</Button>}>{slide.problem}</EmptyState>
+                : slide.status === "failed" ? <Empty fill tone="danger" icon="alert" title={t.slides.failed} actions={onRetry && <Button busy={act.busy} icon="refresh" onClick={() => void act.run(() => onRetry(slide))}>{t.common.retry}</Button>} description={slide.problem} />
                   : renderSlide(slide, context(index, "stage"))}
             </SlideFit>
             {overlay && slide.status !== "generating" && slide.status !== "failed" && <OverlayFit width={width} height={height}>{overlay(slide)}</OverlayFit>}

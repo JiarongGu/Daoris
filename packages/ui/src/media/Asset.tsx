@@ -3,7 +3,7 @@ import { Icon, kindIcons } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { ProgressBar } from "../foundation/loading.tsx";
 import { AudioPlayer } from "./AudioPlayer.tsx";
-import { Trouble, Waiting } from "./controls.tsx";
+import { Waiting } from "./controls.tsx";
 import type { MediaAsset } from "./core/asset.ts";
 import type { MediaDeck } from "./core/deck.ts";
 import { cx } from "./core/hooks.ts";
@@ -13,6 +13,7 @@ import { useMediaWords } from "./core/words.tsx";
 import { VideoPlayer, type PaintFrame } from "./VideoPlayer.tsx";
 import { ZoomPane } from "./ZoomPane.tsx";
 import "./styles/base.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/asset.css";
 
 export interface AssetCardProps {
@@ -136,7 +137,7 @@ export interface AssetPreviewProps {
 export function AssetPreview({ asset, deck, paint, actions, facts = [], details = true, onRetry, empty, className, style }: AssetPreviewProps) {
   const words = useMediaWords();
   if (!asset) {
-    return <div className={cx("du-media-preview", className)} style={style}><div className="du-media-preview-body">{empty ?? <Trouble icon="image">{words.assetNone}</Trouble>}</div></div>;
+    return <div className={cx("du-media-preview", className)} style={style}><div className="du-media-preview-body">{empty ?? <Empty icon="image" title={words.assetNone} />}</div></div>;
   }
   const { status = "ready", kind, src, name } = asset;
   const rows: { label: string; value: ReactNode }[] = [
@@ -152,9 +153,7 @@ export function AssetPreview({ asset, deck, paint, actions, facts = [], details 
     if (status === "loading") return <Waiting label={words.assetLoading} />;
     if (status === "failed" || status === "missing") {
       return (
-        <Trouble icon={status === "missing" ? "broken" : "warning"} urgent action={onRetry && <Button size="sm" onClick={() => onRetry(asset)}>{words.retry}</Button>}>
-          {asset.problem ?? (status === "missing" ? words.assetMissing : words.assetFailed)}
-        </Trouble>
+        <Empty icon={<Icon name={status === "missing" ? "broken" : "warning"} size="xl" />} tone="danger" actions={onRetry && <Button size="sm" onClick={() => onRetry(asset)}>{words.retry}</Button>} title={asset.problem ?? (status === "missing" ? words.assetMissing : words.assetFailed)} />
       );
     }
     // 换素材时整个换新，缩放和进度不会串到下一份上
@@ -166,7 +165,7 @@ export function AssetPreview({ asset, deck, paint, actions, facts = [], details 
           ratio={asset.width && asset.height ? asset.width / asset.height : undefined} />
       );
     }
-    return <Trouble icon="file">{words.assetNoPreview}</Trouble>;
+    return <Empty icon="file" title={words.assetNoPreview} />;
   };
 
   return (

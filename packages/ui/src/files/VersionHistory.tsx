@@ -11,8 +11,8 @@ import "./history.css";
 import { hueVars } from "./columns.tsx";
 import { daysApart, formatBytes, formatDay, formatFullTime, formatTimeOfDay, formatWhen, toDate } from "./format.ts";
 import { composing, cx, useControlled, useNow } from "./hooks.ts";
-import { Bones } from "./parts.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { SkeletonRows } from "../foundation/loading.tsx";
 import type { FileHue, FileTime } from "./types.ts";
 
 export interface FileActor {
@@ -294,7 +294,7 @@ export function VersionHistory(props: VersionHistoryProps) {
         <ErrorState title="没有取到版本" actions={onRetry && <Button size="sm" icon="refresh" busy={loading} onClick={onRetry}>再试一次</Button>} description={error} />
       ) : versions.length === 0 ? (
         loading ? (
-          <Bones lines={4} label="正在取版本" />
+          <SkeletonRows rows={4} label="正在取版本" />
         ) : (
           <Empty art={<Icon name="clock" size="xl" />} title="还没有旧版本" description="改过一次之后，这里会留下之前的样子。" />
         )

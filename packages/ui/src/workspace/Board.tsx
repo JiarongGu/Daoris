@@ -11,10 +11,12 @@ import type { TaskData } from "./TaskCard.tsx";
 import { useAction, useAnnouncer, useControlled, useLatest, useShift } from "./internal/hooks.ts";
 import type { Landing } from "./internal/hooks.ts";
 import { clamp, hasModifier, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
-import { LiveRegion, Notice, Skeleton } from "./internal/Feedback.tsx";
+import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import type { MenuEntry, MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/board.css";
 
 export interface BoardCardState {
@@ -449,7 +451,7 @@ export function Board<T extends { id: string }>({
     <section className="du-workspace-root du-workspace-board" aria-label={label} style={style} data-capped={maxColumnHeight !== undefined || undefined} data-dragging={pointer ? true : undefined}>
       {movable && <p id={helpId} hidden>按空格拿起，方向键移动，再按空格放下，Esc 取消。</p>}
       {failure && (
-        <Notice
+        <Callout size="sm" tone="danger" live
           onRetry={() => {
             const at = findCard(settled, failure.move.cardId);
             if (at) commit({ ...failure.move, fromColumn: at.column.id, fromIndex: at.index });
@@ -458,7 +460,7 @@ export function Board<T extends { id: string }>({
           onDismiss={() => setFailure(null)}
         >
           {failure.text}
-        </Notice>
+        </Callout>
       )}
       <div ref={root} className="du-workspace-board-scroll">
         {shown.map((column) => {
@@ -545,7 +547,7 @@ export function Board<T extends { id: string }>({
                 </span>
               </header>
               <ul className="du-workspace-column-list" data-board-list="">
-                {column.loading ? <li className="du-workspace-column-note"><Skeleton rows={4} label={`正在载入「${column.title}」`} /></li> : items.length > 0 ? items : (
+                {column.loading ? <li className="du-workspace-column-note"><SkeletonRows rows={4} label={`正在载入「${column.title}」`} /></li> : items.length > 0 ? items : (
                   <li className="du-workspace-column-note">{renderEmpty?.(column) ?? column.hint ?? "还没有卡片"}</li>
                 )}
               </ul>

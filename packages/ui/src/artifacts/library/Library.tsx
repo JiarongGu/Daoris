@@ -4,7 +4,7 @@ import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
 import { toDate } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
-import { EditableTitle, EmptyState, Marked, Notice, Time } from "../core/parts.tsx";
+import { EditableTitle } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactSummary } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./library.css";
@@ -13,6 +13,10 @@ import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { NativeSelect } from "../../foundation/input.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Highlight } from "../../foundation/text.tsx";
+import { Empty } from "../../foundation/empty.tsx";
 import "../revise/ask.css";
 
 export interface LibraryItem extends ArtifactSummary {
@@ -119,15 +123,15 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
           {kinds.length > 1 && kinds.map((item) => <KindChip key={item} kind={item} on={kind === item} onClick={() => setKind(kind === item ? "all" : item)} />)}
         </div>
       )}
-      {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
-      {problem && items.length > 0 && <Notice tone="danger" actions={onRetry && <Button size="xs" onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}>{problem}</Notice>}
+      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+      {problem && items.length > 0 && <Callout size="sm" tone="danger" actions={onRetry && <Button size="xs" onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}>{problem}</Callout>}
 
       {items.length === 0
-        ? problem ? <EmptyState tone="danger" icon="alert" title={t.library.failed} actions={onRetry && <Button icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}><p>{problem}</p></EmptyState>
+        ? problem ? <Empty tone="danger" icon="alert" title={t.library.failed} actions={onRetry && <Button icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>} description={<p>{problem}</p>} />
           : loading ? slow && <ul aria-label={t.library.loading} className="du-artifacts-tiles" data-layout={shape}>{Array.from({ length: 6 }, (_, at) => <li key={at} className="du-artifacts-tile du-artifacts-tile-blank"><span /><b /><i /></li>)}</ul>
-            : <EmptyState icon="box" title={t.library.empty} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>}><p>{t.library.emptyText}</p></EmptyState>
+            : <Empty icon="box" title={t.library.empty} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>} description={<p>{t.library.emptyText}</p>} />
         : shown.length === 0
-          ? <EmptyState icon="search" title={t.library.noMatch} actions={<Button onClick={() => { setText(""); setKind("all"); }}>{t.library.clearFilters}</Button>} />
+          ? <Empty icon="search" title={t.library.noMatch} actions={<Button onClick={() => { setText(""); setKind("all"); }}>{t.library.clearFilters}</Button>} />
           : (
             <ul ref={box} className="du-artifacts-tiles" data-layout={shape} data-choosing={chosen.size > 0 || undefined} onKeyDown={walk}>
               {shown.map((item) => (
@@ -193,10 +197,10 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
       <div className="du-artifacts-tile-text">
         {renaming && onRename
           ? <EditableTitle as="span" value={item.title} label={t.common.rename} editing onEditingChange={setRenaming} onRename={onRename} />
-          : <button type="button" className="du-artifacts-tile-open" tabIndex={reachable ? 0 : -1} title={item.title} onFocus={onFocus} onClick={onOpen}><Marked text={item.title} query={query} /></button>}
+          : <button type="button" className="du-artifacts-tile-open" tabIndex={reachable ? 0 : -1} title={item.title} onFocus={onFocus} onClick={onOpen}><Highlight query={query}>{item.title}</Highlight></button>}
         <p>
           {item.status === "generating" ? <span className="du-artifacts-shimmer">{t.card.generating}</span> : item.status === "failed" ? <span data-problem>{t.card.failed}</span> : <span>{[look.label, item.from].filter(Boolean).join(" · ")}</span>}
-          {item.updatedAt !== undefined && <Time at={item.updatedAt} />}
+          {item.updatedAt !== undefined && <Timestamp at={item.updatedAt} />}
         </p>
       </div>
       <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size="sm" label={label} />)}</div>

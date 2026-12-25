@@ -3,9 +3,13 @@
 .du-foundation-empty-page { min-height: min(100%, 460px); gap: var(--du-space-5); padding: var(--du-space-12) var(--du-space-6); }
 .du-foundation-empty-line { flex-flow: row wrap; gap: var(--du-space-2) var(--du-space-3); padding: var(--du-space-4); }
 
+.du-foundation-empty[data-fill] { flex: 1; min-height: 100%; }
+.du-foundation-empty-icon { display: grid; place-items: center; width: var(--du-control-lg); height: var(--du-control-lg); border-radius: var(--du-radius-lg); background-color: var(--du-muted); color: var(--du-subtle); }
+.du-foundation-empty[data-tone="danger"] > .du-foundation-empty-icon { background-color: var(--du-danger-soft); color: var(--du-danger); }
+.du-foundation-empty[data-tone="danger"] > .du-foundation-icon { color: var(--du-danger); }
 .du-foundation-empty > .du-foundation-icon { color: var(--du-faint); }
 .du-foundation-empty-words { max-width: 42ch; min-width: 0; }
-.du-foundation-empty-words > p { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.du-foundation-empty-words > * { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .du-foundation-empty-title { font-size: var(--du-text-lg); font-weight: var(--du-weight-medium); }
 .du-foundation-empty-page .du-foundation-empty-title { font-family: var(--du-font-display); font-size: var(--du-text-2xl); line-height: var(--du-leading-dense); }
 .du-foundation-empty-line .du-foundation-empty-title { color: var(--du-subtle); font-size: var(--du-text-sm); font-weight: var(--du-weight-normal); }

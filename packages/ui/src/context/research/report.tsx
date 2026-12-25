@@ -8,7 +8,7 @@ import { useTask } from "../core/hooks.ts";
 import { duration } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Meta, Moment, Notice } from "../parts/basics.tsx";
+import { Meta } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { ClaimList, SourceList, SourceMark } from "./sources.tsx";
 import { numberSources, reportMarkdown, type Report, type ReportBlock, type ReportClaim, type ReportRun, type ResearchSource } from "./types.ts";
@@ -16,6 +16,8 @@ import "../parts/parts.css";
 import "../projects/projects.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
 import "./research.css";
 
 export interface CitationProps {
@@ -58,7 +60,7 @@ export function Citation({ items: given, onOpen, onLocate }: CitationProps) {
                 <div className="du-context-row"><SourceMark source={source} /><span className="du-context-faint du-context-small du-context-clip du-context-grow">{source.site ?? s.kinds[source.kind]}</span>{source.trust && source.trust !== "secondary" && <Badge tone={source.trust === "primary" ? "success" : "warning"}>{s.trust[source.trust]}</Badge>}</div>
                 <p className="du-context-strong">{source.title}</p>
                 {quotes.length > 0 ? quotes.slice(0, 3).map((quote) => <blockquote key={quote.id} className="du-context-quote">{quote.text}{quote.locator && <span className="du-context-faint du-context-block">{quote.locator}</span>}</blockquote>) : <p className="du-context-note">{w.noQuote}</p>}
-                <Meta>{source.author && <span>{source.author}</span>}{source.publishedAt !== undefined && <Moment at={source.publishedAt} prefix={`${s.published} `} />}</Meta>
+                <Meta>{source.author && <span>{source.author}</span>}{source.publishedAt !== undefined && <Timestamp at={source.publishedAt} prefix={`${s.published} `} />}</Meta>
               </>
             ) : <p className="du-context-note">{w.missing}</p>}
             <div className="du-context-row">
@@ -147,7 +149,7 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
       case "heading": return block.level === 2 ? <h2 key={block.id} {...mark} data-heading>{block.text}</h2> : <h3 key={block.id} {...mark} data-heading>{block.text}</h3>;
       case "list": { const List = block.ordered ? "ol" : "ul"; return <List key={block.id} {...mark}>{block.items.map((item, at) => <li key={at}>{say(item)}</li>)}</List>; }
       case "quote": return <blockquote key={block.id} {...mark}>{say(block.runs)}</blockquote>;
-      case "note": return <div key={block.id} {...mark}><Notice tone={block.tone ?? "info"}>{say(block.runs)}</Notice></div>;
+      case "note": return <div key={block.id} {...mark}><Callout size="sm" tone={block.tone ?? "info"}>{say(block.runs)}</Callout></div>;
       case "table": return <div key={block.id} {...mark} tabIndex={0} role="region" aria-label={block.caption} className="du-context-report-table"><table>{block.caption && <caption>{block.caption}</caption>}<thead><tr>{block.head.map((cell) => <th key={cell} scope="col">{cell}</th>)}</tr></thead><tbody>{block.rows.map((row, at) => <tr key={at}>{row.map((cell, index) => <td key={index}>{say(cell)}</td>)}</tr>)}</tbody></table></div>;
       default: return <p key={block.id} {...mark}>{say(block.runs)}</p>;
     }
@@ -160,14 +162,14 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
         <article ref={root} aria-busy={writing || undefined} aria-label={report.title}>
           <header>
             <h1>{report.title}</h1>
-            <Meta><span>{w.cites(numbers.size)}</span>{report.took !== undefined && <span>{w.made(duration(report.took))}</span>}{report.finishedAt !== undefined && <Moment at={report.finishedAt} />}</Meta>
+            <Meta><span>{w.cites(numbers.size)}</span>{report.took !== undefined && <span>{w.made(duration(report.took))}</span>}{report.finishedAt !== undefined && <Timestamp at={report.finishedAt} />}</Meta>
             <div className="du-context-actions">
               <CopyButton size="sm" variant="outline" value={markdown}>{w.copy}</CopyButton>
               {onKeep && <Button size="sm" icon={kept ? "check" : "book"} disabled={kept || writing} action={() => task.run(() => onKeep(markdown()))}>{kept ? w.kept : w.keep}</Button>}
               {onExport && exports.length > 0 && <MenuButton label={w.export} icon="download" variant="outline" align="start" disabled={writing} entries={exports.map((each) => ({ id: each.id, label: each.label, onSelect: () => void task.run(() => onExport(each.id, markdown())) }))}>{w.export}</MenuButton>}
               {onContinue && <Button size="sm" variant="ghost" icon="search" onClick={onContinue}>{w.again}</Button>}
             </div>
-            {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+            {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
           </header>
           {report.summary && <p className="du-context-report-lead">{say(report.summary)}</p>}
           {report.blocks.length === 0 && !writing ? <Empty art={<Icon name="fileText" size="xl" />} title={w.empty} /> : report.blocks.map(draw)}

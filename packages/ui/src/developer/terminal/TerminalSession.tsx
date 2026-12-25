@@ -6,11 +6,11 @@ import { cx } from "../../foundation/utils.ts";
 import type { FilePlace } from "../core/paths.ts";
 import type { DeveloperSize } from "../core/text.ts";
 import { useFollow } from "../hooks/follow.ts";
-import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { CommandCard, type CommandRun } from "./CommandCard.tsx";
 import { CommandInput, useRecall, type CommandInputHandle } from "./CommandInput.tsx";
 import "../styles/base.css";
+import { Empty } from "../../foundation/empty.tsx";
 import "../styles/terminal.css";
 
 export interface TerminalSessionProps {
@@ -106,7 +106,7 @@ export function TerminalSession({
                 <CommandCard key={run.id} run={run} size={size} defaultOpen onStop={onStop} onRerun={onRerun} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} onExpand={onExpand} />
               ))}
             </div>
-          ) : <Blank icon="terminal" title={words.noCommands}>{onRun ? words.noCommandsHint : undefined}</Blank>}
+          ) : <Empty icon="terminal" title={words.noCommands} description={onRun ? words.noCommandsHint : undefined} />}
         </div>
         {!follow && runs.length > 0 && <button type="button" className="du-developer-to-end" onClick={() => setFollow(true)}><Icon name="arrowDown" size="sm" />{words.toEnd}</button>}
       </div>

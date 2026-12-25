@@ -1,3 +1,5 @@
+import { renderIcon } from "./icon.tsx";
+import type { IconSource } from "./icon.tsx";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, type ComponentPropsWithRef, type CSSProperties, type ElementType, type ReactNode } from "react";
 import type { As } from "./as.ts";
 import { Heading, type HeadingLevel } from "./text.tsx";
@@ -126,27 +128,40 @@ export function Surface<T extends ElementType = "div">({ as, level = "outlined",
   return <Tag {...rest} className={cx("du-foundation-surface", `du-foundation-surface-${level}`, className)} style={{ padding: space(pad), borderRadius: round, ...style }} />;
 }
 
-export interface SectionProps extends Omit<ComponentPropsWithRef<"section">, "title"> {
-  title: ReactNode;
+export interface SectionHeadProps {
+  title?: ReactNode;
   description?: ReactNode;
   /** 标题右侧的操作。 */
   actions?: ReactNode;
+  icon?: IconSource | undefined;
   level?: HeadingLevel;
+  /** 标题的 id，外层用它给自己起名。 */
+  id?: string;
+  className?: string | undefined;
+}
+
+/** 一段或一块的开头：标题、一句说明、右边的操作。 */
+export const SectionHead = ({ title, description, actions, icon, level = 2, id, className }: SectionHeadProps) => (
+  <header className={cx("du-foundation-section-head", className)}>
+    {icon && <span className="du-foundation-section-icon">{renderIcon(icon, "md")}</span>}
+    <div className="du-foundation-section-words">
+      {title && <Heading level={level} size={level <= 2 ? "lg" : "md"} id={id}>{title}</Heading>}
+      {description && <p>{description}</p>}
+    </div>
+    {actions && <div className="du-foundation-section-actions">{actions}</div>}
+  </header>
+);
+
+export interface SectionProps extends Omit<ComponentPropsWithRef<"section">, "title">, Omit<SectionHeadProps, "id" | "className"> {
   gap?: Space;
 }
 
 /** 有标题的一段。 */
-export function Section({ title, description, actions, level = 2, gap = 4, className, children, ...rest }: SectionProps) {
-  const id = useId();
+export function Section({ title, description, actions, icon, level = 2, gap = 4, className, children, ...rest }: SectionProps) {
+  const id = useId(), headed = title || actions;
   return (
-    <section aria-labelledby={id} {...rest} className={cx("du-foundation-section", className)} style={{ gap: space(gap), ...rest.style }}>
-      <header className="du-foundation-section-head">
-        <div className="du-foundation-section-words">
-          <Heading level={level} size={level <= 2 ? "lg" : "md"} id={id}>{title}</Heading>
-          {description && <p>{description}</p>}
-        </div>
-        {actions && <div className="du-foundation-section-actions">{actions}</div>}
-      </header>
+    <section {...(title ? { "aria-labelledby": id } : {})} {...rest} className={cx("du-foundation-section", className)} style={{ gap: space(gap), ...rest.style }}>
+      {headed && <SectionHead title={title} description={description} actions={actions} icon={icon} level={level} id={id} />}
       {children}
     </section>
   );

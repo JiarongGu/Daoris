@@ -1,4 +1,5 @@
 // Who. A person is a circle and an agent a rounded square, so the two are told apart before a name is read. Someone with a face of their own keeps it everywhere.
+import { Person } from "../../foundation/person.tsx";
 import { Avatar, AvatarGroup, type AvatarSize } from "../../foundation/avatar.tsx";
 import { hueOf } from "../../foundation/utils.ts";
 import { useConversationSettings } from "../provider";
@@ -17,7 +18,7 @@ export function ParticipantMark({ who, size = "sm", state, label }: ParticipantM
   const badge = state && state !== "idle" && <StateMark state={state} size="xs" />, own = who.face !== undefined && faces?.(who, size);
   if (own) return <span className="du-foundation-avatar du-conversation-own" data-size={size} {...(label ? { role: "img", "aria-label": spoken } : { "aria-hidden": true })}>
     {own}{badge && <span className="du-foundation-avatar-badge">{badge}</span>}</span>;
-  return <Avatar className="du-conversation-face" name={name} size={size} shape={kind === "person" ? "circle" : "square"} hue={kind === "person" ? "ink" : kind === "system" ? "neutral" : tone ? hues[tone - 1] : hueOf(who.id)}
+  return <Avatar className="du-conversation-face" name={name} size={size} kind={kind === "system" ? "team" : kind} hue={kind === "person" ? "ink" : kind === "agent" ? tone ? hues[tone - 1] : hueOf(who.id) : undefined}
     icon={avatar === undefined || avatar === null ? undefined : <>{avatar}</>} decorative={!label} {...(label && state ? { "aria-label": spoken } : {})} badge={badge} />;
 }
 
@@ -30,11 +31,5 @@ export function ParticipantStack({ people, most = 4, size = "sm", states }: { pe
 }
 
 /** 名字，后面用浅色写分工和模型。 */
-export function ParticipantName({ who, model = true, onOpen }: { who: Participant; model?: boolean; onOpen?: (who: Participant) => void }) {
-  const detail = model ? [who.maker, who.model].filter(part => part && part !== who.name).join(" ") : undefined;
-  const quiet = [who.role, detail].filter((part): part is string => !!part && part !== who.name);
-  return <span className="du-conversation-name">
-    {onOpen ? <button type="button" className="du-conversation-name-open" onClick={() => onOpen(who)}>{who.name}</button> : <b>{who.name}</b>}
-    {quiet.map(part => <small key={part}>{part}</small>)}
-  </span>;
-}
+export const ParticipantName = ({ who, model = true, onOpen }: { who: Participant; model?: boolean; onOpen?: (who: Participant) => void }) =>
+  <Person className="du-conversation-name" name={who.name} details={[who.role, model && [who.maker, who.model].filter(part => part && part !== who.name).join(" ")]} onOpen={onOpen && (() => onOpen(who))} />;

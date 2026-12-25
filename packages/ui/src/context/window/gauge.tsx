@@ -9,11 +9,11 @@ import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { Notice } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { UsageHead, UsageLists, useUsageReading } from "./breakdown.tsx";
 import { fullnessOf, isRead, usedTokens, type ContextUsage } from "./types.ts";
 import "../parts/parts.css";
+import { Callout } from "../../foundation/feedback.tsx";
 import "./window.css";
 
 /** 明细下面另起的一段，例如账号额度、压缩记录。只有字，不画条，免得和上面的占用看成一件事。 */
@@ -143,7 +143,7 @@ function Inside({ usage, name, status, error, onRetry, asides, onCompact, compac
         {usage ? <UsageHead usage={usage} lit={lit} onLit={setLit} /> : status !== "loading" && <p className="du-context-gauge-from">{w.unread}</p>}
       </header>
       <div ref={body} className="du-context-gauge-body">
-        {status === "error" && <Notice tone="danger" live title={common.failed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{common.retry}</Button>}>{error}</Notice>}
+        {status === "error" && <Callout size="sm" tone="danger" live title={common.failed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{common.retry}</Button>}>{error}</Callout>}
         {usage && <UsageLists usage={usage} onLit={setLit} />}
         {status === "loading" && !filled && <p className="du-context-gauge-from" role="status">{common.loading}</p>}
         {asides.map(({ id, title, lines }) => lines.length > 0 && (

@@ -13,7 +13,7 @@ import { bytes, compactNumber, matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorName, Load, Marked, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
+import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
 import "./knowledge.css";
@@ -21,6 +21,10 @@ import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx"
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
+import { ProgressBar } from "../../foundation/loading.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { Timestamp } from "../../foundation/time.tsx";
+import { Highlight } from "../../foundation/text.tsx";
 import "../projects/projects.css";
 
 export const kindIcon: Record<KnowledgeKind, IconName> = { file: "fileText", note: "text", link: "globe", repository: "branch", folder: "folder", conversation: "chat" };
@@ -98,7 +102,7 @@ export function KnowledgeLibrary({
             <ChoiceMenu label={common.sort} size="md" align="end" value={order} onChange={setOrder} options={(["recent", "name", "size", "used"] as const).map((value) => ({ value, label: w.sort[value] }))} />
           </div>
         )}
-        {task.error && <Notice tone="danger" live>{task.error}</Notice>}
+        {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
         {chosen.length > 0 && (
           <div className="du-context-bulk" role="toolbar" aria-label={common.selected(chosen.length)}>
             <Checkbox size="sm" aria-label={common.selectAll} checked={chosen.length === selection.ids.size && chosen.length === shown.filter((item) => !item.locked).length} mixed onChange={(on) => (on ? selection.all() : selection.clear())} label={common.selected(chosen.length)} />
@@ -125,17 +129,17 @@ export function KnowledgeLibrary({
                       ? <div className="du-context-over du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /><Checkbox aria-label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, { shift }) => selection.toggle(item.id, shift)} /></div>
                       : <div className="du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
                     <div className="du-context-grow">
-                      {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-block" onClick={() => onOpen(item)}><Marked text={item.title} query={query} /></button> : <div className="du-context-strong du-context-clip"><Marked text={item.title} query={query} /></div>}
+                      {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-block" onClick={() => onOpen(item)}><Highlight query={query}>{item.title}</Highlight></button> : <div className="du-context-strong du-context-clip"><Highlight query={query}>{item.title}</Highlight></div>}
                       <Meta>
                         {state !== "ready" && <Badge tone={stateTone[state]}>{w.states[state]}</Badge>}
-                        {item.source && <span className="du-context-clip du-context-knowledge-source"><Marked text={item.source} query={query} /></span>}
+                        {item.source && <span className="du-context-clip du-context-knowledge-source"><Highlight query={query}>{item.source}</Highlight></span>}
                         {item.children !== undefined && <span>{w.children(item.children)}</span>}
                         {item.tokens !== undefined ? <span className="du-context-num">{common.tokens(compactNumber(item.tokens))}</span> : item.bytes !== undefined && <span className="du-context-num">{bytes(item.bytes)}</span>}
                         {state === "ready" && item.cited !== undefined && <span>{item.cited > 0 ? w.cited(item.cited) : w.neverCited}</span>}
                         {item.by && <ActorName actor={item.by} mark={false} />}
-                        {item.updatedAt !== undefined && <Moment at={item.updatedAt} />}
+                        {item.updatedAt !== undefined && <Timestamp at={item.updatedAt} />}
                       </Meta>
-                      {moving && <Progress label={`${item.title}，${w.states[state]}`} value={state === "queued" ? 0 : item.progress} />}
+                      {moving && <ProgressBar size="sm" max={1} label={`${item.title}，${w.states[state]}`} value={state === "queued" ? 0 : item.progress} />}
                       {item.problem && <p className={cx("du-context-note", state === "failed" && "du-context-bad")}>{item.problem}</p>}
                     </div>
                     <div className="du-context-over du-context-row">

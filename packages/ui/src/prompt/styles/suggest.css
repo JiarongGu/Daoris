@@ -68,7 +68,7 @@
 .du-prompt-template > .du-prompt-menu-back:disabled { cursor: default; }
 .du-prompt-template-body { display: grid; gap: var(--du-space-3); min-height: 0; padding: var(--du-space-2) var(--du-space-3h) var(--du-space-3h); overflow-y: auto; }
 .du-prompt-template-blank { display: grid; gap: var(--du-space-1); justify-items: start; }
-.du-prompt-template-blank > :last-child:not(.du-prompt-segments) { width: 100%; }
+.du-prompt-template-blank > :last-child { width: 100%; }
 .du-prompt-template-blank > span { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-prompt-template-result { margin: 0; padding: var(--du-space-2h) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-muted); font-size: var(--du-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
 .du-prompt-template-result mark { padding: 0 var(--du-space-half); border-radius: var(--du-radius-xs); background: none; color: var(--du-accent-ink); }

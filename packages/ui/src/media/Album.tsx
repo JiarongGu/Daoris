@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
-import { Trouble } from "./controls.tsx";
 import { arrange, neighbour, type AlbumLayout } from "./core/geometry.ts";
 import { cx, revealIn, useControlled, useSize } from "./core/hooks.ts";
 import type { PictureItem } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
 import "./styles/album.css";
+import { Empty } from "../foundation/empty.tsx";
 import "./styles/picture.css";
 
 export interface AlbumProps {
@@ -70,7 +70,7 @@ export function Album({
   });
 
   if (!items.length && !pending) {
-    return <div className={cx("du-media-album", className)} style={style}>{empty ?? <Trouble icon="image">{words.albumEmpty}</Trouble>}</div>;
+    return <div className={cx("du-media-album", className)} style={style}>{empty ?? <Empty icon="image" title={words.albumEmpty} />}</div>;
   }
 
   const commit = (ids: Iterable<string>) => {

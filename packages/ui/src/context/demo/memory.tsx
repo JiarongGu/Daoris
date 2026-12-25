@@ -4,8 +4,8 @@ import { MemoryLibrary } from "../memory/library.tsx";
 import { MemoryControls, MemoryImpact, MemoryImportDialog, MemorySummary, MethodTrials, SelfRuleReview, type ImpactedWork, type MemorySettings, type MethodTrial, type SelfRule } from "../memory/more.tsx";
 import { MemoryNotice, MemoryReview, type MemorySuggestion } from "../memory/review.tsx";
 import type { Memory } from "../memory/types.ts";
-import { Notice } from "../parts/basics.tsx";
 import { ago, checker, day, me, memories, scopes, writer } from "./data.ts";
+import { Callout } from "../../foundation/feedback.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const suggestions: MemorySuggestion[] = [
@@ -52,7 +52,7 @@ export function MemoryDemo() {
           onUndo={async () => { await act("onUndo()", 150); if (undo.current) { setQueue(undo.current.queue); setList(undo.current.list); } }} />
       </Piece>
       <Piece wide name="MemoryLibrary" note="点一条展开来龙去脉和修订；撤回的收在最后，可以恢复">
-        <MemoryLibrary memories={stage === "ready" ? list : []} scopes={scopes} status={status} error="记忆暂时读不到，已经带进对话的不受影响。" onRetry={retry} onAdd={() => say("onAdd()")} notice={!settings.enabled && <Notice tone="warning">记忆已关闭。这里的内容不会用到新的对话里。</Notice>}
+        <MemoryLibrary memories={stage === "ready" ? list : []} scopes={scopes} status={status} error="记忆暂时读不到，已经带进对话的不受影响。" onRetry={retry} onAdd={() => say("onAdd()")} notice={!settings.enabled && <Callout size="sm" tone="warning">记忆已关闭。这里的内容不会用到新的对话里。</Callout>}
           onCorrect={async (memory, next) => { await act(`onCorrect(${memory.id})`); change(memory.id, { text: next.text, updatedAt: Date.now(), status: "active", revisions: revise(memory, { text: next.text, action: "corrected", by: me, reason: next.reason || undefined }) }); }}
           onWithdraw={async (chosen, reason) => { await act(`onWithdraw(${chosen.length} 条)`); chosen.forEach((memory) => change(memory.id, { status: "withdrawn", updatedAt: Date.now(), revisions: revise(memory, { text: "", action: "withdrawn", by: me, reason: reason || undefined }) })); }}
           onRestore={async (memory, revision) => { await act(`onRestore(${memory.id})`); const text = revision?.text ?? memory.text; change(memory.id, { text, status: "active", updatedAt: Date.now(), revisions: revise(memory, { text, action: "restored", by: me }) }); }}

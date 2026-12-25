@@ -1,6 +1,6 @@
 import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { Collapse } from "./disclosure.tsx";
-import { IconButton } from "./button.tsx";
+import { Button, IconButton } from "./button.tsx";
 import { Icon, renderIcon, type IconName, type IconSource } from "./icon.tsx";
 import { cx, type Tone } from "./utils.ts";
 import { useWords } from "./words.tsx";
@@ -12,13 +12,17 @@ export const toneIcon: Record<Tone, IconName> = {
 
 export interface CalloutProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   tone?: Tone;
+  /** sm 只有一条，贴在出事的地方旁边，按钮排在末尾；md 是正文当中的一段，按钮在下面。 */
+  size?: "sm" | "md";
   title?: ReactNode;
   /** 换掉默认图标；false 不要图标。 */
   icon?: IconSource | false;
-  /** 可以做的事，放在文字下面。 */
+  /** 再试一次。返回 Promise 时按钮显示进行中。 */
+  onRetry?: (() => unknown) | undefined;
+  /** 别的可以做的事。 */
   actions?: ReactNode;
   /** 给了就能关掉。 */
-  onDismiss?: () => void;
+  onDismiss?: (() => void) | undefined;
   /** 默认收起的细节，例如错误原文。 */
   details?: ReactNode;
   detailsLabel?: string;
@@ -27,12 +31,13 @@ export interface CalloutProps extends Omit<HTMLAttributes<HTMLDivElement>, "titl
 }
 
 /** 放在内容当中的一段提醒。 */
-export function Callout({ tone = "neutral", title, icon, actions, onDismiss, details, detailsLabel, live, className, children, ...rest }: CalloutProps) {
+export function Callout({ tone = "neutral", size = "md", title, icon, onRetry, actions: more, onDismiss, details, detailsLabel, live, className, children, ...rest }: CalloutProps) {
   const words = useWords();
   const [open, setOpen] = useState(false);
+  const actions = onRetry || more ? <>{onRetry && <Button size="sm" icon="refresh" action={onRetry}>{words.retry}</Button>}{more}</> : undefined;
   return (
-    <div {...(live ? { role: tone === "danger" ? "alert" : "status" } : { role: "note" })} {...rest} className={cx("du-foundation-callout", `du-foundation-status-${tone}`, className)}>
-      {icon !== false && <span className="du-foundation-callout-icon">{renderIcon(icon ?? toneIcon[tone], "lg")}</span>}
+    <div {...(live ? { role: tone === "danger" ? "alert" : "status" } : { role: "note" })} {...rest} data-size={size} className={cx("du-foundation-callout", `du-foundation-status-${tone}`, className)}>
+      {icon !== false && <span className="du-foundation-callout-icon">{renderIcon(icon ?? toneIcon[tone], size === "sm" ? "md" : "lg")}</span>}
       <div className="du-foundation-callout-body">
         {title && <div className="du-foundation-callout-title">{title}</div>}
         {children && <div className="du-foundation-callout-words">{children}</div>}
@@ -44,8 +49,9 @@ export function Callout({ tone = "neutral", title, icon, actions, onDismiss, det
             <Collapse open={open} lazy><div className="du-foundation-callout-details">{details}</div></Collapse>
           </>
         )}
-        {actions && <div className="du-foundation-callout-actions">{actions}</div>}
+        {actions && size === "md" && <div className="du-foundation-callout-actions">{actions}</div>}
       </div>
+      {actions && size === "sm" && <div className="du-foundation-callout-actions">{actions}</div>}
       {onDismiss && <IconButton icon="close" label={words.close} size="xs" className="du-foundation-callout-close" onClick={onDismiss} />}
     </div>
   );
@@ -55,7 +61,7 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
   tone?: Tone;
   icon?: IconSource | false;
   actions?: ReactNode;
-  onDismiss?: () => void;
+  onDismiss?: (() => void) | undefined;
 }
 
 /** 横在窗口顶上的一条，说的是整个应用的处境，例如断网、有新版本。 */

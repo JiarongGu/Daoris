@@ -5,12 +5,13 @@ import { strokeOf, strokeText, type Stroke } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { describeShortcut, Shortcut } from "../../foundation/shortcut.tsx";
-import { Marked, State } from "../core/parts";
+import { State } from "../core/parts";
 import { cx, useEvent, type Size } from "../core/react";
 import { find } from "../core/search";
 import { Dialog } from "../overlay/Dialog";
 import { useCommandRegistry, useCommandSnapshot } from "./Commands";
 import "../core/tokens.css";
+import { Highlight } from "../../foundation/text.tsx";
 import "./command.css";
 
 export interface ShortcutRecorderProps {
@@ -95,7 +96,7 @@ export function ShortcutList({ size, className, readOnly }: ShortcutListProps) {
     {!groups.length && <State kind="empty" title={query ? labels.noResult(query) : undefined} />}
     {groups.map(([group, rows]) => <section key={group} className="du-navigation-keys-group"><h3 className="du-navigation-keys-title">{group}</h3><ul className="du-navigation-keys-list">
       {rows.map(({ command, keys, ranges }) => <li key={command.id} className="du-navigation-keys-row">
-        <span className="du-navigation-keys-name">{command.icon && <span className="du-navigation-keys-icon">{drawIcon(command.icon)}</span>}<Marked text={command.title} ranges={ranges} /></span>
+        <span className="du-navigation-keys-name">{command.icon && <span className="du-navigation-keys-icon">{drawIcon(command.icon)}</span>}<Highlight ranges={ranges}>{command.title}</Highlight></span>
         {bindings[command.id] && !readOnly && writing !== command.id && <IconButton size="xs" className="du-navigation-keys-reset" icon="undo" label={`${labels.resetOne}：${command.title}`} hint={labels.resetOne} onClick={() => { registry.bind(command.id, null); setClash(null); }} />}
         {writing === command.id ? <ShortcutRecorder label={`${labels.record}：${command.title}`} onRecord={next => record(command.id, next)} onClear={() => { registry.bind(command.id, []); done(); }} onCancel={done} />
           : readOnly ? <span className="du-navigation-keys-value">{keys.map(key => <Shortcut key={key} keys={key} />)}</span>

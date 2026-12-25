@@ -9,8 +9,9 @@ import { AvatarStack } from "./People.tsx";
 import { useAction, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
 import { fullTime, relativeTime, toTime } from "./internal/time.ts";
-import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import "./styles/base.css";
+import { SkeletonRows } from "../foundation/loading.tsx";
+import { Callout } from "../foundation/feedback.tsx";
 import "./styles/lists.css";
 
 export interface PollProps {
@@ -100,7 +101,7 @@ export function Poll({
     : `选定：${tally.leaders[0]?.text ?? ""}`;
 
   if (loading) {
-    return <section className="du-workspace-root du-workspace-panel du-workspace-poll"><Skeleton rows={4} label="正在载入投票" /></section>;
+    return <section className="du-workspace-root du-workspace-panel du-workspace-poll"><SkeletonRows rows={4} label="正在载入投票" /></section>;
   }
 
   return (
@@ -173,7 +174,7 @@ export function Poll({
           <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>取消</Button>
         </div>
       ) : <Button size="sm" variant="ghost" icon="plus" className="du-workspace-start" onClick={() => setAdding(true)}>加一个选项</Button>)}
-      {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
+      {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
       <footer className="du-workspace-poll-foot">
         <span className="du-workspace-hint" role="status">
           {open || reveal !== "after-close"

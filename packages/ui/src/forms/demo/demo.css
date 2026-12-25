@@ -4,7 +4,7 @@
 .du-forms-demo-block > header h3 { margin: 0; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
 .du-forms-demo-block > header p { margin: var(--du-space-half) 0 0; color: var(--du-subtle); font-size: var(--du-text-sm); }
 .du-forms-demo-body { display: flex; flex-direction: column; align-items: stretch; gap: var(--du-space-4); min-width: 0; }
-.du-forms-demo-body > :is(.du-forms-segments, .du-forms-option-line) { align-self: flex-start; }
+.du-forms-demo-body > .du-forms-option-line { align-self: flex-start; }
 .du-forms-demo-form { max-width: 820px; }
 .du-forms-demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2h) var(--du-space-5); color: var(--du-success-ink); font-size: var(--du-text-sm); }
 .du-forms-demo-stages { display: flex; flex-direction: column; align-items: flex-start; gap: var(--du-space-2); }

@@ -11,7 +11,11 @@ export type Presence = "online" | "busy" | "away" | "offline";
 
 const inks = { ink: ["var(--du-bg)", "var(--du-ink)"], neutral: ["var(--du-subtle)", "var(--du-muted)"] } as const;
 
+/** 人是圆的，智能体和小组是方的，不读名字也分得清。颜色按名字取；用软件的这个人自己用 hue="ink"。 */
+export type PersonKind = "person" | "agent" | "team";
+
 export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
+  kind?: PersonKind | undefined;
   /** 是谁。没有图片时取其中的字，颜色也由它决定。 */
   name: string;
   src?: string | undefined;
@@ -31,7 +35,7 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   decorative?: boolean;
 }
 
-export function Avatar({ name, src, icon, size = "md", shape = "circle", hue, presence, working, badge, decorative, className, style, ...rest }: AvatarProps) {
+export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, working, badge, decorative, className, style, ...rest }: AvatarProps) {
   const words = useWords();
   const [broken, setBroken] = useState<string>();
   const tint = typeof hue === "string" ? inks[hue] : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
