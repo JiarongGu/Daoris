@@ -1,3 +1,4 @@
+import { PickMark } from "../../foundation/check.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
@@ -15,7 +16,6 @@ import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
 import "../parts/parts.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
-import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { Area } from "../../foundation/input.tsx";
@@ -83,11 +83,11 @@ export function MemoryCard({
   const trail = memory.trail ?? (memory.origin ? [memory.origin] : []);
   const others = scopes.filter((scope) => scope.kind !== memory.scope.kind || scope.id !== memory.scope.id);
   return (
-    <article id={id} className={cx("du-context", "du-context-memory", "du-context-pickable", className)} data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
+    <article id={id} className={cx("du-context", "du-context-memory", className)} data-pick-row data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
       <div className="du-context-memory-row">
         {onSelect && editable && live
-          ? <span className="du-context-pick"><Icon name={memoryIcon[memory.kind]} size="md" /><Checkbox aria-label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, { shift }) => onSelect(shift)} /></span>
-          : <span className="du-context-pick"><Icon name={memoryIcon[memory.kind]} size="md" /></span>}
+          ? <PickMark aria-label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, { shift }) => onSelect(shift)}><Icon name={memoryIcon[memory.kind]} size="md" /></PickMark>
+          : <span className="du-foundation-pick"><Icon name={memoryIcon[memory.kind]} size="md" /></span>}
         <div className="du-context-grow">
           {editing ? (
             <form className="du-context-stack" noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); save(); }}

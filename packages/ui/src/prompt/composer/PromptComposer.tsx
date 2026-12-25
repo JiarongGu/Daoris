@@ -6,7 +6,7 @@ import { isValidElement, useEffect, useRef, useState, type ReactNode } from "rea
 import { IconButton } from "../../foundation/button.tsx";
 import { GlyphDrawing } from "../../foundation/icon.tsx";
 import { AttachmentTray, type AttachmentTrayProps } from "../attach/AttachmentTray.tsx";
-import { ContextMeter, type ContextMeterProps } from "../attach/ContextMeter.tsx";
+import { ContextGauge, type ContextGaugeProps } from "../../context/window/gauge.tsx";
 import { QuoteStrip, type QuoteStripProps } from "../attach/QuoteStrip.tsx";
 import { Layer } from "../core/layer.tsx";
 import type { PromptEditorProps } from "../editor/PromptEditor.tsx";
@@ -60,7 +60,7 @@ export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pi
   run?: RunPickerProps;
   budget?: BudgetControlProps;
   permission?: PermissionPickerProps;
-  context?: ContextMeterProps;
+  context?: ContextGaugeProps;
   dictation?: DictationCapability;
   /** 正在进行的通话，显示成输入框上面的一条。 */
   call?: VoiceCallProps;
@@ -145,7 +145,7 @@ function Inside(props: PromptComposerProps) {
             {start}
           </>}
           end={<>
-            {context && <ContextMeter {...context} />}
+            {context && <ContextGauge {...context} />}
             {run && <RunPicker {...run} disabled={run.disabled ?? disabled} />}
             {end}
             {dictation && <DictateButton onStart={dictation.onStart} {...(dictation.onRelease ? { onRelease: dictation.onRelease } : {})} unavailable={disabled ? words.voice.problems.unsupported : dictation.unavailable} />}

@@ -1,3 +1,4 @@
+import { PickMark } from "../../foundation/check.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { Empty } from "../../foundation/empty.tsx";
@@ -124,10 +125,10 @@ export function KnowledgeLibrary({
                 const use = item.use ?? "search";
                 const moving = state === "reading" || state === "syncing" || state === "queued";
                 return (
-                  <li key={item.id} className="du-context-knowledge du-context-pickable du-context-hit" data-picked={selection.has(item.id) || undefined} data-off={use === "off" || undefined}>
+                  <li key={item.id} data-pick-row className="du-context-knowledge du-context-hit" data-picked={selection.has(item.id) || undefined} data-off={use === "off" || undefined}>
                     {canSelect && !item.locked
-                      ? <div className="du-context-over du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /><Checkbox aria-label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, { shift }) => selection.toggle(item.id, shift)} /></div>
-                      : <div className="du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
+                      ? <PickMark aria-label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, { shift }) => selection.toggle(item.id, shift)}><Icon name={kindIcon[item.kind]} size="lg" /></PickMark>
+                      : <div className="du-foundation-pick"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
                     <div className="du-context-grow">
                       {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-block" onClick={() => onOpen(item)}><Highlight query={query}>{item.title}</Highlight></button> : <div className="du-context-strong du-context-clip"><Highlight query={query}>{item.title}</Highlight></div>}
                       <Meta>

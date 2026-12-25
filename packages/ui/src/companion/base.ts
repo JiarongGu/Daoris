@@ -42,4 +42,3 @@ export { clamp, largestCrop, moveCrop, neighbour, resizeCrop, type CropHandle } 
 export { useDrag, useSize } from "../media/core/hooks.ts";
 
 export { diffText } from "../context/core/diff.ts";
-export { snoozeChoices } from "../workspace/inboxModel.ts";

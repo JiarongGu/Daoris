@@ -7,61 +7,8 @@
   gap: var(--du-space-3);
 }
 
-.du-workspace-review-subject,
 .du-workspace-handoff-summary {
   overflow-wrap: anywhere;
-}
-
-.du-workspace-reviewers {
-  gap: 0;
-  border-block-start: 1px solid var(--du-line);
-}
-
-.du-workspace-reviewers > li {
-  padding-block: var(--du-space-2);
-  border-block-end: 1px solid var(--du-line);
-}
-
-.du-workspace-reviewer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--du-space-1) var(--du-space-2);
-  min-block-size: var(--du-row-md);
-}
-
-.du-workspace-reviewer > .du-workspace-person {
-  flex-basis: 160px;
-}
-
-.du-workspace-verdict {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-1);
-  color: var(--du-subtle);
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-verdict > time {
-  margin-inline-start: var(--du-space-1);
-  color: var(--du-subtle);
-}
-
-.du-workspace-verdict[data-tone="success"] { color: var(--du-success-ink); }
-.du-workspace-verdict[data-tone="warning"] { color: var(--du-warning-ink); }
-.du-workspace-verdict[data-tone="danger"] { color: var(--du-danger-ink); }
-
-.du-workspace-review-comment {
-  margin-block-start: var(--du-space-1);
-  margin-inline-start: var(--du-space-8);
-  color: var(--du-ink);
-  font-size: var(--du-text-sm);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-[data-stale] > .du-workspace-review-comment {
-  color: var(--du-subtle);
 }
 
 .du-workspace-decide {
@@ -77,103 +24,6 @@
   margin-block-end: var(--du-space-2);
   font-size: var(--du-text-sm);
   font-weight: var(--du-weight-strong);
-}
-
-.du-workspace-verdicts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--du-space-2);
-}
-
-.du-workspace-verdicts > label {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--du-space-2);
-  padding: var(--du-space-2) var(--du-space-3);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-sm);
-  font-size: var(--du-text-sm);
-  line-height: var(--du-leading-dense);
-  cursor: pointer;
-  transition: border-color var(--du-fast) var(--du-ease), background-color var(--du-fast) var(--du-ease);
-}
-
-.du-workspace-verdicts > label:hover {
-  border-color: var(--du-line-strong);
-}
-
-.du-workspace-verdicts > label > input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.du-workspace-verdicts > label > svg {
-  margin-block-start: var(--du-space-half);
-  color: var(--du-subtle);
-}
-
-.du-workspace-verdicts > label > span {
-  display: grid;
-}
-
-.du-workspace-verdicts small {
-  color: var(--du-subtle);
-}
-
-.du-workspace-verdicts > label:has(input:focus-visible) {
-  outline: 2px solid var(--du-accent);
-}
-
-.du-workspace-verdicts > label[data-checked] { border-color: var(--du-line-strong); background: var(--du-muted); }
-.du-workspace-verdicts > label[data-checked] > svg { color: var(--du-ink); }
-.du-workspace-verdicts > label[data-checked][data-tone="success"] { border-color: var(--du-success); background: var(--du-success-soft); }
-.du-workspace-verdicts > label[data-checked][data-tone="success"] > svg { color: var(--du-success-ink); }
-.du-workspace-verdicts > label[data-checked][data-tone="warning"] { border-color: var(--du-warning); background: var(--du-warning-soft); }
-.du-workspace-verdicts > label[data-checked][data-tone="warning"] > svg { color: var(--du-warning-ink); }
-.du-workspace-verdicts > label[data-checked][data-tone="danger"] { border-color: var(--du-danger); background: var(--du-danger-soft); }
-.du-workspace-verdicts > label[data-checked][data-tone="danger"] > svg { color: var(--du-danger-ink); }
-
-.du-workspace-history > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-1);
-  border-radius: var(--du-radius-xs);
-  color: var(--du-subtle);
-  font-size: var(--du-text-sm);
-  cursor: pointer;
-  list-style: none;
-}
-
-.du-workspace-history > summary::-webkit-details-marker {
-  display: none;
-}
-
-.du-workspace-history > summary > svg {
-  transition: rotate var(--du-fast) var(--du-ease);
-}
-
-.du-workspace-history[open] > summary > svg {
-  rotate: 90deg;
-}
-
-.du-workspace-history > ol {
-  display: grid;
-  gap: var(--du-space-3);
-  padding: var(--du-space-2) 0 0 var(--du-space-5);
-  font-size: var(--du-text-sm);
-}
-
-.du-workspace-history p {
-  display: flex;
-  align-items: baseline;
-  gap: var(--du-space-2);
-}
-
-.du-workspace-history :is(time, ul) {
-  color: var(--du-subtle);
 }
 
 /* ---------- 交接 ---------- */
@@ -270,12 +120,5 @@
 }
 
 /* ---------- 活动记录 ---------- */
-
-.du-workspace-day {
-  padding-block: var(--du-space-2) var(--du-space-1);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-  font-weight: var(--du-weight-medium);
-}
 
 /* 连线只在同一天的两条之间 */

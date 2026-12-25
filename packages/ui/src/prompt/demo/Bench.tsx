@@ -11,7 +11,7 @@ import { DeliveryReceipt } from "../queue/DeliveryReceipt.tsx";
 import { ComposerNotice, LimitNotice } from "../queue/Notice.tsx";
 import { PermissionRequest, QuestionRequest } from "../request/RequestDock.tsx";
 import { FollowUps } from "../suggest/Starters.tsx";
-import type { BudgetValue, ContextUse, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
+import type { BudgetValue, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
 import * as sample from "./data.ts";
 import { useLocalAgent } from "./useLocalAgent.ts";
 import { Segments } from "../../foundation/segments.tsx";
@@ -39,7 +39,7 @@ export function Bench() {
   const [permission, setPermission] = useState("ask");
   const [switches, setSwitches] = useState<SwitchOption[]>([{ id: "web", label: "访问网络", icon: "globe", on: true }, { id: "outside", label: "写到文件夹以外", icon: "folder", on: false, detail: "下载目录、桌面等" }]);
   const [tools, setTools] = useState({ web: true, study: false, mail: true, disk: false, tone: "plain" });
-  const [context, setContext] = useState<ContextUse>(sample.contextUse);
+  const [context, setContext] = useState(sample.contextUse), [compacting, setCompacting] = useState(false);
   const [records, setRecords] = useState(sample.records);
   const [to, setTo] = useState<string[]>([]);
   const [resumes, setResumes] = useState(false);
@@ -48,7 +48,7 @@ export function Bench() {
   const [calling, setCalling] = useState(false);
 
   useEffect(() => { const node = flow.current; if (node) node.scrollTop = node.scrollHeight; }, [agent.said]);
-  const compact = () => { setContext(use => ({ ...use, compacting: true })); setTimeout(() => setContext(use => ({ ...use, compacting: false, used: 42_000, parts: use.parts?.map(part => part.id === "talk" ? { ...part, tokens: 9_000 } : part.id === "files" ? { ...part, tokens: 0 } : part).filter(part => part.tokens) ?? [] })), 1600); };
+  const compact = () => { setCompacting(true); setTimeout(() => { setCompacting(false); setContext(use => ({ ...use, shares: use.shares.filter(part => part.id !== "files").map(part => part.id === "talk" ? { ...part, tokens: 9_000 } : part) })); }, 1600); };
   const sources = useMemo(() => sample.sourcesWith({ onClear: () => agent.setSaid([]), onCompact: compact }), []);
 
   const add = (files: File[]) => files.forEach(file => {
@@ -112,7 +112,7 @@ export function Bench() {
           tools={entries} permission={{ modes: sample.permissionModes, value: permission, onChange: setPermission, switches, onSwitch: (id, on) => setSwitches(all => all.map(item => item.id === id ? { ...item, on } : item)), onManage: () => undefined }}
           budget={{ units: sample.budgetUnits, value: budget, onChange: setBudget, ...(budget?.unit === "turns" ? { used: 4 } : {}) }}
           run={{ models: sample.models, value: run, onChange: setRun, efforts: sample.efforts, tiers: sample.tiers, accounts: sample.accounts, onSignIn: () => new Promise(done => setTimeout(done, 900)), onRefreshAccount: () => new Promise(done => setTimeout(done, 700)), onManageAccounts: () => undefined }}
-          context={{ use: context, onCompact: compact }}
+          context={{ usage: context, onCompact: compact, compaction: compacting ? { state: "running", text: "正在压缩" } : undefined }}
           dictation={{ state: calling ? { ...voice.state, phase: "off" } : voice.state, levels: voice.levels, onStart: voice.dictate, onRelease: () => voice.send({ type: "pause", at: Date.now() }), onDiscard: voice.reset, onAccept: voice.reset, onPause: voice.pause, onResume: voice.resume, onRetry: voice.dictate, ...(calling ? { unavailable: "通话中不能同时听写" } : {}) }}
           onCall={() => { setCalling(true); voice.call(); }} {...(calling ? { call: { state: voice.state, levels: voice.levels, name: "墨言", onHangUp: voice.hangUp, onMutedChange: muted => voice.send({ type: "mute", muted }), onRestart: voice.call, onClose: () => { setCalling(false); voice.reset(); } } } : {})}
           send={{ later: [{ id: "hour", label: "一小时后", at: Date.now() + sample.hour }, { id: "morning", label: "明早九点", at: new Date(new Date().setHours(33, 0, 0, 0)).getTime() }] }}

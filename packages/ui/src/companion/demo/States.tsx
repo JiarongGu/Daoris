@@ -110,7 +110,7 @@ export function ReturnStates() {
           <SessionReturn session={sessions[0]!} places={["main", "here"]} onOpen={() => {}} />
         </Piece>
         <Piece title="桌面通知" note={held ? "指针或焦点在上面，先别自己消失。" : "同一处来的叠成一叠。上下键走动，R 回复，Delete 收起。"}>
-          <NoticeStack notices={list} speak={false} onHoldChange={setHeld} onDismiss={drop} onSnooze={(notice) => drop([notice.id])} onOpen={() => {}} onAct={async (notice) => { await wait(400); drop([notice.id]); }}
+          <NoticeStack notices={list} speak={false} onHoldChange={setHeld} onDismiss={drop} snoozes={[{ id: "hour", label: "一小时后" }, { id: "tomorrow", label: "明天上午" }]} onSnooze={(notice) => drop([notice.id])} onOpen={() => {}} onAct={async (notice) => { await wait(400); drop([notice.id]); }}
             onReply={async (_, text) => { await wait(600); if (text.includes("失败")) throw new Error("没有送到，字还在"); }} />
           {list.length < notices.length && <Button size="sm" variant="ghost" icon="undo" onClick={() => setList(notices)}>重新放出来</Button>}
         </Piece>

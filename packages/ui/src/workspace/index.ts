@@ -4,7 +4,7 @@ export type { Awaitable, Hue, Person, PersonKind, Presence, Size, TimeInput, Ton
 export { Avatar, AvatarStack, PersonChip, PersonLine, describePerson } from "./People.tsx";
 export type { AvatarProps, AvatarStackProps, PersonChipProps, PersonLineProps } from "./People.tsx";
 
-export { AssigneePicker, PeoplePalette, matchPerson } from "./AssigneePicker.tsx";
+export { AssigneePicker, PeoplePalette } from "./AssigneePicker.tsx";
 export type { AssigneeOption, AssigneePickerProps, PeoplePaletteProps } from "./AssigneePicker.tsx";
 
 export { Participants } from "./Participants.tsx";
@@ -41,16 +41,8 @@ export type { AnnotatedTextProps } from "./AnnotatedText.tsx";
 export { layoutNotes, resolveAnchor, segmentText } from "./discussionModel.ts";
 export type { Annotation, Comment, CommentDraft, Discussion, NoteBox, ResolvedRange, TextAnchor, TextBlock, TextSegment } from "./discussionModel.ts";
 
-export { Review, ReviewBadge } from "./Review.tsx";
-export type { ReviewProps, ReviewRound, VerdictText } from "./Review.tsx";
-export { summarizeReview } from "./reviewModel.ts";
-export type { Reviewer, ReviewPolicy, ReviewSummary, Verdict } from "./reviewModel.ts";
 
 export { Handoff } from "./Handoff.tsx";
 export type { HandoffMaterial, HandoffProps, HandoffState } from "./Handoff.tsx";
 
-export { Inbox } from "./Inbox.tsx";
-export type { InboxProps } from "./Inbox.tsx";
-export { INBOX_FILTERS, snoozeChoices } from "./inboxModel.ts";
-export type { InboxAction, InboxFilter, InboxItem, SnoozeChoice } from "./inboxModel.ts";
 

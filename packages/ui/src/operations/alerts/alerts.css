@@ -51,3 +51,8 @@ button.du-operations-alert-open { cursor: pointer; }
 .du-operations-recovery-text > button { position: absolute; top: 16px; right: 6px; }
 
 .du-operations-alert > .du-foundation-callout { margin: 0 var(--du-space-2h) var(--du-space-2h) var(--du-space-12); }
+
+.du-operations-alert[data-selected] { background-color: var(--du-selected); }
+.du-operations-alert-line > .du-foundation-pick { margin: var(--du-space-2) 0 0 var(--du-space-2h); }
+.du-operations-alert-line > .du-foundation-pick + .du-operations-alert-open { padding-inline-start: var(--du-space-2h); }
+.du-operations-alerts > header > .du-forms-search { width: 200px; }

@@ -13,6 +13,7 @@ import { useClock } from "../settings.tsx";
 import { phaseTone } from "../run/phase.tsx";
 import { Button, ConfirmDialog, Dialog } from "../parts/shared.ts";
 import { carryItems, crewAgents, events, moveChecks, places, switchTargets, team, usage } from "./data.ts";
+import { judged } from "./data.ts";
 import type { Host } from "./host.ts";
 
 const loopChoices = [
@@ -104,7 +105,7 @@ export function LiveCenter({ host }: { host: Host }) {
     { id: "quality", label: "质量", icon: "shieldCheck", badge: !!loop, content: () => (
       <div className="du-operations-demo-stack">
         {loopNotice}
-        <ReviewGate title="报名页面能不能放出去" verdicts={world.verdicts} version={world.version} onAsk={host.askReview} onWaive={host.waive} onOpen={() => toast.show("宿主可以在这里打开那份意见")} pass={{ label: "放出去", onPass: () => host.ask(900, () => toast.show({ title: "放出去了", tone: "success", description: "只是示例，没有真的发布" })) }} />
+        <ReviewGate title="报名页面能不能放出去" verdicts={judged(world.verdicts, world.version)} onAsk={host.askReview} onWaive={host.waive} onOpen={() => toast.show("宿主可以在这里打开那份意见")} pass={{ label: "放出去", onPass: () => host.ask(900, () => toast.show({ title: "放出去了", tone: "success", description: "只是示例，没有真的发布" })) }} />
         <RepairRounds rounds={world.rounds} most={5} />
         <Block title="意见全文" note="卡片来自会话组"><ReviewCard review={world.review} onFinding={host.finding} /></Block>
       </div>
@@ -127,7 +128,7 @@ export function LiveCenter({ host }: { host: Host }) {
         <RemotePanel on={world.remote} onToggle={host.toggleRemote} devices={world.devices} pairing={world.pairing} onPair={host.pair} onRenew={host.pair} onReach={host.reach} onRemove={host.forget} />
       </div>
     ) },
-    { id: "alerts", label: "通知", icon: "bell", badge: world.alerts.filter((one) => !one.read).length, content: () => <AlertCenter alerts={world.alerts} quiet={world.quiet} onQuiet={host.setQuiet} {...onAlert} /> },
+    { id: "alerts", label: "通知", icon: "bell", badge: world.alerts.filter((one) => !one.read).length, content: () => <AlertCenter full alerts={world.alerts} quiet={world.quiet} onQuiet={host.setQuiet} {...onAlert} /> },
   ];
 
   return (

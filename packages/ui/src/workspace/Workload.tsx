@@ -1,3 +1,5 @@
+import { Badge } from "../foundation/status.tsx";
+import { LoadBar } from "../operations/crew/line.tsx";
 import { Empty } from "../foundation/empty.tsx";
 import { Icon } from "../foundation/icon.tsx";
 import type { Person } from "./types.ts";
@@ -38,9 +40,9 @@ export function Workload({
 }: WorkloadProps) {
   const [chosen, setChosen] = useControlled<readonly string[]>(selected, defaultSelected, (next) => onSelectedChange?.([...next]));
   const total = (entry: WorkloadEntry) => entry.active + (entry.waiting ?? 0);
-  const peak = Math.max(1, ...entries.map((entry) => Math.max(total(entry), entry.capacity ?? 0)));
+  const share = (entry: WorkloadEntry) => total(entry) / (entry.capacity ?? Math.max(1, ...entries.map(total)));
   const rows = sort === "busiest"
-    ? [...entries].sort((a, b) => total(b) / (b.capacity ?? peak) - total(a) / (a.capacity ?? peak))
+    ? [...entries].sort((a, b) => share(b) - share(a))
     : entries;
 
   return (
@@ -51,30 +53,19 @@ export function Workload({
           {rows.map((entry) => {
             const { person, active, waiting = 0, capacity } = entry;
             const sum = active + waiting;
-            const scale = capacity === undefined ? peak : Math.max(capacity, sum, 1);
-            const state = capacity === undefined ? "open" : sum > capacity ? "over" : sum === capacity ? "full" : "open";
-            const words = [
-              `${active} ${unit}进行中`,
-              waiting > 0 && `${waiting} ${unit}待开始`,
-              state === "over" && capacity !== undefined && `超出 ${sum - capacity} ${unit}`,
-              state === "full" && "已满",
-            ].filter(Boolean).join("，");
             const body = (
               <>
                 <PersonLine person={person} size="sm" note={entry.note} />
                 <span className="du-workspace-load">
-                  <span className="du-workspace-load-track" aria-hidden="true">
-                    <span data-part="active" style={{ inlineSize: `${(active / scale) * 100}%` }} />
-                    <span data-part="waiting" style={{ inlineSize: `${(waiting / scale) * 100}%` }} />
-                    {state === "over" && capacity !== undefined && <i style={{ insetInlineStart: `${(capacity / scale) * 100}%` }} />}
-                  </span>
-                  <span className="du-workspace-load-text">{sum === 0 ? "空闲" : words}</span>
+                  {sum === 0 ? <span className="du-workspace-hint">空闲</span> : <LoadBar load={{ busy: active, waiting }} />}
+                  {capacity !== undefined && sum > capacity && <Badge size="sm" tone="danger">超出 {sum - capacity} {unit}</Badge>}
+                  {capacity !== undefined && sum === capacity && <Badge size="sm">已满</Badge>}
                 </span>
               </>
             );
             const on = chosen.includes(person.id);
             return (
-              <li key={person.id} data-state={state}>
+              <li key={person.id}>
                 {selectable ? (
                   <button
                     type="button"

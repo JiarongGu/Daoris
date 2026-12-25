@@ -36,3 +36,11 @@
 .du-operations-loop-track small { color: var(--du-subtle); }
 .du-operations-loop-track > li > small { flex: none; }
 .du-operations-loop > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--du-space-2); }
+
+.du-operations-review-subject { padding: 0 var(--du-space-4) var(--du-space-2); }
+.du-operations-own { display: grid; gap: var(--du-space-3); padding: var(--du-space-2) var(--du-space-4) var(--du-space-3); }
+.du-operations-own > .du-operations-acts { justify-content: flex-end; }
+.du-operations-own > button { justify-self: start; }
+.du-operations-review-earlier { margin: 0 var(--du-space-3) var(--du-space-2); }
+.du-operations-review-earlier li { color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-operations-review-earlier p { display: flex; gap: var(--du-space-2); color: var(--du-ink); }

@@ -60,19 +60,6 @@ export function formatFullTime(value: FileTime | undefined): string {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
-/** 时间线上的日期标题。 */
-export function formatDay(value: FileTime, now: FileTime = Date.now()): string {
-  const date = toDate(value);
-  const base = toDate(now) ?? new Date();
-  if (!date) return "时间不详";
-  const days = daysApart(date, base);
-  if (days === 0) return "今天";
-  if (days === 1) return "昨天";
-  const week = `周${"日一二三四五六"[date.getDay()]}`;
-  const day = `${date.getMonth() + 1}月${date.getDate()}日`;
-  return date.getFullYear() === base.getFullYear() ? `${day} ${week}` : `${date.getFullYear()}年${day}`;
-}
-
 export function formatTimeOfDay(value: FileTime | undefined): string {
   const date = toDate(value);
   return date ? `${two(date.getHours())}:${two(date.getMinutes())}` : "";

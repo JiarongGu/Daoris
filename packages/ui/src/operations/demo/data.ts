@@ -139,7 +139,13 @@ export const seedLegs = (now: number): BatonLeg[] => [
   { id: "l6", who: writer, role: "文字", state: "next", text: "写页面上的说明" },
 ];
 
-export const seedVerdicts = (now: number): GateVerdict[] => [
+/** 看的是哪一版，过不过时由宿主算。 */
+export type SeedVerdict = GateVerdict & { version?: string };
+export const judged = (verdicts: readonly SeedVerdict[], version: string): GateVerdict[] => verdicts.map((one) => {
+  const stale = one.version !== undefined && one.version !== version;
+  return { ...one, stale, holds: one.required !== false && one.state !== "waived" && (one.state !== "passed" || stale) };
+});
+export const seedVerdicts = (now: number): SeedVerdict[] => [
   { id: "v1", who: critic, angle: "能不能用", state: "changes", open: 2, text: "座机号也能提交；窄屏上按钮被键盘挡住", version: "第 4 版", at: now - 7 * minute },
   { id: "v2", who: writer, angle: "读起来", state: "passed", text: "说法清楚，没有让人猜的地方", version: "第 3 版", at: now - 16 * minute },
   { id: "v3", who: money, angle: "数目", state: "todo", required: true },

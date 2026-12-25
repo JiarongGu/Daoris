@@ -21,7 +21,6 @@ export { TokenChip } from "./editor/TokenChip.tsx";
 
 export { AttachmentCard, AttachmentTray, asAttachment, type AttachmentCardProps, type AttachmentTrayProps } from "./attach/AttachmentTray.tsx";
 export { QuoteStrip, type QuoteStripProps } from "./attach/QuoteStrip.tsx";
-export { ContextBreakdown, ContextMeter, ContextRing, type ContextBreakdownProps, type ContextMeterProps, type ContextRingProps } from "./attach/ContextMeter.tsx";
 
 export { ModelCatalogue, type CatalogueNote, type ModelCatalogueProps } from "./pickers/ModelCatalogue.tsx";
 export { findModels, type ModelHit } from "./pickers/catalogue.ts";

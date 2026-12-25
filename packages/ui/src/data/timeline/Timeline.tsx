@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "r
 import { Button } from "../../foundation/button.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { relativeTime } from "../../foundation/time.tsx";
-import { toTime, daysBetween, type Moment } from "../../foundation/format.ts";
+import { dayTitle, toTime, type Moment } from "../../foundation/format.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { dayKey, formatDate } from "../core/format.ts";
@@ -91,7 +91,6 @@ export function Timeline({ label, events, order = "newest", byDay = true, time =
   }, [events, order, byDay, unfolded, cut, most]);
 
   if (!events.length) return empty ?? <DataNotice kind="empty" small />;
-  const dayName = (at: number) => { const gap = daysBetween(at, now); const date = formatDate(at, "weekday", w.locale); return gap === 0 ? `${w.today} · ${date}` : gap === 1 ? `${w.yesterday} · ${date}` : date; };
   const press = (event: TimelineEvent) => { if (onEventOpen) onEventOpen(event.key); else if (event.detail) setOpen(flip(open, event.key)); };
   const keyed = (event: KeyboardEvent<HTMLElement>) => {
     if (isComposing(event)) return;
@@ -123,7 +122,7 @@ export function Timeline({ label, events, order = "newest", byDay = true, time =
   return <div ref={root} className={cx("du-data-timeline", className)} data-size={size} role="group" aria-label={label ?? w.timeline} onKeyDown={keyed}>
     {order === "oldest" && older}
     {days.map((day) => <section key={day.key}>
-      {byDay && <h4 style={{ top: stickyTop }}>{dayName(day.at)}</h4>}
+      {byDay && <h4 style={{ top: stickyTop }}>{dayTitle(day.at, now, w.locale)}</h4>}
       <ol>{day.lines.map((line) => line.kind === "event" ? draw(line.event) : <li key={`${line.key}:fold`} className="du-data-event du-data-event-fold"><span className="du-data-event-mark" aria-hidden="true" />
         <Button size="xs" variant="ghost" data-stop="" aria-expanded={unfolded.has(line.key)} onClick={() => setUnfolded(flip(unfolded, line.key))}>{unfolded.has(line.key) ? w.hideSimilar : w.similar(line.events.length)}</Button></li>)}</ol>
     </section>)}

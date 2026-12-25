@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
-  announce, Button, cx, Icon, IconButton, InlineMessage, isComposing, isTyping, Menu, ProgressBar, renderIcon, snoozeChoices, Timestamp, useActing, useLatest, useNow, useRoving,
+  announce, Button, cx, Icon, IconButton, InlineMessage, isComposing, isTyping, Menu, ProgressBar, renderIcon, Timestamp, useActing, useLatest, useNow, useRoving,
   type IconName, type MenuEntry, type Tone,
 } from "../base.ts";
 import { pileNotices, type NoticePile } from "../core/notices.ts";
@@ -23,8 +23,9 @@ export interface NoticeActs {
   onReply?: (notice: DesktopNotice, text: string) => Handled;
   /** 收起。只是不再浮在桌面上，通知中心里仍然有。 */
   onDismiss?: (notices: readonly string[]) => Handled;
-  /** 到这一刻再提醒。 */
-  onSnooze?: (notice: DesktopNotice, until: number) => Handled;
+  /** 可以推迟到什么时候。不给就没有推迟。 */
+  snoozes?: readonly { id: string; label: string }[];
+  onSnooze?: (notice: DesktopNotice, snooze: string) => Handled;
   /** 换掉回复用的输入，例如放完整的输入栏。 */
   renderReply?: (notice: DesktopNotice, close: () => void) => ReactNode;
 }
@@ -37,7 +38,7 @@ export interface NoticeCardProps extends NoticeActs {
 }
 
 /** 一条桌面通知。焦点在卡片上时回车打开，R 回复，Delete 收起。 */
-export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, onSnooze, renderReply, className, children }: NoticeCardProps) {
+export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, snoozes = [], onSnooze, renderReply, className, children }: NoticeCardProps) {
   const words = useCompanionWords();
   const id = useId();
   const card = useRef<HTMLElement>(null);
@@ -52,7 +53,7 @@ export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, onSnooze
   const canReply = reply !== undefined && (onReply !== undefined || renderReply !== undefined);
   const close = () => { setReplying(false); card.current?.focus(); };
   const dismiss = onDismiss && (() => { void acting.run("dismiss", () => onDismiss([notice.id])); });
-  const later: MenuEntry[] = onSnooze ? snoozeChoices(now).map((choice) => ({ id: choice.id, label: choice.label, onSelect: () => { void acting.run("snooze", () => onSnooze(notice, choice.until.getTime())); } })) : [];
+  const later: MenuEntry[] = onSnooze ? snoozes.map((one) => ({ id: one.id, label: one.label, onSelect: () => { void acting.run("snooze", () => onSnooze(notice, one.id)); } })) : [];
   const keys = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || isComposing(event) || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
     if (!event.currentTarget.contains(event.target as Node)) return;

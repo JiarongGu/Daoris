@@ -44,56 +44,6 @@
   padding: 0;
 }
 
-.du-workspace-palette {
-  display: flex;
-  flex-direction: column;
-  min-block-size: 0;
-}
-
-.du-workspace-palette-search {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding-inline: var(--du-space-3);
-  border-block-end: 1px solid var(--du-line);
-  color: var(--du-faint);
-}
-
-.du-workspace-palette-search input {
-  flex: 1;
-  min-inline-size: 0;
-  block-size: var(--du-control-lg);
-  border: 0;
-  background: none;
-  color: var(--du-ink);
-  font-size: var(--du-text-sm);
-  outline: none;
-}
-
-.du-workspace-palette-list {
-  max-block-size: 264px;
-  padding: var(--du-space-1);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.du-workspace-palette > :is(.du-foundation-skeleton-rows, .du-foundation-callout) {
-  margin: var(--du-space-3);
-}
-
-.du-workspace-palette-heading {
-  padding: var(--du-space-2) var(--du-space-2) var(--du-space-1);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-.du-workspace-palette-empty {
-  padding: var(--du-space-6) var(--du-space-3);
-  color: var(--du-subtle);
-  font-size: var(--du-text-sm);
-  text-align: center;
-}
-
 .du-workspace-palette-row {
   display: flex;
   align-items: center;
@@ -113,20 +63,6 @@
 
 .du-workspace-palette-row[aria-disabled="true"] .du-foundation-avatar {
   opacity: 0.55;
-}
-
-.du-workspace-palette-load {
-  flex: none;
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-.du-workspace-palette-check {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 14px;
-  color: var(--du-accent);
 }
 
 .du-workspace-palette-foot {
@@ -332,35 +268,4 @@ button.du-workspace-load-row[aria-pressed="true"] {
   gap: var(--du-space-1);
 }
 
-.du-workspace-load-track {
-  position: relative;
-  display: flex;
-  block-size: 6px;
-  overflow: hidden;
-  border-radius: var(--du-radius-full);
-  background: var(--du-active);
-}
-
-.du-workspace-load-track > span {
-  transition: inline-size var(--du-slow) var(--du-ease);
-}
-
-.du-workspace-load-track > [data-part="active"] { background: var(--du-ink); opacity: 0.62; }
-.du-workspace-load-track > [data-part="waiting"] { background: var(--du-ink); opacity: 0.26; }
-[data-state="over"] .du-workspace-load-track > span { background: var(--du-danger); }
-
-.du-workspace-load-track > i {
-  position: absolute;
-  inset-block: 0;
-  inline-size: 2px;
-  background: var(--du-surface);
-}
-
-.du-workspace-load-text {
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-[data-state="over"] .du-workspace-load-text {
-  color: var(--du-danger-ink);
-}
+.du-workspace-palette-problem { margin: var(--du-space-2); }

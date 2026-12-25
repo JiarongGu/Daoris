@@ -39,7 +39,7 @@ export { CarryList, SwitchDialog, type CarryListProps, type SwitchDialogProps, t
 // 编队与质量
 export { BatonTrack, CrewBoard, type BatonTrackProps, type CrewBoardProps, type CrewWork } from "./crew/crew.tsx";
 export { CrewLine, LoadBar, type CrewLineProps } from "./crew/line.tsx";
-export { LoopNotice, readGate, RepairRounds, ReviewGate, type GateSummary, type LoopChoice, type LoopNoticeProps, type RepairRoundsProps, type ReviewGateProps } from "./quality/quality.tsx";
+export { LoopNotice, RepairRounds, ReviewGate, type OwnDecision, type ReviewRound, type LoopChoice, type LoopNoticeProps, type RepairRoundsProps, type ReviewGateProps } from "./quality/quality.tsx";
 
 // 通知、恢复与总览
 export { AlertBell, AlertCenter, AlertRow, type AlertCenterProps, type AlertHandlers, type AlertView } from "./alerts/alerts.tsx";

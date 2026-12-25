@@ -3,12 +3,12 @@ import type { Meta } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  AnnotatedText, AssigneePicker, Avatar, AvatarStack, Checklist, DiscussionThread, Handoff, Inbox, Participants, PersonChip, Poll,
-  PriorityPicker, Review, ReviewBadge, StatusPicker, TaskBoard, TaskCard, Workload, applyChecklistChange, moveCard, translateMove,
+  AnnotatedText, AssigneePicker, Avatar, AvatarStack, Checklist, DiscussionThread, Handoff, Participants, PersonChip, Poll,
+  PriorityPicker, StatusPicker, TaskBoard, TaskCard, Workload, applyChecklistChange, moveCard, translateMove,
 } from "./index.ts";
 import type {
-  Annotation, AssigneeOption, BoardColumn, BoardMove, ChecklistChange, ChecklistItem, Discussion, HandoffState, InboxItem, Participant,
-  Person, PollOption, Priority, Reviewer, ReviewPolicy, StatusOption, TaskData, TextBlock, Verdict,
+  Annotation, AssigneeOption, BoardColumn, BoardMove, ChecklistChange, ChecklistItem, Discussion, HandoffState, Participant,
+  Person, PollOption, Priority, StatusOption, TaskData, TextBlock,
 } from "./index.ts";
 import "./styles/demo.css";
 
@@ -516,68 +516,6 @@ function ThreadDemo() {
   );
 }
 
-// ---------- 审核 ----------
-
-const policies: Array<{ label: string; policy: ReviewPolicy }> = [
-  { label: "全部通过", policy: { kind: "all" } },
-  { label: "至少两人", policy: { kind: "count", count: 2 } },
-  { label: "一人即可", policy: { kind: "any" } },
-];
-
-function ReviewDemo() {
-  const [who, setWho] = useState<Person>(lin);
-  const [rule, setRule] = useState(1);
-  const [reviewers, setReviewers] = useState<Reviewer[]>([
-    { person: he, required: true },
-    { person: abacus, verdict: "approve", comment: "各项合计与分项一致，备用金占 12%。", at: ago(2 * HOUR) },
-    { person: lin },
-  ]);
-  const fault = useFault();
-  const policy = policies[rule]?.policy;
-  return (
-    <Section
-      title="审核决定"
-      text="结论由各人的表态和规则算出，并说明为什么。内容改动后，旧的表态自动过期。"
-      switches={(
-        <>
-          {[lin, he].map((person) => <Switch key={person.id} on={who.id === person.id} onClick={() => setWho(person)}>以{person.name}的身份</Switch>)}
-          {policies.map((entry, index) => <Switch key={entry.label} on={rule === index} onClick={() => setRule(index)}>{entry.label}</Switch>)}
-          <Switch on={false} onClick={() => setReviewers((list) => list.map((item) => ({ ...item, stale: item.verdict !== undefined })))}>改动内容</Switch>
-          <Switch on={fault.armed} onClick={fault.toggle}>下次提交失败</Switch>
-        </>
-      )}
-    >
-      <div className="du-workspace-demo-grid" data-wide="">
-        <Review
-          key={who.id}
-          title="市集预算第三版"
-          reviewers={reviewers}
-          policy={policy}
-          currentUserId={who.id}
-          due={ago(-DAY)}
-          onRemind={() => wait(400)}
-          onDecide={async ({ verdict, comment }: { verdict: Verdict; comment: string }) => {
-            await fault.pass();
-            setReviewers((list) => list.map((item) => (item.person.id === who.id ? { ...item, verdict, comment: comment || undefined, at: Date.now(), stale: false } : item)));
-          }}
-          history={[{ id: "r1", title: "第二版", at: ago(3 * DAY), reviewers: [{ person: he, verdict: "changes", comment: "漏了雨天的帐篷" }, { person: abacus, verdict: "approve" }] }]}
-        >
-          总额 18,600 元，其中帐篷 2,400 元、物料 6,150 元、餐饮 3,800 元，备用金 2,250 元。
-        </Review>
-        <div className="du-workspace-demo-stack">
-          <Review title="海报终稿" closed reviewers={[{ person: shen, verdict: "approve", at: ago(DAY) }, { person: zhou, verdict: "abstain", comment: "我不懂版式。", at: ago(DAY) }]} />
-          <div className="du-workspace-row">
-            <ReviewBadge reviewers={reviewers} policy={policy} />
-            <ReviewBadge reviewers={[{ person: he, verdict: "changes" }]} />
-            <ReviewBadge reviewers={[{ person: he, verdict: "reject" }]} />
-            <ReviewBadge reviewers={[{ person: he, verdict: "abstain", required: true }]} />
-          </div>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
 // ---------- 交接 ----------
 
 function HandoffDemo() {
@@ -633,75 +571,6 @@ function HandoffDemo() {
   );
 }
 
-// ---------- 收件箱 ----------
-
-const firstInbox: InboxItem[] = [
-  { id: "i1", title: "请你审核市集预算第三版", body: "总额 18,600 元，比上一版多了雨天帐篷。", actors: [he], at: ago(12 * 60_000), unread: true, waiting: true, source: "预算", actions: [{ id: "approve", label: "通过", tone: "primary" }, { id: "later", label: "再看看" }] },
-  { id: "i2", title: "在「邀请函第二稿」里提到了你", body: "@林见青 消防那边只批了一座，数字要改。", actors: [zhou], at: ago(50 * 60_000), unread: true, mentioned: true, source: "邀请函" },
-  { id: "i3", title: "核对完 27 份摊主资料，有 2 份需要你判断", body: "第 17 号和第 23 号同名，器物照片也很像。", actors: [ink], at: ago(3 * HOUR), unread: true, waiting: true, source: "摊位" },
-  { id: "i4", title: "投给了「春泥」", actors: [shen, he, abacus], at: ago(6 * HOUR), source: "投票" },
-  { id: "i5", title: "场地租用将在两天后到期", at: ago(25 * HOUR), unread: true, source: "场地" },
-  { id: "i6", title: "把「定下日期」标为完成", actors: [zhou], at: ago(2 * DAY), source: "看板" },
-  { id: "i7", title: "加入了市集筹备", actors: [helpers], at: ago(9 * DAY) },
-];
-
-function InboxDemo() {
-  const [items, setItems] = useState<InboxItem[]>(firstInbox);
-  const [removed, setRemoved] = useState<InboxItem[]>([]);
-  const [mode, setMode] = useState<"normal" | "loading" | "error" | "empty">("normal");
-  const fault = useFault();
-  const take = (ids: string[]) => {
-    setRemoved((list) => [...list, ...items.filter((item) => ids.includes(item.id))]);
-    setItems((list) => list.filter((item) => !ids.includes(item.id)));
-  };
-  return (
-    <Section
-      title="活动收件箱"
-      text="上下键或 J、K 移动，回车打开，空格选择，E 归档，U 切换未读。容器变窄后，列表与内容改为进入和返回。"
-      switches={(
-        <>
-          {([["normal", "正常"], ["empty", "空"], ["loading", "载入中"], ["error", "取不到"]] as const).map(([value, label]) => <Switch key={value} on={mode === value} onClick={() => setMode(value)}>{label}</Switch>)}
-          <Switch on={fault.armed} onClick={fault.toggle}>下次归档失败</Switch>
-          <Switch on={false} onClick={() => { setItems(firstInbox); setRemoved([]); setMode("normal"); }}>复原</Switch>
-        </>
-      )}
-    >
-      <div className="du-workspace-demo-inbox">
-        <Inbox
-          items={mode === "normal" ? items : []}
-          loading={mode === "loading"}
-          error={mode === "error" ? "收件箱暂时取不到" : undefined}
-          onRetry={() => setMode("normal")}
-          onReadChange={(ids, unread) => setItems((list) => list.map((item) => (ids.includes(item.id) ? { ...item, unread } : item)))}
-          onArchive={async (ids) => {
-            await fault.pass();
-            take(ids);
-          }}
-          onRestore={(ids) => {
-            setItems((list) => [...list, ...removed.filter((item) => ids.includes(item.id))]);
-            setRemoved((list) => list.filter((item) => !ids.includes(item.id)));
-          }}
-          onSnooze={(ids) => take(ids)}
-          onAction={async (id, action) => {
-            await wait(400);
-            setItems((list) => list.map((item) => (item.id === id ? { ...item, waiting: action !== "approve", unread: false, actions: action === "approve" ? undefined : item.actions, body: action === "approve" ? "你已通过。" : item.body } : item)));
-          }}
-          renderDetail={(item) => (
-            <article className="du-workspace-demo-stack">
-              <h3>{item.title}</h3>
-              <p>{item.body ?? "没有更多内容。"}</p>
-              {item.actors && <AvatarStack people={item.actors} />}
-            </article>
-          )}
-        />
-      </div>
-      <div className="du-workspace-demo-inbox du-workspace-demo-narrow">
-        <Inbox title="只要列表" items={items.slice(0, 4)} searchable={false} filters={[]} />
-      </div>
-    </Section>
-  );
-}
-
 // ---------- 活动记录 ----------
 
 function TimelineDemo() {
@@ -741,7 +610,5 @@ export const Checks = { name: "清单", render: () => <ChecklistDemo /> };
 export const Votes = { name: "投票", render: () => <PollDemo /> };
 export const Notes = { name: "正文批注", render: () => <NotesDemo /> };
 export const Threads = { name: "讨论", render: () => <ThreadDemo /> };
-export const Reviews = { name: "复核", render: () => <ReviewDemo /> };
 export const Handoffs = { name: "交接", render: () => <HandoffDemo /> };
-export const Letters = { name: "收件箱", render: () => <InboxDemo /> };
 export const Times = { name: "经过", render: () => <TimelineDemo /> };

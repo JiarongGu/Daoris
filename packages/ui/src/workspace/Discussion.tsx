@@ -7,7 +7,7 @@ import { Button } from "../foundation/button.tsx";
 import { escapePattern } from "../foundation/utils.ts";
 import type { Awaitable, Person, TimeInput } from "./types.ts";
 import type { Comment, CommentDraft, Discussion } from "./discussionModel.ts";
-import { matchPerson } from "./AssigneePicker.tsx";
+import { fold, pinyinInitials } from "../foundation/search.ts";
 import { Avatar, PersonLine } from "./People.tsx";
 import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { cx, isComposing } from "./internal/util.ts";
@@ -78,7 +78,7 @@ export function CommentComposer({
   const [mention, setMention] = useState<MentionQuery | null>(null);
   const [active, setActive] = useState(0);
   const action = useAction();
-  const matches = mention ? people.filter((person) => matchPerson(person, mention.text)).slice(0, 8) : [];
+  const matches = mention ? people.filter((person) => [person.name, ...(person.keywords ?? [])].some((word) => fold(word).includes(fold(mention.text)) || pinyinInitials(word).startsWith(fold(mention.text)))).slice(0, 8) : [];
   const listing = matches.length > 0;
   const at = Math.min(active, matches.length - 1);
   const busy = action.pending !== null;

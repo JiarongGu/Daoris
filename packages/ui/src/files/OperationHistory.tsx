@@ -5,7 +5,9 @@ import type { KeyboardEvent } from "react";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
-import { formatDay, formatFullTime, formatTimeOfDay, toDate, daysApart } from "./format.ts";
+import { dayTitle } from "../foundation/format.ts";
+import { useWords } from "../foundation/words.tsx";
+import { formatFullTime, formatTimeOfDay, toDate, daysApart } from "./format.ts";
 import { FileLabel } from "./glyph.tsx";
 import { commandKey, composing, cx, useNow } from "./hooks.ts";
 import { Icon, type FilesIconName } from "./icons.tsx";
@@ -115,7 +117,7 @@ export function OperationHistory(props: OperationHistoryProps) {
   const [asking, setAsking] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
-  const now = useNow(props.now);
+  const now = useNow(props.now), { locale } = useWords();
 
   const shown = operations.filter((operation) => (types.length === 0 || types.includes(operation.type)) && (people.length === 0 || people.includes(operation.by?.name ?? "")));
   const base = toDate(now) ?? new Date();
@@ -124,7 +126,7 @@ export function OperationHistory(props: OperationHistoryProps) {
     const key = daysApart(toDate(operation.at) ?? base, base);
     const last = days.at(-1);
     if (last && last.key === key) last.list.push(operation);
-    else days.push({ key, day: formatDay(operation.at, now), list: [operation] });
+    else days.push({ key, day: dayTitle(operation.at, now, locale), list: [operation] });
   }
 
   const latest = operations.find(canUndo);

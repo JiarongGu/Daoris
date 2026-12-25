@@ -130,3 +130,10 @@ export function dayKey(value: Moment): string {
   const date = new Date(toTime(value));
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+
+/** 一段的日子：今天、昨天后面跟着日期，再往前只写日期和星期几，不是今年的带年份。 */
+export function dayTitle(at: Moment, now: Moment, locale: string): string {
+  const time = toTime(at), base = toTime(now), days = daysBetween(time, base);
+  const date = dateFormat(locale, { ...(!sameYear(time, base) && { year: "numeric" }), month: "long", day: "numeric", weekday: "short" }).format(time);
+  return Math.abs(days) <= 1 ? `${relativeFormat(locale, { numeric: "auto" }).format(-days, "day")} · ${date}` : date;
+}

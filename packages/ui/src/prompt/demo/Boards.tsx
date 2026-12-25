@@ -2,7 +2,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { AttachmentTray } from "../attach/AttachmentTray.tsx";
-import { ContextBreakdown, ContextMeter } from "../attach/ContextMeter.tsx";
 import { QuoteStrip } from "../attach/QuoteStrip.tsx";
 import { PromptComposer } from "../composer/PromptComposer.tsx";
 import { SendButton, StopButton } from "../composer/SendControl.tsx";
@@ -108,15 +107,11 @@ export function Choosing() {
 export function Carrying() {
   const [items, setItems] = useState(sample.attachmentStates);
   const [quotes, setQuotes] = useState<PromptQuote[]>([{ id: "q1", from: "青山", text: "这里的关闭要放在写入之后，否则偶尔会丢。", note: "照这个改" }, { id: "q2", text: "春季活动分成三场，每场不超过四十人，提前一周公布地点。" }]);
-  const [use, setUse] = useState(sample.contextUse);
-  const compact = () => { setUse({ ...use, compacting: true }); return new Promise<void>(done => setTimeout(() => { setUse({ ...sample.contextUse, used: 42_000, parts: [{ id: "sum", label: "摘要", tokens: 9_000 }, { id: "tools", label: "工具说明", tokens: 18_000 }, { id: "rules", label: "项目指令与记忆", tokens: 15_000 }] }); done(); }, 1400)); };
   return (
     <div className="du-prompt-demo-grid">
       <Panel wide title="附件的各种状态" note="左右键在卡片间走，Delete 移除。失败的点一下重试。"><AttachmentTray items={items} limit={20} onRemove={id => setItems(all => all.filter(item => item.id !== id))} onRetry={id => setItems(all => all.map(item => item.id === id ? { ...item, state: "loading" } : item))} onOpen={() => undefined} onUnpack={() => undefined} onClear={() => setItems([])} />{!items.length && <Button size="sm" onClick={() => setItems(sample.attachmentStates)}>放回示例</Button>}</Panel>
       <Panel title="引用"><QuoteStrip quotes={quotes} onGo={() => undefined} onRemove={id => setQuotes(all => all.filter(item => item.id !== id))} onNote={(id, note) => setQuotes(all => all.map(item => item.id === id ? { ...item, note } : item))} /></Panel>
       <Panel title="文字里的标记"><DraftView draft={["请 ", { id: "a", kind: "agent", label: "青山", text: "@青山" }, " 看看 ", { id: "b", kind: "file", label: "报名表.tsx", text: "@报名表.tsx" }, " 和 ", { id: "c", kind: "file", label: "旧规则.md", text: "@旧规则.md", missing: "文件已被移走" }, "，用 ", { id: "d", kind: "command", label: "审阅", text: "/审阅" }, " 走一遍"]} /></Panel>
-      <Panel title="上下文用量"><div className="du-prompt-demo-inset du-prompt-panel-section"><ContextBreakdown use={use} onCompact={compact} /></div></Panel>
-      <Panel title="小圆环"><ContextMeter use={{ limit: 200_000 }} /><ContextMeter use={{ used: 24_000, limit: 200_000 }} /><ContextMeter use={{ used: 172_000, limit: 200_000, compactsAt: 0.85 }} /><ContextMeter use={{ used: 199_000, limit: 200_000 }} /><ContextMeter use={{ used: 199_000, limit: 200_000, compacting: true }} /></Panel>
     </div>
   );
 }

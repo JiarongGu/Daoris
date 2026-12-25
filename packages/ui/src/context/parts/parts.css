@@ -83,12 +83,7 @@
 /* ---------- 列表与折叠 ---------- */
 .du-context-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
 
-/* 平时是图标，指到或已经在挑时换成勾选框 */
-.du-context-pick { display: grid; flex: none; place-items: center; width: var(--du-space-6); height: var(--du-space-6); color: var(--du-subtle); }
-.du-context-pick > * { grid-area: 1 / 1; }
-.du-context-pick > label { opacity: 0; }
-:is(.du-context-pickable:is(:hover, :focus-within, [data-picked]), .du-context-lines:has([data-picked]) .du-context-pickable) .du-context-pick:has(label) > svg { visibility: hidden; }
-:is(.du-context-pickable:is(:hover, :focus-within, [data-picked]), .du-context-lines:has([data-picked]) .du-context-pickable) .du-context-pick > label { opacity: 1; }
+.du-context .du-foundation-pick { color: var(--du-subtle); }
 
 .du-context-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-accent-soft); color: var(--du-accent-ink); font-size: var(--du-text-sm); animation: var(--du-motion-fade); }
 

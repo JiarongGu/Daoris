@@ -5,7 +5,7 @@ import { Button, IconButton } from "../foundation/button.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
 import { Callout } from "../foundation/feedback.tsx";
-import { dayKey, formatBytes, type Moment } from "../foundation/format.ts";
+import { dayKey, dayTitle, formatBytes, type Moment } from "../foundation/format.ts";
 import { Icon } from "../foundation/icon.tsx";
 import { SkeletonRows } from "../foundation/loading.tsx";
 import { Person } from "../foundation/person.tsx";
@@ -175,7 +175,7 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
       <div ref={list} onKeyDown={walk}>
         {days.map((day) => (
           <section key={day.key || "all"}>
-            {day.at !== undefined && days.length > 1 && <h4><Timestamp look="date" hint={false} at={day.at} /></h4>}
+            {day.at !== undefined && days.length > 1 && <h4>{dayTitle(day.at, Date.now(), locale)}</h4>}
             <ol>{day.rows.map((one) => Array.isArray(one)
               ? <li key={one[0]!.id} data-folded><Button size="xs" variant="ghost" icon="chevronDown" onClick={() => setOpened(new Set([...opened, one[0]!.id]))}>{w.folded(one.length)}</Button></li>
               : row(one))}</ol>

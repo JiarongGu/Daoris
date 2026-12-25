@@ -255,12 +255,15 @@ export interface GateVerdict {
   who: Participant;
   /** 从哪个角度看：“事实”“代码”“读起来”。 */
   angle?: string;
-  state: "todo" | "running" | "passed" | "changes" | "failed" | "waived";
+  /** failed 是没看成，rejected 是看了觉得不行。 */
+  state: "todo" | "running" | "passed" | "changes" | "rejected" | "failed" | "waived";
   /** 还没解决的问题有几个。 */
   open?: number;
   text?: string;
-  /** 看的是哪一版。和现在这一版不同，结论就过时了。 */
-  version?: string;
+  /** 看完之后内容又改过，结论过时了。 */
+  stale?: boolean;
+  /** 还差这一位，不能放行。由宿主照自己的规矩算。 */
+  holds?: boolean;
   required?: boolean;
   at?: Moment;
 }
@@ -286,7 +289,7 @@ export interface AlertData {
   text?: string;
   at: Moment;
   from?: Participant;
-  /** 属于哪次运行、哪个项目，同一处的会合在一起。 */
+  /** 属于哪次运行、哪个项目。 */
   source?: { id: string; name: string };
   read?: boolean;
   /** 到这个时刻再提醒。 */

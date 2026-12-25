@@ -1,15 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button } from "../foundation/button.tsx";
 import type { Person, Size } from "./types.ts";
 import { useControlled } from "./internal/hooks.ts";
-import { cx, isComposing } from "./internal/util.ts";
+import { cx } from "./internal/util.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { Avatar, AvatarStack, PersonLine } from "./People.tsx";
+import { Avatar, AvatarStack } from "./People.tsx";
 import "./styles/base.css";
-import { SkeletonRows } from "../foundation/loading.tsx";
+import { OptionList, type OptionItem } from "../prompt/core/options.tsx";
 import { Callout } from "../foundation/feedback.tsx";
+import "../foundation/input.css";
 import "./styles/people.css";
 
 export interface AssigneeOption extends Person {
@@ -19,12 +19,6 @@ export interface AssigneeOption extends Person {
   load?: string;
   /** 不能选的原因；写了就不可选。 */
   unavailable?: string;
-}
-
-export function matchPerson(person: Person, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return [person.name, person.role ?? "", ...(person.keywords ?? [])].some((text) => text.toLowerCase().includes(needle));
 }
 
 export interface PeoplePaletteProps {
@@ -52,131 +46,25 @@ export function PeoplePalette({
   options, selected, onSelectedChange, multiple = false, max, currentUserId, onDone, onSearch,
   loading = false, error, onRetry, placeholder = "搜索名字或职责", label = "人员", emptyText = "没有匹配的人",
 }: PeoplePaletteProps) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-
-  const matched = onSearch ? options : options.filter((person) => matchPerson(person, query));
-  const rows = [...matched.filter((person) => person.suggested), ...matched.filter((person) => !person.suggested)];
-  const split = rows.findIndex((person) => !person.suggested);
-  const at = Math.min(active, rows.length - 1);
-  const full = multiple && max !== undefined && selected.length >= max;
-  const me = options.find((person) => person.id === currentUserId);
-
-  useEffect(() => input.current?.focus(), []);
-  useEffect(() => {
-    list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [at, query]);
-
-  const reasonAgainst = (person: AssigneeOption) =>
-    selected.includes(person.id) ? undefined : person.unavailable ?? (full ? `最多选 ${max} 人` : undefined);
-
-  const pick = (person: AssigneeOption) => {
-    if (reasonAgainst(person)) return;
-    if (!multiple) {
-      onSelectedChange([person.id]);
-      onDone?.();
-      return;
-    }
-    onSelectedChange(selected.includes(person.id) ? selected.filter((item) => item !== person.id) : [...selected, person.id]);
+  const full = multiple && max !== undefined && selected.length >= max, me = options.find((person) => person.id === currentUserId), split = options.some((person) => person.suggested);
+  const against = (person: AssigneeOption) => selected.includes(person.id) ? undefined : person.unavailable ?? (full ? `最多选 ${max} 人` : undefined);
+  const pick = (id: string) => {
+    if (!multiple) { onSelectedChange([id]); onDone?.(); }
+    else onSelectedChange(selected.includes(id) ? selected.filter((one) => one !== id) : [...selected, id]);
   };
-
-  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (isComposing(event)) return;
-    if (event.key === "ArrowDown") setActive(rows.length ? (at + 1) % rows.length : 0);
-    else if (event.key === "ArrowUp") setActive(rows.length ? (at - 1 + rows.length) % rows.length : 0);
-    else if (event.key === "Enter") {
-      const person = rows[at];
-      if (person && !loading) pick(person);
-    } else if (event.key === "Backspace" && query === "" && multiple && selected.length > 0) {
-      onSelectedChange(selected.slice(0, -1));
-    } else return;
-    event.preventDefault();
-  };
-
+  const items = [...options].sort((a, b) => Number(!!b.suggested) - Number(!!a.suggested)).map((person): OptionItem => ({
+    id: person.id, label: person.name, icon: <Avatar person={person} size="md" decorative />, tags: person.id === currentUserId ? ["你"] : undefined, group: split ? person.suggested ? "推荐" : "其他人" : undefined,
+    detail: person.suggested ?? person.role, trailing: person.load, unavailable: against(person), keywords: [person.role, ...(person.keywords ?? [])].filter((word): word is string => !!word),
+  }));
   return (
-    <div className="du-workspace-palette">
-      <div className="du-workspace-palette-search">
-        <Icon name="search" size="sm" />
-        <input
-          ref={input}
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={`${id}-list`}
-          aria-autocomplete="list"
-          aria-activedescendant={rows[at] ? `${id}-${at}` : undefined}
-          aria-label={`搜索${label}`}
-          placeholder={placeholder}
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-            onSearch?.(event.target.value);
-          }}
-          onKeyDown={onKey}
-        />
-      </div>
-      {error ? <Callout size="sm" tone="danger" live onRetry={onRetry}>{error}</Callout> : loading ? <SkeletonRows rows={4} label="正在查找" /> : (
-        <div ref={list} id={`${id}-list`} role="listbox" aria-label={label} aria-multiselectable={multiple || undefined} className="du-workspace-palette-list">
-          {rows.length === 0 && <p className="du-workspace-palette-empty">{query ? `${emptyText}：「${query}」` : emptyText}</p>}
-          {rows.map((person, index) => {
-            const chosen = selected.includes(person.id);
-            const against = reasonAgainst(person);
-            return (
-              <div key={person.id} role="presentation">
-                {index === 0 && person.suggested && <div className="du-workspace-palette-heading" role="presentation">推荐</div>}
-                {index === split && index > 0 && <div className="du-workspace-palette-heading" role="presentation">其他人</div>}
-                <div
-                  id={`${id}-${index}`}
-                  role="option"
-                  aria-selected={chosen}
-                  aria-disabled={against ? true : undefined}
-                  data-active={index === at}
-                  className="du-workspace-palette-row"
-                  onPointerMove={() => index !== at && setActive(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => pick(person)}
-                >
-                  <PersonLine
-                    person={person}
-                    size="sm"
-                    tag={person.id === currentUserId ? "你" : undefined}
-                    note={against ?? person.suggested ?? person.role}
-                  />
-                  {person.load && !against && <span className="du-workspace-palette-load">{person.load}</span>}
-                  <span className="du-workspace-palette-check">{chosen && <Icon name="check" size="sm" />}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {(multiple || selected.length > 0 || (me && !selected.includes(me.id))) && (
-        <div className="du-workspace-palette-foot">
-          {me && !selected.includes(me.id) && !reasonAgainst(me) && <Button size="sm" variant="ghost" onClick={() => pick(me)}>交给我</Button>}
-          {selected.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => {
-                onSelectedChange([]);
-                if (!multiple) onDone?.();
-                else input.current?.focus();
-              }}>
-              清除
-            </Button>
-          )}
-          {multiple && (
-            <span className="du-workspace-palette-count">
-              {max !== undefined ? `${selected.length}/${max}` : `已选 ${selected.length}`}
-            </span>
-          )}
-          {multiple && onDone && <Button size="sm" variant="solid" onClick={onDone}>完成</Button>}
-        </div>
-      )}
-    </div>
+    <OptionList label={label} items={items} value={selected} multiple={multiple} onPick={pick} search={placeholder} filter={!onSearch} onQueryChange={onSearch} busy={loading} empty={emptyText}
+      header={error && <Callout size="sm" tone="danger" live onRetry={onRetry} className="du-workspace-palette-problem">{error}</Callout>}
+      footer={(multiple || selected.length > 0 || me && !selected.includes(me.id)) && <div className="du-workspace-palette-foot">
+        {me && !selected.includes(me.id) && !against(me) && <Button size="sm" variant="ghost" onClick={() => pick(me.id)}>交给我</Button>}
+        {selected.length > 0 && <Button size="sm" variant="ghost" onClick={() => { onSelectedChange([]); if (!multiple) onDone?.(); }}>清除</Button>}
+        {multiple && <span className="du-workspace-palette-count">{max !== undefined ? `${selected.length}/${max}` : `已选 ${selected.length}`}</span>}
+        {multiple && onDone && <Button size="sm" variant="solid" onClick={onDone}>完成</Button>}
+      </div>} />
   );
 }
 
@@ -243,10 +131,10 @@ export function AssigneePicker({
       <button
         ref={trigger}
         type="button"
-        className={cx("du-workspace-root", "du-workspace-assignee")}
+        className={cx("du-workspace-root", "du-workspace-assignee", appearance === "field" && "du-foundation-field")}
         data-appearance={appearance}
         data-size={size}
-        data-invalid={invalid || undefined}
+        data-tone={invalid ? "danger" : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}：${names || placeholder}`}

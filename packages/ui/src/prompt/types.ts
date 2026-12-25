@@ -381,26 +381,6 @@ export interface PromptTemplate {
   icon?: IconSource;
 }
 
-/* ---------------------------------------------------------------- 上下文用量 */
-
-export interface ContextPart {
-  id: string;
-  label: string;
-  tokens: number;
-  /** 分类色 1 到 8。 */
-  hue?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-}
-
-export interface ContextUse {
-  /** 不知道就不写，圆环画成虚线。 */
-  used?: number;
-  limit: number;
-  parts?: readonly ContextPart[];
-  /** 到这个比例会自动压缩。 */
-  compactsAt?: number;
-  compacting?: boolean;
-}
-
 /* ---------------------------------------------------------------- 语音 */
 
 export type VoicePhase = "off" | "asking" | "connecting" | "listening" | "paused" | "finishing" | "thinking" | "speaking" | "reconnecting" | "ended" | "failed";

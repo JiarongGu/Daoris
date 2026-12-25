@@ -80,11 +80,6 @@
   min-inline-size: 0;
 }
 
-.du-workspace-demo-inbox {
-  block-size: 580px;
-  min-inline-size: 0;
-}
-
 .du-workspace-demo-narrow {
   inline-size: min(380px, 100%);
 }

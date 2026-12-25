@@ -129,7 +129,8 @@ export function StateGallery() {
 
       <Chapter id="quality" title="质量">
         <Sample title="还没请人看"><ReviewGate verdicts={[]} pass={{ label: "放出去", onPass: noop }} /></Sample>
-        <Sample title="都过了，可以放行"><ReviewGate version="第 6 版" verdicts={[{ id: "1", who: critic, angle: "能不能用", state: "passed", version: "第 6 版", at: now - minute }, { id: "2", who: writer, angle: "读起来", state: "waived", text: "只改了一个字，不用再看", at: now - minute }]} pass={{ label: "放出去", onPass: fail("场馆网站正在维护，十分钟后再放") }} /></Sample>
+        <Sample title="等自己说一句，还能看以前几轮"><ReviewGate me="2" onDecide={fail("没有存上，再试一次")} rounds={[{ id: "r1", title: "第一版", at: now - 3 * day, verdicts: [{ id: "1", who: critic, state: "changes", text: "漏了雨天怎么办" }] }]} verdicts={[{ id: "1", who: critic, angle: "能不能用", state: "passed", at: now - minute }, { id: "2", who: writer, state: "todo", holds: true }]}>第二版改了三处，都在“报名”一节。</ReviewGate></Sample>
+        <Sample title="都过了，可以放行"><ReviewGate verdicts={[{ id: "1", who: critic, angle: "能不能用", state: "passed", at: now - minute }, { id: "2", who: writer, angle: "读起来", state: "waived", text: "只改了一个字，不用再看", at: now - minute }]} pass={{ label: "放出去", onPass: fail("场馆网站正在维护，十分钟后再放") }} /></Sample>
         {loops.map((attempts, at) => <Sample key={at} title={at ? "一轮轮地修，问题没少" : "改过去又改回来"}><LoopNotice finding={findLoop(attempts)!} attempts={attempts} paused={at === 0} onChoose={() => wait(700)} choices={[{ id: "a", title: "换个思路", asks: "告诉它往哪里想", recommended: true }, { id: "b", title: "停下来等我看" }]} /></Sample>)}
         <Sample wide title="修到了上限" note="到了就该问人，不再自己修"><RepairRounds most={3} rounds={[{ id: "1", number: 1, found: 4, fixed: 3, open: 1 }, { id: "2", number: 2, found: 3, fixed: 1, open: 3 }, { id: "3", number: 3, found: 2, fixed: 2, open: 3, text: "修一处坏一处" }]} /></Sample>
       </Chapter>

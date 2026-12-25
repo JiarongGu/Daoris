@@ -34,3 +34,21 @@ export const SwitchMark = ({ on, busy, children }: { on: boolean; busy?: boolean
     <i aria-hidden="true">{busy && <Spinner size="xs" />}</i>
   </span>
 );
+
+export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-label" | "disabled"> {
+  /** 平时露着的：图标、头像。 */
+  children: ComponentPropsWithRef<"span">["children"];
+  /** shift 是按住 Shift 点的，列表据此连选一段。 */
+  onChange: (checked: boolean, how: { shift: boolean }) => void;
+}
+
+/** 平时是图标，指到这一行或已经在挑时换成勾选框。这一行写上 data-pick-row，整列里有挑中的写上 data-picking。 */
+export function PickMark({ children, onChange, ...rest }: PickMarkProps) {
+  const shift = useRef(false);
+  return (
+    <span className="du-foundation-pick">
+      <span>{children}</span>
+      <CheckInput {...rest} onClick={(event) => { event.stopPropagation(); shift.current = event.shiftKey; }} onChange={(checked) => { onChange(checked, { shift: shift.current }); shift.current = false; }} />
+    </span>
+  );
+}

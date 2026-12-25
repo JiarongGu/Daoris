@@ -1,6 +1,7 @@
+import type { ContextUsage } from "../../context/window/types.ts";
 /* 示例用的假数据。名字都是编的，不对应任何真实的服务、账号或人。 */
 import type {
-  AccountOption, BudgetUnit, ContextUse, EffortOption, ModelMaker, ModelOption, Participant, PermissionData, PermissionMode, PlaceOption, PromptAttachment, PromptRecord, PromptSource, PromptTemplate, QuestionData, StarterPrompt, SuggestItem, TierOption,
+  AccountOption, BudgetUnit, EffortOption, ModelMaker, ModelOption, Participant, PermissionData, PermissionMode, PlaceOption, PromptAttachment, PromptRecord, PromptSource, PromptTemplate, QuestionData, StarterPrompt, SuggestItem, TierOption,
 } from "../types.ts";
 
 export const minute = 60_000, hour = 60 * minute;
@@ -154,9 +155,9 @@ export const starters: StarterPrompt[] = [
   { id: "g5", title: "比较两种做法", detail: "列出取舍，给一个建议", icon: "diff", category: "了解" }, { id: "g6", title: "给改动写测试", detail: "先补上最容易出错的几处", icon: "checklist", category: "动手" },
 ];
 
-export const contextUse: ContextUse = {
-  used: 128_000, limit: 200_000, compactsAt: 0.85,
-  parts: [{ id: "talk", label: "对话", tokens: 61_000 }, { id: "files", label: "文件", tokens: 34_000 }, { id: "tools", label: "工具说明", tokens: 18_000 }, { id: "rules", label: "项目指令与记忆", tokens: 9_000 }, { id: "base", label: "系统", tokens: 6_000 }],
+export const contextUse: ContextUsage = {
+  limit: 200_000, compactAt: 170_000, measured: "provider",
+  shares: [{ id: "talk", label: "对话", tokens: 61_000 }, { id: "files", label: "文件", tokens: 34_000 }, { id: "tools", label: "工具说明", tokens: 18_000 }, { id: "rules", label: "项目指令与记忆", tokens: 9_000 }, { id: "base", label: "系统", tokens: 6_000 }],
 };
 
 export const permissionAsk: PermissionData = {

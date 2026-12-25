@@ -1,7 +1,15 @@
 // 该让人知道的事。要人决定的排最前，同一处的合在一起，看过的安静下来。
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { PickMark } from "../../foundation/check.tsx";
+import { Callout } from "../../foundation/feedback.tsx";
+import { dayKey, dayTitle } from "../../foundation/format.ts";
+import { SkeletonRows } from "../../foundation/loading.tsx";
+import { findRanges } from "../../foundation/search.ts";
+import { Highlight } from "../../foundation/text.tsx";
+import { UndoNotice } from "../../foundation/toast.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import { moment } from "../core/time.ts";
-import { useClock, useWords } from "../settings.tsx";
+import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
 import type { AlertData, Handled, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
 import { Problem, When } from "../parts/bits.tsx";
@@ -24,7 +32,16 @@ export interface AlertHandlers {
   onMute?: (source: string) => Handled;
 }
 
-export function AlertRow({ alert, onOpen, onAct, onRead, onSnooze, onRemove, onMute }: { alert: AlertData } & AlertHandlers) {
+export interface AlertRowProps extends AlertHandlers {
+  alert: AlertData;
+  /** 查找的字，命中的标出来。 */
+  query?: string;
+  /** 给了就能挑，用来一次处理几条。 */
+  onSelect?: (range: boolean) => void;
+  selected?: boolean;
+}
+
+export function AlertRow({ alert, query, selected, onSelect, onOpen, onAct, onRead, onSnooze, onRemove, onMute }: AlertRowProps) {
   const words = useWords(), w = words.alerts, act = useAct();
   const { source } = alert;
   const more = [
@@ -34,20 +51,22 @@ export function AlertRow({ alert, onOpen, onAct, onRead, onSnooze, onRemove, onM
     { type: "separator" as const },
     ...(onRemove ? [{ id: "remove", label: w.remove, icon: <Icon name="close" />, onSelect: () => act.run("remove", () => onRemove([alert.id])) }] : []),
   ];
+  const mark = <span className="du-operations-alert-mark" data-tone={kindTone[alert.kind]}><Icon name={kindIcon[alert.kind]} size="md" label={w.kinds[alert.kind]} /></span>;
   const body = (
     <>
-      <span className="du-operations-alert-mark" data-tone={kindTone[alert.kind]}><Icon name={kindIcon[alert.kind]} size="md" label={w.kinds[alert.kind]} /></span>
+      {!onSelect && mark}
       <span className="du-operations-alert-words">
-        <span>{alert.title}</span>
-        {alert.text && <span>{alert.text}</span>}
+        <span><Highlight query={query}>{alert.title}</Highlight></span>
+        {alert.text && <span><Highlight query={query}>{alert.text}</Highlight></span>}
         <small>{[alert.from?.name, source?.name].filter(Boolean).join(" · ")}{(alert.from || source) && " · "}<When at={alert.at} /></small>
       </span>
       {!alert.read && <i className="du-operations-dot" role="img" aria-label={words.unread} />}
     </>
   );
   return (
-    <li className="du-operations-alert" data-read={alert.read || undefined}>
+    <li className="du-operations-alert" data-pick-row={onSelect ? "" : undefined} data-selected={selected || undefined} data-read={alert.read || undefined}>
       <div className="du-operations-alert-line">
+        {onSelect && <PickMark aria-label={w.pick(alert.title)} checked={!!selected} onChange={(_, { shift }) => onSelect(shift)}>{mark}</PickMark>}
         {onOpen ? <button type="button" className="du-operations-alert-open" onClick={() => { onOpen(alert.id); if (!alert.read) void onRead?.([alert.id], true); }}>{body}</button> : <div className="du-operations-alert-open">{body}</div>}
         {more.length > 1 && <Menu label={words.moreFor(alert.title)} align="end" entries={more} trigger={<IconButton size="xs" icon="more" label={words.more} busy={!!act.busy && !alert.acts?.some((one) => one.id === act.busy)} />} />}
       </div>
@@ -69,31 +88,68 @@ export interface AlertCenterProps extends AlertHandlers {
   /** 勿扰中：到这一刻为止；true 是一直。 */
   quiet?: number | boolean;
   onQuiet?: (quiet: boolean) => Handled;
+  /** 能查找，也能挑几条一起处理。地方小的不用开。 */
+  full?: boolean;
+  /** 给了它，移走之后可以撤销。 */
+  onRestore?: (alerts: string[]) => Handled;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => Handled;
+  /** 还有更早的没取来。 */
+  onLoadMore?: () => Handled;
   /** 右上角，例如去设置。 */
   aside?: ReactNode;
 }
 
-export function AlertCenter({ alerts, view, quiet, onQuiet, aside, ...on }: AlertCenterProps) {
-  const words = useWords(), w = words.alerts, act = useAct(), now = useClock(), [own, setOwn] = useState<AlertView>(view ?? "all");
+/** 收着所有通知。没看的等你决定的排最前，其余按天分段。 */
+export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, aside, ...on }: AlertCenterProps) {
+  const words = useWords(), w = words.alerts, { locale } = useOperationsSettings(), act = useAct(), now = useClock(), [own, setOwn] = useState<AlertView>(view ?? "all"), [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<readonly string[]>([]), [gone, setGone] = useState<readonly string[]>([]), last = useRef<string>(undefined);
   // 推迟的先不出现，到点自己回来。
   const due = useMemo(() => alerts.filter((one) => !(one.snoozedUntil !== undefined && moment(one.snoozedUntil)! > now)), [alerts, now]);
   const later = alerts.length - due.length, unread = due.filter((one) => !one.read), asks = due.filter((one) => one.kind === "needs-you" && !one.read);
-  const shown = (own === "unread" ? unread : own === "needs-you" ? due.filter((one) => one.kind === "needs-you") : due).toSorted((a, b) => moment(b.at)! - moment(a.at)!);
-  const first = own === "all" ? shown.filter((one) => asks.includes(one)) : [], rest = shown.filter((one) => !first.includes(one));
-  const list = (title: string | undefined, items: AlertData[]) => items.length > 0 && <section aria-label={title}>{title && <h4>{title}</h4>}<ul>{items.map((one) => <AlertRow key={one.id} alert={one} {...on} />)}</ul></section>;
+  const found = (one: AlertData) => !query.trim() || [one.title, one.text, one.from?.name, one.source?.name].some((text) => text && findRanges(text, query).length > 0);
+  const shown = (own === "unread" ? unread : own === "needs-you" ? due.filter((one) => one.kind === "needs-you") : due).filter(found).toSorted((a, b) => moment(b.at)! - moment(a.at)!);
+  const first = own === "all" && !query ? shown.filter((one) => asks.includes(one)) : [], days = new Map<string, AlertData[]>();
+  for (const one of shown) if (!first.includes(one)) { const key = dayKey(moment(one.at)!), day = days.get(key); if (day) day.push(one); else days.set(key, [one]); }
+  const order = [...first, ...[...days.values()].flat()].map((one) => one.id), chosen = picked.filter((id) => order.includes(id)), many = full && !!(on.onRead || on.onRemove);
+  const pick = (id: string, range: boolean) => {
+    const from = range && last.current ? order.indexOf(last.current) : -1, to = order.indexOf(id);
+    if (from >= 0) setPicked([...new Set([...picked, ...order.slice(Math.min(from, to), Math.max(from, to) + 1)])]);
+    else setPicked(picked.includes(id) ? picked.filter((one) => one !== id) : [...picked, id]);
+    last.current = id;
+  };
+  const remove = on.onRemove && ((ids: string[]) => act.run("remove", async () => { await on.onRemove!(ids); setPicked([]); if (onRestore) setGone(ids); }));
+  const list = (title: string, items: readonly AlertData[]) => items.length > 0 && (
+    <section key={title} aria-label={title}><h4>{title}</h4>
+      <ul>{items.map((one) => <AlertRow key={one.id} alert={one} query={query} {...on} {...(remove ? { onRemove: remove } : {})} {...(many ? { selected: chosen.includes(one.id), onSelect: (range: boolean) => pick(one.id, range) } : {})} />)}</ul></section>
+  );
   return (
-    <div className="du-operations du-operations-alerts">
+    <div className="du-operations du-operations-alerts" data-picking={chosen.length > 0 || undefined}>
       <header>
-        <Segmented<AlertView> size="sm" aria-label={w.title} value={own} onChange={setOwn} options={[{ value: "all", label: w.all }, { value: "needs-you", label: asks.length ? `${w.asks} ${asks.length}` : w.asks }, { value: "unread", label: unread.length ? `${w.unread} ${unread.length}` : w.unread }]} />
-        <span />
-        {onQuiet && <IconButton size="sm" icon={quiet ? "bellOff" : "bell"} label={quiet ? w.quietOff : w.quietOn} pressed={!!quiet} busy={act.busy === "quiet"} onClick={() => act.run("quiet", () => onQuiet(!quiet))} />}
-        {on.onRead && unread.length > 0 && <IconButton size="sm" icon="checkAll" label={w.readAll} busy={act.busy === "all"} onClick={() => act.run("all", () => on.onRead!(unread.map((one) => one.id), true))} />}
-        {aside}
+        {chosen.length > 0 ? <>
+          <span role="status">{w.picked(chosen.length)}</span><span />
+          {on.onRead && <Button size="sm" variant="ghost" icon="check" onClick={() => act.run("pick", async () => { await on.onRead!(chosen, true); setPicked([]); })}>{w.markRead}</Button>}
+          {remove && <Button size="sm" variant="ghost" icon="close" onClick={() => remove(chosen)}>{w.remove}</Button>}
+          <Button size="sm" variant="ghost" onClick={() => setPicked([])}>{w.unpick}</Button>
+        </> : <>
+          <Segmented<AlertView> size="sm" aria-label={w.title} value={own} onChange={setOwn} options={[{ value: "all", label: w.all }, { value: "needs-you", label: asks.length ? `${w.asks} ${asks.length}` : w.asks }, { value: "unread", label: unread.length ? `${w.unread} ${unread.length}` : w.unread }]} />
+          <span />
+          {full && <SearchField size="sm" label={w.search} value={query} onChange={setQuery} />}
+          {onQuiet && <IconButton size="sm" icon={quiet ? "bellOff" : "bell"} label={quiet ? w.quietOff : w.quietOn} pressed={!!quiet} busy={act.busy === "quiet"} onClick={() => act.run("quiet", () => onQuiet(!quiet))} />}
+          {on.onRead && unread.length > 0 && <IconButton size="sm" icon="checkAll" label={w.readAll} busy={act.busy === "all"} onClick={() => act.run("all", () => on.onRead!(unread.map((one) => one.id), true))} />}
+          {aside}
+        </>}
       </header>
       {quiet && <p className="du-operations-alerts-quiet"><Icon name="bellOff" size="sm" />{w.quieted}</p>}
-      {!shown.length ? <Empty art={<Icon name="bell" size="xl" />} title={own === "all" ? w.none : own === "unread" ? w.noneUnread : w.noneAsks} description={own === "all" ? w.noneDetail : undefined} /> : <>{list(first.length ? w.first : undefined, first)}{list(first.length ? w.rest : undefined, rest)}</>}
+      {error ? <Callout size="sm" tone="danger" live title={w.failed} onRetry={onRetry}>{error}</Callout>
+        : loading && !alerts.length ? <SkeletonRows rows={5} />
+          : !shown.length ? <Empty icon="bell" title={query ? w.noneFound : own === "all" ? w.none : own === "unread" ? w.noneUnread : w.noneAsks} description={own === "all" && !query ? w.noneDetail : undefined} />
+            : <>{list(w.first, first)}{[...days.values()].map((items) => list(dayTitle(moment(items[0]!.at)!, now, locale), items))}</>}
+      {onLoadMore && !error && <Button size="sm" variant="ghost" block action={onLoadMore}>{w.more}</Button>}
       {later > 0 && <p className="du-operations-quiet du-operations-alerts-later">{w.later(later)}</p>}
       <Problem onClose={act.clear}>{act.problem}</Problem>
+      {gone.length > 0 && onRestore && <UndoNotice key={gone.join()} onClose={() => setGone([])} onUndo={() => { setGone([]); act.run("restore", () => onRestore([...gone])); }}>{w.removed(gone.length)}</UndoNotice>}
     </div>
   );
 }
