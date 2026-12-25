@@ -1,11 +1,10 @@
 import { join } from "node:path";
-import { app, BrowserWindow, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 
 // The page runs apart from Node, as Electron does by default: isolated, in the sandbox. It reaches this process only by what the preload hands it.
 function openWindow() {
   const window = new BrowserWindow({
     width: 1280, height: 840, minWidth: 720, minHeight: 480, show: false, autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#17181b" : "#f7f8fa",
     webPreferences: { preload: join(__dirname, "../preload/index.js") },
   });
   window.once("ready-to-show", () => window.show());

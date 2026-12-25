@@ -2,6 +2,9 @@ appId: app.daoris.desktop
 productName: Daoris
 directories:
   output: dist
+# The Electron that is installed, so packing downloads no second one.
+electronDist: ../../node_modules/electron/dist
+npmRebuild: false
 # Everything the window needs is bundled into out, so no node_modules travels along.
 files:
   - out/**

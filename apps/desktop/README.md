@@ -18,6 +18,8 @@ npm run dev -w @daoris/desktop        # 开发，改了页面立即刷新
 npm run package -w @daoris/desktop    # 打出 apps/desktop/dist/win-unpacked/Daoris.exe
 ```
 
+Electron 第一次用时会下载一份，默认放在 `%LOCALAPPDATA%\electron`。想放到别的盘，先设环境变量 `electron_config_cache`。npm 的缓存用 `npm_config_cache`。
+
 做法取自两个 MIT 项目：Orca 和 DeepSeek harness 的桌面版。两家不同的地方取简单的一家。
 
 - **目录用 DeepSeek 的 `apps/` 加 `packages/`。** Orca 把应用放在根目录的 `src/`，这里的 `src/` 已经是 C# 的。

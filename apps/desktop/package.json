@@ -10,7 +10,7 @@
     "dev": "electron-vite dev",
     "typecheck": "tsc",
     "build": "electron-vite build",
-    "package": "electron-vite build && electron-builder --win dir --publish never"
+    "package": "install-electron && electron-vite build && electron-builder --win dir --publish never"
   },
   "devDependencies": {
     "@daoris/ui": "file:../../packages/ui",
