@@ -1,8 +1,9 @@
 /**
  * A worktree removed without reaching through its links. Git (and a recursive delete) follows a Windows junction
- * a builder made to the main checkout's `node_modules`, and empties the target. So each link under the worktree is
- * removed as a link first, never followed; one that cannot be removed stops the removal before git touches
- * anything; and after git, the main checkout is checked for tracked files that were not deleted before.
+ * a builder made to the main checkout's `node_modules`, and empties the target. So changes are looked for before anything
+ * is touched; then each link under the worktree is removed as a link, never followed; one that cannot be removed stops
+ * the removal before git touches anything; and after git, the main checkout is checked for tracked files that were not
+ * deleted before.
  *
  *   node tools/worktree-remove.mjs <worktree> [--force] [--repo <main checkout>]
  *
@@ -10,7 +11,7 @@
  * goes through `removeWorktree`.
  */
 import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, unlinkSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 /** The links under `root`, found without following any and without entering `.git`. */
@@ -84,22 +85,38 @@ function sweep(path) {
 function git(cwd, args) {
   args = ['-c', 'core.longpaths=true', ...args];
   const run = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  return { status: run.status, out: (run.stdout ?? '').trim(), err: (run.stderr ?? run.error?.message ?? '').trim() };
+  return { status: run.status, out: (run.stdout ?? '').trimEnd(), err: (run.stderr ?? run.error?.message ?? '').trim() };
 }
 
 const deletedIn = (repo) => new Set(git(repo, ['ls-files', '--deleted']).out.split('\n').filter(Boolean));
 
+const some = (files) => `${files.slice(0, 10).join(', ')}${files.length > 10 ? ` and ${files.length - 10} more` : ''}`;
+
+/** What would be lost with the worktree at `path`: files changed or not in git, in it and in its submodules. What a link leads to is not. */
+function changesIn(path, links) {
+  const status = git(path, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--ignore-submodules=none']);
+  if (status.status !== 0) return [`git could not say (${status.err})`];
+  const files = status.out.split('\0').filter(Boolean).map((line) => line.slice(3));
+  return files.filter((file) => !links.some((link) => `${join(path, file)}${sep}`.startsWith(`${link}${sep}`)));
+}
+
 /**
- * Removes the worktree at `path` of the repository at `repo`. `force` is passed to git only where the caller asks.
+ * Removes the worktree at `path` of the repository at `repo`. One with changes is kept as it was, links and all, unless `force`; a locked one always.
  * `removeLink` and `afterRemove` are seams for tests; `seen` hands the deleted-files list on to the next removal. Returns `{ ok, why, links }`.
  */
 export function removeWorktree(repo, path, { force = false, removeLink = removeLinkOnly, afterRemove = () => {}, seen = {} } = {}) {
   const links = [];
   // Porcelain lists the main checkout first, whichever of the repository's checkouts `repo` names: it is never one to remove.
-  const trees = git(repo, ['worktree', 'list', '--porcelain']).out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length)).slice(1);
-  if (!trees.some((t) => samePath(t, path))) return { ok: false, links, why: `${path} is none of this repository's worktrees: ${trees.join(', ') || 'it has none'}` };
-  if (existsSync(path) || lstatSyncSafe(path)) {
-    for (const link of findLinks(path)) {
+  const trees = git(repo, ['worktree', 'list', '--porcelain']).out.split('\n\n').slice(1).map((entry) => entry.split('\n').map((line) => line.replace(/^worktree /, '')));
+  const tree = trees.find(([at]) => samePath(at, path));
+  if (!tree) return { ok: false, links, why: `${path} is none of this repository's worktrees: ${trees.map(([at]) => at).join(', ') || 'it has none'}` };
+  const locked = tree.find((line) => /^locked\b/.test(line));
+  if (locked) return { ok: false, links, why: `it is ${locked.replace(' ', ': ')}` };
+  if (lstatSyncSafe(path)) {
+    const present = findLinks(path);
+    const changed = force ? [] : changesIn(path, present);
+    if (changed.length) return { ok: false, links, why: `it has changes: ${some(changed)}; --force removes them with it` };
+    for (const link of present) {
       const target = targetOf(link);
       const before = target ? entriesOf(target) : null;
       try {
@@ -115,7 +132,8 @@ export function removeWorktree(repo, path, { force = false, removeLink = removeL
     }
   }
   const deletedBefore = seen.deleted ?? deletedIn(repo);
-  const run = git(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path]);
+  // Forced, since git refuses any worktree with a submodule, and the changes were looked for above.
+  const run = git(repo, ['worktree', 'remove', '--force', path]);
   // Git can drop the registration yet leave the folder where a delete failed; what it left goes by the link-safe walk.
   const registered = run.status === 0 && !lstatSyncSafe(path)
     ? false
@@ -135,7 +153,7 @@ export function removeWorktree(repo, path, { force = false, removeLink = removeL
   seen.deleted = deletedNow;
   const lost = [...deletedNow].filter((file) => !deletedBefore.has(file));
   if (lost.length) {
-    return { ok: false, links, why: `the main checkout lost tracked files: ${lost.slice(0, 10).join(', ')}${lost.length > 10 ? ` and ${lost.length - 10} more` : ''}; restore them with git checkout` };
+    return { ok: false, links, why: `the main checkout lost tracked files: ${some(lost)}; restore them with git checkout` };
   }
   if (leftover) return { ok: false, links, why: leftover };
   if (run.status !== 0 && (registered || lstatSyncSafe(path))) return { ok: false, links, why: run.err || run.out || 'git refused to remove the worktree' };

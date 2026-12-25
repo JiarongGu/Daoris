@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 export function scratch(prefix) {
   const fixtures = join(import.meta.dirname, '..', '_fixtures');
@@ -50,4 +51,19 @@ export function repository(files = { 'tracked.txt': 'kept\n' }) {
   git(repo, 'worktree', 'add', '-q', '-b', 'side', tree);
   write(shared, { 'a.txt': 'a', 'deep/b.txt': 'b' });
   return { repo, tree, shared };
+}
+
+/** The same with a submodule at `refs/x`, brought into the main checkout alone. `first` is a commit of it that checkout does not have. */
+export function withSubmodule() {
+  const made = repository();
+  const theirs = join(made.repo, '..', 'theirs');
+  mkdirSync(theirs);
+  git(theirs, 'init', '-q', '-b', 'main');
+  commit(theirs, 'first', { 'theirs.txt': 'first' });
+  const first = git(theirs, 'rev-parse', 'HEAD').trim();
+  commit(theirs, 'second', { 'theirs.txt': 'theirs' });
+  git(made.repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', '--depth', '1', pathToFileURL(theirs).href, 'refs/x');
+  commit(made.repo, 'pin');
+  git(made.tree, 'merge', '-q', '--ff-only', 'main');
+  return { ...made, theirs, first };
 }

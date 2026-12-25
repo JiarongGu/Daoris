@@ -10,8 +10,9 @@ import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { git, repository as fixture } from './fixture.mjs';
+import { git, repository as fixture, withSubmodule } from './fixture.mjs';
 import { removeWorktree } from './worktree-remove.mjs';
+import { prepare } from './worktree-setup.mjs';
 
 const link = (target, path) => symlinkSync(target, path, 'junction');
 
@@ -42,7 +43,7 @@ test('a link that cannot be removed stops the removal before git removes anythin
   const { repo, tree, shared } = fixture();
   link(shared, join(tree, 'node_modules'));
   writeFileSync(join(tree, 'untouched.txt'), 'x');
-  const result = removeWorktree(repo, tree, { removeLink: () => { throw new Error('held'); } });
+  const result = removeWorktree(repo, tree, { force: true, removeLink: () => { throw new Error('held'); } });
   assert.equal(result.ok, false);
   assert.match(result.why, /node_modules/);
   assert.equal(existsSync(join(tree, 'untouched.txt')), true);
@@ -97,8 +98,28 @@ test('a worktree with changes is kept unless forced, and a path that is none of 
   const main = removeWorktree(tree, repo);   // `--repo <a worktree>`: the main checkout is still none of its worktrees, and nothing under it is touched
   assert.ok(!main.ok && lstatSync(join(repo, 'node_modules')).isSymbolicLink() && existsSync(join(repo, 'tracked.txt')), main.why);
   writeFileSync(join(tree, 'tracked.txt'), 'changed\n');
+  link(shared, join(tree, 'node_modules'));
   const refused = removeWorktree(repo, tree);
-  assert.deepEqual([refused.ok, existsSync(tree)], [false, true]);
+  assert.match(refused.why, /tracked\.txt/);
+  git(repo, 'worktree', 'lock', '--reason', 'in use', tree);
+  assert.match(removeWorktree(repo, tree, { force: true }).why, /it is locked: in use/);
+  git(repo, 'worktree', 'unlock', tree);
+  assert.ok(!refused.ok && lstatSync(join(tree, 'node_modules')).isSymbolicLink(), 'one that is kept keeps its links');
   const forced = removeWorktree(repo, tree, { force: true });
   assert.deepEqual([forced.ok, existsSync(tree)], [true, false], forced.why);
+});
+
+test('a worktree with a submodule is removed whole, unless something in the submodule was changed', () => {
+  const { repo, tree } = withSubmodule();
+  prepare(tree);
+  const theirs = join(tree, 'refs', 'x', 'theirs.txt');
+  writeFileSync(theirs, 'changed');
+  const refused = removeWorktree(repo, tree);
+  assert.match(refused.why, /refs\/x/);
+  assert.ok(!refused.ok && existsSync(theirs));
+  git(join(tree, 'refs', 'x'), 'checkout', '-q', '.');
+  const removed = removeWorktree(repo, tree);
+  assert.deepEqual([removed.ok, existsSync(tree), existsSync(join(repo, '.git', 'worktrees'))], [true, false, false], removed.why);
+  assert.equal(git(repo, 'status', '--porcelain'), '');
+  assert.ok(existsSync(join(repo, 'refs', 'x', 'theirs.txt')));
 });
