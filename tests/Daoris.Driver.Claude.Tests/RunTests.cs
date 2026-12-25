@@ -508,6 +508,24 @@ public sealed class RunTests : IRunSink
         Finished(machine);
     }
 
+    // The transcript was there with its first lines and no conversation, as a stop within seconds of the first turn leaves it.
+    [Theory]
+    [InlineData(Mark, "resume_target_not_found", true)]
+    [InlineData(null, "resume_target_not_found", false)]
+    [InlineData(Mark, "consumer_terms_review_in_terminal", false)]
+    public async Task Only_a_conversation_claude_says_it_cannot_find_refuses_the_mark(string? mark, string why, bool refused)
+    {
+        const string trial = "the trial of 12-26, run.closed of its reader";
+        var machine = new Replay(Tape(Initialize, Error("No conversation found with session ID: $session"),
+            Out($$"""{"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":0,"session_id":"$session","errors":["No conversation found with session ID: $session"],"startup_failure_reason":"{{why}}"}""", trial),
+            Exit(1))) { Transcript = $"/account/projects/-work/{Mark}.jsonl" };
+        var opening = Driver.Open(Start with { Mark = mark }, this, machine, ct);
+        if (refused) await Assert.ThrowsAsync<MarkRefusedException>(() => opening.WaitAsync(ct));
+        else await End(await opening.WaitAsync(ct), machine, "broken launch", exit: 1);
+        Assert.Single(machine.Starts);
+        Finished(machine);
+    }
+
     [Theory]
     [InlineData("refusal")]
     [InlineData("timeout")]
