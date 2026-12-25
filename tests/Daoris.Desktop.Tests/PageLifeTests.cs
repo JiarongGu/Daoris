@@ -126,6 +126,22 @@ public sealed class PageLifeTests
         Assert.Equal((0, 1, "views.fileMissing"), (asked, ended, why));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("page/main.tsx")]
+    public void A_page_a_developer_serves_may_be_broken_for_as_long_as_it_has_a_renderer(string? lacks)
+    {
+        using var life = Life();
+        life.Loading();
+        if (lacks is not null) life.Missing(lacks);
+        life.Loaded();
+        clock.Now += TimeSpan.FromHours(1);
+        Assert.Equal((0, 0), (asked, ended));
+        life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+        clock.Now += PageLife.Wait * (PageLife.Tries + 1);
+        Assert.Equal((PageLife.Tries, 1), (asked, ended));
+    }
+
     [Fact]
     public void A_browser_that_is_gone_ends_the_app_at_once()
     {
