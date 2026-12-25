@@ -28,7 +28,7 @@ belongs to the draft. A preview uses the existing host operation for the selecte
 has to supply a role to dismiss a warning on an otherwise empty start. A role can still be written by name.
 
 The same search and card grid serve a task, its parts, delegations and permissions. They use the same
-[`RecipientSeats`](../../src/Daoris.UI/src/prompt/pickers/RecipientPicker.tsx) as the opening. The
+[`RecipientSeats`](../../packages/ui/src/prompt/pickers/RecipientPicker.tsx) as the opening. The
 [page](../../src/Daoris.Page/src/molecules/directory.tsx) puts them in the existing dialog with a search field, and
 [the opening](../../src/Daoris.Page/src/organisms/directory.tsx) adds its sections, the role of each and the preview.
 Only the list scrolls. A role's duty and model come from

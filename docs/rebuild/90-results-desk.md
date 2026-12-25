@@ -21,7 +21,7 @@ was written, which is how it opens when something points at a line of it.
 
 ## Versions
 
-Two texts are compared [in the window](../../src/Daoris.UI/src/developer/core/diff.ts)
+Two texts are compared [in the window](../../packages/ui/src/developer/core/diff.ts)
 and shown by the same diff as a change from Git, with the words that changed
 marked inside a reworded sentence. What there is to compare depends on where the
 text comes from:
@@ -57,10 +57,10 @@ nothing leaves the computer.
 | xlsx, ods | Sheets with values as their cells show them, formulas in the tip, merged cells |
 | pptx, odp, pdf | Pages with everything in its place, and the words in reading order |
 
-Each reader turns bytes into one [paper](../../src/Packages/Daoris.Documents/src/paper.ts).
+Each reader turns bytes into one [paper](../../packages/documents/src/paper.ts).
 Showing, copying, giving to an agent as Markdown and saving in another form are
 written once against that. A new format is a function and a line in
-[formats](../../src/Packages/Daoris.Documents/src/formats.ts). What a reader
+[formats](../../packages/documents/src/formats.ts). What a reader
 could not show is named above the document. An older binary format (doc, xls,
 ppt) can be saved, or the agent asked for a readable copy; the request is put in
 the message box and the person sends it.
@@ -81,7 +81,7 @@ return to the window or on Refresh.
 
 The [page tests](../../src/Daoris.Page/src/core/desk.test.ts) cover comparison,
 reading a whole file under one stamp, drafts, tables and links. The
-[document tests](../../src/Packages/Daoris.Documents/src/documents.test.ts)
+[document tests](../../packages/documents/src/documents.test.ts)
 write and read back Word and Excel files and read a PDF and a slide. The
 [inspection tests](../../tests/Daoris.Views.Tests/InspectionTests.cs) follow an
 output to its line, count the versions of a material and watch the page row move.

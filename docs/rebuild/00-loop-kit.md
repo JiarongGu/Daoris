@@ -103,7 +103,7 @@ project paths and changed files. On Windows case is ignored.
   `Daoris.Land.Windows.Tests` for Hal and the landing code in Copies, `Daoris.Map.Windows.Tests` for Hal, Copies and
   Map, and `Daoris.Plugins.Windows.Tests` for Hal and Plugins. Their builds follow everything they link.
 - **`page-tests`** reads `src/Daoris.Page/`, the components' source and what its tests import. One of those tests holds the page to its layers.
-- **`documents-tests`** reads `src/Packages/Daoris.Documents/`.
+- **`documents-tests`** reads `packages/documents/`, and **`ui-tests`** the components' source and their own tests.
 - **A tool's test file** reads what it imports, however far, and `package.json`. A file it opens or starts itself shows
   in no import, so the test names it in a `// reads:` line.
 - **The checks of the whole tree** (`page-version`, the four censuses, `decisions` and `doctrine`) run for any change.
@@ -125,7 +125,8 @@ The steps run in this order, the quickest first:
    run's files under `_fixtures/test-timing/`. It shows wall time against the 300 s target, each project's run (slowest
    first, including hosts that ended without results) and the ten slowest tests. These times are signals only.
 5. `page-tests` runs `node --test src/Daoris.Page/`.
-6. `documents-tests` runs the source tests of [the document package](../../src/Packages/Daoris.Documents/README.md).
+6. `documents-tests` runs the source tests of [the document package](../../packages/documents/README.md), and `ui-tests` those of
+   [the components](../../packages/ui/README.md).
 7. `kit-tests` runs one process a test file, side by side.
 
 When `DOTNET_PROCESSOR_COUNT` names a positive worker count, MSBuild gets it as `-m:N` and the node tests run no more

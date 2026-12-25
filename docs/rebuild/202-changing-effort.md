@@ -100,8 +100,8 @@ more, they move under its words early, and the one that closes it stays in the f
   change came to. [switching.ts](../../src/Daoris.Page/src/molecules/switching.ts) puts the sentences together.
 - `retuned` in [lines.ts](../../src/Daoris.Page/src/assistant/lines.ts) is the line in the conversation. [The foot](../../src/Daoris.Page/src/assistant/foot.tsx)
   and [the box](../../src/Daoris.Page/src/assistant/box.tsx) draw the rest.
-- `RunSwitch`, `RunRoster`, `EffortPicker` and `ModelCatalogue` in [the components](../../src/Daoris.UI/src/prompt/README.md) know nothing of Daoris. `levelIn`
-  in [catalogue.ts](../../src/Daoris.UI/src/prompt/pickers/catalogue.ts) finds the effort in the search.
+- `RunSwitch`, `RunRoster`, `EffortPicker` and `ModelCatalogue` in [the components](../../packages/ui/src/prompt/README.md) know nothing of Daoris. `levelIn`
+  in [catalogue.ts](../../packages/ui/src/prompt/pickers/catalogue.ts) finds the effort in the search.
 
 The page never says that a change was free because it asked for one. It waits for the run that answered. A host that changes the effort inside a run and one that
 opens a new run are both told correctly, without the page knowing which it is.

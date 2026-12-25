@@ -75,7 +75,7 @@ test("each theme twin holds the same colours as the palette it copies", () => {
 
 test("the page and the independent components name the same colour alike, by day and by night", () => {
   const { light, dark } = palettes(readFileSync(join(src, "tokens.css"), "utf8"));
-  const theirs = new Map(Array.from(readFileSync(join(import.meta.dirname, "../Daoris.UI/src/foundation/tokens.css"), "utf8")
+  const theirs = new Map(Array.from(readFileSync(join(import.meta.dirname, "../../packages/ui/src/foundation/tokens.css"), "utf8")
     .matchAll(/--du-([\w-]+): light-dark\((#[\da-f]{6}), (#[\da-f]{6})\)/g), ([, name, day, night]) => [name, { day, night }]));
   const pairs = [["raised", "bg"], ["overlay", "surface"], ["page", "sunken"], ["ink", "ink"], ["ink-disabled", "disabled"],
     ...[["accent", "accent"], ["fail", "danger"], ["ok", "success"], ["you", "warning"]].flatMap(([own, their]) =>

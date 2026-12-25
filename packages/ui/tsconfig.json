@@ -15,13 +15,15 @@
     "noEmit": true,
     "isolatedModules": true,
     "types": [
-      "vite/client"
+      "vite/client",
+      "node"
     ],
     "skipLibCheck": true
   },
   "include": [
     "src",
     "catalog",
+    "tests",
     "emit-types.ts",
     "vite.config.ts"
   ]

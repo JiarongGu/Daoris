@@ -47,7 +47,7 @@ work on what is open and were not brought in for an answer. Everyone, with the p
 the heading. **What holds it up** on a task speaks of that task alone. The parts come right after the results.
 
 A part with parts of its own keeps its mark. The line under it counts them, and pressing that line folds them. This is
-`disclosure` of [RailRow](../../src/Daoris.UI/src/context/rail/rail.tsx). A hand-over has the state `waiting` for work that
+`disclosure` of [RailRow](../../packages/ui/src/context/rail/rail.tsx). A hand-over has the state `waiting` for work that
 someone has and that stands still. It shows a clock and no running time.
 
 ## Not here

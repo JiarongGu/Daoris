@@ -1,11 +1,11 @@
 // What the code and change readers may not get wrong: a line's colours follow what earlier lines left open, and a line of a change is never taken for a file's header.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diffText, diffWords } from "../Daoris.UI/src/developer/core/diff.ts";
-import { highlightLines, languageIds } from "../Daoris.UI/src/developer/core/highlight.ts";
-import "../Daoris.UI/src/developer/core/grammars.ts";
-import { normalLanguage } from "../Daoris.UI/src/developer/core/language.ts";
-import { formatPatch, parsePatch, signed } from "../Daoris.UI/src/developer/core/patch.ts";
+import { diffText, diffWords } from "../src/developer/core/diff.ts";
+import { highlightLines, languageIds } from "../src/developer/core/highlight.ts";
+import "../src/developer/core/grammars.ts";
+import { normalLanguage } from "../src/developer/core/language.ts";
+import { formatPatch, parsePatch, signed } from "../src/developer/core/patch.ts";
 
 const kinds = (language: string, text: string, line: number) => {
   const lines = text.split("\n");

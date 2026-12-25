@@ -1,8 +1,8 @@
 // Hundreds of models: what a search finds first, what stays apart, and what a role's entry can be put on. The models are made up and nothing is asked of one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrange, findModels } from "../Daoris.UI/src/prompt/pickers/catalogue.ts";
-import { fitRun } from "../Daoris.UI/src/prompt/pickers/run.ts";
+import { arrange, findModels } from "../../packages/ui/src/prompt/pickers/catalogue.ts";
+import { fitRun } from "../../packages/ui/src/prompt/pickers/run.ts";
 import { agentOf } from "./src/core/branches.ts";
 import { knownOf, levelsOf, offers, providersAt, recentAgents } from "./src/core/models.ts";
 import { catalogue, described, judged, manyProviders } from "./src/gallery/models.ts";

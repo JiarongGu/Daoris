@@ -101,8 +101,8 @@ No code was taken.
 - [core/models.ts](../../src/Daoris.Page/src/core/models.ts) joins them: which account can run a model, what holds for all, and what each says otherwise. The result
   is kept for as long as the report is the same.
 - [molecules/models.ts](../../src/Daoris.Page/src/molecules/models.ts) turns that into what the catalogue draws. The role's form and the new direction both use it.
-- [run.ts](../../src/Daoris.UI/src/prompt/pickers/run.ts) fits a choice to a model on an account.
-  [EffortPicker.tsx](../../src/Daoris.UI/src/prompt/pickers/EffortPicker.tsx) draws the levels: in the catalogue, behind a button, or as a form field.
+- [run.ts](../../packages/ui/src/prompt/pickers/run.ts) fits a choice to a model on an account.
+  [EffortPicker.tsx](../../packages/ui/src/prompt/pickers/EffortPicker.tsx) draws the levels: in the catalogue, behind a button, or as a form field.
 
 The library knows no maker and no protocol. A model has the name to show and, where it differs, the name its maker writes. Both can be searched.
 

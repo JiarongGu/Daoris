@@ -62,22 +62,22 @@ requests to begin from. Once there is work, what waits, what moves and what came
 
 One reader serves each kind of content, wherever it appears.
 
-- **Code and files.** The library's [CodeView](../../src/Daoris.UI/src/developer/code/CodeView.tsx) numbers, colours, folds and searches a file and loads
+- **Code and files.** The library's [CodeView](../../packages/ui/src/developer/code/CodeView.tsx) numbers, colours, folds and searches a file and loads
   the rest as the person nears its end. Lines are picked by their numbers, in one run or with Ctrl in several, then copied or sent to the agent with
   their places. Folded lines inside a run go with it. A log marks errors, warnings and passes. `CodeBlock` is the same reading inside other words.
-- **Changes.** The library's [ChangeReview](../../src/Daoris.UI/src/developer/diff/ChangeReview.tsx) draws a patch in one column or two and marks the words
+- **Changes.** The library's [ChangeReview](../../packages/ui/src/developer/diff/ChangeReview.tsx) draws a patch in one column or two and marks the words
   that differ. It takes two columns where both fit, until the person chooses. A patch that names no line numbers shows none.
   Stepping through the changes goes round at either end, and marks beside the scrollbar show where they stand. A run picked across lines that are not
   shown takes them when the whole file is known. Otherwise the bar says how many are missing, and what is sent breaks there under its own `@@`.
 - A conversation, its results and the file pane all read through these. The page's [code](../../src/Daoris.Page/src/atoms/code.tsx) and
   [diff](../../src/Daoris.Page/src/atoms/diff.tsx) atoms only add where picked lines go and which file opens.
-- **Program output.** The library's [TerminalView](../../src/Daoris.UI/src/developer/terminal/TerminalView.tsx) serves the terminal, a check's output, a
+- **Program output.** The library's [TerminalView](../../packages/ui/src/developer/terminal/TerminalView.tsx) serves the terminal, a check's output, a
   log file, an extension's log and the commands in a reply. It keeps the program's colours, follows it, and holds its place when the person
   scrolls away, leaves the tab or changes the width. It walks from error to error and can leave only the lines a search found. The terminal's
   row says how much of the beginning it let go of (`start`), so each piece joins the last.
   [Speaking](../../src/Daoris.Page/src/assistant/speaking.tsx) gives the copy buttons and shortcuts the desktop's
   clipboard writer. The same components on their own use the browser. Neither has to know which shell is running.
-- **Charts.** Usage, limits, the context window and the machine's load are drawn by [the components](../../src/Daoris.UI/src/data/API.md), and so are the
+- **Charts.** Usage, limits, the context window and the machine's load are drawn by [the components](../../packages/ui/src/data/API.md), and so are the
   charts of an extension. The page [adds up the readings](../../src/Daoris.Page/src/core/usage.ts).
   The driver reports the period of a quota window and any allowance or model it belongs to
   ([driver contract](../../src/Daoris.Runtime.Protocol/Driver.cs)). The [page](../../src/Daoris.Page/src/core/quota.ts)

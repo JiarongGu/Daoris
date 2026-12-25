@@ -37,7 +37,7 @@ line is not folded away again. A task's result files work the same way.
 ## The components
 
 `ShelfItem.peek` takes the content or a way to load it, and `ShelfGroup.peeks` says how many cards to draw.
-`leadingPeeks` gives the order. [peek.tsx](../../src/Daoris.UI/src/outputs/shelf/peek.tsx) knows no host;
+`leadingPeeks` gives the order. [peek.tsx](../../packages/ui/src/outputs/shelf/peek.tsx) knows no host;
 [peek.ts](../../src/Daoris.Page/src/organisms/peek.ts) reads through the same request the reader uses.
 
 A card is the same element as its line, so changing between them moves neither the focus nor the scroll position.

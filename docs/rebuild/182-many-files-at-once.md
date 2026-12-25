@@ -53,7 +53,7 @@ Up to seven files in the box, and six in a message, look as they did. Beyond tha
 - Opened, either is a list seven lines high that draws only the lines in sight. The arrows walk it, Delete takes a file out of the box, Enter opens it.
 - Find in the conversation still looks through every name. Going to a file that is folded away opens the list at its line.
 
-It is one list for both ([files.tsx](../../src/Daoris.UI/src/conversation/parts/files.tsx)), on the kit's own `List`. The files of a task, which stand on lines
+It is one list for both ([files.tsx](../../packages/ui/src/conversation/parts/files.tsx)), on the kit's own `List`. The files of a task, which stand on lines
 already, show six and fold the rest.
 
 ## Measurement

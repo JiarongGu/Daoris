@@ -61,7 +61,7 @@ letter of the name in a circle. An agent that is no companion keeps its square.
 
 [The start's own acts](../../src/Daoris.Page/src/core/opening.ts) decide what a choice means,
 [the list of people](../../src/Daoris.Page/src/molecules/who.tsx) says who there is, and the
-[components](../../src/Daoris.UI/src/prompt/pickers/RecipientPicker.tsx) draw the cards and the names beside Send.
+[components](../../packages/ui/src/prompt/pickers/RecipientPicker.tsx) draw the cards and the names beside Send.
 [The page tests](../../src/Daoris.Page/parlour.test.ts) hold the choice, the check, the seats and whose a conversation is. The
 gallery has `start`, `start-one`, `start-checked`, `start-several`, `start-list`, `start-roles` and `companion`, and presses
 its way through the first and the roles.

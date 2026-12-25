@@ -94,7 +94,7 @@ A change of effort alone is [one line about the effort](202-changing-effort.md) 
 - [The foot](../../src/Daoris.Page/src/assistant/foot.tsx) draws the two groups, [the box](../../src/Daoris.Page/src/assistant/box.tsx) the line over it, and
   [the window](../../src/Daoris.Page/src/organisms/choosing.tsx) the catalogue. `catalogueOf` in [models.ts](../../src/Daoris.Page/src/molecules/models.ts)
   makes the list for it and for a new direction.
-- `RunSwitch`, `EffortPicker` and `ModelCatalogue` in [the components](../../src/Daoris.UI/src/prompt/README.md) know nothing of Daoris.
+- `RunSwitch`, `EffortPicker` and `ModelCatalogue` in [the components](../../packages/ui/src/prompt/README.md) know nothing of Daoris.
 
 [The page tests](../../src/Daoris.Page/choosing.test.ts) hold the payload, the wait, the queue, a refusal over an old picture, a lost answer, a pick on its way,
 both languages, a program without models and accounts that were not read. The gallery's `switch` states are gone through with the keyboard and the mouse, in

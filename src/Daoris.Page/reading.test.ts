@@ -11,15 +11,15 @@ import { madeAt, settled } from "./src/assistant/lines.ts";
 import type { Row } from "./src/gen/views.ts";
 import { components } from "./vite.config.ts";
 
-let server: ViteDevServer, library: typeof import("@daoris/ui/conversation"), delivered: typeof import("@daoris/ui/outputs"), story: typeof import("../Daoris.UI/src/conversation/core/story"), follow: typeof import("../Daoris.UI/src/conversation/core/follow");
+let server: ViteDevServer, library: typeof import("@daoris/ui/conversation"), delivered: typeof import("@daoris/ui/outputs"), story: typeof import("../../packages/ui/src/conversation/core/story"), follow: typeof import("../../packages/ui/src/conversation/core/follow");
 before(async () => {
   const page = import.meta.dirname.replaceAll("\\", "/");
   server = await createServer({ configFile: false, root: page + "/src", logLevel: "error", esbuild: { jsx: "automatic" }, optimizeDeps: { noDiscovery: true, include: [] },
     resolve: components, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-  library = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/conversation/index.ts") as typeof library;
-  delivered = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/outputs/index.ts") as typeof delivered;
-  story = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/conversation/core/story.ts") as typeof story;
-  follow = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/conversation/core/follow.ts") as typeof follow;
+  library = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/conversation/index.ts") as typeof library;
+  delivered = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/outputs/index.ts") as typeof delivered;
+  story = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/conversation/core/story.ts") as typeof story;
+  follow = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/conversation/core/follow.ts") as typeof follow;
 });
 after(() => server.close());
 

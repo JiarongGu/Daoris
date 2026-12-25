@@ -32,7 +32,7 @@ The rule of 114 stands: a file is told in one place at a time.
   stays until it is closed.
 - A turn that broke off and lists nothing keeps the lines.
 
-[story](../../src/Daoris.UI/src/conversation/core/story.ts) decides this for each stretch of work. A `custom` entry in the
+[story](../../packages/ui/src/conversation/core/story.ts) decides this for each stretch of work. A `custom` entry in the
 turn, or a `turn` that names its changes, counts as the list. The act under way is not among the files yet, because
 nobody knows whether it will succeed.
 

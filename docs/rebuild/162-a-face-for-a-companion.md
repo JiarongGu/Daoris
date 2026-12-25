@@ -27,7 +27,7 @@ new name and is the one a chat already marks them with. A picture that cannot be
 In *Settings › Companions*, choose either the picture or the name to open the card. *Edit* has the name, the words and the picture in one draft, with one Save.
 
 1. *Choose a picture* or *Replace* takes any picture the window can draw.
-2. The person moves a square over the part that shows, in the library's [Cropper](../../src/Daoris.UI/src/media/Cropper.tsx).
+2. The person moves a square over the part that shows, in the library's [Cropper](../../packages/ui/src/media/Cropper.tsx).
 3. The card shows the new picture at once, in both of its sizes. Nothing is written before Save, and *Discard* brings the old one back.
 4. *Remove picture* takes the key out of the file. The name and the words stay.
 

@@ -70,7 +70,7 @@ count. A run opened only to write a summary fills a window of its own. Its count
   where it failed.
 - [`CompactionView`](../../src/Daoris.Views/CompactionView.cs) is on the conversation's row until its next turn is over,
   and on its line for good. Its stages are `turn`, `limit`, `running`, `done`, `nothing`, `failed` and `stopped`.
-- [`ContextGauge`](../../src/Daoris.UI/src/context/window/gauge.tsx): `onCompact` only takes the ask up. `compaction`
+- [`ContextGauge`](../../packages/ui/src/context/window/gauge.tsx): `onCompact` only takes the ask up. `compaction`
   tells how it goes on.
 - [`fillingOf`](../../src/Daoris.Page/src/core/context.ts) takes the `CompactionView` as the estimate to use while there
   is no count.

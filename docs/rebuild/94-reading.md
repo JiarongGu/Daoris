@@ -40,8 +40,8 @@ The list of places is read again when the conversation's own row moves. Nothing 
 
 ## One renderer for documents
 
-The [document reader](../../src/Packages/Daoris.Documents/src/markdown.ts) reads a reply, a file or the
-contents of an extension panel into blocks. The [article components](../../src/Daoris.UI/src/documents/article/article.tsx)
+The [document reader](../../packages/documents/src/markdown.ts) reads a reply, a file or the
+contents of an extension panel into blocks. The [article components](../../packages/ui/src/documents/article/article.tsx)
 render them, even while an agent is still writing. A reply can keep its author's line breaks. A file can
 wrap a paragraph across several lines. The [page](../../src/Daoris.Page/src/atoms/prose.tsx) supplies the
 actions for links, pictures, tables and code. Web links open outside. A file can open beside the conversation

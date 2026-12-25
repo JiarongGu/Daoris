@@ -2,7 +2,7 @@
 
 The page already says where the person is. Leave the middle of the caption free to move the window.
 Put the menu after history and keep notices by the window controls. Below 760 pixels the same four groups
-open from a single button. All of them use the [navigation library](../../src/Daoris.UI/src/navigation/overlay/Menu.tsx).
+open from a single button. All of them use the [navigation library](../../packages/ui/src/navigation/overlay/Menu.tsx).
 
 - File begins a conversation, chooses its optional working folder, switches places or opens Settings.
   Recent places and Ctrl+Tab share the same list. A place leaves it on archive, even if just visited.

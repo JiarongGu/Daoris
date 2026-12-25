@@ -20,13 +20,13 @@ The checks below ran on the old code first, in a real browser. None of the six g
 
 ## What is shared
 
-| In `src/Daoris.UI/src/foundation` | Carries | Used by |
+| In `packages/ui/src/foundation` | Carries | Used by |
 | --- | --- | --- |
-| [float.ts](../../src/Daoris.UI/src/foundation/float.ts) | `useFloat` places what floats, follows its control and hands the focus back. `useMenuFloat` and `useMenuKeys` add the keys of a menu | Menus, panels and selection bars of context, data, developer, documents, files, forms, conversation, calendar, workspace, artifacts, media and prompt |
-| [modal.ts](../../src/Daoris.UI/src/foundation/modal.ts) | `useModal` opens a native dialog and answers Escape, the backdrop and the browser's own request to close | Dialogs of context, forms, artifacts, calendar, files and media |
-| [segments.tsx](../../src/Daoris.UI/src/foundation/segments.tsx) | `Segments`, one choice among a few side by side | Eight groups. The review had counted seven of these copies. The eighth was in files |
+| [float.ts](../../packages/ui/src/foundation/float.ts) | `useFloat` places what floats, follows its control and hands the focus back. `useMenuFloat` and `useMenuKeys` add the keys of a menu | Menus, panels and selection bars of context, data, developer, documents, files, forms, conversation, calendar, workspace, artifacts, media and prompt |
+| [modal.ts](../../packages/ui/src/foundation/modal.ts) | `useModal` opens a native dialog and answers Escape, the backdrop and the browser's own request to close | Dialogs of context, forms, artifacts, calendar, files and media |
+| [segments.tsx](../../packages/ui/src/foundation/segments.tsx) | `Segments`, one choice among a few side by side | Eight groups. The review had counted seven of these copies. The eighth was in files |
 
-The rules a person can feel are in [the foundation's guide](../../src/Daoris.UI/src/foundation/API.md#浮层的共同规矩). Three needed a decision:
+The rules a person can feel are in [the foundation's guide](../../packages/ui/src/foundation/API.md#浮层的共同规矩). Three needed a decision:
 
 - **Beside a control, it follows. On a point, it closes** when what lay under the point scrolls. A menu beside a button still means that button.
 - **A menu closes when the window loses the focus. A panel stays.** Somebody copying a line from another window must find the half-filled form.
@@ -51,7 +51,7 @@ behaviour like the rest. What was a second implementation of a control in use is
 
 ## Tried
 
-- [overlays.test.ts](../../src/Daoris.Page/overlays.test.ts) opens [37 subjects](../../src/Daoris.UI/catalog/overlays.tsx) in headless Edge and walks each through scrolling,
+- [overlays.test.ts](../../src/Daoris.Page/overlays.test.ts) opens [37 subjects](../../packages/ui/catalog/overlays.tsx) in headless Edge and walks each through scrolling,
   Escape, a press outside, the keys, and where the focus goes. It takes about 15 seconds.
   It lives beside the page's tests because the browser runner is there. The library has no test runner of its own.
 - The menu for adding a filter and the one for zoom were checked last, and were red. In the first, Tab did nothing at all: this change had caused that. Both are repaired.

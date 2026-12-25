@@ -32,7 +32,7 @@ leaving the box therefore brought that one back: `第一句` sent and `第二` c
 happened without an input method when a letter landed after the store had let go of the text and before the page
 had drawn that.
 
-A change now also says what it began from. [rebaseDraft](../../src/Daoris.UI/src/prompt/core/draft.ts) takes
+A change now also says what it began from. [rebaseDraft](../../packages/ui/src/prompt/core/draft.ts) takes
 the person's own words out of it and puts them into the text as it stands. The library does this at the end of
 a composition, and the page does it against its store for every change. Enter that takes a candidate sends
 nothing.

@@ -20,4 +20,4 @@ const { name, version, license, description, type, sideEffects, engines } = JSON
 writeFileSync("dist/package.json", JSON.stringify({ name, version, license, description, type, sideEffects, engines,
   exports: { ".": { types: "./index.d.ts", default: "./index.js" } } }, null, 2) + "\n");
 copyFileSync("README.md", "dist/README.md");
-copyFileSync("../../../LICENSE", "dist/LICENSE");
+copyFileSync("../../LICENSE", "dist/LICENSE");

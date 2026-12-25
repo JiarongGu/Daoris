@@ -19,6 +19,6 @@ test("a sheet of the page is scoped as a whole, except what a name has to find f
 
 test("the values, the ground and the components' sheets are left alone", () => {
   const css = ":root { --ink: #21201c; }";
-  for (const file of ["/daoris/src/Daoris.Page/src/tokens.css", "/daoris/src/Daoris.Page/src/atoms/ground.css", "/daoris/src/Daoris.UI/src/foundation/button.css",
+  for (const file of ["/daoris/src/Daoris.Page/src/tokens.css", "/daoris/src/Daoris.Page/src/atoms/ground.css", "/daoris/packages/ui/src/foundation/button.css",
     "D:\\daoris\\src\\Daoris.Page\\node_modules\\some\\sheet.css"]) assert.equal(sheet(file, css).toString(), css, file);
 });

@@ -14,7 +14,7 @@
     "types": ["vite/client"],
     "skipLibCheck": true,
     "tsBuildInfoFile": "./node_modules/.cache/page.tsbuildinfo",
-    "paths": { "@daoris/ui/*": ["../Daoris.UI/src/*/index.ts"] }
+    "paths": { "@daoris/ui/*": ["../../packages/ui/src/*/index.ts"] }
   },
   "include": ["src", "vite.config.ts"],
   "references": [{ "path": "./tsconfig.components.json" }]

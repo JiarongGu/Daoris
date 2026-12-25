@@ -319,7 +319,7 @@ test("a request is told from its words to its result, with who took each part", 
 });
 
 test("every sample is drawn by the components, from their source and with the page's own React", async t => {
-  const page = import.meta.dirname.replaceAll("\\", "/"), ui = page + "/../Daoris.UI/src/";
+  const page = import.meta.dirname.replaceAll("\\", "/"), ui = page + "/../../packages/ui/src/";
   const server = await createServer({ configFile: false, root: page + "/src", logLevel: "error", esbuild: { jsx: "automatic" }, optimizeDeps: { noDiscovery: true, include: [] },
     resolve: components, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   t.after(() => server.close());

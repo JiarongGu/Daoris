@@ -7,7 +7,7 @@ a look at Settings and a restart the chosen project was there and the words were
 
 ## What was wrong
 
-The boxes for messages share [one editor](../../src/Daoris.UI/src/prompt/editor/PromptEditor.tsx): on the first page, in a
+The boxes for messages share [one editor](../../packages/ui/src/prompt/editor/PromptEditor.tsx): on the first page, in a
 conversation, for a new direction, for a message still in the queue, for an answer under a question and for a word to one
 agent of a team. Everything else is typed into the browser's ordinary fields, such as Settings, a search, the forms of a task or the
 note on a permission, and this note is not about those.
@@ -57,5 +57,5 @@ in the background delays its timers, and the words could be lost in between.
 
 - The Windows window with a real accessibility client, a dictation program or an installed input method.
 - The ordinary fields. No check here fills one.
-- [The rich text editor](../../src/Daoris.UI/src/forms/rich/RichEditor.tsx) of the library's forms. It keeps its own model and the
+- [The rich text editor](../../packages/ui/src/forms/rich/RichEditor.tsx) of the library's forms. It keeps its own model and the
   desktop does not use it. It neither takes such words nor puts its own back.

@@ -1,10 +1,10 @@
 // One reader serves whatever a program writes: how it reads, where the person is in it, what they look for and what they take from it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { restyle } from "../Daoris.UI/src/developer/core/ansi.ts";
-import { TerminalReading } from "../Daoris.UI/src/developer/core/terminal-reading.ts";
-import { breaks } from "../Daoris.UI/src/developer/core/terminal-rows.ts";
-import { stripAnsi, TerminalBuffer } from "../Daoris.UI/src/developer/core/terminal.ts";
+import { restyle } from "../src/developer/core/ansi.ts";
+import { TerminalReading } from "../src/developer/core/terminal-reading.ts";
+import { breaks } from "../src/developer/core/terminal-rows.ts";
+import { stripAnsi, TerminalBuffer } from "../src/developer/core/terminal.ts";
 
 const E = "\x1b", now = () => new TerminalBuffer({ interval: 0 });
 const lines = (buffer: TerminalBuffer) => Array.from({ length: buffer.count }, (_, i) => buffer.line(buffer.first + i)!.text);

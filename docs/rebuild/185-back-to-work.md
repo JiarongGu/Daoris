@@ -38,7 +38,7 @@ were. In their words: "进了设置后没有明显的返回键" (once in Setting
 | [settings](../../src/Daoris.Page/src/core/settings.ts) | Every way to another section passes through one place, which tells the history first. `reopen` shows a page as it was left |
 | [left](../../src/Daoris.Page/src/core/left.ts) | How far Home, its pages and Settings were read. What arrives late is waited for until the reader moves |
 | [shell](../../src/Daoris.Page/src/templates/shell.tsx) | Escape, the keyboard, and the column that waits while Settings is open |
-| [SettingsShell](../../src/Daoris.UI/src/preferences/shell.tsx) | Draws `back` in a wide and a narrow page. Where it leads is the caller's to say |
+| [SettingsShell](../../packages/ui/src/preferences/shell.tsx) | Draws `back` in a wide and a narrow page. Where it leads is the caller's to say |
 
 A new page of Settings, or a new way into it, needs nothing for this as long as it goes through `visit`.
 

@@ -28,7 +28,7 @@ Results, Files and Changes are tabs. Plan, Context and Terminal are three icons 
 the list stands beside what is open. The list is hidden, never taken apart, so its place, its open groups and the focus
 are still there. A file or a change opened from either also has previous and next.
 
-Whatever is read has [one line](../../src/Daoris.UI/src/outputs/shelf/head.tsx) above it: the way back, the name, its
+Whatever is read has [one line](../../packages/ui/src/outputs/shelf/head.tsx) above it: the way back, the name, its
 time and size, and what can be done. Showing it as written, comparing, going back to where it was said, adding to the
 message, copying and saving are icons. Saving in another form, starting a task, refreshing and the path are in the menu.
 What an act did, or why it could not, is said under that line.
@@ -37,7 +37,7 @@ What an act did, or why it could not, is said under that line.
 
 ## The components
 
-`Shelf`, `ShelfSplit`, `ReadingHead` and `ActBar` in [outputs/shelf](../../src/Daoris.UI/src/outputs/shelf) take plain
+`Shelf`, `ShelfSplit`, `ReadingHead` and `ActBar` in [outputs/shelf](../../packages/ui/src/outputs/shelf) take plain
 data and need no conversation. They share [their row](147-one-line-for-an-output.md) and its keyboard rule with the
 [outputs panel](115-what-a-reply-hands-over.md): one Tab stop, arrows between rows, Tab again into a row's own buttons. A
 row is about 32 pixels. The folder gives way before the name, and the buttons take the place of the time, so the change

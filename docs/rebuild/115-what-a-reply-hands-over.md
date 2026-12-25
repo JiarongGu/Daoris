@@ -6,7 +6,7 @@ and once as a changed path. The steps were told a third time, under an answer wh
 
 ## One thing, one row
 
-[bundle](../../src/Daoris.UI/src/outputs/core/gather.ts) decides what counts as one thing.
+[bundle](../../packages/ui/src/outputs/core/gather.ts) decides what counts as one thing.
 
 - A delivered file and the lines changed in it by the same reply are one row. The name opens the file and the line
   count opens the review at that file.
@@ -16,7 +16,7 @@ and once as a changed path. The steps were told a third time, under an answer wh
 - A change whose files all stand as delivered files is not a second unseen item. The count in the page's head is the
   number of things delivered.
 
-[The row](../../src/Daoris.UI/src/outputs/list/row.tsx) is the same component in the conversation and in the panel.
+[The row](../../packages/ui/src/outputs/list/row.tsx) is the same component in the conversation and in the panel.
 Under an answer its actions stay visible. In the panel they appear with hover or the keyboard. When room runs out the
 folder and the size give way before the name does.
 

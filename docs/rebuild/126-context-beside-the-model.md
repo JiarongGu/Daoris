@@ -65,7 +65,7 @@ new entry. The compact button keeps focus through the request so its result can 
 
 ## The components
 
-[`ContextGauge`](../../src/Daoris.UI/src/context/window/gauge.tsx) takes `usage` for what is known at once and `detail`
+[`ContextGauge`](../../packages/ui/src/context/window/gauge.tsx) takes `usage` for what is known at once and `detail`
 for what is fetched on opening. It knows no provider. `ContextUsage.total` is a count from elsewhere, and
 `ContextUsage.uncounted` names what has none. `FootLine` in the prompt components is the line by itself.
 `contextEnglish` holds the English words.

@@ -27,7 +27,7 @@ const { Context } = await server.ssrLoadModule("/src/organisms/context.tsx");
 const { LessonEntry } = await server.ssrLoadModule("/src/molecules/lesson.tsx");
 const { Speaking } = await server.ssrLoadModule("/src/assistant/speaking.tsx");
 const { type } = await server.ssrLoadModule("/src/molecules/answering.tsx");
-const { layOut } = await server.ssrLoadModule("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../Daoris.UI/src/conversation/core/story.ts") as typeof import("../Daoris.UI/src/conversation/core/story");
+const { layOut } = await server.ssrLoadModule("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../../packages/ui/src/conversation/core/story.ts") as typeof import("../../packages/ui/src/conversation/core/story");
 const spoken = await server.ssrLoadModule("/src/core/translate.ts");
 
 const companions = [["wren", "Wren"], ["rook", "Rook"], ["finch", "Finch"]].map(([id, name]) => ({ id: id!, name: name!, instructions: "Listens first." }));

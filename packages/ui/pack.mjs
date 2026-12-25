@@ -3,12 +3,12 @@
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 process.chdir(import.meta.dirname);
-const documents = "../Packages/Daoris.Documents/dist", read = path => JSON.parse(readFileSync(path, "utf8"));
-if (!existsSync(documents + "/package.json")) throw new Error("Build @daoris/documents first: npm run build --prefix src/Packages/Daoris.Documents");
+const documents = "../documents/dist", read = path => JSON.parse(readFileSync(path, "utf8"));
+if (!existsSync(documents + "/package.json")) throw new Error("Build @daoris/documents first: npm run build -w @daoris/documents");
 
-const { name, version, license, description, type, sideEffects, peerDependencies } = read("package.json"), bundled = read(documents + "/package.json");
+const { name, version, license, description, type, peerDependencies } = read("package.json"), bundled = read(documents + "/package.json");
 const entry = (path, types = `${path}/index.d.ts`) => ({ types, default: `${path}/index.js` });
-writeFileSync("dist/package.json", JSON.stringify({ name, version, license, description, type, sideEffects,
+writeFileSync("dist/package.json", JSON.stringify({ name, version, license, description, type, sideEffects: ["**/*.css"],
   exports: { ".": entry("."), "./style.css": "./style.css", "./*": entry("./*") },
   dependencies: { [bundled.name]: bundled.version }, bundleDependencies: [bundled.name], peerDependencies }, null, 2) + "\n");
 cpSync("README.md", "dist/README.md");

@@ -81,9 +81,9 @@ While one maker is looked at, the search stays there. If others have more, a lin
 
 Nothing new is stored. What a model can do comes from [the accounts' reports](191-model-choices.md#where-it-comes-from).
 
-- [catalogue.ts](../../src/Daoris.UI/src/prompt/pickers/catalogue.ts) searches and arranges. It draws nothing and knows no maker.
-- [ModelCatalogue.tsx](../../src/Daoris.UI/src/prompt/pickers/ModelCatalogue.tsx) is the dialog, built on the library's own `Dialog` and `SearchField`.
-  [ModelField.tsx](../../src/Daoris.UI/src/prompt/pickers/ModelField.tsx) opens it from a form. `RunPicker` and `ModelPicker` open it from the box.
+- [catalogue.ts](../../packages/ui/src/prompt/pickers/catalogue.ts) searches and arranges. It draws nothing and knows no maker.
+- [ModelCatalogue.tsx](../../packages/ui/src/prompt/pickers/ModelCatalogue.tsx) is the dialog, built on the library's own `Dialog` and `SearchField`.
+  [ModelField.tsx](../../packages/ui/src/prompt/pickers/ModelField.tsx) opens it from a form. `RunPicker` and `ModelPicker` open it from the box.
 - [models.ts](../../src/Daoris.Page/src/core/models.ts) makes the offer. The entry's own maker comes from the runtime's verdict, which knows the account chosen.
   The others come from the accounts the page already holds.
 

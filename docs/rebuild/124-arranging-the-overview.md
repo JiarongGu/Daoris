@@ -43,7 +43,7 @@ later has a place. A group that has nothing to say on this page keeps its place 
 ## The component
 
 `ContextRail` takes `arrangement` and `onArrangementChange`, and without the second it is as before.
-[arrange.tsx](../../src/Daoris.UI/src/context/rail/arrange.tsx) holds the order, the drag, the menu and the foot. Some
+[arrange.tsx](../../packages/ui/src/context/rail/arrange.tsx) holds the order, the drag, the menu and the foot. Some
 groups decide for themselves whether to be drawn, so the host names each place with `RailSlot`.
 
 The library's other reordering, `useReorder` in forms, needs a handle of its own and rows of like height. Here the heading

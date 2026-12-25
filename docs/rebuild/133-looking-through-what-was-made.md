@@ -21,7 +21,7 @@ laid out for its kind, with the same things to do: as written, compare, add to t
 task. Words that stand in no folder get the same reader without the acts that need a file.
 
 - How a file is being read there is its own. Turning to the source, or going on to a file it names, leaves the column as it was.
-- [ReaderSlot](../../src/Daoris.UI/src/outputs/reader/slot.ts) lets what is being read put its buttons beside the name
+- [ReaderSlot](../../packages/ui/src/outputs/reader/slot.ts) lets what is being read put its buttons beside the name
   above it. There is one row of buttons, and none stands there twice. A narrow panel keeps fewer of them outside the menu.
 - A picture and a drawing can be brought closer, turned and moved, in the outputs and in the column.
 - A table, a page and a long document take the height there is and scroll inside it. A Word file used to end at the

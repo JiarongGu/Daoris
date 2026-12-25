@@ -104,13 +104,13 @@ test("a node test follows what it imports, however far, and what it says it read
   assert.deepEqual(runs(["tools/units.json"]), []);
   assert.deepEqual(runs(["package.json"]), ["page-tests", one, two], "it says how node loads what stands under it");
   assert.deepEqual(runs(["src/Daoris.Page/src/gen/views.ts"]), ["page-tests"]);
-  assert.deepEqual(runs(["src/Daoris.UI/src/conversation/prose.tsx"]), ["page-tests"]);
-  assert.deepEqual(runs(["src/Daoris.UI/catalog/index.tsx"]), []);
+  assert.deepEqual(runs(["packages/ui/src/conversation/prose.tsx"]), ["page-tests"]);
+  assert.deepEqual(runs(["packages/ui/catalog/index.tsx"]), []);
   for (const path of ["tools/rebuild/fixture.ts", "tools/timed.mjs"]) assert.deepEqual(runs([path]), ["page-tests"], path);
 });
 
 test("a document reader belongs to its package, the page and the assembled desktop", () => {
-  const documents = "src/Packages/Daoris.Documents/";
+  const documents = "packages/documents/";
   const repository = join(import.meta.dirname, "..", "..");
   const listing = new Map([...files, [documents + "package.json", ""] as const]);
   const readers = (path: string) => Object.values(selection(repository, { files: listing, changed: [documents + path] }))

@@ -73,10 +73,10 @@ between them, the checks, the request and the record.
 
 ## The component
 
-`ContextRail`, `RailSection`, `RailRows`, `RailRow` and `RailFacts` are in [context/rail](../../src/Daoris.UI/src/context/rail/rail.tsx).
+`ContextRail`, `RailSection`, `RailRows`, `RailRow` and `RailFacts` are in [context/rail](../../packages/ui/src/context/rail/rail.tsx).
 The lines of results and files are `ShelfRows` from the outputs.
 They take plain data and know nothing of Daoris. The host may keep the folds or leave them to the component. The catalogue
-shows them under *侧栏*, and [API.md](../../src/Daoris.UI/src/context/API.md) lists their properties.
+shows them under *侧栏*, and [API.md](../../packages/ui/src/context/API.md) lists their properties.
 
 The work map is gone, and the frames around the team, the parts, the checks and the result went with it. The way a task
 passed between agents is now rows in order, where it used to be a separate track.

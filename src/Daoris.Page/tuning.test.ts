@@ -16,7 +16,7 @@ const load = (path: string) => server.ssrLoadModule(path);
 const [{ openSwitch }, { switched }, { openCircle }, { Window }, { setLanguage, ui }, running, { entriesOf }, { noteOn }, { catalogueOf }, { inUse, choosingAt }, { relayOf }, { carriers }, { row }, { shortcut }, { ModelCatalogue, RunSwitch }] =
   await Promise.all(["/src/gallery/switching.ts", "/src/gallery/frames.ts", "/src/gallery/circle.ts", "/src/places/window.tsx", "/src/core/translate.ts", "/src/core/running.ts", "/src/assistant/entries.ts",
     "/src/molecules/switching.ts", "/src/molecules/models.ts", "/src/core/choosing.ts", "/src/organisms/relaying.tsx", "/src/core/context.ts", "/src/gallery/row.ts", "/src/core/shortcuts.ts", "@daoris/ui/prompt"].map(load));
-const { levelIn } = await load("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../Daoris.UI/src/prompt/pickers/catalogue.ts") as typeof import("../Daoris.UI/src/prompt/pickers/catalogue");
+const { levelIn } = await load("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../../packages/ui/src/prompt/pickers/catalogue.ts") as typeof import("../../packages/ui/src/prompt/pickers/catalogue");
 setLanguage("en");
 
 const summer: Cast = { provider: "Orchard", model: "Summer 5.1", effort: "medium" }, autumn: Cast = { provider: "Meadow", model: "Autumn 5.1", effort: "high" };

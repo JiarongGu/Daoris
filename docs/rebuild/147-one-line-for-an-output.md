@@ -32,8 +32,8 @@ same files stood in the opposite order, above the words they came with.
 
 ## The component
 
-[Line](../../src/Daoris.UI/src/outputs/parts/line.tsx) is the row that `OutputRow` and `Shelf` both draw.
-[ShelfRows](../../src/Daoris.UI/src/outputs/shelf/rows.tsx) puts such rows into a column that has its own headings, such as
+[Line](../../packages/ui/src/outputs/parts/line.tsx) is the row that `OutputRow` and `Shelf` both draw.
+[ShelfRows](../../packages/ui/src/outputs/shelf/rows.tsx) puts such rows into a column that has its own headings, such as
 a `RailSection`. It adds no heading, card or search field. `ShelfItem.bytes` is a number, and its words are made in one place.
 
 ## On one edge

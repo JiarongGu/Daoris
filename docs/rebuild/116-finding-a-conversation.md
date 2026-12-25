@@ -3,7 +3,7 @@
 The list at the left is where a person with several projects spends the moments between pieces of work. It
 should say what needs them, hold many conversations without becoming long, and take the usual acts in one move.
 Claude's desktop groups sessions by project, folds a project and shows its acts under the pointer. This list
-does the same with what [the component](../../src/Daoris.UI/src/conversation/SESSIONS.md) already had.
+does the same with what [the component](../../packages/ui/src/conversation/SESSIONS.md) already had.
 
 ## What the list does
 

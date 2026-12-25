@@ -52,7 +52,7 @@ Escape puts it away and never stops the agent.
 | Members, duties, where work came from, the way of a task | [core/team.ts](../../src/Daoris.Page/src/core/team.ts) |
 | Naming one agent for the opening | `address` in [core/opening.ts](../../src/Daoris.Page/src/core/opening.ts) |
 | `Team`, `Holds`, `Tally`, `Everyone` | [organisms/team.tsx](../../src/Daoris.Page/src/organisms/team.tsx) |
-| `CrewLine`, `LoadBar`, and `BatonTrack` from top to bottom | [operations/crew](../../src/Daoris.UI/src/operations/crew/line.tsx) in the library |
+| `CrewLine`, `LoadBar`, and `BatonTrack` from top to bottom | [operations/crew](../../packages/ui/src/operations/crew/line.tsx) in the library |
 | Settings opened at one role | `role/<name>` as the target of a visit |
 
 The library had four ways to draw people already. `Workload` and `Participants` speak only Chinese and draw a share of a

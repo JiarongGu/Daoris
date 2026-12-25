@@ -27,7 +27,7 @@ blank. This was taken as behaviour, from knowing the two programs. They were not
 
 ## One line over the list
 
-The [list](../../src/Daoris.UI/src/conversation/conversation-list.tsx) has one line over it. At the left is the word for what comes first: *Projects*, or
+The [list](../../packages/ui/src/conversation/conversation-list.tsx) has one line over it. At the left is the word for what comes first: *Projects*, or
 *Conversations* where pins or sections stand before the projects or the list is told another way. At the right is what can be done with the whole. Each part is there once
 it has something to work on:
 

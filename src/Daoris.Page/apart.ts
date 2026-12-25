@@ -5,7 +5,7 @@ import type { ChildNode, Plugin } from "postcss";
 
 /// Sheets that belong to the document rather than to a control: the values, and the ground everything stands on.
 const shared = /\/(?:tokens|ground)\.css$/;
-const components = /\/(?:Daoris\.UI|node_modules)\//;
+const components = /\/(?:packages\/ui|node_modules)\//;
 // What a name finds from anywhere stays outside, where it always worked.
 const named = new Set(["keyframes", "font-face", "property"]);
 

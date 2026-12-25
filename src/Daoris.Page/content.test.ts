@@ -5,14 +5,14 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer, type ViteDevServer } from "vite";
 import { type Paper } from "@daoris/documents";
-import { alignSequences, diffText, diffWords } from "../Daoris.UI/src/developer/core/diff.ts";
-import { foldRanges } from "../Daoris.UI/src/developer/core/folding.ts";
-import { highlightLines } from "../Daoris.UI/src/developer/core/highlight.ts";
-import { languageName, languageOf, normalLanguage } from "../Daoris.UI/src/developer/core/language.ts";
-import { formatHunk, parsePatch } from "../Daoris.UI/src/developer/core/patch.ts";
-import { lineRanges, NO_PICKS, pickAll, pickedLines, pickRun, type DiffPicks } from "../Daoris.UI/src/developer/core/picks.ts";
-import { joinRange, withoutRange } from "../Daoris.UI/src/developer/core/ranges.ts";
-import { buildRows, overviewOf } from "../Daoris.UI/src/developer/core/rows.ts";
+import { alignSequences, diffText, diffWords } from "../../packages/ui/src/developer/core/diff.ts";
+import { foldRanges } from "../../packages/ui/src/developer/core/folding.ts";
+import { highlightLines } from "../../packages/ui/src/developer/core/highlight.ts";
+import { languageName, languageOf, normalLanguage } from "../../packages/ui/src/developer/core/language.ts";
+import { formatHunk, parsePatch } from "../../packages/ui/src/developer/core/patch.ts";
+import { lineRanges, NO_PICKS, pickAll, pickedLines, pickRun, type DiffPicks } from "../../packages/ui/src/developer/core/picks.ts";
+import { joinRange, withoutRange } from "../../packages/ui/src/developer/core/ranges.ts";
+import { buildRows, overviewOf } from "../../packages/ui/src/developer/core/rows.ts";
 import { components } from "./vite.config.ts";
 
 let server: ViteDevServer, words: typeof import("@daoris/ui/developer"), code: typeof import("./src/atoms/code"), diff: typeof import("./src/atoms/diff"),
@@ -21,13 +21,13 @@ before(async () => {
   const here = import.meta.dirname.replaceAll("\\", "/");
   server = await createServer({ configFile: false, root: here + "/src", logLevel: "error", esbuild: { jsx: "automatic" }, optimizeDeps: { noDiscovery: true, include: [] },
     cacheDir: process.env.DAORIS_VITE_CACHE, resolve: components, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-  words = await server.ssrLoadModule("/@fs/" + here + "/../Daoris.UI/src/developer/index.ts") as typeof words;
+  words = await server.ssrLoadModule("/@fs/" + here + "/../../packages/ui/src/developer/index.ts") as typeof words;
   code = await server.ssrLoadModule("/atoms/code.tsx") as typeof code;
   diff = await server.ssrLoadModule("/atoms/diff.tsx") as typeof diff;
   paper = await server.ssrLoadModule("/atoms/paper.tsx") as typeof paper;
   page = await server.ssrLoadModule("/atoms/document.tsx") as typeof page;
   rich = await server.ssrLoadModule("/atoms/display/rich.tsx") as typeof rich;
-  talk = await server.ssrLoadModule("/@fs/" + here + "/../Daoris.UI/src/conversation/index.ts") as typeof talk;
+  talk = await server.ssrLoadModule("/@fs/" + here + "/../../packages/ui/src/conversation/index.ts") as typeof talk;
   speech = await server.ssrLoadModule("/core/translate.ts") as typeof speech;
 });
 after(() => server.close());

@@ -16,7 +16,7 @@ const groups = {
 };
 
 // One browser for all of them; each group then answers for its own.
-const walked = buildScene("../Daoris.UI/catalog/overlays.tsx").then((site) => visit(site, Object.values(groups).flat().map((id) => ({ id, frame: frames[0]! }))));
+const walked = buildScene("../../packages/ui/catalog/overlays.tsx").then((site) => visit(site, Object.values(groups).flat().map((id) => ({ id, frame: frames[0]! }))));
 for (const [name, ids] of Object.entries(groups)) test(name, async () => {
   const { missed, unfinished, ended } = await walked;
   const own = missed.filter(({ shot }) => ids.includes(shot.id)).map(({ shot, why }) => `${shot.id}: ${why.split("\n")[0]}`);

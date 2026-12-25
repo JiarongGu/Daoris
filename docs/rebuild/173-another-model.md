@@ -61,7 +61,7 @@ Both routes read the same record of moves. The window keeps an unconfirmed choic
   the page loads only the latest lines.
 - [relaying.ts](../../src/Daoris.Page/src/core/relaying.ts) reads the order from the role's settings at the conversation's place, and the accounts from the
   row the page already holds. [The window](../../src/Daoris.Page/src/organisms/relaying.tsx) puts it together. `RelayDialog` in
-  [the components](../../src/Daoris.UI/src/operations/README.md) draws it and knows nothing of Daoris.
+  [the components](../../packages/ui/src/operations/README.md) draws it and knows nothing of Daoris.
 - The press is `move`, as before. Without a payload it asks for the next in order, through `ask` in [pressing.ts](../../src/Daoris.Page/src/core/pressing.ts), which compacting uses too.
 
 ## What was not chosen

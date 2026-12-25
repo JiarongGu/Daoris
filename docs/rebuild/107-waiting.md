@@ -45,8 +45,8 @@ All of this is read from the [Store](../../src/Daoris.Page/src/core/store.ts) an
 
 ## The pieces
 
-- The library's [RequestList](../../src/Daoris.UI/src/prompt/request/RequestList.tsx) holds the lines, the open item and the
-  keyboard. [RequestCard](../../src/Daoris.UI/src/prompt/request/RequestDock.tsx) is the frame that permissions and questions
+- The library's [RequestList](../../packages/ui/src/prompt/request/RequestList.tsx) holds the lines, the open item and the
+  keyboard. [RequestCard](../../packages/ui/src/prompt/request/RequestDock.tsx) is the frame that permissions and questions
   already had over the box, so a request looks the same in both places.
 - The library's `Inbox` was the other candidate. It is a mailbox: read and unread, archive, later. The host keeps none of these
   for something that waits, and an archived permission would still hold up its agent.

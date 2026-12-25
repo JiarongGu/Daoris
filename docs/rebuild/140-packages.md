@@ -30,10 +30,10 @@ a distribution is opened or a command is parsed should be possible to develop an
 | `src/Packages/Daoris.Hal.Wsl` | Distribution discovery, mounts, processes, watches and [deletes](154-wsl-files.md) | HAL contracts |
 | `src/Packages/Daoris.Hal.Windows.Processes` | [Programs that end with whoever started them](148-ending-programs.md), on Windows | HAL contracts |
 | `src/Packages/Daoris.Commands` | Command words, argument display and explicit script invocation | None |
-| `src/Daoris.UI` | React components and their styles, as the npm package `@daoris/ui` | Documents |
+| `packages/ui` | React components and their styles, as the npm package `@daoris/ui` | Documents |
 | `src/Daoris.Hal.Windows` | Windows platform and filesystem | HAL contracts, Hal.Windows.Processes, Git, WSL |
 | `src/Daoris.Doctrine` | Offline repository tool `daoris` | Embedded canon |
-| `src/Packages/Daoris.Documents` | Read, compare and write documents in Node and browsers | None |
+| `packages/documents` | Read, compare and write documents in Node and browsers | None |
 | `src/Daoris.Hal.Calls` | Calls, streams, leases, paths and load readings seen by a caller | None |
 | `src/Daoris.Runtime.Protocol` | Driver contracts, run inputs, results and event names | Hal.Calls |
 | `src/Daoris.Extension` | Register an extension | None |
@@ -138,16 +138,17 @@ helpers. An ACP program running in WSL uses the site's own transport.
 
 ## Documents
 
-The page consumes [the document package](../../src/Packages/Daoris.Documents/README.md) as a local dependency.
+The page consumes [the document package](../../packages/documents/README.md) as a local dependency.
 After the first checkout or a change of its dependency declaration run `npm ci --prefix src/Daoris.Page`.
-The package's source tests use Node 26 alone. The last four commands prepare and check the distributable.
+The package's source tests use Node 26 alone. The other commands prepare and check the distributable. The root is an npm
+workspace with one lock, and `-w` installs and runs one package without the rest.
 
 ```sh
-node --test src/Packages/Daoris.Documents/src
-npm ci --prefix src/Packages/Daoris.Documents
-npm run build --prefix src/Packages/Daoris.Documents
-npm run test:package --prefix src/Packages/Daoris.Documents
-npm pack ./src/Packages/Daoris.Documents/dist --pack-destination _fixtures/packages
+npm test -w @daoris/documents
+npm ci -w @daoris/documents
+npm run build -w @daoris/documents
+npm run test:package -w @daoris/documents
+npm pack ./packages/documents/dist --pack-destination _fixtures/packages
 ```
 
 ## The components
@@ -156,11 +157,12 @@ npm pack ./src/Packages/Daoris.Documents/dist --pack-destination _fixtures/packa
 files travel in the UI archive. The consumer supplies React and React DOM.
 
 ```sh
-npm ci --prefix src/Daoris.UI
-npm run build --prefix src/Daoris.UI
-npm run test:package --prefix src/Daoris.UI
+npm ci -w @daoris/ui
+npm test -w @daoris/ui
+npm run build -w @daoris/ui
+npm run test:package -w @daoris/ui
 mkdir -p _fixtures/packages
-npm pack ./src/Daoris.UI/dist --pack-destination _fixtures/packages
+npm pack ./packages/ui/dist --pack-destination _fixtures/packages
 ```
 
 The declarations name the built files, so a project that resolves modules as Node does reads the same types as one with a

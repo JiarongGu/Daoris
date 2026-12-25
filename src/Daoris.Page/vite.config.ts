@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { apart } from "./apart.ts";
 
-const beside = (path: string) => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/"), ui = beside("../Daoris.UI/src/");
+const beside = (path: string) => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/"), ui = beside("../../packages/ui/src/");
 
 /// Where the independent components come from: their source, so a clean checkout needs no build of theirs, with this page's one React. A test that draws the
 /// page finds them the same way.
@@ -21,6 +21,6 @@ export default defineConfig({
   css: { postcss: { plugins: [apart()] } },
   resolve: components,
   server: { port: 3920, strictPort: true,   // the desktop's DevUrl; unique among the owner's apps
-    fs: { allow: ["..", ui, beside("../Packages/Daoris.Documents/")] } },
+    fs: { allow: ["..", ui, beside("../../packages/documents/")] } },
   build: { outDir: "../dist", emptyOutDir: true },
 });

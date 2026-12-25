@@ -2,13 +2,8 @@
 // gallery (`return-unsent`), where it has a browser.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PromptDraft, PromptToken } from "@daoris/ui/prompt";
-import { createServer } from "vite";
-import { components } from "./vite.config.ts";
-
-const vite = await createServer({ configFile: false, root: import.meta.dirname, resolve: components, optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-const { draftOf, draftText, movePosition, rebaseDraft } = await vite.ssrLoadModule("../Daoris.UI/src/prompt/core/draft.ts").finally(() => vite.close()) as typeof import("../Daoris.UI/src/prompt/core/draft.ts");
+import { draftOf, draftText, movePosition, rebaseDraft } from "../src/prompt/core/draft.ts";
+import type { PromptDraft, PromptToken } from "../src/prompt/types.ts";
 
 // `over` is what was selected when they began to write, where that is known.
 const moved = (base: string, next: string, now: string, over?: string) => draftText(rebaseDraft({ draft: draftOf(base), ...over !== undefined && { start: base.indexOf(over), end: base.indexOf(over) + over.length } }, draftOf(next), draftOf(now)));

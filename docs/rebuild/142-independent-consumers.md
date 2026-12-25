@@ -6,7 +6,7 @@ records the trials. [The package guide](140-packages.md) has the build commands.
 
 ## One original, more than one use
 
-The [document package](../../src/Packages/Daoris.Documents/README.md) builds one model of the material.
+The [document package](../../packages/documents/README.md) builds one model of the material.
 The preview can choose its language. Text for an agent uses stable headings across display languages.
 A formula without a saved value stays a formula. Hidden sheets stay out of the text. Pictures, chart data
 and layout can be lost in extraction, so the original remains authoritative.

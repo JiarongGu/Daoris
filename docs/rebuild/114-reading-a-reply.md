@@ -26,10 +26,10 @@ longer cuts a stretch of work in two. It is mentioned only of a turn that is ove
 
 ## Where it is decided
 
-- [story](../../src/Daoris.UI/src/conversation/core/story.ts) lays the entries out: who is named, which stretch folds, and
+- [story](../../packages/ui/src/conversation/core/story.ts) lays the entries out: who is named, which stretch folds, and
   which answer a turn ends with. Every entry still has a row of its own, so finding, the arrows and the way back to a line
   work as before. Only the acts of the answer are drawn in the row of the turn.
-- [WorkLine](../../src/Daoris.UI/src/conversation/tool-card.tsx) is the one line for work, whether it stands for a few calls or
+- [WorkLine](../../packages/ui/src/conversation/tool-card.tsx) is the one line for work, whether it stands for a few calls or
   for the whole way to an answer. Opened from there, a single stretch lists its calls at once.
 - [settled](../../src/Daoris.Page/src/assistant/lines.ts) keeps the files of a reply out of the flow while it is written.
   They would move down with every word. What has changed so far stands [under the work](128-work-inside-a-reply.md). The [column beside it](90-results-desk.md) has them from the start.
@@ -39,7 +39,7 @@ longer cuts a stretch of work in two. It is mentioned only of a turn that is ove
 The acts of an answer appear under its last words, and the end of the turn takes them over at the same height. A thought
 or a step that ends changes its words and not its place, because no mark stands before them that would have to go.
 Following, holding a line still and folding after the next question are those of
-[the flow](../../src/Daoris.UI/src/conversation/README.md).
+[the flow](../../packages/ui/src/conversation/README.md).
 
 A step that is open stays open when the next one begins. It is not taken into the line for several steps, nor into the
 line for several readings of the same kind, while it is being read.
@@ -58,8 +58,8 @@ A person looks at another conversation while an answer is written, and comes bac
 - **At the end is at the end.** Where all that is new fits the view, the reader goes along with what comes next, and it
   counts as seen.
 
-[useReadingPlace](../../src/Daoris.UI/src/conversation/core/memory.ts) notes the line and what is open, and
-[the flow](../../src/Daoris.UI/src/conversation/flow.tsx) goes back there by the same means that hold any line. The last
+[useReadingPlace](../../packages/ui/src/conversation/core/memory.ts) notes the line and what is open, and
+[the flow](../../packages/ui/src/conversation/flow.tsx) goes back there by the same means that hold any line. The last
 twenty places read are [kept for the next window](206-going-on-tomorrow.md) too.
 
 ## Type

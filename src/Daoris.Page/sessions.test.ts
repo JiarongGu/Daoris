@@ -34,7 +34,7 @@ test("a restart keeps how the list was folded, sorted and divided, and shows eve
 const page = import.meta.dirname.replaceAll("\\", "/"), server = await createServer({ configFile: false, root: page + "/src", logLevel: "error", esbuild: { jsx: "automatic" },
   optimizeDeps: { noDiscovery: true, include: [] }, resolve: components, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 after(() => server.close());
-const { ConversationList, ConversationProvider, plainListView } = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/conversation/index.ts");
+const { ConversationList, ConversationProvider, plainListView } = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/conversation/index.ts");
 
 test("a long project is cut short without hiding what waits, runs or is open, and each row says when in the fewest words", () => {
   const now = new Date(2026, 5, 10, 18, 0).getTime(), minute = 60_000;

@@ -32,13 +32,13 @@ and nothing more is one thin line.
 
 ## The parts of a long answer
 
-- [sections](../../src/Daoris.UI/src/conversation/core/sections.ts) takes the headings the writer gave. One title over
+- [sections](../../packages/ui/src/conversation/core/sections.ts) takes the headings the writer gave. One title over
   all of it is not a part, and neither is a line in a code block. An answer still being written has no parts yet.
 - The bar at the top names the part being read after the question. Pressing it goes to the beginning of that part.
 - The outline lists the parts under the question being read, and only there. It appears from three questions, or for a
   single one whose answer has three parts.
 - The bar, the outline and the place a jump leads to agree, because all three use
-  [one line](../../src/Daoris.UI/src/conversation/core/follow.ts), right below the bar. Over the last screen it comes down
+  [one line](../../packages/ui/src/conversation/core/follow.ts), right below the bar. Over the last screen it comes down
   to the foot, so that a short last answer has its turn. What was pressed in the outline stays marked until the reader
   moves on.
 
@@ -48,7 +48,7 @@ Work that was handed out comes back when it is done, and by then the person may 
 keeps the order in which things happened. What answers what is told on top of it.
 
 A question is answered by what stands below it, until a turn begins with replies. Such a turn answers whatever the
-parts were handed out for. [story](../../src/Daoris.UI/src/conversation/core/story.ts) works that out once for a list of
+parts were handed out for. [story](../../packages/ui/src/conversation/core/story.ts) works that out once for a list of
 entries, and the bar, the outline, the parts of an answer and the folding all read it from there.
 
 | Where | What it says |

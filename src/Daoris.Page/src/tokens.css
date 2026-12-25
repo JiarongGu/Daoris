@@ -1,6 +1,6 @@
 /* The window's tokens: roles and values, with the contrast table that holds them (`check-css.test.ts`). Components name ROLES, never a
    value; only this file holds one (`check-css.ts`).
-   The colours are the independent components' own (`Daoris.UI/src/foundation/tokens.css`), so a control of either design reads as one window;
+   The colours are the independent components' own (`packages/ui/src/foundation/tokens.css`), so a control of either design reads as one window;
    a test holds the shared ones equal. Neutral greys, and one blue accent for the act that moves the work on, the focus ring and what is
    under way; amber (`you`) for what waits on the owner and nothing else; a crimson red (`fail`) for a failure alone; green (`ok`) for an
    outcome, never a large fill. Where you are (`selected`) and what the pointer is over (`hover`) are greys, so a long list stays calm. There

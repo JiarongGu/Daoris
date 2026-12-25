@@ -1152,7 +1152,7 @@
       "id": "documents",
       "references": [],
       "paths": [
-        "src/Packages/Daoris.Documents/"
+        "packages/documents/"
       ],
       "tests": [],
       "ceiling": {
@@ -1165,7 +1165,7 @@
       "id": "ui",
       "references": [],
       "paths": [
-        "src/Daoris.UI/"
+        "packages/ui/"
       ],
       "tests": [],
       "ceiling": {

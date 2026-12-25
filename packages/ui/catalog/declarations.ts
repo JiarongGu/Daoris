@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import ts from "typescript";
 import type { Plugin } from "vite";
 
@@ -16,11 +17,12 @@ interface Entry {
 
 // Collect the public value signatures from the same barrels consumers import. No TypeScript runtime in the browser.
 function describe() {
-  const config = ts.readConfigFile("tsconfig.json", ts.sys.readFile);
-  const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, ".");
-  const program = ts.createProgram(["src/index.ts"], options);
+  const library = join(import.meta.dirname, ".."), entry = join(library, "src/index.ts");
+  const config = ts.readConfigFile(join(library, "tsconfig.json"), ts.sys.readFile);
+  const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, library);
+  const program = ts.createProgram([entry], options);
   const checker = program.getTypeChecker();
-  const root = program.getSourceFile("src/index.ts");
+  const root = program.getSourceFile(entry);
   const result: Record<string, Record<string, Entry>> = {};
   if (!root) return result;
   const note = (symbol: ts.Symbol) => ts.displayPartsToString(symbol.getDocumentationComment(checker));

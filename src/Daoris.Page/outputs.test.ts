@@ -13,7 +13,7 @@ before(async () => {
   const page = import.meta.dirname.replaceAll("\\", "/");
   server = await createServer({ configFile: false, root: page + "/src", logLevel: "error", esbuild: { jsx: "automatic" }, optimizeDeps: { noDiscovery: true, include: [] },
     resolve: components, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-  library = await server.ssrLoadModule("/@fs/" + page + "/../Daoris.UI/src/outputs/index.ts") as Library;
+  library = await server.ssrLoadModule("/@fs/" + page + "/../../packages/ui/src/outputs/index.ts") as Library;
 });
 after(() => server.close());
 
@@ -153,7 +153,7 @@ test("a reader counts what was handed over, and says where the whole of it is on
 });
 
 test("a single changed file is read without a list of files, and several keep it", async () => {
-  const { parsePatch } = await server.ssrLoadModule("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../Daoris.UI/src/developer/index.ts") as typeof import("@daoris/ui/developer");
+  const { parsePatch } = await server.ssrLoadModule("/@fs/" + import.meta.dirname.replaceAll("\\", "/") + "/../../packages/ui/src/developer/index.ts") as typeof import("@daoris/ui/developer");
   const review = (...names: string[]) => drawn(library.OutputContentView, { look: "reader", item: item("change", "late", { kind: "change" }),
     content: { type: "changes", files: parsePatch(names.map(name => `--- a/${name}\n+++ b/${name}\n@@ -1 +1 @@\n-April\n+March\n`).join("")) } }, []).html;
   const one = review("calendar.md"), two = review("calendar.md", "notes.md");

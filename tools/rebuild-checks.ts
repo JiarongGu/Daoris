@@ -10,7 +10,7 @@ import { runTimed } from "./timed.mjs";
 import { carriedFiles } from "./worktree-setup.mjs";
 
 const kitDir = import.meta.dirname;
-const documents = "src/Packages/Daoris.Documents/";
+const documents = "packages/documents/", ui = "packages/ui/";
 const slnx = "Daoris.Rebuild.slnx", pageDir = "src/Daoris.Page/", doctrineProject = "src/Daoris.Doctrine/Daoris.Doctrine.csproj";
 /** The doctrine executable its build makes, from a tree's root. */
 export const doctrineDll = join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
@@ -161,8 +161,9 @@ export function selection(root: string, { files, changed }: Pick<Tree, "files" |
     doctrine: whole("doctrine", solution),
     test: projects.filter((project) => /\.Tests\.csproj$/i.test(project)).map(tested),
     // Vite resolves the component alias and loads groups dynamically in the page suites.
-    "page-tests": page ? [suite("page-tests", [pageDir, "src/Daoris.UI/src/", ...readers, ...testReads(root, pageTests)])] : [],
+    "page-tests": page ? [suite("page-tests", [pageDir, ui + "src/", ...readers, ...testReads(root, pageTests)])] : [],
     "documents-tests": files.has(documents + "package.json") ? [suite("documents-tests", readers)] : [],
+    "ui-tests": files.has(ui + "package.json") ? [suite("ui-tests", [ui + "src/", ui + "tests/"])] : [],
     "kit-tests": paths.filter((path) => /^tools\/rebuild\/[^/]+\.test\.(ts|mjs)$/.test(path)).map((path) => suite(path, testReads(root, [path]))),
   };
 }
@@ -258,6 +259,7 @@ export async function plan(dir: string, options: Options = {}) {
     test,
     "page-tests": one([process.execPath, "--test", "--test-concurrency=" + workers(), pageDir]),
     "documents-tests": one([process.execPath, "--test", "--test-concurrency=" + workers(), documents + "src"]),
+    "ui-tests": one([process.execPath, "--test", "--test-concurrency=" + workers(), ui + "tests/*.test.ts"]),
     "kit-tests": kit,
   };
 

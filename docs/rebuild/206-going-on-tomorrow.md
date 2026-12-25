@@ -38,7 +38,7 @@ Nothing here adds a page, a list or a setting. Where nothing was left, nothing i
 |---|---|
 | [lately](../../src/Daoris.Page/src/core/lately.ts) | Keeps the last twenty places on this computer, each with the line it was read at. What does not read is left out, one place at a time |
 | [Store](../../src/Daoris.Page/src/core/store.ts) | `leave` notes the line and `resume` asks the host for the last place, reaching back to that line |
-| [useReadingPlace](../../src/Daoris.UI/src/conversation/core/memory.ts) | `onRest` tells where the reader stopped: after 0.4 s without moving, on leaving, and when the window closes |
+| [useReadingPlace](../../packages/ui/src/conversation/core/memory.ts) | `onRest` tells where the reader stopped: after 0.4 s without moving, on leaving, and when the window closes |
 | [drafts](../../src/Daoris.Page/src/core/drafts.ts) | Keeps the form that hands work on. Every other form still ends with the window |
 | [unsent](../../src/Daoris.Page/src/core/unsent.ts) | The one answer to what waits unsent, for the list and for the line over the box |
 | [successor](../../src/Daoris.Page/src/core/team.ts) | Who holds the task a conversation worked on, or wrote its result. A helper or a reader never had the work and has none |

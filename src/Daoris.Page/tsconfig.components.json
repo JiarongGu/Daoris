@@ -1,10 +1,10 @@
 {
-  "extends": "../Daoris.UI/tsconfig.json",
+  "extends": "../../packages/ui/tsconfig.json",
   "compilerOptions": {
     "composite": true,
     "noEmit": false,
     "emitDeclarationOnly": true,
-    "rootDir": "../Daoris.UI/src",
+    "rootDir": "../../packages/ui/src",
     "outDir": "./node_modules/.cache/components",
     "tsBuildInfoFile": "./node_modules/.cache/components.tsbuildinfo",
     "paths": {
@@ -12,7 +12,7 @@
         "./node_modules/@daoris/documents/src/index.ts"
       ],
       "@daoris/ui/*": [
-        "../Daoris.UI/src/*/index.ts"
+        "../../packages/ui/src/*/index.ts"
       ],
       "react": [
         "./node_modules/@types/react/index.d.ts"
@@ -32,6 +32,6 @@
     }
   },
   "include": [
-    "../Daoris.UI/src"
+    "../../packages/ui/src"
   ]
 }
