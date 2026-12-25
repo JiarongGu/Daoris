@@ -35,8 +35,8 @@ const stuckStates = 3;    // this many different states without an answer is a f
 const before = `globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { renderers: new Map(), supportsFiber: true, inject: () => 1, onCommitFiberRoot() {}, onCommitFiberUnmount() {} };
 addEventListener("error", ({ message }) => { const said = document.documentElement.dataset; said.fault ??= message; said.fixtureState ??= "error"; });`;
 
-/// The gallery with the React that ships, in a handful of files. React's development build took about a third of a run's processor time, and what it finds it only
-/// tells the console, which nobody reads here. Names are kept for what a check says.
+/// The gallery with the React that ships, in a handful of files. React's development build took about a third of a run's processor time. It warns on a console
+/// that nobody reads here. It also stops a component that writes to its own props or style, which a check no longer sees. Names are kept for what a check says.
 export async function buildGallery(): Promise<Site> {
   process.env.NODE_ENV = "production";
   const { build } = await import("vite"), root = join(import.meta.dirname, "src");
