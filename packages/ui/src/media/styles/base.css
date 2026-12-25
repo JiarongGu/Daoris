@@ -44,22 +44,7 @@
   animation: var(--du-motion-fade) 0.25s;
 }
 
-.du-media-badge {
-  position: absolute;
-  right: var(--du-space-1h);
-  bottom: var(--du-space-1h);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-1);
-  padding: var(--du-space-half) var(--du-space-1h);
-  border-radius: var(--du-radius-xs);
-  background: var(--du-media-scrim);
-  color: var(--du-on-media);
-  font-size: var(--du-text-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--du-leading-normal);
-  pointer-events: none;
-}
+.du-media-badge { position: absolute; right: var(--du-space-1h); bottom: var(--du-space-1h); pointer-events: none; }
 
 .du-media-bar {
   display: inline-flex;

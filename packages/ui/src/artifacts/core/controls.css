@@ -19,10 +19,6 @@
 /* ---- 下拉 ---- */
 
 /* ---- 数字 ---- */
-.du-artifacts-number { display: flex; align-items: center; gap: var(--du-space-1); height: var(--du-control-md); padding: 0 var(--du-space-1); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background-color: var(--du-surface); color: var(--du-subtle); }
-.du-artifacts-number:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-artifacts-number input { flex: 1; width: 40px; min-width: 0; padding: 0; appearance: textfield; border: 0; outline: none; background: none; color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); font-variant-numeric: tabular-nums; text-align: center; }
-.du-artifacts-number input::-webkit-inner-spin-button { display: none; }
 
 /* ---- 颜色 ---- */
 .du-artifacts-colors { display: flex; flex-wrap: wrap; gap: var(--du-space-2); }

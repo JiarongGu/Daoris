@@ -1,3 +1,4 @@
+import { Area as TextBox } from "../../foundation/input.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
@@ -84,8 +85,8 @@ function NoteBox({ label, placeholder, submit, onSubmit, onCancel, autoFocus = t
   const act = useAct(onSubmit);
   const send = async () => { if (text.trim() && await act.run(text.trim())) setText(""); };
   return (
-    <div className="du-artifacts-notebox">
-      <textarea rows={2} value={text} aria-label={label} placeholder={placeholder} {...(autoFocus ? { "data-autofocus": true } : {})} readOnly={act.busy} onChange={(event) => setText(event.target.value)}
+    <div className="du-foundation-field du-artifacts-notebox" data-stack>
+      <TextBox bare size="sm" value={text} aria-label={label} placeholder={placeholder} {...(autoFocus ? { "data-autofocus": true } : {})} readOnly={act.busy} onChange={setText}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); void send(); } }} />
       {act.problem && <p role="alert">{act.problem}</p>}
       <div>

@@ -1,4 +1,5 @@
 /* 账号与各自的额度。每段额度单独画，不相加，没有报告的写明没有报告。 */
+import { Badge } from "../../foundation/status.tsx";
 import { IconButton, Button, TextButton } from "../../foundation/button.tsx";
 import { useNow, useRoving } from "../../foundation/hooks.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
@@ -70,7 +71,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
             <div key={id} className="du-prompt-account" data-state={state}>
               <button type="button" role="radio" aria-checked={value === id} aria-disabled={can ? undefined : true} tabIndex={value === id ? 0 : -1} className="du-prompt-account-main" onClick={() => { if (can) onChange(id); }}>
                 {renderIcon(account.icon ?? "person", "md")}
-                <span className="du-prompt-account-name"><span>{account.name}{account.plan && <span className="du-prompt-tag">{account.plan}</span>}</span>
+                <span className="du-prompt-account-name"><span>{account.name}{account.plan && <Badge size="sm" tone="accent">{account.plan}</Badge>}</span>
                   <small data-state={state}>{mixed && account.maker ? `${account.maker} · ` : ""}{words.account.states[state]}{account.note ? ` · ${account.note}` : ""}</small></span>
                 <span className="du-prompt-radio" aria-hidden="true" />
               </button>

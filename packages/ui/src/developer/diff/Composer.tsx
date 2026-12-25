@@ -1,4 +1,5 @@
 /** 写评论：Ctrl+回车发出，Esc 收起；写了字再按 Esc 先问一句，不丢已写的内容。 */
+import { Area } from "../../foundation/input.tsx";
 import { use, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../parts/icons.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
@@ -7,6 +8,7 @@ import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
@@ -106,7 +108,7 @@ export function Composer({
   };
 
   return (
-    <div className="du-developer-composer" onKeyDown={press} data-busy={busy || undefined}>
+    <div className="du-foundation-field du-developer-composer" data-stack data-size="sm" onKeyDown={press} data-busy={busy || undefined}>
       <div className="du-developer-composer-bar">
         {place && <span className="du-developer-composer-place" id={`${id}-place`}>{place}</span>}
         <span className="du-developer-tools">
@@ -118,10 +120,10 @@ export function Composer({
         </span>
       </div>
       {view === "write" ? (
-        <textarea
-          ref={area} value={text} rows={3} readOnly={busy} placeholder={placeholder ?? words.commentPlaceholder}
+        <Area
+          bare size="sm" ref={area} value={text} minRows={3} maxRows={16} readOnly={busy} placeholder={placeholder ?? words.commentPlaceholder}
           aria-label={placeholder ?? words.comment} aria-describedby={place ? `${id}-place` : undefined} aria-invalid={over || undefined}
-          onChange={(event) => write(event.target.value)}
+          onChange={write}
         />
       ) : <div className="du-developer-composer-preview"><CommentBody body={text} language={language} original={original} /></div>}
       {problem && <p className="du-developer-composer-problem" role="alert">{words.notSent}{problem && `：${problem}`}</p>}

@@ -4,18 +4,6 @@
 .du-data-on { --_fill: var(--du-selected); --_ink: var(--du-ink); }
 .du-data-page:focus-visible, .du-data-chip button:focus-visible, .du-data-views button:focus-visible, .du-data-legend button:focus-visible, .du-data-fold:focus-visible, .du-data-quick button:focus-visible, .du-data-trail button:focus-visible, .du-data-treemap-trail button:focus-visible, .du-data-hint:focus-visible { outline: 2px solid var(--du-accent); }
 
-.du-data-search { display: inline-flex; align-items: center; gap: var(--du-space-2); min-width: 0; height: var(--du-control-sm); padding: 0 var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: var(--du-surface); color: var(--du-faint); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
-.du-data-search:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-data-search input { flex: 1; min-width: 0; width: 160px; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); }
-.du-data-search input::placeholder { color: var(--du-faint); }
-.du-data-search input::-webkit-search-cancel-button { display: none; }
-
-.du-data-input {
-  width: 100%; min-width: 0; height: var(--du-control-sm); padding: 0 var(--du-space-2); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-sm); background: var(--du-surface); color: var(--du-ink); font: inherit; font-size: var(--du-text-sm); font-variant-numeric: tabular-nums;
-}
-.du-data-input:focus { outline: none; border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-data-input[aria-invalid] { border-color: var(--du-danger); }
-
 .du-data-mini { display: grid; gap: var(--du-space-1); min-width: 0; }
 .du-data-mini label { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-data-count { color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); font-variant-numeric: tabular-nums; }

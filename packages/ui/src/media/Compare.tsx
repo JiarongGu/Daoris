@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Button } from "../foundation/button.tsx";
@@ -132,10 +133,10 @@ export function Compare({
         {!failed && (way === "side" ? (
           <>
             <div ref={zoom.frame} className="du-media-compare-half" tabIndex={0} role="group" aria-label={names[0]} {...zoom.handlers}>
-              {layer(before)}<span className="du-media-badge" data-corner="start">{names[0]}</span>
+              {layer(before)}<Badge variant="media" className="du-media-badge" data-corner="start">{names[0]}</Badge>
             </div>
             <div ref={zoom.frame} className="du-media-compare-half" tabIndex={0} role="group" aria-label={names[1]} {...zoom.handlers}>
-              {layer(after)}<span className="du-media-badge" data-corner="end">{names[1]}</span>
+              {layer(after)}<Badge variant="media" className="du-media-badge" data-corner="end">{names[1]}</Badge>
             </div>
           </>
         ) : (
@@ -143,8 +144,8 @@ export function Compare({
             {layer(before)}
             <div className="du-media-compare-upper" style={upper}>{layer(after)}</div>
             {way !== "difference" && <>
-              <span className="du-media-badge" data-corner="start" style={{ opacity: sliding ? (share < 8 ? 0 : 1) : 1 - share / 100 }}>{names[0]}</span>
-              <span className="du-media-badge" data-corner="end" style={{ opacity: sliding ? (share > 92 ? 0 : 1) : share / 100 }}>{names[1]}</span>
+              <Badge variant="media" className="du-media-badge" data-corner="start" style={{ opacity: sliding ? (share < 8 ? 0 : 1) : 1 - share / 100 }}>{names[0]}</Badge>
+              <Badge variant="media" className="du-media-badge" data-corner="end" style={{ opacity: sliding ? (share > 92 ? 0 : 1) : share / 100 }}>{names[1]}</Badge>
             </>}
             {sliding && ready && (
               <div className="du-media-compare-line" data-zoom-ignore="" tabIndex={0} role="slider" aria-label={words.divider} aria-orientation="horizontal"

@@ -76,8 +76,7 @@ code.du-developer-term-title { font-family: var(--du-font-mono); font-weight: va
 .du-developer-term-over { position: absolute; top: 4px; right: 18px; z-index: 6; margin: 0; padding: 1px; border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: var(--du-raised); opacity: 0; pointer-events: none; transition: opacity var(--du-fast); }
 .du-developer-terminal:is(:hover, :focus-within) > .du-developer-body > .du-developer-term-over { opacity: 1; pointer-events: auto; }
 
-.du-developer-to-end { position: absolute; bottom: 14px; left: 50%; z-index: 6; display: inline-flex; align-items: center; gap: var(--du-space-1h); padding: var(--du-space-1) var(--du-space-3) var(--du-space-1) var(--du-space-2h); border: 1px solid var(--du-line); border-radius: var(--du-radius-full); background: var(--du-raised); box-shadow: var(--du-shadow-2); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; transform: translateX(-50%); animation: var(--du-motion-rise); }
-.du-developer-to-end:hover { border-color: var(--du-line-strong); }
+.du-developer-to-end { position: absolute; bottom: 14px; left: 50%; z-index: 6; transform: translateX(-50%); animation: var(--du-motion-rise); }
 
 /* ---------- 命令卡片 ---------- */
 

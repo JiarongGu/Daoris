@@ -13,6 +13,7 @@ import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Section } from "../parts/basics.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
+import "../../foundation/input.css";
 import "../parts/parts.css";
 import "./continuity.css";
 import { Segments } from "../../foundation/segments.tsx";
@@ -178,7 +179,7 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
   const use = (hit: RecallHit) => { if (onUse && !hit.used) void task.run(() => onUse(hit)); };
   return (
     <Section id={id} className={className} title={w.title}>
-      <div className="du-context-search">
+      <div className="du-foundation-field">
         <Icon name="search" size="md" />
         <input role="combobox" aria-expanded={shown.length > 0} aria-controls={list} aria-activedescendant={shown.length ? `${list}-${active}` : undefined} aria-label={w.label} aria-busy={state.busy || undefined} placeholder={w.placeholder} autoComplete="off" spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {

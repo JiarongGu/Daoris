@@ -231,9 +231,7 @@ export function TerminalView(props: TerminalViewProps) {
           {rows.count === 0 && <div className="du-developer-term-none">{words.nothingLeft}</div>}
           {toolbar === "over" && <div className="du-developer-tools du-developer-term-over">{long && searching}{copying}{growing}</div>}
           {!following && (running || unread > 0) && (
-            <button type="button" className="du-developer-to-end" onClick={() => reading.follow(true)}>
-              <Icon name="arrowDown" size="sm" />{unread ? words.newLines(unread) : words.toEnd}
-            </button>
+            <Button size="sm" variant="raised" icon="arrowDown" className="du-developer-to-end" onClick={() => reading.follow(true)}>{unread ? words.newLines(unread) : words.toEnd}</Button>
           )}
         </div>
       )}

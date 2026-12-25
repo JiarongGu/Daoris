@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { Input } from "../foundation/input.tsx";
 import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { useId, useMemo, useRef, useState } from "react";
@@ -225,7 +226,7 @@ export function VersionHistory(props: VersionHistoryProps) {
             ) : (
               <strong title={formatFullTime(version.at)}>{version.name ?? formatTimeOfDay(version.at)}</strong>
             )}
-            {isCurrent && <span className="du-files-version-badge">现在的</span>}
+            {isCurrent && <Badge size="sm" tone="accent">现在的</Badge>}
             {version.pinned && <Icon name="pin" size="xs" className="du-files-version-pin" label="一直留着" />}
           </div>
           <p className="du-files-version-meta">

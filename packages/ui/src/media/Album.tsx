@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { arrange, neighbour, type AlbumLayout } from "./core/geometry.ts";
@@ -163,7 +164,7 @@ export function Album({
             <>
               <img src={item.thumb ?? item.src} alt="" loading={height === undefined ? "lazy" : "eager"} decoding="async" draggable={false} />
               {selectable && <span className="du-media-tile-mark" data-mark="" aria-hidden="true"><Icon name="check" size="sm" /></span>}
-              {item.badge && <span className="du-media-badge">{item.badge}</span>}
+              {item.badge && <Badge size="sm" variant="media" className="du-media-badge">{item.badge}</Badge>}
               {item.title && <span className="du-media-tile-name" aria-hidden="true">{item.title}</span>}
             </>
           );

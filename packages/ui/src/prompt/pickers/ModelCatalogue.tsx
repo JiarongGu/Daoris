@@ -3,6 +3,7 @@
   点一行和上下键是同一件事，都是“看中它”；回车、双击或下面的按钮才算定下来。返回、取消都不改原来的选择。
   窄的时候厂商横着排，能调的另起一页，那一页有返回。
 */
+import { Badge } from "../../foundation/status.tsx";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Avatar } from "../../foundation/avatar.tsx";
@@ -335,7 +336,7 @@ const ModelRow = memo(function ModelRow({ row, id, active, inUse, mixed, two, tw
           <span className="du-prompt-model-name" title={model?.name ?? own?.name}><Marked text={(model?.name ?? own?.name)!} ranges={ranges} /></span>
           {twin && <code>{codeOf(model!)}</code>}
           {inUse && <span className="du-prompt-model-now">{words.model.inUse}</span>}
-          {model?.tags?.map(tag => <span key={tag} title={tag} className="du-prompt-tag">{tag}</span>)}
+          {model?.tags?.map(tag => <Badge key={tag} size="sm" tone="accent" title={tag}>{tag}</Badge>)}
         </span>
         {two && detail && <span className="du-prompt-model-detail">{detail}</span>}
       </span>

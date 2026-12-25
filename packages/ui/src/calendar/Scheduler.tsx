@@ -2,6 +2,7 @@
   可以直接操作的日程：日、三日、工作周、周、月、列表、全年。
   数据由使用者保管。每次操作给出一条变更，返回 Promise 时先照改过的样子画出来，失败了退回并说明。
 */
+import { Chip } from "../foundation/chip.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -315,7 +316,7 @@ export function Scheduler(props: SchedulerProps) {
         )}
         {unassigned.length > 0 && (
           <div className="du-calendar-banner" data-tone="quiet"><span>有 {unassigned.length} 项没有指定安排给谁</span>
-            {unassigned.slice(0, 3).map((item) => <button key={item.key} type="button" className="du-calendar-chip" data-occurrence={item.key} onClick={() => context.onOpen(item)}>{eventTitle(item.event)}</button>)}
+            {unassigned.slice(0, 3).map((item) => <Chip key={item.key} size="xs" data-occurrence={item.key} onClick={() => context.onOpen(item)}>{eventTitle(item.event)}</Chip>)}
           </div>
         )}
         {error ? (

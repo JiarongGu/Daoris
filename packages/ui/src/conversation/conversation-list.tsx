@@ -544,7 +544,7 @@ export function ConversationList({
           </>}
         {status === "ready" && (asking ? !!hits && !searching : true) && hasMore && onLoadMore && <Button size="sm" variant="ghost" className="du-conversation-list-load" busy={more.busy} onClick={() => void more.run()}>{say.loadMore}</Button>}
       </div>
-      {where && !carrying && <button type="button" className="du-conversation-list-locate" data-side={where} onClick={() => { if (current) { refocus.current = current; reveal(current); } }}><Icon name={where === "above" ? "arrowUp" : where === "below" ? "arrowDown" : "target"} size="sm" />{own.locate}</button>}
+      {where && !carrying && <Button size="xs" variant="raised" icon={where === "above" ? "arrowUp" : where === "below" ? "arrowDown" : "target"} className="du-conversation-list-locate" data-side={where} onClick={() => { if (current) { refocus.current = current; reveal(current); } }}>{own.locate}</Button>}
       {/* Laid over the list, so that nothing moves under the pointer as a drag begins. */}
       {carrying && !groups.some(({ kind }) => kind === "pinned") && <div className="du-conversation-list-zone" data-drop="pinned" data-over={over === "pinned" || undefined}><Icon name="pin" size="sm" />{own.dropPin}</div>}
       {carrying && <div className="du-conversation-list-zone" data-drop="new" data-over={landing?.on === "new" || undefined}><Icon name="folderPlus" size="sm" />{own.dropNew}</div>}

@@ -1,4 +1,5 @@
 /** 变更文件清单：目录树或平铺，能筛，标出已看过与评论数。 */
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
@@ -95,16 +96,8 @@ export function ChangeTree({
     <div className={cx("du-developer-changes", className)}>
       {filterable && (
         <div className="du-developer-changes-bar">
-          <label className="du-developer-filter-field">
-            <Icon name="filter" size="sm" />
-            <input
-              value={text} placeholder={words.filterFiles} aria-label={words.filterFiles} onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && text) { event.stopPropagation(); setText(""); }
-                else if (event.key === "ArrowDown") { event.preventDefault(); root.current?.focus(); }
-              }}
-            />
-          </label>
+          <SearchField size="sm" label={words.filterFiles} value={text} onChange={setText}
+            onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); root.current?.focus(); } }} />
           <Segments size="sm"
             iconOnly label={words.listLayout} value={layout} onChange={(next) => { setOwnLayout(next); onLayoutChange?.(next); }}
             options={[{ value: "tree", label: words.asTree, icon: "tree" }, { value: "list", label: words.asList, icon: "list" }]}

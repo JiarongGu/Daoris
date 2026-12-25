@@ -30,7 +30,6 @@
 .du-prompt-request > header small { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-prompt-request > header h3 { margin: 0; font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); line-height: var(--du-leading-dense); overflow-wrap: anywhere; }
 .du-prompt-request > header time { flex: none; color: var(--du-warning-ink); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
-.du-prompt-risk { display: inline-flex; align-items: center; flex: none; gap: var(--du-space-1); padding: var(--du-space-half) var(--du-space-2); border-radius: var(--du-radius-full); background-color: var(--du-danger-soft); color: var(--du-danger-ink); font-size: var(--du-text-xs); }
 
 .du-prompt-request-target { display: flex; align-items: flex-start; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-code-bg); color: var(--du-subtle); }
 .du-prompt-request-target svg { flex: none; margin-top: var(--du-space-1); }

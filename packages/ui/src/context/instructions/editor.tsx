@@ -102,7 +102,7 @@ export function InstructionEditor({
           {incoming.by && w.incomingBy(incoming.by.name)}{w.incomingNote}
         </Callout>
       )}
-      <div className="du-context-editor-frame" data-over={over || undefined}>
+      <div className="du-foundation-field" data-stack data-tone={over ? "danger" : undefined}>
         <Area bare ref={input} aria-label={label ?? w.title} aria-describedby={status} value={text} readOnly={readOnly} minRows={minRows} maxRows={26} spellCheck={false} placeholder={placeholder ?? w.placeholder} onChange={setText} />
         <footer className="du-context-editor-bar">
           <Meta id={status} className="du-context-grow">

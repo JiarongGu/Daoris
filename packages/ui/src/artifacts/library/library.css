@@ -4,10 +4,6 @@
 
 .du-artifacts-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); }
 .du-artifacts-filters > i { width: 1px; height: 16px; margin: 0 var(--du-space-1); background-color: var(--du-line); }
-.du-artifacts-filter { display: inline-flex; align-items: center; gap: var(--du-space-1h); height: var(--du-control-sm); padding: 0 var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius-full); background: none; color: var(--du-subtle); cursor: pointer; font: inherit; font-size: var(--du-text-sm); white-space: nowrap; transition: background-color var(--du-fast), color var(--du-fast); }
-.du-artifacts-filter:hover { background-color: var(--du-hover); color: var(--du-ink); }
-.du-artifacts-filter[aria-pressed="true"] { border-color: transparent; background-color: var(--du-ink); color: var(--du-bg); }
-.du-artifacts-filter:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 2px; }
 
 .du-artifacts-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: var(--du-space-4); margin: 0; padding: 0; list-style: none; }
 .du-artifacts-tile { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); transition: border-color var(--du-fast), box-shadow var(--du-normal); }

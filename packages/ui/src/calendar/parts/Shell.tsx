@@ -1,6 +1,8 @@
+import { cx } from "../../foundation/utils.ts";
 import { useId, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { segmentNodes } from "./Segments.tsx";
+import "../../foundation/input.css";
 import "../styles/base.css";
 
 export type FieldSize = "sm" | "md" | "lg";
@@ -72,7 +74,7 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
           {label}{required && <span className="du-calendar-required" aria-hidden="true">必填</span>}
         </span>
       )}
-      <div ref={boxRef} className="du-calendar-box" data-segments="" onPointerDown={land}>
+      <div ref={boxRef} className={cx("du-foundation-field du-calendar-box", disabled && "is-disabled", readOnly && "is-readonly")} data-size={size} data-tone={wrong ? "danger" : undefined} data-segments="" onPointerDown={land}>
         {icon && <span className="du-calendar-box-icon"><Icon name={icon} /></span>}
         {children}
         <span className="du-calendar-box-end">

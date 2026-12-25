@@ -2,6 +2,7 @@
   排期：一行一个人（或组、机器），一格一天。横着拖改日期，竖着拖换人，两头拖改长短，空白处拖出新的一段。
   还没排的放在下面，拖上去就排好了。
 */
+import { Chip } from "../foundation/chip.tsx";
 import { RangeInput } from "../foundation/input.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -357,8 +358,8 @@ export function Timeline(props: TimelineProps) {
           <span className="du-calendar-caption">还没排</span>
           <span className="du-calendar-chips">
             {waiting.map((item) => (
-              <button key={item.id} type="button" data-item={item.id} data-hue={item.hue} className="du-calendar-chip" data-draggable={readOnly ? undefined : ""} title={readOnly ? undefined : "拖到某个人的那一行"}
-                onPointerDown={(event) => schedule(event, item)} onKeyDown={(event) => onItemKey(event, item)} onClick={() => { if (readOnly) show(item); }}>{item.title}<span>{item.days ?? 3} 天</span></button>
+              <Chip key={item.id} size="xs" data-item={item.id} data-hue={item.hue} data-draggable={readOnly ? undefined : ""} title={readOnly ? undefined : "拖到某个人的那一行"}
+                onPointerDown={(event) => schedule(event, item)} onKeyDown={(event) => onItemKey(event, item)} onClick={() => { if (readOnly) show(item); }}>{item.title}<span>{item.days ?? 3} 天</span></Chip>
             ))}
           </span>
         </div>

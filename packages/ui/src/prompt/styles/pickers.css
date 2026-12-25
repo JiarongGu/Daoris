@@ -90,7 +90,6 @@
 .du-prompt-people .du-prompt-option-detail:has(> :is(.du-prompt-people-duty, .du-prompt-people-scope)) { display: block; }
 .du-prompt-people-duty { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .du-prompt-people-scope { display: block; overflow: hidden; color: var(--du-faint); text-overflow: ellipsis; white-space: nowrap; }
-.du-prompt-people .du-prompt-tag { background-color: var(--du-muted); color: var(--du-subtle); }
 .du-prompt-people-more { margin-inline-start: auto; }
 .du-prompt-panel > .du-prompt-people { flex: 0 1 auto; }
 

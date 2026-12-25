@@ -1,4 +1,6 @@
 /** 一串审阅评论：回复、改、删、标为已解决，没发出去的能重发。 */
+import { Chip } from "../../foundation/chip.tsx";
+import { Badge } from "../../foundation/status.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { use, useState, type ReactNode } from "react";
 import { Icon } from "../../foundation/icon.tsx";
@@ -70,12 +72,12 @@ export function ThreadCard(props: ThreadCardProps) {
       {(place || thread.outdated || thread.resolved || draft) && (
         <header>
           {place && <span className="du-developer-thread-place">{place}</span>}
-          {draft && <span className="du-developer-tag" data-tone="accent">{words.draftComment}</span>}
-          {thread.outdated && <span className="du-developer-tag" title={words.outdatedHint}>{words.outdated}</span>}
+          {draft && <Badge size="sm" tone="accent">{words.draftComment}</Badge>}
+          {thread.outdated && <Badge size="sm" title={words.outdatedHint}>{words.outdated}</Badge>}
           {thread.resolved && (
-            <button type="button" className="du-developer-tag" data-tone="success" aria-expanded="true" onClick={() => setOpened(false)}>
+            <Chip size="xs" aria-expanded="true" onClick={() => setOpened(false)}>
               {words.resolvedBy(thread.resolvedBy)}<Icon name="chevronUp" size="xs" />
-            </button>
+            </Chip>
           )}
         </header>
       )}
@@ -86,7 +88,7 @@ export function ThreadCard(props: ThreadCardProps) {
             <div>
               <div className="du-developer-comment-head">
                 <strong>{comment.author.name}</strong>
-                {comment.author.agent && <span className="du-developer-tag">AI</span>}
+                {comment.author.agent && <Badge size="sm">AI</Badge>}
                 {comment.state === "sending" ? <span className="du-developer-writing"><Spinner size="xs" />{words.sending}</span> : <Timestamp at={comment.time} />}
                 {comment.edited && <span>{words.edited}</span>}
                 <MenuButton label={words.commentActions(comment.author.name)} entries={menu(comment)} />
@@ -123,7 +125,7 @@ export function ThreadCard(props: ThreadCardProps) {
             />
           ) : (
             <>
-              {onReply && <button type="button" className="du-developer-reply" onClick={() => setReplying(true)}>{words.replyTo}</button>}
+              {onReply && <Button size="sm" block onClick={() => setReplying(true)}>{words.replyTo}</Button>}
               {onResolve && !draft && (
                 <Button size="xs" variant="ghost" icon={thread.resolved ? "undo" : "check"} busy={settle.busy} onClick={() => resolve(!thread.resolved)}>
                   {thread.resolved ? words.reopen : words.resolve}

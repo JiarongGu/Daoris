@@ -12,7 +12,6 @@
 .du-artifacts-share-domains > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); margin-top: var(--du-space-1); }
 .du-artifacts-share-domains input { flex: 1 1 140px; width: auto; min-height: var(--du-control-sm); padding-block: var(--du-space-1); }
 .du-artifacts-share-domains p, .du-artifacts-share-invite p { flex-basis: 100%; margin: 0; color: var(--du-danger); font-size: var(--du-text-xs); }
-.du-artifacts-chip { display: inline-flex; align-items: center; height: var(--du-control-sm); padding: 0 var(--du-space-1) 0 var(--du-space-2h); border-radius: var(--du-radius-md); background-color: var(--du-muted); font-size: var(--du-text-xs); }
 
 .du-artifacts-share-invite { display: flex; flex-wrap: wrap; gap: var(--du-space-2); }
 .du-artifacts-share-invite > input { flex: 1 1 160px; width: auto; }

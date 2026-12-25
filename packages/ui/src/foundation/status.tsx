@@ -7,8 +7,8 @@ import "./status.css";
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: Tone;
-  /** soft 是默认；outline 更轻；solid 只给最要紧的一个。 */
-  variant?: "soft" | "outline" | "solid";
+  /** soft 是默认；outline 更轻；solid 只给最要紧的一个；media 盖在图片和影片上。 */
+  variant?: "soft" | "outline" | "solid" | "media";
   size?: "sm" | "md";
   icon?: IconSource;
   dot?: boolean;

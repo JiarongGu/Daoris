@@ -63,7 +63,7 @@
 .du-forms-frame.is-tags[data-size="sm"] { padding: var(--du-space-half) var(--du-space-1); }
 .du-forms-frame.is-tags[data-size="lg"] { padding: var(--du-space-1) var(--du-space-2); }
 
-.du-forms-token { display: inline-flex; align-items: center; gap: var(--du-space-1); max-width: 100%; height: calc(var(--du-control-md) - 10px); padding: 0 var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-muted); color: var(--du-ink); font-size: var(--du-text-sm); transition: background var(--du-fast), box-shadow var(--du-fast); }
+.du-forms-token { display: inline-flex; align-items: center; gap: var(--du-space-1); max-width: 100%; height: calc(var(--du-control-md) - 10px); padding: 0 var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-full); background: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-sm); transition: background var(--du-fast), box-shadow var(--du-fast); }
 [data-size="sm"] .du-forms-token { height: calc(var(--du-control-sm) - 8px); padding: 0 var(--du-space-1h); font-size: var(--du-text-xs); }
 [data-size="lg"] .du-forms-token { height: calc(var(--du-control-lg) - 14px); }
 .du-forms-token:has(button) { padding-inline-end: var(--du-space-1); }
@@ -71,7 +71,7 @@
 .du-forms-token button { flex: none; display: grid; place-items: center; width: 17px; height: 17px; padding: 0; border: 0; border-radius: var(--du-radius-xs); background: none; color: var(--du-subtle); cursor: pointer; }
 .du-forms-token button:hover { background: var(--du-active); color: var(--du-ink); }
 .du-forms-token.is-aimed { background: var(--du-accent-soft); color: var(--du-accent-ink); box-shadow: inset 0 0 0 1px var(--du-accent-line); }
-.du-forms-token.is-rest { background: none; color: var(--du-subtle); padding-inline: var(--du-space-1); }
+.du-forms-token.is-rest { border-color: transparent; background: none; color: var(--du-subtle); padding-inline: var(--du-space-1); }
 .du-forms-token.is-wrong { background: var(--du-danger-soft); color: var(--du-danger-ink); }
 .du-forms-token.is-wrong button { color: inherit; }
 .du-forms-token.is-editing { padding: 0 var(--du-space-1h); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-accent); }

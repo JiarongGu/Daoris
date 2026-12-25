@@ -30,8 +30,10 @@
 .du-foundation-badge-outline { border-color: color-mix(in srgb, var(--_tone) 42%, transparent); background: none; }
 .du-foundation-badge-solid { background-color: var(--_tone); color: var(--_tone-on); }
 .du-foundation-badge-solid.du-foundation-status-neutral { background-color: var(--du-ink); }
+.du-foundation-badge-media { background-color: var(--du-media-scrim); color: var(--du-on-media); font-variant-numeric: tabular-nums; }
 .du-foundation-badge-dot { width: 6px; height: 6px; border-radius: 50%; background-color: var(--_tone); }
-.du-foundation-badge-solid > .du-foundation-badge-dot { background-color: currentColor; }
+.du-foundation-badge-solid > .du-foundation-badge-media { background-color: var(--du-media-scrim); color: var(--du-on-media); font-variant-numeric: tabular-nums; }
+.du-foundation-badge-dot { background-color: currentColor; }
 
 .du-foundation-counter {
   display: inline-grid;

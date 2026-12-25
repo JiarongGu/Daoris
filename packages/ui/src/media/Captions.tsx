@@ -151,10 +151,10 @@ export function Transcript({
         </ol>
       ) : empty ?? <Empty icon={<Icon name="captions" size="xl" />} title={words.transcriptEmpty} />}
       {lost && (
-        <button type="button" className="du-media-transcript-back" onClick={() => {
+        <Button size="sm" variant="raised" className="du-media-transcript-back" onClick={() => {
           setFollow(true);
           show(current);
-        }}>{words.transcriptFollow}</button>
+        }}>{words.transcriptFollow}</Button>
       )}
     </section>
   );

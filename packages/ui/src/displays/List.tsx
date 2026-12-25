@@ -1,3 +1,4 @@
+import { Chip } from "../foundation/chip.tsx";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TabList, TabPanel, Tabs } from "../navigation/nav/Tabs.tsx";
 import { Popover } from "../navigation/overlay/Popover.tsx";
@@ -175,7 +176,7 @@ export interface DisplayStripProps {
   className?: string;
 }
 
-function Chip({ display }: { display: Display }) {
+function Summary({ display }: { display: Display }) {
   const { words } = useHost();
   const { title, summary, icon, tone, trouble, state } = display;
   const ill = trouble !== undefined || state === "stopped";
@@ -206,7 +207,7 @@ export function DisplayStrip({ displays, label, open: given, onOpenChange, side 
         <span key={display.id} className="du-displays-chip-place" {...watch(display.id)}>
           <DisplayBoundary inline title={words.panelThrew(display.id)} resetOn={[display]}>
             <Popover open={open === display.id} onOpenChange={(on) => set(on ? display.id : null)} side={side} title={display.title} closable className="du-displays-pop"
-              trigger={<button type="button" className="du-displays-chip"><Chip display={display} /></button>}>
+              trigger={<Chip className="du-displays-chip"><Summary display={display} /></Chip>}>
               <div className="du-displays-pop-body"><DisplayPanel {...extras?.(display)} display={display} look="bare" /></div>
             </Popover>
           </DisplayBoundary>

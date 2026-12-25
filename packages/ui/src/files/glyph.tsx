@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import "./base.css";
@@ -142,7 +143,7 @@ export function FileThumb({ entry, glyphSize = 48, fit = "cover", open, classNam
         </span>
       )}
       {entry.duration !== undefined && (kind === "video" || kind === "audio") && (
-        <span className="du-files-thumb-clock">{formatClock(entry.duration)}</span>
+        <Badge size="sm" variant="media" className="du-files-thumb-clock">{formatClock(entry.duration)}</Badge>
       )}
       {children}
     </span>

@@ -3,6 +3,7 @@
   上下键移动，Home、End 到头尾，PageUp、PageDown 跳八行，回车选中。不能选的也走得到，看得到原因。
   能几个一起要的，行尾有一枚加号：点它或按 Ctrl+回车是加上或去掉，列表不关；点这一行仍是只要它。
 */
+import { Badge } from "../../foundation/status.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { matchText } from "../../forms/core/match.ts";
 import { stride } from "../../foundation/focus.ts";
@@ -127,7 +128,7 @@ export function OptionRow({ item, id, active, selected, multiple, onPick, onAlso
       <span className="du-prompt-option-body">
         <span className="du-prompt-option-line">
           <span className="du-prompt-option-label"><Marked text={item.label} ranges={item.ranges} /></span>
-          {item.tags?.map(tag => <span key={tag} className="du-prompt-tag">{tag}</span>)}
+          {item.tags?.map(tag => <Badge key={tag} size="sm" tone="accent">{tag}</Badge>)}
         </span>
         {(item.detail || item.unavailable) && <span className="du-prompt-option-detail">{item.unavailable ?? item.detail}</span>}
       </span>

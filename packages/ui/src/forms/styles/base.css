@@ -37,20 +37,7 @@
   color: var(--du-subtle);
 }
 
-.du-forms-tag {
-  flex: none;
-  padding: 0 var(--du-space-1h);
-  border-radius: var(--du-radius-full);
-  background: var(--du-accent-soft);
-  color: var(--du-accent-ink);
-  font-size: var(--du-text-xs);
-  font-style: normal;
-  font-weight: var(--du-weight-medium);
-  line-height: 18px;
-}
-
-:is(.du-forms-grip, .du-forms-inline, .du-forms-tile-open, .du-forms-tile-drop,
-.du-forms-attach-open, .du-forms-selection-all, .du-forms-chip-choice, .du-forms-language):focus-visible {
+:is(.du-forms-grip, .du-forms-inline, .du-forms-tile-open, .du-forms-tile-drop, .du-forms-attach-open, .du-forms-selection-all, .du-forms-language):focus-visible {
   outline: 2px solid var(--du-accent);
 }
 

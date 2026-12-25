@@ -104,17 +104,6 @@
 
 .du-prompt-option[aria-selected="true"] .du-prompt-option-box { border-color: var(--du-accent); background-color: var(--du-accent); color: var(--du-on-accent); }
 
-.du-prompt-tag {
-  flex: none;
-  padding: 1px var(--du-space-1h);
-  border-radius: var(--du-radius-full);
-  background-color: var(--du-accent-soft);
-  color: var(--du-accent-ink);
-  font-size: var(--du-text-2xs);
-  font-weight: var(--du-weight-medium);
-  line-height: var(--du-leading-normal);
-}
-
 .du-prompt-hit { background: none; color: var(--du-accent-ink); font-weight: var(--du-weight-strong); }
 .du-prompt-options-empty { margin: 0; padding: var(--du-space-6) var(--du-space-3h); color: var(--du-subtle); font-size: var(--du-text-sm); text-align: center; }
 

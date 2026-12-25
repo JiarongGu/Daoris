@@ -8,37 +8,6 @@
   font-size: var(--du-text-sm);
 }
 
-.du-documents-composer > textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--du-row-md);
-  max-height: 14em;
-  margin: 0;
-  padding: var(--du-space-1) var(--du-space-2);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-sm);
-  outline: none;
-  background-color: var(--du-surface);
-  color: var(--du-ink);
-  font: inherit;
-  line-height: var(--du-leading-normal);
-  overflow-y: auto;
-  resize: none;
-  field-sizing: content;
-  transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
-}
-
-.du-documents-composer[data-open] > textarea { min-height: calc(2 * 1.55em + 12px); }
-.du-documents-composer > textarea::placeholder { color: var(--du-faint); }
-
-.du-documents-composer > textarea:focus {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
-.du-documents-composer > textarea[aria-invalid] { border-color: var(--du-danger); }
-.du-documents-composer > textarea:read-only { color: var(--du-subtle); }
-
 .du-documents-composer-acts {
   display: flex;
   justify-content: flex-end;

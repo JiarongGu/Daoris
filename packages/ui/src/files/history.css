@@ -161,16 +161,6 @@
   font-weight: var(--du-weight-strong);
 }
 
-.du-files-version-badge {
-  flex: none;
-  padding: 1px var(--du-space-2);
-  border-radius: var(--du-radius-md);
-  background: var(--du-accent-soft);
-  color: var(--du-accent-ink);
-  font-size: var(--du-text-2xs);
-  line-height: 16px;
-}
-
 .du-files-version-pin {
   color: var(--du-subtle);
 }

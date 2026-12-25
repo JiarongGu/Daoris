@@ -1,7 +1,4 @@
 .du-context-editor { display: grid; gap: var(--du-space-2); container-type: inline-size; }
-.du-context-editor-frame { overflow: hidden; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-lg); background-color: var(--du-surface); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
-.du-context-editor-frame:focus-within:has(textarea:focus) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-context-editor-frame[data-over] { border-color: var(--du-danger); }
 .du-context-editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-lg); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-4); border-top: 1px solid var(--du-line); }
 .du-context-dirty { color: var(--du-warning-ink); }
 .du-context-dirty::before { content: ""; width: 6px; height: 6px; border-radius: var(--du-radius-full); background-color: var(--du-warning); }

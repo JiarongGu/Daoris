@@ -1,4 +1,5 @@
 /** 问题列表：按文件归拢，能筛、能用键盘走，回车打开所在的行。 */
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
@@ -104,11 +105,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
             ><Icon name={ICONS[kind]} size="sm" />{words.severity[kind]}<b>{counts[kind]}</b></button>
           ))}
         </div>
-        <label className="du-developer-filter-field">
-          <Icon name="filter" size="sm" />
-          <input value={filter} placeholder={words.filterProblems} aria-label={words.filterProblems} onChange={(event) => setFilter(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Escape" && filter) { event.stopPropagation(); setFilter(""); } }} />
-        </label>
+        <SearchField size="sm" label={words.filterProblems} value={filter} onChange={setFilter} />
         {busy && <span className="du-developer-writing" role="status">{words.checking}</span>}
       </header>
       {!problems.length ? <Empty icon={busy ? undefined : "success"} busy={busy} title={busy ? words.checking : words.noProblems} />

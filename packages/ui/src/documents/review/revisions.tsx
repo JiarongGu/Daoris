@@ -1,3 +1,4 @@
+import { Badge } from "../../foundation/status.tsx";
 import { Input } from "../../foundation/input.tsx";
 import { useId, useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Button, ConfirmButton, IconButton } from "../../foundation/button.tsx";
@@ -53,7 +54,7 @@ export function RevisionCard({ revision, active, onActivate, lost, onAccept, onR
       }}>
       <header>
         <Byline person={author} at={at} />
-        <span id={name} className="du-documents-revision-kind">{words.revisionKind[kind]}</span>
+        <Badge id={name} size="sm">{words.revisionKind[kind]}</Badge>
       </header>
       <p className="du-documents-revision-text"><TextDiff before={anchor.quote} after={insert} /></p>
       {reason && <p className="du-documents-revision-reason">{reason}</p>}

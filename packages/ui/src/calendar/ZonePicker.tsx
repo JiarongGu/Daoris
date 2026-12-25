@@ -7,6 +7,7 @@ import { isComposing, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings, useNow } from "./parts/settings.tsx";
 import { useShellIds, type FieldProps } from "./parts/Shell.tsx";
+import "../foundation/input.css";
 import "./styles/base.css";
 
 export type ZonePickerProps = Pick<FieldProps, "label" | "hideLabel" | "help" | "error" | "size" | "disabled" | "name" | "className"> & {
@@ -34,7 +35,7 @@ export function ZonePicker(props: ZonePickerProps) {
   return (
     <div className={`du-calendar-field ${className}`} data-size={size} data-invalid={error ? "" : undefined}>
       <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</span>
-      <button ref={button} type="button" className="du-calendar-zone-button" data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
+      <button ref={button} type="button" className="du-foundation-field du-calendar-zone-button" data-size={size} data-bare={quiet || undefined} data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${label}：${zoneCity(value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>
         <Icon name="globe" size={quiet ? "sm" : "md"} />
         <span className="du-calendar-zone-name">{zoneCity(value)}</span>

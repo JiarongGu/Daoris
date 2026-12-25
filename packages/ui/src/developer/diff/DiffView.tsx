@@ -2,6 +2,7 @@
  * 一份文件的变更：统一与左右两种排法，块间折叠，词级标出，行上评论，逐块取舍。
  * 可以自己滚动，也可以交给外层一起滚（`scroller`），多份文件连着看时用后一种。
  */
+import { Badge } from "../../foundation/status.tsx";
 import {
   memo, useCallback, useImperativeHandle, useId, useMemo, useRef, useState,
   type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref,
@@ -641,7 +642,7 @@ function HunkBar({ row, id, current, picked, onOpen, onRequestContext, decision,
             : <span>{words.hiddenLines(hidden)}</span>)}
         {hidden === 0 && hunk?.unnumbered && <span aria-hidden="true">⋯</span>}
         {hunk?.heading && <code title={hunk.heading}>{hunk.heading}</code>}
-        {row.comments > 0 && <span className="du-developer-tag"><Icon name="chat" size="xs" />{words.commentCount(row.comments)}</span>}
+        {row.comments > 0 && <Badge size="sm" icon="chat">{words.commentCount(row.comments)}</Badge>}
       </span>
       {hunk && (onDecide || actions) && (
         <span role="gridcell" className="du-developer-hunk-actions">

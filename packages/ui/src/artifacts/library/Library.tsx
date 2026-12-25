@@ -1,3 +1,4 @@
+import { Chip } from "../../foundation/chip.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useKind, KindMark } from "../artifact/kind.tsx";
@@ -165,7 +166,7 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
 }
 
 export function FilterChip({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon?: ReactNode; children: ReactNode }) {
-  return <button type="button" aria-pressed={on} className="du-artifacts-filter" onClick={onClick}>{icon}{children}</button>;
+  return <Chip selected={on} onClick={onClick}>{icon}{children}</Chip>;
 }
 
 function KindChip({ kind, on, onClick }: { kind: ArtifactKind; on: boolean; onClick: () => void }) {

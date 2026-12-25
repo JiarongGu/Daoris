@@ -1,3 +1,4 @@
+import { Badge, Counter } from "../foundation/status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
@@ -424,7 +425,7 @@ export function AssetBoard(props: AssetBoardProps) {
                   }}
                 >
                   <FileThumb entry={entry} glyphSize={64} fit={fit} />
-                  <span className="du-files-asset-number">{index === 0 && leadLabel ? leadLabel : index + 1}</span>
+                  <Badge size="sm" variant={index === 0 ? "solid" : "media"} tone={index === 0 ? "accent" : "neutral"} className="du-files-asset-number">{index === 0 && leadLabel ? leadLabel : index + 1}</Badge>
                   {selected && <CheckMark checked className="du-files-asset-check" />}
                 </div>
                 {onRemove && !disabled && <IconButton icon="close" label={`移除“${entry.name}”`} size="xs" className="du-files-asset-remove" onClick={() => onRemove([entry])} />}
@@ -457,7 +458,7 @@ export function AssetBoard(props: AssetBoardProps) {
       {lift?.by === "pointer" && lead && (
         <div ref={ghost} popover="manual" className="du-files-asset-ghost" aria-hidden="true">
           <FileThumb entry={lead} glyphSize={64} fit={fit} />
-          {lift.ids.length > 1 && <span className="du-files-dragcard-count">{lift.ids.length}</span>}
+          {lift.ids.length > 1 && <Counter strong tone="accent" value={lift.ids.length} className="du-files-dragcard-count" />}
         </div>
       )}
       <VisuallyHidden role="status">{spoken}</VisuallyHidden>

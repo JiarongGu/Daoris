@@ -1,3 +1,4 @@
+import { Area } from "../../foundation/input.tsx";
 import { useEffect, useId, useRef, useState, type FormHTMLAttributes, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
@@ -66,9 +67,9 @@ export function CommentComposer({
   const shown = open || text !== "";
   return (
     <form {...rest} className={cx("du-documents-composer", className)} data-open={shown || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <textarea ref={field} rows={1} value={text} placeholder={placeholder ?? words.commentPlaceholder} aria-label={placeholder ?? words.commentPlaceholder} readOnly={state === "sending"}
+      <Area size="sm" ref={field} minRows={shown ? 2 : 1} maxRows={9} value={text} placeholder={placeholder ?? words.commentPlaceholder} aria-label={placeholder ?? words.commentPlaceholder} readOnly={state === "sending"}
         aria-invalid={state === "failed" || undefined} aria-describedby={state === "failed" ? problem : undefined}
-        onFocus={() => setOpen(true)} onChange={(event) => { setText(event.target.value); if (state === "failed") setState("idle"); }}
+        onFocus={() => setOpen(true)} onChange={(next) => { setText(next); if (state === "failed") setState("idle"); }}
         onKeyDown={(event) => {
           if (isComposing(event)) return;
           if (event.key === "Enter" && commandKey(event)) { event.preventDefault(); submit(); }

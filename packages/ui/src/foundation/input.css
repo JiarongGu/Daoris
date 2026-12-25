@@ -30,6 +30,14 @@
 .du-foundation-field:is(:disabled, .is-disabled) { border-color: var(--du-line); background: var(--du-muted); color: var(--du-disabled); cursor: not-allowed; opacity: 1; }
 .du-foundation-field::placeholder { color: var(--du-faint); opacity: 1; }
 
+/* 几样东西合成的一个框，和做成框样子的按钮。 */
+.du-foundation-field:not(input, textarea, select) { display: flex; align-items: center; gap: var(--du-space-1h); }
+.du-foundation-field:not(input, textarea, select)[data-stack] { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+:where(.du-foundation-field:not(input, textarea, select) > :is(input, textarea):not(.du-foundation-field)) { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: none; background: none; }
+.du-foundation-field:not(input, textarea, select) > input::placeholder { color: var(--du-faint); opacity: 1; }
+:where(.du-foundation-field:not(input, textarea, select) > svg) { flex: none; color: var(--du-subtle); }
+button.du-foundation-field:not(:disabled) { cursor: pointer; }
+
 textarea.du-foundation-field {
   display: block;
   min-height: calc(var(--_min, 2) * 1lh + 2 * var(--du-space-2) + 2px);

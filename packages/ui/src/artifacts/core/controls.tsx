@@ -1,8 +1,9 @@
+import { NumberField } from "../../forms/inputs/Number.tsx";
 import { RangeInput, Area, Input, NativeSelect } from "../../foundation/input.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
-import { useId, useRef, type CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { useArtifactWords } from "../words.tsx";
-import { cx, Icon, IconButton, isComposing, useRoving, type IconSource } from "./foundation.ts";
+import { cx, Icon, IconButton, useRoving, type IconSource } from "./foundation.ts";
 import "../browser/browser.css";
 import { Segments } from "../../foundation/segments.tsx";
 import "./controls.css";
@@ -146,7 +147,8 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
           onPointerUp={(event) => onCommit(event.currentTarget.valueAsNumber)} onKeyUp={(event) => { if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End" || event.key.startsWith("Page")) onCommit(event.currentTarget.valueAsNumber); }} />
       )}
       {control.type === "number" && (
-        <NumberBox id={id} label={control.label} value={Number(value)} min={control.min} max={control.max} step={control.step} unit={control.unit} disabled={disabled} onChange={both} />
+        <NumberField id={id} steppers="split" suffix={control.unit} value={Number(value)} min={control.min} max={control.max} step={control.step} disabled={disabled}
+            onChange={(next) => { if (next !== null) onChange(next); }} onCommit={(next) => { if (next !== null) onCommit(next); }} />
       )}
       {control.type === "text" && (control.multiline ? (
         <Area id={id} minRows={3} value={String(value)} placeholder={control.placeholder} maxLength={control.maxLength} disabled={disabled} required={control.required}
@@ -166,29 +168,6 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
 
 /* ---------- 单个控件 ---------- */
 
-
-function NumberBox({ id, label, value, min, max, step = 1, unit, disabled, onChange }: { id: string; label: string; value: number; min?: number | undefined; max?: number | undefined; step?: number | undefined; unit?: string | undefined; disabled?: boolean | undefined; onChange: (value: number) => void }) {
-  const words = useArtifactWords();
-  const keep = (next: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, next));
-  const input = useRef<HTMLInputElement>(null);
-  const settle = () => {
-    const node = input.current;
-    if (!node) return;
-    const next = keep(node.valueAsNumber);
-    if (Number.isNaN(next)) { node.value = String(value); return; }
-    node.value = String(next);
-    if (next !== value) onChange(next);
-  };
-  return (
-    <span className="du-artifacts-number">
-      <IconButton icon="minus" label={words.common.less(label)} size="xs" disabled={disabled || (min !== undefined && value <= min)} hint={false} onClick={() => onChange(keep(value - step))} />
-      <input ref={input} id={id} key={value} type="number" defaultValue={value} min={min} max={max} step={step} disabled={disabled} onBlur={settle}
-        onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); settle(); } }} />
-      {unit && <span aria-hidden="true">{unit}</span>}
-      <IconButton icon="plus" label={words.common.more(label)} size="xs" disabled={disabled || (max !== undefined && value >= max)} hint={false} onClick={() => onChange(keep(value + step))} />
-    </span>
-  );
-}
 
 function ColorRow({ label, value, swatches = [], disabled, onChange, onCommit }: { label: string; value: string; swatches: readonly string[] | undefined; disabled: boolean | undefined; onChange: (value: string) => void; onCommit: (value: string) => void }) {
   const words = useArtifactWords();

@@ -5,6 +5,7 @@ import { IconButton } from "../../foundation/button.tsx";
 import type { SearchQuery, SearchResult } from "../core/search.ts";
 import { isComposing } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
+import "../../foundation/input.css";
 import "../styles/base.css";
 
 export interface FindState {
@@ -77,7 +78,7 @@ export function FindBar({ find, result, onStep, onClose, placeholder, children }
     : words.matchOf(Math.max(0, find.at) + 1, count, result.capped);
   return (
     <div className="du-developer-find" role="search" onKeyDown={press}>
-      <div className="du-developer-find-field" data-problem={result.problem ? true : undefined}>
+      <div className="du-foundation-field du-developer-find-field" data-size="xs" data-tone={result.problem ? "danger" : undefined}>
         <Icon name="search" size="sm" />
         <input
           ref={input} type="text" value={query.text} placeholder={placeholder ?? words.find} aria-label={placeholder ?? words.find}
@@ -113,7 +114,7 @@ export function GotoBar({ count, onGo, onClose }: { count: number; onGo: (line: 
         if (event.key === "Escape") { event.preventDefault(); onClose(); }
       }}
     >
-      <div className="du-developer-find-field du-developer-find-goto" data-problem={wrong || undefined}>
+      <div className="du-foundation-field du-developer-find-field du-developer-find-goto" data-size="xs" data-tone={wrong ? "danger" : undefined}>
         <Icon name="hash" size="sm" />
         <input
           ref={input} inputMode="numeric" value={text} placeholder={words.gotoRange(count)} aria-label={words.gotoLine}

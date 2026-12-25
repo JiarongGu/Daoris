@@ -33,9 +33,3 @@
 /* ---------- 点亮的小块 ---------- */
 
 .du-forms-chips { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); }
-.du-forms-chip-choice { display: inline-flex; align-items: center; gap: var(--du-space-1); height: var(--du-control-sm); padding: 0 var(--du-space-3); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-full); background: transparent; color: var(--du-ink); font-size: var(--du-text-sm); cursor: pointer; transition: background var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease); }
-.du-forms-chips[data-size="sm"] .du-forms-chip-choice { height: var(--du-control-xs); padding: 0 var(--du-space-2); font-size: var(--du-text-xs); }
-.du-forms-chips[data-size="lg"] .du-forms-chip-choice { height: var(--du-control-md); padding: 0 var(--du-space-3h); font-size: var(--du-text-md); }
-.du-forms-chip-choice:hover:not([aria-disabled]) { background: var(--du-hover); }
-.du-forms-chip-choice.is-on { border-color: var(--du-accent-line); background: var(--du-accent-soft); color: var(--du-accent-ink); font-weight: var(--du-weight-medium); }
-.du-forms-chip-choice[aria-disabled] { border-color: var(--du-line); color: var(--du-disabled); cursor: not-allowed; }

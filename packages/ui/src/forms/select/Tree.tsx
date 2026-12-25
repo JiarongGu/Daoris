@@ -1,3 +1,4 @@
+import { Badge } from "../../foundation/status.tsx";
 import { CheckMark } from "../../foundation/check.tsx";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from "react";
@@ -409,7 +410,7 @@ export function TreeSelect(props: TreeSelectProps) {
         <span className={cx("du-forms-select-label", !names.length && "du-forms-hintish")}>
           {names.length ? names.slice(0, 3).join("、") : placeholder ?? words.choose}
         </span>
-        {names.length > 3 ? <em className="du-forms-tag">+{names.length - 3}</em> : null}
+        {names.length > 3 ? <Badge size="sm">+{names.length - 3}</Badge> : null}
       </TreeButton>
       <Popup open={open} onClose={close} anchor={outline} width="least" focus="first" className="du-forms-picker">
         {searchable ? (

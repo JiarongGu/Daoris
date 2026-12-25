@@ -47,8 +47,8 @@
 .du-calendar-timeline[data-dragging], .du-calendar-timeline[data-dragging] * { cursor: grabbing !important; }
 .du-calendar-timeline-waiting { display: flex; align-items: baseline; gap: var(--du-space-3); padding: var(--du-space-3); border-block-start: 1px solid var(--du-line); background: var(--du-sunken); }
 .du-calendar-timeline-waiting .du-calendar-caption { flex: none; }
-.du-calendar-timeline-waiting .du-calendar-chip { min-height: var(--du-row-sm); border-radius: var(--du-radius-sm); background: var(--hue-soft, var(--du-muted)); }
-.du-calendar-timeline-waiting .du-calendar-chip span { color: var(--du-subtle); }
+.du-calendar-timeline-waiting .du-foundation-chip { min-height: var(--du-row-sm); border-radius: var(--du-radius-sm); background: var(--hue-soft, var(--du-muted)); }
+.du-calendar-timeline-waiting .du-foundation-chip span { color: var(--du-subtle); }
 .du-calendar-timeline-waiting [data-draggable] { cursor: grab; touch-action: none; }
 .du-calendar-timeline-details { display: grid; gap: var(--du-space-2); width: 290px; padding: var(--du-space-4); line-height: var(--du-leading); }
 .du-calendar-timeline-details p { color: var(--du-subtle); }

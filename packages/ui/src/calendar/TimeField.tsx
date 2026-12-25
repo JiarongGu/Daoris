@@ -1,4 +1,5 @@
 /* 时刻、时段和时长的输入。 */
+import { Chip } from "../foundation/chip.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { TextButton } from "../foundation/button.tsx";
 import {
@@ -365,9 +366,9 @@ export function DurationField(props: DurationFieldProps) {
       after={presets.length > 0 && !readOnly && (
         <span className="du-calendar-chips" role="group" aria-label="常用时长">
           {presets.filter((minutes) => minutes >= min && minutes <= max).map((minutes) => (
-            <button key={minutes} type="button" className="du-calendar-chip" aria-pressed={value === minutes} disabled={disabled} onClick={() => set(minutes)}>
+            <Chip key={minutes} size="xs" selected={value === minutes} disabled={disabled} onClick={() => set(minutes)}>
               {formatDuration(minutes)}
-            </button>
+            </Chip>
           ))}
         </span>
       )}>

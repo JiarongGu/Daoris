@@ -1,7 +1,7 @@
 // What helps a reader through a long conversation: the question an answer belongs to stays in sight, every jump has a way back, and the way to an answer is one line.
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import { previewText } from "@daoris/documents";
-import { IconButton } from "../foundation/button.tsx";
+import { IconButton, Button } from "../foundation/button.tsx";
 import { useLatestRef } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/icon.tsx";
 import { duration, elapsed, moment } from "./core/clock";
@@ -199,9 +199,9 @@ export function Ways({ room, following, away, unseen, waiting, find, back, onLat
   useEffect(() => { left.current = false; }, [key]);
   useEffect(() => { if (gone) left.current = true; else if (left.current && key) { left.current = false; returned.current(); } }, [gone, key, returned]);
   return <div className="du-conversation-flow-ways">
-    <button type="button" className="du-conversation-flow-way" data-shown={gone ? true : undefined} inert={!gone} onClick={onBack}><Icon name="undo" size="md" />{words.back}</button>
-    <button type="button" className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}><StateMark state="needs-you" size="xs" />{say.states["needs-you"]}<Icon name={asks === "above" ? "arrowUp" : "arrowDown"} size="sm" /></button>
-    <button type="button" className="du-conversation-flow-way du-conversation-flow-latest" data-shown={latest || undefined} inert={!latest} onClick={onLatest}><Icon name="arrowDown" />{unseen > 0 ? say.flow.unseen(unseen) : <span className="du-foundation-hidden">{say.flow.latest}</span>}</button>
+    <Button size="sm" variant="raised" icon="undo" className="du-conversation-flow-way" data-shown={gone ? true : undefined} inert={!gone} onClick={onBack}>{words.back}</Button>
+    <Button size="sm" variant="raised" icon={<StateMark state="needs-you" size="xs" />} trailing={asks === "above" ? "arrowUp" : "arrowDown"} className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}>{say.states["needs-you"]}</Button>
+    <Button size="sm" variant="raised" icon="arrowDown" className="du-conversation-flow-way du-conversation-flow-latest" data-shown={latest || undefined} inert={!latest} onClick={onLatest}>{unseen > 0 ? say.flow.unseen(unseen) : <span className="du-foundation-hidden">{say.flow.latest}</span>}</Button>
   </div>;
 }
 

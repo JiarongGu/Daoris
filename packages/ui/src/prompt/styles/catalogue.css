@@ -34,7 +34,6 @@
 .du-prompt-model-body { display: flex; flex: 1 1 60%; flex-direction: column; min-width: 0; }
 .du-prompt-model-line { display: flex; align-items: center; gap: var(--du-space-2); min-width: 0; }
 .du-prompt-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-prompt-model-line > .du-prompt-tag { max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-subtle); background: var(--du-muted); }
 .du-prompt-model-line > code { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--du-faint); font-family: var(--du-font-mono); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .du-prompt-model-now { flex: none; color: var(--du-accent-ink); font-size: var(--du-text-xs); }
 .du-prompt-model-detail { overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }

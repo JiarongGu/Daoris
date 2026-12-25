@@ -1,4 +1,6 @@
 /* 重复规则：常用的一点就有，其余的展开来改，下面随时列出接下来是哪几天。 */
+import { NumberField } from "../forms/inputs/Number.tsx";
+import { Chip } from "../foundation/chip.tsx";
 import { NativeSelect } from "../foundation/input.tsx";
 import { useId, useMemo, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -9,7 +11,6 @@ import {
   commonRecurrences, describeRecurrence, nthName, nthOf, occurrences, recurrenceNote, recurrenceProblem, sameRecurrence, type NthPosition, type Recurrence,
 } from "./core/recurrence.ts";
 import { DateField } from "./DateField.tsx";
-import { Stepper } from "./parts/controls.tsx";
 import { useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import "./styles/base.css";
@@ -56,7 +57,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
     <div className="du-calendar-rule" role="group" aria-label="重复规则">
       <div className="du-calendar-rule-row">
         <span className="du-calendar-rule-name">每隔</span>
-        <Stepper label="间隔" value={value.interval ?? 1} max={99} disabled={disabled} onChange={(interval) => change({ interval })} />
+        <NumberField size="sm" steppers="split" className="du-calendar-count" aria-label="间隔" value={value.interval ?? 1} min={1} max={99} precision={0} disabled={disabled} onChange={(interval) => change({ interval: interval ?? 1 })} />
         <Segments size="sm" label="周期单位" value={value.every} options={UNITS} disabled={disabled} onChange={switchUnit} />
       </div>
       {value.every === "week" && (
@@ -66,10 +67,10 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
             {weekdayOrder(settings.weekStart).map((weekday) => {
               const on = weekdays.includes(weekday);
               return (
-                <button key={weekday} type="button" aria-pressed={on} aria-label={weekdayName(weekday, "long")} disabled={disabled}
+                <Chip key={weekday} selected={on} aria-label={weekdayName(weekday, "long")} disabled={disabled}
                   onClick={() => change({ weekdays: on ? weekdays.filter((item) => item !== weekday) : [...weekdays, weekday] })}>
                   {weekdayName(weekday, "narrow")}
-                </button>
+                </Chip>
               );
             })}
           </div>
@@ -83,8 +84,8 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
               const chosen = value.months?.length ? value.months : [month];
               const on = chosen.includes(item);
               return (
-                <button key={item} type="button" aria-pressed={on} disabled={disabled || (on && chosen.length === 1)}
-                  onClick={() => change({ months: on ? chosen.filter((other) => other !== item) : [...chosen, item].sort((a, b) => a - b) })}>{item}月</button>
+                <Chip key={item} selected={on} disabled={disabled || (on && chosen.length === 1)}
+                  onClick={() => change({ months: on ? chosen.filter((other) => other !== item) : [...chosen, item].sort((a, b) => a - b) })}>{item}月</Chip>
               );
             })}
           </div>
@@ -114,10 +115,10 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
                 {[...Array.from({ length: 31 }, (_, index) => index + 1), -1].map((item) => {
                   const on = monthDays.includes(item);
                   return (
-                    <button key={item} type="button" aria-pressed={on} disabled={disabled || (on && monthDays.length === 1)} data-wide={item === -1 ? "" : undefined}
+                    <Chip key={item} selected={on} disabled={disabled || (on && monthDays.length === 1)} data-wide={item === -1 ? "" : undefined}
                       onClick={() => change({ monthDays: on ? monthDays.filter((other) => other !== item) : [...monthDays, item] })}>
                       {item === -1 ? "最后一天" : item}
-                    </button>
+                    </Chip>
                   );
                 })}
               </div>
@@ -134,7 +135,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
           })} />
         {value.end?.kind === "count" && (
           <span className="du-calendar-rule-inline">
-            <Stepper label="次数" value={value.end.count} disabled={disabled} onChange={(count) => change({ end: { kind: "count", count } })} />次
+            <NumberField size="sm" steppers="split" className="du-calendar-count" aria-label="次数" value={value.end.count} min={1} max={999} precision={0} disabled={disabled} onChange={(count) => change({ end: { kind: "count", count: count ?? 1 } })} />次
           </span>
         )}
         {value.end?.kind === "until" && (
@@ -147,10 +148,10 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
           <span className="du-calendar-rule-name">已取消</span>
           <span className="du-calendar-chips">
             {[...value.except].sort().map((date) => (
-              <button key={date} type="button" className="du-calendar-chip" disabled={disabled} aria-label={`恢复${formatDate(date)}`} title="恢复这一次"
+              <Chip key={date} size="xs" disabled={disabled} aria-label={`恢复${formatDate(date)}`} title="恢复这一次"
                 onClick={() => change({ except: value.except!.filter((item) => item !== date) })}>
                 {formatDate(date, "medium")}<Icon name="undo" size="xs" />
-              </button>
+              </Chip>
             ))}
           </span>
         </div>

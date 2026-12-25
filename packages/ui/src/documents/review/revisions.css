@@ -58,18 +58,6 @@
   gap: var(--du-space-2);
 }
 
-.du-documents-revision-kind {
-  flex: none;
-  padding: 0 var(--du-space-1h);
-  border-radius: var(--du-radius-xs);
-  background-color: var(--du-muted);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-.du-documents-revision[data-kind="insert"] .du-documents-revision-kind { background-color: var(--du-success-soft); color: var(--du-success-ink); }
-.du-documents-revision[data-kind="delete"] .du-documents-revision-kind { background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
-
 .du-documents-revision-text,
 .du-documents-revision-reason,
 .du-documents-revision-lost { margin: 0; }

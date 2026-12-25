@@ -53,17 +53,10 @@
 
 /* The ways to somewhere else in the conversation, together at the lower edge. */
 .du-conversation-flow-ways { position: absolute; z-index: 1; inset: auto 10.5px 10.5px; display: flex; justify-content: center; gap: var(--du-space-2); pointer-events: none; }
-.du-conversation-flow-way {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--du-space-1h); min-width: 29.75px; height: var(--du-row-md); padding: 0 var(--du-space-2h); border-radius: var(--du-radius-full); white-space: nowrap;
-  background: var(--du-surface); box-shadow: var(--du-conversation-shadow); color: var(--du-ink); font-size: var(--du-conversation-text); font-variant-numeric: tabular-nums; animation: var(--du-motion-rise);
-}
-.du-conversation-flow-way > svg { color: var(--du-subtle); }
+.du-conversation-flow-way { font-variant-numeric: tabular-nums; animation: var(--du-motion-rise); }
 .du-conversation-flow-way[data-shown] { pointer-events: auto; }
 .du-conversation-flow-way:not([data-shown]) { display: none; }
-.du-conversation-flow-way:hover { background: color-mix(in srgb, var(--du-ink) 5%, var(--du-surface)); }
-.du-conversation-flow-way[data-waits] { font-weight: var(--du-weight-medium); color: var(--du-warning-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--du-warning-ink) 38%, transparent), var(--du-shadow-3); }
-.du-conversation-flow-way[data-waits] > svg { color: inherit; }
-.du-conversation-flow-latest { padding: 0 var(--du-space-2); }
+.du-conversation-flow-way[data-waits] { border-color: color-mix(in srgb, var(--du-warning-ink) 38%, transparent); color: var(--du-warning-ink); }
 /* As at the top, the lines fade out before they reach these. */
 @container du-conversation-whole (min-width: 0) {
   .du-conversation-flow-ways { inset: auto 10.5px 0; padding-block: var(--du-space-4) var(--du-space-2h); }

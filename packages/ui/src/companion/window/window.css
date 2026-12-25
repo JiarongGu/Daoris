@@ -83,21 +83,7 @@
 .du-companion-handle[data-status="trouble"] { border-color: color-mix(in srgb, var(--du-danger) 55%, transparent); color: var(--du-danger); }
 .du-companion-handle[data-over] { scale: 1.16; border-color: var(--du-accent); background-color: var(--du-accent-soft); color: var(--du-accent-ink); }
 
-.du-companion-handle-count {
-  position: absolute;
-  top: -5px;
-  inset-inline-start: -5px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--du-space-1);
-  border-radius: var(--du-radius-full);
-  background-color: var(--du-accent);
-  color: var(--du-on-accent);
-  font-size: var(--du-text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--du-weight-strong);
-  line-height: 18px;
-}
+.du-companion-handle-count { position: absolute; top: -5px; inset-inline-start: -5px; }
 
 @media (prefers-reduced-motion: reduce) { .du-companion-handle[data-over] { scale: 1; } }
 @media (forced-colors: active) {

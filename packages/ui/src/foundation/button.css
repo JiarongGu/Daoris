@@ -352,3 +352,6 @@
   .du-foundation-button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   .du-foundation-button:disabled { border-color: GrayText; color: GrayText; }
 }
+
+.du-foundation-button-raised { border-color: var(--du-line); border-radius: var(--du-radius-full); background-color: var(--du-raised); box-shadow: var(--du-shadow-2); }
+.du-foundation-button-raised:hover { border-color: var(--du-line-strong); }

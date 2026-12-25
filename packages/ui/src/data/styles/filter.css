@@ -1,5 +1,4 @@
 .du-data-filter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-1h); min-width: 0; font-size: var(--du-text-sm); }
-.du-data-filter > .du-data-search { flex: 0 1 220px; }
 .du-data-filter-end { display: inline-flex; align-items: center; gap: var(--du-space-2); margin-inline-start: auto; }
 .du-data-filter-count { color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .du-data-chip { display: inline-flex; align-items: stretch; max-width: 100%; height: var(--du-control-sm); border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: var(--du-surface); transition: border-color var(--du-fast); }
@@ -14,7 +13,6 @@
 .du-data-rule { display: grid; gap: var(--du-space-2h); }
 .du-data-rule-op { display: flex; align-items: center; gap: var(--du-space-2h); }
 .du-data-rule-op strong { flex: none; font-weight: var(--du-weight-medium); }
-.du-data-rule .du-data-search { display: flex; }
 .du-data-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--du-space-2); }
 .du-data-choices { display: grid; max-height: 252px; margin: 0 calc(var(--du-space-1) * -1); overflow: auto; }
 .du-data-choices label { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-sm); padding: var(--du-space-half) var(--du-space-1h); border-radius: var(--du-radius-sm); cursor: pointer; }
@@ -44,7 +42,6 @@
 .du-data-facet header strong { font-weight: var(--du-weight-medium); }
 .du-data-facet header svg { color: var(--du-faint); transition: transform var(--du-normal) var(--du-ease); }
 .du-data-facet header [aria-expanded="true"] svg { transform: rotate(90deg); }
-.du-data-facet .du-data-search { display: flex; margin: var(--du-space-half) 0 var(--du-space-1h); }
 .du-data-facet ul { margin: 0; padding: 0; list-style: none; }
 .du-data-facet li { display: flex; align-items: center; gap: var(--du-space-2); }
 .du-data-facet li > button { position: relative; isolation: isolate; display: flex; align-items: center; flex: 1; gap: var(--du-space-1h); min-width: 0; height: var(--du-control-sm); margin: 1px 0; padding: 0 var(--du-space-2); overflow: hidden; border: 0; border-radius: var(--du-radius-xs); background: none; color: var(--du-ink); font: inherit; text-align: start; cursor: pointer; }

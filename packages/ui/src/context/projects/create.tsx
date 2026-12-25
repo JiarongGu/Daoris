@@ -137,7 +137,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
             if (step) { event.preventDefault(); setAt((active + step + rows.length) % rows.length); }
             else if (event.key === "Enter") { event.preventDefault(); choose(rows[active]); }
           }}>
-            <div className="du-context-search">
+            <div className="du-foundation-field">
               <Icon name="search" size="md" />
               <input data-autofocus="" role="combobox" aria-expanded="true" aria-controls={list} aria-activedescendant={rows.length ? `${list}-${active}` : undefined} aria-label={w.search} placeholder={w.search} autoComplete="off" spellCheck={false} value={query} onChange={(event) => { setQuery(event.target.value); setAt(0); }} />
             </div>

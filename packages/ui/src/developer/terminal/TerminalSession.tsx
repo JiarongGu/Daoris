@@ -108,7 +108,7 @@ export function TerminalSession({
             </div>
           ) : <Empty icon="terminal" title={words.noCommands} description={onRun ? words.noCommandsHint : undefined} />}
         </div>
-        {!follow && runs.length > 0 && <button type="button" className="du-developer-to-end" onClick={() => setFollow(true)}><Icon name="arrowDown" size="sm" />{words.toEnd}</button>}
+        {!follow && runs.length > 0 && <Button size="sm" variant="raised" icon="arrowDown" className="du-developer-to-end" onClick={() => setFollow(true)}>{words.toEnd}</Button>}
       </div>
       {onRun && (
         <CommandInput

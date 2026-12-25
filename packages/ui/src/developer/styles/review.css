@@ -72,11 +72,7 @@
 .du-developer-comment-failed { display: flex; align-items: center; gap: var(--du-space-1h); margin: var(--du-space-1) 0 0; color: var(--du-danger-ink); font-size: var(--du-text-xs); }
 .du-developer-thread > .du-developer-comment-failed { padding: 0 var(--du-space-3) var(--du-space-2); }
 .du-developer-thread > footer { display: flex; align-items: center; gap: var(--du-space-2); padding: var(--du-space-2); border-top: 1px solid var(--du-line); background: var(--du-sunken); }
-.du-developer-thread > footer > .du-developer-composer { flex: 1; }
-.du-developer-reply { flex: 1; min-height: var(--du-control-sm); padding: 0 var(--du-space-2h); border: 1px solid var(--du-line); border-radius: var(--du-radius-md); background: var(--du-surface); color: var(--du-faint); cursor: text; }
-.du-developer-reply:hover { border-color: var(--du-line-strong); }
-
-.du-developer-thread-folded { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; padding: var(--du-space-1h) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-subtle); font-family: var(--du-font); font-size: var(--du-text-xs); }
+.du-developer-thread > footer > .du-developer-thread-folded { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; padding: var(--du-space-1h) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-subtle); font-family: var(--du-font); font-size: var(--du-text-xs); }
 .du-developer-thread-folded:hover { border-color: var(--du-line-strong); }
 .du-developer-thread-folded > svg { flex: none; }
 .du-developer-thread-folded > svg:first-child { color: var(--du-success); }
@@ -101,11 +97,8 @@
 
 /* ---------- 撰写 ---------- */
 
-.du-developer-composer { min-width: 0; overflow: hidden; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background: var(--du-surface); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
-.du-developer-composer:has(> textarea:focus) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
+.du-developer-composer { overflow: hidden; color: var(--du-ink); }
 .du-developer-composer-bar { display: flex; align-items: center; gap: var(--du-space-2); padding: var(--du-space-1) var(--du-space-1) 0 var(--du-space-3); color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-developer-composer > textarea { display: block; width: 100%; min-height: 66px; max-height: 320px; padding: var(--du-space-1h) var(--du-space-3) var(--du-space-2); resize: none; border: 0; outline: 0; background: none; color: inherit; field-sizing: content; font: inherit; }
-.du-developer-composer > textarea::placeholder { color: var(--du-faint); }
 .du-developer-composer-preview { min-height: 66px; padding: var(--du-space-1h) var(--du-space-3) var(--du-space-2); }
 .du-developer-composer > footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); padding: var(--du-space-1); }
 .du-developer-composer > footer > span:first-child { margin-inline: var(--du-space-2) auto; color: var(--du-subtle); font-size: var(--du-text-xs); }

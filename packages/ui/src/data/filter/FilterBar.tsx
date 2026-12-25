@@ -86,7 +86,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
           <span>{said.name}</span><strong>{said.text}</strong>
         </button>
         <button type="button" className="du-data-chip-remove" tabIndex={-1} aria-label={w.removeFilter(said.name)} onClick={() => remove(rule.id)}><Icon name="close" size="xs" /></button>
-        {open?.id === rule.id && field && <Float anchor={open.anchor} onClose={close} label={w.editFilter(said.name)} width={260} focus=".du-data-choices input, .du-data-search input, .du-data-input, .du-data-quick button">
+        {open?.id === rule.id && field && <Float anchor={open.anchor} onClose={close} label={w.editFilter(said.name)} width={260} focus="input, .du-data-quick button">
           <RuleEditor field={field} rule={rule} facet={facet(field.key)} onChange={(next) => onRulesChange(rules.map((item) => item.id === next.id ? next : item))} />
         </Float>}
       </span>;

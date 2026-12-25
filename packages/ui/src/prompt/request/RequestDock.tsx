@@ -2,6 +2,7 @@
   要人决定的时候，它占住输入栏的位置。输入栏没有拆掉，草稿、附件、光标都在，决定完接着写。
   输入框切到整张卡片时，给正在打字的人留出反应时间。已经选中具体选项，就直接响应。
 */
+import { Badge } from "../../foundation/status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { announce } from "../../foundation/announce.ts";
 import { Button, TextButton } from "../../foundation/button.tsx";
@@ -67,7 +68,7 @@ function Choice({ index, label, detail, icon, chosen, multiple, busy, disabled, 
   return (
     <button type="button" {...role} data-choice="" data-danger={danger || undefined} aria-disabled={disabled || undefined} aria-busy={busy || undefined} className="du-prompt-choice" onClick={() => { if (!disabled) onPress(); }}>
       <kbd aria-hidden="true">{busy ? <Spinner size="xs" /> : chosen ? <Icon name="check" size="sm" /> : index < 10 ? index : ""}</kbd>
-      <span><span>{label}{tag && <span className="du-prompt-tag">{tag}</span>}</span>{detail && <small>{detail}</small>}</span>
+      <span><span>{label}{tag && <Badge size="sm" tone="accent">{tag}</Badge>}</span>{detail && <small>{detail}</small>}</span>
       {icon && <Icon name={icon} size="md" />}
     </button>
   );
@@ -121,7 +122,7 @@ export function RequestCard({ from, title, lead, about, waiting, deadline, risky
       <header>
         <ParticipantMark who={from} size="sm" />
         <div><small>{lead ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id}>{title}</h3></div>
-        {risky && <span className="du-prompt-risk"><Icon name="warning" size="sm" />{words.request.risk}</span>}
+        {risky && <Badge tone="danger" icon="warning">{words.request.risk}</Badge>}
         {until !== undefined && until > now && <time>{words.request.expires(clockText(until - now, words))}</time>}
       </header>
       {children}

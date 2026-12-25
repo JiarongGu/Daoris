@@ -1,3 +1,4 @@
+import { Button } from "../foundation/button.tsx";
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { useRoving } from "../foundation/hooks.ts";
 import { renderIcon, type IconSource } from "../foundation/icon.tsx";
@@ -52,9 +53,7 @@ export function SettingsShell({ title, back, pages, page, onPageChange, id, acti
     <div className="du-preferences-shell-frame">
       <div className="du-preferences-rail">
         <div className="du-preferences-top">
-          {back && <button type="button" className="du-preferences-back" title={back.label} aria-keyshortcuts={back.keys} onClick={back.onBack}>
-            {renderIcon("arrowLeft", "md")}<span>{back.label}</span>
-          </button>}
+          {back && <Button icon="arrowLeft" className="du-preferences-back" title={back.label} aria-keyshortcuts={back.keys} onClick={back.onBack}>{back.label}</Button>}
           <h1>{title}</h1>
         </div>
         <div role="tablist" aria-label={title} aria-orientation="vertical" className="du-preferences-tabs" onKeyDown={move}>

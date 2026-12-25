@@ -1,3 +1,4 @@
+import { Tag } from "../../foundation/status.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { hostOf } from "../core/format.ts";
@@ -187,7 +188,7 @@ function DomainList({ domains, busy, onChange }: { domains: readonly string[]; b
       <b>{t.share.domains}</b>
       <small>{domains.length === 0 ? t.share.noDomains : t.share.domainsAbout}</small>
       <div>
-        {domains.map((domain) => <span key={domain} className="du-artifacts-chip">{domain}<IconButton icon="close" label={t.share.removeDomain(domain)} size="xs" hint={false} disabled={busy} onClick={() => void onChange(domains.filter((item) => item !== domain))} /></span>)}
+        {domains.map((domain) => <Tag key={domain} removeLabel={t.share.removeDomain(domain)} disabled={busy} onRemove={() => void onChange(domains.filter((item) => item !== domain))}>{domain}</Tag>)}
         <Input value={text} placeholder="example.com" aria-label={t.share.addDomain} aria-invalid={wrong || undefined} onChange={(next) => { setText(next); setWrong(false); }}
           onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void add(); } }} />
         <Button size="sm" disabled={busy || !text.trim()} onClick={() => void add()}>{t.share.addDomain}</Button>

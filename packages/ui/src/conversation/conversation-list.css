@@ -154,12 +154,10 @@ h3.du-conversation-list-heading[data-sign]:hover .du-conversation-row-mark > svg
 .du-conversation-list-zone[data-drop="new"] { bottom: 7px; }
 .du-conversation-list-zone[data-over] { border-color: var(--du-accent); background: var(--du-accent-soft); color: var(--du-accent-ink); }
 
-.du-conversation-list-locate { position: absolute; z-index: 2; left: 50%; display: inline-flex; align-items: center; gap: var(--du-space-1); max-width: calc(100% - 28px); padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-full); background: var(--du-surface); box-shadow: var(--du-conversation-shadow); font-size: var(--du-conversation-small); white-space: nowrap; translate: -50% 0; animation: var(--du-motion-rise); }
+.du-conversation-list-locate { position: absolute; z-index: 2; left: 50%; max-width: calc(100% - 28px); translate: -50% 0; animation: var(--du-motion-rise); }
 /* Always at the foot: at the top it would lie on the first title under the heading. The last line can still be scrolled clear of it. */
 .du-conversation-list-locate { bottom: 8.75px; }
 .du-conversation-list-room:has(+ .du-conversation-list-locate) { padding-bottom: var(--du-space-10); }
-.du-conversation-list-locate:hover { background: color-mix(in srgb, var(--du-ink) 5%, var(--du-surface)); }
-.du-conversation-list-locate > svg { color: var(--du-subtle); }
 
 /* Under the titles, not under the marks. */
 .du-conversation-list-rest { display: flex; gap: var(--du-space-1); padding-left: var(--du-space-5); }

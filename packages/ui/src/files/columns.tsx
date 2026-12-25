@@ -1,3 +1,4 @@
+import { Tag as Label } from "../foundation/status.tsx";
 import type { CSSProperties, ReactNode } from "react";
 import { Spinner } from "../foundation/spinner.tsx";
 import { ProgressRing } from "../foundation/loading.tsx";
@@ -26,18 +27,8 @@ export function hueVars(hue: FileHue | undefined): CSSProperties | undefined {
   return hue === undefined ? undefined : ({ "--du-files-hue": `var(--du-hue-${hue})`, "--du-files-hue-soft": `var(--du-hue-${hue}-soft)` } as CSSProperties);
 }
 
-export function Tag({ tag, onRemove }: { tag: FileTag; onRemove?: () => void }) {
-  return (
-    <span className="du-files-tag" style={hueVars(tag.hue)}>
-      <span>{tag.label}</span>
-      {onRemove && (
-        <button type="button" aria-label={`去掉标签“${tag.label}”`} title="去掉" onClick={onRemove}>
-          <Icon name="close" size="xs" />
-        </button>
-      )}
-    </span>
-  );
-}
+export const Tag = ({ tag, onRemove }: { tag: FileTag; onRemove?: () => void }) =>
+  <Label size="sm" hue={tag.hue} onRemove={onRemove} removeLabel={`去掉标签“${tag.label}”`}>{tag.label}</Label>;
 
 const statusWords: Record<FileStatus, string> = {
   syncing: "正在同步",

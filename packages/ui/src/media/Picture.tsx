@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
@@ -76,7 +77,7 @@ export function Picture({
           {progress !== undefined && <ProgressBar size="sm" label={pendingText ?? words.picturePending} value={Math.round(progress * 100)} />}
         </span>
       )}
-      {badge && phase === "ready" && <span className="du-media-badge">{badge}</span>}
+      {badge && phase === "ready" && <Badge size="sm" variant="media" className="du-media-badge">{badge}</Badge>}
     </>
   );
   const frame = {

@@ -1,3 +1,4 @@
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { drawIcon } from "../core/icon";
@@ -90,7 +91,7 @@ export function ShortcutList({ size, className, readOnly }: ShortcutListProps) {
   };
   return <div className={cx("du-navigation-scope du-navigation-keys", className)} data-size={own}>
     <div className="du-navigation-keys-head">
-      <label className="du-navigation-keys-search"><Icon name="search" /><input className="du-navigation-keys-field" type="text" value={query} placeholder={labels.shortcutsSearch} aria-label={labels.shortcutsSearch} spellCheck={false} onChange={event => setQuery(event.target.value)} /></label>
+      <SearchField size="sm" value={query} label={labels.shortcutsSearch} onChange={setQuery} />
       {!readOnly && <Button size="sm" variant="ghost" aria-disabled={!Object.keys(bindings).length || undefined} onClick={() => { registry.resetBindings(); setClash(null); }}>{labels.resetAll}</Button>}
     </div>
     {!groups.length && <State kind="empty" title={query ? labels.noResult(query) : undefined} />}

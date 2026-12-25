@@ -1,3 +1,4 @@
+import { Counter } from "../../foundation/status.tsx";
 import type { ReactNode } from "react";
 import { Portal } from "./layers";
 import "./tokens.css";
@@ -7,7 +8,7 @@ import "./ghost.css";
 export function Ghost({ at, from, children, count }: { at: { x: number; y: number }; from?: () => Element | null; children: ReactNode; count?: number }) {
   return <Portal open from={from} className="du-navigation-ghost-host">
     <div className="du-navigation-ghost" style={{ transform: `translate(${at.x + 12}px, ${at.y + 10}px)` }} aria-hidden="true">
-      {children}{count !== undefined && count > 1 && <span className="du-navigation-ghost-count">{count}</span>}
+      {children}{count !== undefined && count > 1 && <Counter strong tone="accent" value={count} />}
     </div>
   </Portal>;
 }

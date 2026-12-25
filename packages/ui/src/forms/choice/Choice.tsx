@@ -1,3 +1,4 @@
+import { Badge } from "../../foundation/status.tsx";
 import { renderIcon } from "../../foundation/icon.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
 import { Segments } from "../../foundation/segments.tsx";
@@ -234,7 +235,7 @@ function ChoiceWords({ option }: { option: Choice }) {
     <span className="du-forms-choice-title">
       {option.icon ? <span className="du-forms-slot">{renderIcon(option.icon)}</span> : null}
       {option.label}
-      {option.note ? <em className="du-forms-tag">{option.note}</em> : null}
+      {option.note ? <Badge size="sm" tone="accent">{option.note}</Badge> : null}
     </span>
   );
 }
@@ -362,7 +363,7 @@ export function Chips<V extends string>(props: ChipsProps<V>) {
           <button
             key={option.value}
             type="button"
-            className={cx("du-forms-chip-choice", on && "is-on")}
+            className={cx("du-foundation-chip", on && "is-on")}
             aria-pressed={on}
             aria-disabled={off || undefined}
             tabIndex={at === stop && !control.disabled ? 0 : -1}

@@ -66,11 +66,6 @@
 .du-context-field-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--du-space-3); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); }
 .du-context-field-hint { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-context-field-error { display: flex; align-items: center; gap: var(--du-space-1); color: var(--du-danger-ink); font-size: var(--du-text-xs); }
-.du-context-search input::placeholder { color: var(--du-faint); opacity: 1; }
-
-.du-context-search { display: flex; align-items: center; gap: var(--du-space-2); height: var(--du-control-md); min-width: 0; padding: 0 var(--du-space-1h) 0 var(--du-space-2h); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background-color: var(--du-surface); color: var(--du-faint); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
-.du-context-search:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
-.du-context-search input { flex: 1; width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--du-ink); font: inherit; }
 .du-context-option { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--du-space-half) var(--du-space-3); padding: var(--du-space-3) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background-color: var(--du-surface); transition: border-color var(--du-fast), background-color var(--du-fast); }
 .du-context-option:hover:not([aria-disabled="true"]) { border-color: var(--du-line-strong); }
 .du-context-option[aria-checked="true"] { border-color: var(--du-accent); background-color: color-mix(in srgb, var(--du-accent) 5%, var(--du-surface)); }

@@ -201,24 +201,5 @@
   font-variant-numeric: tabular-nums;
 }
 
-.du-media-transcript-back {
-  appearance: none;
-  position: absolute;
-  bottom: var(--du-space-3);
-  left: 50%;
-  padding: var(--du-space-1h) var(--du-space-3);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-full);
-  background: var(--du-raised);
-  color: var(--du-ink);
-  box-shadow: var(--du-shadow-2);
-  font: inherit;
-  font-size: var(--du-text-xs);
-  white-space: nowrap;
-  cursor: pointer;
-  transform: translateX(-50%);
-}
+.du-media-transcript-back { position: absolute; bottom: var(--du-space-3); left: 50%; transform: translateX(-50%); }
 
-.du-media-transcript-back:focus-visible {
-  outline: 2px solid var(--du-accent);
-}

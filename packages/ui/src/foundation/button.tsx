@@ -12,12 +12,12 @@ import { chain, cx, type Size } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./button.css";
 
-export type ButtonVariant = "solid" | "outline" | "soft" | "ghost";
+export type ButtonVariant = "solid" | "outline" | "soft" | "ghost" | "raised";
 export type ButtonTone = "neutral" | "accent" | "danger";
 export type ButtonSize = "xs" | Size;
 
 export interface ButtonLook {
-  /** solid 一屏只放一个；outline 是默认；soft 与 ghost 依次更轻。 */
+  /** solid 一屏只放一个；outline 是默认；soft 与 ghost 依次更轻；raised 是圆头的，浮在会滚动的内容上面，例如“回到最新”。 */
   variant?: ButtonVariant | undefined;
   /** solid 默认 accent，其余默认 neutral。solid 加 neutral 是墨色按钮。 */
   tone?: ButtonTone | undefined;

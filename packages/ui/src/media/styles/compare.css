@@ -48,8 +48,6 @@
 .du-media-compare-stage .du-media-badge {
   top: var(--du-space-3);
   bottom: auto;
-  padding: var(--du-space-1) var(--du-space-2);
-  font-size: var(--du-text-xs);
   transition: opacity var(--du-fast) var(--du-ease);
 }
 

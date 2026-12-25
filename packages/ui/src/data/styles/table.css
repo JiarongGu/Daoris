@@ -132,7 +132,6 @@
 .du-data-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-half); min-width: 0; }
 .du-data-tools-lead { display: flex; align-items: center; flex: 1 1 200px; gap: var(--du-space-2); min-width: 0; }
 .du-data-picker { display: grid; gap: var(--du-space-2); padding: var(--du-space-2); }
-.du-data-picker .du-data-search { display: flex; }
 .du-data-picker ul { max-height: 320px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .du-data-picker li { display: flex; align-items: center; min-height: var(--du-row-md); padding-inline: var(--du-space-1h) var(--du-space-half); border-radius: var(--du-radius-sm); }
 .du-data-picker li:is(:hover, :focus-within) { background: var(--du-hover); }

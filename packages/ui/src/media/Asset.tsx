@@ -1,3 +1,4 @@
+import { Badge } from "../foundation/status.tsx";
 import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, kindIcons } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
@@ -71,7 +72,7 @@ function Thumb({ asset, small }: { asset: MediaAsset; small: boolean }) {
             : usable && kind === "video" && src ? <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
               : <Icon name={status === "failed" ? "warning" : status === "missing" ? "broken" : kindIcons[kind]} size={small ? "lg" : "xl"} />}
       {!small && usable && kind !== "image" && kind !== "other" && (
-        <span className="du-media-badge"><Icon name={kindIcons[kind]} size="sm" />{duration !== undefined && formatTime(duration)}</span>
+        <Badge size="sm" variant="media" className="du-media-badge" icon={<Icon name={kindIcons[kind]} size="xs" />}>{duration !== undefined && formatTime(duration)}</Badge>
       )}
     </span>
   );

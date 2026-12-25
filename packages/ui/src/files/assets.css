@@ -70,26 +70,7 @@
   outline: 2px solid var(--du-accent);
 }
 
-.du-files-asset-number {
-  position: absolute;
-  bottom: 7px;
-  left: 7px;
-  min-width: 20px;
-  padding: 1px var(--du-space-2);
-  border-radius: var(--du-radius);
-  background: var(--du-media-scrim);
-  color: var(--du-on-media);
-  font-size: var(--du-text-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  text-align: center;
-}
-
-.du-files-asset:first-child .du-files-asset-number {
-  background: var(--du-accent);
-  color: var(--du-on-accent);
-  font-weight: var(--du-weight-strong);
-}
+.du-files-asset-number { position: absolute; bottom: 7px; left: 7px; }
 
 .du-files-asset-grab .du-files-thumb-clock {
   bottom: 8px;
