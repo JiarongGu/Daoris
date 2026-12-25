@@ -18,6 +18,7 @@ const option = (name) => {
 const resumed = option('--resume')
 const session = resumed ?? option('--session-id') ?? randomUUID()
 const model = 'stand-in'
+const permissionMode = process.argv.includes('--dangerously-skip-permissions') ? 'bypassPermissions' : (option('--permission-mode') ?? 'default')
 const command = process.env.STAND_IN_COMMAND ?? 'pwd'
 const report = { resumed: resumed !== undefined, argv: process.argv.slice(2), prompts: [], answers: [], stops: 0 }
 const write = () => {
@@ -72,9 +73,9 @@ createInterface({ input: process.stdin })
     const frame = JSON.parse(line)
     if (frame.type === 'control_request') {
       const { subtype } = frame.request
-      const response = subtype === 'get_settings' ? { model, permissionMode: 'default' } : { commands: [], models: [], capabilities: ['msg_lifecycle_v1'] }
+      const response = subtype === 'get_settings' ? { model, permissionMode } : { commands: [], models: [], capabilities: ['msg_lifecycle_v1'] }
       send({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response } })
-      if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode: 'default' })
+      if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode })
       if (subtype === 'interrupt') {
         report.stops += 1
         write()

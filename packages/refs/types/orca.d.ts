@@ -131,6 +131,7 @@ export declare function createStructuredAgentSessionOperationId(randomUuid: () =
 export declare function structuredAgentSessionSendBody(text: string, attachments: readonly never[]): SendBody
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
+export declare function describeToolInput(input: unknown): string
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string
 
 type AppEnvironment = {

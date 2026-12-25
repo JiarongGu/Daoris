@@ -68,12 +68,14 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   const waiting = new Map<number, (frame: any) => void>()
   const items = new Map<string, Item>()
   const streamed: string[] = []
+  const mayChange = new Set<string>()
   let ready = false
   createInterface({ input: child.stdout }).on('line', (line) => {
     const frame = JSON.parse(line)
     if (frame.method === 'ready') ready = true
     else if (frame.method === 'agentSession.event') {
       const { event } = frame.params
+      for (const itemId of frame.params.mayChange) mayChange.add(itemId)
       for (const item of (event.page?.items ?? event.batch?.items ?? []) as Item[]) {
         items.set(item.itemId, item)
         if (item.body.kind === 'message' && item.body.role === 'assistant') streamed.push(textOf(item))
@@ -100,6 +102,8 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     items,
     /** Every state an answer was shown in, in order. */
     streamed,
+    /** The questions the host marked as being about a call that may change something. */
+    mayChange,
     log: () => log,
     find: (kind: string, which: (item: Item) => boolean = () => true) =>
       [...items.values()].findLast((item) => item.body.kind === kind && which(item)),

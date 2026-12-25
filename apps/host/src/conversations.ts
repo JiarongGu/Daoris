@@ -4,6 +4,7 @@ import {
   computeAgentSessionPayloadFingerprint,
   createNodeServiceEnvironment,
   createStructuredAgentSessionOperationId,
+  describeToolInput,
   ensureStructuredAgentSessionHost,
   resolveStructuredAgentCommandAsync,
   setAppEnvironment,
@@ -122,10 +123,9 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
         agent: provider,
         workspace: location.workspaceId
       })),
-    subscribe: (sessionId: string, emit: (event: ConversationEvent) => void) =>
-      host.subscribe({ id: `daoris:${sessionId}`, sessionId, emit }),
-    /** Whether a call an agent asks about may change something, by Orca's reading of its command. */
-    mayChange: toolCallHasSideEffects,
+    /** `mayChange` names the questions in the event that are about a call that may change something. */
+    subscribe: (sessionId: string, emit: (event: ConversationEvent, mayChange: string[]) => void) =>
+      host.subscribe({ id: `daoris:${sessionId}`, sessionId, emit: (event) => emit(event, askingToChange(event)) }),
     async close() {
       await stopStructuredAgentSessionRuntime({ trigger: 'quit' })
       runQuitHandlers()
@@ -134,6 +134,16 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
 }
 
 export type Conversations = Awaited<ReturnType<typeof openConversations>>
+
+/** By Orca's reading of the command. It knows what only reads; everything else may change something. */
+function askingToChange(event: ConversationEvent): string[] {
+  const items = event.type === 'end' ? [] : 'page' in event ? event.page.items : event.batch.items
+  return items.flatMap(({ itemId, body }) => {
+    if (body.kind !== 'approval') return []
+    const command = body.detail === null ? body.title : describeToolInput(body.detail)
+    return toolCallHasSideEffects(body.toolName ?? 'Bash', { command }) ? itemId : []
+  })
+}
 
 function value<T>(answer: Answer<T>): T {
   if (answer.ok) return answer.value

@@ -26,7 +26,9 @@ async function main(): Promise<void> {
       following.get(sessionId)?.()
       following.set(
         sessionId,
-        await conversations.subscribe(sessionId, (event) => window.notify('agentSession.event', { sessionId, event }))
+        await conversations.subscribe(sessionId, (event, mayChange) =>
+          window.notify('agentSession.event', { sessionId, event, mayChange })
+        )
       )
       return {}
     },

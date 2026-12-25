@@ -17,6 +17,8 @@ export { structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/ag
 
 /** Reads a tool call, a shell command line included, and says whether it may change something. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
+/** Finds the command, file or address in what an agent shows of a call, whichever way its maker wraps it. */
+export { describeToolInput } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
 /** The option that keeps a conversation's permission mode. */
 export { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 
