@@ -222,7 +222,7 @@ public sealed class Microkernel : IAsyncDisposable
         var changes = new Changes();
         Outcome Step(Command command, IDisposable? attachment = null)
         {
-            var key = command switch { Command.Send send => send.Message.Key, Command.Withdraw w => w.Key, _ => null };
+            var key = command switch { Command.Send send => send.Message.Key, Command.Rejoin j => j.Key, Command.Withdraw w => w.Key, _ => null };
             if (key is not null && !state.Keys.ContainsKey(key) && store.Find(key) is { } first)
             {
                 var original = store.Get(first.Seq) ?? throw new InvalidOperationException($"missing keyed message {first.Seq}");

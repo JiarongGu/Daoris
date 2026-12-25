@@ -406,6 +406,7 @@ public sealed partial class RuntimeService
         {
             Lessons = from == Person ? Changed(m.Subject) : null,
             Seat = Services.Seat(read), NextTurn = Text(m, "delivery") == "next", Files = FilesOf(m),
+            Notice = from.StartsWith(ServicePrefix, StringComparison.Ordinal) && Text(m, "delivery") == "notice",
             Author = from.StartsWith(ServicePrefix, StringComparison.Ordinal) ? Text(m, "author") : null,
         };
     }
@@ -514,7 +515,7 @@ public sealed partial class RuntimeService
                 KeptReply(m, await CopyAsync(read.Message, session!, [.. files.V], folders: true, held, ct).ConfigureAwait(false)));
             return Task.CompletedTask;
         }
-        var result = m.Kind == HandBack ? HandedBackText : m.Kind == HandOver ? HandOffs.Taken : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        var result = m.Kind == HandBack ? RecordedResult : m.Kind == HandOver ? HandOffs.Taken : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var done = new Message(Done, m.Subject) { Text = result };
         if (m.Kind != Ask) return AnswerAsync(read, done);
         var question = Question.Read(m.Body);

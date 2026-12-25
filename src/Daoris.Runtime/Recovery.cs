@@ -8,11 +8,16 @@ public static partial class Machine
     internal static Step Recover(Session s, IReadOnlyDictionary<string, Session> sessions, long boot = 0)
     {
         // The person can say again what a cut left unconfirmed in a conversation. On a task nobody may be there to do it.
-        var unheard = s.Leased ? s.OpenOffers.Select(s.EntryAt).ToArray() : [];
+        var unheard = s.Leased && !s.ReadOnly ? s.OpenOffers.Select(s.EntryAt).Where(e => e.KeepsOpen != false).ToArray() : [];
         var interrupted = s.Turning || s.NeedsContinuation || unheard.Length > 0;
         var lost = s.OwnsRun ? Settlement(s, null, new(s.LogicalRun, null)) : Nothing;
         s = lost.After(s);
         if (s.Ended) return lost;
+        if (unheard.Length > 0 && s.Result is not null && !s.Continuing)
+        {
+            lost = ContinueIfNeeded(s, true, lost, unheard);
+            s = Session.Fold(s, lost.Written[^1]);
+        }
         if (HandBack(s) is { } close) return HandedBack(s, null, [.. lost.Written], close);
         if (s.Parent is { } parent)
         {

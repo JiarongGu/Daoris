@@ -366,7 +366,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   the charter denies a missing or different session at the sending level (`consumer.id = msg.sender`).
   Two exceptions require [charter membership](40-bus.md#where-the-gate-sits) for the same service
   on both sides of a restart. The runtime can resume its previous takes to settle unfinished verbs
-  (note 41). The window can reclaim its previous keyed requests when it [retries a press](46-thin-window.md#presses).
+  (note 41). Two can reclaim their own previous keyed requests: the window when it
+  [retries a press](46-thin-window.md#presses), the runtime when it waits on for the receipts of
+  [words to several](152-several-in-one-chat.md).
   A standing allow when `consumer.session = msg.previous.session` leaves
   the profile's asks and denials in force.
   Configuration reserves `kernel.consumer.attrs` for its own consumer because it replaces

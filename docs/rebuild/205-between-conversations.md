@@ -33,7 +33,7 @@ Open the file at .daoris/attachments/…/rooms.xlsx
 The one who asked:
 
 ```text
-Question 186 sent with rooms.xlsx, version 2 (version 3 to the one asked), from person.
+Question 186 registered with rooms.xlsx, version 2 (version 3 to the one asked), from person.
 ```
 
 - **Each side keeps its own numbers.** The other conversation has a `rooms.xlsx` of its own, so the asker's second version

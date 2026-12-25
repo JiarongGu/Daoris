@@ -20,9 +20,22 @@ their own window. The first of these sessions is the chat. The others name it in
 folder. Folding that fact adds each new session id to the first session's list. This lets a direct exchange skip the search for
 other speakers and a group exchange read only the sessions at that table. A chat can start without a project or task.
 
-The person presses once. The runtime answers that press and sends itself one request for each of those named, in the same commit
-([Circle](../../src/Daoris.Runtime/Circle.cs)). So all of them can take the words or none gets any. Each of these requests has a
-key, because [the kernel ends requests without one](36-microkernel.md) at a restart. A quit right after Send loses nobody.
+The person presses once. [Circle](../../src/Daoris.Runtime/Circle.cs) commits the requests together and answers the send
+when it has their receipts. Each request has a key because [the kernel ends requests without one](36-microkernel.md) at a
+restart.
+
+The receipts outlast the run that asked for them. After a quit, a power cut or a sleep longer than the lease, the runtime reads
+the person's request again. It [rejoins](43-once.md) all the calls by the original request sequence and recipient index.
+If the first key is absent the round has yet to go out. Sending requires the current receipt, so a reader waking up after
+losing the lease cannot race its successor. Checking the recipients again after a send used to report that nobody had
+the words when everybody did. [The charter](39-configuration.md) lets the runtime take over
+what its own last run asked and is still open. A quit answers a press already on record as unsettled, so the next window asks what
+became of it.
+
+Where some take the words and others cannot, the reply names the others in `to` and `bring`, as the request did. The page leaves
+the words in the box for those alone. The next press is a new message to them, and nobody else hears it twice.
+If the person has already begun the next message, that message keeps its own recipients. The first waits beside
+the box and comes back addressed to whoever missed it.
 
 The start of the chat and the invitations share the same queue until the first session is in the table. Otherwise a guest could reach the folder
 before the runtime knew whose it was. If quitting interrupts the folder lookup, the invitation goes back for the next start. The interrupted
@@ -35,7 +48,7 @@ lookup used to be taken for a refusal, leaving one colleague out after a restart
 | `session/<chat>` `send` | `text` alone | the session the chat began with, as ever |
 
 A press that names someone unknown, someone who is there already or someone who cannot take words now is refused, and says who.
-Only the person speaks to several.
+Nobody hears it then. Only the person speaks to several.
 
 ## What each of them hears
 
@@ -62,7 +75,8 @@ maker and a compaction find it there, and [a lesson can name it](153-what-change
   leads back to them.
 - **Whom the words are for** stands over the box. At first it is whoever was spoken to last. The person's choice stays until
   they change it. Someone who is not there can be named as well, or asked in from the menu beside the box while there is only
-  one. When someone the person named cannot hear, the words stay in the box and go to nobody else.
+  one. When someone the person named cannot hear, the words stay in the box and go to nobody else. Words for several stay
+  there until everyone has answered, also where the page shows one copy already.
 - **Taking back a queued message** uses its entry number for one recipient, or its common round across several sessions. Two
   messages with identical text remain distinct. Each session checks that its copy is still pending.
 - **What each of them works from** is in the column beside the chat, for one of them at a time.
@@ -85,11 +99,14 @@ maker and a compaction find it there, and [a lesson can name it](153-what-change
 - Words changed after another has heard them are not told to that one again.
 - Words that wait for one of them can be taken back where they stand, and not changed there.
 - Only companions named in Settings can join. A role without a name can only be the first.
+- A start with several is answered once the chat is there. Nobody tells the person where someone invited with it could not join.
 
 ## Where it is held
 
 [The host tests](../../tests/Daoris.Host.Tests/CircleTests.cs) follow a chat with and without a project through independent
-answers, a late one, a restart, a second question to both, someone who joins later, presses that must reach nobody and a quit
-right after Send. Their agents are scripted: they prove what each was given, not how a model answers. [The page
-tests](../../src/Daoris.Page/circle.test.ts) hold whom the words go to, whose each line is and the start with several. The
-gallery has the chat as `circle`.
+answers, a late one, a restart, a second question to both, someone who joins later, presses that must reach nobody, a quit
+right after Send and one while somebody has yet to answer. Their agents are scripted: they prove what each was given, not how a
+model answers. [The runtime tests](../../tests/Daoris.Runtime.Tests/VerbTests.cs) cut the power after every commit of a send, sleep
+past the lease and send again to the one who was missed. [The page tests](../../src/Daoris.Page/circle.test.ts) hold whom the
+words go to, whose each line is, what a partial send leaves in the box and the start with several. The gallery has the chat as
+`circle`.

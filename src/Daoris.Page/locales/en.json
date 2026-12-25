@@ -1150,6 +1150,7 @@
   "views.timedOut": "No answer in time",
   "views.done.send": "Message recorded",
   "views.messageRefused": "Message refused",
+  "views.partlySent": "Not everyone got this. Sending it again goes only to those who did not.",
   "views.moveRefused": "The model was not changed. The work goes on as it was.",
   "views.moveNone": "This role has no model set up to take over. The one at work keeps it.",
   "views.moveUnavailable": "The model asked for cannot take over right now. The one at work keeps it.",

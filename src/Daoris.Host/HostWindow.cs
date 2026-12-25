@@ -278,7 +278,8 @@ public sealed class HostWindow
 
     async Task<PressReply> AnsweredAsync(PressRequest press, Answer answer)
     {
-        var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+        // What is on record goes on without this window. The page keeps its key and the next window asks what became of it.
+        var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() with { Retryable = Restarting || answer.Seq > 0 } : Presses.Reply(press, answer);
         if (reply.TaskId is { } task && press.Verb is "open" or "retrospective")
             await views.TaskAvailable(task).WaitAsync(lease, Closing).ConfigureAwait(false);
         if (reply.History is { } page)

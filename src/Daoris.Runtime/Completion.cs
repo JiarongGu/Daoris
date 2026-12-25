@@ -19,8 +19,11 @@ public static partial class Machine
         if (s.Result is not null) return new(s.Id, s.Result, Reader: s.Reader) { Files = s.ResultFiles };
         if (s.Parent is null || s.EndReason is null or "limited" || s.HeldByPerson || s.Inactive
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || s.OpenOffers.Any()) return null;
-        if (s.EndReason == "yielded") return new(s.Id, s.LastText);
-        return new(s.Id, Failed: s.EndReason);
+        if (s.EndReason != "yielded") return new(s.Id, Failed: s.EndReason);
+        if (s.PreviousSubmission is not { } prior) return new(s.Id, s.LastText);
+        var result = s.LastText.Length == 0 || prior.Text == s.LastText ? prior.Text
+            : $"{prior.Text}\n\n[Follow-up]\n{s.LastText}";
+        return new(s.Id, result) { Files = prior.Files };
     }
 
     static SessionFact.Entered KeptReply(Session s) =>
@@ -30,10 +33,10 @@ public static partial class Machine
     {
         if (close.Failed is { } why) return Fail(s, held, why, before: facts);
         // Settle a steer before closing over it. A driver that did not take it returns it to the ordinary queue.
-        if (s.OwnConversation && !s.Inactive && held is not Verb.Stop)
+        if (!s.Inactive && held is not Verb.Stop)
         {
             var then = Answered(held is Verb.Interrupt);
-            if (s.MoreMessages)
+            if (s.HasFollowUp)
             {
                 var reply = KeptReply(s);
                 return Between(Session.Fold(s, reply), [.. facts, reply], then, budget);

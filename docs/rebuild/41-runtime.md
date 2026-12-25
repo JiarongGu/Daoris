@@ -117,10 +117,10 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    provider failure can leave the run ready for more input.
 6. **Finish or wait.** `hand_back` takes the `result` and, optionally, the `files` that are part of it, which are
    [kept before it is answered](101-results-kept.md#files). Normally it requests close at turn end, or
-   immediately if the turn has already ended. A direct conversation with a message still in the queue
-   [keeps the reply and goes on](229-the-next-message.md). In a conversation that owes nobody a result it
+   immediately if the turn has already ended. A session with [more input to take](230-when-a-session-can-finish.md)
+   keeps the reply and goes on. In a conversation that owes nobody a result it
    [answers the question in hand](180-files-between-colleagues.md#what-comes-back) and ends nothing. For a read-only proof the runtime ends
-   the turn with the successful hand-back, preserving any interrupt in progress.
+   the turn with the final hand-back, preserving any interrupt in progress.
    The owner's settlement writes `run.closed`
    before `session.closed`. A pending hand-back holds delivery and compaction until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
    the session can work again or enter `WaitingOnPerson`. A parked session keeps that state.
@@ -160,7 +160,7 @@ Closing frees the place. The attempt can keep listening and seek admission again
 ### The person's verbs
 
 Send a broadcast request with the session as subject so replay can see it. The runtime answers
-`runtime.done@1` or `runtime.refused@1` with a reason. For a known session, `Machine.Refusal`
+`session.queued@1` for Send, `runtime.done@1` for the other verbs, or `runtime.refused@1` with a reason. For a known session, `Machine.Refusal`
 gives the state reason or null. Both `Asked` and the [session row](46-thin-window.md#presses)
 use that guard. The runtime checks again when it takes the verb. Unknown, done and failed
 sessions refuse verbs. A stopping session can offer only Resume. A stopped one also takes
@@ -171,9 +171,9 @@ a cast [the person names](194-directed-move.md).
 - **Stop** interrupts a running turn and closes the run. [Note 47](47-run-settlement.md#4-answer-the-stop)
   defines when Stop answers and how a repeated request gets that answer.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
-  can take longer. An open hand-back bars Stop and Interrupt. During a direct conversation's
-  returning turn Say queues for the next turn. Elsewhere it is barred. After success, Stop can
-  still pause a direct conversation with messages waiting before the next turn starts. Once the
+  can take longer. An open hand-back bars Stop and Interrupt. Say queues for a later turn while the
+  agent returns a result, its files are copied or a steer awaits its receipt. After success, Stop can
+  still pause a session with messages waiting before the next turn starts. Once the
   run is closing it takes neither Stop nor Say. A session close clears its undelivered inputs.
 - **Resume** can queue behind Stop. A stop that already records a failure bars it.
   A root stopped automatically at a limit still offers Resume while a helper settles.
@@ -239,7 +239,7 @@ Live door calls receive the whole result.
 A request whose body cannot be read is refused with the reason, whoever sent it. An extension's service
 may send some of these kinds, and a badly written one ends neither a session nor the service.
 
-`Helper.cs` accepts `helper.start` with a brief and optional cast. The caller gets the child id.
+`Helper.cs` accepts `helper.start` with a brief and optional cast. The caller gets the child id. The receipt explains how to yield until a result or failure starts another turn.
 For every start, including a helper's, `WriteAsync` reserves the inbox before publishing
 `session.requested`. A press can queue there as soon as the request appears. The life begins
 with preparation after commit. A failed write releases the inbox and answers pending callers.
@@ -361,6 +361,7 @@ offer records acceptance immediately. The message joins the covered prefix only 
 the provider holds every entry ahead of it. A trim updates the input reference along with
 the window. If the input disappeared, append the confirmed message.
 Only an explicit miss on an open offer queues the message, even if the turn just ended.
+A later queued message waits for that decision. A proof reader takes additions on a separate turn.
 A receipt without an offer breaks the card.
 
 At the `Policy.Ending` deadline, record `context.unconfirmed` and release the wait for

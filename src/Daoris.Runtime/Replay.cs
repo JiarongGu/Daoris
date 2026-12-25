@@ -65,7 +65,7 @@ public sealed partial class RuntimeService
             var s = Table().GetValueOrDefault(verb.Subject);
             var accepted = s?.Accepted(held.Message) == true;
             if (accepted && s!.HasChildren && receipt is Asked ask) { living[s.Id].Hold(ask); continue; }
-            var reply = accepted ? new Message(CarriedOut, verb.Subject) : Refusal(verb, "the runtime stopped before completing it");
+            var reply = accepted ? Accepted(verb) : Refusal(verb, "the runtime stopped before completing it");
             await writes.RetryAsync(() => handle.Acknowledge(held.Receipt, reply), until, deadline).ConfigureAwait(false);
             renewal?.Dispose();
         }

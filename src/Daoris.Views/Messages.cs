@@ -100,6 +100,8 @@ public sealed record PressReply(Refusal? Refusal = null, Words? Outcome = null, 
 {
     /// <summary>The record holds nothing under the key of a rejoined press: it was never sent, and sending it now is a first time.</summary>
     public bool? Unsent { get; init; }
+    /// <summary>Who of several did not get the words, where the others have them: a session of the chat, or a companion who was to join it.</summary>
+    public IReadOnlyList<string>? Missed { get; init; }
     /// <summary>A file the page handed over, as Daoris keeps it from here on.</summary>
     public Runtime.KeptFile? Kept { get; init; }
 

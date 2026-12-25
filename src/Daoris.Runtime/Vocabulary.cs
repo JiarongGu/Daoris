@@ -19,6 +19,7 @@ public abstract record Verb
         public string From { get; } = Entry.RequireSender(From);
         /// <summary>Queue a reply that needs its own turn even on a driver that supports steering.</summary>
         public bool NextTurn { get; init; }
+        internal bool Notice { get; init; }
         /// <summary>The seat a root say came through (note 53), beside its author.</summary>
         public string? Seat { get; init; }
         /// <summary>Whose words a service passes on, where they are not its own.</summary>

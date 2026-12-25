@@ -215,6 +215,9 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
     /// <summary>What the turn that took this up told its agent of the work still out. The turn's start keeps it, and no words of anybody's hold it.</summary>
     internal string? Underway { get; init; }
     public string? OperationId { get; init; }
+    /// <summary>Overrides the entry kind where a notice need not delay a result or a recovery carries unanswered words.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? KeepsOpen { get; init; }
     public string? Seat { get; init; }
     /// <summary>The files given with the words. Every agent reads where each one is in its own folder (<see cref="Window.Text"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -9,6 +9,7 @@ namespace Daoris.Kernel;
 public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false, long? ForReceipt = null) : Command;
+    internal sealed record Rejoin(long From, string Key) : Command;
     internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null, string? Group = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
@@ -194,6 +195,12 @@ public static partial class Core
     {
         var x = new Changes();
         Due(s, x, now);
+        // Reuse the original envelope and the resend gate. A lookup cannot publish or claim a missing key.
+        if (c is Command.Rejoin join)
+        {
+            if (!s.Keys.TryGetValue(join.Key, out var prior)) return new(x, new Sent(0, Verdict.Unread, "no send under this key"));
+            c = new Command.Send(join.From, prior.First.Message, Call: true);
+        }
         switch (c)
         {
             case Command.Send send:

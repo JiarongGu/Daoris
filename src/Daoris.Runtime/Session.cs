@@ -163,7 +163,13 @@ public sealed record Session(string Id)
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     internal bool OwnConversation => Parent is null && !Leased && !ReadOnly;
-    internal bool MoreMessages => Waiting.Any(n => EntryAt(n).Kind == Entry.Message);
+    bool KeepsOpen(int number)
+    {
+        var entry = EntryAt(number);
+        return entry.KeepsOpen ?? entry.Kind is Entry.Message or Entry.Answer or Entry.Question;
+    }
+    internal bool HasFollowUp => Waiting.Any(KeepsOpen);
+    internal Entry? PreviousSubmission { get; private init; }
     public string? Result { get; init; }
     /// <summary>The files handed back with the result.</summary>
     public IReadOnlyList<KeptFile>? ResultFiles { get; init; }
@@ -250,12 +256,13 @@ public sealed record Session(string Id)
             Reader = s.ReadOnly ? new(o.Hashes?.Revision, o.Fallback, Interrupted: s.Reader?.Interrupted == true,
                 Unclean: s.Reader?.Unclean == true) : null,
         },
-        // A result recorded as the agent's words between turns has been delivered, including on replay.
+        // An intermediate submission stays in the conversation. A helper may still need its files for an implicit return.
         ({ Turning: false, Result: not null, Close: null } s, SessionFact.Entered { Entry.Kind: Entry.Said } e) =>
             s.Enter(e.Entry, new(seq)) with
             {
                 Result = null, ResultFiles = null, NeedsContinuation = false, Spoken = s.Spoken.Add((seq, e.Entry.N)),
-                Waiting = s.Continuing ? s.Waiting.RemoveAt(0) : s.Waiting,
+                PreviousSubmission = s.Parent is not null || s.Leased || s.ReadOnly ? e.Entry : null,
+                Waiting = s.Waiting.RemoveAll(n => s.EntryAt(n).Kind is Entry.Continue or Entry.Reset && !s.KeepsOpen(n)),
             },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, new(seq), e.Turn) with
         {
@@ -496,6 +503,7 @@ public sealed record Session(string Id)
             {
                 Run = end.Run, Turn = end.Turn, Provider = end.Ran?.Provider, Model = end.Ran?.Model,
                 Effort = end.Ran?.Effort, Family = end.Ran?.Family,
+                HandedBack = Reader.HandedBack || Result is not null && !HasFollowUp,
                 Interrupted = Reader.Interrupted || !end.SuccessfulYield,
             },
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
@@ -577,7 +585,7 @@ public sealed record Session(string Id)
             BeforeGap = BeforeGap ?? ((intent.Door is null ? end is null : !offered) ? Delivered : null),
             Result = handedBack ? intent.Input : Result, ResultFiles = handedBack ? files : ResultFiles,
             LastGiven = answered is { } taken ? (taken, intent.Input, files) : LastGiven,
-            Reader = handedBack && Reader is not null ? Reader with { HandedBack = true } : Reader,
+            Reader = handedBack && Reader is not null && !HasFollowUp ? Reader with { HandedBack = true } : Reader,
             HandingOver = HandingOver || end == ActEnd.Done && intent.Door == HandOver && InTurn(act),
         };
     }

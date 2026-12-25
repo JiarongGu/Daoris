@@ -7,8 +7,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
-- When an agent hands back a result in a direct conversation, any queued messages now continue there automatically.
-  Each earlier result stays in the conversation with its files.
+- A message receipt now confirms queuing. Starting a helper tells the agent how to wait for its result.
+  Agents take queued corrections and replies before handing back a final result. Earlier results stay with their files.
+  Group sends now report which recipients could not take the message.
 
 - Go on with an earlier home in this build (record version 47). Close Daoris and run `daoris-host import <earlier folder> <new folder>`,
   then set `DAORIS_HOME` to the new one. Conversations, settings, files, unfinished work and what was learned come along, and the

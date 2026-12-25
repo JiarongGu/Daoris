@@ -327,6 +327,7 @@ export class Actions {
     if (!op?.displaced) return;
     this.release(op);
     this.restore(op.box, op.draft);
+    if (op.reply?.missed) this.edit(op.box, { to: op.reply.missed });
   }
   /// Puts words back into an editor, in front of what is there. Words on their way keep the front, so they can still be told from the rest when they arrive.
   /// Those of a new direction open its box again.
@@ -429,10 +430,10 @@ export class Actions {
   }
 
   reconcile(rows?: Rows, cards?: Permission[]) {
-    // A committed entry can reach the watch before the bridge answers.
+    // A committed entry can reach the watch before the bridge answers. One with a round went to several, and says nothing of the others.
     if (rows && this.operations.size) for (const row of rows.values()) {
-      const id = row.evidence.entry?.operationId;
-      const op = id && this.operations.get(id);
+      const { operationId: id, round } = row.evidence.entry ?? {};
+      const op = id && round === undefined && this.operations.get(id);
       if (op && op.request.verb === "send")
         this.completed(op, { retryable: false, outcome: { key: "views.done.send" } });
     }
@@ -570,11 +571,16 @@ export class Actions {
     // What did not arrive is still in the editor, where sending it is a first time, or this press holds the only copy of it. The next window hears of that one too.
     const failed = !!reply.refusal || !!reply.unsent;
     const { box, draft, own, rewritten } = operation, now = this.drafts.get(box);
-    operation.displaced = failed && (own || verb === "send") && written(draft) && !(rewritten ? unchanged(draft, now) : holds(now, draft)) || undefined;
+    operation.displaced = failed && (own || verb === "send") && written(draft) && !(rewritten || reply.missed ? unchanged(draft, now) : holds(now, draft)) || undefined;
     if (definite(reply)) {
       if (operation.absent && !operation.displaced) this.operations.delete(operationId);
       if (own && !operation.displaced) this.keeper?.settled(operationId);
       operation.settled?.(reply, !!operation.navigation);
+    }
+    // Only the original message goes back to those who missed it. Appended words keep their own audience.
+    if (reply.missed && now) {
+      if (!operation.displaced) this.put(box, { ...now, to: reply.missed });
+      else if (own && !rewritten && holds(now, draft)) this.put(box, remaining(now, draft));
     }
     if (failed) return;
     // Whoever asked for the folder knows what it is for.

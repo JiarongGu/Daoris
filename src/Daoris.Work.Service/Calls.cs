@@ -62,7 +62,7 @@ public sealed partial class WorkService
     // When a session takes the words up, whose they are and the files that go with them.
     static Attrs Manner(Call call)
     {
-        var attrs = call.Next ? Attrs.None.With("delivery", "next") : Attrs.None;
+        var attrs = call.Delivery is { } delivery ? Attrs.None.With("delivery", delivery) : Attrs.None;
         if (call.Author is { } author) attrs = attrs.With("author", author);
         return call.Files is { } files ? attrs.With(FilesAttr, files) : attrs;
     }
@@ -191,8 +191,11 @@ public sealed partial class WorkService
                 await RecordAsync(new(Released, task.Id));
                 await SettleAsync(task.Id);
                 return;
-            case Say or Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
-                await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "delivered" });
+            case Say when reply is { Kind: Queued } && reply.Subject == call.Session:
+                await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "queued" });
+                return;
+            case Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
+                await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "stopped" });
                 return;
         }
         if (call.Staffing && Cancelled(task))

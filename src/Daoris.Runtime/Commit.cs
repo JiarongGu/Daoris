@@ -8,6 +8,8 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
+    static Message Accepted(Message request) => new(request.Kind == Say ? Queued : CarriedOut, request.Subject);
+
     static string Named(ActId act) => FormattableString.Invariant($"{act.Run}/{act.Turn}/{act.Id}");
     static string ActKey(SessionFact.ActIntended i) => $"act/{i.Session}/{Named(i.Act)}";
 
@@ -216,7 +218,7 @@ public sealed partial class RuntimeService
             {
                 if (step.VerbAnswer is { } action)
                 {
-                    var reply = action is Do.Refuse denied ? Refusal(verb.Message.Message, denied) : new Message(CarriedOut, s.Id);
+                    var reply = action is Do.Refuse denied ? Refusal(verb.Message.Message, denied) : Accepted(verb.Message.Message);
                     on(unit.Acknowledge(verb.Receipt, reply), LostVerb);
                 }
                 else if (step.StartsVerb(input) && !verb.Started) on(unit.Start(verb.Receipt), LostVerb);

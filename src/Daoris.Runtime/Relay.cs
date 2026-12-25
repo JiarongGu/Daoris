@@ -11,8 +11,15 @@ static class Relay
     // Enough to know a request again. The call itself stands whole in the conversation.
     const int Shown = 200;
 
-    /// <summary>None where the same model goes on, or where nothing is out and nobody waits. An account or an effort makes no other agent of it.</summary>
     internal static string? Told(Session s, Cast to, Entry input)
+    {
+        var relay = Handover(s, to, input);
+        if (s.PreviousSubmission is null) return relay;
+        const string follow = "[Your earlier hand_back was saved. Address this input and hand back the full current result, including any files that still apply.]";
+        return relay is null ? follow : $"{follow}\n\n{relay}";
+    }
+
+    static string? Handover(Session s, Cast to, Entry input)
     {
         if (s.AtWork is not { } from || (from.Provider, from.Model) == (to.Provider, to.Model)) return null;
         var asked = s.Questions.Select(q => (Seq: q.Key, Line: $"question {q.Key.ToString(CultureInfo.InvariantCulture)}, to {Whom(q.Value)}: {Short(q.Value.Text)}"));

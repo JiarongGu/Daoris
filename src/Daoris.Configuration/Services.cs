@@ -68,12 +68,17 @@ public sealed class Services(params Service[] members)
     internal static IEnumerable<Condition> Continuation(Effect effect, params Test[] tests)
     {
         Test sender = new("consumer.id", Op.Eq, Other: "msg.sender");
-        foreach (var (kind, service) in new[] { (Kinds.RequestRehome, Window), (Kinds.TakeResume, Runtime) })
+        foreach (var (kind, services) in new (string, string[])[] { (Kinds.RequestRehome, [Window, Runtime]), (Kinds.TakeResume, [Runtime]) })
         foreach (var test in tests)
         {
             if (effect == Effect.Allow) yield return new(0, effect, new(kind, [sender, test]));
-            else foreach (var other in Service.Not(service).Concat(Service.Not(service, "msg.previous")))
-                yield return new(0, effect, new(kind, [sender, test, other]));
+            // One of these holds unless a service named here goes on with what the same service left.
+            else foreach (var other in (Test[][])[
+                [new("consumer.charter", Op.Ne, Value.Of("true"))], [new($"consumer.{Attr}", Op.Missing)],
+                [.. services.Select(service => new Test($"consumer.{Attr}", Op.Ne, Value.Of(service)))],
+                [new("msg.previous.charter", Op.Ne, Value.Of("true"))], [new($"msg.previous.{Attr}", Op.Missing)],
+                [new($"consumer.{Attr}", Op.Ne, Other: $"msg.previous.{Attr}")]])
+                yield return new(0, effect, new(kind, [sender, test, .. other]));
         }
     }
 }

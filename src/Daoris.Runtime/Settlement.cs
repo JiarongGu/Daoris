@@ -57,7 +57,7 @@ public static partial class Machine
         if (after.State == Stopping)
         {
             // A stop between submitting the result and yielding keeps the answer and leaves the queue for resume.
-            if (after.OwnConversation && after.Result is not null)
+            if (after.Result is not null && (after.OwnConversation || after.HasFollowUp))
                 facts.Add(KeptReply(after));
             // Nobody ended the turn a failure cut. It waits for the resume, as it would for another run. One a question came with has had its answer.
             else if (turning && !interrupted && !asked && !s.Summarising && after.Why is not null && Resumes(after) && !after.Continuing)

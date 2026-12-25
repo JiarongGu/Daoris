@@ -18,6 +18,12 @@ would have written alone. An approval or timer can decide a committed send's fat
 [Note 40](40-bus.md#reading) defines the API and [note 36](36-microkernel.md#the-kernel)
 describes commit and undo. A watch advances at read. Storing its cursor with outputs remains deferred.
 
+A unit can wait again for an earlier call by key with `Rejoin`. The kernel judges the original
+message for the current caller, as on a resend. A missing key returns `Unread` with sequence zero
+and writes nothing. A `Call` that names a receipt can commit only while that take and its
+revision still hold. [Group sends](152-several-in-one-chat.md) use the two together to recover
+all their answers after a restart without issuing a second round.
+
 In [the runtime](41-runtime.md), `Machine.Step` projects the transition.
 [`Commit.cs`](../../src/Daoris.Runtime/Commit.cs) adds the bus operations in `ApplyAsync`
 and reserves new inboxes in `WriteAsync`. Only a successful `CommitAsync` updates the

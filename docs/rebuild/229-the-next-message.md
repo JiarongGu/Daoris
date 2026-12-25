@@ -5,8 +5,8 @@ could finish its first answer with `hand_back` and close the session over the un
 The window then offered to start another conversation. The person had already sent the words.
 
 [Runtime](41-runtime.md) decides at the point it would accept a successful close, including a
-late door reply or settlement after a lost run. If the conversation belongs to the agent itself
-and a message still waits, record the result and kept files as an agent reply between turns.
+late door reply or settlement after a lost run. When [another input needs a turn](230-when-a-session-can-finish.md),
+record the result and kept files as an agent reply between turns.
 Folding that reply consumes the pending result and clears the debt for a cut turn. The ordinary
 between-turn decision takes over in the same commit. It can make room, keep the current run
 or ask for a fresh one. The reply also retires a pending continuation if the door answered after recovery.

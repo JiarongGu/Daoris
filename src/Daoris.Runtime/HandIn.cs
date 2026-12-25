@@ -31,7 +31,7 @@ static class HandIn
 
 public sealed partial class RuntimeService
 {
-    const string HandedBackText = "handed back";
+    internal const string RecordedResult = "Result recorded for this turn.";
     readonly List<Task> aside = [];
 
     Task KeepAsync(Read read)
@@ -45,7 +45,7 @@ public sealed partial class RuntimeService
     }
 
     static Message KeptReply(Message request, ImmutableList<KeptFile> kept) =>
-        new(RuntimeProtocol.Done, request.Subject) { Text = HandedBackText, Body = JsonSerializer.Serialize(kept, SessionFact.Wire) };
+        new(RuntimeProtocol.Done, request.Subject) { Text = RecordedResult, Body = JsonSerializer.Serialize(kept, SessionFact.Wire) };
 
     // The folder can be cleared as soon as the session has ended, so its files are kept before the hand-back is answered. A file that cannot be
     // kept refuses it while the agent is still there to put that right. Copying never holds up the other sessions' requests.

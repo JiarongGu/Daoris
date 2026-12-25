@@ -77,12 +77,14 @@ async function stream() {
   const check = (work: Promise<unknown>) => work.catch((fault: Error) => { issues.push(fault.message); });
   const side = document.querySelector("nav") ? ", nav li" : "";
   await check(still("[data-entry]" + side, () => write("Check April")));
-  await check(still("[data-entry]:not([data-entry=stream])" + side, () => watch.change("stream", { text: "The first frost date is in March." })));
-  if (!entry("stream")!.textContent.includes("in March")) throw Error("Lost the fragment");
-  if (side) {
-    await check(still("[data-entry]", () => watch.change("session/4", { text: "The greenhouse is in." })));
-    if (!listed("session/4")!.textContent.includes("The greenhouse is in.")) throw Error("Lost another session's name");
-  }
+  await check(still("[data-entry]:not([data-entry=stream])" + side, async () => {
+    watch.change("stream", { text: "The first frost date is in March." });
+    await until("Lost the fragment", () => entry("stream")?.textContent.includes("in March"));
+  }));
+  if (side) await check(still("[data-entry]", async () => {
+    watch.change("session/4", { text: "The greenhouse is in." });
+    await until("Lost another session's name", () => listed("session/4")?.textContent.includes("The greenhouse is in."));
+  }));
   const field = box();
   field.focus();
   watch.ask();

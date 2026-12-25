@@ -48,13 +48,22 @@ public static partial class Machine
             return Settled(s, held, cut, s.Receives(act) ? [new Do.Result(act, ActEnd.Failed, cut.Note.Text)] : [], recovery);
         }
         var text = answer.Reply?.Message.Text ?? Why(answer);
-        // The record and the route keep the bare id. Whoever called ask needs to know how the answer gets through.
+        // A tool receipt tells the agent which result will come back in a later turn.
         var asked = end == ActEnd.Done && open.Intent.Door == Session.Ask;
         var along = asked ? Handing.Read(answer.Reply?.Message) : null;
         // A question's files are read above, and what a hand-back gives goes to whoever asked for it.
         var made = !asked && open.Intent.Door != Session.HandBack && end != ActEnd.Refused && KeptFile.Of(answer.Reply!.Message) is { Count: > 0 } given ? given : null;
-        Do[] then = s.Receives(act) ? [new Do.Result(act, end, asked ? Question.Receipt(text, along, RuntimeProtocol.SessionPrefix + s.Id)
-            : made is null ? text : Window.Text(new(0, Entry.ActResult, text) { Files = made })) { Files = made }] : [];
+        var receipt = (end, open.Intent.Door) switch
+        {
+            (ActEnd.Done, Session.Ask) => Question.Receipt(text, along, RuntimeProtocol.SessionPrefix + s.Id),
+            (ActEnd.Done, Session.HelperStart) => $"Helper {text} requested. Its result or failure will start a turn here automatically. "
+                + "End this turn when you need it. Calling hand_back before it returns ends the helper.",
+            (ActEnd.Done, Session.HandBack) when s.HasFollowUp || s.OpenOffers.Any() =>
+                "Result saved. Input is pending. End this turn. Any outstanding input will come in a new turn here.",
+            (ActEnd.Done, Session.HandBack) => text + " End the turn to finish or receive outstanding input.",
+            _ => made is null ? text : Window.Text(new(0, Entry.ActResult, text) { Files = made }),
+        };
+        Do[] then = s.Receives(act) ? [new Do.Result(act, end, receipt) { Files = made }] : [];
         if (end == ActEnd.Done && open.Intent.Door == Session.HelperStart)
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);

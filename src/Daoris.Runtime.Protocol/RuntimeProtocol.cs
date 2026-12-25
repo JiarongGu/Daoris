@@ -29,13 +29,14 @@ public static class RuntimeProtocol
     public const string Context = "session.context@1", ContextShown = "session.window@1";
     /// <summary>Say carries the words alone. The runtime attributes them to the window's person, a service or a session.</summary>
     public const string Person = "person", ServicePrefix = "service:", SessionPrefix = "session:";
-    /// <summary>Each verb names the session as subject. The reply is done or a refusal with a reason.
+    /// <summary>Say replies Queued once the session has recorded the words. Re identifies the request.
+    /// A turn taking the input and the agent returning a result are separate facts. Other verbs return CarriedOut on success.
     /// A competing Start or Resume names the writing session in holder. A Resume waiting for its own tree names it in settling.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
-        CarriedOut = "runtime.done@1";
+        Queued = "session.queued@1", CarriedOut = "runtime.done@1";
     /// <summary>One chat of several (note 152). A start can name `others`, a JSON list of companions and roles, who begin with the same words beside the one it
     /// starts. A say on the conversation a chat began with names in `to` whom of those there it is for, by session, and in `bring` a list like `others` of who joins
-    /// with it. Everyone named hears the words at once, or nobody does and the refusal says why. Nobody else is told anything until they are next spoken to.</summary>
+    /// with it. Each recipient accepts separately. A refusal can name a subset. Nobody else is told anything until they are next spoken to.</summary>
     public const string OthersAttr = "others", ToAttr = "to", BringAttr = "bring";
     /// <summary>What the runtime puts on the request it makes to itself for each of them. From anyone else these say nothing.</summary>
     internal const string CircleAttr = "circle", RoundAttr = "round", HeardAttr = "heard", OperationAttr = "operation", ThroughAttr = "through";

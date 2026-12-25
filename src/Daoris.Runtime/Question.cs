@@ -46,8 +46,9 @@ public sealed record Question(string Text, DateTimeOffset? Deadline, string? Rol
 
     /// <summary>Which files went, each as the asker knows it and whose it is, since one bare name can mean its own file today and another's tomorrow.</summary>
     internal static string Receipt(string id, IReadOnlyList<NamedFile>? along, string self) =>
-        $"Question {id} sent{(along is null ? "" : $" with {string.Join("; ", along.Select(f => f.Sent + (f.From == self ? ", from your folder" : f.Origin)))}")}. "
-        + "This is a question id, not a task. The reply arrives automatically in your next turn here. If you need it to proceed, end this turn now. Sleeping or polling keeps the answer queued.";
+        $"Question {id} registered{(along is null ? "" : $" with {string.Join("; ", along.Select(f => f.Sent + (f.From == self ? ", from your folder" : f.Origin)))}")}. "
+        + "Keep this question id. The answer or a failure will reach you automatically in a later turn here. "
+        + "If you need it to proceed, end this turn now. Sleeping or polling keeps the answer queued.";
 
     /// <summary>What an answer begins with: which question it is for, and whom to ask for more. The agent reads it. The page and the evidence a task keeps leave
     /// this one line out.</summary>

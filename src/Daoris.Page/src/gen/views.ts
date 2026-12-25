@@ -65,6 +65,7 @@ export interface PressReply {
   index?: PaneIndex;
   inherited?: InheritedChecks;
   kept?: KeptFile;
+  missed?: string[];
   outcome?: Words;
   packages?: PluginPackage[];
   page?: CopyPage;
@@ -1297,6 +1298,7 @@ export interface Entry {
   files?: KeptFile[];
   from?: string;
   heard?: Heard;
+  keepsOpen?: boolean;
   kept?: string;
   kind: string;
   lessons?: Lesson[];

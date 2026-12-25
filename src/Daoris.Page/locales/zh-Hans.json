@@ -1150,6 +1150,7 @@
   "views.timedOut": "没有及时答复",
   "views.done.send": "消息已记录",
   "views.messageRefused": "消息被拒绝",
+  "views.partlySent": "有人没有收到这条消息。再发一次，只会发给没收到的人。",
   "views.moveRefused": "没换成，工作照原样继续。",
   "views.moveNone": "这个角色没有安排接替的模型，仍由现在这个接着做。",
   "views.moveUnavailable": "要换的模型现在接不了，仍由现在这个接着做。",

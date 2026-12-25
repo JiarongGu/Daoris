@@ -37,7 +37,7 @@ A name the conversation does not know is looked for in the folder too. A file ca
 Asking on works the same way, with `session` in place of `role`.
 
 The call answers with what went and whose it is:
-`Question 57 sent with rooms.xlsx, version 1, from person; rooms.xlsx, version 2, from person; names.csv, version 1, from person.`
+`Question 57 registered with rooms.xlsx, version 1, from person; rooms.xlsx, version 2, from person; names.csv, version 1, from person.`
 
 ## What the one asked gets
 

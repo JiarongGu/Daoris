@@ -16,8 +16,7 @@ public sealed partial class Team
     // Only a recorded failure gives it a new key.
     internal sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, bool Retried = false)
     {
-        /// <summary>Words a session at work takes up with its next turn rather than in the middle of this one.</summary>
-        internal bool Next { get; init; }
+        internal string? Delivery { get; init; }
         /// <summary>Whose words a session at work is given, where they are not Work's own.</summary>
         internal string? Author { get; init; }
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
@@ -154,7 +153,8 @@ public sealed partial class Team
                 Offered => this with { Told = change.Text is not null && change.Body == task.Holder && change.Attrs[Notice] is null ? seq : Told,
                     Followed = change.Text is not null && change.Body == (task.Holder ?? task.Conversation) && change.Attrs[Notice] is null ? Board.MadeFrom(change, seq) : Followed,
                     Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text)
-                        { Next = change.Attrs["delivery"] is Value.Text { V: "next" }, Author = (change.Attrs["author"] as Value.Text)?.V,
+                        { Delivery = change.Attrs[Notice] is not null ? Notice : (change.Attrs["delivery"] as Value.Text)?.V,
+                            Author = (change.Attrs["author"] as Value.Text)?.V,
                             Files = (change.Attrs[FilesAttr] as Value.Text)?.V }) },
                 Cleared => this with { Owed = Owed.RemoveAll(c => c.Id == change.Re) },
                 _ => this,

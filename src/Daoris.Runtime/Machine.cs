@@ -207,8 +207,8 @@ public static partial class Machine
         // To name another cast takes a stopped session up as its resume does, so what bars the one bars the other.
         (Stopped, Verb.Move { To: not null }) => Refusal(s, new Verb.Resume()),
         (Stopped or Stopping, _) => "it is stopped",
-        (_, Verb.Say) when s.Turning && s.OwnConversation && !closing => null,
-        (_, Verb.Stop) when s.Turning && s.OwnConversation && s.Result is not null && s.MoreMessages && !closing => null,
+        (_, Verb.Say) when !closing && (s.Turning || s.State == WaitingOnPerson && (HandingBack(s) || s.OpenOffers.Any())) => null,
+        (_, Verb.Stop) when s.Turning && s.Result is not null && s.HasFollowUp && !closing => null,
         (_, Verb.Stop or Verb.Say or Verb.Move or Verb.Compact) when s.Result is not null => "it has already handed back",
         (_, Verb.Stop or Verb.Interrupt or Verb.Say or Verb.Move or Verb.Compact) when HandingBack(s) => "it is handing back",
         (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
@@ -238,8 +238,9 @@ public static partial class Machine
             Verb.Move move => HandOver(s, move, choice),
             Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id,
                 new(s.NextNumber, Entry.Message, say.Text, From: say.From)
-                    { OperationId = say.OperationId, Seat = say.Seat, Author = say.Author, Files = say.Files, Lessons = say.Lessons, Round = say.Round, Heard = say.Heard },
-                midTurn && !say.NextTurn && s.Turning && !s.Summarising && s.Result is null && !HandingBack(s) ? s.Turn : null), attached),
+                    { OperationId = say.OperationId, Seat = say.Seat, Author = say.Author, Files = say.Files, Lessons = say.Lessons,
+                        Round = say.Round, Heard = say.Heard, KeepsOpen = say.Notice ? false : null },
+                midTurn && !say.NextTurn && s.Turning && !s.Summarising && s.Reader is null && s.Result is null && !HandingBack(s) ? s.Turn : null), attached),
             Verb.Revise change => new([new SessionFact.Revised(s.Id, change.Entry, change.Text)], [new Do.Answer()]),
             Verb.Unsay change => new([new SessionFact.Unsaid(s.Id, change.Entry)], [new Do.Answer()]),
             Verb.Advance change => new([new SessionFact.Advanced(s.Id, change.Entry)], [new Do.Answer()]),
@@ -301,10 +302,12 @@ public static partial class Machine
             (WaitingOnPerson, SessionFact.CompactAsked) when s.Limits.Wait is not null => new(facts, [new Do.Answer()]),
             (WaitingOnPerson, SessionFact.Entered { Entry.Kind: Entry.Message } or SessionFact.Answered or SessionFact.ActEnded or SessionFact.CompactAsked)
                 when s.Resident || attached && s.Idle => new(facts, [new Do.Notify(), .. Answered(held is Verb.Say or Verb.Compact)]),
-            (WaitingOnPerson, SessionFact.Entered or SessionFact.CompactAsked) when !s.Resident => DoorOpen(s)
+            (WaitingOnPerson, SessionFact.Entered or SessionFact.CompactAsked) when !s.Resident && !HandingBack(s) => DoorOpen(s)
                 ? Write(s, [fact], Starting, [new Do.Answer(), new Do.Admit()])
                 : new(facts, [new Do.Answer(), Prepare(s)]),
-            (_, SessionFact.RunOpened or SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Deferred) =>
+            (WaitingOnPerson, SessionFact.SteerReceipt or SessionFact.Unconfirmed) when after.HasNext =>
+                Between(after, [.. facts], answering, budget),
+            (_, SessionFact.RunOpened or SessionFact.TurnEnded) =>
                 Between(after, [.. facts], answering, budget),
             (_, SessionFact.Entered { Turn: { } turn } e) => new(facts, [new Do.Say(turn, e.Entry), .. Answered(held is Verb.Say)]),
             _ => new(facts, [.. Answered(held is Verb.Say or Verb.Compact)]),
@@ -313,7 +316,9 @@ public static partial class Machine
 
     static Step Between(Session s, SessionFact[] facts, Do[] then, WindowBudget? budget, bool admitted = false)
     {
-        if (HandingBack(s) || s.Limits.Wait is not null && s.NextInput is null)
+        // A miss puts the earlier message back ahead of this one. Wait for its receipt or the existing offer deadline.
+        if (HandingBack(s) || s.Limits.Wait is not null && s.NextInput is null
+            || s.NextInput is { Kind: Entry.Message } queued && s.OpenOffers.Any(n => n < queued.N))
             return Write(s, facts, WaitingOnPerson, admitted ? [.. then, new Do.Leave()] : then);
         // A run can be on its way out before it reports its exit. Only the replacement opens in Starting.
         if (s.Limits.Current is not null && s.Resident && s.State == WaitingOnPerson)
@@ -366,7 +371,8 @@ public static partial class Machine
     {
         if (!interrupted || s.Continuing) return step;
         var next = Next(s, Entry.Continue, unheard.Length == 0 ? "continue" : string.Join("\n\n", ["continue", Unheard, .. unheard.Select(e => e.ForAgent().Text)]));
-        if (unheard.Any(e => e.Files is not null)) next = next with { Files = [.. unheard.SelectMany(e => e.Files ?? [])] };
+        if (unheard.Length > 0) next = next with { KeepsOpen = true,
+            Files = unheard.Any(e => e.Files is not null) ? [.. unheard.SelectMany(e => e.Files ?? [])] : null };
         return step with { Written = step.Written.Add(new SessionFact.Entered(s.Id, next)) };
     }
 

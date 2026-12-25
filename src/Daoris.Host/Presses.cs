@@ -206,6 +206,7 @@ static class Presses
             return new(Preview: preview, Refusal: preview.Missing is null && given.Refusal is { } why ? new(new("views.denied"), why) : null);
         },
         [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
+        [RuntimeProtocol.Queued] = (_, _) => new(Outcome: new("views.done.send")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
         [RuntimeProtocol.Done] = (message, verb) => verb switch
         {
@@ -228,9 +229,18 @@ static class Presses
             : message.Attrs["compact"] is Value.Text ? new(Refusal: new(new("views.compact.nothing")))
             : message.Attrs["unfit"] is Value.Text unfit
             ? new(Refusal: new(Words.Needs(JsonSerializer.Deserialize<Unfit>(unfit.V, Messages.Json)!)))
+            : message.Attrs[RuntimeProtocol.ToAttr] is not null || message.Attrs[RuntimeProtocol.BringAttr] is not null ? Partly(message)
             : SessionActs.OnQueue(verb) ? new(Refusal: new(new("views.queueTaken")))
             : new(Refusal: new(new(verb switch { "send" => "views.messageRefused", "move" => "views.moveRefused", _ => "views.denied" }), message.Text)),
     };
+
+    // The others of the chat have the words. Those named here can be sent them again.
+    static PressReply Partly(Message message)
+    {
+        var left = message.Attrs[RuntimeProtocol.ToAttr] is Value.Texts to ? to.V.Select(id => $"session/{id}") : [];
+        var absent = message.Attrs[RuntimeProtocol.BringAttr] is Value.Text bring ? JsonSerializer.Deserialize<Called[]>(bring.V, Messages.Json)! : [];
+        return new(Refusal: new(new("views.partlySent"), message.Text)) { Missed = [.. left, .. absent.Where(c => c.Companion is not null).Select(c => $"companion/{c.Companion}")] };
+    }
 
     static PressReply TaskResult(Message message, string verb)
     {
