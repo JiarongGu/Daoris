@@ -277,7 +277,7 @@ public sealed class HelperTests
         };
         var helper = await Spawn(rig, id, parent);
         Assert.Same(rig.Service.LifeOf(helper), inbox);
-        Assert.Equal(CarriedOut, (await press!).Reply?.Message.Kind);
+        Assert.Equal(verb == Say ? Queued : CarriedOut, (await press!).Reply?.Message.Kind);
     }
 
     [Fact]
@@ -533,7 +533,7 @@ public sealed class HelperTests
         await rig.Ran(helper, 2);
         child.Current.End("yielded");
         Assert.Equal(WorkAnswer, (await work.WaitAsync(Patience.Token)).Reply?.Message.Kind);
-        Assert.Equal(CarriedOut, (await rig.Call(Say, helper, "finish")).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await rig.Call(Say, helper, "finish")).Reply?.Message.Kind);
         await rig.Ran(helper, 3);
         child.Current.Text("reviewed");
         child.Current.Thought("later");
@@ -760,7 +760,7 @@ public sealed class HelperTests
         var stopping = rig.Call(Stop, helper);
         await rig.Call(Context, id);
         if (first is not null) await rig.Answer(first, "once");
-        Assert.Equal(CarriedOut, (await sent).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await sent).Reply?.Message.Kind);
         Assert.Equal(CarriedOut, (await stopping).Reply?.Message.Kind);
         var stopped = await rig.Until(Rig.Became(helper, SessionState.Stopped));
         Assert.DoesNotContain(stopped, Rig.Written(Opened, helper).Invoke);
@@ -797,7 +797,7 @@ public sealed class HelperTests
         child.Current.End("yielded");
         var idle = await again.Until(m => m.Seq > turn.Seq && (Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m)));
         Assert.Equal(Became, idle[^1].Message.Kind);
-        Assert.Equal(CarriedOut, (await again.Call(Say, helper, "finish")).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await again.Call(Say, helper, "finish")).Reply?.Message.Kind);
         Assert.Equal("finish", (await again.Input(helper, 3, child)).Text);
     }
 
@@ -977,6 +977,10 @@ public sealed class HelperTests
     {
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, helper) = await StartHelper(rig, running: true);
+        var receipt = Assert.Single(parent.Results);
+        Assert.StartsWith($"Helper {helper} requested.", receipt);
+        Assert.Contains("automatically", receipt);
+        Assert.Single(parent.Turns);
         if (closed)
         {
             rig.Store.Wrote = m => { if (Rig.Written(Closed, helper)(m)) _ = rig.DropRuntime(); };
@@ -993,6 +997,7 @@ public sealed class HelperTests
         var facts = await again.Until(m => m.Seq == ran.Seq);
         Assert.DoesNotContain(facts, Rig.Written(ActCutOff, id).Invoke);
         Assert.Equal($"Helper {helper}\nreviewed", parent.Turns.Last().Input.Text);
+        Assert.Single(parent.Turns, turn => turn.Input.Kind == Entry.Answer);
         Assert.Equal(closed ? 1 : 2, child.Starts.Count);
     }
 }

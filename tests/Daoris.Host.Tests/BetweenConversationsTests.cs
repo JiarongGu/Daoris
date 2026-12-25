@@ -77,8 +77,9 @@ public sealed class BetweenConversationsTests : WorkFixture
         await Until(window, () => alpha.Results.Count == 1);
         await Say(here, "场地换了。", Kept(second));
         await Until(window, () => alpha.Results.Count == 2);
-        Assert.Equal([$"{Sheet}, version 1 (version 2 to the one asked), from person. ", $"{Sheet}, version 2 (version 3 to the one asked), from person. "],
-            alpha.Results.Select(r => r[(r.IndexOf(" with ", StringComparison.Ordinal) + 6)..(r.IndexOf(". This is", StringComparison.Ordinal) + 2)]));
+        Assert.Collection(alpha.Results,
+            r => Assert.Contains($" registered with {Sheet}, version 1 (version 2 to the one asked), from person. ", r),
+            r => Assert.Contains($" registered with {Sheet}, version 2 (version 3 to the one asked), from person. ", r));
         Assert.Single(beta.Turns);
         await Quit();
         beta.BeforeTurn = null;

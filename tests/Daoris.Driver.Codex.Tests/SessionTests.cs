@@ -83,7 +83,7 @@ public sealed class SessionTests
         Assert.Equal(scenario == "doors" ? 0 : 1, server.Resumes);
         if (scenario == "doors") Assert.Contains(Session.Ask, server.Doors);
         var said = await rig.Call(Say, id, "recall");
-        Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+        Assert.Equal(Queued, said.Reply?.Message.Kind);
         var messages = await rig.Until(m => m.Seq > said.Seq && m.Message.Subject == id && m.Message.Kind is TurnEnded or RunClosed);
         server.Verify();
         Assert.True(messages[^1].Message.Kind == TurnEnded, messages[^1].Message.Body);
@@ -150,7 +150,7 @@ public sealed class SessionTests
         async Task Says(Rig rig, string text)
         {
             var said = await rig.Call(Say, id, text);
-            Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+            Assert.Equal(Queued, said.Reply?.Message.Kind);
             await Rests(rig, said.Seq);
         }
 

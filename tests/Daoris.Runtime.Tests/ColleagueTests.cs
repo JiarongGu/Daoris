@@ -159,7 +159,8 @@ public sealed class ColleagueTests(ITestOutputHelper output)
         var answer = await rig.Input(id, 2, builder);
         Assert.Equal((Entry.Answer, Question.Headed(colleague, colleague, "It holds.")), (answer.Kind, answer.Text));
         var receipt = Assert.Single(builder.Results);
-        Assert.StartsWith($"Question {colleague} sent.", receipt);
+        Assert.StartsWith($"Question {colleague} registered.", receipt);
+        Assert.Contains("automatically", receipt);
         Assert.Contains("end this turn", receipt);
         await rig.Until(Rig.Became(colleague, SessionState.Done));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is QuestionSent or WorkAsk);

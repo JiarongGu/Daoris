@@ -28,7 +28,7 @@ public sealed class RecoveryTests
         await rig.Until(Rig.Became(id, SessionState.Queued)).WaitAsync(bound.Token);
         Assert.False(ticket.FirstLook.IsCompleted);
         // What is said meanwhile is read at once.
-        Assert.Equal(CarriedOut, (await rig.Call(Say, id, "and test it").WaitAsync(bound.Token)).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await rig.Call(Say, id, "and test it").WaitAsync(bound.Token)).Reply?.Message.Kind);
         rig.Clock.Now = retry;
         await rig.Ran(id, 1).WaitAsync(bound.Token);
         Assert.Same(ticket, rig.Service.LifeOf(id)!.Place);
@@ -260,7 +260,8 @@ public sealed class RecoveryTests
         var (id, _) = await first.Start("build it", until: SessionState.WaitingOnPerson);
         await using var without = await first.Restart(new Scripted("another"));
         var said = await without.Call(Say, id, "test it");
-        Assert.Equal(CarriedOut, said.Reply?.Message.Kind);
+        Assert.Equal(Queued, said.Reply?.Message.Kind);
+        Assert.Equal(said.Seq, said.Reply!.Message.Re);
         async Task<string?> Stops(long after) =>
             Rig.Body((await without.Until(Rig.Became(id, SessionState.Stopped), after))[^1])["why"]?.GetValue<string>();
         Assert.Equal("scripted has no driver here", await Stops(said.Seq));
@@ -310,7 +311,7 @@ public sealed class RecoveryTests
 
         var answer = await again.Call(Say, id, "test it");
 
-        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        Assert.Equal(Queued, answer.Reply?.Message.Kind);
         await again.Until(m => Rig.Became(id, SessionState.WaitingOnPerson)(m) && m.Seq > answer.Seq);
         var prepare = again.Record().Last(m => m.Message.Kind == ConfigurationService.Prepare);
         Assert.True(prepare.Seq > answer.Seq);
@@ -370,7 +371,7 @@ public sealed class RecoveryTests
         Assert.False(slow.IsCompleted || said.IsCompleted);
         asleep.SetResult(null);
         Assert.Equal(Started, (await slow.WaitAsync(Patience.Token)).Reply?.Message.Kind);
-        Assert.Equal(CarriedOut, (await said).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await said).Reply?.Message.Kind);
     }
 
     [Fact]

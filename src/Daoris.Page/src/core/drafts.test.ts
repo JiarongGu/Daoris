@@ -270,6 +270,21 @@ for (const arrived of [true, false]) test("a message left on its way is told fro
   assert.equal(open(kept).departed(id), undefined);
 });
 
+test("words some of a chat did not get before the window closed wait in the next one for those alone", async () => {
+  const kept = storage(), first = open(kept, () => new Promise<PressReply>(() => {}));
+  first.edit(id, { text: "When do we plant?", to: [id, "session/8"] });
+  void first.address({ id, version: 1 } as Row, { to: [id, "session/8"], bring: [] });
+  const next = open(kept, async () => ({ retryable: false, missed: ["session/8"], refusal: { words: { key: "views.partlySent" } } }));
+  // One copy is on the page before the host has said what became of the others.
+  next.reconcile(new Map([["entry/1", { id: "entry/1", acts: [], evidence: { entry: { operationId: next.departed(id)!.request.operationId, round: 4 } } } as unknown as Row]]));
+  assert.deepEqual(next.draft(id).to, [id, "session/8"]);
+  next.rejoin();
+  await settle();
+  const later = open(kept);
+  for (const { text, to } of [next.draft(id), later.draft(id)]) assert.deepEqual([text, to], ["When do we plant?", ["session/8"]]);
+  assert.equal(later.departed(id), undefined, "it is not asked about again");
+});
+
 test("the words of a new direction leave their box once it is on record, and the message beside them stays", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const kept = storage(), box = "branch/" + id, first = open(kept, () => new Promise<PressReply>(() => {}));

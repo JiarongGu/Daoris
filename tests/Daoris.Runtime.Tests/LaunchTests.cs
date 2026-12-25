@@ -477,7 +477,7 @@ public sealed class LaunchTests : IDisposable
         var resumeReply = (await resumed).Reply!;
         Assert.Equal(CarriedOut, stopReply.Message.Kind);
         Assert.Equal(CarriedOut, resumeReply.Message.Kind);
-        Assert.Equal(CarriedOut, (await message).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await message).Reply?.Message.Kind);
         Assert.False(Rig.Body((await rig.Call(Context, id)).Reply!)["exitWait"]!.GetValue<bool>());
         var record = rig.Record();
         var close = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
@@ -505,7 +505,7 @@ public sealed class LaunchTests : IDisposable
             await rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token);
             script.Current.Report(new Report.Malformed("late"));
             var say = await rig.Call(Say, id, "during close").WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(CarriedOut, say.Reply?.Message.Kind);
+            Assert.Equal(Queued, say.Reply?.Message.Kind);
             Assert.Single(driver.Machines);
             await drained;
         }
@@ -513,7 +513,7 @@ public sealed class LaunchTests : IDisposable
         await rig.Ran(id, 2);
         var record = rig.Record();
         var closed = record.Single(Rig.Written(RunClosed, id));
-        Assert.True(record.Single(Rig.Written(CarriedOut, id)).Seq < closed.Seq);
+        Assert.True(record.Single(Rig.Written(Queued, id)).Seq < closed.Seq);
         if (retry == RunWaiting) Assert.True(record.Single(Rig.Written(RunWaiting, id)).Seq < closed.Seq);
         Assert.DoesNotContain(record, Rig.Written(Malformed, id).Invoke);
         Assert.Equal("during close", script.Turns.Last().Input.Text);

@@ -48,7 +48,7 @@ public sealed class RestartTests
         var id = (await (leased ? rig.Work : rig.Window).CallAsync(begin).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         var began = rig.Store.Commits.TakeWhile(c => !c.Messages.Any(m => m.Message.Kind == Requested)).Count() + 1;
         // Nothing waits for these answers after a restart, so each request carries a key, as the window's do.
-        async Task Speak(string text, string? files = null) => Assert.Equal(CarriedOut, (await rig.Window.CallAsync(new Message(Say, id)
+        async Task Speak(string text, string? files = null) => Assert.Equal(Queued, (await rig.Window.CallAsync(new Message(Say, id)
         {
             Key = text, Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = text, Attrs = files is null ? Attrs.None : Attrs.None.With(FilesAttr, files),
         }).WaitAsync(Patience.Token)).Reply!.Message.Kind);
@@ -101,7 +101,7 @@ public sealed class RestartTests
             }
         }
         if (!await Rests()) return "it never came to rest";
-        if ((await again.Call(Say, id, "words after")).Reply?.Message is not { Kind: CarriedOut }) return "it took no more words";
+        if ((await again.Call(Say, id, "words after")).Reply?.Message is not { Kind: Queued }) return "it took no more words";
         if (!await Rests()) return "it never came to rest after more words";
 
         var s = Folded(again).Sessions[id];

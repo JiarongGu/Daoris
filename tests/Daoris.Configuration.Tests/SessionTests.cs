@@ -106,7 +106,7 @@ public sealed class SessionTests
         Assert.Equal(Judged.Denied, Decide("s", runtime));
         Judged Claim(Consumer who, string service) =>
             Gate.Decide(new([who], kind, "work", Attrs.None.With("previous.service", service).With("previous.charter", "true"), rig.Clock.Now), rules).Judged;
-        Assert.Equal(kind == Kinds.TakeResume ? Judged.Allowed : Judged.Denied, Claim(runtime, Services.Runtime));
+        Assert.Equal(Judged.Allowed, Claim(runtime, Services.Runtime));
         Assert.Equal(Judged.Denied, Claim(runtime, Services.Config));
         Assert.Equal(Judged.Denied, Claim(runtime, Services.Window));
         Assert.Equal(Judged.Denied, Claim(session, Services.Runtime));

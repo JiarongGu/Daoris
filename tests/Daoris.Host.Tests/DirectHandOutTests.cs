@@ -6,6 +6,34 @@ namespace Daoris.Host.Tests;
 // The person talks with one agent. Work goes out from there and comes back there, through the window, Configuration, Work and Runtime.
 public sealed class DirectHandOutTests : WorkFixture
 {
+    [Theory]
+    [InlineData("send")]
+    [InlineData("note")]
+    public async Task The_guide_hears_the_correction_before_returning_the_part(string action)
+    {
+        var away = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = await TwoMakers(away.Task, Lake, handsBack: false);
+        beta.HandBackText = () => beta.Turns.Count == 1 ? "North shore" : "East shore";
+        var talk = await Press(window, "home", "start", new { role = "writer", workspace = "lake", text = "Plan a trip." });
+        var row = "session/" + talk.Session;
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Acts.Contains("split")));
+        var sent = await Press(window, row, "split", new { children = new[] { new { title = "Meeting", brief = "Where?", role = "guide" } } });
+        Assert.Null(sent.Refusal);
+        await Until(window, () => beta.Turns.Count == 1);
+        var lead = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Sessions?.Count == 1 && r.Children.Count == 1));
+        var writer = Assert.Single(lead.Sessions!);
+        var target = action == "send" ? writer : Assert.Single(lead.Children);
+        const string extra = "Meet on the east side instead";
+        Assert.Null((await Press(window, target, action, new { text = extra })).Refusal);
+        await Observe(window, rows => rows.FirstOrDefault(r => r.Text?.Contains(extra) == true), writer);
+        away.SetResult();
+        await Until(window, () => alpha.Turns.Count >= 2);
+        Assert.Single(beta.Starts);
+        Assert.Equal(2, beta.Turns.Count);
+        Assert.Contains(extra, beta.Turns.Last().Input.Text);
+        Assert.Contains("East shore", alpha.Turns.Last().Input.Text);
+    }
+
     [Fact]
     public async Task The_person_hands_work_out_of_a_conversation_and_talks_on_until_the_answer_comes_back_there()
     {

@@ -160,7 +160,7 @@ public sealed class SessionTests
         again.Processes.Register("claude", next.Play);
 
         var answer = await again.Call(Say, id, "again");
-        Assert.Equal(CarriedOut, answer.Reply?.Message.Kind);
+        Assert.Equal(Queued, answer.Reply?.Message.Kind);
         var ready = await again.Until(m => m.Seq > answer.Seq && (Rig.Became(id, SessionState.WaitingOnPerson)(m) || m.Message.Kind is RunClosed or Closed));
 
         next.Verify();

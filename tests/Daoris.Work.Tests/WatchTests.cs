@@ -240,7 +240,7 @@ public sealed partial class BoardTests
         await Turn("lead", "等回复。");
         await Turn("d1", ends: false);
         await Silence("d1");
-        await Word();
+        Assert.Equal(Value.Of("notice"), (await Word()).Message.Message.Attrs["delivery"]);
         // The part answers after all and the lead, taking the answer, finishes without ever opening the notice.
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         var answer = await Take(runtime, Say);

@@ -94,7 +94,7 @@ public sealed class AgentHandoffTests
         var id = await rig.Running();
         var reply = await rig.Window.CallAsync(new Message(Say, id) { Request = true, Deadline = DateTimeOffset.MaxValue,
             Body = "answers", Attrs = Attrs.None.With("delivery", "next") });
-        Assert.Equal(CarriedOut, reply.Reply!.Message.Kind);
+        Assert.Equal(Queued, reply.Reply!.Message.Kind);
         Assert.Empty(writer.Heard);
         writer.Current.End("yielded");
         Assert.Equal("answers", (await rig.Input(id, 2, writer)).Text);

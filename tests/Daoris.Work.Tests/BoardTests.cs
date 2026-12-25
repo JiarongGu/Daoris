@@ -601,7 +601,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         Assert.Equal(session, request.Subject);
         Assert.Equal("service:work", Services.From(read.Sender!));
         Assert.NotNull(request.Key);
-        await Answer(runtime, read, new(CarriedOut, session));
+        await Answer(runtime, read, new(kind == Say ? Queued : CarriedOut, session));
         return request;
     }
 
@@ -3436,7 +3436,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         {
             var read = Assert.IsType<Read>(await runtime.ReadAsync(until));
             sent.Add(read.Message.Message);
-            await Answer(runtime, read, new(CarriedOut, read.Message.Message.Subject));
+            await Answer(runtime, read, new(read.Message.Message.Kind == Say ? Queued : CarriedOut, read.Message.Message.Subject));
         }
         return [.. sent];
     }
@@ -3446,7 +3446,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         var message = call.Message.Message;
         await runtime.SendAdmittedAsync(new SessionFact.Entered(message.Subject, new(entry, Entry.Message, message.Body,
             From: "service:work") { OperationId = message.Key }).ToMessage());
-        await Answer(runtime, call, new(CarriedOut, message.Subject));
+        await Answer(runtime, call, new(Queued, message.Subject));
     }
 
     // The next words Work sends a session, taken up by it.

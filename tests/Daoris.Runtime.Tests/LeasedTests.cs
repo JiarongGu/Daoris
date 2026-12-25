@@ -100,14 +100,18 @@ public sealed class LeasedTests
 
     // Nobody can tell whether the program had them. In a conversation the person sees that and can say them again. On a task the agent is told once.
     [Theory]
-    [ClassData(typeof(Both))]
-    public void Words_a_cut_left_unconfirmed_go_on_with_a_task_once_with_their_files(bool leased)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Words_a_cut_left_unconfirmed_go_on_with_a_task_once_with_their_files(bool leased, bool result)
     {
         KeptFile list = new("list.csv", "files/list.csv", 9);
         var s = Rig.Fold(Writer(leased), new SessionFact.Entered("w", new(2, Entry.Message, "half an hour later", From: Person) { Files = [list] }, 1));
 
+        if (result) s = s with { Result = "first" };
         var first = Machine.Recover(s, new Dictionary<string, Session>(), boot: 1);
-        var next = Assert.Single(first.Written.OfType<SessionFact.Entered>()).Entry;
+        var next = first.After(s).NextInput!;
+        Assert.False(first.After(s).Ended);
         Assert.Equal(Entry.Continue, next.Kind);
         Assert.Equal(leased ? $"continue\n\n{Machine.Unheard}\n\nhalf an hour later" : "continue", next.Text);
         Assert.Equal(leased ? [list] : null, next.Files);
@@ -155,7 +159,7 @@ public sealed class LeasedTests
         if (cut) await next.Ran(id, 2);
         Assert.Equal(cut ? 2 : 1, driver.Turns.Count);
         Assert.DoesNotContain(next.Record(), Rig.Became(id, SessionState.Failed).Invoke);
-        Assert.Equal(CarriedOut, (await next.Call(Say, id, "the signature is 枝头听雨")).Reply!.Message.Kind);
+        Assert.Equal(Queued, (await next.Call(Say, id, "the signature is 枝头听雨")).Reply!.Message.Kind);
         await next.Ran(id, cut ? 3 : 2);
         Assert.All(driver.Starts, s => Assert.Equal("/agent-home/copies/copy", s.Folder));
         Assert.Contains("枝头听雨", driver.Turns.Last().Input.Text);

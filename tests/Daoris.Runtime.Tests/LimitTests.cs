@@ -933,13 +933,13 @@ public sealed class LimitTests
         var id = await rig.Running();
         Limit(builder, first == "probe" ? null : rig.Clock.Now.AddMinutes(1));
         var wait = await Decision(rig, id, Waiting);
-        if (first is Say or Stop) Assert.Equal(CarriedOut, (await rig.Call(first, id, "wake")).Reply?.Message.Kind);
+        if (first is Say or Stop) Assert.Equal(first == Say ? Queued : CarriedOut, (await rig.Call(first, id, "wake")).Reply?.Message.Kind);
         rig.Clock.Now = Rig.Body(wait)["next"]!.GetValue<DateTimeOffset>();
         if (first == Stop) Assert.Equal(Refused, (await rig.Call(Say, id, "late")).Reply?.Message.Kind);
         else
         {
             Assert.Equal(first == Say ? Entry.Message : Entry.Reset, (await rig.Input(id, 2, builder)).Kind);
-            if (first == Reset) Assert.Equal(CarriedOut, (await rig.Call(Say, id, "after")).Reply?.Message.Kind);
+            if (first == Reset) Assert.Equal(Queued, (await rig.Call(Say, id, "after")).Reply?.Message.Kind);
             builder.Current.End("yielded");
             if (first == Reset)
             {

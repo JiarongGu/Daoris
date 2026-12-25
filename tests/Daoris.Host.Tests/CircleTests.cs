@@ -121,6 +121,33 @@ public sealed class CircleTests : WorkFixture
     }
 
     [Fact]
+    public async Task A_quit_before_everyone_answered_keeps_the_press_and_the_next_window_hears_that_all_have_the_words()
+    {
+        var window = await TwoMakers(new TaskCompletionSource().Task, Settings, handsBack: false);
+        var asked = await Press(window, "home", "start", new { role = "writer", companion = "c-1", text = Question, others = new[] { Who("c-2") } });
+        var chat = "session/" + asked.Session;
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == chat));
+        var seat = (await Observe(window, rows => Lines(rows, chat) is { Length: 2 } && rows.Single(r => r.Id == chat).Seats is [_, var second] && second.Acts.Contains("interrupt") ? second : null, chat)).Row;
+        // Words for the second wait behind an interrupt that is still under way.
+        var interrupting = new TaskCompletionSource();
+        beta.Interrupting = () => { interrupting.TrySetResult(); return new TaskCompletionSource().Task; };
+        _ = Press(window, seat, "interrupt");
+        await interrupting.Task.WaitAsync(bound.Token);
+        var send = Press(window, chat, "send", new { text = Both, to = new[] { asked.Session, seat["session/".Length..] } }, "both");
+        await Until(window, () => alpha.Turns.Count == 2);
+        beta.Interrupting = null;
+        await Quit();
+        var cut = await send;
+        Assert.Equal(("views.quitting", true), (cut.Refusal?.Words.Key, cut.Retryable));
+
+        window = await Open();
+        var told = await window.PressAsync(new(chat, 0, "send", null, "both") { Rejoin = true }, () => Task.FromResult<string?>(null)).WaitAsync(bound.Token);
+        Assert.True(told.Outcome?.Key == "views.done.send", $"{told.Refusal}");
+        var line = await Observe(window, rows => Lines(rows, chat).SingleOrDefault(r => r.Text == Both) is { To.Count: 2 } both ? both : null, chat);
+        Assert.Equal([chat, seat], line.To!);
+    }
+
+    [Fact]
     public async Task Someone_called_into_a_chat_hears_what_was_said_and_only_who_can_be_called_is()
     {
         var window = await TwoMakers(machine: Settings, handsBack: false);

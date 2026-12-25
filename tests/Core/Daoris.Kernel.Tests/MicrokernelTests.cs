@@ -407,6 +407,26 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task Rejoining_an_absent_key_and_calling_after_the_take_ended_leave_the_key_unused()
+    {
+        await using var kernel = Open(store);
+        var (_, maker, reader) = await Callers(kernel);
+        var request = Act(reader.Consumer) with { Key = "question" };
+        var ask = maker.CallAsync(request);
+        var take = await Next(reader);
+        await reader.Acknowledge(take.Receipt, Answered()).WaitAsync(Patience.Token);
+        await ask.WaitAsync(Patience.Token);
+        var through = store.Load().LastSeq;
+        using var lookup = reader.BeginUnit();
+        _ = lookup.Rejoin("next");
+        Assert.Equal(Verdict.Unread, (await lookup.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+        using var late = reader.BeginUnit();
+        late.Call(request with { Key = "next" }, forReceipt: take.Receipt);
+        Assert.Equal(Verdict.Denied, (await late.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
+        Assert.Equal(through, store.Load().LastSeq);
+    }
+
+    [Fact]
     public async Task A_resend_under_an_allowed_kind_is_judged_on_the_recorded_message_for_this_sender()
     {
         await using var kernel = Open(store);
@@ -422,6 +442,9 @@ public sealed class MicrokernelTests : IDisposable
         var disguise = Broadcast("done@1", "other") with { Key = request.Key };
         var answer = await other.CallAsync(disguise).WaitAsync(Patience.Token);
         Assert.Equal(new Answer(0, null, Kinds.Refused, denied.Reason, null), answer);
+        using var replay = other.BeginUnit();
+        _ = replay.Rejoin("question");
+        Assert.Equal(Verdict.Denied, (await replay.CommitAsync().WaitAsync(Patience.Token))[0].Verdict);
         Assert.Equal(first.Reply!.Seq, (await maker.CallAsync(request).WaitAsync(Patience.Token)).Reply?.Seq);
         Assert.Equal(denied.Seq, store.Load().LastSeq);
     }

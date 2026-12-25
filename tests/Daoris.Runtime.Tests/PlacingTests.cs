@@ -160,7 +160,7 @@ public sealed class PlacingTests
         var refused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Store.Writing = changes =>
         {
-            if (!changes.Messages.Any(m => m.Message is { Kind: Done, Text: "handed back" })) return;
+            if (!changes.Messages.Any(m => m.Message is { Kind: Done, Text: RuntimeService.RecordedResult })) return;
             if (then == "lapse") rig.Store.Writing = null;
             refused.TrySetResult();
             throw new Rig.Recorded.Busy();

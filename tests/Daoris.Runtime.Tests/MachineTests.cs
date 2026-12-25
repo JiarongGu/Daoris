@@ -10,6 +10,32 @@ public sealed class MachineTests
         Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
     [Theory]
+    [InlineData(true, "miss", 3)]
+    [InlineData(false, "miss", 3)]
+    [InlineData(true, "taken", 4)]
+    [InlineData(false, "expired", 4)]
+    public void A_later_message_cannot_overtake_an_unsettled_offer(bool returned, string receipt, int next)
+    {
+        var s = new Session("s")
+        {
+            State = Working, Run = 1, Turn = 1, Turning = true, Resident = true,
+            Entries = [new(1, Entry.Instructions, ""), new(2, Entry.Brief, "begin")], Inputs = [2], Delivered = [1, 2],
+        };
+        s = Machine.On(s, null, new Verb.Say("earlier", RuntimeProtocol.Person), midTurn: true).After(s);
+        s = Machine.On(s, null, new Verb.Say("later", RuntimeProtocol.Person)).After(s);
+        if (returned) s = s with { Result = "first" };
+        s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("yielded"))).After(s);
+        Assert.Equal(WaitingOnPerson, s.State);
+        var step = Machine.On(s, null, new Input.FromRun(1, receipt switch
+        {
+            "miss" => new SessionFact.Deferred("s", 3),
+            "taken" => new SessionFact.Taken("s", 3),
+            _ => new SessionFact.Unconfirmed("s", 3),
+        }));
+        Assert.Equal(next, Assert.Single(step.Written.OfType<SessionFact.TurnStarted>()).Input);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_run_ending_with_a_result_and_an_unfinished_act_keeps_both_before_resuming_the_queue(bool stop)
@@ -76,7 +102,7 @@ public sealed class MachineTests
     [InlineData("Starting cold worked taking role", "unserved", "Stopped", "session.state / giveback release")]
     [InlineData("Starting cold worked helper", "unserved", "Failed", "session.closed session.state / release")]
     [InlineData("Starting cold worked leased", "unserved", "Failed", "session.closed session.state / release")]
-    [InlineData("WaitingOnPerson cold taking a-open", "outcome", "Done", "act.outcome:done session.closed session.state / reply:work.answer@1 release")]
+    [InlineData("WaitingOnPerson cold taking a-open", "outcome", "Starting", "act.outcome:done context.entry session.state / admit")]
     [InlineData("Starting cold taking role", "stop", "Stopped", "session.state / giveback release answer")]
     [InlineData("Queued cold taking", "take withdrawn", "WaitingOnPerson", "session.state / giveback leave")]
     [InlineData("Queued cold taking waiting", "take withdrawn", "WaitingOnPerson", "session.state / giveback leave notify")]
@@ -128,15 +154,17 @@ public sealed class MachineTests
     [InlineData("Acting helper cold between after-cut continuing", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
     [InlineData("Working handed-back message", "stop", "Stopping", "session.state / interrupt:1")]
+    [InlineData("Working helper handed-back message", "stop", "Stopping", "session.state / interrupt:1")]
     [InlineData("Working handed-back message", "turn ended", "Working", "turn.ended context.entry turn.started:3 / turn:3")]
-    [InlineData("Working helper handed-back message", "turn ended", "Working", "turn.ended / close")]
+    [InlineData("Working helper handed-back message", "turn ended", "Working", "turn.ended context.entry turn.started:3 / turn:3")]
+    [InlineData("Working helper handed-back offered", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("WaitingOnPerson a-open message", "outcome", "Working", "act.outcome:done context.entry turn.started:3 session.state / turn:3")]
     [InlineData("Working handed-back closing", "say", "Working", "/ refuse: it has already handed back")]
     [InlineData("Acting a-open", "stop", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open", "interrupt", "Acting", "/ refuse: it is handing back")]
     [InlineData("Acting a-open", "say mid-turn", "Acting", "context.entry / answer")]
     [InlineData("Working handed-back", "say mid-turn", "Working", "context.entry / answer")]
-    [InlineData("Acting helper a-open", "say mid-turn", "Acting", "/ refuse: it is handing back")]
+    [InlineData("Acting helper a-open", "say mid-turn", "Acting", "context.entry / answer")]
     [InlineData("Acting a-open waiting", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
     [InlineData("WaitingOnPerson a-open waiting", "door refused", "WaitingOnPerson", "act.outcome:refused / notify")]
     [InlineData("Stopped", "resume", "Stopped", "/ prepare:2")]
@@ -207,7 +235,9 @@ public sealed class MachineTests
     [InlineData("Starting continuing", "run opened", "Working", "run.opened turn.started:3 session.state / turn:3")]
     [InlineData("WaitingOnPerson cold", "say", "WaitingOnPerson", "context.entry / answer prepare:2")]
     [InlineData("WaitingOnPerson cold a-open other-door", "say", "Starting", "context.entry session.state / answer admit")]
-    [InlineData("WaitingOnPerson cold a-open", "say", "WaitingOnPerson", "/ refuse: it is handing back")]
+    [InlineData("WaitingOnPerson a-open", "say", "WaitingOnPerson", "context.entry / notify answer")]
+    [InlineData("WaitingOnPerson cold a-open", "say", "WaitingOnPerson", "context.entry / answer")]
+    [InlineData("WaitingOnPerson handed-back offered", "say", "WaitingOnPerson", "context.entry / notify answer")]
     [InlineData("WaitingOnPerson cold a-open waiting", "door refused", "Starting", "act.outcome:refused session.state / admit")]
     [InlineData("WaitingOnPerson cold waiting", "helper started", "Starting", "session.requested session.state / admit")]
     [InlineData("WaitingOnPerson cold a-open", "door refused", "WaitingOnPerson", "act.outcome:refused / release")]

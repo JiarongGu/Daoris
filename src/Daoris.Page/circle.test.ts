@@ -14,7 +14,7 @@ import { talkOf } from "./src/core/pressing.ts";
 import { Store } from "./src/core/store.ts";
 import { setLanguage, ui } from "./src/core/translate.ts";
 import { row } from "./src/gallery/row.ts";
-import type { BoardLesson, ChatSeat, Quote, Row, SettingsView } from "./src/gen/views.ts";
+import type { BoardLesson, ChatSeat, PressReply, Quote, Row, SettingsView } from "./src/gen/views.ts";
 import { components } from "./vite.config.ts";
 
 const server = await createServer({ configFile: false, root: import.meta.dirname.replaceAll("\\", "/"), logLevel: "error", esbuild: { jsx: "automatic" }, resolve: components,
@@ -49,17 +49,17 @@ function table(seats = [seat(chat, "wren", "Wren", "writer"), seat(rooks, "rook"
     row(chat, "session", { version: 7, text: "Tulips", who: "Orchard · Summer", named: "Wren", section: "earlier", signal: "ok", since: minute(0), groups: { role: "writer" }, acts: ["send"], seats, sessions: [rooks], evidence: request("1", "wren"), ...root }),
     row(rooks, "session", { version: 3, who: "Orchard · Summer", named: "Rook", circle: chat, section: "earlier", signal: "ok", since: minute(0), groups: { role: "scout" }, acts: ["send"], evidence: request("2", "rook") })];
 }
-async function open(rows: Row[], place = chat) {
+async function open(rows: Row[], place = chat, answer: () => PressReply | Promise<PressReply> = () => ({ retryable: false })) {
   setLanguage("en");
   spoken.setLanguage("en");
-  const sent: { row: string; verb: string; payload: Partial<Draft> & { bring?: unknown } }[] = [];
+  const sent: { row: string; verb: string; payload: Partial<Draft> & { bring?: unknown } }[] = [], keys: string[] = [];
   const store = new Store(async ({ place }) => ({ status: { stream: 1, revision: 1, ready: true, asks: [], receipts: [], places: [] }, snapshot: { place, seq: 1, rows } }) as never, paint => paint(),
-    async () => { throw Error("unused"); }, async ({ row, verb, payload }) => { if (verb === "read") return { retryable: false, settings }; sent.push({ row, verb, payload: payload as Partial<Draft> }); return { retryable: false }; });
+    async () => { throw Error("unused"); }, async ({ row, verb, payload, operationId }) => { if (verb === "read") return { retryable: false, settings }; sent.push({ row, verb, payload: payload as Partial<Draft> }); keys.push(operationId); return verb === "send" ? answer() : { retryable: false }; });
   await store.open({ place });
   await store.roles.ask({});
   Object.assign(store.read(), { settings });
-  sent.length = 0;
-  return { store, sent, root: () => store.read().rows.get(chat)!, say: async (draft: Partial<Draft>) => { store.actions.edit(chat, draft); talkOf(store, store.read().rows.get(chat)!)?.send(); await new Promise(setImmediate); } };
+  sent.length = keys.length = 0;
+  return { store, sent, keys, root: () => store.read().rows.get(chat)!, say: async (draft: Partial<Draft>) => { store.actions.edit(chat, draft); talkOf(store, store.read().rows.get(chat)!)?.send(); await new Promise(setImmediate); } };
 }
 const drawn = (store: Store, what: unknown, props: object) => (renderToStaticMarkup(createElement(Speaking, { store }, createElement(what as never, { store, visit() {}, ...props }))) as string);
 
@@ -88,6 +88,45 @@ test("words for someone who cannot hear them wait in the box and go to nobody el
   const left = await open(table([seat(chat, "wren", "Wren", "writer"), seat(rooks, "rook", "Rook", "scout", { acts: [] })]));
   await left.say({ text: "Rook, once more", to: [rooks] });
   assert.deepEqual(left.sent[0]!.payload.bring, [{ companion: "rook", role: "scout" }]);
+});
+
+test("words to several wait for every answer, and what some did not get goes again to them alone", async () => {
+  const answers: ((reply: PressReply) => void)[] = [];
+  const { store, sent, keys, root, say } = await open(table(), chat, () => new Promise(resolve => answers.push(resolve)));
+  const { actions } = store, draft = () => { const { text, to } = actions.draft(chat); return [text, to]; };
+  const partly = (...missed: string[]): PressReply => ({ retryable: false, missed, refusal: { words: { key: "views.partlySent" }, text: "Rook: it is stopped" } });
+  const settle = () => new Promise(setImmediate);
+  await say({ text: "All of you: when?", to: [chat, rooks, "companion/finch"] });
+  // Wren has the words on record before the others have answered.
+  const shown = personLine("session/1/entry/6", [chat], "All of you: when?", 6);
+  actions.reconcile(new Map([[shown.id, { ...shown, evidence: { ...shown.evidence, entry: { ...shown.evidence.entry!, operationId: keys[0], round: 30 } } }], [chat, root()]]));
+  assert.deepEqual(draft(), ["All of you: when?", [chat, rooks, "companion/finch"]]);
+  answers[0]!(partly(rooks, "companion/finch"));
+  await settle();
+  assert.deepEqual(draft(), ["All of you: when?", [rooks, "companion/finch"]]);
+  const box = drawn(store, Box, { place: chat, editor: createRef(), go() {} });
+  for (const words of [ui("views.partlySent"), "Rook: it is stopped", "Finch"]) assert.ok(box.includes(words), words);
+  talkOf(store, root())!.send();
+  await settle();
+  assert.deepEqual([sent[1]!.payload.text, sent[1]!.payload.to, sent[1]!.payload.bring], ["All of you: when?", [rooks], [{ companion: "finch", role: "writer" }]]);
+  assert.notEqual(keys[1], keys[0], "it is a message of its own");
+
+  // The person has begun something else for Wren by the time the answer comes. Taking the words back brings whom they are still for.
+  actions.edit(chat, { text: "Thank you, Wren", to: [chat] });
+  answers[1]!(partly(rooks));
+  await settle();
+  assert.deepEqual(draft(), ["Thank you, Wren", [chat]]);
+  actions.edit(chat, { text: "" });
+  actions.takeBack(actions.returned(chat)[0]!.request.operationId);
+  assert.deepEqual(draft(), ["All of you: when?", [rooks]]);
+
+  // Appending a new message while both receipts are outstanding must not silently narrow its audience.
+  await say({ text: "First.", to: [chat, rooks] });
+  actions.edit(chat, { text: "First. Next question." });
+  answers[2]!(partly(rooks));
+  await settle();
+  assert.deepEqual(draft(), ["Next question.", [chat, rooks]]);
+  assert.equal(actions.returned(chat)[0]!.draft.text, "First.");
 });
 
 test("a conversation nobody was asked into sends as it always has, and a stop reaches everyone at work", async () => {

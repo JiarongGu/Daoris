@@ -81,7 +81,7 @@ public sealed class IndependenceTests : PluginFixture
         // The session it named and another one both take the next words.
         var second = await StartSession(window, "/other");
         foreach (var session in (string[])[id, second])
-            Assert.Equal(CarriedOut, (await window.CallAsync(Request(Say, session) with { Body = "go on" }).WaitAsync(bound.Token)).Reply?.Message.Kind);
+            Assert.Equal(Queued, (await window.CallAsync(Request(Say, session) with { Body = "go on" }).WaitAsync(bound.Token)).Reply?.Message.Kind);
         await Until(window, () => driver.Turns.Count(t => t.Input.Text == "go on") == 2);
         Assert.False(running.IsCompleted);
         Assert.Empty(faults);

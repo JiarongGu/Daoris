@@ -176,6 +176,18 @@ public sealed class TaskPressTests : HostFixture
     }
 
     [Fact]
+    public void A_send_only_some_of_a_chat_took_names_the_others_as_the_page_sends_to_them()
+    {
+        var reply = Presses.Reply(new("session/s", 2, "send", null, "op"), new(9, new(10, null, default, new(Refused, "s")
+        {
+            Text = "Rook: it is stopped; Finch: no such folder",
+            Attrs = Attrs.None.With(ToAttr, Value.List("r")).With(BringAttr, """[{"companion":"finch","role":"writer"}]"""),
+        }), null, null, null));
+        Assert.Equal(("views.partlySent", "Rook: it is stopped; Finch: no such folder", false), (reply.Refusal?.Words.Key, reply.Refusal?.Text, reply.Retryable));
+        Assert.Equal(["session/r", "companion/finch"], reply.Missed!);
+    }
+
+    [Fact]
     public void A_hand_over_asks_the_runtime_for_its_session_and_a_refusal_says_the_work_stays_where_it_was()
     {
         var (request, error) = Presses.Request(new("session/s", 2, "move", null, "op"), default);

@@ -185,7 +185,7 @@ public sealed class EffortTests
         Assert.Single(builder.Turns);
         answer.SetResult(true);
 
-        Assert.Equal((CarriedOut, CarriedOut), ((await press).Reply!.Message.Kind, (await said).Reply!.Message.Kind));
+        Assert.Equal((CarriedOut, Queued), ((await press).Reply!.Message.Kind, (await said).Reply!.Message.Kind));
         Assert.Equal("shorter", (await rig.Input(id, 2, builder)).Text);
         Assert.Single(builder.Starts);
     }

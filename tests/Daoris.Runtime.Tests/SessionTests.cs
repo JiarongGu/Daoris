@@ -33,6 +33,64 @@ public sealed class SessionTests
         Assert.Equal(accepted ? "pass" : null, after.Result);
     }
 
+    [Theory]
+    [InlineData(true, Entry.Message)]
+    [InlineData(false, Entry.Answer)]
+    public void A_result_before_the_next_input_is_neither_a_final_verdict_nor_a_close(bool reader, string kind)
+    {
+        var act = new ActId(1, 1, "read");
+        var s = Rig.Fold(Start(reader), new ActIntended("s", act, ActClass.Door, Session.HandBack, "first", Catch.Decided),
+            new Entered("s", new(3, kind, "correction", From: RuntimeProtocol.Person))) with { State = SessionState.Acting };
+        var result = new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s"));
+        var step = Machine.On(s, null, new Input.Published(act, new(7, result, null, null, null)));
+        Assert.False(Assert.Single(step.Written.OfType<ActEnded>()).HandedBack);
+        s = step.After(s);
+        var next = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("yielded")));
+        Assert.Equal(3, Assert.Single(next.Written.OfType<TurnStarted>()).Input);
+        Assert.Null(next.After(s).Result);
+        if (reader) Assert.Contains("hand back", Assert.Single(next.Then.OfType<Do.Turn>()).Input.Underway);
+    }
+
+    [Fact]
+    public void Taking_the_last_correction_back_leaves_the_current_verdict_in_force()
+    {
+        var act = new ActId(1, 1, "read");
+        var s = Rig.Fold(Start(true), new ActIntended("s", act, ActClass.Door, Session.HandBack, "pass", Catch.Decided),
+            new Entered("s", new(3, Entry.Message, "correction", From: RuntimeProtocol.Person))) with { State = SessionState.Acting };
+        var result = new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s"));
+        s = Machine.On(s, null, new Input.Published(act, new(7, result, null, null, null))).After(s);
+        s = Machine.On(s, null, new Verb.Unsay(3)).After(s);
+        s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("yielded"))).After(s);
+        var closed = Assert.Single(Machine.On(s, null, new Input.Settled(1, new(), new("ok", 0))).Written.OfType<Closed>());
+        Assert.True(closed.Reader!.HandedBack);
+        Assert.Equal("pass", closed.Result);
+    }
+
+    [Fact]
+    public void A_helper_keeps_its_submission_and_notice_through_the_last_clarification()
+    {
+        var act = new ActId(1, 1, "out");
+        var s = Rig.Fold(Running, new ActIntended("s", act, ActClass.Door, Session.HandBack, "full answer", Catch.Decided),
+            new Entered("s", new(3, Entry.Message, "clarify", From: RuntimeProtocol.Person)),
+            new Entered("s", new(4, Entry.Message, "update", From: "service:work") { KeepsOpen = false }))
+            with { Parent = new("p", act), State = SessionState.Acting };
+        var result = new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s") { Text = RuntimeService.RecordedResult });
+        var saved = Machine.On(s, null, new Input.Published(act, new(7, result, null, null, null)));
+        Assert.Contains("pending", Assert.Single(saved.Then.OfType<Do.Result>()).Text);
+        s = saved.After(s);
+        foreach (var number in new[] { 3, 4 })
+        {
+            var step = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("yielded")));
+            Assert.Equal(number, Assert.Single(step.Then.OfType<Do.Turn>()).Input.N);
+            s = step.After(s);
+        }
+        s = Session.Fold(s, new Entered("s", new(s.NextNumber, Entry.Said, "unchanged")));
+        s = Machine.On(s, null, new Input.FromRun(1, s.EndTurn("yielded"))).After(s);
+        var closed = Assert.Single(Machine.On(s, null, new Input.Settled(1, new(), new("ok", 0))).Written.OfType<Closed>());
+        Assert.Contains("full answer", closed.Result);
+        Assert.Contains("unchanged", closed.Result);
+    }
+
     [Fact]
     public void A_duplicate_settlement_does_nothing()
     {

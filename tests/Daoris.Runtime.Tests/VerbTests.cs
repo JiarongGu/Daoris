@@ -9,6 +9,134 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    // The chat, whoever was asked into it with the first words, and a request to both under the key a window would give it.
+    static async Task<(string Chat, string Guest, Message Both)> Pair(Rig rig)
+    {
+        var start = rig.Starting("hello");
+        var chat = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With(OthersAttr, """[{"role":"builder"}]""") })
+            .WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Until(Rig.Became(chat, SessionState.WaitingOnPerson));
+        var guest = (await rig.Until(m => m.Message.Kind == Requested && m.Message.Subject != chat))[^1].Message.Subject;
+        await rig.Until(Rig.Became(guest, SessionState.WaitingOnPerson));
+        return (chat, guest, new Message(Say, chat) { Key = "both", Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = "both",
+            Attrs = Attrs.None.With(ToAttr, Value.List([chat, guest])) });
+    }
+
+    static int Heard(Rig rig, string id, string text) => rig.Record().Count(m => m.Message.Subject == id
+        && (m.Message.Kind == Requested && Rig.Body(m)["brief"]?.ToString() == text || m.Message.Kind == Entered && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Message && Rig.Body(m)["entry"]!["text"]!.ToString() == text));
+
+    /// <summary>The session does something else until the test ends it, and the words for it wait.</summary>
+    static TaskCompletionSource Occupied(Rig rig, string id)
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Assert.True(rig.Service.LifeOf(id)!.Post(new Life.Lookup<bool>(async (_, _) => { await release.Task.WaitAsync(Patience.Token); return true; })));
+        return release;
+    }
+
+    [Fact]
+    public async Task A_sleep_past_the_lease_leaves_a_group_send_one_round_and_its_sender_the_answer()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var (chat, guest, both) = await Pair(rig);
+        var release = Occupied(rig, guest);
+        var words = rig.Window.CallAsync(both with { Deadline = rig.Clock.Now.AddDays(1) });
+        await rig.Until(m => Rig.Written(Entered, chat)(m) && m.Message.Body.Contains("both"));
+
+        await rig.SleepUntil(rig.Clock.Now + FakeClock.Lease);
+        await rig.Call(Context, chat);
+        Assert.False(words.IsCompleted);
+        release.SetResult();
+
+        Assert.Equal(Queued, (await words.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal((1, 1), (Heard(rig, chat, "both"), Heard(rig, guest, "both")));
+    }
+
+    [Fact]
+    public async Task A_group_sender_can_send_again_to_only_the_recipient_that_stopped()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var (chat, guest, both) = await Pair(rig);
+        using var unit = rig.Window.BeginUnit();
+        var words = unit.Call(both).Answer;
+        unit.Call(new Message(Stop, guest) { Request = true, Deadline = rig.Clock.Now.AddHours(1) });
+        await unit.CommitAsync();
+
+        var answer = (await words.WaitAsync(Patience.Token)).Reply!.Message;
+        Assert.Equal(Refused, answer.Kind);
+        Assert.Contains("it is stopped", answer.Text);
+        Assert.Equal(guest, Assert.Single(Assert.IsType<Value.Texts>(answer.Attrs[ToAttr]).V));
+        Assert.Null(answer.Attrs[BringAttr]);
+
+        await rig.Call(Resume, guest);
+        var again = await rig.Window.CallAsync(both with { Key = "again", Attrs = Attrs.None.With(ToAttr, answer.Attrs[ToAttr]!) }).WaitAsync(Patience.Token);
+        Assert.Equal(Queued, again.Reply!.Message.Kind);
+        Assert.Equal((1, 1), (Heard(rig, chat, "both"), Heard(rig, guest, "both")));
+    }
+
+    // Each cut leaves the record as it stood after one more commit: the words are out, some have answered, all have, and the sender has not heard.
+    [Theory, ClassData(typeof(Both))]
+    public async Task Power_lost_at_any_point_of_a_group_send_repeats_nothing_and_still_tells_what_each_recipient_did(bool stops)
+    {
+        Scripted Driver() => new(Rig.Provider, handsBack: false);
+        await using var rig = await Rig.Open(drivers: Driver());
+        var (chat, guest, both) = await Pair(rig);
+        using var unit = rig.Window.BeginUnit();
+        var words = unit.Call(both).Answer;
+        if (stops) unit.Call(new Message(Stop, guest) { Key = "stop", Request = true, Deadline = rig.Clock.Now.AddHours(1) });
+        await unit.CommitAsync();
+        var answer = (await words.WaitAsync(Patience.Token)).Reply!;
+        var commits = rig.Store.Commits.ToArray();
+        int At(Func<Stored, bool> which) => Array.FindIndex(commits, c => c.Messages.Any(which)) + 1;
+        var (sent, told) = (At(m => m.Message.Key == "both"), At(m => m.Seq == answer.Seq));
+        Assert.InRange(told - sent, 2, 40);
+
+        for (var cut = sent; cut < told; cut++)
+        {
+            await using var again = await rig.Lost(cut, Driver());
+            var reply = (await again.Window.CallAsync(both).WaitAsync(Patience.Token)).Reply!.Message;
+            string[] missed = [.. (reply.Attrs[ToAttr] as Value.Texts)?.V ?? []];
+            Assert.True((stops ? Refused : Queued) == reply.Kind, $"after {cut - sent} commits: {reply.Kind} {reply.Text}");
+            Assert.Equal(stops ? new[] { guest } : [], missed);
+            // Looking for a round that has not gone out must not create a phantom refusal in the record.
+            Assert.DoesNotContain(again.Record(), m => m.Message.Key?.StartsWith("pass/", StringComparison.Ordinal) == true && !m.Message.Request);
+            Assert.Equal((1, stops ? 0 : 1), (Heard(again, chat, "both"), Heard(again, guest, "both")));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_quit_before_every_recipient_answered_goes_on_with_the_same_round(bool joining)
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        var (chat, guest, both) = await Pair(rig);
+        if (joining)
+        {
+            // Whoever joins waits for a folder that does not answer. The others have the words by then.
+            both = both with { Attrs = both.Attrs.With(BringAttr, """[{"role":"builder"}]""") };
+            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            rig.Finding = (_, until) => { reached.TrySetResult(); return new TaskCompletionSource<string?>().Task.WaitAsync(until); };
+            await rig.Window.SendAdmittedAsync(both);
+            await reached.Task.WaitAsync(Patience.Token);
+            await rig.Until(m => Rig.Written(Entered, guest)(m) && m.Message.Body.Contains("both"));
+        }
+        else
+        {
+            var release = Occupied(rig, guest);
+            await rig.Window.SendAdmittedAsync(both);
+            await rig.Until(m => Rig.Written(Entered, chat)(m) && m.Message.Body.Contains("both"));
+            rig.RequestStop();
+            release.SetResult();
+        }
+
+        await using var next = await rig.Restart(quit: true);
+        var reply = (await next.Window.CallAsync(both).WaitAsync(Patience.Token)).Reply!.Message;
+
+        Assert.True(reply.Kind == Queued, reply.Text);
+        Assert.Equal((1, 1), (Heard(next, chat, "both"), Heard(next, guest, "both")));
+        Assert.Equal(joining ? 1 : 0, next.Record().Count(m => m.Message.Kind == Requested && m.Message.Subject != chat && m.Message.Subject != guest));
+    }
+
     [Fact]
     public void A_late_hand_back_after_recovery_supersedes_the_request_to_repeat_the_cut_turn()
     {
@@ -42,14 +170,18 @@ public sealed class VerbTests
         Assert.Empty(Machine.Recover(resumed, new Dictionary<string, Session>()).Written);
     }
 
-    [Fact]
-    public async Task Handing_back_keeps_each_result_and_runs_the_remaining_messages_in_the_same_conversation()
+    [Theory]
+    [ClassData(typeof(Both))]
+    public async Task Handing_back_keeps_each_result_and_runs_the_remaining_messages_in_the_same_conversation(bool leased)
     {
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var count = 0;
         var agent = new Scripted(Rig.Provider, go.Task) { HandBackText = () => $"result {++count}" };
         await using var rig = await Rig.Open(drivers: agent);
-        var id = await rig.Running("begin");
+        var start = rig.Starting("begin", folder: "/agent-home/copies/copy");
+        var id = leased ? (await rig.Work.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") })
+            .WaitAsync(Patience.Token)).Reply!.Message.Subject : await rig.Running("begin");
+        if (leased) await rig.Ran(id, 1);
         await rig.Call(Say, id, "withdraw this");
         var number = Rig.Body(rig.Record().Last(Rig.Written(Entered, id)))["entry"]!["n"]!.GetValue<int>();
         await rig.Window.CallAsync(new Message(Unsay, id)
@@ -59,7 +191,9 @@ public sealed class VerbTests
         go.SetResult();
 
         var read = await rig.Until(Rig.Written(Closed, id));
-        Assert.Equal(["begin", "replacement", "one more"], agent.Turns.Select(t => t.Input.Text));
+        // Whoever returns to somebody is told beside each further message that a new result is due.
+        Assert.Equal(["begin", "replacement", "one more"], agent.Turns.Select(t => t.Input.Text.Split("\n\n[")[0]));
+        Assert.Equal(leased ? 2 : 0, agent.Turns.Count(t => t.Input.Text.Contains("hand back the full current result", StringComparison.Ordinal)));
         Assert.Single(agent.Starts);
         Assert.Equal(["result 1", "result 2"], read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!)
             .Where(e => e["kind"]!.ToString() == Entry.Said && e["text"]!.ToString() != Scripted.Said).Select(e => e["text"]!.ToString()));
@@ -260,12 +394,12 @@ public sealed class VerbTests
 
         var last = (await next).Reply!;
         var original = rig.Record().First(Rig.Written(verb, id));
-        Assert.Contains(rig.Record(), m => m.Message.Re == original.Seq && m.Seq < last.Seq && m.Message.Kind is Refused or CarriedOut);
+        Assert.Contains(rig.Record(), m => m.Message.Re == original.Seq && m.Seq < last.Seq && m.Message.Kind is Refused or CarriedOut or Queued);
         var answer = (await first).Reply!.Message;
         if (verb == Resume) Assert.Contains("not stopped", answer.Text);
-        else Assert.Equal(CarriedOut, answer.Kind);
+        else Assert.Equal(verb == Say ? Queued : CarriedOut, answer.Kind);
         if (verb == Stop) Assert.Contains("it is stopped", last.Message.Text);
-        else Assert.Equal(CarriedOut, last.Message.Kind);
+        else Assert.Equal(Queued, last.Message.Kind);
     }
 
     [Theory, ClassData(typeof(Both))]
@@ -373,7 +507,7 @@ public sealed class VerbTests
     async Task<(string Id, Task<Answer> Pending)> Holding(Rig rig, string verb, bool queued = false)
     {
         var id = await rig.Running("build it");
-        if (queued) Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
+        if (queued) Assert.Equal(Queued, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
         var pending = rig.Call(verb, id);
         await deaf.Interrupted.WaitAsync(Patience.Token);
         var request = rig.Record().Single(Rig.Written(verb, id));
@@ -493,7 +627,7 @@ public sealed class VerbTests
 
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var said = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Message);
-        Assert.Equal((CarriedOut, true), (answer.Reply?.Message.Kind, said.Seq < answer.Reply!.Seq));
+        Assert.Equal((Queued, true), (answer.Reply?.Message.Kind, said.Seq < answer.Reply!.Seq));
         Assert.Equal("person", Rig.Body(said)["entry"]!["from"]?.ToString());
         var taken = midTurn && !missed;
         string[] inputs = taken ? ["build it"] : ["build it", "and test it"], heard = taken ? ["and test it"] : [];
@@ -561,7 +695,7 @@ public sealed class VerbTests
         var made = await rig.Window.CallAsync(open).WaitAsync(Patience.Token);
         await using var sender = rig.Attach(made.Made!.Value);
         var say = new Message(Say, id) { Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
-        Assert.Equal(CarriedOut, (await sender.CallAsync(say).WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(Queued, (await sender.CallAsync(say).WaitAsync(Patience.Token)).Reply?.Message.Kind);
         var waiting = Rig.Body((await rig.Call(Context, id)).Reply!)["waiting"]!.AsArray();
         Assert.Equal($"consumer:{sender.Consumer}", Assert.Single(waiting)!["author"]?.ToString());
     }
@@ -651,7 +785,7 @@ public sealed class VerbTests
         if (!queued)
         {
             Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
-            Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
+            Assert.Equal(Queued, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
         }
         await rig.Until(m => Rig.Written(TurnRan, id)(m) && m.Seq > answer.Reply.Seq);
         Assert.Equal(2, deaf.Starts.Count);
