@@ -1,0 +1,21 @@
+{
+  "name": "@daoris/host",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Daoris's one background process: plain Node, no window, built from what refs/ already does.",
+  "author": "Daoris",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "node build.ts",
+    "typecheck": "tsc",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck -w @daoris/refs && npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@daoris/refs": "file:../../packages/refs",
+    "@types/node": "22.20.1",
+    "typescript": "5.9.2"
+  }
+}

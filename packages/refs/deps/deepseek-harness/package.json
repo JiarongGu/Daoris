@@ -1,0 +1,11 @@
+{
+  "name": "@daoris/refs-deepseek-harness",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The third-party packages DeepSeek harness's code needs where Daoris uses it, at the versions it asks for.",
+  "dependencies": {
+    "koffi": "3.1.1",
+    "yaml": "^2.4.2"
+  }
+}

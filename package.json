@@ -9,9 +9,11 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "packages/refs/deps/*"
   ],
   "scripts": {
+    "refs": "node packages/refs/tools/refs.ts",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && node --test \"tools/*.test.*\"",
     "check": "npm run typecheck && npm test && node tools/names.ts"

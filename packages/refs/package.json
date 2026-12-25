@@ -1,0 +1,28 @@
+{
+  "name": "@daoris/refs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "The only place that reaches into refs/: one reference file per repository, and the build that reads their sources.",
+  "author": "Daoris",
+  "exports": {
+    "./orca": {
+      "types": "./types/orca.d.ts",
+      "default": "./src/orca.ts"
+    },
+    "./deepseek-harness": {
+      "types": "./types/deepseek-harness.d.ts",
+      "default": "./src/deepseek-harness.ts"
+    },
+    "./build": "./tools/build.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "esbuild": "^0.28.2",
+    "typescript": "5.9.2"
+  }
+}
