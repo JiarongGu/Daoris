@@ -1,4 +1,5 @@
 // The flow of a conversation. It follows what is written while the reader is at the foot, and keeps the line being read still everywhere else.
+import { cx } from "../foundation/utils.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { previewText } from "@daoris/documents";
@@ -168,8 +169,8 @@ function SelectionActs({ room, nameOf, onQuote }: { room: RefObject<HTMLElement 
 
 function SelectionBar({ range, text, onQuote, onClose }: { range: Range; text: string; onQuote: () => void; onClose: () => void }) {
   const words = useWords(), { copy, state } = useCopy(), float = useFloat({ anchor: () => range.getBoundingClientRect(), side: "top", align: "center", gap: 8, focus: "none", stay: true, onClose });
-  return <div {...float} className="du-conversation-menu du-conversation-selection" role="toolbar" aria-label={words.message.actions} onPointerDown={event => event.preventDefault()}>
-    <button type="button" onClick={onQuote}><Icon name="quote" />{words.message.quote}</button><button type="button" onClick={() => copy(text)}><Icon name={state === "copied" ? "check" : "copy"} />{state === "copied" ? words.copied : words.copy}</button>
+  return <div {...float} className={cx(float.className, "du-conversation-selection")} role="toolbar" aria-label={words.message.actions} onPointerDown={event => event.preventDefault()}>
+    <Button size="sm" variant="ghost" icon="quote" onClick={onQuote}>{words.message.quote}</Button><Button size="sm" variant="ghost" icon={state === "copied" ? "check" : "copy"} onClick={() => copy(text)}>{state === "copied" ? words.copied : words.copy}</Button>
   </div>;
 }
 

@@ -33,7 +33,7 @@ function Layer({ anchor, onClose, children, side, align, gap, matchWidth, id, ro
     anchor: () => typeof anchor === "function" ? anchor() : anchor.current, side, align, gap, onClose, width: matchWidth ? "least" : undefined, focus: "none", sealed: true,
   });
   return (
-    <div {...float} id={id} role={role} aria-label={label} className={cx("du-workspace-root", "du-workspace-floating", className)}
+    <div {...float} id={id} role={role} aria-label={label} className={cx(float.className, "du-workspace-root", "du-workspace-floating", className)}
       onMouseDown={keepSelection ? (event) => event.preventDefault() : undefined}>
       {children}
     </div>

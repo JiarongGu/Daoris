@@ -11,7 +11,6 @@ import { monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, Origin, Revision, RootProps, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Marked, Meta, Moment, Notice, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Confirm, Dialog } from "../parts/dialog.tsx";
 import { Area, Field } from "../parts/fields.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
@@ -19,6 +18,7 @@ import "../parts/parts.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./memory.css";
 
 export const memoryIcon: Record<MemoryKind, IconName> = { preference: "heart", fact: "info", lesson: "bulb", rule: "flag", method: "tool" };
@@ -147,7 +147,7 @@ export function MemoryCard({
         </div>
       )}
       {asking === "withdraw" && <WithdrawDialog memories={[memory]} onClose={() => setAsking(undefined)} onWithdraw={onWithdraw!} />}
-      {asking === "forget" && <Confirm title={w.forgetAsk} confirm={w.forget} danger onClose={() => setAsking(undefined)} onConfirm={() => onForget?.(memory)}><blockquote className="du-context-quote">{memory.text}</blockquote><p>{w.forgetNote}</p></Confirm>}
+      {asking === "forget" && <ConfirmDialog open title={w.forgetAsk} confirmLabel={w.forget} tone="danger" onOpenChange={() => setAsking(undefined)} onConfirm={() => onForget?.(memory)}><blockquote className="du-context-quote">{memory.text}</blockquote><p>{w.forgetNote}</p></ConfirmDialog>}
     </article>
   );
 }
@@ -157,7 +157,7 @@ function WithdrawDialog({ memories, onWithdraw, onClose }: { memories: Memory[];
   const [reason, setReason] = useState("");
   const task = useTask();
   return (
-    <Dialog size="sm" title={memories.length === 1 ? w.withdrawAsk : w.withdrawSelected(memories.length)} description={w.withdrawNote} onClose={onClose} busy={task.pending} error={task.error} onSubmit={() => void task.run(() => onWithdraw(memories, reason.trim())).then((done) => { if (done) onClose(); })}
+    <Dialog open className="du-context" width="sm" title={memories.length === 1 ? w.withdrawAsk : w.withdrawSelected(memories.length)} description={w.withdrawNote} onOpenChange={onClose} busy={task.pending} error={task.error} onSubmit={() => void task.run(() => onWithdraw(memories, reason.trim())).then((done) => { if (done) onClose(); })}
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{w.withdraw}</Button></>}>
       <div className="du-context-stack">
         {memories.slice(0, 3).map((memory) => <blockquote key={memory.id} className="du-context-quote">{memory.text}</blockquote>)}

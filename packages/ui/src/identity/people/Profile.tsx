@@ -102,7 +102,7 @@ export function DangerZone({ title, items, onEvent }: DangerZoneProps) {
         {items.map((one) => (
           <Item key={one.id} title={<span>{one.title}</span>} detail={[one.detail]} below={<Trouble of={report} at={one.id} />}
             side={<Button size="sm" tone={one.tone === "neutral" ? "neutral" : "danger"} busy={report.busy(one.id)} disabledReason={one.blocked}
-              onClick={() => void ask({ title: one.ask?.title ?? one.title, description: one.ask?.detail ?? one.detail, confirmLabel: one.label, word: one.word, tone: one.tone === "neutral" ? "primary" : "danger", onConfirm: () => report.send({ type: one.id }, one.id) })}>{one.label}</Button>} />
+              onClick={() => void ask({ title: one.ask?.title ?? one.title, description: one.ask?.detail ?? one.detail, confirmLabel: one.label, word: one.word, tone: one.tone === "neutral" ? "accent" : "danger", onConfirm: () => report.send({ type: one.id }, one.id) })}>{one.label}</Button>} />
         ))}
       </ul>
       {question}

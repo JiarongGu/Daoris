@@ -26,7 +26,7 @@ export interface FloatingProps {
 export function Floating({ anchor, onClose, children, side, align, role = "dialog", label, id, className, takeFocus = true, detached, onPointerEnter, onPointerLeave }: FloatingProps) {
   const float = useFloat({ anchor: () => anchor.current, side, align, onClose, focus: takeFocus ? undefined : "none", sealed: true });
   const layer = (
-    <div {...float} id={id} role={role} aria-label={label} className={cx("du-context", "du-context-floating", className)} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    <div {...float} id={id} role={role} aria-label={label} className={cx(float.className, "du-context", "du-context-floating", className)} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       {children}
     </div>
   );

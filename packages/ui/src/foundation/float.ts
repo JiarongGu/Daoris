@@ -1,6 +1,6 @@
 /*
   贴着什么打开的一层，从开到关：放进顶层、摆好、跟着锚点走、接住焦点、排队等着被关、把焦点还回去。
-  各组的下拉、菜单、小面板和选区工具条都从这里来，自己只管画什么。模态对话框用 modal.ts。
+  各组的下拉、菜单、小面板和选区工具条都从这里来，样子也在这里，自己只管里面。模态对话框用 modal.ts。
 */
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
 import { firstFocusable, loopFocus, stride } from "./focus.ts";
@@ -9,6 +9,7 @@ import { enterLayer, followAnchor, heldAbove, viewSize, type FloatingLayer } fro
 import { place, type Box, type PlaceOptions } from "./place.ts";
 import { findByPrefix } from "./search.ts";
 import { isComposing } from "./utils.ts";
+import "./float.css";
 
 /** outside 按了别处，leave 焦点去了别处，gone 它指着的地方不在了。 */
 export type FloatClose = "escape" | "outside" | "leave" | "tab" | "gone";
@@ -49,6 +50,8 @@ export interface FloatProps<T extends HTMLElement> {
   ref: RefObject<T | null>;
   popover: "manual";
   tabIndex: -1;
+  /** 浮层的样子。自己的类名接在它后面。 */
+  className: string;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
@@ -162,7 +165,7 @@ export function useFloat<T extends HTMLElement = HTMLDivElement>(options: FloatO
     // 带修饰键的留给应用的全局快捷键。
     if (options.sealed && !event.ctrlKey && !event.metaKey) event.stopPropagation();
   });
-  return { ref, popover: "manual", tabIndex: -1, onKeyDown, ...(options.sealed ? seal : {}) };
+  return { ref, className: "du-foundation-float", popover: "manual", tabIndex: -1, onKeyDown, ...(options.sealed ? seal : {}) };
 }
 
 const entries = (list: HTMLElement): HTMLElement[] => [...list.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)")];

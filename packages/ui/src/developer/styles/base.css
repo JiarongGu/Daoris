@@ -306,21 +306,7 @@
 
 /* ---------- 菜单与面板 ---------- */
 
-.du-developer-panel {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  border: 1px solid var(--du-line);
-  background: var(--du-raised);
-  box-shadow: var(--du-shadow-2);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-sm);
-  animation: var(--du-motion-rise);
-}
-
-.du-developer-panel { width: max-content; max-width: min(400px, calc(100vw - 16px)); max-height: 84vh; padding: var(--du-space-3h); overflow: auto; border-radius: var(--du-radius-lg); }
-.du-developer-panel:focus { outline: none; }
+.du-developer-panel { width: max-content; max-width: min(400px, calc(100vw - 16px)); max-height: 84vh; padding: var(--du-space-3h); }
 
 /* ---------- 行：代码与终端 ---------- */
 

@@ -9,13 +9,13 @@ import { toTime } from "../core/time.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Marked, Notice } from "../parts/basics.tsx";
-import { Dialog } from "../parts/dialog.tsx";
 import { Area, Field, Input } from "../parts/fields.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { ProjectMark } from "./library.tsx";
 import type { Project } from "./types.ts";
 import "../parts/parts.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./projects.css";
 
 export interface ProjectStart { id: string; label: string; description?: string; icon?: IconSource; blocked?: string }
@@ -51,7 +51,7 @@ export function ProjectDialog({ project, starts, isNameFree, onSubmit, onClose }
     void task.run(() => onSubmit({ name: name.trim(), description: description.trim(), hue, ...(project || !start ? {} : { start }) })).then((done) => { if (done) onClose(); });
   };
   return (
-    <Dialog title={project ? w.edit : w.create} onClose={onClose} dirty={dirty} busy={task.pending} error={task.error} onSubmit={submit}
+    <Dialog open className="du-context" title={project ? w.edit : w.create} onOpenChange={onClose} dirty={dirty} busy={task.pending} error={task.error} onSubmit={submit}
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{project ? w.saveIt : w.createIt}</Button></>}>
       <div className="du-context-stack du-context-stack-loose">
         <Field label={w.name} error={tried && !name.trim() && common.required} hint={taken ? w.nameTaken : undefined}>

@@ -14,13 +14,13 @@ import { toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Marked, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
-import { Confirm } from "../parts/dialog.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
 import "./knowledge.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
 import "../projects/projects.css";
 
 export const kindIcon: Record<KnowledgeKind, IconName> = { file: "fileText", note: "text", link: "globe", repository: "branch", folder: "folder", conversation: "chat" };
@@ -161,7 +161,7 @@ export function KnowledgeLibrary({
       </Section>
       {onAddFiles && pick.input}
       {drop.over && <div className="du-context-drop-veil" aria-hidden="true"><Icon name="download" size="xl" />{w.drop}</div>}
-      {removing && <Confirm title={w.removeAsk(removing.length, removing[0]?.title ?? "")} confirm={w.remove} danger onClose={() => setRemoving(undefined)} onConfirm={async () => { await onRemove?.(removing); selection.clear(); }}>{w.removeNote}</Confirm>}
+      {removing && <ConfirmDialog open title={w.removeAsk(removing.length, removing[0]?.title ?? "")} confirmLabel={w.remove} tone="danger" onOpenChange={() => setRemoving(undefined)} onConfirm={async () => { await onRemove?.(removing); selection.clear(); }}>{w.removeNote}</ConfirmDialog>}
     </div>
   );
 }

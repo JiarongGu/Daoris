@@ -18,7 +18,6 @@ export const project = {
   remove: "删除项目",
   removeAsk: (name: string) => `删除“${name}”？`,
   removeNote: "项目里的指令、知识和记忆会一并删除，不能恢复。里面的对话是否保留由应用决定。",
-  removeTyped: (name: string) => `输入“${name}”以确认`,
   running: (count: number) => `${count} 项进行中`,
   conversations: (count: number) => `${count} 次对话`,
   knowledge: (count: number) => `${count} 份知识`,

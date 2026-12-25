@@ -1,36 +1,13 @@
 .du-prompt-layer {
-  position: fixed;
-  z-index: var(--du-z-popover);
-  inset: auto;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   min-width: 200px;
-  max-width: calc(100vw - 16px);
-  margin: 0;
-  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-lg);
-  outline: none;
-  background-color: var(--du-raised);
-  box-shadow: var(--du-shadow-3);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-md);
-  font-weight: var(--du-weight-normal);
-  line-height: var(--du-leading-normal);
-  text-align: start;
-  white-space: normal;
-  cursor: default;
-  animation: var(--du-motion-rise);
 }
 
 .du-prompt-layer *,
 .du-prompt-layer *::before,
 .du-prompt-layer *::after { box-sizing: border-box; }
-
-.du-prompt-layer[data-side="bottom"] { --du-from: 0 -4px; }
 
 /* 窄窗口：贴着底边的一张 */
 .du-prompt-layer[data-sheet] {
@@ -50,10 +27,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .du-prompt-layer, .du-prompt-layer[data-sheet] { animation: none; }
-}
-
-@media (forced-colors: active) {
-  .du-prompt-layer { border-color: CanvasText; }
 }
 
 /* 面板里分段的内容 */

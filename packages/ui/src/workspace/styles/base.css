@@ -292,24 +292,9 @@ textarea.du-workspace-input {
 
 /* ---------- 浮层与菜单 ---------- */
 .du-workspace-floating {
-  position: fixed;
-  inset: auto;
-  max-inline-size: calc(100vw - 16px);
-  margin: 0;
   padding: var(--du-space-1);
-  overflow: auto;
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius);
-  background: var(--du-raised);
-  box-shadow: var(--du-shadow-3);
-  overscroll-behavior: contain;
   /* 浮层留在原来的 DOM 位置，会继承外层的可继承属性，这里改回来 */
-  cursor: default;
-  font-weight: var(--du-weight-normal);
-  pointer-events: auto;
   user-select: text;
-  white-space: normal;
-  animation: var(--du-motion-rise);
 }
 
 .du-workspace-menu {

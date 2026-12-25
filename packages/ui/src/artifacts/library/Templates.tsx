@@ -3,7 +3,6 @@ import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
 import { ControlList, controlDefault, missingControls, type Control, type ControlValues } from "../core/controls.tsx";
 import { Button, cx, Icon, isComposing, renderIcon, type IconSource } from "../core/foundation.ts";
-import { Dialog } from "../core/overlay.tsx";
 import { EmptyState, Marked, Notice } from "../core/parts.tsx";
 import type { Actor, ArtifactKind } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -12,6 +11,7 @@ import "./library.css";
 import "./templates.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "../revise/ask.css";
 
 export interface ArtifactTemplate {
@@ -136,7 +136,7 @@ function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: Te
     if (await act.run(work)) onClose();
   };
   return (
-    <Dialog open size="xl" onClose={onClose} busy={act.busy} title={template.title} description={template.about} className="du-artifacts-template-dialog"
+    <Dialog open width="xl" onOpenChange={onClose} busy={act.busy} title={template.title} description={template.about} className="du-artifacts-template-dialog"
       footer={<>{onDiscuss && <Button variant="ghost" icon="chat" disabled={act.busy} onClick={() => void go(() => onDiscuss(template, values), false)}>{t.template.discuss}</Button>}
         <Button variant="solid" busy={act.busy} onClick={() => void go(() => onUse(template, values), true)}>{t.template.use}</Button></>}>
       <div className="du-artifacts-template-body">

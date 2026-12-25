@@ -23,6 +23,7 @@ export const zhLabels = {
   stepDone: "已完成", stepCurrent: "当前", stepError: "有问题", stepNext: "未开始", outline: "本页目录", toolbar: "工具栏", history: "浏览记录",
   // dialogs
   typeToConfirm: (word: string) => `输入「${word}」以确认`, working: "正在处理",
+  unsavedAsk: "刚才写的还没保存，要放弃吗？", keepEditing: "继续编辑", discard: "放弃修改",
   // commands
   palette: "命令面板", palettePlaceholder: "搜索命令、页面或内容", recent: "最近使用", commands: "命令", other: "其他",
   noResult: (query: string) => `没有找到「${query}」`, noResultHint: "换个说法，或输入拼音首字母试试", results: (count: number) => `${count} 条结果`,
@@ -50,6 +51,7 @@ export const enLabels: NavigationLabels = {
   jump: "Go to", pageUnit: "", total: (from, to, count) => count ? `${from}–${to} of ${count}` : "Nothing yet",
   stepDone: "Done", stepCurrent: "Current", stepError: "Has a problem", stepNext: "Not started", outline: "On this page", toolbar: "Toolbar", history: "History",
   typeToConfirm: word => `Type "${word}" to confirm`, working: "Working",
+  unsavedAsk: "What you wrote is not saved. Discard it?", keepEditing: "Keep editing", discard: "Discard",
   palette: "Command palette", palettePlaceholder: "Search commands, pages or content", recent: "Recent", commands: "Commands", other: "Other",
   noResult: query => `No results for "${query}"`, noResultHint: "Try other words", results: count => `${count} results`,
   hintMove: "Move", hintRun: "Run", hintBack: "Back", hintClose: "Close", chord: keys => `${keys} pressed, waiting for the next key`,

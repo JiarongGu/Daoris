@@ -70,5 +70,5 @@
 
 @media (forced-colors: active) {
   .du-artifacts-segmented > button:is([aria-checked="true"], [aria-selected="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
-  .du-artifacts-notice, .du-artifacts-floating, .du-artifacts-dialog-card { border: 1px solid; }
+  .du-artifacts-notice, .du-artifacts-floating { border: 1px solid; }
 }

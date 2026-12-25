@@ -32,7 +32,7 @@ const hostOf = (from: Element | null | undefined): Element => {
 export function Popup({ anchor, within, side, align, gap, onClose, takeFocus, stay, className, children, onKeyDown, ...rest }: PopupProps) {
   const float = useFloat({ anchor: () => typeof anchor === "function" ? anchor() : anchor, side, align, gap, onClose, stay, focus: takeFocus ? undefined : "none", loop: takeFocus });
   return createPortal(
-    <div data-du-skip="" {...rest} {...float} onKeyDown={(event) => { onKeyDown?.(event); float.onKeyDown(event); }} className={cx("du-documents-popup", className)}>
+    <div data-du-skip="" {...rest} {...float} onKeyDown={(event) => { onKeyDown?.(event); float.onKeyDown(event); }} className={cx(float.className, "du-documents-popup", className)}>
       {children}
     </div>,
     hostOf(within ?? (anchor instanceof HTMLElement ? anchor : null)),

@@ -14,7 +14,6 @@ import { useObjectUrl } from "../../media/core/source.ts";
 import { VideoPlayer } from "../../media/VideoPlayer.tsx";
 import { ZoomPane } from "../../media/ZoomPane.tsx";
 import { cx, formatBytes } from "../core/base.ts";
-import { Dialog } from "../core/dialog.tsx";
 import { useReorder } from "../core/reorder.ts";
 import { useWords } from "../core/words.tsx";
 import type { Words } from "../core/words.tsx";
@@ -26,6 +25,7 @@ import { linesOf } from "./store.ts";
 import type { Attachment, AttachmentStore } from "./store.ts";
 import "../styles/base.css";
 import "../styles/select.css";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "../styles/attach.css";
 
 /** 状态一句话：不只靠颜色和图标 */
@@ -97,13 +97,12 @@ function TextEditor({ item, onClose, onSave }: { item: Attachment; onClose: () =
   return (
     <Dialog
       open
-      wide
+      width="lg"
       title={`${words.editText} · ${item.name}`}
-      onClose={onClose}
+      footerStart={<>{words.lines(linesOf(text))} · {formatBytes(new Blob([text]).size)}</>}
+      onOpenChange={onClose}
       footer={(
         <>
-          <span className="du-forms-about">{words.lines(linesOf(text))} · {formatBytes(new Blob([text]).size)}</span>
-          <span className="du-forms-grow" />
           <Button onClick={onClose}>{words.cancel}</Button>
           <Button variant="solid" disabled={text === item.text} onClick={() => {
               onSave(text);
@@ -141,9 +140,9 @@ export function AttachmentPreview({ items, current, onCurrent, onClose, onEdit }
   return (
     <Dialog
       open
-      wide
+      width="lg"
       title={item.name}
-      onClose={onClose}
+      onOpenChange={onClose}
       className="is-preview"
       actions={(
         <>
@@ -153,10 +152,9 @@ export function AttachmentPreview({ items, current, onCurrent, onClose, onEdit }
           ) : null}
         </>
       )}
+      footerStart={[item.caption, stateText({ ...item, state: "ready" }, words)].filter(Boolean).join(" · ")}
       footer={(
         <>
-          <span className="du-forms-about">{[item.caption, stateText({ ...item, state: "ready" }, words)].filter(Boolean).join(" · ")}</span>
-          <span className="du-forms-grow" />
           {items.length > 1 ? (
             <>
               <IconButton size="sm" icon="chevronLeft" label={words.previous} disabled={at === 0} onClick={() => go(-1)} />

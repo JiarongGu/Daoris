@@ -3,7 +3,7 @@ import { useAct } from "../core/act.ts";
 import { Select } from "../core/controls.tsx";
 import { formatBytes, hostOf } from "../core/format.ts";
 import { Button, ConfirmButton, CopyButton, cx, Icon, IconButton, renderIcon, useSharedWords, type IconName, type IconSource, Badge } from "../core/foundation.ts";
-import { Dialog, Popover } from "../core/overlay.tsx";
+import { Popover } from "../../navigation/overlay/Popover.tsx";
 import { EmptyState, Meter, Notice, Time } from "../core/parts.tsx";
 import type { When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -12,6 +12,7 @@ import "./app.css";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";
@@ -241,7 +242,7 @@ export function LeaveDialog({ address, onClose, onOpen, onTrust }: LeaveDialogPr
     if (await act.run(address)) onClose();
   };
   return (
-    <Dialog open={address !== undefined} onClose={onClose} size="sm" title={t.leave.title} description={t.leave.text}
+    <Dialog open={address !== undefined} onOpenChange={onClose} width="sm" title={t.leave.title} description={t.leave.text}
       footer={<><Button variant="ghost" onClick={onClose}>{t.leave.stay}</Button><Button variant="solid" trailing="external" busy={act.busy} onClick={() => void go()}>{t.leave.go}</Button></>}>
       <div className="du-artifacts-leave">
         <code>{address && at >= 0 ? <>{address.slice(0, at)}<b>{host}</b>{address.slice(at + host.length)}</> : address}</code>

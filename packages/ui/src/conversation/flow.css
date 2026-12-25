@@ -71,8 +71,6 @@
 }
 @media (pointer: coarse) { .du-conversation-flow-way { min-width: 38.5px; padding-inline: var(--du-space-3h); } }
 .du-conversation-selection { display: flex; min-width: 0; padding: var(--du-space-half); }
-.du-conversation-selection > button { width: auto; gap: var(--du-space-1h); white-space: nowrap; }
-.du-conversation-selection > button:hover { background: var(--du-active); }
 
 .du-conversation-empty { margin: auto; display: grid; justify-items: center; gap: var(--du-space-1h); width: 100%; padding: var(--du-space-8) 0; text-align: center; }
 .du-conversation-empty > svg { color: var(--du-accent-ink); margin-bottom: var(--du-space-1h); }

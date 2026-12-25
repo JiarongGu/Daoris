@@ -27,7 +27,7 @@ function useAccountActs(report: Reporting<AccountEvent>, onOpen?: (account: stri
   const words = useAccessWords(), w = words.accounts, [ask, question] = useConfirm();
   const leave = (kind: "remove" | "sign-out", account: Account) => () => void ask({
     title: (kind === "remove" ? w.removeAsk : w.signOutAsk)(account.name), description: [kind === "remove" ? w.removeDetail : w.signOutDetail, account.using ? w.usingNow(account.using) : ""].join(""),
-    confirmLabel: kind === "remove" ? w.remove : w.signOut, tone: kind === "remove" ? "danger" : "primary", onConfirm: () => report.send({ type: kind, account: account.id }, account.id),
+    confirmLabel: kind === "remove" ? w.remove : w.signOut, tone: kind === "remove" ? "danger" : "accent", onConfirm: () => report.send({ type: kind, account: account.id }, account.id),
   });
   const menu = (account: Account, at: number, count: number): MenuEntryList => {
     const { id } = account, send = (event: AccountEvent) => () => report.send(event, id);

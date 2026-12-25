@@ -1,0 +1,39 @@
+/* 贴着什么打开的一层，在哪一组里都是这个样子。权重为零，各组只补自己的宽度、内距和排法。 */
+:where(.du-foundation-float) {
+  position: fixed;
+  inset: auto;
+  z-index: var(--du-z-popover);
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--du-line);
+  border-radius: var(--du-radius);
+  outline: none;
+  background-color: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
+  color: var(--du-ink);
+  font-family: var(--du-font);
+  font-size: var(--du-text-sm);
+  font-style: normal;
+  font-weight: var(--du-weight-normal);
+  line-height: var(--du-leading-normal);
+  text-align: start;
+  text-indent: 0;
+  white-space: normal;
+  cursor: default;
+  pointer-events: auto;
+  animation: var(--du-motion-rise);
+  --du-behind: var(--du-raised);
+}
+:where(.du-foundation-float)[data-side="bottom"] { --du-from: 0 -4px; }
+:where(.du-foundation-float)[data-side="top"] { --du-from: 0 4px; }
+:where(.du-foundation-float)[data-side="right"] { --du-from: -4px 0; }
+:where(.du-foundation-float)[data-side="left"] { --du-from: 4px 0; }
+:where(.du-foundation-float)[data-away="true"] { visibility: hidden; }
+
+@media (forced-colors: active) { .du-foundation-float { border-color: CanvasText; } }

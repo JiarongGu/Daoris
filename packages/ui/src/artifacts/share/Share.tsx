@@ -3,13 +3,13 @@ import { useAct } from "../core/act.ts";
 import { Select } from "../core/controls.tsx";
 import { hostOf } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, type IconSource, Badge } from "../core/foundation.ts";
-import { Dialog } from "../core/overlay.tsx";
 import { Byline, Notice, Time } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { Switch, RadioGroup, type Choice } from "../../forms/choice/Choice.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */
@@ -85,8 +85,8 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
   });
 
   return (
-    <Dialog open={open} onClose={onClose} title={t.share.title(title)} busy={act.busy} className="du-artifacts-share"
-      aside={live && value.publishedAt !== undefined ? <>{t.share.since} <Time at={value.publishedAt} /></> : undefined}
+    <Dialog open={open} onOpenChange={onClose} title={t.share.title(title)} busy={act.busy} className="du-artifacts-share"
+      footerStart={live && value.publishedAt !== undefined ? <>{t.share.since} <Time at={value.publishedAt} /></> : undefined}
       footer={<Button variant={live ? "outline" : "ghost"} disabled={act.busy} onClick={onClose}>{t.common.done}</Button>}>
       <div className="du-artifacts-share-stack" aria-busy={act.busy}>
         {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}

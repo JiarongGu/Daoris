@@ -8,12 +8,12 @@ import { compactNumber, estimateTokens } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Dialog } from "../parts/dialog.tsx";
 import { Area } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import "../parts/parts.css";
 import "./instructions.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "../window/window.css";
 
 export interface InstructionIssue {
@@ -133,7 +133,7 @@ export function InstructionEditor({
       )}
       {!readOnly && <p className="du-context-field-hint">{w.applies}</p>}
       {comparing && incoming && (
-        <Dialog title={w.compareTitle} description={w.compareHint} size="lg" onClose={() => setComparing(false)} busy={task.pending} error={task.error}
+        <Dialog open className="du-context" title={w.compareTitle} description={w.compareHint} width="lg" onOpenChange={() => setComparing(false)} busy={task.pending} error={task.error}
           footer={(
             <>
               <Button variant="ghost" onClick={() => setComparing(false)}>{w.keepEditing}</Button>

@@ -9,7 +9,7 @@ export function Panel({ anchor, label, onClose, children, className }: {
 }) {
   // 里面的表单先用 Escape。
   const float = useFloat({ anchor: () => anchor, align: "end", gap: 4, onClose, focus: (node) => node.querySelector<HTMLElement>("[data-autofocus]"), yields: true, sealed: true });
-  return <div {...float} className={cx("du-developer-panel", className)} role="dialog" aria-label={label}>{children}</div>;
+  return <div {...float} className={cx(float.className, "du-developer-panel", className)} role="dialog" aria-label={label}>{children}</div>;
 }
 
 /** 面板开着没有，靠谁开。 */

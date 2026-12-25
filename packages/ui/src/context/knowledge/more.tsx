@@ -9,7 +9,6 @@ import { compactNumber, estimateTokens, matches, percent } from "../core/text.ts
 import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
-import { Dialog } from "../parts/dialog.tsx";
 import { Area, Field, Input } from "../parts/fields.tsx";
 import { kindIcon } from "./library.tsx";
 import type { KnowledgeDetails, KnowledgeItem, KnowledgePassage, KnowledgeUse } from "./types.ts";
@@ -17,6 +16,7 @@ import "../parts/parts.css";
 import "./knowledge.css";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "../projects/projects.css";
 
 export interface KnowledgeCapacityProps extends RootProps {
@@ -74,7 +74,7 @@ export function KnowledgeNoteDialog({ note, onSubmit, onClose }: KnowledgeNoteDi
     if (text.trim()) void task.run(() => onSubmit({ title: title.trim() || first, text: text.trim() })).then((done) => { if (done) onClose(); });
   };
   return (
-    <Dialog title={note ? w.noteEdit : w.note} size="lg" onClose={onClose} busy={task.pending} error={task.error} dirty={title !== (note?.title ?? "") || text !== (note?.text ?? "")} onSubmit={submit}
+    <Dialog open className="du-context" title={note ? w.noteEdit : w.note} width="lg" onOpenChange={onClose} busy={task.pending} error={task.error} dirty={title !== (note?.title ?? "") || text !== (note?.text ?? "")} onSubmit={submit}
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{note ? common.save : w.noteAdd}</Button></>}>
       <div className="du-context-stack">
         <Field label={w.noteTitle} optional>{(field) => <Input {...field} value={title} placeholder={first} maxLength={120} onChange={(event) => setTitle(event.target.value)} />}</Field>

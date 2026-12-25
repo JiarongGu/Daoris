@@ -8,12 +8,12 @@ import { useTask } from "../core/hooks.ts";
 import type { Actor, Awaitable, LoadStatus, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, Moment, Notice, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
-import { Confirm, Dialog } from "../parts/dialog.tsx";
 import { Area, Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
 import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Checkbox, Switch } from "../../forms/choice/Choice.tsx";
+import { ConfirmDialog, Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./memory.css";
 
 export interface MemorySummarySection { id: string; title: string; text: string; /** 由几条记忆整理而来。 */ sources?: number }
@@ -116,7 +116,7 @@ export function MemoryControls({ settings, onChange, onImport, onExport, onReset
         <span className="du-context-grow" />
         {onReset && <Button size="sm" variant="ghost" tone="danger" onClick={() => setAsking(true)}>{w.reset}</Button>}
       </div>
-      {asking && onReset && <Confirm title={w.resetAsk} confirm={w.reset} danger typed={w.resetWord} typedLabel={w.resetTyped} onClose={() => setAsking(false)} onConfirm={onReset}>{w.resetNote}</Confirm>}
+      {asking && onReset && <ConfirmDialog open title={w.resetAsk} confirmLabel={w.reset} tone="danger" word={w.resetWord} onOpenChange={() => setAsking(false)} onConfirm={onReset}>{w.resetNote}</ConfirmDialog>}
     </Section>
   );
 }
@@ -153,7 +153,7 @@ export function MemoryImportDialog({ scopes, isKnown, onImport, onClose }: Memor
     if (picked.length && scope) void task.run(() => onImport(picked.map((each) => each.text), scope)).then((done) => { if (done) onClose(); });
   };
   return (
-    <Dialog title={w.title} description={w.hint} onClose={onClose} busy={task.pending} error={task.error} dirty={Boolean(text.trim())} onSubmit={submit}
+    <Dialog open className="du-context" title={w.title} description={w.hint} onOpenChange={onClose} busy={task.pending} error={task.error} dirty={Boolean(text.trim())} onSubmit={submit}
       footer={found
         ? <><Button variant="ghost" onClick={() => setFound(undefined)} disabled={task.pending}>{w.back}</Button><Button type="submit" variant="solid" busy={task.pending} disabled={picked.length === 0}>{w.confirm(picked.length)}</Button></>
         : <><Button onClick={onClose}>{common.cancel}</Button><Button type="submit" variant="solid" disabled={!text.trim()}>{w.read}</Button></>}>

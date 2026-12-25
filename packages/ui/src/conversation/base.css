@@ -39,22 +39,6 @@
 .du-conversation-problem { display: flex; overflow-wrap: anywhere; }
 
 /* Menu */
-.du-conversation-menu[data-side="top"] { --du-from: 0 4px; }
-.du-conversation-menu {
-  position: fixed; inset: auto; margin: 0; border: 0; color: var(--du-ink); font-family: var(--du-font);
-  min-width: 154px; max-width: min(280px, calc(100vw - 14px)); max-height: 364px; overflow: auto; padding: var(--du-space-1); border-radius: var(--du-radius); background: var(--du-surface);
-  box-shadow: var(--du-conversation-shadow); font-size: var(--du-text-sm); line-height: var(--du-leading-dense); animation: var(--du-motion-rise); overscroll-behavior: contain; user-select: none;
-}
-.du-conversation-menu > button { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; min-height: var(--du-row-sm); padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); outline: none !important; }
-.du-conversation-menu > button > svg { color: var(--du-subtle); }
-.du-conversation-menu > button > span:nth-child(2) { flex: 1; }
-.du-conversation-menu .du-foundation-shortcut { color: var(--du-subtle); }
-.du-conversation-menu > button:focus { background: var(--du-active); }
-.du-conversation-menu > button[data-danger], .du-conversation-menu > button[data-danger] > svg { color: var(--du-danger-ink); }
-.du-conversation-menu > button[data-danger]:focus { background: var(--du-danger-soft); }
-.du-conversation-menu > button[aria-disabled] { opacity: .45; cursor: default; }
-.du-conversation-menu > button[data-apart] { margin-top: var(--du-space-2h); position: relative; }
-.du-conversation-menu > button[data-apart]::before { content: ""; position: absolute; inset: -5.25px 7px auto; height: 1px; background: var(--du-line); }
 
 /* Fold. The inset keeps a focus ring inside from being cut. */
 .du-conversation-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--du-normal) var(--du-ease), opacity var(--du-normal); }
@@ -92,6 +76,5 @@
 .du-conversation-input:disabled { opacity: .55; }
 
 @media (forced-colors: active) {
-  .du-conversation-card, .du-conversation-input, .du-conversation-menu { border: 1px solid CanvasText; }
-  .du-conversation-menu > button:focus { outline: 2px solid Highlight !important; }
+  .du-conversation-card, .du-conversation-input { border: 1px solid CanvasText; }
 }

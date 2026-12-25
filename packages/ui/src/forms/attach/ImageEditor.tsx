@@ -3,7 +3,7 @@ import type { CropRatio } from "../../media/Cropper.tsx";
 import type { CropOutput } from "../../media/core/crop.ts";
 import { useObjectUrl } from "../../media/core/source.ts";
 import { useMediaWords } from "../../media/core/words.tsx";
-import { Dialog } from "../core/dialog.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { useWords } from "../core/words.tsx";
 
 export interface ImageEditorProps {
@@ -19,7 +19,7 @@ export interface ImageEditorProps {
 export function ImageEditor({ open, name, onClose, ...rest }: ImageEditorProps) {
   const words = useWords();
   return (
-    <Dialog open={open} onClose={onClose} title={`${words.editPicture} · ${name}`} wide>
+    <Dialog open={open} onOpenChange={onClose} title={`${words.editPicture} · ${name}`} width="lg">
       <Work name={name} onClose={onClose} {...rest} />
     </Dialog>
   );

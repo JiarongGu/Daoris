@@ -3,11 +3,11 @@ import { useAct } from "../core/act.ts";
 import { ControlList, controlDefault, missingControls, Select, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
 import { formatBytes, safeFileName } from "../core/format.ts";
 import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSource } from "../core/foundation.ts";
-import { Dialog } from "../core/overlay.tsx";
 import { Meter, Notice } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import "./export.css";
 
 export interface ExportFormat {
@@ -94,7 +94,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
 
   if (job?.status === "done") {
     return (
-      <Dialog open={open} onClose={onClose} size="sm" title={t.export.done} footer={<>{onReset && <Button variant="ghost" onClick={onReset}>{t.export.again}</Button>}{doneActions}<Button variant="solid" onClick={onClose}>{t.common.done}</Button></>}>
+      <Dialog open={open} onOpenChange={onClose} width="sm" title={t.export.done} footer={<>{onReset && <Button variant="ghost" onClick={onReset}>{t.export.again}</Button>}{doneActions}<Button variant="solid" onClick={onClose}>{t.common.done}</Button></>}>
         <div className="du-artifacts-export-done">
           <span><Icon name="check" size="xl" /></span>
           <div><strong>{job.file}</strong><small>{[job.bytes === undefined ? undefined : formatBytes(job.bytes, shared.locale), job.note].filter(Boolean).join(" · ")}</small></div>
@@ -103,11 +103,11 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
     );
   }
   return (
-    <Dialog open={open} onClose={onClose} busy={running && !onCancel} sticky={running} size={format?.options?.length ? "lg" : "md"} title={t.export.title} className="du-artifacts-export"
+    <Dialog open={open} onOpenChange={onClose} busy={running && !onCancel} beforeClose={(why) => why !== "outside" || !running} width={format?.options?.length ? "lg" : "md"} title={t.export.title} className="du-artifacts-export"
       footer={running
         ? <>{onCancel && <Button onClick={() => void onCancel()}>{t.export.cancel}</Button>}<Button variant="solid" busy busyLabel={t.export.running}>{t.export.start}</Button></>
         : <><Button variant="ghost" onClick={onClose}>{t.common.cancel}</Button><Button variant="solid" icon="download" disabled={!format} onClick={start}>{problem ? t.export.retry : t.export.start}</Button></>}
-      aside={running && <Meter label={t.export.running} value={job?.status === "running" ? job.value : undefined} />}>
+      footerStart={running && <Meter label={t.export.running} value={job?.status === "running" ? job.value : undefined} />}>
       <div className="du-artifacts-export-grid" data-options={Boolean(format?.options?.length) || undefined}>
         <div>
           {problem && <Notice tone="danger">{problem}</Notice>}
@@ -203,7 +203,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
     if (await act.run({ name: full, place, ...(existing === undefined ? {} : { conflict: answer }) })) onClose();
   };
   return (
-    <Dialog open={open} onClose={onClose} busy={act.busy} title={title ?? t.saveAs.title}
+    <Dialog open={open} onOpenChange={onClose} busy={act.busy} title={title ?? t.saveAs.title}
       footer={<><Button variant="ghost" disabled={act.busy} onClick={onClose}>{t.common.cancel}</Button>
         <Button variant="solid" tone={existing !== undefined && answer === "replace" ? "danger" : "accent"} busy={act.busy} disabled={!clean || !place} onClick={() => void save()}>{existing !== undefined && answer === "replace" ? t.saveAs.replace : t.common.save}</Button></>}>
       <div className="du-artifacts-controls">

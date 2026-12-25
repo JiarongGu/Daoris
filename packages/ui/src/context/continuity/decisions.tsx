@@ -12,7 +12,6 @@ import { monthLabel, relativeTime, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Confirm } from "../parts/dialog.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
@@ -20,6 +19,7 @@ import "../rail/rail.css";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
 import "../window/window.css";
 
 const statusTone: Record<DecisionStatus, Tone> = { standing: "success", proposed: "accent", questioned: "warning", superseded: "neutral", withdrawn: "neutral" };
@@ -82,7 +82,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
           )}
         </div>
       )}
-      {asking && <Confirm title={w.withdrawAsk} confirm={w.withdraw} danger onClose={() => setAsking(false)} onConfirm={() => onWithdraw?.(decision)}><blockquote className="du-context-quote">{decision.statement}</blockquote><p>{w.withdrawNote}</p></Confirm>}
+      {asking && <ConfirmDialog open title={w.withdrawAsk} confirmLabel={w.withdraw} tone="danger" onOpenChange={() => setAsking(false)} onConfirm={() => onWithdraw?.(decision)}><blockquote className="du-context-quote">{decision.statement}</blockquote><p>{w.withdrawNote}</p></ConfirmDialog>}
     </article>
   );
 }

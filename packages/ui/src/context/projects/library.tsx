@@ -14,13 +14,13 @@ import { toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Marked, Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Confirm } from "../parts/dialog.tsx";
 import type { Project } from "./types.ts";
 import "../parts/parts.css";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { Segments } from "../../foundation/segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
 import "./projects.css";
 
 export type ProjectTab = "active" | "pinned" | "shared" | "archived";
@@ -99,9 +99,9 @@ export function ProjectCard({ project, view = "grid", query, current, className,
       <div className="du-context-over du-context-project-menu"><MenuButton label={`${project.name}，${common.more}`} entries={menu} busy={task.pending} /></div>
       {task.error && <div className="du-context-over du-context-project-error"><Notice tone="danger" live>{task.error}</Notice></div>}
       {asking && (
-        <Confirm title={w.removeAsk(project.name)} confirm={w.remove} danger typed={project.name} typedLabel={w.removeTyped(project.name)} onClose={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>
+        <ConfirmDialog open title={w.removeAsk(project.name)} confirmLabel={w.remove} tone="danger" word={project.name} onOpenChange={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>
           {w.removeNote}
-        </Confirm>
+        </ConfirmDialog>
       )}
     </article>
   );
@@ -230,7 +230,7 @@ export function ProjectHeader({ project, onBack, onChange, onManageAccess, child
         </div>
       </div>
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {asking && <Confirm title={w.removeAsk(project.name)} confirm={w.remove} danger typed={project.name} typedLabel={w.removeTyped(project.name)} onClose={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>{w.removeNote}</Confirm>}
+      {asking && <ConfirmDialog open title={w.removeAsk(project.name)} confirmLabel={w.remove} tone="danger" word={project.name} onOpenChange={() => setAsking(false)} onConfirm={() => actions.onDelete?.(project)}>{w.removeNote}</ConfirmDialog>}
     </header>
   );
 }

@@ -1,9 +1,10 @@
 import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
-  type FormEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject,
+  type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject,
 } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { prefersStill, reasonOf } from "../../foundation/utils.ts";
+import { InlineMessage } from "../../foundation/feedback.tsx";
+import { TextField } from "../../forms/inputs/Text.tsx";
+import { isComposing, prefersStill, reasonOf } from "../../foundation/utils.ts";
 import { fold } from "../core/search";
 import { useLabels, useSize } from "../core/labels";
 import { focusables, loopTab, Portal, useLayer, usePresence, type DismissReason } from "../core/layers";
@@ -90,7 +91,7 @@ export interface DialogProps extends CloseRules {
   title: ReactNode;
   description?: ReactNode;
   /** Beside the title, before the close button. */
-  extra?: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
   /** Beside the footer's buttons, at the start: a note, a link, a box to tick. */
@@ -101,7 +102,11 @@ export interface DialogProps extends CloseRules {
   hideClose?: boolean;
   /** No room around the content: a list or a picture that reaches the edges. */
   flush?: boolean;
-  /** Makes the whole dialog a form: Enter in a field sends it. */
+  /** What went wrong, said over the footer. */
+  error?: ReactNode;
+  /** Something here is not saved yet: leaving is asked about first. */
+  dirty?: boolean;
+  /** Makes the whole dialog a form: Enter in a field sends it, Ctrl Enter from anywhere. */
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   initialFocus?: RefObject<HTMLElement | null>;
   returnFocus?: RefObject<HTMLElement | null>;
@@ -110,13 +115,16 @@ export interface DialogProps extends CloseRules {
 
 /** Something that has to be finished before going on. The page behind is out of reach until it is. */
 export function Dialog({
-  open: held, defaultOpen = false, onOpenChange, trigger, title, description, extra, children, footer, footerStart, width = "md", size, role = "dialog", hideClose, flush,
+  open: held, defaultOpen = false, onOpenChange, trigger, title, description, actions, children, footer, footerStart, error, dirty = false, width = "md", size, role = "dialog", hideClose, flush,
   dismissable = true, busy, beforeClose, onSubmit, initialFocus, returnFocus, className,
 }: DialogProps) {
   const labels = useLabels(), own = useSize(size), id = useId(), reason = useRef<DismissReason>("trigger");
   const panel = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null), anchor = useRef<HTMLElement>(null);
   const [open, setOpen] = useControlled(held, defaultOpen, next => onOpenChange?.(next, reason.current));
-  const close = useClosing({ dismissable, busy, beforeClose }, panel, why => { reason.current = why; setOpen(false); });
+  const [asking, setAsking] = useState(false);
+  if (asking && !(dirty && open)) setAsking(false);
+  const shut = (why: DismissReason) => { reason.current = why; setOpen(false); };
+  const close = useClosing({ dismissable, busy, beforeClose: why => { if (dirty) { setAsking(true); return false; } return beforeClose?.(why); } }, panel, shut);
   const ground = useGround(close), scene = useRef<HTMLDivElement>(null), present = usePresence(open, scene);
   const { wrap } = useLayer({
     open, panel, onDismiss: close, modal: true, outside: false,
@@ -129,18 +137,25 @@ export function Dialog({
         <h2 id={id + "-title"} className="du-navigation-dialog-title">{title}</h2>
         {description && <p id={id + "-detail"} className="du-navigation-dialog-detail">{description}</p>}
       </div>
-      {extra}
+      {actions}
       {dismissable && !hideClose && <IconButton size="sm" icon="close" label={labels.close} aria-disabled={busy || undefined} onClick={() => close("close")} />}
     </header>
     {children != null && <div ref={body} className="du-navigation-dialog-body du-navigation-scroll">{children}</div>}
-    {(footer || footerStart) && <footer className="du-navigation-dialog-foot">
-      {footerStart && <div className="du-navigation-dialog-foot-start">{footerStart}</div>}
-      <div className="du-navigation-dialog-acts">{footer}</div>
+    {error && <div className="du-navigation-dialog-error"><InlineMessage tone="danger">{error}</InlineMessage></div>}
+    {(footer || footerStart || asking) && <footer className="du-navigation-dialog-foot">
+      {(footerStart || asking) && <div className="du-navigation-dialog-foot-start">{asking ? <span role="alert">{labels.unsavedAsk}</span> : footerStart}</div>}
+      <div className="du-navigation-dialog-acts">{asking
+        ? <><Button type="button" onClick={() => setAsking(false)}>{labels.keepEditing}</Button><Button type="button" variant="solid" tone="danger" onClick={() => shut("close")}>{labels.discard}</Button></>
+        : footer}</div>
     </footer>}
   </>;
   const shared = {
     role, "aria-modal": true, "aria-labelledby": id + "-title", "aria-describedby": description ? id + "-detail" : undefined, "aria-busy": busy || undefined, tabIndex: -1,
-    "data-du-nav-layer": "", "data-width": width, "data-flush": flush ? "" : undefined, "data-size": own, className: cx("du-navigation-dialog du-navigation-scope", className), onKeyDown: loopTab,
+    "data-du-nav-layer": "", "data-width": width, "data-flush": flush ? "" : undefined, "data-size": own, className: cx("du-navigation-dialog du-navigation-scope", className),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (onSubmit && event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isComposing(event)) { event.preventDefault(); (panel.current as HTMLFormElement | null)?.requestSubmit(); }
+      loopTab(event);
+    },
   } as const;
   const inside = wrap(<Closing value={close}>{words}</Closing>);
   return <>
@@ -164,16 +179,16 @@ function Opener({ trigger, anchor, open, toggle }: { trigger: ReactElement; anch
 export interface ConfirmOptions {
   title: ReactNode;
   description?: ReactNode;
-  /** More than words: what exactly will go, a box to tick. */
-  content?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Danger is for what cannot be taken back. The focus then starts on the way out. */
-  tone?: "primary" | "danger";
+  tone?: "accent" | "danger";
   /** A word to type before it can be confirmed. */
   word?: string;
 }
 export interface ConfirmDialogProps extends ConfirmOptions {
+  /** More than words: what exactly will go, a box to tick. */
+  children?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** A promise keeps the dialog, busy, until it is done. One that fails says why and lets the person try again. */
@@ -183,7 +198,7 @@ export interface ConfirmDialogProps extends ConfirmOptions {
 }
 
 /** One question with two answers, each named for what it does. */
-export function ConfirmDialog({ open, onOpenChange, onConfirm, onCancel, title, description, content, confirmLabel, cancelLabel, tone = "primary", word, size }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, onConfirm, onCancel, title, description, children, confirmLabel, cancelLabel, tone = "accent", word, size }: ConfirmDialogProps) {
   const labels = useLabels(), id = useId(), cancel = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null), [typed, setTyped] = useState("");
   const [was, setWas] = useState(open), run = useRef(0);
@@ -206,17 +221,16 @@ export function ConfirmDialog({ open, onOpenChange, onConfirm, onCancel, title, 
       if (own === run.current) setBusy(false);
     }
   };
-  return <Dialog open={open} onOpenChange={next => { if (!next) { onCancel?.(); onOpenChange(false); } }} role="alertdialog" width="sm" size={size} title={title} description={description} hideClose busy={busy}
+  return <Dialog open={open} onOpenChange={next => { if (!next) { onCancel?.(); onOpenChange(false); } }} role="alertdialog" width="sm" size={size} title={title} description={description} hideClose busy={busy} error={problem}
     onSubmit={() => void accept()} initialFocus={tone === "danger" && !word ? cancel : undefined}
     footer={<>
       <DialogClose><Button ref={cancel} aria-disabled={busy || undefined}>{cancelLabel ?? labels.cancel}</Button></DialogClose>
-      <Button type="submit" variant="solid" tone={tone === "danger" ? "danger" : "accent"} busy={busy} aria-disabled={!ready || undefined} data-du-nav-start="">{confirmLabel ?? labels.confirm}</Button>
+      <Button type="submit" variant="solid" tone={tone} busy={busy} aria-disabled={!ready || undefined} data-du-nav-start="">{confirmLabel ?? labels.confirm}</Button>
     </>}>
-    {content || word || problem ? <div className="du-navigation-confirm">
-      {content}
+    {children || word ? <div className="du-navigation-confirm">
+      {children}
       {word && <label className="du-navigation-confirm-word" htmlFor={id}><span>{labels.typeToConfirm(word)}</span>
-        <input id={id} className="du-navigation-confirm-field" value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} /></label>}
-      {problem && <p className="du-navigation-confirm-problem" role="alert"><Icon name="warning" />{problem}</p>}
+        <TextField id={id} value={typed} onChange={setTyped} autoComplete="off" spellCheck={false} disabled={busy} data-autofocus="" /></label>}
     </div> : null}
   </Dialog>;
 }
@@ -249,7 +263,7 @@ export interface DrawerProps extends CloseRules {
   description?: ReactNode;
   /** The name when there is no title. */
   label?: string;
-  extra?: ReactNode;
+  actions?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
   /** Its width, or its height at the bottom. */
@@ -272,7 +286,7 @@ export interface DrawerProps extends CloseRules {
 
 /** A page's own side room, slid in over it. */
 export function Drawer({
-  open, onOpenChange, side = "right", title, description, label, extra, footer, children, breadth: held, defaultBreadth = side === "bottom" ? 320 : 380, minBreadth = 240, maxBreadth = 720,
+  open, onOpenChange, side = "right", title, description, label, actions, footer, children, breadth: held, defaultBreadth = side === "bottom" ? 320 : 380, minBreadth = 240, maxBreadth = 720,
   onBreadthChange, resizable, modal = true, container, bare, size, className, dismissable = true, busy, beforeClose,
 }: DrawerProps) {
   const labels = useLabels(), own = useSize(size), id = useId(), panel = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), scene = useRef<HTMLDivElement>(null);
@@ -292,7 +306,7 @@ export function Drawer({
         {wrap(<Closing value={close}>{bare ? children : <>
           {(title || dismissable) && <header className="du-navigation-dialog-head">
             <div className="du-navigation-dialog-words">{title && <h2 id={id} className="du-navigation-dialog-title">{title}</h2>}{description && <p className="du-navigation-dialog-detail">{description}</p>}</div>
-            {extra}
+            {actions}
             {dismissable && <IconButton size="sm" icon="close" label={labels.close} onClick={() => close("close")} />}
           </header>}
           <div ref={body} className="du-navigation-dialog-body du-navigation-scroll">{children}</div>

@@ -54,7 +54,7 @@ function OpenLayer({ onClose, anchor, keep, side = "top", align, gap = 8, width,
     if (focus === "inside" && node && (document.activeElement === document.body || !document.activeElement)) (firstFocusable(node) ?? node).focus({ preventScroll: true });
   });
   return (
-    <div {...float} id={id} role={role} aria-label={label} className={cx("du-prompt-layer", className)} onKeyDown={(event) => { onKeyDown?.(event); float.onKeyDown(event); }}>
+    <div {...float} id={id} role={role} aria-label={label} className={cx(float.className, "du-prompt-layer", className)} onKeyDown={(event) => { onKeyDown?.(event); float.onKeyDown(event); }}>
       {children}
     </div>
   );

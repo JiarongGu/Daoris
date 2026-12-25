@@ -77,7 +77,6 @@ export const controls = {
   reset: "清空记忆",
   resetAsk: "清空全部记忆？",
   resetNote: "所有记忆、修订和来源都会删除，不能恢复。项目的指令和知识不受影响。",
-  resetTyped: "输入“清空记忆”以确认",
   resetWord: "清空记忆",
   off: "记忆已关闭。这里的内容不会用到新的对话里。",
 };

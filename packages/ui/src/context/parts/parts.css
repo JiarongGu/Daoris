@@ -43,8 +43,6 @@
 .du-context-small { font-size: var(--du-text-sm); }
 .du-context-num { font-variant-numeric: tabular-nums; }
 .du-context-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.du-context-prose { color: var(--du-subtle); text-wrap: pretty; }
-.du-context-prose p + p { margin-top: var(--du-space-2); }
 .du-context-text { overflow-wrap: anywhere; white-space: pre-wrap; text-wrap: pretty; }
 .du-context-mono { font-family: var(--du-font-mono); font-size: 0.93em; }
 .du-context-label { color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
@@ -143,23 +141,9 @@
 [aria-checked="true"] > .du-context-radio { border: 5px solid var(--du-accent); }
 
 /* ---------- 浮层与菜单 ---------- */
-.du-context-floating { position: fixed; inset: auto; width: max-content; max-width: calc(100vw - 16px); margin: 0; padding: var(--du-space-3); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); outline: none; background-color: var(--du-raised); box-shadow: var(--du-shadow-3); animation: var(--du-motion-rise); }
-.du-context-floating[data-side="top"] { --du-from: 0 4px; }
+.du-context-floating { width: max-content; padding: var(--du-space-3); }
 
 /* ---------- 对话框 ---------- */
-.du-context-dialog { width: min(560px, calc(100vw - 24px)); max-width: none; max-height: min(760px, calc(100dvh - 32px)); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius-xl); outline: none; background-color: var(--du-raised); box-shadow: var(--du-shadow-3); }
-.du-context-dialog[open] { display: flex; animation: var(--du-motion-rise); }
-.du-context-dialog::backdrop { background-color: var(--du-scrim); animation: var(--du-motion-fade); }
-.du-context-dialog-sm { width: min(440px, calc(100vw - 24px)); }
-.du-context-dialog-lg { width: min(820px, calc(100vw - 24px)); }
-.du-context-dialog-frame { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-.du-context-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--du-space-3); padding: var(--du-space-5) var(--du-space-4) var(--du-space-3) var(--du-space-6); }
-.du-context-dialog-head h2 { font-size: var(--du-text-xl); font-weight: var(--du-weight-strong); line-height: var(--du-leading-tight); }
-.du-context-dialog-head p { margin-top: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-sm); text-wrap: pretty; }
-.du-context-dialog-body { flex: 1 1 auto; min-height: 0; padding: var(--du-space-1) var(--du-space-6) var(--du-space-4); overflow: auto; overscroll-behavior: contain; }
-.du-context-dialog-error { flex: none; padding: var(--du-space-2) var(--du-space-6) 0; }
-.du-context-dialog-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-2); padding: var(--du-space-3) var(--du-space-6) var(--du-space-5); }
-.du-context-dialog-ask { margin-inline-end: auto; font-size: var(--du-text-sm); }
 
 /* ---------- 列表与折叠 ---------- */
 .du-context-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }

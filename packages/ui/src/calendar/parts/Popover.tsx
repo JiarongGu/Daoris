@@ -39,5 +39,5 @@ function Panel({ anchor, onClose, label, children, placement = "bottom-start", t
     onClose: (why) => { if (why === "outside") dismissedAt = performance.now(); onClose(); },
   });
   const quiet = role === "presentation";
-  return <div {...float} role={quiet ? undefined : role} aria-label={quiet ? undefined : label} className={cx("du-calendar-popover", className)} data-placement={placement}>{children}</div>;
+  return <div {...float} role={quiet ? undefined : role} aria-label={quiet ? undefined : label} className={cx(float.className, "du-calendar-popover", className)} data-placement={placement}>{children}</div>;
 }

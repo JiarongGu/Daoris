@@ -48,7 +48,7 @@ function Layer({ onClose, anchor, placement = "bottom-start", width, maxHeight =
       id={id}
       role={role}
       aria-label={label}
-      className={cx("du-forms-popup", className)}
+      className={cx(float.className, "du-forms-popup", className)}
       style={style}
       // 焦点留在输入框的浮层：点空白、拖滚动条都不该让输入框失焦
       onMouseDown={(event) => {

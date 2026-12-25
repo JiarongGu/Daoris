@@ -8,11 +8,11 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta, Notice, Section } from "../parts/basics.tsx";
-import { Confirm } from "../parts/dialog.tsx";
 import { layerRepositories, reach, route } from "./graph.ts";
 import type { Repository } from "./types.ts";
 import "../parts/parts.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
 import "./projects.css";
 
 const stateTone: Record<NonNullable<Repository["state"]>, Tone> = { clean: "neutral", changed: "warning", ahead: "info", behind: "warning", missing: "danger", syncing: "info" };
@@ -116,7 +116,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
           ))}
         </div>
       )}
-      {removing && <Confirm title={w.removeAsk(removing.name)} confirm={w.remove} danger onClose={() => setRemoving(undefined)} onConfirm={() => onRemove?.(removing)}>{w.removeNote}</Confirm>}
+      {removing && <ConfirmDialog open title={w.removeAsk(removing.name)} confirmLabel={w.remove} tone="danger" onOpenChange={() => setRemoving(undefined)} onConfirm={() => onRemove?.(removing)}>{w.removeNote}</ConfirmDialog>}
     </Section>
   );
 }

@@ -11,11 +11,11 @@ import { daysApart, toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Marked, Moment, Notice, Section } from "../parts/basics.tsx";
-import { Confirm } from "../parts/dialog.tsx";
 import type { ProjectConversation } from "./types.ts";
 import "../parts/parts.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
+import { ConfirmDialog } from "../../navigation/overlay/Dialog.tsx";
 import "./projects.css";
 
 export interface ProjectConversationsProps extends RootProps {
@@ -104,7 +104,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
           ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} />
           : <Empty art={<Icon name="chat" size="xl" />} title={w.empty} description={w.emptyHint} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>} />)}
       </Load>
-      {deleting && <Confirm title={w.removeAsk(deleting.title)} confirm={w.remove} danger onClose={() => setDeleting(undefined)} onConfirm={() => onDelete?.(deleting)}>{w.removeNote}</Confirm>}
+      {deleting && <ConfirmDialog open title={w.removeAsk(deleting.title)} confirmLabel={w.remove} tone="danger" onOpenChange={() => setDeleting(undefined)} onConfirm={() => onDelete?.(deleting)}>{w.removeNote}</ConfirmDialog>}
     </Section>
   );
 }

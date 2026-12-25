@@ -2,6 +2,7 @@ import { useRef, type AriaRole, type CSSProperties, type HTMLAttributes, type Re
 import { Portal, useLayer, usePresence, type LayerOptions } from "../core/layers";
 import { usePosition, type Anchor, type PlaceOptions } from "../core/position";
 import { cx, useMergedRef, type Size } from "../core/react";
+import "../../foundation/float.css";
 import "../core/tokens.css";
 import "./floating.css";
 
@@ -31,6 +32,6 @@ export function Floating({ anchor, from, matchWidth, role, id, className, size, 
   const source = () => from?.() ?? (() => { const at = anchor(); return at instanceof Element ? at : null; })();
   return <Portal open={layer.open} from={source}>
     <div {...attributes} ref={merged} id={id} role={role} tabIndex={-1} style={style} data-du-nav-layer="" data-size={size} data-state={layer.open ? "open" : "closed"}
-      className={cx("du-navigation-floating du-navigation-scope", className)}>{wrap(children)}</div>
+      className={cx("du-foundation-float du-navigation-floating du-navigation-scope", className)}>{wrap(children)}</div>
   </Portal>;
 }

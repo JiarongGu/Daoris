@@ -27,6 +27,6 @@ export interface FloatProps {
 export function Float({ anchor, onClose, align, role = "dialog", label, className, width, focus, children }: FloatProps) {
   const wanted = focus ?? "[data-autofocus]";
   const float = useFloat({ anchor: () => anchor, align, onClose, focus: (node) => node.querySelector<HTMLElement>(wanted) ?? firstFocusable(node), yields: true, leave: true, sealed: true });
-  return <div {...float} role={role} aria-label={label} className={cx("du-data-float", className)} style={{ width }}>{children}</div>;
+  return <div {...float} role={role} aria-label={label} className={cx(float.className, "du-data-float", className)} style={{ width }}>{children}</div>;
 }
 

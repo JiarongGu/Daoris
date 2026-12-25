@@ -79,97 +79,12 @@
 /* ---------- 浮层 ---------- */
 
 .du-forms-popup {
-  position: fixed;
-  inset: auto;
-  left: 0;
-  top: 0;
-  z-index: var(--du-z-popover);
   display: flex;
   flex-direction: column;
   width: max-content;
   max-width: min(max(480px, var(--du-forms-anchor, 0px)), calc(100vw - 16px));
   height: auto;
-  margin: 0;
-  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius);
-  background: var(--du-raised);
-  color: var(--du-ink);
-  box-shadow: var(--du-shadow-2);
-  animation: var(--du-motion-rise);
 }
-
-.du-forms-popup:focus { outline: none; }
-.du-forms-popup[data-side="bottom"] { --du-from: 0 -4px; }
 
 /* ---------- 弹窗 ---------- */
-
-.du-forms-dialog {
-  width: min(480px, calc(100vw - 32px));
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: transparent;
-  color: var(--du-ink);
-}
-
-.du-forms-dialog.is-wide { width: min(860px, calc(100vw - 32px)); }
-
-.du-forms-dialog::backdrop {
-  background: var(--du-scrim);
-  animation: var(--du-motion-fade);
-}
-
-.du-forms-dialog-sheet {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 48px);
-  overflow: hidden;
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-lg);
-  background: var(--du-bg);
-  box-shadow: var(--du-shadow-3);
-  animation: var(--du-motion-rise);
-}
-
-.du-forms-dialog-head,
-.du-forms-dialog-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding: var(--du-space-3) var(--du-space-3) var(--du-space-3) var(--du-space-5);
-}
-
-.du-forms-dialog-foot { padding: var(--du-space-3) var(--du-space-5); border-top: 1px solid var(--du-line); min-height: 58px; }
-
-.du-forms-dialog-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--du-text-lg);
-  font-weight: var(--du-weight-strong);
-  line-height: var(--du-leading-dense);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.du-forms-dialog-body {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--du-space-3);
-  min-height: 0;
-  overflow: auto;
-  padding: var(--du-space-1) var(--du-space-5) var(--du-space-5);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-forms-popup,
-  .du-forms-dialog-sheet,
-  .du-forms-dialog::backdrop { animation: none; }
-}
