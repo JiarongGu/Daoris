@@ -98,6 +98,32 @@ maker in separate sessions. The reader received the final writer's result and th
 effective request. It did not verify the earlier private message. We compared that
 message with the returned phrase in the local record.
 
+## Ended by force
+
+On December 26 one piece of work went on through five ends of the host by force, as a crash would end it. It ran on the
+Windows package built from `cad8ba4`. No project had a repository. The person asked for a handbook of a winter market and
+moved its date once. The coordinator could give work out and nothing more was set. It asked a colleague in the hall's project for the
+hall's rules and gave the handbook to a writer. Claude Opus 5.6 was to write three sections and pass the work to Grok 4.6 for the other
+three. After each section its writer added one line to a ledger in the same folder. A Claude session that had written none of it read the result.
+
+| Seconds | The host ended while |
+|---|---|
+| 48.4 | The first writer was between two sections. |
+| 80.2 | The work had been passed on and nobody had it yet. |
+| 134.8 | The new date had just been accepted, with the second writer in the middle of a turn. |
+| 215.5 | The handbook was on its way back to the coordinator. |
+| 231.2 | The reader had just begun its first turn. |
+
+The coordinator's last answer ended at 275 seconds. The person was asked nothing. Each of the three pieces of work came back once and the
+coordinator was told of each once. The new date reached the second writer 19 seconds after it was sent, with a restart in between. Two
+commands that were to add a ledger line were cut off, one from each maker. Both agents were told the effect was unknown, looked at the
+files first and found the line there. The ledger ended with six lines in order and no old date was left. The reader's
+conversation with Claude had not begun when it was cut, so it opened again from Daoris's own record. No program outlived its host.
+
+Two earlier runs found what this one needed: [a change that never reached the one at
+work](../FIX-LOG.md#a-changed-date-never-reached-the-one-who-was-writing) and [an agent that could not go on when it was stopped in its first
+seconds](../FIX-LOG.md#an-agent-stopped-in-its-first-seconds-could-not-go-on-after-a-restart).
+
 ## What the other checks prove
 
 - A [host test](../../tests/Daoris.Host.Tests/PlainWorkTests.cs) failed when the first
@@ -114,8 +140,8 @@ message with the returned phrase in the local record.
   control machine load. The live trial used two real accounts with room. It neither
   exhausted a subscription nor forced the machine into memory pressure.
 
-The host interruption used a normal quit during unfinished work. An abrupt power loss,
-multi-day use and sharing a particular project's external server or container need their
+The first trial's interruption was a normal quit. The later one ended the host alone, with Windows still running, and
+was driven from the console. A machine that loses power, multi-day use and sharing a particular project's external server or container need their
 own evidence. The separate full window run in the [roadmap](../../ROADMAP.md) remains open.
 The next responsibility follows the sources of an agent's decisions over time. The
 difference between a writer's working choice and a fact a reader can verify matters there.
