@@ -14,6 +14,14 @@ text without one, so the hint stayed over the words, Send stayed off and the pag
 left the box waiting for an end that the browser never announced. The editor now watches its own content and reads what no
 event announces. Eight checks in a real browser cover fills, real keys and a real composition
 ([note 234](rebuild/234-words-from-outside-the-keys.md)).
+## An archive with a new page on the old desktop was reported as good
+
+In a trial of a Shenora candidate the version was given in `Directory.Build.rsp`. The restore inside `dotnet publish` did not use
+it and resolved the published packages, while npm had installed the candidate's page. `tools/desktop.ts` looked for files and never
+at versions. The version check could not help: it read `package.json`, which names a file for a candidate and so failed on right and wrong alike.
+Both now go by what was resolved, locked and installed, [against the version the tree declares](rebuild/235-one-version-in-an-archive.md).
+The two archives of the trial, put through the command again, are told apart. The same look found that a finished page was kept
+after its packages had been installed anew, and that a tree unpacked inside a checkout was stamped with that checkout's commit.
 
 ## The window went blank as a companion went on with a task
 

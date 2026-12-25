@@ -14,7 +14,7 @@ node tools/desktop.ts 0.0.1-preview.1
 ```
 
 The version is supplied by the caller. The build stamps the revision in the assemblies for a clean
-checkout. Uncommitted work or an unavailable Git gives the usual development stamp. Use a separate
+checkout. Uncommitted work, a copy inside another checkout or an unavailable Git gives the usual development stamp. Use a separate
 output folder to keep another build with the same version. The command
 leaves a zip and a SHA-256 checksum in `publish/` or in the folder given as a second argument. It
 does not change the version of any published library or create a release tag.
@@ -24,6 +24,9 @@ both executables and the runtime but left the page behind. The [desktop project]
 now gives the SDK the files under the target directory's `page` as publish items. This works with a
 fresh build and when publishing an existing build. It avoids running Vite a second time. The web view
 serves those files from its own origin. There is no development server in the distribution.
+
+The page and the desktop must hold the Shenora version the tree declares. The command
+[compares what was installed and what it unpacked](235-one-version-in-an-archive.md) and writes no archive when they differ.
 
 [The command](../../tools/desktop.ts) stages a new folder each time so that files from a previous
 version cannot get into a smaller replacement. It uses Windows tar to archive and unpack. It checks

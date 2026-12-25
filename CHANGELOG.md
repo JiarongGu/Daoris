@@ -9,6 +9,7 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 - Words that a dictation or accessibility program fills into a box count as your draft. The hint makes way for them, you can send or
   undo them, and they are still there after a look at Settings or a restart.
+- Building the Windows archive stops when its page and its desktop hold different versions of Shenora, and names both.
 
 - Windows x64 previews can be unpacked and run without a development checkout. The archive brings the page, the
   desktop, the command-line host, .NET, start instructions and notices. The desktop offers to copy work

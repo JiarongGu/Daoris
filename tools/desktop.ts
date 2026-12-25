@@ -3,10 +3,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { mismatch } from "./shenora-version.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const [version, output = "publish"] = process.argv.slice(2);
 if (!version || !/^[0-9][0-9A-Za-z.+-]*$/.test(version)) throw new Error("node tools/desktop.ts <version> [output folder]");
+const oneVersion = (desktop?: string) => { const said = mismatch(root, { installed: true, desktop }); if (said) throw new Error(said); };
+oneVersion();
 const name = "Daoris-" + version + "-win-x64", file = name + ".zip";
 const scratch = join(root, "_fixtures");
 mkdirSync(scratch, { recursive: true });
@@ -14,8 +17,9 @@ const work = mkdtempSync(join(scratch, "desktop-"));
 const stage = join(work, name), archive = join(work, file), unpack = join(work, "opened"), app = join(unpack, name);
 const here = { cwd: root, windowsHide: true };
 const tar = join(process.env.SystemRoot!, "System32", "tar.exe");
-const status = spawnSync("git", ["status", "--porcelain"], here);
-const stamp = status.status === 0 && status.stdout.length === 0;
+// Both answer with nothing for a clean checkout. A tree unpacked inside another one is not that one's commit, which is what git would name.
+const stamp = [["rev-parse", "--show-prefix"], ["status", "--porcelain"]].map((ask) => spawnSync("git", ask, { ...here, encoding: "utf8" }))
+  .every((said) => said.status === 0 && !said.stdout.trim());
 if (!stamp) console.warn("Building a development archive without a commit stamp.");
 try {
   execFileSync("dotnet", ["publish", "src/Daoris.Desktop", "-c", "Release", "-r", "win-x64", "--self-contained",
@@ -23,6 +27,7 @@ try {
   execFileSync(tar, ["-a", "-cf", archive, "-C", work, name], here);
   mkdirSync(unpack);
   execFileSync(tar, ["-xf", archive, "-C", unpack], here);
+  oneVersion(app);
   const index = readFileSync(join(app, "page/index.html"), "utf8");
   const assets = [...index.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => "page/" + m[1]);
   if (!assets.some(path => path.endsWith(".js"))) throw new Error("The page has no program");

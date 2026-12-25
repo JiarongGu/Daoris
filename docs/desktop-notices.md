@@ -17,8 +17,8 @@ This file covers what the Windows x64 desktop distribution of Daoris carries fro
 |libgit2|1.8.6|`git2-5853918.dll`|GPL 2.0 with a linking exception, and the licences of what it bundles|
 |SQLitePCLRaw, with SQLite|2.1.13, with 3.53.3|`SQLitePCLRaw.*.dll`, `e_sqlite3.dll`|Apache 2.0|
 |YamlDotNet|18.1.2|`YamlDotNet.dll`|MIT|
-|Shenora|0.25.0|`Shenora.dll`, `Shenora.Windows.dll`, `Shenora.Chromium.dll`, the page's script|MIT|
-|Chromium Embedded Framework (API headers)|as in Shenora.Chromium 0.25.0|`Shenora.Chromium.dll`|BSD 3-Clause|
+|Shenora|see `Daoris.deps.json`|`Shenora.dll`, `Shenora.Windows.dll`, `Shenora.Chromium.dll`, the page's script|MIT|
+|Chromium Embedded Framework (API headers)|as in that Shenora.Chromium|`Shenora.Chromium.dll`|BSD 3-Clause|
 |React, React DOM, Scheduler|19.1.0, 19.1.0, 0.26.0|the page's script|MIT|
 |Vite (its module preload code)|7.0.0|the page's script|MIT|
 
