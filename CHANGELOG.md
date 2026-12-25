@@ -15,6 +15,7 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
   refused. Tell the coordinator that a date has moved and it passes that on to whoever is at work. Settings shows
   that these two follow *Assign work* and where that was set, and each can still be set by itself. Starter roles already in your
   settings have both written on them. Reset those rows to have them follow.
+- A gallery run whose Edge is brought down says so and leaves the open frames undone. It used to report that their pages did not open.
 - Words that a dictation or accessibility program fills into a message box count as your draft. The hint makes way for them, you can
   send or undo them, and they are still there after a look at Settings or a restart.
 - Building the Windows archive stops when its page and its desktop hold different versions of Shenora, and names both.

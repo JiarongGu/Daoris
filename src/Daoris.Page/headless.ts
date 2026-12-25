@@ -205,11 +205,14 @@ export async function visit(site: Site, shots: Shot[], { halt = new AbortControl
     stop.throwIfAborted();
     server = await serve(site);
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, browser = edge = openEdge(join(run, "edge"), halt);
-    const opened = () => within(startMs, () => openWindow(browser), stop, "Edge opened no window");
+    // A browser that was brought down can still answer for a frame as it goes, and a deadline can pass before its end is heard. So a fault is a frame's or a
+    // window's own only where the browser is still there after it.
+    const there = async (fault: Error) => { await within(startMs, () => browser.send("Browser.getVersion"), stop, "Edge gave no word"); return fault; };
+    const opened = () => within(startMs, () => openWindow(browser), stop, "Edge opened no window").catch(async (fault: Error) => { throw await there(fault); });
     await Promise.all(Array.from({ length: Math.min(together, shots.length) }, async () => {
       let window = await opened();
       for (let shot = queue.shift(); shot; shot = queue.shift()) {
-        const mine = shot, fault = await within(shotMs, () => show(browser, window.sessionId, origin, mine), stop).then(() => undefined, (fault: Error) => fault);
+        const mine = shot, fault = await within(shotMs, () => show(browser, window.sessionId, origin, mine), stop).then(() => undefined, there);
         stop.throwIfAborted();
         answered.add(shot);
         if (fault) missed.push({ shot, why: fault.message });

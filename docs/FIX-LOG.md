@@ -30,6 +30,14 @@ The `startup_failure_reason` of that result, `resume_target_not_found`, now refu
 waiting input. In the trial before, stopped at the same point, the file was not there yet and the run went that way. Claude Code 2.1.355 gives
 the same line for a transcript of those two lines in an empty account home. The driver's test failed on the old code with a run in place of the refusal.
 Ended at that very point with a signed-in Claude, the old build stopped the session both times it was tried. This one opened cold and answered once, both times.
+## A gallery run blamed its frames for a browser that was gone
+
+The checks of the page once counted a frame as answered although its Edge had been ended. Two orders lead there. Edge's helper processes can end before
+it, and it then still says of an open frame that its page did not open (`net::ERR_ABORTED`). Or this process is held past a frame's deadline, and
+the deadline fires before the browser's end is heard. The first even lost the reason why the run ended. `visit` now asks the browser for a sign
+of life before a fault counts against a frame or a window, and the end of the browser answers for all of them. The test ends the helpers first,
+which failed every time before. The earlier test, eight at once, went from 0 of 48 to 48 of 48.
+
 ## A connector's test waited for an answer that could not come
 
 On a busy machine the test of a session's connector hung in about one run of six, and the checks ended it after a minute. The connector was well: in
