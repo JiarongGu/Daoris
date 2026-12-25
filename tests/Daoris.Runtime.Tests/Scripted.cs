@@ -11,7 +11,8 @@ namespace Daoris.Runtime.Tests;
 /// ran, then plays: its text streamed in two parts and completed, then each act of the provider's own it is given, then, where it hands back, the hand-back,
 /// which waits for its result; then its end, yielded. An act of its own that its card calls decided waits for its decision, and only one allowed happens; one
 /// it only sees happens as it is proposed; either, once it happened, is reported done with its result. A stall given holds each turn after what ran, as a
-/// provider still at work does, and an interrupt of the running turn ends it there.</summary>
+/// provider still at work does, and an interrupt of the running turn ends it there. So does the result of a door call a test proposes in it: a turn that makes
+/// several is given them as <see cref="Tools"/>, since a second one proposed by hand would race its end.</summary>
 sealed class Scripted(string provider, Task? stall = null, string? breaks = null, bool handsBack = true, bool midTurn = false, ActClass[]? acts = null,
     string output = Scripted.Output, bool restrictable = true, Action<RunStart, IRunSink>? opened = null, Task? launch = null,
     bool resumes = false, bool plain = false, string model = "model-that-ran", bool probe = false, bool deliversReason = true) : IDriver

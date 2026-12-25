@@ -30,6 +30,14 @@ The `startup_failure_reason` of that result, `resume_target_not_found`, now refu
 waiting input. In the trial before, stopped at the same point, the file was not there yet and the run went that way. Claude Code 2.1.355 gives
 the same line for a transcript of those two lines in an empty account home. The driver's test failed on the old code with a run in place of the refusal.
 Ended at that very point with a signed-in Claude, the old build stopped the session both times it was tried. This one opened cold and answered once, both times.
+## A connector's test waited for an answer that could not come
+
+On a busy machine the test of a session's connector hung in about one run of six, and the checks ended it after a minute. The connector was well: in
+every hung run it was up, had answered the first call and nobody had asked it to stop. The scripted driver ends a held turn once the call a test
+proposed has its result. The test proposed the second call of that turn by hand, so the two raced. Where the end came first, the runtime recorded
+that nothing of the call had happened (`act.cutoff`), and the test went on waiting for an outcome. With the assertion that one turn makes both
+calls the old test failed 24 times of 24. The turn now makes both itself, as `Scripted.Tools` is for, and a second test with the same habit
+waits for the turn's end. Each passed 96 of 96, twelve at once.
 
 ## A changed date never reached the one who was writing
 

@@ -120,14 +120,15 @@ public sealed class PluginTests : IAsyncLifetime
     {
         await Install();
         Assert.Equal(0, rig.Processes.Alive); // Listing its tools is all an install needs it for.
+        driver.BeforeTurn = null;
+        driver.Tools = [(Find, new { fruit = "苹果" }), (Find, new { fruit = "plum" })];
         var id = await rig.Running("find it");
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, Find, """{"fruit":"苹果"}"""));
         var first = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "b"), ActClass.Door, Find, """{"fruit":"plum"}"""));
         var second = (await rig.Until(Rig.Written(ActOutcome, id), first.Seq))[^1];
 
         Assert.Equal("find 苹果", Assert.IsType<SessionFact.ActEnded>(SessionFact.Read(first.Message)).Result.Text);
         Assert.Equal("find plum", Assert.IsType<SessionFact.ActEnded>(SessionFact.Read(second.Message)).Result.Text);
+        Assert.DoesNotContain(rig.Record(), m => Rig.Written(TurnEnded, id)(m) && m.Seq < second.Seq); // One turn made both calls.
         Assert.Equal(("Does find", "{\"type\":\"object\"}"), (driver.Starts.Single().Doors[Find].Description, driver.Starts.Single().Doors[Find].InputSchema.GetRawText()));
         Assert.Equal(2, started.Count); // One to list its tools, one for both calls.
         var io = started[1];
@@ -251,10 +252,8 @@ public sealed class PluginTests : IAsyncLifetime
         driver.Current.Report(new Report.ActProposed(new(1, 1, "a"), ActClass.Door, Find, """{"fruit":"苹果"}"""));
         var ended = Assert.IsType<SessionFact.ActEnded>(SessionFact.Read((await rig.Until(Rig.Written(ActOutcome, id)))[^1].Message));
         var file = Assert.Single(ended.Result.Files!);
-        // The answer was given before the next call is served.
-        answer = (_, _, _) => Task.FromResult<object>("nothing");
-        driver.Current.Report(new Report.ActProposed(new(1, 1, "b"), ActClass.Door, Find, """{"fruit":"plum"}"""));
-        await rig.Until(m => Rig.Written(ActOutcome, id)(m) && SessionFact.Read(m.Message) is SessionFact.ActEnded { Act.Id: "b" });
+        // The scripted turn ends once the call has its answer.
+        await rig.Until(Rig.Written(TurnEnded, id));
         Assert.True(driver.Results.TryDequeue(out var text));
         Assert.StartsWith("drawn\n", text);
         Assert.Contains(file.Place, text);
