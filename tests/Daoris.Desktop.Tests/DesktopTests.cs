@@ -133,6 +133,18 @@ public sealed class DialogTests
         Assert.Contains(words, ViewsModule.Describe(new Host.WindowLostException()));
     }
 
+    [Theory]
+    [InlineData("en", "Daoris\\.Work\\.dll.*whole archive")]
+    [InlineData("zh-Hans", "Daoris\\.Work\\.dll.*完整")]
+    public void A_program_file_that_did_not_come_along_is_named_with_what_to_do(string language, string words)
+    {
+        System.Globalization.CultureInfo.CurrentUICulture = new(language);
+        var absent = new FileNotFoundException("Could not load file or assembly.", "Daoris.Work, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null");
+        Assert.Matches(words, ViewsModule.Describe(new TypeInitializationException("Daoris.Host.Wiring", absent)));
+        // A file of the person's own is no part of the program.
+        Assert.Equal("gone", ViewsModule.Describe(new FileNotFoundException("gone", "D:/notes.md")));
+    }
+
     [Fact]
     public void The_native_dialog_reports_the_same_restart_and_cause_as_the_page()
     {

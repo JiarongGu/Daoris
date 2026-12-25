@@ -28,6 +28,45 @@ public sealed class WindowTests : DesktopFixture
         await Passed(child);
     }
 
+    [Theory]
+    [InlineData("runtime")]
+    [InlineData("page")]
+    [InlineData("script")]
+    public async Task A_window_that_has_no_page_to_show_ends_and_names_what_is_missing(string part)
+    {
+        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, part);
+        await Passed(child);
+    }
+
+    [Fact]
+    public async Task A_machine_set_up_for_development_shows_the_page_that_came_with_the_program()
+    {
+        await Seed();
+        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "development");
+        await Passed(child);
+    }
+
+    // What an incomplete copy or another computer lacks, for this process alone. Answers what the person has to be told of it.
+    static string Without(string part, string folder)
+    {
+        if (part is "runtime")
+        {
+            Environment.SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", folder);
+            return folder;
+        }
+        var built = Path.Combine(AppContext.BaseDirectory, "page");
+        AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", Path.Combine(folder, "app"));
+        if (part is "page") return "index.html";
+        var script = Assert.Single(Directory.GetFiles(Path.Combine(built, "assets"), "*.js"));
+        foreach (var file in Directory.GetFiles(built, "*", SearchOption.AllDirectories).Where(file => file != script))
+        {
+            var copy = Path.Combine(folder, "app", "page", Path.GetRelativePath(built, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        return Path.GetFileName(script);
+    }
+
     [Fact]
     public async Task Quitting_with_the_native_folder_picker_open_ends_the_desktop_and_browser()
     {
@@ -167,8 +206,15 @@ public sealed class WindowTests : DesktopFixture
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
         var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");
-        if (args is not ["fault"]) Application.Idle += Inspect;
-        else
+        var missing = args is ["runtime" or "page" or "script"] ? Without(args[0], profile.Folder) : null;
+        if (args is ["development"])
+        {
+            Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", "Development");
+            // Whatever this machine serves on the page's own port, nothing answers here.
+            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--host-resolver-rules=\"MAP localhost:3920 127.0.0.1:1\"");
+        }
+        if (args is not ["fault"] && missing is null) Application.Idle += Inspect;
+        else if (missing is null)
         {
             machine.Files.CreateFolder(profile.Path);
             var (held, _) = machine.Files.TryHoldAsync(profile.Path / "host.lock", new Dictionary<string, string>()).AsTask().GetAwaiter().GetResult();
@@ -187,6 +233,13 @@ public sealed class WindowTests : DesktopFixture
             reported = error is IOException && error.Message.Contains($"pid {Environment.ProcessId}");
             if (!reported) Console.WriteLine(error);
         }
+        catch (Exception error) when (missing is not null)
+        {
+            var told = ViewsModule.Describe(error);
+            Console.WriteLine(told);
+            reported = told.Contains(missing);
+        }
+        if (missing is not null) return (reported ? 0 : 4, browser);
         if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);
         return (args is ["second"] ? opened ? 1 : 0 : verified && browser is not null ? 0 : 1, browser);
 
@@ -207,7 +260,7 @@ public sealed class WindowTests : DesktopFixture
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
-            if (args is not ["first" or "save" or "picker" or "inspect" or "previous"]) { form.Close(); return; }
+            if (args is not ["first" or "save" or "picker" or "inspect" or "previous" or "development"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
             var loaded = new TaskCompletionSource();
@@ -232,6 +285,11 @@ public sealed class WindowTests : DesktopFixture
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
                 await visible.Task.WaitAsync(until.Token);
+                if (args is ["development"])
+                {
+                    verified = true;
+                    return;
+                }
                 if (args is ["save"])
                 {
                     var file = Path.Combine(profile.Folder, "notice.txt");
