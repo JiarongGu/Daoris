@@ -213,7 +213,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, lo
         Handed = voices.Observe(fact, session, version);
         if (Handed is { Move.InPlace: false }) relay = Handed;
         else if (fact is SessionFact.TurnRan or SessionFact.TurnEnded or SessionFact.Closed) relay = null;
-        latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
+        latest = (session, Math.Max(version, latest.Version + 1), EntryNavigation.Dates(fact, session.State) ? at : latest.At, new(seq, re));
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
         if (fact is SessionFact.TurnStarted && !summary) (lastTurn, said, Interrupted) = (null, null, false);

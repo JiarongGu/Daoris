@@ -11,6 +11,11 @@ needs them, what is in progress, then the rest by when it last moved, and the ar
 record, so every window agrees. What was folded stays so while the window is open. With several projects in the list each
 entry names its own.
 
+A conversation has one time, and the list, Home, the search and what waits for the person all go by it (`Dates` in
+[Navigation](../../src/Daoris.Views/Navigation.cs)). While an agent is at work everything it does moves that time. At rest only
+news does, which is also what makes an entry unread, and words that come or change. Opening Daoris, the end of a program that was
+left idle and a late reading of usage are none of these. A turn that was cut is news, and so is all that follows as it goes on.
+
 The search in the line over the list ([187](187-session-list.md)) looks in its titles and, through the same search, in everything on record. The panel does that
 over any place, opened by Ctrl+K or by the title strip. With no words the panel shows where the person was last, their projects and the first commands. Choosing a project
 keeps the search inside it, and Backspace in the empty field leaves it. A title that holds the words comes first.

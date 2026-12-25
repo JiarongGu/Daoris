@@ -7,6 +7,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- Opening Daoris no longer makes finished conversations look as if something new had happened in them. They keep their time and their
+  place in the list until somebody says something, a question comes up or work fails or is cut off.
 - A Claude agent that was cut off in the first seconds of its work goes on when Daoris opens again. Before, it could
   fail and its work come back as abandoned.
 - A role that can give work to others can also change or stop what it gave out, under the same choice: allowed, asked first or

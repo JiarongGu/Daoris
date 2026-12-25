@@ -14,8 +14,14 @@ public sealed record EntryNavigation(long Position = 0, long Seen = 0, long? Com
 {
     public bool Unread => Marked.HasValue || Completed > Seen;
 
-    internal static bool News(SessionFact fact) => fact is SessionFact.TurnEnded or SessionFact.Closed or
-        SessionFact.Became { State: SessionState.WaitingOnPerson or SessionState.Done or SessionState.Failed or SessionState.Stopped };
+    static bool Rests(SessionState state) => state is SessionState.WaitingOnPerson or SessionState.Done or SessionState.Failed or SessionState.Stopped;
+
+    internal static bool News(SessionFact fact) => fact is SessionFact.TurnEnded or SessionFact.Closed || fact is SessionFact.Became { State: var state } && Rests(state);
+
+    /// <summary>Whether the time beside a conversation, now in this state, goes by the fact. At work every fact is a sign of it. At rest its program still ends
+    /// and its readings still arrive, which is nothing to the person: only news, and words that come or change, count there.</summary>
+    internal static bool Dates(SessionFact fact, SessionState now) =>
+        !Rests(now) || News(fact) || fact is SessionFact.Entered or SessionFact.Answered or SessionFact.Revised;
 
     // News supplies its own unread position. Background activity alone cannot replace a deliberate mark with an
     // automatically readable one.

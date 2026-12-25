@@ -32,7 +32,7 @@ does the same with what [the component](../../src/Daoris.UI/src/conversation/SES
 - **Keys.** The arrows also stop at headings. Left goes from a row to its heading and folds it, right opens it
   or goes on to the acts. While the search is typed in, the row that Enter opens is marked.
 
-The search over everything (Ctrl+K) puts what was put away after the rest and orders each by when it last moved, parts at other
+The search over everything (Ctrl+K) puts what was put away after the rest and orders each by when it [last moved](91-history.md#one-list-one-search), parts at other
 projects included. It offers registered projects before any work, and a workspace under the name the host searches it by.
 Orca's jump palette finds projects as well and leads to their heading in its sidebar. Its thread rows name project and
 workspace in a second line. Both were taken as behaviour, none of the code.
