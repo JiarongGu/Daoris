@@ -52,9 +52,9 @@ test('after a restart a reader goes on from its last commit', async () => {
   const before = start({}, file)
   const [a, b] = [before.register({ name: 'a' }), before.register({ name: 'b' })]
   for (const body of ['dealt with', 'only read', 'unread']) a.publish({ kind: 'word', about: b.id, body })
-  await b.next()
-  b.commit()
-  await b.next()
+  const [first, second] = [await b.next(), await b.next()]
+  assert.deepEqual([first.body, second.body], ['dealt with', 'only read'])
+  b.commit(first)
   assert.throws(() => start({}, file), /locked/)
   before.close()
 
@@ -104,7 +104,7 @@ test('a result and the end of the work it came from are written together or not 
   const work = await b.next()
   assert.throws(() => before.atomically(() => {
     b.publish({ kind: 'result', about: a.id })
-    b.commit()
+    b.commit(work)
     throw new Error('the power went')
   }), /power/)
   assert.throws(() => before.atomically(() => {

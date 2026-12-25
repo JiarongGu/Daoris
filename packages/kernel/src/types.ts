@@ -53,8 +53,8 @@ export interface Consumer {
   /** Every identity reads what is about itself. Anything else it reads because it subscribes. */
   subscribe(topic: Id, from?: 'now' | 'start'): void
   next(signal?: AbortSignal): Promise<Message>
-  /** All it has read so far is dealt with. Whatever came after the last commit is read again after a restart. */
-  commit(): void
+  /** These are dealt with, and whatever came before them where they were read. The rest is read again after a restart. */
+  commit(...messages: readonly Message[]): void
 
   publish(draft: Draft): Message
   later(at: number, draft: Draft): void
@@ -81,6 +81,8 @@ export interface Kernel {
   question(seq: number): Question
   questions(filter?: { from?: Id; to?: Id; after?: number; open?: boolean }): Question[]
 
+  /** Told that something was written, not what: whoever wants to know reads. Returns what ends it. */
+  watch(told: () => void): () => void
   /** All of it is written, or none. */
   atomically<T>(change: () => T): T
   close(): void

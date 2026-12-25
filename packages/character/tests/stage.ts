@@ -1,14 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { openCharacters, type Characters, type Hands, type Memory, type Owner, type Reply, type Turn } from '@daoris/character'
+import { openCharacters, type Characters, type CharactersOptions, type Hands, type Memory, type Owner, type Reply, type Turn } from '@daoris/character'
 
 export type Script = (turn: Turn, hands: Hands) => Promise<Reply> | Reply
 
 /** Agents that follow a script, one for each maker. */
-export function stage(file: string, scripts: Record<string, Script>, memory: Memory = notebook()) {
+export function stage(file: string, scripts: Record<string, Script>, more: Partial<CharactersOptions> = {}) {
   const turns: Turn[] = []
   const characters = openCharacters({
     file,
-    memory,
+    memory: notebook(),
+    ...more,
     async run(turn, hands) {
       turns.push(turn)
       return await scripts[turn.maker]!(turn, hands)
@@ -21,8 +22,8 @@ export function notebook(): Memory {
   const kept: { owner: string; text: string }[] = []
   const key = (owner: Owner): string => JSON.stringify(owner)
   return {
-    keep: ({ owner, text }) => void kept.push({ owner: key(owner), text }),
-    find: owner => kept.filter(one => one.owner === key(owner)).map(({ text }) => text),
+    keep: async ({ owner, text }) => ({ kept: kept.push({ owner: key(owner), text }) }),
+    find: async owner => kept.flatMap((one, id) => one.owner === key(owner) ? { id, text: one.text } : []),
   }
 }
 

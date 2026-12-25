@@ -111,7 +111,7 @@ export class Store {
   }
 
   keepPosition(consumer: Id, topic: Id, after: number): void {
-    this.#run('UPDATE subscriptions SET after = ? WHERE consumer = ? AND topic = ?', after, consumer, topic)
+    this.#run('UPDATE subscriptions SET after = max(after, ?) WHERE consumer = ? AND topic = ?', after, consumer, topic)
   }
 
   positions(consumer: Id): Map<Id, number> {

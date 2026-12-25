@@ -12,17 +12,21 @@ export interface Role {
   name: string
   work: string
   maker: string
-  model?: string
+  model?: string | undefined
   permissions?: unknown
   /** The companion who decides, where they are in the room, before the person is asked. */
-  askFirst?: Id
+  askFirst?: Id | undefined
 }
 
 export interface Project {
   name: string
-  rules?: string
-  roles?: readonly Id[]
-  companions?: readonly Usual[]
+  rules?: string | undefined
+  folder?: string | undefined
+  roles?: readonly Id[] | undefined
+  companions?: readonly Usual[] | undefined
+  /** Where what is learned here is kept: by Daoris on this machine, nowhere, or by the agents in the folder's own
+   *  AGENTS.md and docs. Left out, by Daoris. */
+  memory?: 'daoris' | 'none' | 'documents' | undefined
 }
 
 export interface Usual {
@@ -40,9 +44,10 @@ export interface Seat {
   room: Id
   role: Id
   companion?: Id | undefined
-  session?: { maker: string; id: string }
-  /** The message its latest turn began with. */
-  turn?: number
+  /** The maker's session, and the role it was opened for. */
+  session?: { id: string; role: Role }
+  /** The message its latest turn began with, and the last one told to the agent in it. */
+  turn?: { call: number; through: number }
 }
 
 export interface Kinds {
@@ -59,14 +64,16 @@ export function get<K extends keyof Kinds>(kernel: Kernel, is: K, id: Id): Kinds
   return attributes as unknown as Kinds[K]
 }
 
+export const isPerson = (kernel: Kernel, id: Id): boolean => kernel.identity(id).attributes.is === 'person'
+
 export function nameOf(kernel: Kernel, id: Id): string {
-  if (kernel.identity(id).attributes.is === 'person') return 'the person'
+  if (isPerson(kernel, id)) return 'the person'
   const { companion, role } = get(kernel, 'seat', id)
   return companion === undefined ? get(kernel, 'role', role).name : get(kernel, 'companion', companion).name
 }
 
-export function colleaguesOf(kernel: Kernel, seat: Id): Colleague[] {
-  return kernel.find({ is: 'seat', room: get(kernel, 'seat', seat).room }).filter(({ id }) => id !== seat)
+export function seatsIn(kernel: Kernel, room: Id): Colleague[] {
+  return kernel.find({ is: 'seat', room })
     .map(({ id }) => ({ id, name: nameOf(kernel, id), role: get(kernel, 'role', get(kernel, 'seat', id).role).name }))
 }
 

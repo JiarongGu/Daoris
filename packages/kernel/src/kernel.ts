@@ -149,8 +149,8 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
         if (message) positions.set(message.about, message.seq)
         return message
       }, signal),
-      commit() {
-        atomically(() => { for (const [topic, after] of positions) store.keepPosition(id, topic, after) })
+      commit(...messages) {
+        atomically(() => { for (const { about, seq } of messages) store.keepPosition(id, about, seq) })
       },
       publish: draft => send(draft),
       later(at, draft) {
@@ -210,10 +210,15 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
     question,
     questions: ({ from, to, after = 0, open = false } = {}) => store.questions(from, after, open).map(question)
       .filter(({ put }) => to === undefined || put.at(-1)!.about === to),
+    watch(told) {
+      news.on('news', told)
+      return () => news.off('news', told)
+    },
     atomically,
     close() {
+      news.removeAllListeners('news')
       cancelTimer?.()
-      if (news.listenerCount('news')) news.emit('error', new Error('the kernel closed'))
+      if (news.listenerCount('error')) news.emit('error', new Error('the kernel closed'))
       store.close()
     },
   }

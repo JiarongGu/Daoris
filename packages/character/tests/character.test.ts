@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
+import { SILENCE } from '@daoris/character'
 import { never, notebook, said, stage, theShop, until } from './stage.ts'
 
 const scratch = resolve(import.meta.dirname, '../../../_fixtures/character-tests')
@@ -87,12 +88,12 @@ test('a companion in another project, role and maker is still the same one, and 
   const memory = notebook()
   const { characters, turns } = stage(newFile(), {
     async anthropic(_, hands) {
-      await hands.remember('Reads the end of a letter first.')
-      await hands.remember('The shop closes on Mondays.', 'project')
+      await hands.remember({ text: 'Reads the end of a letter first.', whose: 'mine' })
+      await hands.remember({ text: 'The shop closes on Mondays.', whose: 'project' })
       return { text: 'done' }
     },
     openai: () => ({ text: 'done too' }),
-  }, memory)
+  }, { memory })
   const { shop, wren, kai, checker } = theShop(characters)
   const first = characters.openRoom({ project: shop, seats: [{ companion: wren }] })
   characters.say(first, 'Announce it.')
@@ -105,9 +106,10 @@ test('a companion in another project, role and maker is still the same one, and 
 
   const at = (name: string) => turns.find(({ maker, instructions }) => maker === 'openai' && instructions.includes(`Who you are: ${name}`))!
   assert.deepEqual(at('Wren').permissions, { edit: false })
-  for (const kept of ['Listens first', 'Reads the end of a letter first.', 'Every sum is checked twice.']) assert.ok(at('Wren').instructions.includes(kept))
-  for (const left of ['Prices are in yuan', 'closes on Mondays']) assert.ok(!at('Wren').instructions.includes(left))
-  assert.ok(!at('Kai').instructions.includes('Reads the end of a letter first.'))
+  for (const kept of ['Listens first', 'Every sum is checked twice.']) assert.ok(at('Wren').instructions.includes(kept))
+  assert.ok(!at('Wren').instructions.includes('Prices are in yuan'))
+  assert.deepEqual(at('Wren').remembered.map(({ text }) => text), ['Reads the end of a letter first.'])
+  assert.deepEqual(at('Kai').remembered, [])
   await characters.close()
 })
 
@@ -120,7 +122,7 @@ test('killed while a question waits, it goes on at the next start with nothing l
 
   const { characters, turns } = stage(file, {
     async anthropic({ lines }, hands) {
-      const { choice } = await hands.raise({ ...send, key: 'send' })
+      const { choice } = await hands.raise({ text: send.text, options: send.options })
       return { text: `${choice}, after: ${lines.map(({ from, text }) => `${from}: ${text}`).join(' / ')}` }
     },
     openai: () => assert.fail('Kai has answered already'),
@@ -197,6 +199,118 @@ test('nobody waits in silence: a failed turn is told, a failed answer goes to th
   assert.deepEqual([waiting.text, waiting.notes], ['Your view?', [{ name: 'Kai', text: 'out of credit too' }]])
   characters.answer(waiting.seq, { text: 'Mine will do.' })
   await until(() => said(characters, room).includes('heard: Mine will do.'))
+  await characters.close()
+})
+
+test('what is learned at a project is kept by Daoris, nowhere, or in its own documents, as the project says', async () => {
+  const learned: string[] = []
+  const { characters, turns } = stage(newFile(), {
+    async anthropic(_, hands) {
+      learned.push(await hands.remember({ text: 'Closed on Mondays.', whose: 'project' }).then(() => 'kept', (error: Error) => error.message))
+      return { text: 'done' }
+    },
+  })
+  const { shop, wren } = theShop(characters)
+  assert.throws(() => characters.change('project', shop, { memory: 'documents' }), /without a folder/)
+  for (const changes of [{}, { memory: 'none' as const }, { memory: 'documents' as const, folder: 'shop' }]) {
+    characters.change('project', shop, changes)
+    const room = characters.openRoom({ project: shop, seats: [{ companion: wren }] })
+    characters.say(room, 'Announce it.')
+    await until(() => said(characters, room).includes('done'))
+  }
+  assert.deepEqual(learned.map(text => /kept|keeps no memories|AGENTS\.md/.exec(text)?.[0]), ['kept', 'keeps no memories', 'AGENTS.md'])
+  assert.deepEqual(turns.map(({ remembered }) => remembered.length), [0, 0, 0])
+  assert.deepEqual(turns.map(({ instructions }) => instructions.includes('AGENTS.md')), [false, false, true])
+  await characters.close()
+})
+
+test('what the person says to somebody at work goes into that turn, also when it came before the agent was ready', async () => {
+  const { characters, turns } = stage(newFile(), {
+    async anthropic(_, hands) {
+      const heard: string[] = []
+      await until(() => characters.kernel.messages(room).length === 2)
+      hands.listen(async lines => void heard.push(...lines.map(({ text }) => text)))
+      await until(() => heard.length === 2)
+      return { text: heard.join(' ') }
+    },
+  })
+  const { shop, wren } = theShop(characters)
+  const room = characters.openRoom({ project: shop, seats: [{ companion: wren }] })
+  characters.say(room, 'Announce it.')
+  characters.say(room, 'In blue.')
+  await until(() => turns.length)
+  characters.say(room, 'And large.')
+  await until(() => said(characters, room).includes('In blue. And large.'))
+  assert.equal(turns.length, 1)
+  await characters.close()
+})
+
+test('the person stops one of them, and the others go on', async () => {
+  let go = false
+  const { characters, turns } = stage(newFile(), {
+    anthropic: ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ text: 'As far as' }))),
+    openai: async () => (await until(() => go), { text: 'done' }),
+  })
+  const { shop, wren, seatOf } = theShop(characters)
+  const room = characters.openRoom({ project: shop })
+  characters.say(room, 'Both of you.')
+  await until(() => turns.length === 2)
+  characters.stop(seatOf(room, wren))
+  const { body } = await until(() => characters.kernel.messages(room)[1])
+  assert.deepEqual(body, { text: 'As far as', stopped: true })
+  go = true
+  await until(() => said(characters, room).includes('done'))
+  await characters.close()
+})
+
+test('a colleague that gives no sign of life loses the question to the person, and one that writes or runs a command does not', async () => {
+  let now = 0
+  const rings = new Set<() => void>()
+  const clock = { now: () => now, wake: (_: number, ring: () => void) => (rings.add(ring), () => rings.delete(ring)) }
+  const pass = async (time: number) => {
+    now += time
+    for (const ring of [...rings]) { rings.delete(ring); ring() }
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  let sign = (_: boolean): void => {}
+  const { characters, turns } = stage(newFile(), {
+    anthropic: async ({ colleagues: [kai] }, hands) => ({ text: `heard: ${(await hands.ask(kai!.id, 'Is 12 right?')).text}` }),
+    openai(turn, hands) { sign = hands.sign; return never(turn) },
+  }, { clock })
+  const { shop, wren, seatOf } = theShop(characters)
+  const room = characters.openRoom({ project: shop })
+  characters.say(room, 'Announce it.', [seatOf(room, wren)])
+  await until(() => turns.length === 2)
+
+  await pass(SILENCE - 1)
+  sign(false)
+  await pass(SILENCE - 1)
+  sign(true)
+  await pass(SILENCE * 3)
+  assert.deepEqual(characters.waiting(), [])
+  sign(false)
+  await pass(SILENCE)
+  const [waiting] = characters.waiting()
+  assert.deepEqual([waiting!.name, waiting!.text, waiting!.notes[0]!.name], ['Wren', 'Is 12 right?', 'Kai'])
+  characters.answer(waiting!.seq, { text: 'It is.' })
+  await until(() => said(characters, room).includes('heard: It is.'))
+  await characters.close()
+})
+
+test('a colleague allows a thing once, and only the person allows it for good', async () => {
+  const always = { id: 'always', label: 'Always', lasting: true as const }
+  const { characters } = stage(newFile(), {
+    anthropic: async (_, hands) => ({ text: `chosen: ${(await hands.raise({ ...send, options: [...send.options, always] })).choice}` }),
+    openai: () => ({ text: 'Always, I say.', choice: 'always' }),
+  })
+  const { shop, wren, kai, writer, seatOf } = theShop(characters)
+  characters.change('role', writer, { askFirst: kai })
+  const room = characters.openRoom({ project: shop })
+  characters.say(room, 'Announce it.', [seatOf(room, wren)])
+  const waiting = await until(() => characters.waiting()[0])
+  assert.equal(waiting.notes[0]!.text, 'Always, I say.')
+  characters.answer(waiting.seq, { choice: 'always' })
+  await until(() => said(characters, room).includes('chosen: always'))
   await characters.close()
 })
 

@@ -1,8 +1,9 @@
-import { openKernel, type Clock, type Consumer, type Id, type Kernel, type Message } from '@daoris/kernel'
-import { get, nameOf, type Kinds, type Room, type Usual } from './cast.ts'
-import type { Answer, Asked, Memory, RunTurn } from './outside.ts'
+import { openKernel, systemClock, type Clock, type Consumer, type Id, type Kernel, type Message } from '@daoris/kernel'
+import { get, nameOf, seatsIn, type Kinds, type Room, type Usual } from './cast.ts'
+import type { Answer, Asked, Colleague, Memory, RunTurn } from './outside.ts'
 import { roomRules } from './rules.ts'
-import { tend, type Said } from './seat.ts'
+import { tend } from './seat.ts'
+import type { Said } from './turn.ts'
 
 export interface CharactersOptions {
   file: string
@@ -19,16 +20,17 @@ export interface Waiting extends Asked {
   readonly notes: readonly { readonly name: string; readonly text: string }[]
 }
 
-type Kept = Pick<Kinds, 'companion' | 'role' | 'project'>
+export type Defined = Pick<Kinds, 'companion' | 'role' | 'project'>
 
 export interface Characters {
   readonly kernel: Kernel
   /** The person as a reader: a window reads what is said and asked through it. */
   readonly person: Consumer
 
-  add<K extends keyof Kept>(is: K, what: Kept[K]): Id
-  change<K extends keyof Kept>(is: K, id: Id, changes: Partial<Kept[K]>): void
-  list<K extends keyof Kept>(is: K): (Kept[K] & { readonly id: Id })[]
+  add<K extends keyof Defined>(is: K, what: Defined[K]): Id
+  change<K extends keyof Defined>(is: K, id: Id, changes: Partial<Defined[K]>): void
+  list<K extends keyof Defined | 'room'>(is: K): (Kinds[K] & { readonly id: Id })[]
+  seats(room: Id): Colleague[]
 
   /** With whoever is named, or whoever the project usually has. */
   openRoom(room?: Room & { seats?: readonly Partial<Usual>[] }): Id
@@ -36,22 +38,25 @@ export interface Characters {
   bring(room: Id, who: Partial<Usual>): Id
 
   say(room: Id, text: string, to?: readonly Id[]): Message
+  /** Ends the turn the seat is in, if it is in one, and nobody else's. */
+  stop(seat: Id): void
   waiting(): Waiting[]
   answer(question: number, answer: Answer): void
 
   close(): Promise<void>
 }
 
-export function openCharacters({ file, run, memory, clock }: CharactersOptions): Characters {
+export function openCharacters({ file, run, memory, clock = systemClock }: CharactersOptions): Characters {
   const kernel: Kernel = openKernel({ file, clock, gate: roomRules(() => kernel) })
   const known = kernel.find({ is: 'person' })[0]
   const person = known ? kernel.consumer(known.id) : kernel.register({ is: 'person' })
   const closing = new AbortController()
+  const leftOpen = new Set(kernel.questions({ open: true }).map(({ seq }) => seq))
   const tended = new Map<Id, Promise<void>>()
   for (const { id } of kernel.find({ is: 'seat' })) start(id)
 
   function start(seat: Id): Id {
-    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, run, memory, closing: closing.signal }))
+    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, closing: closing.signal }))
     return seat
   }
 
@@ -73,15 +78,24 @@ export function openCharacters({ file, run, memory, clock }: CharactersOptions):
     return consumer.id
   }
 
+  function mustKeepSomewhere({ memory: where, folder }: Kinds['project']): void {
+    if (where === 'documents' && !folder) throw new Error('a project without a folder has no documents to keep its memories in')
+  }
+
   return {
     kernel,
     person,
-    add: (is, what) => kernel.register({ is, ...what }).id,
+    add(is, what) {
+      if (is === 'project') mustKeepSomewhere(what as Kinds['project'])
+      return kernel.register({ is, ...what }).id
+    },
     change(is, id, changes) {
+      if (is === 'project') mustKeepSomewhere({ ...get(kernel, 'project', id), ...changes })
       get(kernel, is, id)
       kernel.describe(id, { ...changes })
     },
     list: is => kernel.find({ is }).map(({ id }) => ({ ...get(kernel, is, id), id })),
+    seats: room => seatsIn(kernel, room),
     openRoom({ seats, ...room } = {}) {
       const present = seats ?? (room.project === undefined ? [] : get(kernel, 'project', room.project).companions ?? [])
       const opened = kernel.atomically(() => {
@@ -97,6 +111,10 @@ export function openCharacters({ file, run, memory, clock }: CharactersOptions):
       const absent = to?.find(id => kernel.identity(id).attributes.room !== room)
       if (absent !== undefined) throw new Error(`${absent} is not in the room`)
       return person.publish({ kind: 'said', about: room, body: { text, to } satisfies Said })
+    },
+    stop(seat) {
+      const { turn } = get(kernel, 'seat', seat)
+      if (turn) person.publish({ kind: 'stop', about: seat, body: { call: turn.call } })
     },
     waiting: () => kernel.questions({ to: person.id, open: true }).map(({ seq, message, put }) => ({
       ...message.body as Asked,

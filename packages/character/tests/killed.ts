@@ -4,7 +4,7 @@ const { characters } = stage(process.argv[2]!, {
   async anthropic({ colleagues: [kai] }, hands) {
     hands.session('native-1')
     await hands.ask(kai!.id, 'Is 12 right?')
-    await hands.raise({ text: 'Send the notice?', options: [{ id: 'yes', label: 'Send' }, { id: 'no', label: 'Do not' }], key: 'send' })
+    await hands.raise({ text: 'Send the notice?', options: [{ id: 'yes', label: 'Send' }, { id: 'no', label: 'Do not' }] })
     return { text: 'never said here' }
   },
   openai: () => ({ text: '12 is right.' }),

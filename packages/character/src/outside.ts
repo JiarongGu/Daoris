@@ -1,18 +1,28 @@
 import type { Id } from '@daoris/kernel'
 
 /** Runs one turn on an agent of the maker the turn names, and gives back its last words.
- *  It rejects when the turn fails, and when `turn.signal` aborts: Daoris is closing, and the turn is resumed at the next start. */
+ *  When `turn.signal` aborts, the reason says which: with `Stopped`, stop the agent and give back what it had written;
+ *  with anything else Daoris is closing, so reject, and the turn is taken up again at the next start. */
 export type RunTurn = (turn: Turn, hands: Hands) => Promise<Reply>
+
+export class Stopped extends Error {
+  override readonly name = 'Stopped'
+}
 
 export interface Turn {
   readonly seat: Id
+  readonly room: Id
+  /** The project's folder, where it has one. */
+  readonly folder?: string | undefined
   readonly maker: string
   readonly model?: string | undefined
   /** As the role has them. Only the maker's side reads them. */
   readonly permissions?: unknown
-  /** The maker's own session to go on with, as `hands.session` named it. None on a first turn or after a change of maker. */
+  /** The maker's own session to go on with, as `hands.session` named it. None on a first turn or once the role changed. */
   readonly session?: string | undefined
+  /** What holds for a whole session: tell it where one begins. */
   readonly instructions: string
+  readonly remembered: readonly Remembered[]
   readonly colleagues: readonly Colleague[]
   /** What was said and not heard yet, or all of it where there is no session to go on with. */
   readonly lines: readonly Line[]
@@ -31,11 +41,15 @@ export interface Reply {
 /** What an agent can do through Daoris while its turn runs. */
 export interface Hands {
   session(id: string): void
-  /** A colleague's view or help. */
-  ask(colleague: Id, text: string, signal?: AbortSignal): Promise<Answer>
-  /** What the maker's side wants decided. It goes to whoever the role says, then to the person. Under the same key it is asked once. */
-  raise(question: Asked & { readonly key?: string }, signal?: AbortSignal): Promise<Answer>
-  remember(text: string, whose?: 'mine' | 'project'): Promise<void>
+  /** The agent did or wrote something. `busy` while a command of its own still runs. */
+  sign(busy: boolean): void
+  /** How the person's words reach the agent in the middle of its turn. What it refuses waits for the next turn. */
+  listen(take: (lines: readonly Line[]) => Promise<void>): void
+  /** A colleague's view or help. The same words to the same one in the same turn are one question. */
+  ask(colleague: Id, text: string): Promise<Answer>
+  /** What the maker's side wants decided. It goes to whomever the role says, then to the person. */
+  raise(question: Asked, signal?: AbortSignal): Promise<Answer>
+  remember(note: Pick<Note, 'text' | 'replaces'> & { whose: 'mine' | 'project'; always?: boolean | undefined }): Promise<Kept>
 }
 
 export interface Colleague {
@@ -50,11 +64,19 @@ export interface Line {
   readonly to?: readonly string[] | undefined
 }
 
+export interface Option {
+  readonly id: string
+  readonly label: string
+  /** It holds beyond this once, so only the person can pick it. */
+  readonly lasting?: true | undefined
+}
+
 export interface Asked {
   readonly text: string
-  readonly options?: readonly { readonly id: string; readonly label: string }[] | undefined
+  readonly options?: readonly Option[] | undefined
   /** Whatever the window needs to show it, such as the command. */
   readonly detail?: unknown
+  readonly personOnly?: true | undefined
 }
 
 export interface Answer {
@@ -64,8 +86,29 @@ export interface Answer {
 
 export type Owner = { readonly companion: Id } | { readonly project: Id }
 
+export interface Remembered {
+  readonly id: number
+  readonly text: string
+}
+
+/** Kept under its number. Or not yet: these hold now and may be what it replaces, for whoever says it to tell. */
+export type Kept = { readonly kept: number } | { readonly mayReplace: readonly Remembered[] }
+
+export interface Note {
+  readonly owner: Owner
+  readonly text: string
+  /** To be told every time, and not only when it comes up. */
+  readonly always: boolean
+  /** Who had it kept, whose words it came from, and the message those words are. */
+  readonly by: string
+  readonly heardFrom: string
+  readonly source: number
+  /** Left out, nobody has said yet whether it replaces anything. */
+  readonly replaces?: readonly number[] | undefined
+}
+
 /** A companion's memories are found by that companion alone, wherever it works. A project's are found by whoever works there. */
 export interface Memory {
-  keep(memory: { owner: Owner; text: string; source: number }): void | Promise<void>
-  find(owner: Owner, about: string): readonly string[] | Promise<readonly string[]>
+  keep(note: Note): Promise<Kept>
+  find(owner: Owner, about: string): Promise<readonly Remembered[]>
 }
