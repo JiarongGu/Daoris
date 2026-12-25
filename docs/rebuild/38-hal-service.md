@@ -377,7 +377,9 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a
   batch is written, while a handle's send is still tried at once (D20's note). Since every step first settles what has
   fallen due, an overdue timer is tried once a span by that tick, and in the batch of any send between, which is tried
-  anyway, so it adds no write.
+  anyway, so it adds no write. For a program, watch or lease that ended there is no second observation to
+  wake the listener. Hal uses the kernel's record writer to retry a transient rollback of that notification
+  within the service lease. Shutdown cancels the wait. The platform action never runs again.
 - **The rows measured** (the cost, above): one test runs each act alone through a record that counts the rows and the
   commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session); its commits
   are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no take

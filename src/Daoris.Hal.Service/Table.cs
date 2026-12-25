@@ -4,11 +4,11 @@ namespace Daoris.Hal.Service;
 
 /// <summary>What the Hal service holds by name, a group, a tree, a lease or a watch, each under the consumer that opened or started it (`38-hal-service.md`,
 /// sections 6 and 8). A group stays held through every attempt to end it. Only its name remains after success.</summary>
-sealed class Table(Handle handle, TimeProvider clock)
+sealed class Table(RecordWrites writes)
 {
     readonly Dictionary<string, Held> held = new(StringComparer.Ordinal);
     readonly HashSet<string> barred = new(StringComparer.Ordinal);
-    volatile bool stopping;
+    readonly CancellationTokenSource stopping = new();
 
     sealed record Held(string Name, long Holder, IAsyncDisposable Thing, Grace Grace = default)
     {
@@ -136,7 +136,7 @@ sealed class Table(Handle handle, TimeProvider clock)
     {
         await Task.Yield();   // off the reader and outside the table lock
         await Quietly(Task.WhenAll(Give(h))).ConfigureAwait(false);
-        var deadline = new GroupDeadline(clock);
+        var deadline = new GroupDeadline(writes.Clock);
         if (h.Thing is IGroup group)
         {
             var ending = group.EndAsync(deadline);
@@ -155,16 +155,17 @@ sealed class Table(Handle handle, TimeProvider clock)
         lock (held)
         {
             var ending = h.Thing is IGroup ? held.Values.Where(t => t.Thing is ITree && Within(t.Name, h.Name)) : h.Thing is ITree ? [h] : [];
-            return [.. ending.Select(t => t.Giving ??= Task.Run(() => t.Grace.GiveAsync((ITree)t.Thing, clock)))];
+            return [.. ending.Select(t => t.Giving ??= Task.Run(() => t.Grace.GiveAsync((ITree)t.Thing, writes.Clock)))];
         }
     }
 
     /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
     public async Task Say(Message m)
     {
-        if (stopping) return;
-        try { await handle.SendAsync(m).ConfigureAwait(false); }
-        catch (Exception) { }   // the kernel stopped
+        if (stopping.IsCancellationRequested) return;
+        // The program or watch ends once. Only its rolled-back notification can be tried again.
+        try { await writes.RetryAsync(() => writes.Handle.SendAsync(m), stopping.Token).ConfigureAwait(false); }
+        catch (Exception) { }   // shutdown, a permanent failure or the end of the write lease
     }
 
     /// <summary>Take the consumer's things for release as the note is read. A failed release remains held.</summary>
@@ -178,7 +179,7 @@ sealed class Table(Handle handle, TimeProvider clock)
     /// <summary>Wait for every release, including retries. A failed drain faults the service.</summary>
     public Task Stop()
     {
-        stopping = true;
+        stopping.Cancel();
         return Task.WhenAll(Sweep(_ => true));
     }
 

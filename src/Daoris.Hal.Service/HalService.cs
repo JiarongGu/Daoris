@@ -27,7 +27,8 @@ public sealed class HalService
     HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, IRepositories? repositories, Func<IReadOnlyDictionary<string, string>>? person,
         TimeSpan lease, TimeProvider clock)
     {
-        (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
+        (this.handle, this.files, this.lease, this.clock) = (handle, new Files(files), lease, clock);
+        table = new(new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         (programs, leases) = (new Programs(table, processes, load, person, clock), new Leases(files, repositories, table));
     }
 

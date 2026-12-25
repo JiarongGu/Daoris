@@ -818,7 +818,11 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, default, rig.Until)).Value!;
+        rig.Store.FailOnce(HalProtocol.ProcEnded, new IOException("temporarily busy"));
         started.Streams!.Dispose();
+        var retry = rig.Clock.Now + TimeSpan.FromMilliseconds(100);
+        await rig.Clock.UntilWaiting(retry, Patience.Token);
+        rig.Clock.Now = retry;
         var ended = await rig.Told();
         Assert.Equal((HalProtocol.ProcEnded, started.Tree, "Killed"), (ended.Kind, Text(ended, HalProtocol.AttrNames.Tree), Text(ended, HalProtocol.AttrNames.End)));
     }
