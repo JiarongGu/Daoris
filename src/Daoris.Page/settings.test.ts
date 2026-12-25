@@ -160,6 +160,17 @@ test("a role's card says whom it can give work to, whether it may, and who can g
   settingOf(store, "roles.lead.doors.split").effective.value = "ask";
   assert.ok(shown().includes(ui("roles.handing.ask")));
   assert.deepEqual(givers(view(), "builder"), ["lead · " + labelOf("roles.samePlace") + " · " + labelOf("roles.asksFirst")]);
+
+  // Changing what it gave out goes by the same choice, and its row says which setting that is and where.
+  const split = settingOf(store, "roles.lead.doors.split"), from = () => settingsRows(view()).find(({ row }) => row.key === "roles.lead.doors.redirect")!.current.from;
+  const redirect = { ...split, key: "roles.lead.doors.redirect", path: ["roles", "lead", "doors", "redirect"], modified: false, declarations: [], effective: { ...split.effective } };
+  view().settings.push(redirect);
+  const follows = labelOf("settings.follows", { action: labelOf("door.split") });
+  assert.equal(from(), follows);
+  redirect.effective.path = "defaults.doors.split";
+  assert.equal(from(), follows + " · " + labelOf("settings.defaults"));
+  redirect.effective.path = redirect.key;
+  assert.equal(from(), labelOf("settings.here"));
 });
 
 test("a colleague and the permission to give them work are one save, and one press takes the permission back", async () => {

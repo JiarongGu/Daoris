@@ -157,6 +157,26 @@ public sealed class SettingsTests
     }
 
     [Theory]
+    [InlineData("", "", "Refused", "Refused")]
+    [InlineData(""" "roles": { "lead": { "doors": { "split": "allow" } } } """, "", "Allow roles.lead.doors.split", "Allow roles.lead.doors.split")]
+    [InlineData(""" "defaults": { "doors": { "split": "ask" } } """, "", "Ask defaults.doors.split", "Ask defaults.doors.split")]
+    [InlineData(""" "roles": { "lead": { "doors": { "split": "allow" } } } """, """ "defaults": { "doors": { "split": false } } """, "Refused defaults.doors.split", "Refused defaults.doors.split")]
+    [InlineData(""" "doors": { "split": { "kind": "act.split@1", "is": "mcp" } } """, "", "Allow doors.split", "Allow doors.split")]
+    // What a setting says of either stands, wherever it says it.
+    [InlineData(""" "defaults": { "doors": { "redirect": false } } """, """ "roles": { "lead": { "doors": { "split": "allow" } } } """, "Refused defaults.doors.redirect", "Allow roles.lead.doors.split")]
+    [InlineData(""" "roles": { "lead": { "doors": { "split": false, "stop": "ask" } } } """, "", "Refused roles.lead.doors.split", "Ask roles.lead.doors.stop")]
+    [InlineData(""" "doors": { "redirect": { "kind": "act.redirect@1", "is": "mcp" } } """, "", "Allow", "Refused")]
+    public void Changing_and_stopping_what_a_role_gave_out_go_as_giving_it_does_until_a_setting_speaks_of_either(string machine, string workspace, string redirect, string stop)
+    {
+        static string[] Said(string part) => part.Length == 0 ? [] : [part];
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(Said(machine)), Scope.Machine), SettingsFile.Read(Host.Wiring.Core, Text(Said(workspace)), Scope.Workspace("w"))],
+            new("w"), "lead");
+        string Told(string door) => $"{profile.Doors[door].Cell} {profile.Origins.GetValueOrDefault($"doors.{door}")?.Path}".TrimEnd();
+        Assert.Equal((redirect, stop), (Told("redirect"), Told("stop")));
+        Assert.Equal(["Refused", "Refused", "Refused", "Refused", "Refused", "Ask"], ((string[])["wait", "board", "learn", "record", "hand_over", "reassign"]).Select(Told));
+    }
+
+    [Theory]
     [InlineData(""" "roles": { "builder": { "queues": { "q": true } } } """, "p=work.p@1; q=work.q@1",
         "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q; queues.p=settings/machine.json roles.builder.queues.p; queues.q=settings/repositories/r.json roles.builder.queues.q")]
     [InlineData(""" "defaults": { "queues": { "p": false, "x": true } }, "roles": { "reviewer": { "queues": { "q": true } } } """, "",

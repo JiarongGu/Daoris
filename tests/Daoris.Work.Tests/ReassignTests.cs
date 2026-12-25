@@ -132,7 +132,7 @@ public sealed partial class BoardTests
         Assert.Contains("guide in camp, companion c-2, run by d2", home.Body);
         Assert.Equal(1, Said());
         // What is back is not taken up by anyone else.
-        await Ask("reassign", new { task = id, companion = "c-1" }, seat: "desktop", refused: true);
+        Assert.Contains("with redirect, if you have the tool", (await Ask("reassign", new { task = id, companion = "c-1" }, seat: "desktop", refused: true)).GetString());
     }
 
     [Fact]

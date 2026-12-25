@@ -129,7 +129,7 @@ public sealed class ColleagueTests(ITestOutputHelper output)
         var id = ((Value.Text)opened.Reply!.Message.Attrs["session"]!).V;
         await rig.Ran(id, 1);
         Asks(builder, new { text = "Does it hold?", role = "reviewer" });
-        if (room != "beds") Assert.Contains("works elsewhere", await Refused(rig, id));
+        if (room != "beds") Assert.Contains("works elsewhere for you. Hand it a part there with split, if you have the tool", await Refused(rig, id));
         else
         {
             await Colleague(rig, id);

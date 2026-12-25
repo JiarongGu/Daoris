@@ -83,6 +83,8 @@ public sealed partial class BoardTests
         var home = await Home();
         Assert.Contains("[Handed out here by person]\n鸭子的嘴为什么是扁的？", home.Body);
         Assert.Contains("方便滤水。", home.Body);
+        // The person can hand out from a role that cannot, and that role has no redirect.
+        Assert.Contains($"call redirect with task {id}, if you have the tool. Otherwise tell the person, who can change the task.", home.Body);
         Assert.Equal("lake", (await Ask("status", new { task = id })).GetProperty("workspace").GetString());
     }
 
@@ -128,6 +130,8 @@ public sealed partial class BoardTests
         Assert.Contains($"Task {ids[1]}", told.Body);
         Assert.Contains("stopped by the person", told.Body);
         Assert.Equal(1, Said());
+        object after = new { title = "通知", brief = "写一份通知。", role = "events", workspace = "camp", tasks = new[] { ids[1] } };
+        Assert.Contains("with redirect first, if you have the tool", (await Ask("split", new { children = new[] { after } }, from: talk, refused: true)).GetString());
     }
 
     [Fact]

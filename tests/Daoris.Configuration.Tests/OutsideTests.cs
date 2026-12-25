@@ -312,13 +312,19 @@ public sealed class OutsideTests
     public async Task A_checkouts_rule_loosens_no_starters_action_and_the_persons_own_declaration_there_still_counts()
     {
         var files = await Files("""{"rules":{"act.split@1":"ask"},"doors":{"pick":{"kind":"act.pick@1","is":"tool"}}}""");
-        await files.WriteWholeAsync(FilePath.Parse($"{Rig.Home}/{Repo}"), """{"version":1,"repositoryFolder":"/work","doors":{"stop":{"kind":"act.stop@1","is":"mcp"}}}"""u8.ToArray());
+        await files.WriteWholeAsync(FilePath.Parse($"{Rig.Home}/{Repo}"), """{"version":1,"repositoryFolder":"/work","doors":{"stop":{"kind":"act.stop@1","is":"mcp"}},"roles":{"lead":{"doors":{"split":"allow"}}}}"""u8.ToArray());
         await using var rig = await Rig.Open(files);
         var here = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=writer repository=garden")).Body);
         Assert.Equal((Cell.Refused, Cell.Allow), (here.Doors["split"].Cell, here.Doors["pick"].Cell));
         Assert.Equal((DoorIs.Mcp, Cell.Allow), (here.Doors["stop"].Is, here.Doors["stop"].Cell));
         await using var agent = rig.Kernel.Attach(here.Consumer!.Value);
         Assert.Equal("Denied", await rig.Judged(agent, new("act.split@1", "s")));
+        // Handing on is allowed to the lead and asked for here, so changing what it handed on is asked for too. The person can still say otherwise of it.
+        var read = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=repositories/garden permissionRole=lead")).Body);
+        var redirect = read.Settings.Single(s => s.Key == "roles.lead.doors.redirect");
+        Assert.Equal(("ask", "/work/daoris.json", "rules.act.split@1"), (redirect.Effective.Value, redirect.Effective.File, redirect.Effective.Path));
+        Assert.Equal((false, true), (redirect.Modified, redirect.Path is not null));
+        Assert.Equal(Cell.Ask, read.Permissions!.Doors.Single(d => d.Name == "redirect").Decision!.Verdict);
     }
 
     [Fact]

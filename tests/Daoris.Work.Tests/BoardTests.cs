@@ -3406,7 +3406,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         var why = await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead2, refused: true);
         Assert.Contains(ids[0], why.GetString());
         Assert.Contains("answer", why.GetString());
-        Assert.Contains("redirect", why.GetString());
+        Assert.Contains("with redirect, if you have the tool", why.GetString());
         Assert.Equal(openings, Openings());
         // The same question at another place is another hand-off.
         await Ask("split", new { task, children = new[] { new { title = "活动安排", brief = "雨天场几点在哪儿集合、几点散场？", role = "events", workspace = "valley" } } }, from: lead2);
@@ -3696,6 +3696,7 @@ public sealed partial class BoardTests : IAsyncLifetime
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Change, again);
         Assert.Contains($"Task {part} (活动安排): events in camp, paused.", again);
+        Assert.Contains("stop one that is no longer needed, if you have the tools.", again);
     }
 
     [Fact]

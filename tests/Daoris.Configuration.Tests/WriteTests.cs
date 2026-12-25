@@ -181,7 +181,7 @@ public sealed class WriteTests
         (string Name, string Text)[] files =
         [
             (Machine, """{ "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "defaults": { "env": { "A": "1" } } }"""),
-            ($"{Scope.Folder}/repositories/r.json", """{ "version": 1, "roles": { "builder": { "env": { "A": "2" } }, "reviewer": { "harness": "restricted" } } }"""),
+            ($"{Scope.Folder}/repositories/r.json", """{ "version": 1, "roles": { "builder": { "env": { "A": "2" }, "doors": { "split": "ask" } }, "reviewer": { "harness": "restricted" } } }"""),
         ];
         await using var rig = await Rig.WithSettings(files);
 
@@ -191,10 +191,11 @@ public sealed class WriteTests
         var loaded = JsonNode.Parse(Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!;
         var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(Host.Wiring.Core, f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
         prepared.Remove("consumer");
-        prepared["asking"] = new JsonArray("reassign");
-        prepared["effective"] = new JsonObject { ["ask"] = "allow", ["d"] = "allow", ["hand_back"] = "allow", ["helper.start"] = "allow", ["read_source"] = "allow", ["reassign"] = "ask", ["status"] = "allow" };
+        prepared["asking"] = new JsonArray("reassign", "redirect", "split", "stop");
+        prepared["effective"] = new JsonObject { ["ask"] = "allow", ["d"] = "allow", ["hand_back"] = "allow", ["helper.start"] = "allow", ["read_source"] = "allow", ["reassign"] = "ask", ["redirect"] = "ask", ["split"] = "ask", ["status"] = "allow", ["stop"] = "ask" };
         (prepared["origins"], prepared["files"]) = (JsonSerializer.SerializeToNode(profile.Origins, JsonSerializerOptions.Web), loaded["files"]!.DeepClone());
         Assert.Equal(Explained, reply.Kind);
         Assert.True(JsonNode.DeepEquals(prepared, JsonNode.Parse(reply.Body)), reply.Body);
+        Assert.Equal(new SettingValue(files[1].Name, "roles.builder.doors.split", "ask"), Given.FromBody(reply.Body).Settings()["doors.redirect"]);
     }
 }
