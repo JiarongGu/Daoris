@@ -90,8 +90,7 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     assert.equal(resumed, true, 'the agent takes up the same conversation, not a new one')
     await second.close()
 
-    assert.deepEqual(lines(at('network.jsonl')), [], 'nothing tried to reach the network')
-    const refused = lines(at('programs.jsonl')).filter(({ allowed }) => !allowed)
-    assert.deepEqual(refused, [], 'no program but the stand-in was looked for')
+    const refused = lines(at('watch.jsonl')).flatMap((line) => line.refused ?? [])
+    assert.deepEqual(refused, [], 'it never reached for the network, for a folder not its own, or for another program')
   })
 })

@@ -48,16 +48,12 @@ export async function until<T>(what: string, read: () => T | undefined | false |
 
 /** `test` stops the host if the test ends without closing it. */
 export async function openHost(test: TestContext, at: (...path: string[]) => string, env: Record<string, string> = {}) {
-  const watch = pathToFileURL(join(import.meta.dirname, 'watch.mjs')).href
-  const child = spawn(process.execPath, [HOST, '--data', at('data')], {
-    env: {
-      ...process.env,
-      ...env,
-      GIT_CEILING_DIRECTORIES: at(),
-      NODE_OPTIONS: `--import=${watch}`,
-      WATCH_NETWORK: at('network.jsonl'),
-      WATCH_PROGRAMS: at('programs.jsonl')
-    },
+  // No network, and no writing but in the test's folder. Its workers, and the programs it starts with Node, inherit this.
+  const kept = ['--permission', '--allow-fs-read=*', `--allow-fs-write=${at('*')}`]
+  const allowed = ['--allow-child-process', '--allow-worker', '--allow-addons']
+  const watch = `--import=${pathToFileURL(join(import.meta.dirname, 'watch.mjs')).href}`
+  const child = spawn(process.execPath, [...kept, ...allowed, HOST, '--data', at('data')], {
+    env: { ...process.env, ...env, GIT_CEILING_DIRECTORIES: at(), NODE_OPTIONS: watch, WATCH: at('watch.jsonl') },
     stdio: 'pipe',
     windowsHide: true
   })

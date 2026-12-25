@@ -1,28 +1,15 @@
-// Loaded into the host, its workers and the stand-ins it starts. Writes down every address they try to reach and
-// every program they start. No address is let through. Of programs, only this Node, git and Windows's own are, so a
-// test can never reach the agents installed on this machine, signed in as the person.
+// Loaded into the host, its workers and the stand-ins it starts, all of which Node itself keeps from the network and
+// from writing outside the test's folder (see ./host.ts). Writes down what Node refused, what was started, and keeps
+// programs to this Node, git and Windows's own, so a test never reaches the agents installed here, signed in as the person.
 import childProcess, { ChildProcess } from 'node:child_process'
-import dns from 'node:dns'
+import { subscribe } from 'node:diagnostics_channel'
 import { appendFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
-import { Socket } from 'node:net'
+import { isMainThread } from 'node:worker_threads'
 
-const write = (file, what) => appendFileSync(file, `${JSON.stringify({ pid: process.pid, ...what })}\n`)
-const refuse = (what) => {
-  write(process.env.WATCH_NETWORK, { what })
-  return new Error(`watch: ${what} was refused`)
-}
-
-const connect = Socket.prototype.connect
-Socket.prototype.connect = function (...args) {
-  const [options] = Array.isArray(args[0]) ? args[0] : args
-  // A pipe to a local process is not an address.
-  if (typeof options === 'string' || options?.path) return connect.apply(this, args)
-  const error = refuse(`connect ${options?.host ?? 'localhost'}:${options?.port ?? options}`)
-  process.nextTick(() => this.destroy(error))
-  return this
-}
-dns.lookup = (host, options, callback) => process.nextTick(callback ?? options, refuse(`lookup ${host}`))
+const write = (what) => appendFileSync(process.env.WATCH, `${JSON.stringify({ pid: process.pid, ...what })}\n`)
+for (const kind of ['fs', 'net']) subscribe(`node:permission-model:${kind}`, (refused) => write({ refused }))
+if (!isMainThread) write({ thread: process.argv[1] })
 
 const windows = (process.env.SystemRoot ?? 'C:\\Windows').toLowerCase()
 function admit(file, args) {
@@ -31,7 +18,7 @@ function admit(file, args) {
     program === process.execPath.toLowerCase() ||
     program.startsWith(`${windows}\\`) ||
     /(^|[\\/])(cmd|powershell|git)(\.exe)?$/.test(program)
-  write(process.env.WATCH_PROGRAMS, { file, args, allowed })
+  write(allowed ? { started: file, args } : { refused: { permission: 'Program', resource: file } })
   if (!allowed) throw Object.assign(new Error(`watch: starting ${file} was refused`), { code: 'ENOENT' })
 }
 const start = ChildProcess.prototype.spawn
