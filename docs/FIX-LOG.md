@@ -12,10 +12,12 @@ Defects before the rebuild (D4) are in the reference area's copy of this file (`
 A conversation answered at 00:15 stood at "3 min" in the sidebar and at 01:55 on Home after Daoris was opened again at 01:55. Nothing had been
 said. Its program was still there when Daoris closed, idle, and all the runtime writes about that on opening is `run.closed` with the reason
 `lost`. `SessionHeader` took the time of whatever fact came last. The page orders by that time as well, so what had just been used on closing went
-to the top. The host's own order and the unread mark go by `EntryNavigation.News` and had stood still.
+to the top. The unread mark goes by `EntryNavigation.News`, and the host's own order by that and by a conversation or a turn that begins and a
+message that comes. Both had stood still.
 The time now asks the same rule: at rest only news and words that come or change move it ([note 91](rebuild/91-history.md#one-list-one-search)).
 The views' test failed on the old code. The record of that evening, put through the view again, keeps all five
-conversations at their times and in their order over every opening.
+conversations at their times and in their order over every opening after their work was done. Earlier openings found work cut
+in the middle, and there the time moves as it should.
 
 ## An agent stopped in its first seconds could not go on after a restart
 

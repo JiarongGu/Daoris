@@ -86,24 +86,30 @@ public sealed class PictureTests
         }
         Send(new RunOpened("a", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
         Turn(1);
+        ActId late = new(1, 1, "late"), helper = new(1, 1, "helper");
+        Send(new ActIntended("a", late, ActClass.Read, null, "read", Catch.Seen));
+        Send(new ActIntended("a", helper, ActClass.Door, Session.HelperStart, """{"brief":"count the stalls"}""", Catch.Decided));
         Assert.True(Moves(new TurnEnded("a", 1, 1, null, "yielded")));
         Assert.True(Moves(new Became("a", SessionState.WaitingOnPerson)));
         var rested = clock.Now;
         Assert.False(Moves(new Filled("a", 1, new(1, 50, 100, "m"))));
         // Daoris closed with the program still there. All that opening it again writes is that the program is gone.
         Assert.False(Moves(new RunClosed("a", 1, "lost", RunCause.Lost)));
+        Assert.False(Moves(new ActEnded("a", late, ActEnd.Done, new(2, Entry.ActResult, "ok"))));
         Assert.Equal(rested, Time());
 
-        Assert.True(Moves(new Entered("a", new(2, Entry.Message, "and this?", From: RuntimeProtocol.Person))));
-        Turn(2);
+        // What a helper gives back ends the act that started it. It can wait here for a limit to lift before a turn takes it up.
+        Assert.True(Moves(new ActEnded("a", helper, ActEnd.Done, new(3, Entry.Answer, "twelve"))));
+        Assert.True(Moves(new Entered("a", new(4, Entry.Message, "and this?", From: RuntimeProtocol.Person))));
+        Turn(4);
         // The same end in the middle of a turn cuts it, and the work goes on.
-        Assert.True(Moves(new TurnEnded("a", 1, 2, null, "cut")));
+        Assert.True(Moves(new TurnEnded("a", 1, 4, null, "cut")));
         Assert.True(Moves(new RunClosed("a", 1, "lost", RunCause.Lost)));
         Assert.True(Moves(new Became("a", SessionState.Stopped, "no account can take it")));
         // Words that wait in a stopped conversation are still the person's to change, and a colleague it asked can still answer.
-        Assert.True(Moves(new Entered("a", new(3, Entry.Message, "then this", From: RuntimeProtocol.Person))));
-        Assert.True(Moves(new Revised("a", 3, "then that")));
-        Assert.True(Moves(new Answered("a", 40, "done", new(4, Entry.Answer, "The hall is free."))));
+        Assert.True(Moves(new Entered("a", new(5, Entry.Message, "then this", From: RuntimeProtocol.Person))));
+        Assert.True(Moves(new Revised("a", 5, "then that")));
+        Assert.True(Moves(new Answered("a", 40, "done", new(6, Entry.Answer, "The hall is free."))));
         Assert.True(Moves(new Closed("a", Failed: "the folder is gone")));
     }
 
