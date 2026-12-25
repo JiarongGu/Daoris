@@ -23,9 +23,25 @@ public static partial class Machine
         return new(s.Id, Failed: s.EndReason);
     }
 
-    static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed close) =>
-        close.Failed is { } why ? Fail(s, held, why, before: facts) :
-        Write(s, [.. facts, close], Done,
+    static SessionFact.Entered KeptReply(Session s) =>
+        new(s.Id, Next(s, Entry.Said, s.Result!) with { Files = s.ResultFiles });
+
+    static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed close, WindowBudget? budget = null)
+    {
+        if (close.Failed is { } why) return Fail(s, held, why, before: facts);
+        // Settle a steer before closing over it. A driver that did not take it returns it to the ordinary queue.
+        if (s.OwnConversation && !s.Inactive && held is not Verb.Stop)
+        {
+            var then = Answered(held is Verb.Interrupt);
+            if (s.MoreMessages)
+            {
+                var reply = KeptReply(s);
+                return Between(Session.Fold(s, reply), [.. facts, reply], then, budget);
+            }
+            if (s.OpenOffers.Any()) return Write(s, facts, WaitingOnPerson, then);
+        }
+        return Write(s, [.. facts, close], Done,
             [.. Answered(held is Verb.Interrupt), .. Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
+    }
 }

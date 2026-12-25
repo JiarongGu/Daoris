@@ -116,12 +116,13 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    `turn.ended` gives the reason and best evidence of what ran. A yield, overflow, interruption or
    provider failure can leave the run ready for more input.
 6. **Finish or wait.** `hand_back` takes the `result` and, optionally, the `files` that are part of it, which are
-   [kept before it is answered](101-results-kept.md#files). A successful one requests close at turn end, or
-   immediately if the turn has already ended. In a conversation that owes nobody a result it
+   [kept before it is answered](101-results-kept.md#files). Normally it requests close at turn end, or
+   immediately if the turn has already ended. A direct conversation with a message still in the queue
+   [keeps the reply and goes on](229-the-next-message.md). In a conversation that owes nobody a result it
    [answers the question in hand](180-files-between-colleagues.md#what-comes-back) and ends nothing. For a read-only proof the runtime ends
    the turn with the successful hand-back, preserving any interrupt in progress.
    The owner's settlement writes `run.closed`
-   before `session.closed`. A pending hand-back holds input and compaction until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
+   before `session.closed`. A pending hand-back holds delivery and compaction until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
    the session can work again or enter `WaitingOnPerson`. A parked session keeps that state.
 
 ## Inputs between turns
@@ -170,8 +171,10 @@ a cast [the person names](194-directed-move.md).
 - **Stop** interrupts a running turn and closes the run. [Note 47](47-run-settlement.md#4-answer-the-stop)
   defines when Stop answers and how a repeated request gets that answer.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
-  can take longer. An open hand-back bars Stop, Interrupt and Say. Success bars Stop and Say
-  even while the run awaits exit. A session close clears its undelivered inputs.
+  can take longer. An open hand-back bars Stop and Interrupt. During a direct conversation's
+  returning turn Say queues for the next turn. Elsewhere it is barred. After success, Stop can
+  still pause a direct conversation with messages waiting before the next turn starts. Once the
+  run is closing it takes neither Stop nor Say. A session close clears its undelivered inputs.
 - **Resume** can queue behind Stop. A stop that already records a failure bars it.
   A root stopped automatically at a limit still offers Resume while a helper settles.
   Until the helper returns or the last descendant releases the folder, whichever comes

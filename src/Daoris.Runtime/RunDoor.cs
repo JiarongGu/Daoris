@@ -54,7 +54,7 @@ public static class RunDoors
 
         public static RunDoor Of(string name, Door door) => name switch
         {
-            Session.HandBack => Make(HandIn.Door(door), "End the session and hand back the result."
+            Session.HandBack => Make(HandIn.Door(door), "Hand back the result and end your turn. This ends the session unless a message is waiting in your own conversation."
                 + " Where you answer another session's question in a conversation of your own, it gives the answer with its files, and your conversation goes on.", field: "result"),
             Session.Ask => AskDoor with { Description = door.Description ?? AskDoor.Description },
             Session.HelperStart => HelperStartDoor with { Description = door.Description ?? HelperStartDoor.Description },

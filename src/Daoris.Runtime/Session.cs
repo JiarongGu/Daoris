@@ -162,6 +162,8 @@ public sealed record Session(string Id)
     Session Compacted() => this with { Readings = Readings.Shortened(), Resume = null };
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
+    internal bool OwnConversation => Parent is null && !Leased && !ReadOnly;
+    internal bool MoreMessages => Waiting.Any(n => EntryAt(n).Kind == Entry.Message);
     public string? Result { get; init; }
     /// <summary>The files handed back with the result.</summary>
     public IReadOnlyList<KeptFile>? ResultFiles { get; init; }
@@ -248,6 +250,13 @@ public sealed record Session(string Id)
             Reader = s.ReadOnly ? new(o.Hashes?.Revision, o.Fallback, Interrupted: s.Reader?.Interrupted == true,
                 Unclean: s.Reader?.Unclean == true) : null,
         },
+        // A result recorded as the agent's words between turns has been delivered, including on replay.
+        ({ Turning: false, Result: not null, Close: null } s, SessionFact.Entered { Entry.Kind: Entry.Said } e) =>
+            s.Enter(e.Entry, new(seq)) with
+            {
+                Result = null, ResultFiles = null, NeedsContinuation = false, Spoken = s.Spoken.Add((seq, e.Entry.N)),
+                Waiting = s.Continuing ? s.Waiting.RemoveAt(0) : s.Waiting,
+            },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, new(seq), e.Turn) with
         {
             TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion,
@@ -553,7 +562,7 @@ public sealed record Session(string Id)
     {
         var (asks, intent, _) = Open[act];
         // Whoever has a result to give back ends with it. In any other conversation it answers whoever asked, and there the person goes on.
-        var answered = end == ActEnd.Done && intent.Door == HandBack && Parent is null && !Leased && !ReadOnly && !QuestionQueued ? TakenQuestion?.Entry.N : null;
+        var answered = end == ActEnd.Done && intent.Door == HandBack && OwnConversation && !QuestionQueued ? TakenQuestion?.Entry.N : null;
         var handedBack = end == ActEnd.Done && intent.Door == HandBack && answered is null
             && (!ReadOnly || Reader is { HandedBack: false } && (act.Run, act.Turn) == (Run, Turn));
         var offered = intent.Door is not null && Receives(act);

@@ -9,6 +9,28 @@ public sealed class MachineTests
     static readonly SessionFact.ActIntended Intent = new("s", new(1, 1, "a"), ActClass.Door, Session.HandBack, "built", Catch.Decided),
         Own = new("s", new(1, 1, "o"), ActClass.Run, null, "make test", Catch.Decided);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_run_ending_with_a_result_and_an_unfinished_act_keeps_both_before_resuming_the_queue(bool stop)
+    {
+        var s = new Session("s")
+        {
+            State = Acting, Run = 1, Turn = 1, Resident = true, Turning = true, Result = "first",
+            Entries = [new(1, Entry.Brief, "begin"), new(2, Entry.Message, "next", From: RuntimeProtocol.Person)], Waiting = [2],
+        };
+        s = Session.Fold(s, Own);
+        var held = stop ? new Verb.Stop() : null;
+        if (held is not null) s = Machine.On(s, held, held).After(s);
+        var step = Machine.On(s, held, new Input.Settled(1, new()));
+        var after = step.After(s);
+        Assert.Equal(stop ? Stopped : Starting, after.State);
+        Assert.Equal(["next"], after.Waiting.Select(n => after.EntryAt(n).Text));
+        Assert.Equal([1, 2, 3, 4], after.Entries.Select(e => e.N));
+        Assert.Equal("first", after.EntryAt(4).Text);
+        Assert.Null(after.Result);
+    }
+
     /// <summary>A row: the session's state and what else it holds (an input waiting, a result handed back, a turn running, a second run or attempt, the verb in
     /// hand, the door's act `a` or the provider's own act `o` open), what happens, the state it comes to, and what is written, then, after the slash, what
     /// the runtime carries out.</summary>
@@ -94,6 +116,8 @@ public sealed class MachineTests
     [InlineData("Working", "say", "Working", "context.entry / answer")]
     [InlineData("Working", "say mid-turn", "Working", "context.entry>1 / say:1 answer")]
     [InlineData("WaitingOnPerson", "say missed", "Working", "context.deferred turn.started:3 session.state / turn:3")]
+    [InlineData("Working handed-back offered", "turn ended", "WaitingOnPerson", "turn.ended session.state /")]
+    [InlineData("WaitingOnPerson handed-back", "say missed", "Working", "context.deferred context.entry turn.started:3 session.state / turn:3")]
     [InlineData("Working", "interrupt", "Working", "/ interrupt:1")]
     [InlineData("WaitingOnPerson", "interrupt", "WaitingOnPerson", "/ refuse: no turn of it is running")]
     [InlineData("Working", "stop", "Stopping", "session.state / interrupt:1")]
@@ -103,6 +127,7 @@ public sealed class MachineTests
     [InlineData("Working helper cold between after-cut continuing", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Acting helper cold between after-cut continuing", "stop", "Stopped", "session.state / release answer")]
     [InlineData("Working handed-back", "stop", "Working", "/ refuse: it has already handed back")]
+    [InlineData("Working handed-back message", "stop", "Stopping", "session.state / interrupt:1")]
     [InlineData("Working handed-back message", "turn ended", "Working", "turn.ended context.entry turn.started:3 / turn:3")]
     [InlineData("Working helper handed-back message", "turn ended", "Working", "turn.ended / close")]
     [InlineData("WaitingOnPerson a-open message", "outcome", "Working", "act.outcome:done context.entry turn.started:3 session.state / turn:3")]

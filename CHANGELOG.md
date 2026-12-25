@@ -7,6 +7,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- When an agent hands back a result in a direct conversation, any queued messages now continue there automatically.
+  Each earlier result stays in the conversation with its files.
+
 - Go on with an earlier home in this build (record version 47). Close Daoris and run `daoris-host import <earlier folder> <new folder>`,
   then set `DAORIS_HOME` to the new one. Conversations, settings, files, unfinished work and what was learned come along, and the
   earlier folder stays as it is. Unfinished work in a repository gets a branch and a checkout of its own there. If that cannot be

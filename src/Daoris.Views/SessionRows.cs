@@ -236,6 +236,11 @@ sealed class SessionRows(string role, WorkMessages messages)
                 spoken.Remove(stream);
                 stream = null;
             }
+            else if (entry.Kind == Entry.Said && Outputs.Result(seq)?.Kind == "handBack" && last is not null && order.LastOrDefault() == last)
+            {
+                order.Insert(order.Count - 1, row.Id);
+                rows[row.Id] = row;
+            }
             else Line(row);
         }
 

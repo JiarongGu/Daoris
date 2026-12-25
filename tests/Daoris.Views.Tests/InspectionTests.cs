@@ -11,6 +11,29 @@ public sealed class InspectionTests
         views.Inspect("session/s", new("", offset, stamp, "index"))!.Reply!;
 
     [Fact]
+    public void An_intermediate_result_belongs_to_its_turn_and_stays_in_the_output_index()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        var act = new ActId(1, 1, "give");
+        Send(new Requested("s", "writer", new(), "/work", "begin", null));
+        Send(new Entered("s", new(1, Entry.Brief, "begin")));
+        Send(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 1, 1, 1));
+        Send(new Entered("s", new(2, Entry.Message, "next", From: RuntimeProtocol.Person)));
+        Send(new ActIntended("s", act, ActClass.Door, Session.HandBack, "one", Catch.Decided));
+        Send(new ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, "ok")));
+        Send(new TurnEnded("s", 1, 1, null, "yielded"));
+        Send(new Entered("s", new(4, Entry.Said, "one")));
+        Send(new TurnStarted("s", 1, 2, 2));
+        Send(new TurnEnded("s", 1, 2, null, "yielded"));
+        Send(new Closed("s", "two"));
+        var lines = views.Open(new("session/s")).Rows.Select(r => r.Id).ToList();
+        Assert.Equal(["two", "one"], Index(views).Index!.Artifacts.Where(a => a.Kind == "handBack").Select(a => a.Text));
+        Assert.Equal(["session/s/entry/4", "session/s/turn/1"], lines.Where(l => l is "session/s/entry/4" or "session/s/turn/1"));
+    }
+
+    [Fact]
     public void Inspection_replays_reports_outside_the_tail_and_keeps_turn_and_source_on_live_outputs()
     {
         var (views, fold) = SnapshotTests.Watch();

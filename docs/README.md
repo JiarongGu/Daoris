@@ -213,6 +213,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/226-taking-up-unfinished-work.md`|Bring somebody new into a project, see what is unfinished there and have them go on with it where it stands|
 |`rebuild/227-bringing-an-earlier-home.md`|Bring the home of an earlier build into a new folder: the command, what comes along and what it names|
 |`rebuild/228-the-writer-passes-it-on.md`|How a writer passes its own task to a colleague and a direct conversation leaves the work with the new writer|
+|`rebuild/229-the-next-message.md`|Keep the result and take the next queued message in the same conversation|
 
 ## The rebuild's old notes (history)
 

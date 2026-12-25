@@ -136,7 +136,7 @@ public static partial class Machine
             // It can only tell of a session at rest. A turn at work still adds to the context, and what waits is read first.
             Verb.Compact when Refusal(s, new Verb.Compact()) is null && s.Listening && s.Limits.Wait is null && budget?.HasRoom(s) == false =>
                 new([], [new Do.Refuse("nothing in its context can be shortened") { Compact = "nothing" }]),
-            Verb verb => Asked(s, verb, midTurn, attached, decision?.Choice),
+            Verb verb => Asked(s, verb, midTurn, attached, decision?.Choice, closing),
             Input.FromRun { What: Report.RunEnded } when withdrawn && s.Turning && !s.Summarising => new([], [new Do.Close()]),
             _ when Summary(s, held, input, budget) is { } summary => summary,
             Input.Adjusted answer => Adjusted(s, held, answer, budget),
@@ -193,7 +193,7 @@ public static partial class Machine
 
     /// <summary>The reason the session's current state bars a verb, or null if the machine can take it.
     /// Taking a verb can still require work that fails, such as preparing a new attempt.</summary>
-    public static string? Refusal(Session s, Verb verb) => (s.State, verb) switch
+    public static string? Refusal(Session s, Verb verb, bool closing = false) => (s.State, verb) switch
     {
         (Done, _) => "it is done",
         (Failed, _) => "it failed",
@@ -207,6 +207,8 @@ public static partial class Machine
         // To name another cast takes a stopped session up as its resume does, so what bars the one bars the other.
         (Stopped, Verb.Move { To: not null }) => Refusal(s, new Verb.Resume()),
         (Stopped or Stopping, _) => "it is stopped",
+        (_, Verb.Say) when s.Turning && s.OwnConversation && !closing => null,
+        (_, Verb.Stop) when s.Turning && s.OwnConversation && s.Result is not null && s.MoreMessages && !closing => null,
         (_, Verb.Stop or Verb.Say or Verb.Move or Verb.Compact) when s.Result is not null => "it has already handed back",
         (_, Verb.Stop or Verb.Interrupt or Verb.Say or Verb.Move or Verb.Compact) when HandingBack(s) => "it is handing back",
         (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
@@ -224,9 +226,9 @@ public static partial class Machine
     };
 
     /// <summary>A verb can stay in hand across steps until the machine answers or refuses it.</summary>
-    static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null)
+    static Step Asked(Session s, Verb verb, bool midTurn, bool attached, MovePlan.Decision? choice = null, bool closing = false)
     {
-        if (Refusal(s, verb) is { } why) return Refused(why);
+        if (Refusal(s, verb, closing) is { } why) return Refused(why);
         return verb switch
         {
             // A child's close can free the folder just before its return reaches this inbox.
@@ -237,7 +239,7 @@ public static partial class Machine
             Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id,
                 new(s.NextNumber, Entry.Message, say.Text, From: say.From)
                     { OperationId = say.OperationId, Seat = say.Seat, Author = say.Author, Files = say.Files, Lessons = say.Lessons, Round = say.Round, Heard = say.Heard },
-                midTurn && !say.NextTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
+                midTurn && !say.NextTurn && s.Turning && !s.Summarising && s.Result is null && !HandingBack(s) ? s.Turn : null), attached),
             Verb.Revise change => new([new SessionFact.Revised(s.Id, change.Entry, change.Text)], [new Do.Answer()]),
             Verb.Unsay change => new([new SessionFact.Unsaid(s.Id, change.Entry)], [new Do.Answer()]),
             Verb.Advance change => new([new SessionFact.Advanced(s.Id, change.Entry)], [new Do.Answer()]),
@@ -284,8 +286,8 @@ public static partial class Machine
                 && HandOffs.Made(after, over) is { } handed => plan.Move is { ByAgent: true } move
                     ? Move(after, move, [.. facts], answering, HandoverNote.Write(move.From, handed))
                     : KeepWork(after, plan, [.. facts], answering, budget),
-            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken or SessionFact.Unconfirmed) when HandBack(after) is { } close =>
-                HandedBack(after, held, [.. facts], close),
+            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.SteerReceipt or SessionFact.Unconfirmed) when HandBack(after) is { } close =>
+                HandedBack(after, held, [.. facts], close, budget),
             (Stopped or Stopping, SessionFact.TurnEnded) => new(facts, [new Do.Close()]),
             (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [.. facts], answering, decision?.Choice, decision?.Steps ?? default),
             (Stopped or Stopping, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new(facts, []),

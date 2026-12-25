@@ -71,6 +71,9 @@ public sealed class SessionOutputs
                     for (var i = files.Count - 1; i >= 0; i--)
                         Add(new(seq, end.Act.Turn, at, kind, Path: files[i].To ?? files[i].Path, Line: files[i].Line, Act: end.Act), files.Count - i);
                 break;
+            case SessionFact.Entered { Entry.Kind: Entry.Said } when before?.Result is { } reply && after.Result is null:
+                Add(new(seq, after.Turn, at, "handBack", reply));
+                break;
             case SessionFact.Closed { Result: { } words }:
                 Add(new(seq, after.Turn, at, "handBack", words));
                 break;

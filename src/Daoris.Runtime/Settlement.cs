@@ -47,13 +47,21 @@ public static partial class Machine
             s = Session.Fold(s, end);
         }
         facts.Add(close);
-        facts.AddRange(Cuts(s));
         var after = Session.Fold(s, close);
+        // A reply or continuation must follow every cut in the same commit.
+        foreach (var cut in Cuts(s))
+        {
+            facts.Add(cut);
+            after = Session.Fold(after, cut);
+        }
         if (after.State == Stopping)
         {
+            // A stop between submitting the result and yielding keeps the answer and leaves the queue for resume.
+            if (after.OwnConversation && after.Result is not null)
+                facts.Add(KeptReply(after));
             // Nobody ended the turn a failure cut. It waits for the resume, as it would for another run. One a question came with has had its answer.
-            if (turning && !interrupted && !asked && !s.Summarising && after.Why is not null && Resumes(after) && !after.Continuing)
-                facts.Add(new SessionFact.Entered(s.Id, Next(after, Entry.Continue, "continue", facts.Count(f => f is SessionFact.CutOff))));
+            else if (turning && !interrupted && !asked && !s.Summarising && after.Why is not null && Resumes(after) && !after.Continuing)
+                facts.Add(new SessionFact.Entered(s.Id, Next(after, Entry.Continue, "continue")));
             facts.Add(new SessionFact.Became(s.Id, Stopped, after.Parent is null ? after.Why : null) { Unfit = after.Unfit });
             return FinishStop(after, held, facts, Ending(after, after.Why) ?? proof.Request?.Failure);
         }

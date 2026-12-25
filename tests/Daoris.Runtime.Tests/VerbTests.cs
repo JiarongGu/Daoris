@@ -10,6 +10,23 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Fact]
+    public void A_late_hand_back_after_recovery_supersedes_the_request_to_repeat_the_cut_turn()
+    {
+        var act = new ActId(1, 1, "late");
+        var s = new Session("s")
+        {
+            State = SessionState.Acting, Run = 1, Turn = 1, Turning = true, Resident = true,
+            Entries = [new(1, Entry.Brief, "begin"), new(2, Entry.Message, "next", From: Person)], Waiting = [2],
+        };
+        s = Session.Fold(s, new SessionFact.ActIntended("s", act, ActClass.Door, Session.HandBack, "first", Catch.Decided));
+        s = Machine.Recover(s, new Dictionary<string, Session>()).After(s);
+        Assert.True(s.Continuing);
+        s = Session.Fold(s, new SessionFact.ActEnded("s", act, ActEnd.Done, new(s.NextNumber, Entry.ActResult, "ok")));
+        s = Machine.Recover(s, new Dictionary<string, Session>()).After(s);
+        Assert.Equal(["next"], s.Waiting.Select(n => s.EntryAt(n).Text));
+    }
+
+    [Fact]
     public void Recovery_keeps_the_result_and_only_the_unstarted_message()
     {
         var s = new Session("s")
