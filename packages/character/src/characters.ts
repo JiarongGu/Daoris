@@ -1,0 +1,119 @@
+import { openKernel, type Clock, type Consumer, type Id, type Kernel, type Message } from '@daoris/kernel'
+import { get, nameOf, type Kinds, type Room, type Usual } from './cast.ts'
+import type { Answer, Asked, Memory, RunTurn } from './outside.ts'
+import { roomRules } from './rules.ts'
+import { tend, type Said } from './seat.ts'
+
+export interface CharactersOptions {
+  file: string
+  run: RunTurn
+  memory: Memory
+  clock?: Clock
+}
+
+export interface Waiting extends Asked {
+  readonly seq: number
+  readonly from: Id
+  readonly name: string
+  /** What those asked before the person had to say. */
+  readonly notes: readonly { readonly name: string; readonly text: string }[]
+}
+
+type Kept = Pick<Kinds, 'companion' | 'role' | 'project'>
+
+export interface Characters {
+  readonly kernel: Kernel
+  /** The person as a reader: a window reads what is said and asked through it. */
+  readonly person: Consumer
+
+  add<K extends keyof Kept>(is: K, what: Kept[K]): Id
+  change<K extends keyof Kept>(is: K, id: Id, changes: Partial<Kept[K]>): void
+  list<K extends keyof Kept>(is: K): (Kept[K] & { readonly id: Id })[]
+
+  /** With whoever is named, or whoever the project usually has. */
+  openRoom(room?: Room & { seats?: readonly Partial<Usual>[] }): Id
+  /** In the role named, their usual one there, or the project's first. Somebody there already changes to it. */
+  bring(room: Id, who: Partial<Usual>): Id
+
+  say(room: Id, text: string, to?: readonly Id[]): Message
+  waiting(): Waiting[]
+  answer(question: number, answer: Answer): void
+
+  close(): Promise<void>
+}
+
+export function openCharacters({ file, run, memory, clock }: CharactersOptions): Characters {
+  const kernel: Kernel = openKernel({ file, clock, gate: roomRules(() => kernel) })
+  const known = kernel.find({ is: 'person' })[0]
+  const person = known ? kernel.consumer(known.id) : kernel.register({ is: 'person' })
+  const closing = new AbortController()
+  const tended = new Map<Id, Promise<void>>()
+  for (const { id } of kernel.find({ is: 'seat' })) start(id)
+
+  function start(seat: Id): Id {
+    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, run, memory, closing: closing.signal }))
+    return seat
+  }
+
+  function seat(room: Id, { companion, role }: Partial<Usual>): Id {
+    const { project: id } = get(kernel, 'room', room)
+    const project = id === undefined ? undefined : get(kernel, 'project', id)
+    const usual = project?.companions?.find(one => one.companion === companion)?.role ?? project?.roles?.[0]
+    const as = role ?? usual
+    if (as === undefined) throw new Error('say in which role')
+    get(kernel, 'role', as)
+    if (companion !== undefined) get(kernel, 'companion', companion)
+    const there = companion === undefined ? undefined : kernel.find({ is: 'seat', room, companion })[0]
+    if (there) {
+      kernel.describe(there.id, { role: as })
+      return there.id
+    }
+    const consumer = kernel.register({ is: 'seat', room, role: as, companion })
+    consumer.subscribe(room, 'start')
+    return consumer.id
+  }
+
+  return {
+    kernel,
+    person,
+    add: (is, what) => kernel.register({ is, ...what }).id,
+    change(is, id, changes) {
+      get(kernel, is, id)
+      kernel.describe(id, { ...changes })
+    },
+    list: is => kernel.find({ is }).map(({ id }) => ({ ...get(kernel, is, id), id })),
+    openRoom({ seats, ...room } = {}) {
+      const present = seats ?? (room.project === undefined ? [] : get(kernel, 'project', room.project).companions ?? [])
+      const opened = kernel.atomically(() => {
+        const { id } = kernel.register({ is: 'room', ...room })
+        person.subscribe(id, 'start')
+        return { id, seats: present.map(who => seat(id, who)) }
+      })
+      opened.seats.forEach(start)
+      return opened.id
+    },
+    bring: (room, who) => start(kernel.atomically(() => seat(room, who))),
+    say(room, text, to) {
+      const absent = to?.find(id => kernel.identity(id).attributes.room !== room)
+      if (absent !== undefined) throw new Error(`${absent} is not in the room`)
+      return person.publish({ kind: 'said', about: room, body: { text, to } satisfies Said })
+    },
+    waiting: () => kernel.questions({ to: person.id, open: true }).map(({ seq, message, put }) => ({
+      ...message.body as Asked,
+      seq,
+      from: message.from,
+      name: nameOf(kernel, message.from),
+      notes: put.slice(1).map(({ from, body }) => ({ name: nameOf(kernel, from), text: (body as { text: string }).text })),
+    })),
+    answer(question, answer) {
+      const { options } = kernel.question(question).message.body as Asked
+      if (answer.choice !== undefined && !options?.some(({ id }) => id === answer.choice)) throw new Error(`${answer.choice} was not offered`)
+      person.answer(question, answer)
+    },
+    async close() {
+      closing.abort()
+      await Promise.all(tended.values())
+      kernel.close()
+    },
+  }
+}

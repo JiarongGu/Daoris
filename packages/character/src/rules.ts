@@ -1,0 +1,22 @@
+import type { Gate, Identity, Kernel } from '@daoris/kernel'
+import { get, waitsFor, type Seat } from './cast.ts'
+
+const isPerson = ({ attributes }: Identity): boolean => attributes.is === 'person'
+const shareRoom = (one: Identity, topic: Identity): boolean =>
+  topic.id === one.attributes.room || topic.attributes.is === 'seat' && topic.attributes.room === one.attributes.room
+
+/** The person reads and speaks anywhere, everybody else in the room they are in. */
+export function roomRules(kernel: () => Kernel): Gate {
+  return {
+    mayRead: (reader, topic) => !topic || isPerson(reader) || topic.id === reader.attributes.room,
+    maySend: (sender, _, topic) => !topic || isPerson(sender) || shareRoom(sender, topic),
+    whoAnswers(asker, _, asked) {
+      const { room, role } = asker.attributes as unknown as Seat
+      const { askFirst } = get(kernel(), 'role', role)
+      const first = askFirst === undefined ? undefined : kernel().find({ is: 'seat', room, companion: askFirst })[0]?.id
+      if (first !== undefined && first !== asker.id && !asked.includes(first) && !waitsFor(kernel(), first, asker.id)) return first
+      const person = kernel().find({ is: 'person' })[0]!.id
+      return asked.includes(person) ? undefined : person
+    },
+  }
+}
