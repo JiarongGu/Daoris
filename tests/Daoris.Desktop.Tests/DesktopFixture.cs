@@ -10,6 +10,8 @@ namespace Daoris.Desktop.Tests;
 
 public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
 {
+    // A browser that has just ended can hold its files a moment longer.
+    readonly Scratch scratch = new("desktop-");
     protected readonly Home home;
     protected readonly Machine machine = new();
     protected HostWindow window = null!;
@@ -21,8 +23,7 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
         return at;
     }
 
-    protected DesktopFixture() : base(40, "/work/garden") => home = machine.Profile(Directory.CreateDirectory(
-        Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
+    protected DesktopFixture() : base(40, "/work/garden") => home = machine.Profile(scratch.Path);
 
     protected sealed class Machine
     {
@@ -103,6 +104,6 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
     public void Dispose()
     {
         bound.Dispose();
-        Directory.Delete(home.Folder, recursive: true);
+        scratch.Dispose();
     }
 }

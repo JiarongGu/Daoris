@@ -73,6 +73,7 @@ static class Program
             OnDownloadStarting = e => e.DownloadOperation.Uri is var address
                 && (address.StartsWith("data:text/plain;charset=utf-8,", StringComparison.OrdinalIgnoreCase)
                     || address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)),
+            // Shenora's name for it. The page lies beside the program and nothing is embedded, so the prefix matches nothing.
             ResourceProvider = new EmbeddedResourceProvider(new EmbeddedResourceProviderOptions
             {
                 Assembly = typeof(Program).Assembly,
@@ -96,6 +97,6 @@ static class Program
         using var app = builder.Build();
         app.Run();
         failure?.Throw();
-        if (window is { Lost: true }) throw new WindowLostException();
+        if (window?.Failure is { } why) ExceptionDispatchInfo.Throw(why);
     }
 }

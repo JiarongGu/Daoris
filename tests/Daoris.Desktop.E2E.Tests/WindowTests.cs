@@ -57,7 +57,8 @@ public sealed class WindowTests : DesktopFixture
         var built = Path.Combine(AppContext.BaseDirectory, "page");
         AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", Path.Combine(folder, "app"));
         if (part is "page") return "index.html";
-        var script = Assert.Single(Directory.GetFiles(Path.Combine(built, "assets"), "*.js"));
+        // An earlier build can have left its own beside it.
+        var script = Assert.Single(Directory.GetFiles(Path.Combine(built, "assets"), "*.js"), file => File.ReadAllText(Path.Combine(built, "index.html")).Contains(Path.GetFileName(file)));
         foreach (var file in Directory.GetFiles(built, "*", SearchOption.AllDirectories).Where(file => file != script))
         {
             var copy = Path.Combine(folder, "app", "page", Path.GetRelativePath(built, file));

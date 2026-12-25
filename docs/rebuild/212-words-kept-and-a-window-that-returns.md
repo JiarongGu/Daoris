@@ -13,6 +13,7 @@ WebView2 starts the process again by itself. [PageLife](../../src/Daoris.Desktop
 |What failed|What happens|
 |---|---|
 |The page's renderer|Shenora reloads it. If no load starts within 15 seconds, the desktop asks for one itself, up to three times, and then ends|
+|The page was loaded and never spoke|It is asked for again in the same way, and the desktop ends when it [stays silent](233-first-start.md)|
 |The whole browser|The app ends at once, for the control cannot be used again|
 |Graphics, network or another helper|Nothing. WebView2 starts it again|
 

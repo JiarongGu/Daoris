@@ -22,6 +22,14 @@ at versions. The version check could not help: it read `package.json`, which nam
 Both now go by what was resolved, locked and installed, [against the version the tree declares](rebuild/235-one-version-in-an-archive.md).
 The two archives of the trial, put through the command again, are told apart. The same look found that a finished page was kept
 after its packages had been installed anew, and that a tree unpacked inside a checkout was stamped with that checkout's commit.
+## An unpacked desktop that could not show its page said so badly or not at all
+
+Seen by breaking a copy of the archive in one way at a time. Without WebView2 or without the page, `MainForm` caught the failure
+and showed the library's own message in a dialog while the host still ran. It then closed as if the person had, so the program ended with 0.
+Without the page's script Shenora answered 404 and nobody listened: the document itself had loaded, and the window stayed blank for
+good. The same happened with a script cut in half, and with `DOTNET_ENVIRONMENT=Development`, where the window waits for a page
+server nobody runs. The window now hands any such cause to the caller that already told a lost page, [after everything has
+stopped](rebuild/233-first-start.md). The window tests failed on the old code by running into their bound behind the dialog or the blank page.
 
 ## The window went blank as a companion went on with a task
 

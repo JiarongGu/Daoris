@@ -17,7 +17,7 @@ registration, checks and landing belong to that use of Daoris.
 ## Open the desktop on Windows
 
 If you have the Windows x64 zip, extract the entire folder and open `Daoris.exe`. It includes .NET and uses
-the WebView2 Runtime. [Start](docs/Start.md) covers first use and upgrades in Chinese and English.
+the WebView2 Runtime. [Start](docs/Start.md) covers first use, upgrades and a window that does not open, in Chinese and English.
 
 To build a local preview from source, use Node 26 and the .NET 10 SDK. Run these in the checkout.
 
@@ -41,14 +41,14 @@ also explains how to choose a destination yourself.
 
 ## Use Daoris from a terminal
 
-Close the desktop. From the same folder, with the same `DAORIS_HOME`, run
+Close the desktop. In the folder you extracted, with the same `DAORIS_HOME`, run
 
 ```powershell
-dotnet run --project src/Daoris.Drivers -- serve --seat console
+.\daoris-host.exe serve --seat console
 ```
 
-Type `help`, `open workspace` or `watch home`. Use `quit` before opening the desktop again. The program this builds is called
-`daoris-host`, and other pages write its commands with that name.
+Type `help`, `open workspace` or `watch home`. Use `quit` before opening the desktop again. Other pages write its commands
+as `daoris-host`. In a checkout, write `dotnet run --project src/Daoris.Drivers --` in place of that name.
 The [console guide](docs/rebuild/51-surface.md#3-console) covers commands, JSON lines and retries.
 
 ## Add to it

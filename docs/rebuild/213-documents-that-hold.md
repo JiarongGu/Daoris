@@ -9,7 +9,7 @@ stopped or misled. This serves goals 5, 10 and 11 of [the purpose](../purpose.md
 | Read | What happened | Now |
 | --- | --- | --- |
 | The README's first command, `node tools/worktree-setup.mjs`, in a plain clone | It refused: a clone is the main checkout, and the command is for a worktree beside it. The second command alone never installs the page's packages | [Two commands](../../README.md#open-the-desktop-on-windows) that work there. The worktree command stands with work on Daoris itself |
-| `daoris-host serve` in a terminal | No installer puts it on the search path | The README runs it from the source. [The examples](../../examples/README.md) say what to write in its place |
+| `daoris-host serve` in a terminal | No installer puts it on the search path | The README runs the one that [the archive](232-desktop-distribution.md) brings and says what to write in a checkout, as do [the examples](../../examples/README.md) |
 | [Note 38](38-hal-service.md), which is also the README of two packages | It taught `group.cap@1`, `group.stop@1`, `group.kill@1`, `proc.stop@1`, `proc.kill@1` and `file.write@1`. None exists. A service written from it could not have stopped a program and would have believed in a memory limit | The acts, faults and events of the code, how long a program is given to end, and a program to copy |
 | [Note 37](37-platform.md) | Limits on a group and the room of a volume, both gone | What the contract gives |
 | [Note 80](80-effective.md) | A draft of a design, still naming a hook for Grok that was not built | The contract drivers and the runtime keep today |

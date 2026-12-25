@@ -2,7 +2,7 @@
   "name": "daoris-page",
   "version": "0.0.0",
   "private": true,
-  "description": "The desktop's page: React components in atomic layers, through @shenora/react. Built into the desktop's embedded resources.",
+  "description": "The desktop's page: React components in atomic layers, through @shenora/react. The desktop's build lays it beside the program.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -b",

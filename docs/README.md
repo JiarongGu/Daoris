@@ -217,6 +217,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/230-when-a-session-can-finish.md`|How a correction reaches the next turn before the session submits its result|
 |`rebuild/231-opening-a-group.md`|Opening a chat with several people and inviting just those who could not join|
 |`rebuild/232-desktop-distribution.md`|Building and checking a Windows archive and reopening existing work|
+|`rebuild/233-first-start.md`|What a person meets when the unpacked desktop has no WebView2, lacks a file or cannot show its page|
 |`rebuild/234-words-from-outside-the-keys.md`|Words a program fills into a box, which come without an input event|
 |`rebuild/235-one-version-in-an-archive.md`|How an archive is held to the one Shenora version its tree declares, and how to try a candidate|
 

@@ -1,3 +1,4 @@
+using Daoris.Host;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
 using Shenora.Core.Shell;
@@ -24,8 +25,8 @@ sealed class MainForm : OptimizedForm
     readonly PageLife life;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
 
-    /// <summary>The window ended because its page could not be brought back, which the person is told once everything has stopped.</summary>
-    internal bool Lost { get; private set; }
+    /// <summary>What ended the window before the person did. They are told once everything has stopped, so no dialog stands before work that still runs.</summary>
+    internal Exception? Failure { get; private set; }
 
     /// <summary>Interim copy of the page and line tokens until Shenora carries both colours in its theme call.</summary>
     static (Color Ground, Color Edge) Palette(bool dark) => dark ? (Color.FromArgb(0x11, 0x13, 0x16), Color.FromArgb(0x38, 0x3b, 0x42)) : (Color.FromArgb(0xf6, 0xf7, 0xf8), Color.FromArgb(0xd1, 0xd3, 0xd8));
@@ -62,7 +63,7 @@ sealed class MainForm : OptimizedForm
         host = new WebViewHost(view, options);
         desk = new TrayDesk(this);
         reminder = new Reminder(desk, views.Visit, TimeProvider.System);
-        life = new PageLife(act => { if (IsHandleCreated && !IsDisposed) BeginInvoke(act); }, Reload, () => { Lost = true; Close(); }, TimeProvider.System);
+        life = new PageLife(act => { if (IsHandleCreated && !IsDisposed) BeginInvoke(act); }, Reload, End, TimeProvider.System);
         desk.Pressed += reminder.Open;
         Activated += (_, _) => reminder.Seen();
         views.Called = reminder.Take;
@@ -97,15 +98,13 @@ sealed class MainForm : OptimizedForm
         {
             await host.InitializeAsync();
             if (IsDisposed) return;
-            Pin(view.CoreWebView2, Origin(host.IsDevelopment ? options.DevUrl! : "https://" + options.VirtualHost + "/"));
+            Pin(view.CoreWebView2, Origin(host.IsDevelopment ? options.DevUrl! : Packaged));
             bridge.Attach();   // after the core exists, before the page is navigated to
             host.Navigate();
         }
         catch (Exception e)
         {
-            if (IsDisposed) return;
-            MessageBox.Show(e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Close();
+            End(Unopened(e));
             return;
         }
         // The native caller observes the host result once, after shutdown.
@@ -114,12 +113,35 @@ sealed class MainForm : OptimizedForm
         if (!IsDisposed) Close();
     }
 
+    void End(Exception why)
+    {
+        // The person who closes the window while it starts has caused what fails then.
+        if (IsDisposed || Disposing) return;
+        Failure ??= why;
+        Close();
+    }
+
+    /// <summary>Why the window did not open, with what to do about it. Anything else keeps its own words.</summary>
+    Exception Unopened(Exception failure) => failure switch
+    {
+        // The second is a runtime that is there and damaged. The variable goes before what the computer has, so installing one would not help.
+        WebView2RuntimeNotFoundException or { HResult: unchecked((int)0x800700C1) } =>
+            Environment.GetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER") is { Length: > 0 } folder
+                ? new WindowLostException(new("views.webViewFolder", new Dictionary<string, string> { ["folder"] = folder }), failure)
+                : new WindowLostException(new("views.webViewMissing"), failure),
+        TimeoutException => new WindowLostException(new("views.webViewSlow"), failure),
+        InvalidOperationException when !options.ResourceProvider!.Exists("index.html") => WindowLostException.Without("page/index.html"),
+        _ => failure,
+    };
+
     // A browser that has gone meanwhile says so by itself, which ends the window.
     void Reload()
     {
         try { view.CoreWebView2?.Reload(); }
         catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
     }
+
+    string Packaged => "https://" + options.VirtualHost + "/";
 
     static string Origin(string url) => new Uri(url).GetLeftPart(UriPartial.Authority);
 
@@ -145,6 +167,24 @@ sealed class MainForm : OptimizedForm
             catch (System.ComponentModel.Win32Exception error) { MessageBox.Show(this, error.Message, Text); }
         };
         core.ProcessFailed += (_, e) => life.Failed(e.ProcessFailedKind);
+        core.WebMessageReceived += (_, _) => life.Spoke();
+        core.NavigationCompleted += (_, e) =>
+        {
+            if (e.IsSuccess || origin == Origin(Packaged) || e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted)
+            {
+                life.Loaded();
+                return;
+            }
+            // Development with no page server running, as on a computer whose owner develops something else. The page beside the program serves.
+            origin = Origin(Packaged);
+            core.Navigate(Packaged + "index.html");
+        };
+        // Shenora, asked first, has answered from the files beside the program.
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (e.Response is { StatusCode: 404 } && e.ResourceContext is CoreWebView2WebResourceContext.Document
+                or CoreWebView2WebResourceContext.Script or CoreWebView2WebResourceContext.Stylesheet) life.Missing("page" + new Uri(e.Request.Uri).AbsolutePath);
+        };
     }
 
     protected override void Dispose(bool disposing)

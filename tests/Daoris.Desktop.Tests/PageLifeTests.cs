@@ -9,7 +9,8 @@ public sealed class PageLifeTests
 {
     readonly FakeClock clock = new();
     int asked, ended;
-    PageLife Life() => new(act => act(), () => asked++, () => ended++, clock);
+    string? why;
+    PageLife Life() => new(act => act(), () => asked++, lost => { ended++; why = lost.Why.Key; }, clock);
 
     [Theory]
     [InlineData(CoreWebView2ProcessFailedKind.GpuProcessExited)]
@@ -71,6 +72,58 @@ public sealed class PageLifeTests
             clock.Now += PageLife.Wait;
         }
         Assert.Equal((PageLife.Tries, 1), (asked, ended));
+    }
+
+    [Fact]
+    public void A_page_that_never_speaks_is_loaded_again_and_ends_the_app_when_it_stays_silent()
+    {
+        using var life = Life();
+        for (var i = 0; i <= PageLife.Tries; i++)
+        {
+            Assert.Equal((i, 0), (asked, ended));
+            life.Loading();
+            life.Loaded();
+            clock.Now += PageLife.Wait;
+        }
+        Assert.Equal((PageLife.Tries, 1, "views.pageSilent"), (asked, ended, why));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_page_that_speaks_is_left_alone_and_may_ask_for_files_that_never_were(bool early)
+    {
+        using var life = Life();
+        life.Loading();
+        if (early) life.Spoke();
+        life.Loaded();
+        life.Spoke();
+        life.Missing("page/sketch.js");
+        clock.Now += TimeSpan.FromHours(1);
+        Assert.Equal((0, 0), (asked, ended));
+    }
+
+    [Fact]
+    public void A_last_word_of_a_page_that_is_gone_does_not_stop_the_wait_for_it()
+    {
+        using var life = Life();
+        life.Loading();
+        life.Failed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+        life.Spoke();
+        clock.Now += PageLife.Wait;
+        Assert.Equal((1, 0), (asked, ended));
+    }
+
+    [Fact]
+    public void A_page_that_lacks_what_it_starts_from_ends_the_app_once_and_at_once()
+    {
+        using var life = Life();
+        life.Loading();
+        life.Missing("page/assets/index.css");
+        life.Missing("page/assets/index.js");
+        life.Loaded();
+        clock.Now += TimeSpan.FromHours(1);
+        Assert.Equal((0, 1, "views.fileMissing"), (asked, ended, why));
     }
 
     [Fact]

@@ -33,6 +33,7 @@ version cannot get into a smaller replacement. It uses Windows tar to archive an
 the extracted page and the files it references, the runtime, the start guide and notices, then opens
 a separate data folder with the command-line host from the extracted copy. The desktop needs the
 WebView2 Runtime. An agent that uses a separate program still needs that program.
+[A first start](233-first-start.md) says what the person meets when the runtime or a file is missing.
 
 The [dependency list](../desktop-notices.md) belongs to the desktop. The WSL package continues
 to carry its own [Orca attribution](../../THIRD-PARTY-NOTICES.md). The runtime and libgit2 notices

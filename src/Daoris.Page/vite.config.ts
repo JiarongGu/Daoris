@@ -12,7 +12,7 @@ export const components = {
   dedupe: ["react", "react-dom", "@daoris/documents"],
 };
 
-// The page is built into `dist/`; the desktop's build lays it beside the app and the app serves it as its embedded resources.
+// The page is built into `dist/`; the desktop's build lays it beside the program, which serves it from those files.
 export default defineConfig({
   root: "src",
   base: "./",

@@ -10,6 +10,10 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 - Words that a dictation or accessibility program fills into a box count as your draft. The hint makes way for them, you can send or
   undo them, and they are still there after a look at Settings or a restart.
 - Building the Windows archive stops when its page and its desktop hold different versions of Shenora, and names both.
+- When the desktop cannot open its window, it stops first and then says in a sentence what to do: which file is missing from
+  the folder, where to get the WebView2 Runtime, or which environment variable points to one it cannot use. Before, a page
+  without its script stayed blank, and a failed start counted as a success. `DOTNET_ENVIRONMENT=Development` on the computer no
+  longer leaves the window blank. The start guide covers a window that does not open and the command-line program in the archive.
 
 - Windows x64 previews can be unpacked and run without a development checkout. The archive brings the page, the
   desktop, the command-line host, .NET, start instructions and notices. The desktop offers to copy work
