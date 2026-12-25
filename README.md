@@ -39,6 +39,11 @@ For records from versions 42 through 46, close the earlier desktop and open the 
 copy the work to a separate folder. Keep the original for the earlier build. [What comes along](docs/rebuild/227-bringing-an-earlier-home.md)
 also explains how to choose a destination yourself.
 
+### The Electron desktop
+
+[apps/desktop](apps/desktop/README.md) is the beginning of an Electron desktop. Its window shows the catalog of the
+[component library](packages/ui/README.md) and nothing of the work yet.
+
 ## Use Daoris from a terminal
 
 Close the desktop. In the folder you extracted, with the same `DAORIS_HOME`, run

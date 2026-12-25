@@ -1,0 +1,28 @@
+{
+  "name": "@daoris/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The Electron desktop: a main process, a preload and a page.",
+  "author": "Daoris",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "typecheck": "tsc",
+    "build": "electron-vite build",
+    "package": "electron-vite build && electron-builder --win dir --publish never"
+  },
+  "devDependencies": {
+    "@daoris/ui": "file:../../packages/ui",
+    "@types/node": "22.20.1",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "typescript": "5.9.2",
+    "vite": "7.0.0"
+  }
+}

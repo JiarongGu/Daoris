@@ -1,0 +1,9 @@
+appId: app.daoris.desktop
+productName: Daoris
+directories:
+  output: dist
+# Everything the window needs is bundled into out, so no node_modules travels along.
+files:
+  - out/**
+win:
+  icon: ../../docs/assets/daoris-icon.png
