@@ -10,6 +10,7 @@ import type { RootProps } from "../core/types.ts";
 import { useContextWords, type ContextWords } from "../core/words.tsx";
 import { fullnessOf, isRead, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
 import { restOf, tintOf, UsageBar } from "./usage.tsx";
+import "../parts/parts.css";
 import "./window.css";
 
 type Say = ContextWords["contextWindow"];
@@ -149,7 +150,7 @@ function Contents({ shares }: { shares: readonly ContextShare[] }) {
   return (
     <section ref={item} className="du-context-gauge-aside" aria-label={w.contents}>
       <button type="button" className="du-context-gauge-row du-context-gauge-fold" aria-expanded={open} aria-controls={list} onClick={() => setOpen(!open)}>
-        <span>{w.contents}</span><span className="du-context-num" title={sum.toLocaleString()}>{w.about(compactNumber(sum))}</span><Icon name="chevronRight" size={13} />
+        <span>{w.contents}</span><span className="du-context-num" title={sum.toLocaleString()}>{w.about(compactNumber(sum))}</span><Icon name="chevronRight" size="sm" />
       </button>
       <p className="du-context-gauge-hint">{w.contentsHint}</p>
       <ul id={list} className="du-context-gauge-list" hidden={!open}>
@@ -176,7 +177,7 @@ function Line({ mark, label, hint, note, count, tokens, share, quiet, inside, on
   </>;
   return (
     <li ref={item} onPointerEnter={onLit}>
-      {inside ? <button type="button" className="du-context-gauge-row" data-quiet={quiet || undefined} aria-expanded={open} aria-controls={list} onFocus={onLit} onClick={() => setOpen(!open)}>{row}<Icon name="chevronRight" size={13} /></button>
+      {inside ? <button type="button" className="du-context-gauge-row" data-quiet={quiet || undefined} aria-expanded={open} aria-controls={list} onFocus={onLit} onClick={() => setOpen(!open)}>{row}<Icon name="chevronRight" size="sm" /></button>
         : <div className="du-context-gauge-row" data-quiet={quiet || undefined}>{row}</div>}
       {note && <p className="du-context-gauge-hint" data-under="">{note}</p>}
       {inside && <ul id={list} className="du-context-gauge-parts" hidden={!open}>{inside}</ul>}
@@ -205,7 +206,7 @@ function Parts({ parts }: { parts: NonNullable<ContextShare["parts"]> }) {
     {sorted.slice(0, count).map((part, at) => <Piece key={part.id} part={part} item={at === from ? fresh : undefined} />)}
     {left.length > 0 && <li>
       <button type="button" className="du-context-gauge-part" data-more="" onClick={() => setShown(shown + MORE)}>
-        <span>{w.more(left.length)}</span><span className="du-context-num">{compactNumber(left.reduce((sum, part) => sum + part.tokens, 0))}</span><Icon name="chevronDown" size={11} />
+        <span>{w.more(left.length)}</span><span className="du-context-num">{compactNumber(left.reduce((sum, part) => sum + part.tokens, 0))}</span><Icon name="chevronDown" size="xs" />
       </button>
     </li>}
   </>;
@@ -223,7 +224,7 @@ function Piece({ part, item: fresh }: { part: NonNullable<ContextShare["parts"]>
   if (!text) return <li ref={hold} tabIndex={fresh ? -1 : undefined}>{row}</li>;
   return (
     <li ref={hold}>
-      <button type="button" className="du-context-gauge-part" aria-expanded={open} aria-controls={open ? words : undefined} onClick={() => setOpen(!open)}>{row}<Icon name="chevronRight" size={11} /></button>
+      <button type="button" className="du-context-gauge-part" aria-expanded={open} aria-controls={open ? words : undefined} onClick={() => setOpen(!open)}>{row}<Icon name="chevronRight" size="xs" /></button>
       {open && <div id={words} className="du-context-gauge-text" role="group" aria-label={label} tabIndex={0}>{text.slice(0, LONG)}{text.length > LONG && <>… <span className="du-context-faint">{w.clipped}</span></>}</div>}
     </li>
   );

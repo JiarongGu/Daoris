@@ -224,7 +224,7 @@ export function VersionHistory(props: VersionHistoryProps) {
               <strong title={formatFullTime(version.at)}>{version.name ?? formatTimeOfDay(version.at)}</strong>
             )}
             {isCurrent && <span className="du-files-version-badge">现在的</span>}
-            {version.pinned && <Icon name="pin" size={12} className="du-files-version-pin" label="一直留着" />}
+            {version.pinned && <Icon name="pin" size="xs" className="du-files-version-pin" label="一直留着" />}
           </div>
           <p className="du-files-version-meta">
             {version.actor && (
@@ -256,7 +256,7 @@ export function VersionHistory(props: VersionHistoryProps) {
             </div>
           )}
         </div>
-        {restoringId === version.id ? <Spinner size={14} label="正在恢复" /> : !choosing && items.length > 0 && <MenuButton label={`${version.name ?? formatFullTime(version.at)} 的操作`} items={items} align="end" size="sm" className="du-files-version-more" />}
+        {restoringId === version.id ? <Spinner size="sm" label="正在恢复" /> : !choosing && items.length > 0 && <MenuButton label={`${version.name ?? formatFullTime(version.at)} 的操作`} items={items} align="end" size="sm" className="du-files-version-more" />}
       </div>
     );
   };
@@ -294,7 +294,7 @@ export function VersionHistory(props: VersionHistoryProps) {
         loading ? (
           <Bones lines={4} label="正在取版本" />
         ) : (
-          <Empty art={<Icon name="clock" size={22} />} title="还没有旧版本" description="改过一次之后，这里会留下之前的样子。" />
+          <Empty art={<Icon name="clock" size="xl" />} title="还没有旧版本" description="改过一次之后，这里会留下之前的样子。" />
         )
       ) : (
         <div ref={list} role="listbox" aria-label={label} aria-multiselectable={choosing || undefined} className="du-files-versions-list" onKeyDown={onKeyDown}>

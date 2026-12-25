@@ -4,6 +4,7 @@ import { firstFocusable } from "../../foundation/focus.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import type { Align, Side } from "../../foundation/place.ts";
 import { cx } from "../../foundation/utils.ts";
+import "../styles/base.css";
 
 export type { Align, Side };
 /** 挂在一个元素旁，或屏幕上的一个点（右键菜单）。 */
@@ -62,8 +63,8 @@ export function MenuItems({ entries, onDone }: { entries: readonly MenuEntry[]; 
         role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={entry.checked}
         onPointerMove={(event) => { if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); }}
         onClick={() => { entry.onSelect(); if (!entry.stay) onDone(); }}>
-        {marked && <span className="du-data-menu-mark">{entry.checked && <Icon name="check" size={14} />}</span>}
-        {entry.icon && <span className="du-data-menu-icon">{renderIcon(entry.icon, 15)}</span>}
+        {marked && <span className="du-data-menu-mark">{entry.checked && <Icon name="check" size="sm" />}</span>}
+        {entry.icon && <span className="du-data-menu-icon">{renderIcon(entry.icon, "md")}</span>}
         <span className="du-data-menu-label">{entry.label}</span>
         {entry.hint && <span className="du-data-menu-hint">{entry.hint}</span>}
       </button>

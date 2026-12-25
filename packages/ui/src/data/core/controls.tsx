@@ -6,6 +6,7 @@ import { Segments as Choices, type SegmentsProps } from "../../foundation/segmen
 import { cx, isComposing } from "../../foundation/utils.ts";
 import { MenuFloat, type Align, type MenuEntry } from "./float.tsx";
 import { useDataWords } from "./words.tsx";
+import "../styles/base.css";
 
 /* 数据组件内部的小控件，不对外导出。按钮直接用地基的。 */
 
@@ -47,7 +48,7 @@ export function SearchBox({ value, onChange, placeholder, label, small, ref, onK
   useEffect(() => { if (!typing.current) setDraft(value); }, [value]);
   const set = (next: string) => { setDraft(next); if (!typing.current) onChange(next); };
   return <span className="du-data-search" data-small={small || undefined}>
-    <Icon name="search" size={15} />
+    <Icon name="search" size="md" />
     <input ref={ref} type="search" value={draft} placeholder={placeholder ?? w.search} aria-label={label ?? placeholder ?? w.search} autoComplete="off" spellCheck={false}
       onChange={(event) => set(event.currentTarget.value)}
       onCompositionStart={() => { typing.current = true; }}
@@ -56,7 +57,7 @@ export function SearchBox({ value, onChange, placeholder, label, small, ref, onK
         if (event.key === "Escape" && draft && !isComposing(event)) { event.preventDefault(); event.stopPropagation(); set(""); return; }
         onKeyDown?.(event);
       }} />
-    {draft && <button type="button" className="du-data-search-clear" aria-label={w.clear} tabIndex={-1} onPointerDown={(event) => event.preventDefault()} onClick={() => set("")}><Icon name="close" size={12} /></button>}
+    {draft && <button type="button" className="du-data-search-clear" aria-label={w.clear} tabIndex={-1} onPointerDown={(event) => event.preventDefault()} onClick={() => set("")}><Icon name="close" size="xs" /></button>}
   </span>;
 }
 

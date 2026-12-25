@@ -383,7 +383,7 @@ export function AssetBoard(props: AssetBoardProps) {
       </p>
       {entries.length === 0 && !onAdd ? (
         (empty ?? (
-          <Empty art={<Icon name="grid" size={22} />} title="还没有素材" description={onReceive ? "把图片或视频拖进来。" : undefined} />
+          <Empty art={<Icon name="grid" size="xl" />} title="还没有素材" description={onReceive ? "把图片或视频拖进来。" : undefined} />
         ))
       ) : (
         <ol ref={board} aria-label={label} className="du-files-board-tiles" style={{ "--du-files-asset": `${tile}px` } as CSSProperties}>
@@ -442,7 +442,7 @@ export function AssetBoard(props: AssetBoardProps) {
           {onAdd && (
             <li className="du-files-asset du-files-asset-new">
               <button type="button" disabled={disabled || full} onClick={onAdd}>
-                <Icon name="plus" size={20} />
+                <Icon name="plus" size="lg" />
                 <span>{full ? "已经放满" : addLabel}</span>
                 {max !== undefined && (
                   <small className="du-files-num">

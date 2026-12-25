@@ -11,6 +11,8 @@ import { niceAxis } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import type { FacetValue } from "./model.ts";
 import { DayValue, NumberValue } from "./RuleEditor.tsx";
+import "../styles/base.css";
+import "../styles/filter.css";
 
 export interface FacetListProps {
   title: string;
@@ -33,7 +35,7 @@ export function FacetList({ title, values, chosen, onChange, limit = 6, classNam
   const shown = all || query ? found : found.filter((value, index) => index < limit || chosen.includes(value.value));
   const toggle = (value: string) => onChange(chosen.includes(value) ? chosen.filter((item) => item !== value) : [...chosen, value]);
   return <section className={cx("du-data-facet", className)}>
-    <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size={12} /><strong>{title}</strong>{chosen.length > 0 && <span className="du-data-count">{chosen.length}</span>}</button>
+    <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size="xs" /><strong>{title}</strong>{chosen.length > 0 && <span className="du-data-count">{chosen.length}</span>}</button>
       {chosen.length > 0 && <Button size="xs" variant="ghost" onClick={() => onChange([])}>{w.clear}</Button>}</header>
     {open && <div id={id}>
       {values.length > 10 && <SearchBox small value={query} onChange={setQuery} placeholder={w.searchValues} />}
@@ -41,7 +43,7 @@ export function FacetList({ title, values, chosen, onChange, limit = 6, classNam
         <Tick checked={chosen.includes(value.value)} label={value.label} onChange={() => toggle(value.value)} />
         <button type="button" onClick={() => onChange(chosen.length === 1 && chosen[0] === value.value ? [] : [value.value])}>
           <i className="du-data-facet-bar" style={{ width: `${(value.count / most) * 100}%`, background: value.color !== undefined ? colorOf(value.color) : undefined }} />
-          {renderIcon(value.icon, 14)}<span>{value.label}</span><small>{value.count.toLocaleString(w.locale)}</small>
+          {renderIcon(value.icon, "sm")}<span>{value.label}</span><small>{value.count.toLocaleString(w.locale)}</small>
         </button>
       </li>)}</ul>
       {!found.length && <p className="du-data-quiet">{w.noValues}</p>}

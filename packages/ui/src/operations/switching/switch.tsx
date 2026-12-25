@@ -55,7 +55,7 @@ export function CarryList({ items, plan, onChange, room, disabled }: CarryListPr
           const way = wayOf(item, plan);
           return (
             <li key={item.id} data-way={way}>
-              <span className="du-operations-carry-mark" data-hue={at % 8 + 1}><Icon name={itemIcon[item.kind]} size={14} /></span>
+              <span className="du-operations-carry-mark" data-hue={at % 8 + 1}><Icon name={itemIcon[item.kind]} size="sm" /></span>
               <span className="du-operations-carry-words"><span>{item.label}</span><small>{words.size(sizeOf(item, plan))}{item.detail && ` · ${item.detail}`}</small></span>
               {item.fixed ? <Badge icon="lock">{w.always}</Badge> : (
                 <Segmented<CarryWay> size="sm" aria-label={w.wayOf(item.label)} value={way} disabled={disabled} onValueChange={(next: CarryWay) => onChange({ ...plan, [item.id]: next })}
@@ -114,7 +114,7 @@ export function SwitchDialog({ open, onOpenChange, from, targets, items, onTarge
           {targets.map((one) => (
             <label key={one.who.id} className="du-operations-option">
               <input type="radio" name={name} checked={one.who.id === to} disabled={!!one.blocked || !!act.busy} onChange={() => take(one.who.id)} />
-              <ParticipantMark who={one.who} size={26} />
+              <ParticipantMark who={one.who} size="sm" />
               <span className="du-operations-option-words">
                 <span>{one.who.name}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}{one.limit === "close" && <Badge tone="warning">{words.limits.close}</Badge>}{one.limit === "spent" && <Badge tone="danger">{words.limits.spent}</Badge>}</span>
                 <span>{one.blocked ?? [one.who.maker, one.who.model].filter(Boolean).join(" ")}</span>

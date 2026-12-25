@@ -1,5 +1,7 @@
 import { extendIcons } from "../../foundation/icon.tsx";
 import type { MediaKind } from "./types.ts";
+import "../styles/base.css";
+import "../styles/asset.css";
 
 /* 只有媒体用得上的几个，其余名字与共用图标相同。只作装饰，名字由所在的按钮说。 */
 export const Icon = extendIcons({

@@ -11,7 +11,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--du-line);
-  border-radius: 14px;
+  border-radius: var(--du-radius-lg);
   outline: none;
   background-color: var(--du-raised);
   box-shadow: var(--du-shadow-3);
@@ -19,18 +19,18 @@
   font-family: var(--du-font);
   font-size: var(--du-text-md);
   font-weight: var(--du-weight-normal);
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
   text-align: start;
   white-space: normal;
   cursor: default;
-  animation: du-prompt-rise var(--du-normal) var(--du-ease);
+  animation: var(--du-motion-rise);
 }
 
 .du-prompt-layer *,
 .du-prompt-layer *::before,
 .du-prompt-layer *::after { box-sizing: border-box; }
 
-.du-prompt-layer[data-side="bottom"] { animation-name: du-prompt-drop; }
+.du-prompt-layer[data-side="bottom"] { --du-from: 0 -4px; }
 
 /* 窄窗口：贴着底边的一张 */
 .du-prompt-layer[data-sheet] {
@@ -40,15 +40,12 @@
   max-height: 78dvh;
   padding-bottom: env(safe-area-inset-bottom);
   border-width: 1px 0 0;
-  border-radius: 18px 18px 0 0;
+  border-radius: var(--du-radius-xl) var(--du-radius-xl) 0 0;
   animation-name: du-prompt-sheet;
   animation-duration: var(--du-slow);
 }
 
 .du-prompt-layer[data-sheet]::backdrop { background-color: var(--du-scrim); }
-
-@keyframes du-prompt-rise { from { opacity: 0; transform: translateY(5px) scale(0.985); } }
-@keyframes du-prompt-drop { from { opacity: 0; transform: translateY(-5px) scale(0.985); } }
 @keyframes du-prompt-sheet { from { transform: translateY(100%); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -62,19 +59,19 @@
 /* 面板里分段的内容 */
 .du-prompt-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .du-prompt-panel > * { flex: none; }
-.du-prompt-panel-section { padding: 12px 14px; }
+.du-prompt-panel-section { padding: var(--du-space-3) var(--du-space-3h); }
 .du-prompt-panel-section + .du-prompt-panel-section { border-top: 1px solid var(--du-line); }
 
 .du-prompt-panel-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: var(--du-space-2);
+  margin: 0 0 var(--du-space-2);
   color: var(--du-subtle);
   font-size: var(--du-text-xs);
   font-weight: var(--du-weight-medium);
 }
 
-.du-prompt-panel-note { margin: 6px 0 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.55; }
+.du-prompt-panel-note { margin: var(--du-space-1h) 0 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading-normal); }
 .du-prompt-panel-note[data-tone="warning"] { color: var(--du-warning-ink); }

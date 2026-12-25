@@ -36,7 +36,7 @@ button.du-displays-press:focus-visible { outline: 2px solid var(--du-accent); ou
 .du-displays-chevron { flex: none; color: var(--du-faint); transition: rotate var(--du-normal) var(--du-ease); }
 .du-displays-panel[data-open] > .du-displays-head .du-displays-chevron { rotate: 90deg; }
 .du-displays-icon { display: inline-flex; flex: none; color: var(--du-subtle); }
-.du-displays-names { display: flex; flex: 1; align-items: baseline; gap: 0 var(--du-space-2); min-width: 0; line-height: 1.5; }
+.du-displays-names { display: flex; flex: 1; align-items: baseline; gap: 0 var(--du-space-2); min-width: 0; line-height: var(--du-leading-normal); }
 .du-displays-title { flex: 0 1 auto; overflow: hidden; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .du-displays-summary { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .du-displays-panel[data-state="withdrawn"] .du-displays-title { color: var(--du-subtle); font-weight: var(--du-weight-normal); }
@@ -80,7 +80,7 @@ button.du-displays-press:focus-visible { outline: 2px solid var(--du-accent); ou
 .du-displays-inline-block[data-trouble] { text-decoration: underline dotted var(--du-line-strong); text-underline-offset: 0.25em; }
 .du-displays-say, .du-displays-arriving { font-size: var(--du-text-xs); }
 .du-displays-words { margin: 0; white-space: pre-wrap; }
-.du-displays-reason { margin: 0; overflow: auto; font: var(--du-text-xs) / 1.6 var(--du-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.du-displays-reason { margin: 0; overflow: auto; font: var(--du-text-xs)/var(--du-leading) var(--du-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .du-displays-none { color: var(--du-faint); }
 .du-displays-brief { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .du-displays-rest { justify-self: start; }

@@ -7,6 +7,7 @@ import { useReport, type Reporting } from "../parts/act.ts";
 import { Emblem, Handle, Item, LinkStatus, ManagedMark, Panel, ProblemText, Trouble, problemTone } from "../parts/bits.tsx";
 import { useReorder } from "../parts/reorder.ts";
 import { Badge, Button, Empty, Facts, Icon, IconButton, InlineEdit, Menu, Switch, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
+import "../styles/base.css";
 
 /** 归组织管的账号改不了，但登录和检查仍要人自己来。 */
 const may = (account: Account, type: AccountEvent["type"]) => account.can?.includes(type) ?? (!account.managed || type === "sign-in" || type === "check");
@@ -84,7 +85,7 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
   return (
     <section className="du-identity-group" aria-label={provider.name}>
       <header>
-        <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size={22} /><h4>{provider.name}</h4>
+        <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="sm" /><h4>{provider.name}</h4>
         {accounts.length > 1 && <small>{w.orderNote}</small>}
         <IconButton icon="plus" size="xs" label={w.addTo(provider.name)} disabledReason={provider.methods.length ? undefined : provider.unavailable ?? words.signIn.noMethod} onClick={() => report.send({ type: "add", provider: provider.id }, "add")} />
       </header>
@@ -93,7 +94,7 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
           const { id } = account, state = shownState(account), step = nextStep(state), event = step && stepEvent(account, step), entries = menu(account, at, accounts.length), extra = children?.(account);
           return (
             <Item key={id} {...order.item(id)} quiet={state === "off"}
-              lead={accounts.length > 1 && (may(account, "move") ? <button type="button" className="du-identity-grip" aria-label={w.grip(account.name)} {...order.handle(id)}><Icon name="drag" size={14} /></button> : <span className="du-identity-grip" />)}
+              lead={accounts.length > 1 && (may(account, "move") ? <button type="button" className="du-identity-grip" aria-label={w.grip(account.name)} {...order.handle(id)}><Icon name="drag" size="sm" /></button> : <span className="du-identity-grip" />)}
               title={may(account, "rename") ? <InlineEdit value={account.name} name={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", account: id, name: next }, id) : false)} /> : <span>{account.name}</span>}
               tags={<>{account.owner && <Badge size="sm" icon="people">{account.owner}</Badge>}{account.managed && <ManagedMark managed={account.managed} />}</>}
               detail={[account.handle && <Handle>{account.handle}</Handle>, account.method, account.plan, !!account.using && w.using(account.using)]}
@@ -140,7 +141,7 @@ export function AccountDetail({ provider, account, onEvent, children }: AccountD
   return (
     <Panel aria-label={account.name}>
       <div className="du-identity-hero">
-        <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size={48} />
+        <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="xl" />
         <div>
           <strong>{account.name}</strong>
           <span className="du-identity-item-detail"><span>{provider.name}</span>{account.handle && <Handle>{account.handle}</Handle>}{account.plan && <span>{account.plan}</span>}</span>

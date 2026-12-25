@@ -260,7 +260,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
                     <FileName name={one.name} />
                     <small data-set={made !== undefined || undefined}>{bad ? "新名字不能用" : made ? (made.action === "keep-both" ? `都留，新的叫 ${made.name}` : words[made.action].title) : one.identical ? "内容一样，还没定" : "还没定"}</small>
                   </div>
-                  {made && !bad ? <Icon name="check" size={14} /> : <span className="du-files-dot" aria-hidden="true" />}
+                  {made && !bad ? <Icon name="check" size="sm" /> : <span className="du-files-dot" aria-hidden="true" />}
                 </li>
               );
             })}

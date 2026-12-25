@@ -7,7 +7,9 @@ import { Dialog, Menu, Popover } from "../core/overlay.tsx";
 import { EmptyState, Meter, Notice, Segmented, Time } from "../core/parts.tsx";
 import type { When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
+import "../core/parts.css";
 import "./app.css";
+import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";
 
@@ -47,12 +49,12 @@ export function CapabilityGate({ title, icon = "box", capabilities, onDecide, on
   const lacking = capabilities.some((item) => item.required && !given[item.id]);
   return (
     <section aria-label={t.app.gate(title)} className="du-artifacts-gate">
-      <span className="du-artifacts-empty-icon">{renderIcon(icon, 22)}</span>
+      <span className="du-artifacts-empty-icon">{renderIcon(icon, "xl")}</span>
       <h3>{t.app.gate(title)}</h3>
       <ul>
         {capabilities.map((item) => (
           <li key={item.id}>
-            <Icon name={capabilityIcons[item.kind]} size={17} />
+            <Icon name={capabilityIcons[item.kind]} size="md" />
             <div><span>{item.label}{item.required && <Badge size="sm">{t.app.required}</Badge>}</span>{item.detail && <small>{item.detail}</small>}</div>
             <Switch label={item.label} checked={given[item.id] ?? false} disabled={act.busy} onChange={(on) => setGiven((old) => ({ ...old, [item.id]: on }))} />
           </li>
@@ -88,7 +90,7 @@ export function CapabilityList({ capabilities, onChange, onReset, className }: C
       <ul>
         {capabilities.map((item) => (
           <li key={item.id} data-off={item.state === "denied" || undefined}>
-            <Icon name={capabilityIcons[item.kind]} size={16} />
+            <Icon name={capabilityIcons[item.kind]} size="md" />
             <div>
               <span>{item.label}</span>
               <small>{item.state === "ask" ? t.app.willAsk : item.state === "denied" ? t.app.denied : item.lastUsed !== undefined ? <>{t.app.used} <Time at={item.lastUsed} /></> : item.detail ?? t.app.allowed}</small>
@@ -200,7 +202,7 @@ export function LiveStatus({ state, at, sources = [], onRefresh, interval, inter
           <ul>
             {sources.map((source) => (
               <li key={source.id} data-problem={Boolean(source.problem) || undefined}>
-                {renderIcon(source.icon ?? "plug", 16)}<span>{source.label}{source.problem && <small>{source.problem}</small>}</span>{source.at !== undefined && <Time at={source.at} />}
+                {renderIcon(source.icon ?? "plug", "md")}<span>{source.label}{source.problem && <small>{source.problem}</small>}</span>{source.at !== undefined && <Time at={source.at} />}
               </li>
             ))}
           </ul>

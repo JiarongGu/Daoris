@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import { ExtensionCard, type ExtensionItem, type ExtensionCardProps } from "./extensions.tsx";
 import { Preference, type SettingSource } from "./settings.tsx";
+import "./preferences.css";
 
 export interface ExtensionVersionsProps {
   /** 由宿主给出每一栏的实际内容，可以是版本名、停用状态或一组贡献。 */

@@ -12,6 +12,7 @@ import { formatBytes, formatTime } from "./core/time.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { VideoPlayer, type PaintFrame } from "./VideoPlayer.tsx";
 import { ZoomPane } from "./ZoomPane.tsx";
+import "./styles/base.css";
 import "./styles/asset.css";
 
 export interface AssetCardProps {
@@ -67,9 +68,9 @@ function Thumb({ asset, small }: { asset: MediaAsset; small: boolean }) {
         : usable && kind === "audio" && peaks ? <MiniWave peaks={peaks} bars={small ? 8 : 28} />
           : status === "loading" ? null
             : usable && kind === "video" && src ? <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
-              : <Icon name={status === "failed" ? "warning" : status === "missing" ? "broken" : kindIcons[kind]} size={small ? 20 : 28} />}
+              : <Icon name={status === "failed" ? "warning" : status === "missing" ? "broken" : kindIcons[kind]} size={small ? "lg" : "xl"} />}
       {!small && usable && kind !== "image" && kind !== "other" && (
-        <span className="du-media-badge"><Icon name={kindIcons[kind]} size={13} />{duration !== undefined && formatTime(duration)}</span>
+        <span className="du-media-badge"><Icon name={kindIcons[kind]} size="sm" />{duration !== undefined && formatTime(duration)}</span>
       )}
     </span>
   );
@@ -170,7 +171,7 @@ export function AssetPreview({ asset, deck, paint, actions, facts = [], details 
 
   return (
     <section className={cx("du-media-preview", className)} style={style} aria-label={name}>
-      <header><Icon name={kindIcons[kind]} size={18} /><h3><Name name={name} /></h3>{actions && <div>{actions}</div>}</header>
+      <header><Icon name={kindIcons[kind]} size="lg" /><h3><Name name={name} /></h3>{actions && <div>{actions}</div>}</header>
       <div className="du-media-preview-body" data-kind={status === "ready" || status === "uploading" ? kind : undefined}>{body()}</div>
       {details && <dl>{rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>}
     </section>

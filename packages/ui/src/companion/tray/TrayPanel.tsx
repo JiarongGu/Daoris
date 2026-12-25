@@ -95,7 +95,7 @@ export function TrayPanel({ items, status, paused, offline, onPausedChange, onOp
         <footer className="du-companion-tray-foot">
           {commands.map((command) => (
             <button key={command.id} type="button" disabled={command.disabled} data-danger={command.danger || undefined} onClick={() => onCommand?.(command.id)}>
-              {renderIcon(command.icon, 16)}<span>{command.label}</span>{command.shortcut && <Shortcut keys={command.shortcut} plain />}
+              {renderIcon(command.icon, "md")}<span>{command.label}</span>{command.shortcut && <Shortcut keys={command.shortcut} plain />}
             </button>
           ))}
         </footer>
@@ -114,7 +114,7 @@ function TrayRow({ item, tabbable, busy, onOpen, onAct }: { item: TrayItem; tabb
         onFocus={(event) => {
           event.currentTarget.closest(".du-companion-tray-list")?.querySelectorAll<HTMLElement>("[data-tray-row]").forEach((row) => { row.tabIndex = row === event.currentTarget ? 0 : -1; });
         }}>
-        <StateMark state={state} iconOnly size={16} />
+        <StateMark state={state} iconOnly size="md" />
         <span className="du-companion-tray-words">
           <span className="du-companion-tray-title">{title}</span>
           {(detail || project) && <span className="du-companion-tray-detail">{detail ?? project}</span>}

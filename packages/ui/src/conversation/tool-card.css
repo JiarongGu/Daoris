@@ -1,21 +1,21 @@
-.du-conversation-tool[data-look="card"] { border-radius: calc(var(--du-radius) * 1.15); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }
-.du-conversation-tool-head { position: relative; display: flex; align-items: center; gap: .125rem; min-width: 0; padding-right: .25rem; }
+.du-conversation-tool[data-look="card"] { border-radius: var(--du-radius); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }
+.du-conversation-tool-head { position: relative; display: flex; align-items: center; gap: var(--du-space-half); min-width: 0; padding-right: var(--du-space-1); }
 .du-conversation-tool[data-look="line"] > .du-conversation-tool-head { padding-right: 0; }
-.du-conversation-tool-line { flex: 1; display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: var(--du-conversation-row); padding: .1875rem .375rem; border-radius: calc(var(--du-radius) * .7); color: var(--du-subtle); }
-.du-conversation-tool[data-look="card"] .du-conversation-tool-line { min-height: calc(var(--du-conversation-row) + .5rem); padding-inline: .75rem .5rem; border-radius: calc(var(--du-radius) * 1.15); }
-button.du-conversation-tool-line { transition: background .12s, color .12s; }
+.du-conversation-tool-line { flex: 1; display: flex; align-items: center; gap: var(--du-space-2); min-width: 0; min-height: var(--du-conversation-row); padding: var(--du-space-half) var(--du-space-1h); border-radius: var(--du-radius-md); color: var(--du-subtle); }
+.du-conversation-tool[data-look="card"] .du-conversation-tool-line { min-height: calc(var(--du-conversation-row) + 7px); padding-inline: var(--du-space-2h) var(--du-space-2); border-radius: var(--du-radius); }
+button.du-conversation-tool-line { transition: background var(--du-fast), color var(--du-fast); }
 button.du-conversation-tool-line:hover { background: var(--du-hover); color: var(--du-ink); }
 .du-conversation-tool[data-look="card"] button.du-conversation-tool-line:hover { background: none; }
 /* A stretch of work told in one line: small words on the same edge as the answer, and the arrow right where they end. */
-.du-conversation-tool-line[data-brief] { flex: 0 1 auto; width: fit-content; max-width: calc(100% + .625rem); min-height: 1.625rem; padding: 0 .3125rem; margin-inline: -.3125rem; }
+.du-conversation-tool-line[data-brief] { flex: 0 1 auto; width: fit-content; max-width: calc(100% + 8.75px); min-height: 22.75px; padding: 0 var(--du-space-1); margin-inline: calc(var(--du-space-1) * -1); }
 button.du-conversation-tool-line[data-brief]:hover { background: none; }
 .du-conversation-tool-line[data-brief] > .du-conversation-tool-words { flex: 0 1 auto; }
 .du-conversation-tool-trouble { flex: none; font-size: var(--du-conversation-small); color: var(--du-danger-ink); white-space: nowrap; }
-.du-conversation-tool[data-look="brief"] > .du-conversation-tool-failure { padding: 0 0 .25rem; }
-.du-conversation-tool[data-look="brief"] .du-conversation-tool-open { position: static; margin-left: .125rem; background: none; box-shadow: none; }
-.du-conversation-tool[data-look="brief"] .du-conversation-tool-body { padding: .125rem 0 .5rem; }
-.du-conversation-tool-icon { flex: none; display: grid; place-items: center; width: 1.125rem; color: var(--du-subtle); }
-.du-conversation-tool-words { flex: 1; display: flex; align-items: baseline; gap: .4375rem; min-width: 0; }
+.du-conversation-tool[data-look="brief"] > .du-conversation-tool-failure { padding: 0 0 var(--du-space-1); }
+.du-conversation-tool[data-look="brief"] .du-conversation-tool-open { position: static; margin-left: var(--du-space-half); background: none; box-shadow: none; }
+.du-conversation-tool[data-look="brief"] .du-conversation-tool-body { padding: var(--du-space-half) 0 var(--du-space-2); }
+.du-conversation-tool-icon { flex: none; display: grid; place-items: center; width: var(--du-icon-md); color: var(--du-subtle); }
+.du-conversation-tool-words { flex: 1; display: flex; align-items: baseline; gap: var(--du-space-1h); min-width: 0; }
 .du-conversation-tool-words > :first-child { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .du-conversation-tool-words > :nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-ink); overflow-wrap: normal; }
 .du-conversation-tool-words > .du-conversation-tool-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-ink); overflow-wrap: normal; }
@@ -23,70 +23,69 @@ button.du-conversation-tool-line[data-brief]:hover { background: none; }
 /* One line stays one line: what is cut off can be read by staying on it, or by opening it. */
 .du-conversation-tool-words > :only-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .du-conversation-tool-got { flex: none; font-size: var(--du-conversation-small); color: var(--du-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.du-conversation-work[data-live] > .du-conversation-tool-line > .du-conversation-tool-words { animation: du-conversation-in .2s var(--du-ease); }
+.du-conversation-work[data-live] > .du-conversation-tool-line > .du-conversation-tool-words { animation: var(--du-motion-rise); }
 .du-conversation-work[data-live] > .du-conversation-tool-line > .du-conversation-tool-got { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .du-conversation-tool-line > .du-conversation-time { font-size: var(--du-conversation-small); }
 /* Laid over the time, so the arrows of all cards stay in one column. */
-.du-conversation-tool-open { position: absolute; right: 2.125rem; opacity: 0; background: var(--du-surface); box-shadow: 0 0 0 1px var(--du-line); }
+.du-conversation-tool-open { position: absolute; right: 29.75px; opacity: 0; background: var(--du-surface); box-shadow: 0 0 0 1px var(--du-line); }
 .du-conversation-tool-open:hover { background: color-mix(in srgb, var(--du-ink) 6%, var(--du-surface)); }
 .du-conversation-tool:is(:hover, :focus-within) .du-conversation-tool-open { opacity: 1; }
 @media (hover: none) { .du-conversation-tool-open { position: static; opacity: 1; box-shadow: none; background: none; } }
-.du-conversation-tool-failure { padding: 0 .75rem .5rem 2.375rem; font-size: var(--du-conversation-small); line-height: 1.55; color: var(--du-danger-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.du-conversation-tool-failure { padding: 0 var(--du-space-2h) var(--du-space-2) var(--du-space-8); font-size: var(--du-conversation-small); line-height: var(--du-leading-normal); color: var(--du-danger-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .du-conversation-tool-failure[data-open] { display: block; white-space: pre-wrap; }
 .du-conversation-tool[data-state="refused"] > .du-conversation-tool-failure { color: var(--du-subtle); }
-.du-conversation-tool[data-look="line"] > .du-conversation-tool-failure { padding: 0 .375rem .25rem 2rem; }
-.du-conversation-tool > .du-conversation-problem { padding: 0 .75rem .5rem 2.375rem; }
-.du-conversation-tool-body { display: grid; gap: .75rem; min-width: 0; padding: .125rem .75rem .75rem; }
-.du-conversation-tool[data-look="line"] .du-conversation-tool-body { padding: .125rem .375rem .625rem 2rem; }
-.du-conversation-tool-body > section { min-width: 0; display: grid; gap: .3125rem; }
-.du-conversation-tool-body h5 { display: flex; align-items: center; gap: .25rem; min-height: 1.5rem; font-size: var(--du-conversation-small); font-weight: 500; color: var(--du-subtle); }
+.du-conversation-tool[data-look="line"] > .du-conversation-tool-failure { padding: 0 var(--du-space-1h) var(--du-space-1) var(--du-space-8); }
+.du-conversation-tool > .du-conversation-problem { padding: 0 var(--du-space-2h) var(--du-space-2) var(--du-space-8); }
+.du-conversation-tool-body { display: grid; gap: var(--du-space-2h); min-width: 0; padding: var(--du-space-half) var(--du-space-2h) var(--du-space-2h); }
+.du-conversation-tool[data-look="line"] .du-conversation-tool-body { padding: var(--du-space-half) var(--du-space-1h) var(--du-space-2) var(--du-space-8); }
+.du-conversation-tool-body > section { min-width: 0; display: grid; gap: var(--du-space-1); }
+.du-conversation-tool-body h5 { display: flex; align-items: center; gap: var(--du-space-1); min-height: 21px; font-size: var(--du-conversation-small); font-weight: var(--du-weight-medium); color: var(--du-subtle); }
 .du-conversation-tool-note { color: var(--du-subtle); font-size: var(--du-conversation-small); }
-.du-conversation-tool-values { display: grid; gap: .125rem; }
-.du-conversation-tool-values > div { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr); gap: .75rem; padding: .1875rem 0; }
+.du-conversation-tool-values { display: grid; gap: var(--du-space-half); }
+.du-conversation-tool-values > div { display: grid; grid-template-columns: minmax(70px, 126px) minmax(0, 1fr); gap: var(--du-space-2h); padding: var(--du-space-half) 0; }
 .du-conversation-tool-values dt { color: var(--du-subtle); overflow-wrap: anywhere; }
 .du-conversation-tool-values dd { font-family: var(--du-font-mono); font-size: .94em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.du-conversation-tool-values dd[data-long] { max-height: 12rem; overflow: auto; padding: .375rem .5rem; border-radius: calc(var(--du-radius) * .7); background: color-mix(in srgb, var(--du-muted) 62%, var(--du-surface)); }
-.du-conversation-tool-picture { max-width: 100%; max-height: 22rem; border-radius: var(--du-radius); justify-self: start; box-shadow: 0 0 0 1px var(--du-line); }
-.du-conversation-tool-matches { display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem; max-height: 20rem; overflow: auto; }
-.du-conversation-tool-matches h6 { display: flex; gap: .5rem; align-items: baseline; font-weight: 500; font-size: inherit; }
+.du-conversation-tool-values dd[data-long] { max-height: 168px; overflow: auto; padding: var(--du-space-1h) var(--du-space-2); border-radius: var(--du-radius-md); background: color-mix(in srgb, var(--du-muted) 62%, var(--du-surface)); }
+.du-conversation-tool-picture { max-width: 100%; max-height: 308px; border-radius: var(--du-radius); justify-self: start; box-shadow: 0 0 0 1px var(--du-line); }
+.du-conversation-tool-matches { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-2); max-height: 280px; overflow: auto; }
+.du-conversation-tool-matches h6 { display: flex; gap: var(--du-space-2); align-items: baseline; font-weight: var(--du-weight-medium); font-size: inherit; }
 .du-conversation-tool-matches h6 > button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .du-conversation-tool-matches h6 > small { color: var(--du-subtle); font-size: var(--du-conversation-small); }
-.du-conversation-tool-matches p:not(.du-conversation-tool-note) { display: flex; gap: .75rem; font: var(--du-conversation-small)/1.7 var(--du-font-mono); }
-.du-conversation-tool-matches p > span { flex: none; min-width: 2.25rem; text-align: right; color: var(--du-subtle); user-select: none; }
+.du-conversation-tool-matches p:not(.du-conversation-tool-note) { display: flex; gap: var(--du-space-2h); font: var(--du-conversation-small)/var(--du-leading) var(--du-font-mono); }
+.du-conversation-tool-matches p > span { flex: none; min-width: 31.5px; text-align: right; color: var(--du-subtle); user-select: none; }
 .du-conversation-tool-matches p > code { min-width: 0; font: inherit; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.du-conversation-tool-links { display: grid; gap: .5rem; }
-.du-conversation-tool-links a { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; color: inherit; text-decoration: none; }
+.du-conversation-tool-links { display: grid; gap: var(--du-space-2); }
+.du-conversation-tool-links a { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--du-space-2); color: inherit; text-decoration: none; }
 .du-conversation-tool-links a:hover > b { text-decoration: underline; text-underline-offset: 3px; }
-.du-conversation-tool-links b { font-weight: 500; }
+.du-conversation-tool-links b { font-weight: var(--du-weight-medium); }
 .du-conversation-tool-links :is(small, p) { color: var(--du-subtle); font-size: var(--du-conversation-small); }
 
 /* A stretch of work: the lines hang from one thin rule under its first line. Where they stand in an open trail, the rule of the trail is theirs. */
-.du-conversation-work-lines { position: relative; padding-left: .75rem; margin: .0625rem 0 .25rem; }
+.du-conversation-work-lines { position: relative; padding-left: var(--du-space-2h); margin: 1px 0 var(--du-space-1); }
 .du-conversation-work[data-bare] > .du-conversation-work-lines { padding-left: 0; margin: 0; }
 .du-conversation-work[data-bare] > .du-conversation-work-lines::before { display: none; }
 /* The rule turns to the line that is open, so in a long chain it is plain which one the words below belong to. */
-.du-conversation-tool[data-look="line"][data-open]:not([data-bundle])::before { content: ""; position: absolute; left: -.375rem; top: .25rem; bottom: .5rem; width: 2px; border-radius: 2px; background: var(--du-line-strong); }
+.du-conversation-tool[data-look="line"][data-open]:not([data-bundle])::before { content: ""; position: absolute; left: -5.25px; top: 3.5px; bottom: 7px; width: 2px; border-radius: var(--du-radius-full); background: var(--du-line-strong); }
 .du-conversation-tool[data-look="line"] { position: relative; }
 .du-conversation-tool[data-bundle] .du-conversation-tool-words > :nth-child(2) { color: var(--du-subtle); }
-.du-conversation-tool[data-bundle] > .du-conversation-fold .du-conversation-work-lines { margin-left: .5rem; }
+.du-conversation-tool[data-bundle] > .du-conversation-fold .du-conversation-work-lines { margin-left: var(--du-space-2); }
 .du-conversation-work .du-conversation-tool[data-look="line"][data-open] > .du-conversation-tool-head > .du-conversation-tool-line { color: var(--du-ink); }
-.du-conversation-work-lines::before { content: ""; position: absolute; left: .1875rem; top: .125rem; bottom: .375rem; width: 1px; background: var(--du-line); }
+.du-conversation-work-lines::before { content: ""; position: absolute; left: 2.63px; top: 1.75px; bottom: 5.25px; width: 1px; background: var(--du-line); }
 /* The files a stretch of work changed, while nothing below it tells of them. They end where the words of an answer end, so the counts are near the names. */
-.du-conversation-work-files { display: grid; gap: .1875rem; max-width: 34rem; margin: .1875rem 0 .25rem; padding: 0; list-style: none; }
-.du-conversation-tool[data-file] { border-radius: calc(var(--du-radius) * .9); box-shadow: inset 0 0 0 1px var(--du-line); }
-.du-conversation-tool[data-file] > .du-conversation-tool-head > .du-conversation-tool-line { border-radius: inherit; padding-inline: .5rem .375rem; }
-.du-conversation-tool[data-file] > .du-conversation-tool-head > .du-foundation-button-sole { margin-right: .1875rem; }
+.du-conversation-work-files { display: grid; gap: var(--du-space-half); max-width: 476px; margin: var(--du-space-half) 0 var(--du-space-1); padding: 0; list-style: none; }
+.du-conversation-tool[data-file] { border-radius: var(--du-radius-md); box-shadow: inset 0 0 0 1px var(--du-line); }
+.du-conversation-tool[data-file] > .du-conversation-tool-head > .du-conversation-tool-line { border-radius: inherit; padding-inline: var(--du-space-2) var(--du-space-1h); }
+.du-conversation-tool[data-file] > .du-conversation-tool-head > .du-foundation-button-sole { margin-right: var(--du-space-half); }
 .du-conversation-tool[data-file] .du-conversation-tool-words > :first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-ink); }
 .du-conversation-tool[data-file] .du-conversation-tool-words > :nth-child(2) { flex: 0 100 auto; color: var(--du-subtle); font-size: var(--du-conversation-small); }
 .du-conversation-tool[data-file][data-open]::before { display: none; }
-.du-conversation-tool[data-file] .du-conversation-tool-body { padding: .125rem .5rem .5rem; }
-.du-conversation-work-more { padding: .25rem .375rem; font-size: var(--du-conversation-small); color: var(--du-subtle); border-radius: calc(var(--du-radius) * .6); }
+.du-conversation-tool[data-file] .du-conversation-tool-body { padding: var(--du-space-half) var(--du-space-2) var(--du-space-2); }
+.du-conversation-work-more { padding: var(--du-space-1) var(--du-space-1h); font-size: var(--du-conversation-small); color: var(--du-subtle); border-radius: var(--du-radius-sm); }
 .du-conversation-work-more:hover { color: var(--du-ink); background: var(--du-hover); }
-@container du-conversation (max-width: 28rem) {
-  .du-conversation-tool-values > div { grid-template-columns: 1fr; gap: .125rem; }
+@container du-conversation (max-width: 420px) {
+  .du-conversation-tool-values > div { grid-template-columns: 1fr; gap: var(--du-space-half); }
   .du-conversation-tool:not([data-file]) .du-conversation-tool-line > .du-conversation-delta, .du-conversation-tool-line > .du-conversation-tool-got { display: none; }
 }
 @media (pointer: coarse) {
-  button.du-conversation-tool-line, .du-conversation-tool-line[data-brief] { min-height: 2.5rem; }
-  .du-conversation-tool-head > .du-foundation-button-sole { width: 2.25rem; height: 2.25rem; }
+  button.du-conversation-tool-line, .du-conversation-tool-line[data-brief] { min-height: 35px; }
 }

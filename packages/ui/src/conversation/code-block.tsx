@@ -10,6 +10,7 @@ import { useWords } from "./provider";
 import type { ConversationHandlers, ConversationSize, DiffText } from "./types";
 import "./base.css";
 import "./code-block.css";
+import "./tool-card.css";
 
 export interface CodeBlockProps {
   code: string;

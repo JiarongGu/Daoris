@@ -4,6 +4,7 @@ import { cx, Icon, renderIcon } from "./base.ts";
 import { simplify, smoothPath, unionRects } from "./geometry.ts";
 import { InlineText } from "./inline.tsx";
 import type { CanvasNodeKind, CanvasNodeKinds, CanvasNodeProps, CanvasTone, NewCanvasNode, Point } from "./types.ts";
+import "./canvas.css";
 
 export interface CardData {
   title: string;
@@ -24,7 +25,7 @@ function CardNode({ node, editing, update, finishEditing }: CanvasNodeProps<Card
   return (
     <div className="du-canvas-card" data-tone={tone}>
       <div className="du-canvas-card-head">
-        {icon && <span className="du-canvas-card-icon">{renderIcon(icon, 16)}</span>}
+        {icon && <span className="du-canvas-card-icon">{renderIcon(icon, "md")}</span>}
         <InlineText className="du-canvas-card-title" value={title} editing={editing} label="标题" placeholder="写个标题"
           onCommit={(text) => update({ title: text.trim() })} onFinish={finishEditing} />
       </div>
@@ -33,7 +34,7 @@ function CardNode({ node, editing, update, finishEditing }: CanvasNodeProps<Card
         <div className="du-canvas-card-foot">
           {state && (
             <span className="du-canvas-card-state" data-state={state}>
-              <Icon name={stateIcons[state]} size={14} />
+              <Icon name={stateIcons[state]} size="sm" />
               {stateText ?? { waiting: "未开始", busy: "进行中", done: "已完成", problem: "遇到问题" }[state]}
             </span>
           )}
@@ -136,7 +137,7 @@ function ImageNode({ node }: CanvasNodeProps<ImageData>) {
   return (
     <figure className="du-canvas-image" data-state={result}>
       {result === "failed" ? (
-        <span className="du-canvas-image-failed"><Icon name="image" size={20} />图片没有载入</span>
+        <span className="du-canvas-image-failed"><Icon name="image" size="lg" />图片没有载入</span>
       ) : (
         <img src={src} alt={alt} draggable={false}
           onLoad={() => setSeen({ src, result: "ready" })} onError={() => setSeen({ src, result: "failed" })} />
@@ -225,5 +226,5 @@ export const standardKinds: CanvasNodeKinds = {
 };
 
 export function UnknownNode({ type }: { type: string }) {
-  return <div className={cx("du-canvas-card", "du-canvas-unknown")}><Icon name="help" size={16} />没有“{type}”这种节点的画法</div>;
+  return <div className={cx("du-canvas-card", "du-canvas-unknown")}><Icon name="help" size="md" />没有“{type}”这种节点的画法</div>;
 }

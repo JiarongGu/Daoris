@@ -116,7 +116,7 @@ function MenuList({ items, anchor, label, mode = "below", align = "start", focus
             </span>
             <span className="du-files-menu-text">{item.label}</span>
             {item.hint && <span className="du-files-menu-hint">{item.hint}</span>}
-            {item.children && <Icon name="chevronRight" size={12} className="du-files-menu-more" />}
+            {item.children && <Icon name="chevronRight" size="xs" className="du-files-menu-more" />}
           </button>
           {item.children && sub?.id === item.id && (
             <MenuList

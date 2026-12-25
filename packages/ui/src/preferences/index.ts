@@ -1,4 +1,3 @@
-import "./preferences.css";
 export * from "./settings.tsx";
 export * from "./shell.tsx";
 export * from "./rows.tsx";

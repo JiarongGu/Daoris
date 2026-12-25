@@ -14,7 +14,7 @@ export function SessionFace({ session, className, children }: SessionFaceProps) 
   const { title, state, project, last, at, unread = 0 } = session;
   return (
     <div className={cx("du-companion-face", className)}>
-      {state && <StateMark state={state} iconOnly size={17} />}
+      {state && <StateMark state={state} iconOnly size="md" />}
       <div className="du-companion-face-words">
         <b>{title}</b>
         {last && <p>{last}</p>}

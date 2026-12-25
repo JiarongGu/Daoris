@@ -46,7 +46,7 @@ export type SegmentsProps<T extends string> = Pick<ChoiceProps<T>, "label" | "va
 
 /** 并排放得下的几个选项，选一个。 */
 export const Segments = <T extends string>({ options, className, ...rest }: SegmentsProps<T>) =>
-  <Choices {...rest} className={cx("du-media-segments", className)} options={options.map(({ icon, ...option }) => ({ ...option, icon: icon && <Icon name={icon} size={16} /> }))} />;
+  <Choices {...rest} className={cx("du-media-segments", className)} options={options.map(({ icon, ...option }) => ({ ...option, icon: icon && <Icon name={icon} size="md" /> }))} />;
 
 export interface MenuGroup {
   label: string;
@@ -77,7 +77,7 @@ export function Menu({ label, groups, icon, children, size, pressed, disabled, o
     <>
       {children
         ? <Button {...opener} variant="ghost" icon={icon && <Icon name={icon} />} aria-label={label} aria-pressed={pressed} hint={label}>{children}</Button>
-        : <IconButton {...opener} icon={<Icon name={icon ?? "more"} size={size === "sm" ? 16 : 18} />} label={label} pressed={pressed} />}
+        : <IconButton {...opener} icon={<Icon name={icon ?? "more"} size={size === "sm" ? "md" : "lg"} />} label={label} pressed={pressed} />}
       {open && <Groups label={label} groups={groups} anchor={trigger} onClose={() => change(false)} />}
     </>
   );
@@ -93,7 +93,7 @@ function Groups({ label, groups, anchor, onClose }: Pick<MenuProps, "label" | "g
           {group.options.map((option) => (
             <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === group.value} tabIndex={-1}
               onClick={() => { group.onChange(option.value); onClose(); }}>
-              <span className="du-media-menu-mark"><Icon name="check" size={15} /></span>
+              <span className="du-media-menu-mark"><Icon name="check" size="md" /></span>
               {option.label}
             </button>
           ))}
@@ -105,7 +105,7 @@ function Groups({ label, groups, anchor, onClose }: Pick<MenuProps, "label" | "g
 
 /** 盖在画面正中的等待。晚一点才出现，快的时候不闪。 */
 export function Waiting({ label }: { label: string }) {
-  return <span className="du-media-waiting"><Spinner size={32} label={label} /></span>;
+  return <span className="du-media-waiting"><Spinner size="xl" label={label} /></span>;
 }
 
 export interface TroubleProps {
@@ -121,7 +121,7 @@ export interface TroubleProps {
 export function Trouble({ icon = "warning", children, urgent, action, compact }: TroubleProps) {
   return (
     <div className="du-media-trouble" role={urgent ? "alert" : undefined} data-compact={compact ? "" : undefined}>
-      <Icon name={icon} size={compact ? 18 : 24} />
+      <Icon name={icon} size={compact ? "lg" : "xl"} />
       <p>{children}</p>
       {action}
     </div>

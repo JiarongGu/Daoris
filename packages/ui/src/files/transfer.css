@@ -12,8 +12,8 @@
 .du-files-queue-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 9px 10px 9px 14px;
+  gap: var(--du-space-1);
+  padding: var(--du-space-2) var(--du-space-2h) var(--du-space-2) var(--du-space-3h);
 }
 
 .du-files-queue-title {
@@ -22,10 +22,10 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  margin-left: 6px;
-  padding: 2px 4px;
+  margin-left: var(--du-space-1h);
+  padding: var(--du-space-half) var(--du-space-1);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--du-radius-sm);
   background: none;
   text-align: left;
 }
@@ -41,12 +41,12 @@
 }
 
 .du-files-queue-title strong {
-  font-weight: 600;
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-queue-title span {
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-queue-title span:empty {
@@ -54,7 +54,7 @@
 }
 
 .du-files-queue-fold .du-foundation-icon {
-  transition: transform var(--du-normal, 180ms) var(--du-ease, ease);
+  transition: transform var(--du-normal) var(--du-ease);
 }
 
 .du-files-queue[data-collapsed] .du-files-queue-fold .du-foundation-icon {
@@ -71,46 +71,46 @@
 :where(.du-files-root) .du-files-queue-notice {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: var(--du-warning-soft, var(--du-muted));
-  color: var(--du-warning-ink, var(--du-ink));
+  gap: var(--du-space-2);
+  padding: var(--du-space-2) var(--du-space-3h);
+  background: var(--du-warning-soft);
+  color: var(--du-warning-ink);
 }
 
 .du-files-queue-filter {
   align-self: flex-start;
   max-width: calc(100% - 28px);
-  margin: 10px 14px 4px;
+  margin: var(--du-space-2h) var(--du-space-3h) var(--du-space-1);
   overflow: auto;
   scrollbar-width: none;
 }
 
 .du-files-queue-filter .du-files-segments > button {
-  height: 24px;
-  font-size: var(--du-text-xs, 12px);
+  height: var(--du-control-xs);
+  font-size: var(--du-text-xs);
 }
 
 :where(.du-files-root) .du-files-queue-rows {
   min-height: 0;
-  padding: 4px 6px 8px;
+  padding: var(--du-space-1) var(--du-space-1h) var(--du-space-2);
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--du-line-strong, var(--du-line)) transparent;
+  scrollbar-color: var(--du-line-strong) transparent;
 }
 
 .du-files-transfer {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--du-space-3);
   min-height: 52px;
-  padding: 7px 4px 7px 8px;
-  border-radius: var(--du-radius-sm, 6px);
+  padding: var(--du-space-2) var(--du-space-1) var(--du-space-2) var(--du-space-2);
+  border-radius: var(--du-radius-sm);
   outline: none;
 }
 
 .du-files-transfer:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-transfer:focus-visible {
@@ -135,7 +135,7 @@
   right: 8px;
   left: 8px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--du-radius-full);
   background: var(--du-accent);
 }
 
@@ -175,7 +175,7 @@
 }
 
 .du-files-transfer[data-state="done"] .du-files-transfer-way {
-  background: var(--du-success, var(--du-accent));
+  background: var(--du-success);
   color: var(--du-on-success);
 }
 
@@ -185,7 +185,7 @@
 }
 
 .du-files-transfer[data-state="conflict"] .du-files-transfer-way {
-  background: var(--du-warning, var(--du-accent));
+  background: var(--du-warning);
   color: var(--du-on-warning);
 }
 
@@ -193,32 +193,32 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--du-space-1);
   min-width: 0;
 }
 
 .du-files-transfer-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--du-space-2);
   min-width: 0;
 }
 
 .du-files-transfer-line .du-files-name {
-  font-weight: 500;
+  font-weight: var(--du-weight-medium);
 }
 
 .du-files-transfer-items {
   flex: none;
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 :where(.du-files-root) .du-files-transfer-status {
   overflow: hidden;
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -229,7 +229,7 @@
 }
 
 .du-files-transfer-status[data-tone="warning"] {
-  color: var(--du-warning-ink, var(--du-warning));
+  color: var(--du-warning-ink);
 }
 
 .du-files-transfer-acts {
@@ -259,14 +259,14 @@
 .du-files-summary {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 10px 0 5px;
+  gap: var(--du-space-2);
+  height: var(--du-control-sm);
+  padding: 0 var(--du-space-2h) 0 var(--du-space-1);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--du-radius-lg);
   background: transparent;
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-transfer-ring {
@@ -280,17 +280,16 @@
 
 .du-files-summary:hover,
 .du-files-summary[aria-expanded="true"] {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
   color: var(--du-ink);
 }
 
 .du-files-summary:focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
+  outline: 2px solid var(--du-accent);
 }
 
 .du-files-summary[data-fresh] .du-files-transfer-ring {
-  animation: du-files-pop 420ms var(--du-ease-spring, ease);
+  animation: du-files-pop 420ms var(--du-ease-spring);
 }
 
 @keyframes du-files-pop {
@@ -311,12 +310,12 @@
 }
 
 .du-files-clash-head {
-  padding: 18px 20px 12px;
+  padding: var(--du-space-5) var(--du-space-5) var(--du-space-3);
 }
 
 :where(.du-files-root) .du-files-clash-head h2 {
-  font-size: var(--du-text-lg, 16px);
-  font-weight: 600;
+  font-size: var(--du-text-lg);
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-clash-head p {
@@ -327,8 +326,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 0 20px 14px;
+  gap: var(--du-space-1h);
+  padding: 0 var(--du-space-5) var(--du-space-3h);
   color: var(--du-subtle);
 }
 
@@ -345,7 +344,7 @@
 }
 
 :where(.du-files-root) .du-files-clash-list {
-  padding: 6px;
+  padding: var(--du-space-1h);
   overflow: auto;
   border-right: 1px solid var(--du-line);
   outline: none;
@@ -356,10 +355,10 @@
 .du-files-clash-item {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 44px;
-  padding: 0 9px;
-  border-radius: var(--du-radius-sm, 6px);
+  gap: var(--du-space-2);
+  height: var(--du-control-lg);
+  padding: 0 var(--du-space-2);
+  border-radius: var(--du-radius-sm);
   outline: none;
   cursor: default;
 }
@@ -372,8 +371,8 @@
 .du-files-clash-item small {
   display: block;
   overflow: hidden;
-  color: var(--du-faint, var(--du-subtle));
-  font-size: var(--du-text-xs, 12px);
+  color: var(--du-faint);
+  font-size: var(--du-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -383,19 +382,19 @@
 }
 
 .du-files-clash-item > .du-foundation-icon {
-  color: var(--du-success, var(--du-accent));
+  color: var(--du-success);
 }
 
 .du-files-clash-item > .du-files-dot {
-  background: var(--du-warning, var(--du-accent));
+  background: var(--du-warning);
 }
 
 .du-files-clash-item:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-clash-item[aria-selected="true"] {
-  background: var(--du-selected, var(--du-muted));
+  background: var(--du-selected);
 }
 
 .du-files-clash-item:focus-visible {
@@ -405,39 +404,39 @@
 .du-files-clash-one {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--du-space-3h);
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--du-space-4) var(--du-space-5);
   overflow: auto;
 }
 
 .du-files-clash-name {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
+  gap: var(--du-space-2);
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-clash-name span {
   color: var(--du-subtle);
-  font-weight: 400;
+  font-weight: var(--du-weight-normal);
 }
 
 .du-files-clash-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--du-space-3);
 }
 
 .du-files-clash-side {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--du-space-2);
   min-width: 0;
-  padding: 10px;
+  padding: var(--du-space-2h);
   border: 1px solid var(--du-line);
-  border-radius: var(--du-radius, 10px);
-  transition: border-color var(--du-fast, 110ms), opacity var(--du-fast, 110ms);
+  border-radius: var(--du-radius);
+  transition: border-color var(--du-fast), opacity var(--du-fast);
 }
 
 .du-files-clash-side[data-kept="yes"] {
@@ -458,24 +457,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: var(--du-text-sm, 13px);
-  font-weight: 600;
+  gap: var(--du-space-2);
+  font-size: var(--du-text-sm);
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-clash-side h3 em {
-  color: var(--du-accent-ink, var(--du-accent));
-  font-size: var(--du-text-xs, 12px);
+  color: var(--du-accent-ink);
+  font-size: var(--du-text-xs);
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--du-weight-medium);
 }
 
 .du-files-clash-side dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 10px;
+  gap: var(--du-space-1) var(--du-space-2h);
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-clash-side dd {
@@ -488,50 +487,50 @@
 }
 
 .du-files-clash-side dd[data-more] {
-  font-weight: 600;
+  font-weight: var(--du-weight-strong);
 }
 
 :where(.du-files-root) .du-files-clash-same {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  border-radius: var(--du-radius-sm, 6px);
-  background: var(--du-success-soft, var(--du-muted));
-  color: var(--du-success-ink, var(--du-ink));
+  gap: var(--du-space-2);
+  padding: var(--du-space-2) var(--du-space-3);
+  border-radius: var(--du-radius-sm);
+  background: var(--du-success-soft);
+  color: var(--du-success-ink);
 }
 
 .du-files-clash-choices {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--du-space-1h);
 }
 
 .du-files-clash-choice {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--du-space-2h);
   width: 100%;
-  padding: 9px 12px;
+  padding: var(--du-space-2) var(--du-space-3);
   border: 1px solid var(--du-line);
-  border-radius: var(--du-radius, 10px);
+  border-radius: var(--du-radius);
   outline: none;
   background: none;
   text-align: left;
-  transition: border-color var(--du-fast, 110ms), background-color var(--du-fast, 110ms);
+  transition: border-color var(--du-fast), background-color var(--du-fast);
 }
 
 .du-files-clash-choice:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-clash-choice[aria-checked="true"] {
   border-color: var(--du-accent);
-  background: var(--du-accent-soft, var(--du-muted));
+  background: var(--du-accent-soft);
 }
 
 .du-files-clash-choice:focus-visible {
-  box-shadow: var(--du-focus, 0 0 0 2px var(--du-accent));
+  outline: 2px solid var(--du-accent);
 }
 
 .du-files-clash-radio {
@@ -539,7 +538,7 @@
   width: 16px;
   height: 16px;
   margin-top: 1px;
-  border: 1.5px solid var(--du-line-strong, var(--du-subtle));
+  border: 1.5px solid var(--du-line-strong);
   border-radius: 50%;
   background: var(--du-surface);
 }
@@ -554,43 +553,43 @@
 }
 
 .du-files-clash-choice strong {
-  font-weight: 500;
+  font-weight: var(--du-weight-medium);
 }
 
 .du-files-clash-choice p {
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-clash-choice kbd {
   flex: none;
   min-width: 18px;
-  padding: 0 5px;
+  padding: 0 var(--du-space-1);
   border: 1px solid var(--du-line);
-  border-radius: 4px;
-  color: var(--du-faint, var(--du-subtle));
+  border-radius: var(--du-radius-xs);
+  color: var(--du-faint);
   font: inherit;
-  font-size: var(--du-text-2xs, 11px);
+  font-size: var(--du-text-2xs);
   line-height: 16px;
   text-align: center;
 }
 
 .du-files-clash-rename {
-  margin-left: 38px;
+  margin-left: var(--du-space-10);
 }
 
 .du-files-clash-rename p {
-  margin-top: 4px;
+  margin-top: var(--du-space-1);
   color: var(--du-danger);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-clash-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
+  gap: var(--du-space-2);
+  padding: var(--du-space-3) var(--du-space-5);
   border-top: 1px solid var(--du-line);
 }
 
@@ -600,7 +599,7 @@
   color: var(--du-subtle);
 }
 
-@container (max-width: 620px) {
+@container (max-width: 560px) {
   .du-files-clash-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -613,7 +612,7 @@
   }
 }
 
-@container (max-width: 400px) {
+@container (max-width: 420px) {
   .du-files-clash-pair {
     grid-template-columns: minmax(0, 1fr);
   }

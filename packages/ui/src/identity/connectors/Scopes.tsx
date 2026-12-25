@@ -7,6 +7,7 @@ import type { IconName } from "../parts/shared.ts";
 import { useAccessWords } from "../settings.tsx";
 import { gap } from "../parts/bits.tsx";
 import { Badge, Checkbox, Icon, Segmented } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/connectors.css";
 
 export const riskLook: Record<ScopeRisk, { icon: IconName; tone: "neutral" | "warning" | "danger" }> = {
@@ -76,7 +77,7 @@ export function ScopeSummary({ scopes, value }: { scopes: readonly AccessScope[]
     <span className="du-identity-scope-summary">
       {(["read", "write", "admin"] as const).map((risk) => {
         const count = picked.filter((scope) => (scope.risk ?? "read") === risk).length;
-        return count > 0 && <span key={risk} data-risk={risk}><Icon name={riskLook[risk].icon} size={13} />{w.counts[risk](count)}</span>;
+        return count > 0 && <span key={risk} data-risk={risk}><Icon name={riskLook[risk].icon} size="sm" />{w.counts[risk](count)}</span>;
       })}
       {picked.length === 0 && w.nothing}
     </span>

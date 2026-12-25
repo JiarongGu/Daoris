@@ -78,8 +78,8 @@
   position: absolute;
   bottom: 2px;
   left: 4px;
-  padding: 0 4px;
-  border-radius: 3px;
+  padding: 0 var(--du-space-1);
+  border-radius: var(--du-radius-xs);
   background: var(--du-ink);
   color: var(--du-bg);
   font-size: var(--du-text-2xs);
@@ -93,7 +93,7 @@
 
 .du-media-wave-head {
   width: 15px;
-  margin-left: -7px;
+  margin-left: calc(var(--du-space-2) * -1);
   cursor: ew-resize;
   touch-action: none;
 }
@@ -101,12 +101,12 @@
 .du-media-wave-head > i {
   position: absolute;
   inset: 0 6.5px;
-  border-radius: 1px;
+  border-radius: var(--du-radius-xs);
   background: var(--du-accent);
 }
 
 .du-media-wave-selection {
-  border-radius: 3px;
+  border-radius: var(--du-radius-xs);
   background: color-mix(in srgb, var(--du-accent) 16%, transparent);
   pointer-events: none;
 }
@@ -134,7 +134,7 @@
   content: "";
   position: absolute;
   inset: 20% 6px;
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background: var(--du-accent);
 }
 
@@ -184,7 +184,7 @@
   z-index: 1;
   width: 20px;
   height: 20px;
-  margin-left: -10px;
+  margin-left: calc(var(--du-space-2h) * -1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -205,7 +205,7 @@
 .du-media-pin > i {
   position: absolute;
   inset: 4px;
-  border-radius: 50% 50% 50% 2px;
+  border-radius: 50% 50% 50% var(--du-radius-xs);
   background: var(--du-media-tone);
   box-shadow: 0 0 0 2px var(--du-surface);
   transform: rotate(-45deg);
@@ -255,7 +255,7 @@
   position: absolute;
   top: calc(var(--du-media-lane) - 3px);
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--du-radius-full);
   background: var(--du-media-tone);
   opacity: 0.6;
 }

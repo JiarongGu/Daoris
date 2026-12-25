@@ -33,7 +33,7 @@ export function TakeoverBar({ state, agent, task, holder, since, until, onTake, 
   const title = state === "asked" ? w.asked(agent.name) : state === "mine" ? w.mine : state === "elsewhere" ? w.elsewhere(holder ?? w.someone) : w.returning(agent.name);
   return (
     <div className="du-operations du-operations-takeover" data-state={state} data-tone={state === "asked" ? "warning" : state === "elsewhere" ? "neutral" : "info"} role={state === "asked" ? "alert" : "status"}>
-      <span className="du-operations-takeover-mark"><ParticipantMark who={agent} size={26} /><i><Icon name={state === "asked" ? "chat" : "keyboard"} size={11} /></i></span>
+      <span className="du-operations-takeover-mark"><ParticipantMark who={agent} size="sm" /><i><Icon name={state === "asked" ? "chat" : "keyboard"} size="xs" /></i></span>
       <div className="du-operations-takeover-words">
         <strong>{title}{state === "mine" && since !== undefined && <span className="du-operations-quiet"> <Elapsed from={since} live /></span>}</strong>
         <span>{task ?? (state === "mine" ? w.mineDetail(agent.name) : state === "elsewhere" ? w.elsewhereDetail : "")}{state === "asked" && until !== undefined && <> · <Countdown to={until} prefix={w.waits} /></>}</span>

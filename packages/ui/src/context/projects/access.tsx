@@ -9,6 +9,7 @@ import { OptionCards, SearchField } from "../parts/fields.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { Choice } from "../parts/menu.tsx";
 import type { ProjectRole } from "./types.ts";
+import "../parts/parts.css";
 import "./projects.css";
 
 export interface ProjectMember { actor: Actor; role: ProjectRole }
@@ -44,7 +45,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
           const last = member.role === "owner" && owners === 1;
           return (
             <li key={member.actor.id} className="du-context-thread">
-              <ActorMark actor={member.actor} size={28} />
+              <ActorMark actor={member.actor} size="md" />
               <div className="du-context-grow">
                 <div className="du-context-clip">{member.actor.name}{member.actor.id === selfId && <span className="du-context-faint">（{common.you}）</span>}</div>
                 {member.actor.role && <div className="du-context-note du-context-clip">{member.actor.role}</div>}
@@ -61,7 +62,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
         <Floating anchor={anchor} align="end" label={w.invite} onClose={() => { setOpen(false); setQuery(""); }} className="du-context-picker">
           <SearchField first label={w.invitePlaceholder} value={query} onChange={setQuery} onEnter={() => { const only = found[0]; if (only && query) void task.run(() => onAdd(only, "viewer")); }} />
           <ul className="du-context-picker-list">
-            {found.map((actor) => <li key={actor.id}><button type="button" className="du-context-picker-row" onClick={() => void task.run(() => onAdd(actor, "viewer"))}><ActorMark actor={actor} size={24} /><span className="du-context-grow">{actor.name}</span>{actor.role && <small className="du-context-faint">{actor.role}</small>}</button></li>)}
+            {found.map((actor) => <li key={actor.id}><button type="button" className="du-context-picker-row" onClick={() => void task.run(() => onAdd(actor, "viewer"))}><ActorMark actor={actor} size="sm" /><span className="du-context-grow">{actor.name}</span>{actor.role && <small className="du-context-faint">{actor.role}</small>}</button></li>)}
             {found.length === 0 && <li className="du-context-note du-context-pad">{w.inviteEmpty}</li>}
           </ul>
         </Floating>

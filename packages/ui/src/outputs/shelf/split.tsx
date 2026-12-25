@@ -6,6 +6,8 @@
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useWidth } from "../../foundation/hooks.ts";
 import { createShelfMemory, keepRead, Remembered, returnTo, type ShelfMemory } from "./memory.ts";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 const Beside = createContext(false);
 /** 清单旁边或上面开着阅读区。清单照它决定卡片要不要收成一行。 */

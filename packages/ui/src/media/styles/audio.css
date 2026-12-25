@@ -59,7 +59,7 @@
 .du-media-audio h3 {
   font-size: var(--du-text-md);
   font-weight: var(--du-weight-strong);
-  line-height: 1.45;
+  line-height: var(--du-leading-dense);
   white-space: nowrap;
 }
 
@@ -67,7 +67,7 @@
   min-height: 1.5em;
   color: var(--du-subtle);
   font-size: var(--du-text-xs);
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
 }
 
 .du-media-audio-acts {
@@ -127,7 +127,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container (max-width: 520px) {
+@container (max-width: 560px) {
   .du-media-audio-row:has(> .du-media-audio-side) {
     grid-template-columns: 1fr auto;
   }

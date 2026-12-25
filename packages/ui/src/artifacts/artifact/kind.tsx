@@ -1,4 +1,5 @@
-import { cx, renderIcon, type IconSource } from "../core/foundation.ts";
+import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
+import type { IconSource } from "../core/foundation.ts";
 import type { ArtifactKind, KindLook } from "../types.ts";
 import { useArtifactSettings } from "../words.tsx";
 
@@ -15,11 +16,7 @@ export function useKind(kind: ArtifactKind): KindLook {
 }
 
 /** 种类的小方块，用在列表、标签和没有缩略图的地方。 */
-export function KindMark({ kind, size = 28, className }: { kind: ArtifactKind; size?: number; className?: string }) {
+export function KindMark({ kind, size = "md", className }: { kind: ArtifactKind; size?: AvatarSize; className?: string }) {
   const look = useKind(kind);
-  return (
-    <span aria-hidden="true" className={cx("du-artifacts-kind", className)} style={{ width: size, height: size, borderRadius: Math.round(size * 0.28) }}>
-      {renderIcon(look.icon, Math.round(size * 0.58))}
-    </span>
-  );
+  return <Avatar decorative shape="square" hue="neutral" name={look.label} icon={look.icon} size={size} className={className} />;
 }

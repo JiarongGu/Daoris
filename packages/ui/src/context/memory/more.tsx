@@ -11,6 +11,8 @@ import { ActorName, Fold, Load, Meta, Moment, Notice, originIcon, ScopeTag, scop
 import { Confirm, Dialog } from "../parts/dialog.tsx";
 import { Area, Check, Field, SwitchRow } from "../parts/fields.tsx";
 import { Choice } from "../parts/menu.tsx";
+import "../parts/parts.css";
+import "../knowledge/knowledge.css";
 import "./memory.css";
 
 export interface MemorySummarySection { id: string; title: string; text: string; /** 由几条记忆整理而来。 */ sources?: number }
@@ -41,7 +43,7 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
       {behind > 0 && <Notice tone="info">{w.stale(behind)}</Notice>}
       {refresh.error && <Notice tone="danger" live>{refresh.error}</Notice>}
       <Load status={status} filled={sections.length > 0} error={error} onRetry={onRetry} tall>
-        {sections.length === 0 ? <Empty art={<Icon name="person" size={24} />} title={w.empty} description={w.emptyHint} /> : (
+        {sections.length === 0 ? <Empty art={<Icon name="person" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
           <div className="du-context-panel du-context-about" aria-busy={ask.pending || refresh.pending || undefined}>
             {sections.map((section) => (
               <section key={section.id}>
@@ -163,7 +165,7 @@ export function MemoryImportDialog({ scopes, isKnown, onImport, onClose }: Memor
           </div>
           <Field label={w.paste}>{(field) => <Area {...field} data-autofocus="" minRows={6} maxRows={12} value={text} placeholder={w.pastePlaceholder} onChange={(event) => setText(event.target.value)} />}</Field>
         </div>
-      ) : found.length === 0 ? <Empty art={<Icon name="search" size={24} />} title={w.none} /> : (
+      ) : found.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={w.none} /> : (
         <div className="du-context-stack">
           <div className="du-context-row du-context-between du-context-wrap">
             <Check label={common.selectAll} checked={picked.length === found.length} mixed={picked.length > 0} onChange={(on) => setFound(found.map((each) => ({ ...each, on })))}><span>{w.found(found.length)}</span></Check>
@@ -200,7 +202,7 @@ export function MemoryImpact({ works, onRecheck, onSkip, onOpen, className, id }
         <ul className="du-context-lines">
           {works.map((work) => (
             <li key={work.origin.id} className="du-context-impact">
-              <Icon name={originIcon[work.origin.kind]} size={16} className="du-context-faint" />
+              <Icon name={originIcon[work.origin.kind]} size="md" className="du-context-faint" />
               <div className="du-context-grow">
                 {onOpen ? <button type="button" className="du-context-link" onClick={() => onOpen(work)}>{work.origin.title}</button> : work.origin.title}
                 <Meta>{work.origin.by && <ActorName actor={work.origin.by} mark={false} />}{work.origin.at !== undefined && <Moment at={work.origin.at} />}{work.used && <span>{w.used}“{work.used}”</span>}</Meta>
@@ -246,7 +248,7 @@ export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, class
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {methods.length === 0 ? <Empty art={<Icon name="tool" size={24} />} title={w.empty} description={w.emptyHint} /> : (
+      {methods.length === 0 ? <Empty art={<Icon name="tool" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
         <ul className="du-context-methods">
           {methods.map((method) => {
             const tried = method.wins + method.losses;
@@ -263,7 +265,7 @@ export function MethodTrials({ methods, onAdopt, onRetire, onOpenEvidence, class
                   {method.by && <ActorName actor={method.by} />}{method.scope && <ScopeTag scope={method.scope} />}
                 </Meta>
                 {method.against && <p className="du-context-note">{w.against}，{method.against}</p>}
-                {method.evidence && method.evidence.length > 0 && <Fold summary={`${w.evidence}（${method.evidence.length}）`}><ul className="du-context-stack du-context-stack-tight">{method.evidence.map((origin) => <li key={origin.id} className="du-context-row du-context-small"><Icon name={originIcon[origin.kind]} size={14} className="du-context-faint" />{onOpenEvidence ? <button type="button" className="du-context-link" onClick={() => onOpenEvidence(origin, method)}>{origin.title}</button> : origin.title}{origin.note && <span className="du-context-faint">{origin.note}</span>}</li>)}</ul></Fold>}
+                {method.evidence && method.evidence.length > 0 && <Fold summary={`${w.evidence}（${method.evidence.length}）`}><ul className="du-context-stack du-context-stack-tight">{method.evidence.map((origin) => <li key={origin.id} className="du-context-row du-context-small"><Icon name={originIcon[origin.kind]} size="sm" className="du-context-faint" />{onOpenEvidence ? <button type="button" className="du-context-link" onClick={() => onOpenEvidence(origin, method)}>{origin.title}</button> : origin.title}{origin.note && <span className="du-context-faint">{origin.note}</span>}</li>)}</ul></Fold>}
                 {method.stage !== "retired" && (onAdopt || onRetire) && (
                   <div className="du-context-actions du-context-end">
                     {onRetire && <Button size="sm" variant="ghost" action={() => task.run(() => onRetire(method))}>{w.retire}</Button>}
@@ -314,7 +316,7 @@ export function SelfRuleReview({ rules, onKeep, onNarrow, onDrop, onOpen, childr
     <Section id={id} className={className} title={w.title} description={w.hint}>
       {children}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {rules.length === 0 ? <Empty art={<Icon name="flag" size={24} />} title={w.empty} /> : (
+      {rules.length === 0 ? <Empty art={<Icon name="flag" size="xl" />} title={w.empty} /> : (
         <ul className="du-context-lines">
           {rules.map((rule) => {
             const draft = editing?.id === rule.id ? editing : undefined;

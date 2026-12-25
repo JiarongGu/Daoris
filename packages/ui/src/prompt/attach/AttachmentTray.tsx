@@ -52,16 +52,16 @@ export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: 
   const shape = picture ? "image" : text ? "text" : "file";
   const failed = state === "failed", loading = state === "loading";
   const facts = factsOf(item, words);
-  const spinning = progress === undefined ? <Spinner size={18} /> : <ProgressRing label={words.attach.loading} value={Math.round(progress * 100)} />;
+  const spinning = progress === undefined ? <Spinner size="lg" /> : <ProgressRing label={words.attach.loading} value={Math.round(progress * 100)} />;
   const note = item.caution ?? (item.kept ? words.attach.kept : undefined);
   let body: ReactNode;
-  if (picture) body = preview ? <img src={preview} alt="" draggable={false} onError={() => setBroken(preview)} /> : <span className="du-prompt-card-mark"><Icon name="image" size={18} /></span>;
+  if (picture) body = preview ? <img src={preview} alt="" draggable={false} onError={() => setBroken(preview)} /> : <span className="du-prompt-card-mark"><Icon name="image" size="lg" /></span>;
   else if (text) body = <><span className="du-prompt-card-excerpt">{item.excerpt}</span><span className="du-prompt-card-label">{words.attach.forms[kind]}{item.lines ? ` · ${words.attach.lines(item.lines)}` : ""}</span></>;
   else body = (
     <>
       <span className="du-prompt-card-mark">
-        {loading ? spinning : failed ? <Icon name="alert" size={19} />
-          : kind === "folder" ? <FileGlyph kind="folder" size={26} /> : icons[kind] ? <Icon name={icons[kind]!} size={18} /> : <FileGlyph kind={inferKind(name)} size={22} />}
+        {loading ? spinning : failed ? <Icon name="alert" size="lg" />
+          : kind === "folder" ? <FileGlyph kind="folder" size={26} /> : icons[kind] ? <Icon name={icons[kind]!} size="lg" /> : <FileGlyph kind={inferKind(name)} size={22} />}
       </span>
       <span className="du-prompt-card-text"><span className="du-prompt-card-name">{name}</span><span className="du-prompt-card-facts">{facts}</span></span>
     </>
@@ -75,12 +75,12 @@ export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: 
         {body}
       </button>
       {shape !== "file" && loading && <span className="du-prompt-card-veil">{spinning}</span>}
-      {shape !== "file" && failed && <span className="du-prompt-card-veil" data-failed=""><Icon name="alert" size={18} /></span>}
-      {note && !failed && <span className="du-prompt-card-badge" title={note}><Icon name={item.caution ? "warning" : "pin"} size={11} /></span>}
+      {shape !== "file" && failed && <span className="du-prompt-card-veil" data-failed=""><Icon name="alert" size="lg" /></span>}
+      {note && !failed && <span className="du-prompt-card-badge" title={note}><Icon name={item.caution ? "warning" : "pin"} size="xs" /></span>}
       <span className="du-prompt-card-acts">
-        {failed && onRetry && <button type="button" tabIndex={-1} aria-label={words.attach.retry(name)} title={words.retry} onClick={() => onRetry(id)}><Icon name="refresh" size={12} /></button>}
-        {kind === "paste" && onUnpack && state === "ready" && <button type="button" tabIndex={-1} aria-label={words.editor.undoPaste} title={words.editor.undoPaste} onClick={() => onUnpack(id)}><Icon name="text" size={12} /></button>}
-        {onRemove && <button type="button" tabIndex={-1} aria-label={words.attach.remove(name)} title={words.remove} onClick={() => onRemove(id)}><Icon name="close" size={12} /></button>}
+        {failed && onRetry && <button type="button" tabIndex={-1} aria-label={words.attach.retry(name)} title={words.retry} onClick={() => onRetry(id)}><Icon name="refresh" size="xs" /></button>}
+        {kind === "paste" && onUnpack && state === "ready" && <button type="button" tabIndex={-1} aria-label={words.editor.undoPaste} title={words.editor.undoPaste} onClick={() => onUnpack(id)}><Icon name="text" size="xs" /></button>}
+        {onRemove && <button type="button" tabIndex={-1} aria-label={words.attach.remove(name)} title={words.remove} onClick={() => onRemove(id)}><Icon name="close" size="xs" /></button>}
       </span>
     </div>
   );

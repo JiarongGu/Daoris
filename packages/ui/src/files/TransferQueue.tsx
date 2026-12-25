@@ -193,7 +193,7 @@ export function TransferQueue(props: TransferQueueProps) {
     <section aria-label="传输" className={cx("du-files-root du-files-queue", className)} data-collapsed={collapsed || undefined}>
       <header className="du-files-queue-head">
         <ProgressRing className="du-files-transfer-ring" label="总进度" value={percentOf(totals.progress ?? 0)} tone={tone} size={30} thickness={2.5}
-          center={<Icon name={tone === "danger" ? "warning" : tone === "success" ? "check" : totals.running === 0 && totals.waiting > 0 ? "pause" : "arrowUp"} size={13} />} />
+          center={<Icon name={tone === "danger" ? "warning" : tone === "success" ? "check" : totals.running === 0 && totals.waiting > 0 ? "pause" : "arrowUp"} size="sm" />} />
         <button type="button" className="du-files-queue-title" aria-expanded={!collapsed} aria-controls={body} onClick={() => setCollapsed(!collapsed)}>
           <strong>{describeTransfers(totals)}</strong>
           <span className="du-files-num">
@@ -230,7 +230,7 @@ export function TransferQueue(props: TransferQueueProps) {
           )}
           {shown.length === 0 ? (
             (transfers.length === 0 && empty) || (
-              <Empty art={<Icon name="upload" size={22} />} title={transfers.length === 0 ? "没有在传的文件" : filter === "trouble" ? "没有出问题的" : filter === "active" ? "没有进行中的" : "还没有结束的"} />
+              <Empty art={<Icon name="upload" size="xl" />} title={transfers.length === 0 ? "没有在传的文件" : filter === "trouble" ? "没有出问题的" : filter === "active" ? "没有进行中的" : "还没有结束的"} />
             )
           ) : (
             <ol
@@ -343,7 +343,7 @@ function TransferRow({ transfer, place, sortable, lifted, slot, onFirst, drag, o
       <span className="du-files-transfer-mark">
         <FileGlyph kind={transfer.kind ?? inferKind(name)} size={22} />
         <span className="du-files-transfer-way" data-way={transfer.direction} title={verb}>
-          <Icon name={state === "done" ? "check" : transfer.direction === "upload" ? "arrowUp" : transfer.direction === "download" ? "arrowDown" : "chevronRight"} size={9} strokeWidth={2.75} />
+          <Icon name={state === "done" ? "check" : transfer.direction === "upload" ? "arrowUp" : transfer.direction === "download" ? "arrowDown" : "chevronRight"} size="xs" strokeWidth={2.75} />
         </span>
       </span>
       <div className="du-files-transfer-main">
@@ -415,7 +415,7 @@ export function TransferSummary({ transfers, onClick, expanded, className }: Tra
   return (
     <button type="button" aria-expanded={expanded} aria-label={`传输：${describeTransfers(totals)}`} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
       <ProgressRing className="du-files-transfer-ring" label="总进度" value={percentOf(totals.progress ?? 0)} size={20} thickness={2.25} tone={tone}
-        center={(finished || totals.troubled > 0) && <Icon name={totals.troubled > 0 ? "warning" : "check"} size={10} strokeWidth={2.25} />} />
+        center={(finished || totals.troubled > 0) && <Icon name={totals.troubled > 0 ? "warning" : "check"} size="xs" strokeWidth={2.25} />} />
       <span className="du-files-num">{totals.running > 0 && totals.progress !== undefined ? `${Math.floor(totals.progress * 100)}%` : describeTransfers(totals)}</span>
     </button>
   );

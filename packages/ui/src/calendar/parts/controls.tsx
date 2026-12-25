@@ -1,6 +1,7 @@
 /* 几个里选一个，和带加减的数字框。只在本目录里用。 */
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../foundation/icon.tsx";
+import "../styles/base.css";
 
 export type SegmentChoice<T extends string> = { value: T; label: string; icon?: ReactNode; title?: string };
 
@@ -36,7 +37,7 @@ export function Stepper({ label, value, min = 1, max = 999, onChange, disabled }
   const set = (next: number) => { setText(null); onChange(Math.max(min, Math.min(max, next))); };
   return (
     <span className="du-calendar-stepper" role="group" aria-label={label}>
-      <button type="button" tabIndex={-1} aria-label="减一" disabled={disabled || value <= min} onClick={() => set(value - 1)}><Icon name="minus" size={13} /></button>
+      <button type="button" tabIndex={-1} aria-label="减一" disabled={disabled || value <= min} onClick={() => set(value - 1)}><Icon name="minus" size="sm" /></button>
       <input inputMode="numeric" aria-label={label} disabled={disabled} value={text ?? String(value)}
         onFocus={(event) => event.currentTarget.select()} onBlur={() => setText(null)}
         onChange={(event) => {
@@ -49,7 +50,7 @@ export function Stepper({ label, value, min = 1, max = 999, onChange, disabled }
           event.preventDefault();
           set(value + (event.key === "ArrowUp" ? 1 : -1));
         }} />
-      <button type="button" tabIndex={-1} aria-label="加一" disabled={disabled || value >= max} onClick={() => set(value + 1)}><Icon name="plus" size={13} /></button>
+      <button type="button" tabIndex={-1} aria-label="加一" disabled={disabled || value >= max} onClick={() => set(value + 1)}><Icon name="plus" size="sm" /></button>
     </span>
   );
 }

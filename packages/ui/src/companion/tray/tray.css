@@ -13,30 +13,30 @@
   box-shadow: var(--du-shadow-3);
   color: var(--du-ink);
   font-size: var(--du-text-sm);
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
 }
 
-.du-companion-tray-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; color: var(--du-subtle); }
+.du-companion-tray-head { display: flex; align-items: center; gap: var(--du-space-2h); padding: var(--du-space-3) var(--du-space-3) var(--du-space-3) var(--du-space-3h); color: var(--du-subtle); }
 .du-companion-tray-head[data-status="working"], .du-companion-tray-head[data-status="listening"] { color: var(--du-accent); }
 .du-companion-tray-head[data-status="needs-you"] { color: var(--du-warning); }
 .du-companion-tray-head[data-status="trouble"] { color: var(--du-danger); }
 .du-companion-tray-say { display: grid; flex: 1; min-width: 0; color: var(--du-ink); }
 .du-companion-tray-say > b { font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
 .du-companion-tray-say > span { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-companion-tray-problem { padding: 0 14px 10px; }
-.du-companion-tray-extra { padding: 0 12px 12px; }
+.du-companion-tray-problem { padding: 0 var(--du-space-3h) var(--du-space-2h); }
+.du-companion-tray-extra { padding: 0 var(--du-space-3) var(--du-space-3); }
 
-.du-companion-tray-list { min-height: 0; max-height: min(420px, 60vh); padding: 0 6px 6px; border-top: 1px solid var(--du-line); overflow: auto; overscroll-behavior: contain; }
-.du-companion-tray-list > .du-foundation-empty { padding: 14px 8px 10px; }
-.du-companion-tray-list h3 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 8px 4px; color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
+.du-companion-tray-list { min-height: 0; max-height: min(420px, 60vh); padding: 0 var(--du-space-1h) var(--du-space-1h); border-top: 1px solid var(--du-line); overflow: auto; overscroll-behavior: contain; }
+.du-companion-tray-list > .du-foundation-empty { padding: var(--du-space-3h) var(--du-space-2) var(--du-space-2h); }
+.du-companion-tray-list h3 { display: flex; align-items: center; gap: var(--du-space-1h); margin: 0; padding: var(--du-space-2h) var(--du-space-2) var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
 .du-companion-tray-row { border-radius: var(--du-radius); }
 
 .du-companion-tray-main {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: var(--du-space-2);
   width: 100%;
-  padding: 7px 8px;
+  padding: var(--du-space-2) var(--du-space-2);
   border: 0;
   border-radius: var(--du-radius);
   outline: none;
@@ -50,25 +50,25 @@
 .du-companion-tray-main:hover { background-color: var(--du-hover); }
 .du-companion-tray-main:active { background-color: var(--du-active); }
 .du-companion-tray-main:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; }
-.du-companion-tray-main > .du-foundation-state { margin-top: 2px; }
+.du-companion-tray-main > .du-foundation-state { margin-top: var(--du-space-half); }
 .du-companion-tray-words { display: grid; flex: 1; min-width: 0; }
 .du-companion-tray-title, .du-companion-tray-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .du-companion-tray-row[data-state="waiting"] .du-companion-tray-title { font-weight: var(--du-weight-medium); }
 .du-companion-tray-row[data-state="waiting"] .du-companion-tray-detail, .du-companion-tray-row[data-state="failed"] .du-companion-tray-detail { white-space: normal; }
 .du-companion-tray-detail { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-companion-tray-time { flex: none; color: var(--du-faint); font-size: var(--du-text-xs); line-height: 1.7; }
-.du-companion-tray-progress { padding: 0 8px 8px 33px; }
-.du-companion-tray-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 9px 33px; }
+.du-companion-tray-time { flex: none; color: var(--du-faint); font-size: var(--du-text-xs); line-height: var(--du-leading); }
+.du-companion-tray-progress { padding: 0 var(--du-space-2) var(--du-space-2) var(--du-space-8); }
+.du-companion-tray-acts { display: flex; flex-wrap: wrap; gap: var(--du-space-1h); padding: 0 var(--du-space-2) var(--du-space-2) var(--du-space-8); }
 
-.du-companion-tray-keys { display: grid; gap: 4px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--du-line); font-size: var(--du-text-xs); }
-.du-companion-tray-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.du-companion-tray-keys { display: grid; gap: var(--du-space-1); margin: 0; padding: var(--du-space-2h) var(--du-space-3h); border-top: 1px solid var(--du-line); font-size: var(--du-text-xs); }
+.du-companion-tray-keys > div { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-3); }
 .du-companion-tray-keys dt { min-width: 0; color: var(--du-subtle); }
-.du-companion-tray-keys dd { display: flex; flex: none; align-items: center; gap: 8px; margin: 0; }
+.du-companion-tray-keys dd { display: flex; flex: none; align-items: center; gap: var(--du-space-2); margin: 0; }
 .du-companion-tray-keys [data-state="taken"] dd > span:first-child { color: var(--du-warning-ink); }
 .du-companion-tray-keys [data-state="off"] dd { color: var(--du-faint); }
 
-.du-companion-tray-foot { display: grid; padding: 6px; border-top: 1px solid var(--du-line); }
-.du-companion-tray-foot > button { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; outline: none; background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
+.du-companion-tray-foot { display: grid; padding: var(--du-space-1h); border-top: 1px solid var(--du-line); }
+.du-companion-tray-foot > button { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-row-md); padding: var(--du-space-1) var(--du-space-2); border: 0; border-radius: var(--du-radius-md); outline: none; background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
 .du-companion-tray-foot > button > span:not(.du-foundation-shortcut) { flex: 1; }
 .du-companion-tray-foot > button > .du-foundation-shortcut { color: var(--du-faint); font-size: var(--du-text-xs); }
 .du-companion-tray-foot > button:hover { background-color: var(--du-hover); }

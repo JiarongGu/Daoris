@@ -61,7 +61,7 @@ button.du-media-asset-main:disabled {
 .du-media-asset-main:focus-visible {
   outline: 2px solid var(--du-accent);
   outline-offset: -2px;
-  border-radius: calc(var(--du-radius) - 1px);
+  border-radius: var(--du-radius-md);
 }
 
 .du-media-asset-thumb {
@@ -111,7 +111,7 @@ button.du-media-asset-main:disabled {
   min-width: 0;
   padding: var(--du-space-2) var(--du-space-3);
   font-size: var(--du-text-sm);
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
 }
 
 .du-media-asset-text > small {
@@ -132,7 +132,7 @@ button.du-media-asset-main:disabled {
   top: var(--du-space-1);
   right: var(--du-space-1);
   display: flex;
-  gap: 2px;
+  gap: var(--du-space-half);
   opacity: 0;
   transition: opacity var(--du-fast) var(--du-ease);
 }

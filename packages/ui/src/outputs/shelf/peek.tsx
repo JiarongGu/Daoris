@@ -4,6 +4,8 @@ import { DisplayBoundary } from "../../displays/index.ts";
 import { filed, Markdown, spoken, type ArticleParts } from "../../documents/index.ts";
 import { useLatestRef } from "../../foundation/hooks.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 export type ShelfPeek =
   | { type: "image"; src: string }

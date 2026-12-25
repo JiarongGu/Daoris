@@ -7,6 +7,8 @@ import { Emblem, Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits
 import { FormDialog } from "../parts/fields.tsx";
 import { Badge, Button, Icon, IconButton, Menu, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
 import { IdentityMark } from "./IdentitySwitcher.tsx";
+import "../styles/base.css";
+import "../styles/people.css";
 
 export interface IdentityListProps {
   identities: readonly Identity[];
@@ -70,7 +72,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
               {list.map((one) => {
                 const here = one.id === current, entries = menu(one);
                 return (
-                  <Item key={one.id} aria-current={here || undefined} mark={<IdentityMark identity={one} size={34} />} title={<span>{one.name}</span>}
+                  <Item key={one.id} aria-current={here || undefined} mark={<IdentityMark identity={one} size="md" />} title={<span>{one.name}</span>}
                     tags={<>{here && <Badge size="sm" tone="accent">{w.here}</Badge>}{one.preferred && <Badge size="sm" icon="star">{w.preferred}</Badge>}{one.managed && <ManagedMark managed={one.managed} />}</>}
                     detail={[one.handle && <Handle>{one.handle}</Handle>, one.role, one.plan, one.members !== undefined && w.members(one.members)]}
                     below={<>{one.blocked && <span className="du-identity-note" data-tone="warning">{one.blocked}</span>}<Trouble of={report} at={one.id} /></>}

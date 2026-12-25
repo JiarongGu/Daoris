@@ -2,6 +2,7 @@
 import { duration, elapsed, timerText, useNow } from "../core/clock";
 import { useWords } from "../provider";
 import type { Moment } from "../types";
+import "../base.css";
 
 export function Elapsed({ from, to, live, prefix }: { from?: Moment; to?: Moment; live?: boolean; prefix?: (time: string) => string }) {
   const words = useWords(), now = useNow(!!live && from !== undefined), ms = elapsed(from, to, now);

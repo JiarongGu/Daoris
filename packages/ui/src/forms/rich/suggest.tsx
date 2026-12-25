@@ -12,6 +12,8 @@ import type { Loader, Option } from "../select/options.ts";
 import { atom, isCaret, plainOf } from "./model.ts";
 import type { BlockType, Point } from "./model.ts";
 import type { RichState, RichStore } from "./store.ts";
+import "../styles/base.css";
+import "../styles/select.css";
 
 export interface TriggerContext {
   store: RichStore;

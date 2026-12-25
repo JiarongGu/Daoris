@@ -9,6 +9,8 @@ import { before, type TerminalPlace, type TerminalSpan } from "../core/terminal-
 import { Menu, type MenuAnchor, type MenuEntry } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
 import { TerminalLineRow } from "./row.tsx";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 /** 一行里前 `count` 个字在画面上到哪里为止。 */
 function edgeOf(text: Element, count: number): number {

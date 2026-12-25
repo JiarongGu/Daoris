@@ -8,7 +8,6 @@ import { cx, isComposing } from "../../foundation/utils.ts";
 import type { ModelOption, RunChoice } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { ModelCatalogue, type ModelCatalogueProps } from "./ModelCatalogue.tsx";
-import "../../forms/styles/index.css";
 
 export interface ModelFieldProps extends ControlProps, Pick<ModelCatalogueProps, "models" | "makers" | "recent" | "onName" | "efforts"> {
   value: string | undefined;
@@ -44,7 +43,7 @@ export function ModelField({ models, makers, recent, onName, efforts, value, eff
           <span id={text} className={cx("du-forms-select-label", name === undefined && "du-forms-hintish")}>{name ?? placeholder ?? words.model.choose}</span>
         </button>
         {onClear && value !== undefined && !still && <IconButton size="xs" icon="close" label={forms.clear} tabIndex={-1} onClick={clear} className="du-forms-clear" />}
-        <span className="du-forms-select-arrow" aria-hidden="true"><Icon name="chevronUpDown" size={14} /></span>
+        <span className="du-forms-select-arrow" aria-hidden="true"><Icon name="chevronUpDown" size="sm" /></span>
       </div>
       <ModelCatalogue open={open} onOpenChange={setOpen} start={start} models={models} makers={makers} recent={recent} onName={onName} efforts={efforts} value={{ model: value ?? "", ...(effort === undefined ? {} : { effort }) }}
         onChange={choice => { const model = models.find(item => item.id === choice.model); if (model) onPick(model, choice); }} />

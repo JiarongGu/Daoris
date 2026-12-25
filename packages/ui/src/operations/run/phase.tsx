@@ -5,7 +5,8 @@ import { glyphs } from "../../foundation/glyphs.ts";
 import { useWords } from "../settings.tsx";
 import type { Phase, RunData, Tone } from "../types.ts";
 import { Countdown } from "../parts/bits.tsx";
-import { cx, Icon, StateMark, type IconName, Badge, GlyphDrawing, type Glyph } from "../parts/shared.ts";
+import { cx, Icon, StateMark, type IconName, type IconSize, Badge, GlyphDrawing, type Glyph } from "../parts/shared.ts";
+import "../base.css";
 import "./run.css";
 
 const shared: Partial<Record<Phase, RunState>> = {
@@ -29,12 +30,12 @@ export const phaseTone: Record<Phase, Tone> = {
 
 export interface PhaseMarkProps {
   phase: Phase;
-  size?: number;
+  size?: IconSize;
   /** 旁边没有字时，让读屏说出状态。 */
   label?: boolean;
 }
 
-export function PhaseMark({ phase, size = 16, label }: PhaseMarkProps) {
+export function PhaseMark({ phase, size = "md", label }: PhaseMarkProps) {
   const words = useWords(), known = shared[phase], says = words.phases[phase];
   return (
     <span className={cx("du-operations-phase", `du-operations-phase-${phase}`)} data-tone={phaseTone[phase]} {...(label ? { role: "img", "aria-label": says, title: says } : { "aria-hidden": true })}>
@@ -46,7 +47,7 @@ export function PhaseMark({ phase, size = 16, label }: PhaseMarkProps) {
 /** 记号加状态的名字。 */
 export function PhaseTag({ phase }: { phase: Phase }) {
   const words = useWords();
-  return <Badge tone={phaseTone[phase]} icon={<PhaseMark phase={phase} size={13} />}>{words.phases[phase]}</Badge>;
+  return <Badge tone={phaseTone[phase]} icon={<PhaseMark phase={phase} size="sm" />}>{words.phases[phase]}</Badge>;
 }
 
 const holdIcon: Record<NonNullable<RunData["hold"]>["reason"], IconName> = {
@@ -67,7 +68,7 @@ export function RunNotice({ run, action, onDue }: RunNoticeProps) {
   if (!hold && !problem) return null;
   return (
     <div className="du-operations du-operations-notice" data-tone={problem ? "danger" : phaseTone[run.phase]} role={problem ? "alert" : "status"}>
-      <Icon name={problem ? "alert" : holdIcon[hold!.reason]} size={16} />
+      <Icon name={problem ? "alert" : holdIcon[hold!.reason]} size="md" />
       <span>{problem ?? hold!.text}{!problem && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} {...(onDue ? { onDone: onDue } : {})} /></>}</span>
       {action && <div className="du-operations-acts">{action}</div>}
     </div>

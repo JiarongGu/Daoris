@@ -9,6 +9,8 @@ import { isWithinHours, OFFICE_HOURS, type Span, type WeekHours } from "./core/h
 import { offsetAt, offsetLabel, toInstant, toWall, zoneCity } from "./core/zones.ts";
 import { isComposing, trackPointer, useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useNow } from "./parts/settings.tsx";
+import "./styles/base.css";
+import "./styles/planning.css";
 
 export type PlannerPlace = {
   zone: string;

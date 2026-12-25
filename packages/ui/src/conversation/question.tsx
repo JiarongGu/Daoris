@@ -28,7 +28,7 @@ export function QuestionCard({ question, onAnswer, onLink, size }: QuestionCardP
 
   if (state !== "waiting") {
     const said = given && [...options.filter(option => given.options.includes(option.id)).map(option => option.label), ...given.text ? [given.text] : []];
-    return <div className="du-conversation du-conversation-settled" data-size={scale}><StateMark state={state === "answered" ? "done" : "stopped"} size={15} />
+    return <div className="du-conversation du-conversation-settled" data-size={scale}><StateMark state={state === "answered" ? "done" : "stopped"} size="md" />
       <p><span>{state === "withdrawn" ? say.withdrawn : given?.delegated ? say.delegated : say.answered}</span><span data-part="title">{title}</span>{said && said.length > 0 && <b data-part="answer">{words.list(said)}</b>}</p></div>;
   }
 
@@ -56,13 +56,13 @@ export function QuestionCard({ question, onAnswer, onLink, size }: QuestionCardP
   };
   const row = (option: { id: string; label: string; detail?: string; recommended?: boolean; disabled?: string }, n: number) => <label key={option.id} className="du-conversation-option" data-picked={picked.includes(option.id) || undefined} data-disabled={option.disabled ? true : undefined} title={option.disabled}>
     <input type={multiple ? "checkbox" : "radio"} name={name} checked={picked.includes(option.id)} disabled={!onAnswer || !!option.disabled || answer.busy} onChange={() => choose(option.id)} />
-    <span className="du-conversation-option-mark" data-many={multiple || undefined}>{multiple && <Icon name="check" size={12} />}</span>
+    <span className="du-conversation-option-mark" data-many={multiple || undefined}>{multiple && <Icon name="check" size="xs" />}</span>
     <span className="du-conversation-option-words" data-part={`option/${option.id}`}><span>{option.label}{option.recommended && <Badge tone="accent">{say.recommended}</Badge>}</span>{(option.detail || option.disabled) && <small>{option.disabled ?? option.detail}</small>}</span>
     {n < 9 && option.id !== own && <kbd aria-hidden="true">{n + 1}</kbd>}
   </label>;
 
   return <section className="du-conversation du-conversation-card du-conversation-asking" data-waits data-question={id} data-size={scale} aria-labelledby={heading} onKeyDown={keyed}>
-    <header><Badge tone="warning" icon={<StateMark state="needs-you" size={11} />}>{say.waiting}</Badge><ParticipantName who={from} model={false} /></header>
+    <header><Badge tone="warning" icon={<StateMark state="needs-you" size="xs" />}>{say.waiting}</Badge><ParticipantName who={from} model={false} /></header>
     <h4 id={heading} data-part="title">{title}</h4>
     {detail && <Prose part="detail" text={detail} onLink={onLink} size={scale} />}
     {options.length > 0 && <div className="du-conversation-options" role={multiple ? "group" : "radiogroup"} aria-labelledby={heading}>{options.map(row)}{withOwn && row({ id: own, label: say.own }, 9)}</div>}

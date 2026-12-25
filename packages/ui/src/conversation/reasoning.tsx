@@ -33,7 +33,7 @@ export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt },
   const peek = live && !open && has ? previewText(text.slice(-360).replace(/^\S*\s/, "")) : "";
   const line = <><span className={cx(live && "du-conversation-shimmer")}>{said}</span>{live && <Elapsed from={startedAt} live />}</>;
   return <div className="du-conversation du-conversation-reasoning" data-state={state} data-size={scale}>
-    {has ? <button type="button" className="du-conversation-reasoning-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button>
+    {has ? <button type="button" className="du-conversation-reasoning-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
       : <p className="du-conversation-reasoning-line">{line}</p>}
     {peek && <p className="du-conversation-reasoning-peek" aria-hidden="true"><span>{peek}</span></p>}
     {has && <Fold open={open} id={id}><Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-reasoning-body" tabIndex={0} role="group" aria-label={words.reasoning.doneUntimed}

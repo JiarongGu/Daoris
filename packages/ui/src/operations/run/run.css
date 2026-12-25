@@ -6,20 +6,20 @@
 .du-operations-phase[data-tone="success"] { color: var(--du-success); }
 .du-operations-phase[data-tone="info"] { color: var(--du-info); }
 .du-operations-phase .du-conversation-mark { color: inherit; }
-:is(.du-operations-phase-recovering, .du-operations-phase-pausing, .du-operations-phase-stopping) > svg { animation: du-operations-breathe 1.6s ease-in-out infinite; }
+:is(.du-operations-phase-recovering, .du-operations-phase-pausing, .du-operations-phase-stopping) > svg { animation: var(--du-motion-breathe); }
 
-.du-operations-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 12px; border-radius: var(--du-radius); background-color: var(--_soft); color: var(--_ink); }
+.du-operations-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-2h); padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--_soft); color: var(--_ink); }
 .du-operations-notice > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---- 控制 ---- */
-.du-operations-controls { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.du-operations-controls { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-2); }
 .du-operations-controls[data-look="compact"] { flex-wrap: nowrap; gap: 0; }
 
 /* ---- 列表 ---- */
 .du-operations-runs { container: du-operations-runs / inline-size; position: relative; }
-.du-operations-runs-find { padding: 0 8px 8px; }
+.du-operations-runs-find { padding: 0 var(--du-space-2) var(--du-space-2); }
 .du-operations-runs-group > h4 { margin: 0; }
-.du-operations-runs-group > h4 > button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 8px 5px; border: 0; background: none; color: var(--du-subtle); cursor: pointer; font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); text-align: start; }
+.du-operations-runs-group > h4 > button { display: flex; align-items: center; gap: var(--du-space-1h); width: 100%; padding: var(--du-space-2h) var(--du-space-2) var(--du-space-1); border: 0; background: none; color: var(--du-subtle); cursor: pointer; font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); text-align: start; }
 .du-operations-runs-group > h4 > button:disabled { cursor: default; }
 .du-operations-runs-group > h4 span { color: var(--du-faint); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-normal); }
 .du-operations-chevron { transition: transform var(--du-normal) var(--du-ease); }
@@ -29,51 +29,51 @@
 .du-operations-run:hover { background-color: var(--du-hover); }
 .du-operations-run[data-current] { --_row: color-mix(in srgb, var(--du-ink) 7.5%, var(--du-surface)); background-color: var(--du-selected); }
 .du-operations-run[data-picked] { --_row: color-mix(in srgb, var(--du-accent-soft) 70%, var(--du-surface)); background-color: var(--_row); }
-.du-operations-run-pick { display: inline-flex; padding-inline-start: 8px; transition: opacity var(--du-fast); }
+.du-operations-run-pick { display: inline-flex; padding-inline-start: var(--du-space-2); transition: opacity var(--du-fast); }
 /* 勾选框平时不出声：指针或焦点到了这一行、或者已经选了几个，才露出来 */
 @media (hover: hover) { .du-operations-runs:not([data-picking]) .du-operations-run:not(:hover, :focus-within) > .du-operations-run-pick { opacity: 0; } }
-.du-operations-run-open { grid-column: 2; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 7px 10px 7px 8px; border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
+.du-operations-run-open { grid-column: 2; display: flex; align-items: center; gap: var(--du-space-2h); width: 100%; min-width: 0; padding: var(--du-space-2) var(--du-space-2h) var(--du-space-2) var(--du-space-2); border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; font: inherit; text-align: start; }
 /* 焦点画在整行上，不只围住文字那一段 */
 .du-operations-run > .du-operations-run-open:focus-visible { outline: none; }
 .du-operations-run:has(> .du-operations-run-open:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: -2px; }
 .du-operations-run-words { display: grid; flex: 1; min-width: 0; }
-.du-operations-run-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: var(--du-weight-medium); }
+.du-operations-run-title { display: flex; align-items: center; gap: var(--du-space-1h); min-width: 0; font-weight: var(--du-weight-medium); }
 .du-operations-run-now { overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .du-operations-run-now[data-bad] { color: var(--du-danger-ink); }
-.du-operations-run-side { display: flex; flex: none; align-items: center; gap: 12px; color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-operations-run-count { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
-.du-operations-run-progress { display: flex; align-items: center; gap: 7px; width: 92px; font-variant-numeric: tabular-nums; }
+.du-operations-run-side { display: flex; flex: none; align-items: center; gap: var(--du-space-3); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-operations-run-count { display: inline-flex; align-items: center; gap: var(--du-space-1); font-variant-numeric: tabular-nums; }
+.du-operations-run-progress { display: flex; align-items: center; gap: var(--du-space-2); width: 92px; font-variant-numeric: tabular-nums; }
 .du-operations-run-time { min-width: 4.5em; text-align: end; }
 .du-operations-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background-color: var(--du-accent); }
 
 /* 操作平时让位给时间；指针来了、键盘走到了、触屏上，它才出现 */
-.du-operations-run-acts { position: absolute; inset-block: 0; inset-inline-end: 6px; display: flex; align-items: center; padding-inline-start: 28px; border-radius: inherit; background: linear-gradient(to right, transparent, var(--_row) 24px); opacity: 0; pointer-events: none; transition: opacity var(--du-fast); }
+.du-operations-run-acts { position: absolute; inset-block: 0; inset-inline-end: 6px; display: flex; align-items: center; padding-inline-start: var(--du-space-8); border-radius: inherit; background: linear-gradient(to right, transparent, var(--_row) 24px); opacity: 0; pointer-events: none; transition: opacity var(--du-fast); }
 .du-operations-run-acts:empty { display: none; }
 .du-operations-run:is(:hover, :focus-within, :has([aria-expanded="true"])) > .du-operations-run-acts { opacity: 1; pointer-events: auto; }
-.du-operations-run-problem { grid-column: 1 / -1; padding: 0 8px 8px; }
+.du-operations-run-problem { grid-column: 1 / -1; padding: 0 var(--du-space-2) var(--du-space-2); }
 
 @media (hover: none) {
   .du-operations-run { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .du-operations-run-acts { position: static; padding: 0 6px 0 0; background: none; opacity: 1; pointer-events: auto; }
+  .du-operations-run-acts { position: static; padding: 0 var(--du-space-1h) 0 0; background: none; opacity: 1; pointer-events: auto; }
 }
 
-@container du-operations-runs (max-width: 460px) {
+@container du-operations-runs (max-width: 420px) {
   .du-operations-run-progress, .du-operations-run-count { display: none; }
-  .du-operations-run-side { gap: 8px; }
+  .du-operations-run-side { gap: var(--du-space-2); }
 }
 
-.du-operations-batch { position: sticky; z-index: var(--du-z-sticky); bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 4px 4px; padding: 8px 8px 8px 14px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-raised); box-shadow: var(--du-shadow-2); animation: du-operations-in var(--du-normal) var(--du-ease); }
+.du-operations-batch { position: sticky; z-index: var(--du-z-sticky); bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); margin: var(--du-space-2h) var(--du-space-1) var(--du-space-1); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-3h); border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-raised); box-shadow: var(--du-shadow-2); animation: var(--du-motion-rise); }
 .du-operations-batch > strong { flex: 1 0 auto; font-weight: var(--du-weight-medium); }
 .du-operations-batch > .du-operations-problem { flex: 1 0 100%; }
 
-.du-operations-skeleton { display: grid; gap: 18px; padding: 14px 12px; }
-.du-operations-skeleton > span { display: flex; align-items: center; gap: 12px; animation: du-operations-breathe 1.8s ease-in-out infinite; }
-.du-operations-skeleton i { height: 10px; border-radius: 5px; background-color: color-mix(in srgb, var(--du-ink) 10%, transparent); }
+.du-operations-skeleton { display: grid; gap: var(--du-space-5); padding: var(--du-space-3h) var(--du-space-3); }
+.du-operations-skeleton > span { display: flex; align-items: center; gap: var(--du-space-3); animation: var(--du-motion-breathe); }
+.du-operations-skeleton i { height: 10px; border-radius: var(--du-radius-xs); background-color: color-mix(in srgb, var(--du-ink) 10%, transparent); }
 .du-operations-skeleton i:first-child { width: 16px; height: 16px; border-radius: 50%; }
 
 /* ---- 总数 ---- */
-.du-operations-counts { display: flex; flex-wrap: wrap; gap: 4px; }
-.du-operations-counts > :is(button, div) { display: flex; align-items: baseline; gap: 6px; padding: 5px 12px; border: 1px solid transparent; border-radius: var(--du-radius-full); background: none; color: var(--du-subtle); font: inherit; }
+.du-operations-counts { display: flex; flex-wrap: wrap; gap: var(--du-space-1); }
+.du-operations-counts > :is(button, div) { display: flex; align-items: baseline; gap: var(--du-space-1h); padding: var(--du-space-1) var(--du-space-3); border: 1px solid transparent; border-radius: var(--du-radius-full); background: none; color: var(--du-subtle); font: inherit; }
 .du-operations-counts > button { cursor: pointer; transition: background-color var(--du-fast); }
 .du-operations-counts > button:hover { background-color: var(--du-hover); }
 .du-operations-counts > button[aria-pressed="true"] { border-color: var(--du-line); background-color: var(--du-surface); color: var(--du-ink); }
@@ -83,17 +83,17 @@
 .du-operations-counts [data-some][data-group="active"] strong { color: var(--du-accent-ink); }
 
 /* ---- 会话头部 ---- */
-.du-operations-header { container: du-operations-header / inline-size; display: grid; gap: 10px; }
+.du-operations-header { container: du-operations-header / inline-size; display: grid; gap: var(--du-space-2h); }
 .du-operations-header-above { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-operations-header-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 20px; }
+.du-operations-header-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--du-space-2h) var(--du-space-5); }
 .du-operations-header-words { flex: 1 1 280px; min-width: 0; }
-.du-operations-header-words > h2 { margin-bottom: 8px; font-size: var(--du-text-xl); line-height: 1.35; overflow-wrap: anywhere; }
-.du-operations-header-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; color: var(--du-subtle); }
-.du-operations-header-facts > :is(span, button):not(.du-foundation-badge) { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.du-operations-header-facts > button { margin: -2px -5px; padding: 2px 5px; border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; cursor: pointer; font: inherit; }
+.du-operations-header-words > h2 { margin-bottom: var(--du-space-2); font-size: var(--du-text-xl); line-height: var(--du-leading-tight); overflow-wrap: anywhere; }
+.du-operations-header-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-3h); color: var(--du-subtle); }
+.du-operations-header-facts > :is(span, button):not(.du-foundation-badge) { display: inline-flex; align-items: center; gap: var(--du-space-1); min-width: 0; }
+.du-operations-header-facts > button { margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1) * -1); padding: var(--du-space-half) var(--du-space-1); border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; cursor: pointer; font: inherit; }
 .du-operations-header-facts > button:hover { background-color: var(--du-hover); color: var(--du-ink); }
-.du-operations-header-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.du-operations-header-progress { display: flex; align-items: center; gap: 12px; color: var(--du-subtle); }
+.du-operations-header-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
+.du-operations-header-progress { display: flex; align-items: center; gap: var(--du-space-3); color: var(--du-subtle); }
 .du-operations-header-progress > .du-foundation-meter { flex: 0 1 180px; }
 .du-operations-header-progress > :last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -103,7 +103,7 @@
 .du-operations-stages > li { position: relative; flex: 1 1 0; min-width: 0; }
 .du-operations-stages > li:not(:last-child)::after { position: absolute; top: 18px; inset-inline: 36px 4px; height: 1.5px; background-color: var(--du-line-strong); content: ""; }
 .du-operations-stages > li[data-state="done"]:not(:last-child)::after { background-color: var(--du-accent); }
-.du-operations-stages > li > :is(button, div) { display: grid; gap: 7px; width: 100%; padding: 6px; border: 0; border-radius: var(--du-radius); background: none; color: inherit; font: inherit; text-align: start; }
+.du-operations-stages > li > :is(button, div) { display: grid; gap: var(--du-space-2); width: 100%; padding: var(--du-space-1h); border: 0; border-radius: var(--du-radius); background: none; color: inherit; font: inherit; text-align: start; }
 .du-operations-stages > li > button { cursor: pointer; }
 .du-operations-stages > li > button:hover { background-color: var(--du-hover); }
 .du-operations-stages > li[data-current] > button { background-color: var(--du-selected); }
@@ -112,28 +112,24 @@
 [data-state="now"] > * > .du-operations-stage-mark { border-color: var(--du-accent); box-shadow: 0 0 0 4px var(--du-accent-soft); color: var(--du-accent-ink); }
 [data-state="failed"] > * > .du-operations-stage-mark { border-color: var(--du-danger); background-color: var(--du-danger); color: var(--du-on-danger); }
 [data-state="blocked"] > * > .du-operations-stage-mark { border-color: var(--du-warning); color: var(--du-warning-ink); }
-.du-operations-stage-words { display: grid; min-width: 0; padding-inline-end: 10px; }
+.du-operations-stage-words { display: grid; min-width: 0; padding-inline-end: var(--du-space-2h); }
 .du-operations-stage-words > span { font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
-.du-operations-stage-words > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--du-subtle); }
+.du-operations-stage-words > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--du-space-1); color: var(--du-subtle); }
 .du-operations-stages > li:is([data-state="todo"], [data-state="skipped"]) .du-operations-stage-words > span { color: var(--du-subtle); font-weight: var(--du-weight-normal); }
 
-@container du-operations-stages (max-width: 520px) {
+@container du-operations-stages (max-width: 560px) {
   .du-operations-stages { flex-direction: column; }
-  .du-operations-stages > li > :is(button, div) { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-bottom: 12px; }
+  .du-operations-stages > li > :is(button, div) { grid-template-columns: auto minmax(0, 1fr); gap: var(--du-space-3); padding-bottom: var(--du-space-3); }
   .du-operations-stages > li:not(:last-child)::after { inset: 34px auto -4px 17px; width: 1.5px; height: auto; }
 }
 
 /* ---- 退回点 ---- */
-.du-operations-points { padding-inline: 16px; }
-.du-operations-points > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; }
+.du-operations-points { padding-inline: var(--du-space-4); }
+.du-operations-points > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--du-space-2h); padding-block: var(--du-space-2); }
 .du-operations-points > li > i { width: 9px; height: 9px; margin-inline: auto; border: 1.5px solid var(--du-line-strong); border-radius: 50%; background-color: var(--du-surface); z-index: 1; }
 .du-operations-points > li[data-current] > i { border-color: var(--du-accent); background-color: var(--du-accent); box-shadow: 0 0 0 3px var(--du-accent-soft); }
 .du-operations-points > li:not(:last-child)::before { position: absolute; top: 50%; inset-inline-start: 5.5px; width: 1px; height: 100%; background-color: var(--du-line-strong); content: ""; }
-.du-operations-points-title { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.du-operations-points-title { display: flex; align-items: center; gap: var(--du-space-1h); overflow-wrap: anywhere; }
 .du-operations-points-title > svg { color: var(--du-accent); }
-.du-operations-points small { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--du-subtle); }
-.du-operations-points-acts { display: flex; align-items: center; gap: 2px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .du-operations-phase > svg, .du-operations-skeleton > span { animation: none !important; }
-}
+.du-operations-points small { display: flex; flex-wrap: wrap; gap: 0 var(--du-space-2h); color: var(--du-subtle); }
+.du-operations-points-acts { display: flex; align-items: center; gap: var(--du-space-half); }

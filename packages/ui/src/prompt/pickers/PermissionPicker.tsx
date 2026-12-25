@@ -9,6 +9,7 @@ import { PickerChip } from "../parts/chip.tsx";
 import { SwitchRow } from "../parts/controls.tsx";
 import type { PermissionMode, SwitchOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/options.css";
 import "../styles/pickers.css";
 
 export interface PermissionPickerProps {
@@ -42,7 +43,7 @@ export function PermissionPicker({ modes, value, onChange, switches = [], onSwit
       hint={current ? `${words.permission.title}：${current.name}` : words.permission.title} shortcut={cycles && next ? "shift+tab" : undefined} aria-label={words.permission.current(current?.name ?? value)} onOpenChange={() => setAsking(undefined)}
       panel={close => asking ? (
         <div className="du-prompt-confirm" role="alertdialog" aria-label={asking.confirm!.title}>
-          <Icon name="warning" size={20} /><b>{asking.confirm!.title}</b><p>{asking.confirm!.detail}</p>
+          <Icon name="warning" size="lg" /><b>{asking.confirm!.title}</b><p>{asking.confirm!.detail}</p>
           <div><Button size="sm" data-autofocus="" onClick={() => setAsking(undefined)}>{words.cancel}</Button><Button size="sm" variant="solid" tone="danger" onClick={() => { onChange(asking.id); close(); }}>{asking.confirm!.action}</Button></div>
         </div>
       ) : (

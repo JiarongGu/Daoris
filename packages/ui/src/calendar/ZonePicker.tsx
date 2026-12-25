@@ -7,6 +7,7 @@ import { isComposing, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings, useNow } from "./parts/settings.tsx";
 import { useShellIds, type FieldProps } from "./parts/Shell.tsx";
+import "./styles/base.css";
 
 export type ZonePickerProps = Pick<FieldProps, "label" | "hideLabel" | "help" | "error" | "size" | "disabled" | "name" | "className"> & {
   value?: string;
@@ -35,10 +36,10 @@ export function ZonePicker(props: ZonePickerProps) {
       <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</span>
       <button ref={button} type="button" className="du-calendar-zone-button" data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${label}：${zoneCity(value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>
-        <Icon name="globe" size={quiet ? 14 : 16} />
+        <Icon name="globe" size={quiet ? "sm" : "md"} />
         <span className="du-calendar-zone-name">{zoneCity(value)}</span>
         <span className="du-calendar-zone-detail">{quiet ? offsetLabel(offsetAt(instant, value)) : `${zoneTitle(value, instant)}，${offsetLabel(offsetAt(instant, value))}`}</span>
-        <Icon name="chevronDown" size={14} />
+        <Icon name="chevronDown" size="sm" />
       </button>
       <Popover open={open} anchor={button} onClose={() => setOpen(false)} label={label} className="du-calendar-zone-pop">
         <ZoneList value={value} favorites={favorites} instant={instant} clock={clock} onPick={(zone) => { setOpen(false); if (zone !== value) setValue(zone); }} />
@@ -86,7 +87,7 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
   return (
     <>
       <div className="du-calendar-search">
-        <Icon name="search" size={15} />
+        <Icon name="search" size="md" />
         <input data-autofocus="" className="du-calendar-input" role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-label="搜索时区" autoComplete="off"
           aria-activedescendant={items.length ? `${id}-${active}` : undefined} placeholder="搜城市、国家或 UTC+8" value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0); list.current?.scrollTo({ top: 0 }); }}

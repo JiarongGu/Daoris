@@ -5,6 +5,7 @@ import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { Layer } from "../core/layer.tsx";
 import "../styles/chip.css";
+import "../styles/composer.css";
 
 export type ChipTone = "neutral" | "accent" | "warning" | "danger";
 
@@ -27,10 +28,10 @@ export interface PromptChipProps extends Omit<ComponentPropsWithRef<"button">, "
 export function PromptChip({ icon, children, extra, tone = "neutral", bare, folds, opens, hint, shortcut, className, type = "button", ...rest }: PromptChipProps) {
   const button = (
     <button {...rest} type={type} data-tone={tone} className={cx("du-prompt-chip", bare && "du-prompt-chip-bare", folds && "du-prompt-chip-folds", className)}>
-      {renderIcon(icon, 16)}
+      {renderIcon(icon, "md")}
       {!bare && children !== undefined && <span className="du-prompt-chip-label">{children}</span>}
       {!bare && extra !== undefined && extra !== "" && <span className="du-prompt-chip-extra">{extra}</span>}
-      {opens && !bare && <Icon name="chevronDown" size={12} className="du-prompt-chip-arrow" />}
+      {opens && !bare && <Icon name="chevronDown" size="xs" className="du-prompt-chip-arrow" />}
     </button>
   );
   return hint ? <Hint content={hint} shortcut={shortcut} disabled={rest["aria-expanded"] === true}>{button}</Hint> : button;

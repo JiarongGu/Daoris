@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { isComposing } from "../../foundation/utils.ts";
 import type { DataColumn } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export interface EditState { key: string; column: string; start: string; problem?: string | undefined }
 

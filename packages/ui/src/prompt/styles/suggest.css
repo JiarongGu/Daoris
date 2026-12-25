@@ -1,20 +1,20 @@
 /* ---- 开头建议 ---- */
 .du-prompt-starters { container: du-prompt-starters / inline-size; width: 100%; min-width: 0; font-family: var(--du-font); font-size: var(--du-text-md); }
-.du-prompt-starters > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-bottom: 8px; color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-prompt-starters > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.du-prompt-starters > header { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-3); min-height: var(--du-row-md); margin-bottom: var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-prompt-starters > ul { display: grid; gap: var(--du-space-2); margin: 0; padding: 0; list-style: none; }
 .du-prompt-starters li { min-width: 0; }
 
 .du-prompt-starters li > button {
   display: flex;
   align-items: flex-start;
   box-sizing: border-box;
-  gap: 11px;
+  gap: var(--du-space-3);
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 13px 15px;
+  padding: var(--du-space-3) var(--du-space-4);
   border: 1px solid var(--du-line);
-  border-radius: 14px;
+  border-radius: var(--du-radius-lg);
   outline: none;
   background-color: var(--du-surface);
   color: var(--du-ink);
@@ -31,25 +31,25 @@
 .du-prompt-starter-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .du-prompt-starter-text small { color: var(--du-subtle); font-size: var(--du-text-sm); }
 
-@container du-prompt-starters (min-width: 520px) { .du-prompt-starters[data-look="cards"] > ul { grid-template-columns: 1fr 1fr; } }
+@container du-prompt-starters (min-width: 560px) { .du-prompt-starters[data-look="cards"] > ul { grid-template-columns: 1fr 1fr; } }
 
 .du-prompt-starters[data-look="chips"] > ul { display: flex; flex-wrap: wrap; justify-content: center; }
-.du-prompt-starters[data-look="chips"] li > button { align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: var(--du-radius-full); font-size: var(--du-text-sm); }
+.du-prompt-starters[data-look="chips"] li > button { align-items: center; gap: var(--du-space-2); min-height: var(--du-control-md); padding: 0 var(--du-space-3); border-radius: var(--du-radius-full); font-size: var(--du-text-sm); }
 .du-prompt-starters[data-look="chips"] .du-prompt-starter-icon { color: var(--du-subtle); }
 .du-prompt-starters[data-look="lines"] > ul { gap: 0; }
 .du-prompt-starters[data-look="lines"] li + li { border-top: 1px solid var(--du-line); }
-.du-prompt-starters[data-look="lines"] li > button { align-items: center; padding: 11px 8px; border: 0; border-radius: 9px; background: none; }
+.du-prompt-starters[data-look="lines"] li > button { align-items: center; padding: var(--du-space-3) var(--du-space-2); border: 0; border-radius: var(--du-radius-md); background: none; }
 .du-prompt-starters[data-look="lines"] li > button:hover { background-color: var(--du-hover); }
 .du-prompt-starters[data-look="lines"] li > button > svg { flex: none; color: var(--du-faint); }
 
 /* ---- 接着问 ---- */
-.du-prompt-follow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-family: var(--du-font); }
-.du-prompt-follow > button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; margin: 0; padding: 4px 12px 4px 10px; border: 1px solid var(--du-line); border-radius: 16px; outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; font-size: var(--du-text-sm); text-align: start; }
+.du-prompt-follow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-1h); font-family: var(--du-font); }
+.du-prompt-follow > button { display: inline-flex; align-items: center; gap: var(--du-space-1h); max-width: 100%; min-height: var(--du-row-md); margin: 0; padding: var(--du-space-1) var(--du-space-3) var(--du-space-1) var(--du-space-2h); border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; font-size: var(--du-text-sm); text-align: start; }
 .du-prompt-follow > button > svg { flex: none; color: var(--du-faint); }
 .du-prompt-follow > button:hover { border-color: var(--du-line-strong); background-color: var(--du-muted); }
 .du-prompt-follow > button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
-.du-prompt-follow > .du-prompt-follow-close { justify-content: center; width: 28px; min-height: 28px; padding: 0; border-color: transparent; background: none; }
-.du-prompt-follow > i { width: 132px; height: 32px; border-radius: 16px; background-color: var(--du-muted); animation: du-prompt-breathe 1.4s ease-in-out infinite; }
+.du-prompt-follow > .du-prompt-follow-close { justify-content: center; width: var(--du-control-sm); min-height: var(--du-control-sm); padding: 0; border-color: transparent; background: none; }
+.du-prompt-follow > i { width: 132px; height: 32px; border-radius: var(--du-radius-lg); background-color: var(--du-muted); animation: var(--du-motion-breathe); }
 .du-prompt-follow > i:nth-child(2) { width: 176px; animation-delay: 0.12s; }
 .du-prompt-follow > i:nth-child(3) { width: 108px; animation-delay: 0.24s; }
 
@@ -64,23 +64,21 @@
 
 /* ---- 提示词 ---- */
 .du-prompt-template { display: flex; flex-direction: column; min-height: 0; margin: 0; }
-.du-prompt-template > .du-prompt-menu-back { flex: none; margin: 6px 6px 0; width: calc(100% - 12px); }
+.du-prompt-template > .du-prompt-menu-back { flex: none; margin: var(--du-space-1h) var(--du-space-1h) 0; width: calc(100% - 12px); }
 .du-prompt-template > .du-prompt-menu-back:disabled { cursor: default; }
-.du-prompt-template-body { display: grid; gap: 11px; min-height: 0; padding: 8px 14px 14px; overflow-y: auto; }
-.du-prompt-template-blank { display: grid; gap: 5px; justify-items: start; }
+.du-prompt-template-body { display: grid; gap: var(--du-space-3); min-height: 0; padding: var(--du-space-2) var(--du-space-3h) var(--du-space-3h); overflow-y: auto; }
+.du-prompt-template-blank { display: grid; gap: var(--du-space-1); justify-items: start; }
 .du-prompt-template-blank > :last-child:not(.du-prompt-segments) { width: 100%; }
 .du-prompt-template-blank > span { color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-prompt-template-result { margin: 0; padding: 10px 12px; border-radius: 10px; background-color: var(--du-muted); font-size: var(--du-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
-.du-prompt-template-result mark { padding: 0 2px; border-radius: 4px; background: none; color: var(--du-accent-ink); }
+.du-prompt-template-result { margin: 0; padding: var(--du-space-2h) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-muted); font-size: var(--du-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-prompt-template-result mark { padding: 0 var(--du-space-half); border-radius: var(--du-radius-xs); background: none; color: var(--du-accent-ink); }
 .du-prompt-template-result mark[data-empty] { background-color: var(--du-accent-soft); }
-.du-prompt-template > footer { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--du-line); color: var(--du-subtle); }
-
-@media (prefers-reduced-motion: reduce) { .du-prompt-follow > i { animation: none; } }
+.du-prompt-template > footer { display: flex; align-items: center; justify-content: space-between; flex: none; gap: var(--du-space-2h); padding: var(--du-space-2) var(--du-space-3h); border-top: 1px solid var(--du-line); color: var(--du-subtle); }
 
 /* ---- 任务字段与快捷键 ---- */
-.du-prompt-fields { display: flex; flex-wrap: wrap; gap: 5px; }
-.du-prompt-fields .du-prompt-chip { height: 28px; max-width: 230px; border-color: var(--du-line); }
-.du-prompt-shortcuts { padding: 14px 16px; outline: none; }
-.du-prompt-shortcuts dl { display: grid; gap: 2px 28px; margin: 0; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); font-size: var(--du-text-sm); }
-.du-prompt-shortcuts dl > div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.du-prompt-fields { display: flex; flex-wrap: wrap; gap: var(--du-space-1); }
+.du-prompt-fields .du-prompt-chip { height: var(--du-control-sm); max-width: 230px; border-color: var(--du-line); }
+.du-prompt-shortcuts { padding: var(--du-space-3h) var(--du-space-4); outline: none; }
+.du-prompt-shortcuts dl { display: grid; gap: var(--du-space-half) var(--du-space-8); margin: 0; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); font-size: var(--du-text-sm); }
+.du-prompt-shortcuts dl > div { display: flex; align-items: center; justify-content: space-between; min-height: var(--du-row-md); }
 .du-prompt-shortcuts dd { margin: 0; }

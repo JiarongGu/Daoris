@@ -1,21 +1,21 @@
 .du-artifacts-compare { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background-color: var(--du-surface); color: var(--du-ink); font-size: var(--du-text-sm); }
-.du-artifacts-compare > header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-bottom: 1px solid var(--du-line); }
-.du-artifacts-compare-pick { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.du-artifacts-compare-pick select { height: var(--du-control-sm); max-width: 170px; border-color: var(--du-line); border-radius: 8px; }
+.du-artifacts-compare > header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-3); padding: var(--du-space-2) var(--du-space-3); border-bottom: 1px solid var(--du-line); }
+.du-artifacts-compare-pick { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; }
+.du-artifacts-compare-pick select { height: var(--du-control-sm); max-width: 170px; border-color: var(--du-line); border-radius: var(--du-radius-md); }
 .du-artifacts-compare-gap { flex: 1; }
 .du-artifacts-compare-body { flex: 1; min-height: 0; overflow: auto; }
-.du-artifacts-compare-same { margin: auto; padding: 32px; color: var(--du-subtle); }
+.du-artifacts-compare-same { margin: auto; padding: var(--du-space-8); color: var(--du-subtle); }
 
 .du-artifacts-compare-side { display: grid; flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1px; min-height: 0; background-color: var(--du-line); }
 .du-artifacts-compare-side figure { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0; background-color: var(--du-surface); }
-.du-artifacts-compare-side figcaption { flex: none; padding: 5px 12px; border-bottom: 1px solid var(--du-line); background-color: var(--du-sunken); color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-artifacts-compare-side figcaption { flex: none; padding: var(--du-space-1) var(--du-space-3); border-bottom: 1px solid var(--du-line); background-color: var(--du-sunken); color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-artifacts-compare-side figure > div { flex: 1; min-height: 0; overflow: auto; }
 
 .du-artifacts-swipe { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .du-artifacts-swipe-layer { position: absolute; inset: 0; overflow: hidden; background-color: var(--du-surface); }
 .du-artifacts-swipe-top { clip-path: inset(0 calc(100% - var(--_part)) 0 0); }
 .du-artifacts-swipe[data-dragging] .du-artifacts-swipe-layer { pointer-events: none; }
-.du-artifacts-swipe-label { position: absolute; top: 12px; padding: 1px 9px; border-radius: var(--du-radius-full); background-color: color-mix(in srgb, var(--du-raised) 90%, transparent); box-shadow: var(--du-shadow-1), 0 0 0 1px var(--du-line); font-size: var(--du-text-xs); pointer-events: none; transition: opacity var(--du-fast); }
+.du-artifacts-swipe-label { position: absolute; top: 12px; padding: 1px var(--du-space-2); border-radius: var(--du-radius-full); background-color: color-mix(in srgb, var(--du-raised) 90%, transparent); box-shadow: var(--du-shadow-1), 0 0 0 1px var(--du-line); font-size: var(--du-text-xs); pointer-events: none; transition: opacity var(--du-fast); }
 .du-artifacts-swipe-label[data-side="before"] { left: 12px; }
 .du-artifacts-swipe-label[data-side="after"] { right: 12px; }
 .du-artifacts-swipe-label[data-away] { opacity: 0; }

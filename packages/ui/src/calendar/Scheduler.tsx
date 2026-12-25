@@ -28,6 +28,8 @@ import { Agenda, YearGrid } from "./scheduler/lists.tsx";
 import { MonthGrid } from "./scheduler/MonthGrid.tsx";
 import { ScheduleContext, spanText, type Draft, type Resource, type ScheduleContextValue } from "./scheduler/shared.tsx";
 import { TimeGrid, type GridColumn } from "./scheduler/TimeGrid.tsx";
+import "./styles/base.css";
+import "./styles/schedule.css";
 
 export type ScheduleView = "day" | "days" | "workweek" | "week" | "month" | "agenda" | "year";
 
@@ -286,7 +288,7 @@ export function Scheduler(props: SchedulerProps) {
           </span>
           <button ref={title} type="button" className="du-calendar-toolbar-title" aria-haspopup="dialog" aria-expanded={jump} onClick={() => setJump(!jump)}>
             <strong aria-live="polite">{heading}</strong>
-            {(view === "week" || view === "workweek") && <span>第 {isoWeek(date).week} 周</span>}<Icon name="chevronDown" size={14} />
+            {(view === "week" || view === "workweek") && <span>第 {isoWeek(date).week} 周</span>}<Icon name="chevronDown" size="sm" />
           </button>
           <Popover open={jump} anchor={title} onClose={() => setJump(false)} label="跳到某天">
             <Calendar value={date} autoFocus label="跳到某天" weekStart={weekStart} onChange={(next) => { if (next) setDate(next); setJump(false); }} />
@@ -304,7 +306,7 @@ export function Scheduler(props: SchedulerProps) {
           </span>
         </header>
         {failure && (
-          <div className="du-calendar-banner" role="alert"><Icon name="warning" size={15} />
+          <div className="du-calendar-banner" role="alert"><Icon name="warning" size="md" />
             <span>“{eventTitle(failure.change.kind === "remove" ? failure.change.before : failure.change.event)}”没有存下来：{failure.reason}</span>
             <TextButton onClick={() => void commit(failure.change)}>再试一次</TextButton>
             <TextButton onClick={() => setFailure(null)}>放弃这次改动</TextButton>
@@ -316,7 +318,7 @@ export function Scheduler(props: SchedulerProps) {
           </div>
         )}
         {error ? (
-          <div className="du-calendar-state du-calendar-schedule-body" role="alert"><Icon name="warning" size={20} /><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>再试一次</Button>}</div>
+          <div className="du-calendar-state du-calendar-schedule-body" role="alert"><Icon name="warning" size="lg" /><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>再试一次</Button>}</div>
         ) : (
           <div className="du-calendar-schedule-body" data-loading={loading ? "" : undefined}>
             {columns.length > 0 && <TimeGrid columns={columns} occurrences={occurrences} extraZones={extraZones} startHour={startHour} />}

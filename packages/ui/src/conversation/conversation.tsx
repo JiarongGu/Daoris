@@ -61,7 +61,7 @@ export function ConversationHeader({ title, detail, people = [], state, onRename
   const entries: MenuEntry[] = [...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, keys: "F2", onSelect: () => setNaming(true) }] : [], ...menu];
   return <header className="du-conversation du-conversation-header" data-size={scale} onKeyDown={event => { if (event.key === "F2" && onRename && !naming) { event.preventDefault(); setNaming(true); } }}>
     {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
-    {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size={24} /> : <ParticipantMark who={people[0]!} size={28} label />}</span>}
+    {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size="sm" /> : <ParticipantMark who={people[0]!} size="md" label />}</span>}
     <div className="du-conversation-header-words" data-marked={mark !== undefined && !naming || undefined}>
       {naming && onRename ? <NameField name={title} label={say.renameLabel} onSave={onRename} onClose={() => { back.current = true; setNaming(false); }} />
         : <h2>{mark && <StateMark state={mark} label />}{onRename ? <button ref={name} type="button" title={say.rename} onClick={() => setNaming(true)}>{shown}</button> : <span title={shown}>{shown}</span>}</h2>}

@@ -57,7 +57,7 @@ export function PickerDemo({ shelf }: { shelf: Shelf }) {
     error: state === "failed" ? "这个位置现在连不上。" : null,
     onRetry: () => setState("normal"),
     places: [
-      { id: root.id, name: root.name, icon: <Icon name="home" size={17} />, group: "位置" },
+      { id: root.id, name: root.name, icon: <Icon name="home" size="md" />, group: "位置" },
       { id: "market", name: "冬日市集", group: "位置" },
       { id: "photos", name: "现场照片", group: "常去" },
       { id: "posters", name: "海报", group: "常去" },

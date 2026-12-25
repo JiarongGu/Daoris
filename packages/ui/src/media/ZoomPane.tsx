@@ -5,6 +5,7 @@ import { cx, isTyping, pointIn, useDrag } from "./core/hooks.ts";
 import type { Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { useZoom, type ZoomControl } from "./core/zoom.ts";
+import "./styles/base.css";
 import "./styles/zoom.css";
 
 export interface ZoomPaneHandle {

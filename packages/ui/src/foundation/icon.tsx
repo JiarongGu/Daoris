@@ -8,27 +8,28 @@ export { iconNames, type Glyph, type GlyphParts, type IconName } from "./glyphs.
 /** 可以放图标的地方都收这两种：图标名，或者自己的元素（品牌标志、头像）。 */
 export type IconSource = IconName | ReactElement;
 
+/** 五档：12、14、16、20、24 像素。写 "1em" 就跟着文字走。 */
+export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "1em";
+
 export interface GlyphDrawingProps extends Omit<SVGProps<SVGSVGElement>, "name" | "children"> {
   glyph: Glyph;
-  /** 像素大小。默认 16；写 "1em" 就跟着文字走。 */
-  size?: number | "1em";
+  size?: IconSize;
   /** 图标单独表意时给它名字；旁边有字就不要给，默认对读屏隐藏。 */
   label?: string;
   spin?: boolean;
 }
 
 /** 小图标的线粗一点，大图标的线细一点，看起来才是同一支笔。 */
-const strokeFor = (size: number) => Number((1.5 * (20 / size) ** 0.45).toFixed(2));
+const strokes: Record<IconSize, number> = { xs: 1.89, sm: 1.76, md: 1.66, lg: 1.5, xl: 1.38, "1em": 1.66 };
 
 /** 把一组笔画画成图标。线粗、大小、读屏只在这里管，不论笔画写在哪个目录。 */
-export function GlyphDrawing({ glyph, size = 16, label, spin, className, ...rest }: GlyphDrawingProps) {
+export function GlyphDrawing({ glyph, size = "md", label, spin, className, ...rest }: GlyphDrawingProps) {
   const parts: GlyphParts = typeof glyph === "string" ? { line: glyph } : glyph;
-  const stroke = strokeFor(size === "1em" ? 16 : size);
+  const stroke = strokes[size];
   return (
     <svg
       viewBox="0 0 20 20"
-      width={size}
-      height={size}
+      data-size={size}
       fill="none"
       stroke="currentColor"
       strokeWidth={stroke}
@@ -67,7 +68,7 @@ export function extendIcons<Own extends Record<string, Glyph>>(own: Own) {
 }
 
 /** 把 IconSource 画出来；自带的元素原样返回。 */
-export function renderIcon(source: IconSource | undefined, size: number | "1em" = 16) {
+export function renderIcon(source: IconSource | undefined, size: IconSize = "md") {
   if (source === undefined) return null;
   return typeof source === "string" ? <Icon name={source} size={size} /> : source;
 }

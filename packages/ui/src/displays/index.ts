@@ -1,5 +1,3 @@
-import "./displays.css";
-
 // 面板：一个、一列、一次看一个、一行小牌子，以及界面上留给它们的位置
 export { DisplayPanel, type DisplayExtras, type DisplayPanelProps } from "./Panel.tsx";
 export {

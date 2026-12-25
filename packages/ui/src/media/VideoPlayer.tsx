@@ -9,6 +9,7 @@ import type { CaptionTrack, Chapter, Marker, Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { SeekBar } from "./SeekBar.tsx";
 import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./transport.tsx";
+import "./styles/base.css";
 import "./styles/video.css";
 
 /** 按时间画一帧。画布已按屏幕密度缩放，坐标就是 size 里的像素。 */
@@ -186,7 +187,7 @@ export function VideoPlayer({
           {onMarkerAdd && <IconButton icon="flag" label={words.markerAdd} shortcut="N" disabled={disabled} onClick={() => onMarkerAdd(deck.time())} />}
           {tracks.length > 0 && <Menu icon="captions" label={words.captions} pressed={chosen !== null} disabled={disabled} groups={captionGroups} onOpenChange={countMenu} />}
           <RateMenu deck={deck} disabled={disabled} />
-          {floatable && <IconButton icon={<Icon name="floating" size={18} />} label={words.floating} disabled={disabled} onClick={toggleFloat} />}
+          {floatable && <IconButton icon={<Icon name="floating" size="lg" />} label={words.floating} disabled={disabled} onClick={toggleFloat} />}
           <IconButton icon={mode === "inline" ? "expand" : "shrink"} label={mode === "inline" ? words.fullscreen : words.leaveFullscreen} shortcut="F" disabled={disabled} onClick={toggleFull} />
         </div>
       </div>

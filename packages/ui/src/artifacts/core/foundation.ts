@@ -2,5 +2,5 @@
 export {
   announce, Avatar, Badge, Button, chain, ConfirmButton, CopyButton, cx, Hint, hueOf, Icon, IconButton, initials, isComposing, mergeRefs, renderIcon, Shortcut, Spinner,
   useControlled, useCopy, useDelayed, useElementSize, useLatest, useNow, useReducedMotion, useRoving, useWords as useSharedWords,
-  type Align, type IconName, type IconSource, type Side,
+  type Align, type AvatarSize, type IconName, type IconSource, type Side,
 } from "../../foundation/index.ts";

@@ -28,6 +28,7 @@ import { usePromptWords } from "../words.tsx";
 import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerMode, ComposerShelf, type ComposerEditorProps, type ComposerProps } from "./Composer.tsx";
 import { useComposer, useComposerKey } from "./context.ts";
 import { SendControl, type SendControlProps } from "./SendControl.tsx";
+import "../styles/composer.css";
 
 export interface DictationCapability {
   state: VoiceState;
@@ -148,7 +149,7 @@ function Inside(props: PromptComposerProps) {
             {run && <RunPicker {...run} disabled={run.disabled ?? disabled} />}
             {end}
             {dictation && <DictateButton onStart={dictation.onStart} {...(dictation.onRelease ? { onRelease: dictation.onRelease } : {})} unavailable={disabled ? words.voice.problems.unsupported : dictation.unavailable} />}
-            <SendControl {...send} {...(onCall && !calling && !disabled ? { idle: <IconButton round variant="solid" tone="neutral" icon={<GlyphDrawing glyph={wave} size={18} />} label={words.voice.call} onClick={onCall} /> } : {})} />
+            <SendControl {...send} {...(onCall && !calling && !disabled ? { idle: <IconButton round variant="solid" tone="neutral" icon={<GlyphDrawing glyph={wave} size="lg" />} label={words.voice.call} onClick={onCall} /> } : {})} />
           </>} />
         {speaking && <DictationPanel state={dictation.state} {...(dictation.levels ? { levels: dictation.levels } : {})} onDiscard={dictation.onDiscard} onAccept={text => { editor.current?.insert(text, "voice"); dictation.onAccept(text); }}
           {...(dictation.onPause ? { onPause: dictation.onPause } : {})} {...(dictation.onResume ? { onResume: dictation.onResume } : {})} {...(dictation.onFinish ? { onFinish: dictation.onFinish } : {})} {...(dictation.onRetry ? { onRetry: dictation.onRetry } : {})} />}

@@ -13,6 +13,8 @@ import type { Path, PathValue } from "./paths.ts";
 import { isBlank } from "./rules.ts";
 import { FormStore } from "./store.ts";
 import type { FormOptions, FormState } from "./store.ts";
+import "../styles/base.css";
+import "../styles/field.css";
 
 /** 建一张表单。返回的对象身份不变，订阅哪一格就只在哪一格变化时重画。 */
 export function useForm<T extends object>(options: FormOptions<T>): FormStore<T> {
@@ -208,7 +210,7 @@ export function FormIssues<T extends object>({ form, className }: FormIssuesProp
   if (!shown || (!errors.length && failure === null)) return null;
   return (
     <div role="alert" className={cx("du-forms-issues", className)}>
-      <Icon name="alert" size={18} />
+      <Icon name="alert" size="lg" />
       <div>
         <strong>{failure !== null ? failure || words.submitFailed : words.errorCount(errors.length)}</strong>
         {errors.length ? (
@@ -251,9 +253,9 @@ export function FormBar<T extends object>({ form, submitLabel, discardLabel, alw
     <div className={cx("du-forms-bar", sticky && "is-sticky", className)}>
       <div className="du-forms-bar-state" role="status">
         {submitting ? (
-          <><Spinner size={14} />{words.saving}</>
+          <><Spinner size="sm" />{words.saving}</>
         ) : saved ? (
-          <span className="is-good"><Icon name="check" size={14} />{words.saved}</span>
+          <span className="is-good"><Icon name="check" size="sm" />{words.saved}</span>
         ) : dirty ? (
           <><i className="du-forms-dot" />{words.unsaved}</>
         ) : null}

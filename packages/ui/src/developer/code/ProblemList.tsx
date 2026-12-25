@@ -8,6 +8,8 @@ import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { PathLabel } from "./CodeBlock.tsx";
 import type { CodeDiagnostic } from "./CodeView.tsx";
+import "../styles/base.css";
+import "../styles/code.css";
 
 export interface Problem extends CodeDiagnostic { path: string }
 
@@ -99,11 +101,11 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
             <button
               key={kind} type="button" className="du-developer-chip" data-tone={kind} aria-pressed={!hidden.has(kind)} disabled={!counts[kind]}
               onClick={() => setHidden((before) => { const next = new Set(before); if (!next.delete(kind)) next.add(kind); return next; })}
-            ><Icon name={ICONS[kind]} size={13} />{words.severity[kind]}<b>{counts[kind]}</b></button>
+            ><Icon name={ICONS[kind]} size="sm" />{words.severity[kind]}<b>{counts[kind]}</b></button>
           ))}
         </div>
         <label className="du-developer-filter-field">
-          <Icon name="filter" size={14} />
+          <Icon name="filter" size="sm" />
           <input value={filter} placeholder={words.filterProblems} aria-label={words.filterProblems} onChange={(event) => setFilter(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Escape" && filter) { event.stopPropagation(); setFilter(""); } }} />
         </label>
@@ -122,7 +124,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
                 key={row.key} id={`${id}-${index}`} role="treeitem" aria-level={1} aria-expanded={!closed.has(row.path)} aria-selected={index === here}
                 data-row={index} className="du-developer-problem-file" onClick={() => { setAt(index); toggle(row.path); }}
               >
-                <Icon name={closed.has(row.path) ? "chevronRight" : "chevronDown"} size={14} /><PathLabel path={row.path} /><b>{row.count}</b>
+                <Icon name={closed.has(row.path) ? "chevronRight" : "chevronDown"} size="sm" /><PathLabel path={row.path} /><b>{row.count}</b>
               </div>
             ) : (
               <div
@@ -130,7 +132,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
                 className="du-developer-problem" data-tone={row.problem.severity} data-press={onOpen ? true : undefined}
                 onClick={() => { setAt(index); onOpen?.(row.problem); }}
               >
-                <Icon name={ICONS[row.problem.severity]} size={14} />
+                <Icon name={ICONS[row.problem.severity]} size="sm" />
                 <span className="du-developer-problem-text">
                   <span className="du-foundation-hidden">{words.severity[row.problem.severity]}</span>{row.problem.message}
                   {(row.problem.source || row.problem.code) && <small>{[row.problem.source, row.problem.code].filter(Boolean).join(" ")}</small>}

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { cx } from "../core/hooks";
 import { useWords } from "../provider";
+import "../base.css";
 
 export function Fold({ open, id, className, children }: { open: boolean; id?: string; className?: string; children: ReactNode }) {
   const [made, setMade] = useState(open);
@@ -17,5 +18,5 @@ export function FoldEnd({ id, label, onTurn }: { id?: string; label?: string; on
     const room = event.currentTarget.closest("[data-entry]") ?? event.currentTarget.closest(".du-conversation");
     onTurn();
     if (id) room?.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]:not([data-tail])`)?.focus({ preventScroll: true });
-  }}><Icon name="chevronUp" size={14} />{label ?? words.collapse}</button>;
+  }}><Icon name="chevronUp" size="sm" />{label ?? words.collapse}</button>;
 }

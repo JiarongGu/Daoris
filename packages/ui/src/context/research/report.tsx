@@ -14,6 +14,8 @@ import { Floating } from "../parts/floating.tsx";
 import { MenuButton } from "../parts/menu.tsx";
 import { ClaimList, SourceList, SourceMark } from "./sources.tsx";
 import { numberSources, reportMarkdown, type Report, type ReportBlock, type ReportClaim, type ReportRun, type ResearchSource } from "./types.ts";
+import "../parts/parts.css";
+import "../projects/projects.css";
 import "./research.css";
 
 export interface CitationProps {
@@ -168,7 +170,7 @@ export function ResearchReport({ report, sources, claims, writing, onOpenSource,
             {task.error && <Notice tone="danger" live>{task.error}</Notice>}
           </header>
           {report.summary && <p className="du-context-report-lead">{say(report.summary)}</p>}
-          {report.blocks.length === 0 && !writing ? <Empty art={<Icon name="fileText" size={24} />} title={w.empty} /> : report.blocks.map(draw)}
+          {report.blocks.length === 0 && !writing ? <Empty art={<Icon name="fileText" size="xl" />} title={w.empty} /> : report.blocks.map(draw)}
           {writing && <p role="status" className="du-context-writing">{w.writing}<i /><i /><i /></p>}
           {children}
         </article>

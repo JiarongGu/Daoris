@@ -5,6 +5,7 @@ import { useRoving } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/icon.tsx";
 import { cx, isComposing } from "../foundation/utils.ts";
 import "./draft.css";
+import "./rows.css";
 
 export interface SettingsConflict {
   /** 发生了什么，例如“编辑期间，这项设置已被改动”。 */
@@ -59,7 +60,7 @@ export function SettingsDraft({ children, onSave, onDiscard, busy, blocked, dirt
       <div className="du-preferences-draft-now">{conflict.now}</div>
     </Callout>}
     <div className="du-preferences-draft-foot">
-      <span role="status" className="du-preferences-draft-why">{!busy && blocked && <><Icon name="info" size={14} /> {blocked}</>}</span>
+      <span role="status" className="du-preferences-draft-why">{!busy && blocked && <><Icon name="info" size="sm" /> {blocked}</>}</span>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>{labels?.discard ?? "放弃"}</Button>
       <Button size="sm" variant="solid" busy={busy} disabledReason={busy ? undefined : blocked} onClick={onSave}>{busy ? labels?.saving ?? "保存中…" : labels?.save ?? "保存"}</Button>
     </div>

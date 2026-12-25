@@ -28,11 +28,11 @@ export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onD
         return (
           <li key={app.id} data-state={state}>
             <div className="du-companion-links-head">
-              <AppMark app={app} size={28} />
+              <AppMark app={app} size="md" />
               <div className="du-companion-links-words">
                 <b>{app.title ?? app.name}</b>
                 <span>
-                  {state === "connecting" ? <Spinner size={12} /> : <i aria-hidden="true" />}{words.links.states[state]}{scope && ` · ${scope}`}
+                  {state === "connecting" ? <Spinner size="xs" /> : <i aria-hidden="true" />}{words.links.states[state]}{scope && ` · ${scope}`}
                   {readAt !== undefined && going && <> · {words.links.readAt} <Timestamp at={readAt} /></>}
                 </span>
               </div>
@@ -70,7 +70,7 @@ export function SharingBar({ links, onStop, onOpen, className }: SharingBarProps
   const live = links.filter((link) => link.state === "live");
   if (live.length === 0) return null;
   const said = live.length === 1 ? words.window.about(live[0]!.app.title ?? live[0]!.app.name) : words.links.sharing(live.length);
-  const body = <><span className="du-companion-sharing-marks">{live.slice(0, 3).map(({ app }) => <AppMark key={app.id} app={app} size={18} />)}</span><span>{said}</span></>;
+  const body = <><span className="du-companion-sharing-marks">{live.slice(0, 3).map(({ app }) => <AppMark key={app.id} app={app} size="xs" />)}</span><span>{said}</span></>;
   return (
     <div role="status" className={cx("du-companion-sharing", className)}>
       {onOpen ? <button type="button" className="du-companion-sharing-say" onClick={onOpen}>{body}</button> : <span className="du-companion-sharing-say">{body}</span>}

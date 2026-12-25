@@ -10,6 +10,8 @@ import type { TableLayout } from "./layout.ts";
 import type { DataTableProps, TableModel } from "./model.ts";
 import { cellStyle, lineUp } from "./Row.tsx";
 import type { MoreRows } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export function TableNotice<Row>({ model, width }: { model: TableModel<Row>; width: number }) {
   const { status, error, onRetry, filtered, onClearFilters, empty } = model.props;

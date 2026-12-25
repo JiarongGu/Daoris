@@ -5,6 +5,8 @@ import { formatDate, formatDateTime, formatTime, dateOf, relativeDay, relativeTi
 import { toWall } from "./core/zones.ts";
 import { useLatest } from "./parts/hooks.ts";
 import { useCalendarSettings, useNow } from "./parts/settings.tsx";
+import "./styles/base.css";
+import "./styles/planning.css";
 
 export type RelativeTimeProps = {
   /** 毫秒数，或 ISO 时间 */

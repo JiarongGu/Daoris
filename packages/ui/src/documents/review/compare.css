@@ -16,7 +16,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--du-space-1);
-  min-height: 46px;
+  min-height: var(--du-control-lg);
   padding: var(--du-space-1h) var(--du-space-3) var(--du-space-1h) var(--du-space-4);
   border-bottom: 1px solid var(--du-line);
   font-size: var(--du-text-sm);

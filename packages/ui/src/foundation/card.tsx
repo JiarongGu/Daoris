@@ -39,12 +39,12 @@ export function Card({ title, description, icon, media, actions, footer, onPress
       <div className="du-foundation-card-inner">
         {(title || icon || actions) && (
           <header className="du-foundation-card-head">
-            {icon && <span className="du-foundation-card-icon">{renderIcon(icon, 18)}</span>}
+            {icon && <span className="du-foundation-card-icon">{renderIcon(icon, "lg")}</span>}
             <div className="du-foundation-card-words">
               {title && <div id={id} className="du-foundation-card-title">{heading}</div>}
               {description && <div className="du-foundation-card-description">{description}</div>}
             </div>
-            {selected && !actions && <Icon name="check" size={16} className="du-foundation-card-check" />}
+            {selected && !actions && <Icon name="check" size="md" className="du-foundation-card-check" />}
             {actions && <div className="du-foundation-card-actions">{actions}</div>}
           </header>
         )}
@@ -112,7 +112,7 @@ export function Stat({ label, value, unit, change, trend, tone = "neutral", note
         {unit && <span className="du-foundation-stat-unit">{unit}</span>}
         {change && (
           <span className={cx("du-foundation-stat-change", `du-foundation-status-${tone}`)}>
-            {trend && <Icon name={trend === "up" ? "arrowUp" : trend === "down" ? "arrowDown" : "minus"} size={12} />}{change}
+            {trend && <Icon name={trend === "up" ? "arrowUp" : trend === "down" ? "arrowDown" : "minus"} size="xs" />}{change}
           </span>
         )}
       </div>

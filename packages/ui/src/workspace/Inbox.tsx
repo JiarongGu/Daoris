@@ -13,6 +13,8 @@ import { hasModifier, isComposing, messageOf } from "./internal/util.ts";
 import { clock, dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
 import { LiveRegion, Notice, Skeleton, UndoBar } from "./internal/Feedback.tsx";
 import { MenuButton } from "./internal/Menu.tsx";
+import "./styles/base.css";
+import "./styles/inbox.css";
 
 export interface InboxProps {
   items: readonly InboxItem[];
@@ -212,7 +214,7 @@ export function Inbox({
           {lead ? <Avatar person={lead} size="md" decorative /> : <span className="du-workspace-inbox-icon">{item.icon ?? <Icon name="bell" />}</span>}
           <span className="du-workspace-check du-workspace-inbox-check">
             <input type="checkbox" tabIndex={-1} checked={on} aria-label={`选择「${item.title}」`} onClick={(event) => check(item.id, event.shiftKey)} onChange={() => undefined} />
-            <Icon name="check" size={12} />
+            <Icon name="check" size="xs" />
           </span>
         </span>
         <div className="du-workspace-inbox-main">
@@ -273,7 +275,7 @@ export function Inbox({
           )}
           {searchable && (
             <label className="du-workspace-search">
-              <Icon name="search" size={14} />
+              <Icon name="search" size="sm" />
               <input
                 type="search"
                 value={query}
@@ -312,7 +314,7 @@ export function Inbox({
         <p id={`${id}-keys`} hidden>回车打开，空格选择，E 归档，U 切换未读。</p>
         <div className="du-workspace-inbox-list">
           {error ? <Notice onRetry={onRetry}>{error}</Notice> : loading ? <Skeleton rows={6} label="正在载入收件箱" /> : rows.length === 0 ? (
-            <Empty art={<Icon name="inbox" size={20} />} title={needle ? `没有找到「${query.trim()}」` : filter?.empty ?? "没有内容"} actions={needle ? <Button size="sm" onClick={() => setQuery("")}>清除搜索</Button> : undefined} />
+            <Empty art={<Icon name="inbox" size="lg" />} title={needle ? `没有找到「${query.trim()}」` : filter?.empty ?? "没有内容"} actions={needle ? <Button size="sm" onClick={() => setQuery("")}>清除搜索</Button> : undefined} />
           ) : (
             <>
               {groups.map((group) => (
@@ -354,7 +356,7 @@ export function Inbox({
               </Button>
               {renderDetail?.(opened)}
             </>
-          ) : <Empty art={<Icon name="inbox" size={20} />} title="选一条来看" description="也可以用上下键移动，回车打开。" />}
+          ) : <Empty art={<Icon name="inbox" size="lg" />} title="选一条来看" description="也可以用上下键移动，回车打开。" />}
         </div>
       )}
       <LiveRegion message={message} />

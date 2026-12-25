@@ -147,14 +147,14 @@ export function PathBar(props: PathBarProps) {
             <MenuButton
               label={`与“${segment.name}”同级的位置`}
               size="xs"
-              icon={<Icon name="chevronRight" size={11} />}
+              icon={<Icon name="chevronRight" size="xs" />}
               className="du-files-path-fork"
               items={segment.siblings.map((other) => ({ id: other.id, label: other.name, icon: <Icon name="folder" />, checked: other.id === segment.id ? true : undefined }))}
               onSelect={(item) => item.id !== segment.id && onNavigate(item.id)}
             />
           ) : (
             <span className="du-files-path-gap" aria-hidden="true">
-              <Icon name="chevronRight" size={11} />
+              <Icon name="chevronRight" size="xs" />
             </span>
           ))}
         <button
@@ -166,7 +166,7 @@ export function PathBar(props: PathBarProps) {
           onClick={() => onNavigate(segment.id)}
           {...receive(segment, last)}
         >
-          {segment.icon ?? (index === 0 && <Icon name="home" size={14} />)}
+          {segment.icon ?? (index === 0 && <Icon name="home" size="sm" />)}
           <span>{segment.name}</span>
         </button>
       </li>
@@ -226,7 +226,7 @@ export function PathBar(props: PathBarProps) {
                   <li className="du-files-path-step">
                     {cut.from > 0 && (
                       <span className="du-files-path-gap" aria-hidden="true">
-                        <Icon name="chevronRight" size={11} />
+                        <Icon name="chevronRight" size="xs" />
                       </span>
                     )}
                     <MenuButton
@@ -243,7 +243,7 @@ export function PathBar(props: PathBarProps) {
             {onSubmitPath && <button ref={blank} type="button" className="du-files-path-blank" aria-label="键入路径" title="键入路径（Ctrl+L）" onClick={() => setEditing(true)} />}
           </>
         )}
-        {loading && <Spinner size={14} label="正在打开" className="du-files-path-busy" />}
+        {loading && <Spinner size="sm" label="正在打开" className="du-files-path-busy" />}
         {onCopyPath && !editing && (
           <IconButton icon={copied === "done" ? "check" : copied === "failed" ? "warning" : "copy"} label={copied === "done" ? "已复制路径" : copied === "failed" ? "没有复制成" : "复制路径"} size="xs" className="du-files-path-copy" data-state={copied ?? undefined} onClick={() => void copy()} />
         )}
@@ -382,7 +382,7 @@ function PathInput({ text, onSubmit, suggest, onClose }: {
           if (!busy) onClose(false);
         }}
       />
-      {busy && <Spinner size={14} />}
+      {busy && <Spinner size="sm" />}
       {problem && (
         <p id={`${id}-problem`} role="alert" className="du-files-path-problem">
           {problem}

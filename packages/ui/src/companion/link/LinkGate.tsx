@@ -72,7 +72,7 @@ export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew
   return (
     <section aria-labelledby={id} aria-busy={state === "checking" || opening || undefined} data-state={link ? state : "invalid"} className={cx("du-companion-link", "du-companion-link-gate", className)}>
       <header>
-        {link && state === "checking" ? <Spinner size={18} /> : <Icon name={link && (state === "ask" || state === "opening") ? "link" : "alert"} size={18} />}
+        {link && state === "checking" ? <Spinner size="lg" /> : <Icon name={link && (state === "ask" || state === "opening") ? "link" : "alert"} size="lg" />}
         <div role="status"><h3 id={id}>{title}</h3>{link && <span>{link.from ? words.link.from(link.from) : words.link.outside}</span>}</div>
       </header>
       {body}

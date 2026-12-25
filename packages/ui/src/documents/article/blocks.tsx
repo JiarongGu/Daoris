@@ -10,6 +10,7 @@ import { OPEN_EVENT } from "../core/dom.ts";
 import { useDocumentWords } from "../words.tsx";
 import { ArticleContext } from "./context.ts";
 import { Leaf, useHasMarks, useMarkedText } from "./inline.tsx";
+import "./article.css";
 import "./blocks.css";
 
 /** 有人要看里面的某一段时展开。要同步画完，后面才量得到位置。 */
@@ -56,7 +57,7 @@ export function CodeBlock({ text, language, title, children, leaf, lineNumbers, 
     <figure ref={root} className={cx("du-documents-code", className)} data-wrap={wrap || undefined} data-folded={(folds && !open) || undefined} style={{ "--_lines": maxLines } as CSSProperties}>
       <figcaption data-du-skip="">
         <span className="du-documents-code-name" data-title={title ? "" : undefined}>{title ?? language ?? words.code}</span>
-        {unfinished ? <span className="du-documents-code-writing"><Spinner size={12} />{words.writing}</span> : count > 1 && <span className="du-documents-code-count">{words.codeLines(count)}</span>}
+        {unfinished ? <span className="du-documents-code-writing"><Spinner size="xs" />{words.writing}</span> : count > 1 && <span className="du-documents-code-count">{words.codeLines(count)}</span>}
         <span className="du-documents-code-actions">
           {actions}
           <IconButton size="xs" icon="text" label={words.wrapLines} pressed={wrap} onClick={() => setWrap(!wrap)} />
@@ -72,7 +73,7 @@ export function CodeBlock({ text, language, title, children, leaf, lineNumbers, 
           if (open) root.current?.scrollIntoView({ block: "nearest" });
           setOpen(!open);
         }}>
-          {open ? words.showLess : words.showAllLines(count)}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+          {open ? words.showLess : words.showAllLines(count)}<Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
         </button>
       )}
     </figure>
@@ -125,12 +126,12 @@ export function Figure({ src, alt, width, height, caption, onOpen, className }: 
     <figure className={cx("du-documents-figure", className)} data-state={state}>
       {state === "failed" ? (
         <div className="du-documents-figure-failed" role="img" aria-label={alt || words.imageFailed} style={{ aspectRatio: width && height ? `${width} / ${height}` : undefined }}>
-          <Icon name="image" size={22} />
+          <Icon name="image" size="xl" />
           <span>{words.imageFailed}{alt && <small>{alt}</small>}</span>
           <TextButton onClick={() => setAttempt(attempt + 1)}>{words.imageRetry}</TextButton>
         </div>
       ) : onOpen && state === "ready"
-        ? <button type="button" className="du-documents-figure-open" aria-label={words.openImage(alt)} onClick={onOpen}>{picture}<span aria-hidden="true"><Icon name="expand" size={16} /></span></button>
+        ? <button type="button" className="du-documents-figure-open" aria-label={words.openImage(alt)} onClick={onOpen}>{picture}<span aria-hidden="true"><Icon name="expand" size="md" /></span></button>
         : <div className="du-documents-figure-frame">{picture}</div>}
       {caption}
     </figure>
@@ -233,11 +234,11 @@ function CalloutView({ block }: { block: CalloutBlock }) {
   const title = block.title
     ? <Leaf as="span" className="du-documents-callout-title" leaf={leafId.title(block)} inlines={block.title} />
     : <span className="du-documents-callout-title" data-du-skip="">{name}</span>;
-  const head = <><Icon name={calloutIcons[block.tone]} size={17} />{title}</>;
+  const head = <><Icon name={calloutIcons[block.tone]} size="md" />{title}</>;
   return (
     <aside ref={root} role="note" aria-label={block.title ? `${name}：${plainText(block.title)}` : name} className="du-documents-callout" data-tone={block.tone}>
       {block.fold
-        ? <button type="button" className="du-documents-callout-head" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="chevronRight" size={15} className="du-documents-turn" /></button>
+        ? <button type="button" className="du-documents-callout-head" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="chevronRight" size="md" className="du-documents-turn" /></button>
         : <div className="du-documents-callout-head">{head}</div>}
       {block.children.length > 0 && <div className="du-documents-callout-body" hidden={!open}><Blocks blocks={block.children} /></div>}
     </aside>
@@ -250,7 +251,7 @@ function ToggleView({ block }: { block: ToggleBlock }) {
   useOpenOnSeek(root, () => setOpen(true));
   return (
     <details ref={root} className="du-documents-toggle" open={open} onToggle={(event) => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}>
-      <summary><Icon name="chevronRight" size={15} className="du-documents-turn" /><Leaf as="span" leaf={leafId.title(block)} inlines={block.summary} /></summary>
+      <summary><Icon name="chevronRight" size="md" className="du-documents-turn" /><Leaf as="span" leaf={leafId.title(block)} inlines={block.summary} /></summary>
       <div className="du-documents-toggle-body"><Blocks blocks={block.children} /></div>
     </details>
   );

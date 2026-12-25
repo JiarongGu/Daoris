@@ -13,7 +13,7 @@ const targetIcons = { text: "text", element: "target", area: "expand", slide: "m
 /** 一块选中的内容，做成一枚小标签。 */
 export function TargetChip({ target, onRemove, onReveal }: { target: ContentTarget; onRemove?: (() => void) | undefined; onReveal?: (() => void) | undefined }) {
   const t = useArtifactWords();
-  const inner = <><Icon name={targetIcons[target.kind]} size={13} /><span>{target.label}</span>{target.text && target.text !== target.label && <q>{target.text}</q>}</>;
+  const inner = <><Icon name={targetIcons[target.kind]} size="sm" /><span>{target.label}</span>{target.text && target.text !== target.label && <q>{target.text}</q>}</>;
   return (
     <span className="du-artifacts-target">
       {onReveal ? <button type="button" title={target.locator ?? target.text} onClick={onReveal}>{inner}</button> : <span title={target.locator ?? target.text}>{inner}</span>}
@@ -176,7 +176,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
       {act.problem && <li role="alert" className="du-artifacts-revisions-problem">{act.problem}</li>}
       {revisions.map((revision) => (
         <li key={revision.id} data-status={revision.status}>
-          <span className="du-artifacts-revisions-mark"><Icon name={revisionIcons[revision.status]} size={14} label={t.revision[revision.status]} /></span>
+          <span className="du-artifacts-revisions-mark"><Icon name={revisionIcons[revision.status]} size="sm" label={t.revision[revision.status]} /></span>
           <div>
             <p>{revision.text}</p>
             {revision.targets.length > 0 && <div className="du-artifacts-revisions-targets">{revision.targets.map((target) => <TargetChip key={target.id} target={target} onReveal={onRevealTarget && (() => onRevealTarget(target))} />)}</div>}

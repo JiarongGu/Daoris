@@ -6,6 +6,8 @@ import { useRef, type ReactNode } from "react";
 import { PeekView, usePeek, type ShelfPeekSource } from "../shelf/peek.tsx";
 import { useReadingShelf } from "../shelf/split.tsx";
 import { RowTold, type RowToldProps } from "./told.tsx";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 export interface LineProps extends RowToldProps {
   id: string;

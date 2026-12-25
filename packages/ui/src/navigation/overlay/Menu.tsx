@@ -13,6 +13,7 @@ import { heading, type Align, type Anchor, type Box, type Side } from "../core/p
 import { cx, useControlled, useEvent, useSlot, type Size } from "../core/react";
 import { startsWith } from "../core/search";
 import { Floating } from "./Floating";
+import "../core/tokens.css";
 import "./menu.css";
 
 interface Level {

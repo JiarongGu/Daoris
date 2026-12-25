@@ -6,6 +6,7 @@ import { OptionList, filterOptions, type OptionItem } from "../core/options.tsx"
 import { PickerChip } from "../parts/chip.tsx";
 import type { PlaceOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/options.css";
 import "../styles/pickers.css";
 
 export interface OptionPickerProps {

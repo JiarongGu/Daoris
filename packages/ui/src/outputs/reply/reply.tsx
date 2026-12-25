@@ -13,6 +13,8 @@ import { ChangeCount } from "../parts/changes.tsx";
 import { Few } from "../parts/few.tsx";
 import { useOutputs } from "../provider.tsx";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/reply.css";
 
 export interface ReplyOutputsProps {
   /** 哪一次回复，对应 OutputTurn 的 id。 */
@@ -39,7 +41,7 @@ export function ReplyOutputs({ turn, most = 4 }: ReplyOutputsProps) {
     <section className="du-outputs-reply" aria-label={words.replyOutputs}>
       <div className="du-outputs-made">
         {changed.length > 1 && review && (
-          <header><Icon name="diff" size={15} /><span className="du-outputs-ellipsis">{review.title}</span>
+          <header><Icon name="diff" size="md" /><span className="du-outputs-ellipsis">{review.title}</span>
             <ChangeCount named added={changed.reduce((sum, { added }) => sum + added, 0)} removed={changed.reduce((sum, { removed }) => sum + removed, 0)} onReview={() => open(review.id)} /></header>
         )}
         <ul><Few all={lines} most={most} keep={({ item }) => isLive(item) || isTrouble(item)} beside={<TextButton tone="neutral" icon="panelRight" onClick={() => list({ turn, section: "delivery" })}>{words.allBeside(lines.length)}</TextButton>}>

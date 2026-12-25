@@ -11,6 +11,8 @@ import { parsePatch } from "../../developer/core/patch.ts";
 import { useOutputParts } from "../provider.tsx";
 import type { OutputChange, OutputContent, OutputExtent, OutputItem, OutputKind, OutputPiece, OutputShown, OutputState, OutputTurn } from "../types.ts";
 import { linesOf } from "./facts.ts";
+import "../styles/parts.css";
+import "../styles/reader.css";
 
 export interface FromConversationOptions {
   /** 哪些调用在后台跑。不写就都算在回复里。 */

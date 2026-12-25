@@ -1,9 +1,9 @@
 /* 代码、终端和改动的样子归 developer。这里只有对话给它们加的外框：命令一行，和几份改动排在一起。 */
 .du-conversation-terminal { margin: 0; min-width: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-code-bg); color: var(--du-code-ink); }
-.du-conversation-terminal > figcaption { display: flex; align-items: flex-start; gap: .25rem; min-height: 2rem; padding: .25rem .25rem .25rem .75rem; border-bottom: 1px solid var(--du-line); color: var(--du-subtle); font: var(--du-conversation-small)/1.5 var(--du-font-mono); }
-.du-conversation-terminal > figcaption > span:first-child { padding-block: .25rem; user-select: none; }
-.du-conversation-terminal > figcaption > code { flex: 1; min-width: 0; max-height: 7.5rem; padding: .25rem; overflow: auto; color: var(--du-ink); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-.du-conversation-terminal > p { padding: .5rem .875rem; color: var(--du-subtle); font-size: var(--du-conversation-small); }
+.du-conversation-terminal > figcaption { display: flex; align-items: flex-start; gap: var(--du-space-1); min-height: var(--du-control-sm); padding: var(--du-space-1) var(--du-space-1) var(--du-space-1) var(--du-space-2h); border-bottom: 1px solid var(--du-line); color: var(--du-subtle); font: var(--du-conversation-small)/var(--du-leading-normal) var(--du-font-mono); }
+.du-conversation-terminal > figcaption > span:first-child { padding-block: var(--du-space-1); user-select: none; }
+.du-conversation-terminal > figcaption > code { flex: 1; min-width: 0; max-height: 105px; padding: var(--du-space-1); overflow: auto; color: var(--du-ink); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.du-conversation-terminal > p { padding: var(--du-space-2) var(--du-space-3); color: var(--du-subtle); font-size: var(--du-conversation-small); }
 
-.du-conversation-diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; }
+.du-conversation-diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-2); min-width: 0; }
 .du-conversation-diff > .du-developer-diff { overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius); }

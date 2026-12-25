@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cx, isComposing } from "./base.ts";
+import "./canvas.css";
 
 export interface InlineTextProps {
   value: string;

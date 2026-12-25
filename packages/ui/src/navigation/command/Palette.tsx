@@ -13,7 +13,9 @@ import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useCommandRegistry, useCommands, useCommandSnapshot } from "./Commands";
 import { ranked, type Hit } from "./rank";
 import type { Command } from "./registry";
+import "../core/tokens.css";
 import "./command.css";
+import "../overlay/dialog.css";
 
 /** Something else the palette looks through: conversations, files, people. */
 export interface PaletteSource {

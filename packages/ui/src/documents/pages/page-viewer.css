@@ -55,17 +55,17 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 2px;
+  gap: var(--du-space-half);
 }
 
 .du-documents-page {
   position: relative;
   flex: none;
   overflow: hidden;
-  border-radius: 2px;
-  background-color: #fff;
-  box-shadow: 0 0 0 1px light-dark(rgb(60 50 30 / 0.1), rgb(0 0 0 / 0.5)), var(--du-shadow-2);
-  color: #21201c;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-paper);
+  box-shadow: 0 0 0 1px var(--du-line), var(--du-shadow-2);
+  color: var(--du-on-paper);
   color-scheme: light;
 }
 
@@ -126,16 +126,16 @@
 .du-documents-thumb-page {
   position: relative;
   overflow: hidden;
-  border-radius: 2px;
-  background-color: #fff;
+  border-radius: var(--du-radius-xs);
+  background-color: var(--du-paper);
   box-shadow: 0 0 0 1px var(--du-line-strong);
-  color: #21201c;
+  color: var(--du-on-paper);
   color-scheme: light;
 }
 
 .du-documents-thumbs > [aria-selected="true"] > .du-documents-thumb-page { box-shadow: 0 0 0 2px var(--du-accent); }
 .du-documents-thumbs > [role="option"]:focus-visible > .du-documents-thumb-page { box-shadow: 0 0 0 2px var(--du-bg), 0 0 0 4px var(--du-accent); }
 
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   .du-documents-viewer-space { display: none; }
 }

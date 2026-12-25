@@ -9,6 +9,8 @@ import { useAction, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
 import { fullTime, relativeTime, toTime } from "./internal/time.ts";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/lists.css";
 
 export interface PollProps {
   question: string;
@@ -108,7 +110,7 @@ export function Poll({
         <div className="du-workspace-facts">
           {author && <span>{author.name}发起</span>}
           <span>{mode === "single" ? "单选" : maxChoices ? `最多选 ${maxChoices} 项` : "可多选"}</span>
-          {anonymous && <span><Icon name="eyeOff" size={13} />匿名</span>}
+          {anonymous && <span><Icon name="eyeOff" size="sm" />匿名</span>}
           {over ? <span data-strong="">已结束</span> : closesAt !== undefined && <span title={fullTime(closesAt)}>{relativeTime(closesAt, at)}结束</span>}
         </div>
       </header>
@@ -130,7 +132,7 @@ export function Poll({
                   disabled={blocked}
                   onChange={() => toggle(option.id)}
                 />
-              ) : <span className="du-workspace-poll-mine">{mine && <Icon name="check" size={14} />}</span>}
+              ) : <span className="du-workspace-poll-mine">{mine && <Icon name="check" size="sm" />}</span>}
               <span className="du-workspace-poll-text">
                 <span>{option.text}{mine && !choosing && <span className="du-foundation-hidden">（我投的）</span>}</span>
                 {option.note && <small>{option.note}</small>}

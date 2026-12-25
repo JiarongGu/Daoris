@@ -29,13 +29,13 @@
   align-items: flex-start;
   gap: var(--du-space-2);
   width: 100%;
-  padding: 7px 8px;
+  padding: var(--du-space-2) var(--du-space-2);
   border: 0;
   border-radius: var(--du-radius-sm);
   outline: none;
   background: none;
   cursor: pointer;
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
   text-align: start;
   transition: background-color var(--du-fast);
 }
@@ -56,7 +56,7 @@
 .du-foundation-disclosure-title { display: block; font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
 .du-foundation-disclosure-description { display: block; color: var(--du-subtle); font-size: var(--du-text-sm); }
 .du-foundation-disclosure-aside { flex: none; color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-foundation-disclosure-body { padding: 4px 8px 12px 30px; }
+.du-foundation-disclosure-body { padding: var(--du-space-1) var(--du-space-2) var(--du-space-3) var(--du-space-8); }
 
 .du-foundation-disclosure-boxed {
   overflow: hidden;
@@ -65,8 +65,8 @@
   background-color: var(--du-surface);
 }
 
-.du-foundation-disclosure-boxed > :is(.du-foundation-disclosure-head, .du-foundation-disclosure-heading > .du-foundation-disclosure-head) { padding: 10px 12px; border-radius: calc(var(--du-radius) - 1px); }
-.du-foundation-disclosure-boxed .du-foundation-disclosure-body { padding: 2px 14px 14px 34px; }
+.du-foundation-disclosure-boxed > :is(.du-foundation-disclosure-head, .du-foundation-disclosure-heading > .du-foundation-disclosure-head) { padding: var(--du-space-2h) var(--du-space-3); border-radius: var(--du-radius-md); }
+.du-foundation-disclosure-boxed .du-foundation-disclosure-body { padding: var(--du-space-half) var(--du-space-3h) var(--du-space-3h) var(--du-space-8); }
 
 /* 一组边框式的拼成一张，中间只留细线 */
 .du-foundation-disclosures > .du-foundation-disclosure-boxed:not(:first-child) { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }

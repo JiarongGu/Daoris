@@ -5,9 +5,10 @@ import { Segments as Choices, type SegmentsProps } from "../../foundation/segmen
 import { Spinner } from "../../foundation/spinner.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
 
 /** 几个里选一个，紧凑到能放进工具栏。 */
-export const Segments = <T extends string>(props: Pick<SegmentsProps<T>, "value" | "options" | "onChange" | "label" | "iconOnly">) => <Choices {...props} iconSize={14} className="du-developer-segments" />;
+export const Segments = <T extends string>(props: Pick<SegmentsProps<T>, "value" | "options" | "onChange" | "label" | "iconOnly">) => <Choices {...props} iconSize="sm" className="du-developer-segments" />;
 
 export function Check({ checked, onChange, children, disabled, title }: {
   checked: boolean; onChange: (checked: boolean) => void; children: ReactNode; disabled?: boolean; title?: string;
@@ -16,7 +17,7 @@ export function Check({ checked, onChange, children, disabled, title }: {
   return (
     <label className="du-developer-check" htmlFor={id} title={title}>
       <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      <span className="du-developer-check-box" aria-hidden="true"><Icon name="check" size={11} /></span>
+      <span className="du-developer-check-box" aria-hidden="true"><Icon name="check" size="xs" /></span>
       <span>{children}</span>
     </label>
   );
@@ -28,7 +29,7 @@ export function Blank({ icon, title, children, busy, tone, action }: {
 }) {
   return (
     <div className="du-developer-blank" data-tone={tone} role={tone === "danger" ? "alert" : "status"} aria-busy={busy || undefined}>
-      {busy ? <Spinner size={20} /> : icon && <span className="du-developer-blank-icon">{renderIcon(icon, 20)}</span>}
+      {busy ? <Spinner size="lg" /> : icon && <span className="du-developer-blank-icon">{renderIcon(icon, "lg")}</span>}
       <strong>{title}</strong>
       {children && <p>{children}</p>}
       {action && <div className="du-developer-blank-action">{action}</div>}

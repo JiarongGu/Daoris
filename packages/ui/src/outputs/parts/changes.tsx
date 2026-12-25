@@ -5,6 +5,7 @@ import { Pressable } from "../../foundation/pressable.tsx";
 import { Truncate } from "../../foundation/text.tsx";
 import type { OutputChange } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
 
 export interface ChangeCountProps {
   added: number;
@@ -44,7 +45,7 @@ export function ChangeFiles({ changes, most = 5, current, onReview, onAll }: Cha
   return (
     <ul className="du-outputs-files">
       {changes.slice(0, most).map((change) => {
-        const line = <><Icon name="fileEdit" size={14} /><Truncate at="middle" className="du-outputs-path">{change.path}</Truncate><DiffStat additions={change.added} deletions={change.removed} bar /></>;
+        const line = <><Icon name="fileEdit" size="sm" /><Truncate at="middle" className="du-outputs-path">{change.path}</Truncate><DiffStat additions={change.added} deletions={change.removed} bar /></>;
         return <li key={change.path}>{onReview ? <Pressable aria-label={`${words.reviewFile(change.path)}，${words.changes(change.added, change.removed)}`} aria-current={current === change.path || undefined} onPress={() => onReview(change.path)}>{line}</Pressable> : <div>{line}</div>}</li>;
       })}
       {rest > 0 && <li>{onAll ? <Pressable onPress={onAll}><span className="du-outputs-quiet">{words.moreFiles(rest)}</span></Pressable> : <div className="du-outputs-quiet">{words.moreFiles(rest)}</div>}</li>}

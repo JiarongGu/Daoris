@@ -20,6 +20,9 @@ import { createShelfMemory, Remembered, useRemembered } from "./memory.ts";
 import { inPlace, openApart, tellApart } from "./names.ts";
 import { leadingPeeks } from "./peek.tsx";
 import { apartIn, Families, families, Row, type ShelfItem } from "./rows.tsx";
+import "../styles/parts.css";
+import "../styles/desk.css";
+import "../styles/shelf.css";
 
 export interface ShelfGroup {
   id: string;
@@ -145,7 +148,7 @@ export function Shelf({ label, groups: given, current, findAt = 14, empty, waiti
           return <Group key={group.id} group={group} apart={apart} opens={opens} current={current} last={last} open={open} turn={() => turn({ ...turned, [group.id]: !open })}
             extent={(key) => ({ shown: extents[key], onShown: (rows) => extend({ ...extents, [key]: rows }) })} />;
         })}
-        {more && <button type="button" className={cx("du-outputs-more", "du-outputs-shelf-rest")} data-outputs-stop onClick={more.onMore}><Icon name="history" size={13} />{more.label}</button>}
+        {more && <button type="button" className={cx("du-outputs-more", "du-outputs-shelf-rest")} data-outputs-stop onClick={more.onMore}><Icon name="history" size="sm" />{more.label}</button>}
       </>}
     </div>
   );

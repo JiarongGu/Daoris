@@ -5,6 +5,7 @@ import type { Handled, RunAct, RunData, RunHandlers } from "../types.ts";
 import { useAct, type Acting } from "../parts/act.ts";
 import { Problem } from "../parts/bits.tsx";
 import { Button, ButtonGroup, Icon, IconButton, Menu, type IconName, type MenuEntry } from "../parts/shared.ts";
+import "../base.css";
 import "./run.css";
 
 export const actIcon: Record<RunAct, IconName> = {

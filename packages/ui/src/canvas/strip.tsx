@@ -2,6 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, type HTMLAttributes, type
 import { type IconSource } from "../foundation/icon.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import { cx, useRoving } from "./base.ts";
+import "./canvas.css";
 
 export interface ToolButtonProps {
   icon: IconSource;

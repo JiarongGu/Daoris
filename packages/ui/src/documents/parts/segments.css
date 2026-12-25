@@ -2,7 +2,7 @@
   display: inline-flex;
   box-sizing: border-box;
   max-width: 100%;
-  padding: 2px;
+  padding: var(--du-space-half);
   border-radius: var(--du-radius-sm);
   background-color: var(--du-muted);
   font-family: var(--du-font);
@@ -15,7 +15,7 @@
   justify-content: center;
   gap: var(--du-space-1);
   min-width: 0;
-  height: 26px;
+  height: var(--du-row-sm);
   padding: 0 var(--du-space-2);
   border: 0;
   border-radius: var(--du-radius-xs);

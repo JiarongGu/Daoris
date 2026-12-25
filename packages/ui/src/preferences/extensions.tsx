@@ -4,6 +4,8 @@ import { useControlled } from "../foundation/hooks.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { matchesPreference } from "./settings.tsx";
+import "./preferences.css";
+import "./services/services.css";
 
 export interface Contribution {
   id: string;

@@ -109,7 +109,7 @@ function OpenMenu({ label, entries, anchor, side, align, onClose }: MenuPanelPro
             role={row.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={row.checked} aria-disabled={blocked || undefined}
             className="du-artifacts-menu-item" onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
             onClick={() => { if (blocked) return; onClose(); void row.onSelect(); }}>
-            <span className="du-artifacts-menu-icon">{renderIcon(row.checked ? "check" : row.icon, 16)}</span>
+            <span className="du-artifacts-menu-icon">{renderIcon(row.checked ? "check" : row.icon, "md")}</span>
             <span className="du-artifacts-menu-text">
               <span>{row.label}</span>
               {row.detail && <small>{row.detail}</small>}

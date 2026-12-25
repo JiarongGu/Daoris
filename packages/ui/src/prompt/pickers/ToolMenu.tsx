@@ -2,6 +2,7 @@ import { PickerChip } from "../parts/chip.tsx";
 import { EntryMenu, countOn } from "../parts/menu.tsx";
 import type { ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/pickers.css";
 
 export interface ToolMenuProps {
   entries: readonly ToolEntry[];

@@ -8,6 +8,7 @@ import { cx, isComposing, revealIn, useLatest } from "./core/hooks.ts";
 import { formatTime, parseTime } from "./core/time.ts";
 import type { Cue } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
+import "./styles/base.css";
 import "./styles/captions.css";
 
 export type CaptionSize = "small" | "medium" | "large";
@@ -134,7 +135,7 @@ export function Transcript({
         <div className="du-media-transcript-top">
           {searchable && (
             <label className="du-media-search">
-              <Icon name="search" size={16} />
+              <Icon name="search" size="md" />
               <input type="search" value={query} placeholder={words.transcriptSearch} aria-label={words.transcriptSearch} onKeyDown={searchKeys}
                 onChange={(event) => {
                   setQuery(event.currentTarget.value);

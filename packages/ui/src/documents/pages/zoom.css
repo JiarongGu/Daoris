@@ -2,7 +2,7 @@
 .du-documents-jump {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--du-space-half);
   margin: 0;
   color: var(--du-subtle);
   font-family: var(--du-font);
@@ -34,7 +34,7 @@
   box-sizing: content-box;
   height: calc(var(--du-control-sm) - 4px);
   margin: 0;
-  padding: 0 2px;
+  padding: 0 var(--du-space-half);
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-xs);
   outline: none;
@@ -64,7 +64,7 @@
   align-items: center;
   gap: var(--du-space-2);
   width: 100%;
-  min-height: 30px;
+  min-height: var(--du-row-md);
   margin: 0;
   padding: 0 var(--du-space-3) 0 var(--du-space-2);
   border: 0;

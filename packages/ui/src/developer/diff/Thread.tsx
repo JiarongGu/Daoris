@@ -14,6 +14,8 @@ import { MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
 import { Composer } from "./Composer.tsx";
+import "../styles/base.css";
+import "../styles/review.css";
 
 export interface ThreadCardProps extends ReviewHandlers {
   thread: ReviewThread;
@@ -47,11 +49,11 @@ export function ThreadCard(props: ThreadCardProps) {
   if (folded && first) {
     return (
       <button type="button" className={cx("du-developer-thread-folded", className)} data-thread={thread.id} aria-expanded="false" onClick={() => setOpened(true)}>
-        <Icon name="success" size={14} />
+        <Icon name="success" size="sm" />
         <span>{words.resolvedBy(thread.resolvedBy)}</span>
         <em>{first.author.name}：{first.body.replace(/\s+/g, " ").slice(0, 80)}</em>
         {thread.comments.length > 1 && <small>{words.commentCount(thread.comments.length)}</small>}
-        <Icon name="chevronDown" size={14} />
+        <Icon name="chevronDown" size="sm" />
       </button>
     );
   }
@@ -71,7 +73,7 @@ export function ThreadCard(props: ThreadCardProps) {
           {thread.outdated && <span className="du-developer-tag" title={words.outdatedHint}>{words.outdated}</span>}
           {thread.resolved && (
             <button type="button" className="du-developer-tag" data-tone="success" aria-expanded="true" onClick={() => setOpened(false)}>
-              {words.resolvedBy(thread.resolvedBy)}<Icon name="chevronUp" size={12} />
+              {words.resolvedBy(thread.resolvedBy)}<Icon name="chevronUp" size="xs" />
             </button>
           )}
         </header>
@@ -84,7 +86,7 @@ export function ThreadCard(props: ThreadCardProps) {
               <div className="du-developer-comment-head">
                 <strong>{comment.author.name}</strong>
                 {comment.author.agent && <span className="du-developer-tag">AI</span>}
-                {comment.state === "sending" ? <span className="du-developer-writing"><Spinner size={11} />{words.sending}</span> : <Timestamp at={comment.time} />}
+                {comment.state === "sending" ? <span className="du-developer-writing"><Spinner size="xs" />{words.sending}</span> : <Timestamp at={comment.time} />}
                 {comment.edited && <span>{words.edited}</span>}
                 <MenuButton label={words.commentActions(comment.author.name)} items={menu(comment)} />
               </div>
@@ -102,7 +104,7 @@ export function ThreadCard(props: ThreadCardProps) {
               )}
               {comment.state === "failed" && (
                 <p className="du-developer-comment-failed" role="alert">
-                  <Icon name="alert" size={13} />{words.notSent}{comment.problem && `：${comment.problem}`}
+                  <Icon name="alert" size="sm" />{words.notSent}{comment.problem && `：${comment.problem}`}
                   {onResend && <Button size="xs" variant="ghost" onClick={() => void act.run(() => onResend(thread, comment))}>{words.resend}</Button>}
                 </p>
               )}
@@ -110,7 +112,7 @@ export function ThreadCard(props: ThreadCardProps) {
           </li>
         ))}
       </ol>
-      {(act.problem || settle.problem) && <p className="du-developer-comment-failed" role="alert"><Icon name="alert" size={13} />{act.problem ?? settle.problem}</p>}
+      {(act.problem || settle.problem) && <p className="du-developer-comment-failed" role="alert"><Icon name="alert" size="sm" />{act.problem ?? settle.problem}</p>}
       {(onReply || onResolve) && last && (
         <footer>
           {replying && onReply ? (

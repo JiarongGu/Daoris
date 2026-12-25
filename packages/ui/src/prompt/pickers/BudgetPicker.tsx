@@ -6,7 +6,7 @@ import { PickerChip } from "../parts/chip.tsx";
 import { Segments } from "../parts/controls.tsx";
 import type { BudgetUnit, BudgetValue } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
-import "../../forms/styles/index.css";
+import "../styles/catalogue.css";
 import "../styles/pickers.css";
 
 export const budgetText = (value: BudgetValue, units: readonly BudgetUnit[], words: PromptWords): string => {

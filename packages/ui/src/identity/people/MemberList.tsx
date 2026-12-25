@@ -4,6 +4,7 @@ import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
 import { Avatar, Badge, Button, Dialog, DialogClose, Empty, Field, Icon, IconButton, InlineMessage, Menu, SearchField, Select, Timestamp, TokenField, useConfirm, type MenuEntry } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/people.css";
 
 export interface MemberListProps {
@@ -41,12 +42,12 @@ export function MemberList({ members, roles, onEvent, editable, seats, checkHand
             }] : []),
           ];
           return (
-            <Item key={id} quiet={state !== "active"} mark={<Avatar name={one.name} src={one.picture} size={32} decorative />} title={<span>{one.name}</span>}
+            <Item key={id} quiet={state !== "active"} mark={<Avatar name={one.name} src={one.picture} size="md" decorative />} title={<span>{one.name}</span>}
               tags={<>{one.self && <Badge size="sm" tone="accent">{w.you}</Badge>}{state !== "active" && <Badge size="sm" tone="warning" icon={state === "invited" ? "mail" : "lock"}>{w[state]}</Badge>}{one.managed && <ManagedMark managed={one.managed} />}</>}
               detail={[one.handle && one.handle !== one.name && <Handle>{one.handle}</Handle>, state === "invited" ? one.invitedAt !== undefined && <>{w.sent} <Timestamp at={one.invitedAt} /></> : one.seenAt !== undefined && <>{w.seen} <Timestamp at={one.seenAt} /></>]}
               below={<Trouble of={report} at={id} />}
               side={<>
-                {fixed || last ? <span className="du-identity-role" title={last && !fixed ? w.lastOwner : undefined}>{role?.title ?? one.role}{last && !fixed && <Icon name="lock" size={12} />}</span> : (
+                {fixed || last ? <span className="du-identity-role" title={last && !fixed ? w.lastOwner : undefined}>{role?.title ?? one.role}{last && !fixed && <Icon name="lock" size="xs" />}</span> : (
                   <Select look="quiet" size="sm" aria-label={w.roleOf(one.name)} value={one.role} disabled={report.busy(id)} listWidth={260} placement="bottom-end" options={roles.map((entry) => ({ value: entry.id, label: entry.title, description: entry.description }))}
                     onValueChange={(next: string | null) => { if (next && next !== one.role) report.send({ type: "role", member: id, role: next }, id); }} />
                 )}

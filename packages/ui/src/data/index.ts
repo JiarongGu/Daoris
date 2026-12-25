@@ -1,5 +1,3 @@
-import "./styles/index.css";
-
 // 表格
 export { DataTable, type DataTableProps } from "./table/DataTable.tsx";
 export { BulkBar, DataPager, DataTableTools, type BulkBarProps, type DataPagerProps, type DataTableToolsProps } from "./table/Tools.tsx";

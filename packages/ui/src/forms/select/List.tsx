@@ -7,6 +7,9 @@ import { cx, useEvent } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { canPick } from "./options.ts";
 import type { OptionValue, Row, Source } from "./options.ts";
+import "../styles/base.css";
+import "../styles/choice.css";
+import "../styles/select.css";
 
 /** 加重命中的字 */
 export function Marked({ text, ranges }: { text: string; ranges: readonly [number, number][] }) {
@@ -183,7 +186,7 @@ export function OptionList<V extends OptionValue>({ walk, source, query, picked,
   ) : source.state === "short" ? (
     <div className="du-forms-list-state">{words.typeMore(Math.max(1, minQuery - query.trim().length))}</div>
   ) : source.state === "loading" && !rows.length ? (
-    <div className="du-forms-list-state"><Spinner size={14} />{words.loading}</div>
+    <div className="du-forms-list-state"><Spinner size="sm" />{words.loading}</div>
   ) : !rows.length ? (
     <div className="du-forms-list-state">{query.trim() ? words.noMatch(query.trim()) : empty ?? words.noOptions}</div>
   ) : null;
@@ -258,7 +261,7 @@ export function OptionList<V extends OptionValue>({ walk, source, query, picked,
         }}
       >
         {tops ? <div style={{ position: "relative", height: tops[rows.length] }}>{rows.slice(from, to).map((row, at) => draw(row, from + at))}</div> : rows.map(draw)}
-        {source.state === "more" ? <div className="du-forms-list-state"><Spinner size={14} />{words.loading}</div> : null}
+        {source.state === "more" ? <div className="du-forms-list-state"><Spinner size="sm" />{words.loading}</div> : null}
       </div>
       {status}
       <span className="du-foundation-hidden" role="status">{query.trim() && source.state === "ready" ? words.results(total) : ""}</span>

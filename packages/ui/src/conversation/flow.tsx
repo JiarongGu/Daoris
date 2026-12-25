@@ -182,7 +182,7 @@ export interface ConversationEmptyProps { title?: string; detail?: string; icon?
 
 export function ConversationEmpty({ title, detail, icon = "chat", suggestions = [], onSuggest, children }: ConversationEmptyProps) {
   const words = useWords();
-  return <div className="du-conversation du-conversation-empty"><Icon name={icon} size={28} /><h3>{title ?? words.flow.empty}</h3><p>{detail ?? words.flow.emptyDetail}</p>
+  return <div className="du-conversation du-conversation-empty"><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{detail ?? words.flow.emptyDetail}</p>
     {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.detail && <small>{one.detail}</small>}</button></li>)}</ul>}{children}</div>;
 }
 
@@ -424,9 +424,9 @@ export function ConversationFlow({ entries: given, status = "ready", problem, on
     <div ref={setHead} className="du-conversation-flow-head" /><div className="du-conversation-flow-stage">
     <div ref={room} className="du-conversation-flow-room" onClickCapture={pressed}>
       <div ref={inner} className="du-conversation-flow-column">
-        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <div className="du-conversation-empty" role="alert"><Icon name="warning" size={28} /><h3>{words.flow.failed}</h3>{problem && <p>{problem}</p>}{onReload && <Button size="sm" onClick={() => void onReload()}>{words.retry}</Button>}</div>
+        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <div className="du-conversation-empty" role="alert"><Icon name="warning" size="xl" /><h3>{words.flow.failed}</h3>{problem && <p>{problem}</p>}{onReload && <Button size="sm" onClick={() => void onReload()}>{words.retry}</Button>}</div>
           : !entries.length ? empty ?? <ConversationEmpty /> : <>
-            <div ref={top} className="du-conversation-flow-top">{earlier === "loading" ? <span role="status"><Spinner size={14} />{words.flow.loadingEarlier}</span> : earlier === "failed" ? <span role="alert">{words.flow.earlierFailed}<Button size="xs" variant="ghost" onClick={onEarlier}>{words.retry}</Button></span>
+            <div ref={top} className="du-conversation-flow-top">{earlier === "loading" ? <span role="status"><Spinner size="sm" />{words.flow.loadingEarlier}</span> : earlier === "failed" ? <span role="alert">{words.flow.earlierFailed}<Button size="xs" variant="ghost" onClick={onEarlier}>{words.retry}</Button></span>
               : earlier === "more" ? <Button size="xs" variant="ghost" onClick={() => { hold(); onEarlier?.(); }}>{words.flow.earlier}</Button> : rows.length > many && <span>{words.flow.start}</span>}</div>
             <div ref={list} role="feed" aria-label={label ?? words.flow.label} aria-busy={earlier === "loading"} data-many={rows.length > many || undefined} onKeyDown={keyed}
               onFocus={event => { const own = (event.target as HTMLElement).closest<HTMLElement>("[data-anchor]"); if (own && active.current !== own.dataset.anchor) { active.current = own.dataset.anchor; tabbed(); } }}>
@@ -443,7 +443,7 @@ export function ConversationFlow({ entries: given, status = "ready", problem, on
                     <article tabIndex={-1} data-anchor={entry.id} data-marked={marked === entry.id || undefined} aria-posinset={n + 1} aria-setsize={earlier === "none" ? rows.length : -1} aria-label={entry.kind === "message" ? entry.message.given?.as ?? words.message.label(entry.message.from.name) : undefined}>
                       <EntryContext value={entry.id}><EntryView entry={entry} head={starts ? undefined : head} joined={row.joined} ends={row.ends} ended={row.ended} again={row.again} files={row.files} going={row.going} reply={row.reply} later={later} gist={later && gists.get(later)} origin={origin && here.has(origin) ? origin : undefined}
                         sources={listOf(said?.quote).flatMap(({ message }) => message !== undefined && here.has(message) ? [message] : []).join("\n") || undefined} told={trail && entry.kind === "work" && trail.entries.every(other => other === entry || other.kind !== "work")} latest={entry.id === latest} size={scale} acts={acts} content={content} menu={menu} onOpenQuote={openQuote} onToStart={toStart} onGo={openEntry} onToExchange={toExchange} /></EntryContext>
-                      {ends && !shut && <button type="button" className="du-conversation-process-end" onClick={event => closeTrail(trail.id, event.currentTarget.closest("[data-entry]"))}><Icon name="chevronUp" size={14} />{reading.foldTrail}</button>}
+                      {ends && !shut && <button type="button" className="du-conversation-process-end" onClick={event => closeTrail(trail.id, event.currentTarget.closest("[data-entry]"))}><Icon name="chevronUp" size="sm" />{reading.foldTrail}</button>}
                     </article></div></div>;
               })}
             </div><div ref={tail} className="du-conversation-flow-tail" aria-hidden="true" /></>}

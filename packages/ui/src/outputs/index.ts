@@ -1,5 +1,3 @@
-import "./styles/index.css";
-
 // 一个会话的产出从这里进来
 export { OutputsProvider, useOutputs, type OutputsProviderProps, type OutputsState } from "./provider.tsx";
 

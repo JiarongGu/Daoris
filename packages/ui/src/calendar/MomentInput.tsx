@@ -7,6 +7,7 @@ import { isComposing, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings } from "./parts/settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
+import "./styles/base.css";
 
 export type MomentInputProps = FieldProps & {
   value?: Moment | null;

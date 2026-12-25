@@ -11,6 +11,8 @@ import { CodeBlock } from "../code/CodeBlock.tsx";
 import { Icon } from "../parts/icons.tsx";
 import { LineText, type Mark } from "../parts/line.tsx";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/review.css";
 
 const web = /^(?:https?|mailto):/i;
 const picture = ({ src, alt }: { src: string; alt: string }) => web.test(src)
@@ -69,7 +71,7 @@ function Suggestion({ lines, original = [], language, onApply, applying }: {
   return (
     <div className="du-developer-suggestion">
       <header>
-        <Icon name="suggest" size={14} /><span>{words.suggestion}</span>
+        <Icon name="suggest" size="sm" /><span>{words.suggestion}</span>
         {onApply && <Button size="xs" busy={applying} onClick={() => onApply(lines)}>{words.applySuggestion}</Button>}
       </header>
       <div className="du-developer-suggestion-code" tabIndex={0} role="group" aria-label={words.suggestion}>

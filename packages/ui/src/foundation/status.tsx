@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { Icon, renderIcon, type IconName, type IconSource } from "./icon.tsx";
+import { Icon, renderIcon, type IconName, type IconSize, type IconSource } from "./icon.tsx";
 import { Spinner } from "./spinner.tsx";
 import { chain, cx, type Tone } from "./utils.ts";
 import { useWords, type WorkState } from "./words.tsx";
@@ -19,7 +19,7 @@ export function Badge({ tone = "neutral", variant = "soft", size = "md", icon, d
   return (
     <span {...rest} className={cx("du-foundation-badge", `du-foundation-badge-${variant}`, `du-foundation-badge-${size}`, `du-foundation-status-${tone}`, className)}>
       {dot && <span aria-hidden="true" className="du-foundation-badge-dot" />}
-      {renderIcon(icon, size === "sm" ? 11 : 13)}
+      {renderIcon(icon, size === "sm" ? "xs" : "sm")}
       <span>{children}</span>
     </span>
   );
@@ -72,7 +72,7 @@ export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, remov
     event.preventDefault();
     onRemove();
   };
-  const body = <>{hue && !icon && <span aria-hidden="true" className="du-foundation-tag-dot" />}{renderIcon(icon, 13)}<span className="du-foundation-tag-words">{children}</span></>;
+  const body = <>{hue && !icon && <span aria-hidden="true" className="du-foundation-tag-dot" />}{renderIcon(icon, "sm")}<span className="du-foundation-tag-words">{children}</span></>;
   return (
     <span {...rest} data-selected={selected || undefined} data-disabled={disabled || undefined} onKeyDown={chain(rest.onKeyDown, onKeyDown)}
       style={hue ? { "--_tint": `var(--du-hue-${hue})`, ...style } as CSSProperties : style}
@@ -83,7 +83,7 @@ export function Tag({ hue, icon, size = "md", onPress, selected, onRemove, remov
       {onRemove && (
         <button type="button" disabled={disabled} className="du-foundation-tag-remove" onClick={onRemove}
           aria-label={removeLabel ?? (typeof children === "string" ? `${words.remove} ${children}` : words.remove)}>
-          <Icon name="close" size={12} />
+          <Icon name="close" size="xs" />
         </button>
       )}
     </span>
@@ -94,14 +94,14 @@ export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: Tone;
   /** 向外扩散的一圈，表示此刻正在发生。一屏不要超过一两个。 */
   live?: boolean;
-  size?: number;
+  size?: "sm" | "md";
   /** 单独出现时必须说明。 */
   label?: string;
 }
 
-export function StatusDot({ tone = "neutral", live, size = 8, label, className, style, ...rest }: StatusDotProps) {
+export function StatusDot({ tone = "neutral", live, size = "md", label, className, style, ...rest }: StatusDotProps) {
   return (
-    <span {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} {...rest} style={{ "--_px": `${size}px`, ...style } as CSSProperties}
+    <span {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} {...rest} style={style} data-size={size}
       className={cx("du-foundation-dot", live && "du-foundation-dot-live", `du-foundation-status-${tone}`, className)} />
   );
 }
@@ -124,11 +124,11 @@ export interface StateMarkProps extends Omit<HTMLAttributes<HTMLSpanElement>, "c
   label?: string;
   /** 只画记号，说法给读屏。 */
   iconOnly?: boolean;
-  size?: number;
+  size?: IconSize;
 }
 
 /** 工作状态的记号加文字。每种形状都不同，不靠颜色也分得清。 */
-export function StateMark({ state, label, iconOnly, size = 16, className, ...rest }: StateMarkProps) {
+export function StateMark({ state, label, iconOnly, size = "md", className, ...rest }: StateMarkProps) {
   const words = useWords();
   const { icon, tone } = stateLook[state];
   const said = label ?? words.states[state];

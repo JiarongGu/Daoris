@@ -103,9 +103,9 @@ export function RailDemo() {
           <ContextRail label="协作">
             <RailSection id="team" title="经手" count="3">
               <RailRows ordered>
-                <RailRow state="done" mark={<ActorMark actor={writer} size={20} />} label="写稿" detail={writer.name} figure="38 分钟" onOpen={() => say("打开写稿的会话")} />
-                <RailRow state="returned" mark={<ActorMark actor={checker} size={20} />} label="复核" detail="请改两处" tone="warning" figure="6 分钟" note="学名写错一处；第四页没有问题可猜。" onOpen={() => say("打开复核的会话")} />
-                <RailRow state="now" current mark={<ActorMark actor={builder} size={20} />} label="排版" detail="等你选纸" tone="warning" figure="刚刚" onOpen={() => say("打开排版的会话")} acting={asking}
+                <RailRow state="done" mark={<ActorMark actor={writer} size="xs" />} label="写稿" detail={writer.name} figure="38 分钟" onOpen={() => say("打开写稿的会话")} />
+                <RailRow state="returned" mark={<ActorMark actor={checker} size="xs" />} label="复核" detail="请改两处" tone="warning" figure="6 分钟" note="学名写错一处；第四页没有问题可猜。" onOpen={() => say("打开复核的会话")} />
+                <RailRow state="now" current mark={<ActorMark actor={builder} size="xs" />} label="排版" detail="等你选纸" tone="warning" figure="刚刚" onOpen={() => say("打开排版的会话")} acting={asking}
                   actions={<IconButton size="xs" icon="chat" label="就在这里回答" aria-expanded={asking} onClick={() => ask(!asking)} />}>
                   {asking && <div className="du-context-note">这里放宿主自己的输入框。收起这一组再展开，写到一半的字还在。</div>}
                 </RailRow>

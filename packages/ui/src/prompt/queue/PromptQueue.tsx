@@ -60,9 +60,9 @@ function Row({ item, at, count, acts, reorder, lifted, onGrip, onGripKey }: {
     <li data-id={id} data-state={state} data-lifted={lifted || undefined} className="du-prompt-queued">
       {reorder ? (
         <button type="button" className="du-prompt-grip" disabled={!free} aria-label={`${words.queue.move}：${item.text.slice(0, 24)}（${at + 1}/${count}）`} title={words.queue.move} onPointerDown={onGrip} onKeyDown={onGripKey}>
-          {state === "sending" || state === "steering" ? <Spinner size={13} /> : state === "failed" ? <Icon name="alert" size={14} /> : <Icon name="drag" size={14} />}
+          {state === "sending" || state === "steering" ? <Spinner size="sm" /> : state === "failed" ? <Icon name="alert" size="sm" /> : <Icon name="drag" size="sm" />}
         </button>
-      ) : <span className="du-prompt-grip" aria-hidden="true">{state === "sending" || state === "steering" ? <Spinner size={13} /> : <Icon name={state === "failed" ? "alert" : item.due ? "clock" : "layers"} size={14} />}</span>}
+      ) : <span className="du-prompt-grip" aria-hidden="true">{state === "sending" || state === "steering" ? <Spinner size="sm" /> : <Icon name={state === "failed" ? "alert" : item.due ? "clock" : "layers"} size="sm" />}</span>}
       <span className="du-prompt-queued-body"><span className="du-prompt-queued-text">{item.text}</span>{facts.length > 0 && <small>{facts.join(" · ")}</small>}</span>
       <span className="du-prompt-queued-acts">
         {state === "failed" && acts.onRetry && <IconButton size="xs" icon="refresh" label={words.retry} action={() => acts.onRetry!(id)} />}

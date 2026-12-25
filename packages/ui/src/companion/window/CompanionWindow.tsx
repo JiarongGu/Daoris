@@ -114,7 +114,7 @@ export function CompanionWindow({
           <div className="du-companion-window-title">
             {status && status !== "idle" && (
               <span className="du-companion-window-status" role="status">
-                {status === "working" ? <Spinner size={13} /> : <i aria-hidden="true" />}<span>{words.status[status]}</span>
+                {status === "working" ? <Spinner size="sm" /> : <i aria-hidden="true" />}<span>{words.status[status]}</span>
               </span>
             )}
             {title && <h2 id={id}>{title}</h2>}

@@ -25,7 +25,7 @@
 .du-workspace-person-text {
   display: grid;
   min-inline-size: 0;
-  line-height: 1.35;
+  line-height: var(--du-leading-tight);
 }
 
 .du-workspace-person-name {
@@ -54,7 +54,7 @@
   gap: var(--du-space-1);
   max-inline-size: 100%;
   min-block-size: var(--du-control-xs);
-  padding: 2px var(--du-space-2) 2px 3px;
+  padding: var(--du-space-half) var(--du-space-2) var(--du-space-half) var(--du-space-1);
   border-radius: var(--du-radius-full);
   background: var(--du-muted);
   color: var(--du-ink);
@@ -68,7 +68,7 @@
   place-items: center;
   inline-size: 18px;
   block-size: 18px;
-  margin-inline-end: -5px;
+  margin-inline-end: calc(var(--du-space-1) * -1);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -83,8 +83,7 @@
 }
 
 .du-workspace-chip-remove:focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 .du-workspace-people-pop {
@@ -225,7 +224,7 @@
   border-radius: var(--du-radius-sm);
   background: none;
   font-size: var(--du-text-sm);
-  line-height: 1.3;
+  line-height: var(--du-leading-tight);
   transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
 }
 
@@ -246,7 +245,7 @@ button.du-workspace-assignee {
 
 .du-workspace-assignee[data-appearance="chip"] {
   min-block-size: var(--du-control-sm);
-  padding: 2px var(--du-space-2) 2px 4px;
+  padding: var(--du-space-half) var(--du-space-2) var(--du-space-half) var(--du-space-1);
   border-radius: var(--du-radius-full);
   background: var(--du-muted);
 }
@@ -260,8 +259,7 @@ button.du-workspace-assignee:is([data-appearance="field"], [data-appearance="chi
 }
 
 button.du-workspace-assignee:focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 .du-workspace-assignee[aria-expanded="true"][data-appearance="field"] {
@@ -318,8 +316,7 @@ button.du-workspace-status:is(:hover, [aria-expanded="true"]):not(:disabled) {
 }
 
 button.du-workspace-status:focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 button.du-workspace-status > svg:last-child {
@@ -344,7 +341,7 @@ button.du-workspace-status > svg:last-child {
 .du-workspace-priority {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--du-space-1);
   color: var(--du-subtle);
   font-size: var(--du-text-xs);
 }
@@ -363,7 +360,7 @@ button.du-workspace-status > svg:last-child {
   display: flex;
   align-items: center;
   gap: var(--du-space-1);
-  min-block-size: 44px;
+  min-block-size: var(--du-control-lg);
 }
 
 .du-workspace-participant[aria-busy="true"] {
@@ -404,7 +401,7 @@ button.du-workspace-load-row[aria-pressed="true"] {
   display: flex;
   block-size: 6px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--du-radius-full);
   background: var(--du-active);
 }
 

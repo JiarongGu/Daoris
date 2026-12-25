@@ -5,6 +5,8 @@ import { MiniField, SearchBox, Tick } from "../core/controls.tsx";
 import { colorOf } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
 import { opsOf, startValue, type FacetValue, type FilterField, type FilterOp, type FilterRule } from "./model.ts";
+import "../styles/base.css";
+import "../styles/filter.css";
 
 /** 编辑一条条件。改了立刻生效，没有单独的“确定”。 */
 export function RuleEditor<Row>({ field, rule, facet, onChange }: { field: FilterField<Row>; rule: FilterRule; facet: readonly FacetValue[]; onChange: (rule: FilterRule) => void }) {
@@ -60,7 +62,7 @@ export function ChoiceList({ options, chosen, onChange, search = options.length 
     <div className="du-data-choices" role="group" aria-label={w.values}>
       {found.map((option) => <label key={option.value} data-none={option.count === 0 || undefined}>
         <Tick checked={chosen.includes(option.value)} onChange={() => onChange(chosen.includes(option.value) ? chosen.filter((item) => item !== option.value) : [...chosen, option.value])} />
-        {option.icon ? renderIcon(option.icon, 14) : option.color !== undefined && <i className="du-data-dot" style={{ background: colorOf(option.color) }} />}
+        {option.icon ? renderIcon(option.icon, "sm") : option.color !== undefined && <i className="du-data-dot" style={{ background: colorOf(option.color) }} />}
         <span>{option.label}</span><small>{option.count.toLocaleString(w.locale)}</small>
       </label>)}
       {!found.length && <p>{w.noValues}</p>}

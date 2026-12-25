@@ -122,8 +122,8 @@ export function OptionRow({ item, id, active, selected, multiple, onPick, onAlso
       onMouseDown={event => event.preventDefault()}
       onPointerMove={() => { if (!active) onHover(); }}
       onClick={onPick}>
-      {multiple && <span className="du-prompt-option-box" aria-hidden="true">{selected && <Icon name="check" size={12} />}</span>}
-      {item.icon && <span className="du-prompt-option-icon">{renderIcon(item.icon, 17)}</span>}
+      {multiple && <span className="du-prompt-option-box" aria-hidden="true">{selected && <Icon name="check" size="xs" />}</span>}
+      {item.icon && <span className="du-prompt-option-icon">{renderIcon(item.icon, "md")}</span>}
       <span className="du-prompt-option-body">
         <span className="du-prompt-option-line">
           <span className="du-prompt-option-label"><Marked text={item.label} ranges={item.ranges} /></span>
@@ -132,10 +132,10 @@ export function OptionRow({ item, id, active, selected, multiple, onPick, onAlso
         {(item.detail || item.unavailable) && <span className="du-prompt-option-detail">{item.unavailable ?? item.detail}</span>}
       </span>
       {item.trailing !== undefined && item.trailing !== "" && <span className="du-prompt-option-trail">{item.trailing}</span>}
-      {item.more ? <Icon name="chevronRight" size={14} className="du-prompt-option-more" />
+      {item.more ? <Icon name="chevronRight" size="sm" className="du-prompt-option-more" />
         // 读屏听到的是这一行选没选、怎么加上，这一枚只给鼠标和手指。
-        : onAlso && item.also && (selected || !item.unavailable) ? <span className="du-prompt-option-also" aria-hidden="true" title={item.also} data-on={selected || undefined} onClick={event => { event.stopPropagation(); onAlso(); }}><Icon name={selected ? "check" : "plus"} size={15} /></span>
-        : !multiple && selected ? <Icon name="check" size={16} className="du-prompt-option-check" /> : null}
+        : onAlso && item.also && (selected || !item.unavailable) ? <span className="du-prompt-option-also" aria-hidden="true" title={item.also} data-on={selected || undefined} onClick={event => { event.stopPropagation(); onAlso(); }}><Icon name={selected ? "check" : "plus"} size="md" /></span>
+        : !multiple && selected ? <Icon name="check" size="md" className="du-prompt-option-check" /> : null}
     </div>
   );
 }
@@ -204,7 +204,7 @@ export function OptionList({ label, items, value, onPick, onAlso, multiple, sear
     <div className={cx("du-prompt-options", className)}>
       {search !== undefined && (
         <label className="du-prompt-search">
-          <Icon name="search" size={15} />
+          <Icon name="search" size="md" />
           <input data-autofocus type="text" role="combobox" aria-expanded="true" aria-controls={id} aria-activedescendant={current} aria-label={search} aria-autocomplete="list"
             placeholder={search} value={text} spellCheck={false} autoComplete="off"
             onChange={event => { setOwn(event.target.value); onQueryChange?.(event.target.value); }} onKeyDown={keys} />

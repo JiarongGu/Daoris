@@ -22,7 +22,7 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 3px;
+  gap: var(--du-space-1);
   white-space: nowrap;
 }
 

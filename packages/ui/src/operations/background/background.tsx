@@ -8,7 +8,9 @@ import { useAct } from "../parts/act.ts";
 import { Elapsed, Problem, When, Who } from "../parts/bits.tsx";
 import { Button, Collapse, CopyButton, cx, Icon, IconButton, Popover, type IconName, Badge, Empty } from "../parts/shared.ts";
 import { PhaseMark } from "../run/phase.tsx";
+import "../base.css";
 import "./background.css";
+import "../run/run.css";
 
 const kindIcon: Record<BackgroundItem["kind"], IconName> = { agent: "agent", program: "terminal", command: "code", watch: "eye" };
 
@@ -57,7 +59,7 @@ export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, 
           <PhaseMark phase={item.phase} label />
           <span className="du-operations-job-words">
             <span>{item.title}{item.unread && <i className="du-operations-dot" role="img" aria-label={words.unread} />}</span>
-            <small data-bad={!!item.problem || undefined}><Icon name={kindIcon[item.kind]} size={12} label={w.kinds[item.kind]} /><span>{said}</span></small>
+            <small data-bad={!!item.problem || undefined}><Icon name={kindIcon[item.kind]} size="xs" label={w.kinds[item.kind]} /><span>{said}</span></small>
           </span>
           <span className="du-operations-job-side">
             {progress && live && <span className="du-operations-job-meter"><MeterTrack share={progress.done / Math.max(1, progress.total)} label={words.progress} text={words.of(progress.done, progress.total)} tone="accent" /></span>}
@@ -73,7 +75,7 @@ export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, 
       </div>
       {item.address && live && (
         <div className="du-operations-job-address">
-          <Icon name="globe" size={13} />
+          <Icon name="globe" size="sm" />
           {onAddress ? <button type="button" onClick={() => onAddress(item.id, item.address!)}>{item.address}</button> : <span className="du-operations-mono">{item.address}</span>}
           <CopyButton size="xs" value={item.address} label={w.copyAddress} />
         </div>
@@ -120,7 +122,7 @@ export function BackgroundList({ items, opened, onOpenedChange, onStopAll, onCle
   );
   return (
     <div className="du-operations du-operations-jobs">
-      {!items.length && <Empty art={<Icon name="layers" size={24} />} title={w.none} description={w.noneDetail} />}
+      {!items.length && <Empty art={<Icon name="layers" size="xl" />} title={w.none} description={w.noneDetail} />}
       {part(w.live, live, onStopAll && live.length > 1 && <Button size="xs" variant="ghost" busy={act.busy === "all"} onClick={() => act.run("all", onStopAll)}>{w.stopAll}</Button>)}
       {part(w.over, over, onClear && <Button size="xs" variant="ghost" busy={act.busy === "clear"} onClick={() => act.run("clear", onClear)}>{w.clear}</Button>)}
       <Problem onClose={act.clear}>{act.problem}</Problem>

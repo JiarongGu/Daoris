@@ -103,7 +103,7 @@ export function DetailCard({ title, icon, aside, id, folded, defaultFolded = fal
   const shut = folded ?? group?.isFolded(key) ?? alone;
   return <section className="du-conversation du-conversation-detail-card" data-size={scale} data-folded={shut || undefined} aria-label={title}>
     <h4><button type="button" aria-expanded={!shut} aria-controls={`${key}-body`} onClick={() => { group?.fold(key, !shut); setAlone(!shut); }}>
-      {icon && renderIcon(icon, 15)}<span className="du-conversation-detail-title">{title}</span><span className="du-conversation-turning"><Icon name="chevronRight" size={12} /></span></button>
+      {icon && renderIcon(icon, "md")}<span className="du-conversation-detail-title">{title}</span><span className="du-conversation-turning"><Icon name="chevronRight" size="xs" /></span></button>
       {aside && <span className="du-conversation-detail-aside">{aside}</span>}</h4>
     <Fold id={`${key}-body`} open={!shut}><div className="du-conversation-detail-body">{children}</div></Fold>
   </section>;
@@ -116,8 +116,8 @@ export function EnvironmentCard({ environment: { name, icon = "monitor", state =
   return <DetailCard id="environment" title={say.environment} icon={icon} aside={<span className="du-conversation-detail-place" data-state={state}>{state !== "ready" && <i aria-hidden="true" />}{state === "ready" ? name : say.places[state]}</span>}>
     {state !== "ready" && <div className="du-conversation-detail-trouble" data-state={state}><p><b>{name}</b>{problem ?? say.places[state]}</p>{off && onReconnect && <Button size="xs" busy={again.busy} onClick={() => void again.run()}>{say.reconnect}</Button>}<Problem>{again.problem}</Problem></div>}
     {facts.length > 0 && <dl className="du-conversation-detail-facts">{facts.map(({ id, label, value, icon, copy, openable }) => {
-      const said = <>{icon && renderIcon(icon, 14)}{typeof value === "string" ? /[\\/]/.test(value) ? <Truncate at="middle">{value}</Truncate> : <Truncate>{value}</Truncate> : <span>{value}</span>}</>;
-      return <div key={id}><dt>{label}</dt><dd>{openable && onFact ? <button type="button" aria-label={typeof value === "string" ? `${label}：${value}` : label} onClick={() => onFact(id)}>{said}<Icon name="chevronRight" size={12} /></button> : <span className="du-conversation-detail-value">{said}</span>}{copy && <CopyButton size="xs" value={copy} label={say.copyFact(label)} />}</dd></div>;
+      const said = <>{icon && renderIcon(icon, "sm")}{typeof value === "string" ? /[\\/]/.test(value) ? <Truncate at="middle">{value}</Truncate> : <Truncate>{value}</Truncate> : <span>{value}</span>}</>;
+      return <div key={id}><dt>{label}</dt><dd>{openable && onFact ? <button type="button" aria-label={typeof value === "string" ? `${label}：${value}` : label} onClick={() => onFact(id)}>{said}<Icon name="chevronRight" size="xs" /></button> : <span className="du-conversation-detail-value">{said}</span>}{copy && <CopyButton size="xs" value={copy} label={say.copyFact(label)} />}</dd></div>;
     })}</dl>}
   </DetailCard>;
 }
@@ -137,7 +137,7 @@ export function ChangesCard({ changes: { files, since, checks = [] }, onOpenChan
     {!files.length ? <p className="du-conversation-detail-none">{say.noChanges}</p> : <>
       <ul className="du-conversation-detail-files">{shown.map(({ path, kind = "edited", added, removed, note }) => {
         // The name is what is looked for; the folder only tells two of the same name apart.
-        const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1, line = <><Icon name={marks[kind]} size={14} label={say.changeKinds[kind]} /><span title={path}><span>{path.slice(cut)}</span>{cut > 0 && <small>{path.slice(0, cut - 1)}</small>}</span>{note ? <em>{note}</em> : <Delta added={added} removed={removed} />}</>;
+        const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1, line = <><Icon name={marks[kind]} size="sm" label={say.changeKinds[kind]} /><span title={path}><span>{path.slice(cut)}</span>{cut > 0 && <small>{path.slice(0, cut - 1)}</small>}</span>{note ? <em>{note}</em> : <Delta added={added} removed={removed} />}</>;
         return <li key={path} data-kind={kind}>{onOpenChange ? <button type="button" onClick={() => onOpenChange(path)}>{line}</button> : <div>{line}</div>}</li>;
       })}</ul>
       {rest > 1 && <TextButton tone="neutral" className="du-conversation-detail-more" onClick={() => setWhole(!whole)}>{whole ? say.fewerFiles : say.moreFiles(rest)}</TextButton>}
@@ -160,7 +160,7 @@ type WorkActs = Pick<DetailHandlers, "onOpenWork" | "onStopWork" | "onRestartWor
 function WorkRow({ work, onOpenWork, onStopWork, onRestartWork, onDismissWork }: { work: ConversationWork } & WorkActs) {
   const say = useSay(), words = useWords(), stop = useAction(onStopWork), again = useAction(onRestartWork), away = useAction(onDismissWork), { id, title, kind, phase, now, problem, startedAt, endedAt, progress } = work, live = goes(work), state = stateOf(phase);
   const line = <><StateMark state={state} label /><span className="du-conversation-detail-words"><span title={title}>{title}</span>
-    <small data-bad={phase === "failed" || undefined}><Icon name={workIcons[kind]} size={12} label={say.workKinds[kind]} /><span>{problem ?? now ?? (phase === "stopping" ? words.stopping : words.states[state])}</span></small></span>
+    <small data-bad={phase === "failed" || undefined}><Icon name={workIcons[kind]} size="xs" label={say.workKinds[kind]} /><span>{problem ?? now ?? (phase === "stopping" ? words.stopping : words.states[state])}</span></small></span>
     <span className="du-conversation-detail-when">{progress && live ? words.of(progress.done, progress.total) : <Elapsed from={startedAt} to={endedAt} live={live && startedAt !== undefined} />}</span></>;
   return <li data-state={state}><div className="du-conversation-detail-work">{onOpenWork ? <button type="button" className="du-conversation-detail-open" onClick={() => onOpenWork(id)}>{line}</button> : <div className="du-conversation-detail-open">{line}</div>}
     <span className="du-conversation-detail-acts">
@@ -178,7 +178,7 @@ export function BackgroundCard({ work, ...acts }: BackgroundCardProps) {
   const shown = [...broken, ...live];
   return <DetailCard id="work" title={say.work} icon="layers" aside={broken.length ? <span data-bad>{say.brokenWork(broken.length)}</span> : live.length ? say.inWork(live.length) : undefined}>
     {shown.length > 0 ? <ul className="du-conversation-detail-works">{shown.map(one => <WorkRow key={one.id} work={one} {...acts} />)}</ul> : !over.length && <p className="du-conversation-detail-none">{say.noWork}</p>}
-    {over.length > 0 && <><button type="button" className="du-conversation-detail-over" aria-expanded={old} onClick={() => setOld(!old)}><span>{say.doneWork(over.length)}</span><span className="du-conversation-turning"><Icon name="chevronRight" size={12} /></span></button>
+    {over.length > 0 && <><button type="button" className="du-conversation-detail-over" aria-expanded={old} onClick={() => setOld(!old)}><span>{say.doneWork(over.length)}</span><span className="du-conversation-turning"><Icon name="chevronRight" size="xs" /></span></button>
       <Fold open={old}><ul className="du-conversation-detail-works">{over.map(one => <WorkRow key={one.id} work={one} {...acts} />)}</ul></Fold></>}
   </DetailCard>;
 }

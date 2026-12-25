@@ -142,7 +142,7 @@
   flex: 1;
   min-width: 0;
   height: var(--du-control-sm);
-  margin: 2px var(--du-space-1);
+  margin: var(--du-space-half) var(--du-space-1);
   padding-inline: var(--du-space-2);
   border: 1px solid var(--du-accent);
   border-radius: var(--du-radius-xs);

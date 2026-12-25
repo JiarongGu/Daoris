@@ -20,7 +20,7 @@ export function Loading({ label, delay = 180, layout = "block", className, ...re
   const shown = useDelayed(true, delay);
   return (
     <div role="status" {...rest} className={cx("du-foundation-loading", `du-foundation-loading-${layout}`, className)}>
-      {shown && <><Spinner size={layout === "block" ? 22 : 15} /><span>{label ?? words.loading}</span></>}
+      {shown && <><Spinner size={layout === "block" ? "xl" : "md"} /><span>{label ?? words.loading}</span></>}
     </div>
   );
 }

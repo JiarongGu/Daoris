@@ -10,6 +10,7 @@ import { cx, useEvent, type Size } from "../core/react";
 import { find } from "../core/search";
 import { Dialog } from "../overlay/Dialog";
 import { useCommandRegistry, useCommandSnapshot } from "./Commands";
+import "../core/tokens.css";
 import "./command.css";
 
 export interface ShortcutRecorderProps {

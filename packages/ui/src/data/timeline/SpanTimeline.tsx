@@ -12,6 +12,9 @@ import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { linear, textWidth, timeTicks } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
+import "../styles/base.css";
+import "../styles/table.css";
+import "../styles/timeline.css";
 
 export interface Span {
   key: string;
@@ -188,8 +191,8 @@ export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nam
         const text = span.text ?? lasting(row), wide = textWidth(text, 11) + 14, inside = long > wide, after = left + long + wide < room;
         return <div key={span.key} id={`${uid}-${index}`} className="du-data-span-row" role="treeitem" aria-level={row.depth + 1} aria-expanded={row.kids ? open : undefined} aria-selected={current === span.key} data-active={active === span.key || undefined} data-current={current === span.key || undefined} style={{ height: line }}
           onClick={(event) => { if (dragged.current || (event.target as Element).closest("button")) return; setActive(span.key); onSpanOpen?.(span.key); }}>
-          <span className="du-data-span-name" data-names="" style={{ width: names, paddingInlineStart: 6 + row.depth * 14 }}>
-            {row.kids ? <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={open} aria-label={open ? w.collapse : w.expand} onClick={() => toggle(span.key)}><Icon name="chevronRight" size={13} /></button> : <span className="du-data-fold-space" />}
+          <span className="du-data-span-name" data-names="" style={{ width: names, paddingInlineStart: 8 + row.depth * 16 }}>
+            {row.kids ? <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={open} aria-label={open ? w.collapse : w.expand} onClick={() => toggle(span.key)}><Icon name="chevronRight" size="sm" /></button> : <span className="du-data-fold-space" />}
             <span className="du-data-cell-text" title={span.name}>{span.name}</span>
           </span>
           <span className="du-data-span-track" style={{ width: room }} onPointerMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); setTip({ row, x: names + event.clientX - box.left, y: event.currentTarget.offsetTop - (scroller.current?.scrollTop ?? 0) }); }}>

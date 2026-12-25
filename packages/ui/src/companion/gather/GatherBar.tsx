@@ -44,7 +44,7 @@ export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, cl
           return (
             <Button key={source.id} size="sm" variant="ghost" icon={source.icon ?? materialIcon[source.kind]} busy={source.state === "busy" || acting.busy === source.id}
               aria-label={[source.label, locked && why(source)].filter(Boolean).join("，")} hint={locked ? `${why(source)}，${words.gather.permission}` : source.detail ?? (iconsOnly ? source.label : undefined)}
-              disabledReason={source.state === "unavailable" ? why(source) ?? source.label : undefined} trailing={locked ? <Icon name="lock" size={13} /> : undefined}
+              disabledReason={source.state === "unavailable" ? why(source) ?? source.label : undefined} trailing={locked ? <Icon name="lock" size="sm" /> : undefined}
               onClick={() => press(source)}>{source.label}</Button>
           );
         })}

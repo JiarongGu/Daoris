@@ -9,7 +9,9 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice } from "../parts/basics.tsx";
 import { Area, Field, OptionCards } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
+import "../parts/parts.css";
 import "./instructions.css";
+import "../window/window.css";
 
 export interface GuidanceReach {
   id: string;

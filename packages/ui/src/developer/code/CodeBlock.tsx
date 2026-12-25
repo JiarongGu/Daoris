@@ -12,6 +12,8 @@ import { useHighlighter, useLanguageName } from "../hooks/basics.ts";
 import { LineText } from "../parts/line.tsx";
 import { useWords } from "../words.ts";
 import { CodeView } from "./CodeView.tsx";
+import "../styles/base.css";
+import "../styles/code.css";
 
 export interface CodeBlockProps {
   value: string;
@@ -60,7 +62,7 @@ export function CodeBlock({
         <span className="du-developer-block-title">
           {title ?? (path ? <span className="du-developer-path" title={path}><span>{splitPath(path).folder}</span><strong>{splitPath(path).name}</strong></span> : languageName(given ?? language))}
         </span>
-        {streaming && <span className="du-developer-writing"><Spinner size={12} />{words.writing}</span>}
+        {streaming && <span className="du-developer-writing"><Spinner size="xs" />{words.writing}</span>}
         <span className="du-developer-tools">
           {actions}
           <IconButton size="xs" icon="wrap" label={words.wrap} pressed={wrap} onClick={() => setWrap(!wrap)} />
@@ -161,5 +163,5 @@ export function CodeGroup({ items, value, onChange, label, size }: {
 /** 文件类型的小图标配路径，变更清单与标签共用。 */
 export function PathLabel({ path, icon = false }: { path: string; icon?: boolean }) {
   const { folder, name } = splitPath(path);
-  return <span className="du-developer-path" title={path}>{icon && <Icon name="fileCode" size={14} />}<span>{folder}</span><strong>{name}</strong></span>;
+  return <span className="du-developer-path" title={path}>{icon && <Icon name="fileCode" size="sm" />}<span>{folder}</span><strong>{name}</strong></span>;
 }

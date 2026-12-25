@@ -28,6 +28,7 @@ import type {
   EdgeShape, NewCanvasNode, Point, Rect, Size, Viewport,
 } from "./types.ts";
 import { useViewport } from "./viewport.ts";
+import "./canvas.css";
 
 export interface CanvasProps {
   document: CanvasDocument;
@@ -942,7 +943,7 @@ export function Canvas({
         {status === "ready" && visible.length === 0 && empty && <div className="du-canvas-state" data-canvas-pass="">{empty}</div>}
         {status !== "ready" && (
           <div className="du-canvas-state" role={failed ? "alert" : "status"} data-canvas-ui="">
-            {failed ? <Icon name="alert" size={22} /> : (
+            {failed ? <Icon name="alert" size="xl" /> : (
               <span className="du-canvas-skeleton" aria-hidden="true"><i /><i /><i /></span>
             )}
             <span>{statusText ?? (failed ? text.failed : text.loading)}</span>

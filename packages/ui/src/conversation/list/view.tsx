@@ -6,6 +6,8 @@ import { Menu, MenuCheckItem, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSepar
 import { showsConversation, type ConversationGrouping, type ConversationListItem, type ConversationListView, type ConversationShow } from "../core/groups";
 import type { ConversationListWords } from "../core/list-words";
 import { StateMark } from "../parts/mark";
+import "../base.css";
+import "../conversation-list.css";
 
 export const plainGroupings: ConversationGrouping[] = ["time", "project", "state", "none"];
 const shows: ConversationShow[] = ["all", "needs-you", "active", "unread", "draft", "failed", "finished", "archived"];
@@ -48,12 +50,12 @@ export const glanced = (items: ConversationListItem[], { show, groupBy }: Conver
 export function GlanceBar({ items, view, shown, waiting, say, onWaiting, onChange }: Pick<ViewMenuProps, "items" | "view" | "say" | "onChange"> & { shown: Glance[]; waiting: number; onWaiting: () => void }) {
   if (!shown.length && !waiting) return null;
   return <div className="du-conversation-list-glance" role="group" aria-label={say.glance}>
-    {waiting > 0 && <button type="button" data-glance="needs-you" aria-label={`${say.waiting(waiting)} · ${say.goWaiting}`} title={`${say.waiting(waiting)} · ${say.goWaiting}`} onClick={onWaiting}><StateMark state="needs-you" size={12} /><b>{waiting}</b><span>{say.glances["needs-you"]}</span></button>}
+    {waiting > 0 && <button type="button" data-glance="needs-you" aria-label={`${say.waiting(waiting)} · ${say.goWaiting}`} title={`${say.waiting(waiting)} · ${say.goWaiting}`} onClick={onWaiting}><StateMark state="needs-you" size="xs" /><b>{waiting}</b><span>{say.glances["needs-you"]}</span></button>}
     {shown.map(one => {
       const on = view.show === one, n = items.filter(item => showsConversation(item, one)).length;
       return <button key={one} type="button" data-glance={one} aria-pressed={on} title={on ? say.reset : say.onlyShow(say.shows[one])} onClick={() => onChange({ ...view, show: on ? "all" : one })}>
         {/* In force, its mark is the way out, so nothing beside it moves. */}
-        <span className="du-conversation-list-glance-mark">{on ? <Icon name="close" size={12} /> : one === "active" ? <StateMark state="running" size={12} /> : <i aria-hidden="true" />}</span><b>{n}</b><span>{say.glances[one]}</span></button>;
+        <span className="du-conversation-list-glance-mark">{on ? <Icon name="close" size="xs" /> : one === "active" ? <StateMark state="running" size="xs" /> : <i aria-hidden="true" />}</span><b>{n}</b><span>{say.glances[one]}</span></button>;
     })}
   </div>;
 }

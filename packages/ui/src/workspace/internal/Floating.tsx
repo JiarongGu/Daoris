@@ -1,6 +1,7 @@
 import type { AriaRole, ReactNode, RefObject } from "react";
 import { useFloat, type FloatClose } from "../../foundation/float.ts";
 import { cx } from "./util.ts";
+import "../styles/base.css";
 
 export type FloatingAnchor = RefObject<HTMLElement | null> | (() => DOMRect | null);
 

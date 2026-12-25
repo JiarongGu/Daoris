@@ -12,75 +12,7 @@
   text-align: start;
 }
 
-.du-workspace-root *,
-.du-workspace-root *::before,
-.du-workspace-root *::after {
-  box-sizing: border-box;
-}
-
-.du-workspace-root :where(h3, h4, p, ul, ol, dl, dd, fieldset, legend) {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.du-workspace-root :where(ul, ol) {
-  list-style: none;
-}
-
-.du-workspace-root :where(h3) {
-  font-size: var(--du-text-md);
-  font-weight: var(--du-weight-strong);
-  line-height: var(--du-leading-tight);
-}
-
-.du-workspace-root :where(h4) {
-  font-size: var(--du-text-sm);
-  font-weight: var(--du-weight-strong);
-  line-height: var(--du-leading-tight);
-}
-
-.du-workspace-root :where(button, input, textarea) {
-  margin: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-}
-
-.du-workspace-root :where(button) {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: inherit;
-  cursor: pointer;
-}
-
-.du-workspace-root :where(button, input):disabled {
-  cursor: not-allowed;
-}
-
-.du-workspace-root :where(small, time) {
-  font-size: var(--du-text-xs);
-}
-
-.du-workspace-root :where(b) {
-  font-weight: var(--du-weight-strong);
-}
-
-.du-workspace-root svg {
-  flex: none;
-}
-
-.du-workspace-root :where(button, a, summary, [tabindex], input[type="checkbox"], input[type="radio"]):focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus);
-}
-
 @media (forced-colors: active) {
-  .du-workspace-root :where(button, a, summary, [tabindex], input):focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
 }
 
 .du-workspace-clip {
@@ -271,7 +203,7 @@ textarea.du-workspace-input {
   inline-size: 100%;
   block-size: 100%;
   border: 1.5px solid var(--du-line-strong);
-  border-radius: 5px;
+  border-radius: var(--du-radius-xs);
   appearance: none;
   background: var(--du-surface);
   cursor: pointer;
@@ -380,14 +312,7 @@ textarea.du-workspace-input {
   pointer-events: auto;
   user-select: text;
   white-space: normal;
-  animation: du-workspace-appear var(--du-fast) var(--du-ease);
-}
-
-@keyframes du-workspace-appear {
-  from {
-    opacity: 0;
-    translate: 0 -3px;
-  }
+  animation: var(--du-motion-rise);
 }
 
 .du-workspace-menu {
@@ -432,7 +357,7 @@ textarea.du-workspace-input {
 .du-workspace-menu-icon {
   display: grid;
   place-items: center;
-  inline-size: 16px;
+  inline-size: var(--du-icon-md);
 }
 
 .du-workspace-menu-text {
@@ -453,10 +378,4 @@ textarea.du-workspace-input {
   block-size: 1px;
   margin: var(--du-space-1) var(--du-space-2);
   background: var(--du-line);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-workspace-floating {
-    animation: none;
-  }
 }

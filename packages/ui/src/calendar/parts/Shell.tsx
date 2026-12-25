@@ -1,6 +1,7 @@
 import { useId, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { segmentNodes } from "./Segments.tsx";
+import "../styles/base.css";
 
 export type FieldSize = "sm" | "md" | "lg";
 
@@ -82,13 +83,13 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
                 onClear();
                 if (box) (segmentNodes(box)[0] ?? box.querySelector("input"))?.focus();
               }}>
-              <Icon name="close" size={14} />
+              <Icon name="close" size="sm" />
             </button>
           )}
           {trigger && (
             <button type="button" className="du-calendar-box-button" aria-label={trigger.label} aria-haspopup="dialog" aria-expanded={trigger.open}
               disabled={disabled || readOnly} onClick={trigger.onToggle}>
-              <Icon name="chevronDown" size={15} />
+              <Icon name="chevronDown" size="md" />
             </button>
           )}
         </span>

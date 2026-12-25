@@ -1,60 +1,59 @@
 .du-conversation-whole { position: relative; display: flex; height: 100%; min-height: 0; background: var(--du-bg); container: du-conversation-whole / inline-size; overflow: hidden; --du-behind: var(--du-bg); }
 .du-conversation-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .du-conversation-room { position: relative; flex: 1; min-height: 0; }
-.du-conversation-dock { padding: 0 1.25rem 1rem; }
-.du-conversation-dock > div { display: grid; gap: .5rem; width: 100%; max-width: var(--du-conversation-measure); margin-inline: auto; }
-.du-conversation-whole > aside { flex: none; display: flex; flex-direction: column; width: min(21rem, 100%); min-height: 0; border-left: 1px solid var(--du-line); background: var(--du-bg); outline: none; }
-.du-conversation-whole > aside > header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.875rem; padding: .25rem .625rem .25rem 1rem; }
-.du-conversation-whole > aside > header > h3 { font-size: var(--du-conversation-text); font-weight: 600; }
-.du-conversation-whole > aside > div { flex: 1; min-height: 0; overflow: auto; padding: .25rem 1rem 1rem; overscroll-behavior: contain; scrollbar-width: thin; }
+.du-conversation-dock { padding: 0 var(--du-space-4) var(--du-space-3h); }
+.du-conversation-dock > div { display: grid; gap: var(--du-space-2); width: 100%; max-width: var(--du-conversation-measure); margin-inline: auto; }
+.du-conversation-whole > aside { flex: none; display: flex; flex-direction: column; width: min(294px, 100%); min-height: 0; border-left: 1px solid var(--du-line); background: var(--du-bg); outline: none; }
+.du-conversation-whole > aside > header { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-2); min-height: var(--du-control-lg); padding: var(--du-space-1) var(--du-space-2) var(--du-space-1) var(--du-space-3h); }
+.du-conversation-whole > aside > header > h3 { font-size: var(--du-conversation-text); font-weight: var(--du-weight-strong); }
+.du-conversation-whole > aside > div { flex: 1; min-height: 0; overflow: auto; padding: var(--du-space-1) var(--du-space-3h) var(--du-space-3h); overscroll-behavior: contain; scrollbar-width: thin; }
 .du-conversation-scrim { display: none !important; }
-@container du-conversation-whole (max-width: 52rem) {
-  .du-conversation-whole > aside { position: absolute; inset: 0 0 0 auto; z-index: 2; width: min(21rem, calc(100% - 2.5rem)); background: var(--du-surface); border: 0; box-shadow: var(--du-conversation-shadow); animation: du-conversation-slide .2s var(--du-ease); }
-  .du-conversation-scrim { display: block !important; position: absolute; inset: 0; z-index: 1; background: var(--du-scrim); animation: du-conversation-in .2s; }
+@container du-conversation-whole (max-width: 720px) {
+  .du-conversation-whole > aside { position: absolute; inset: 0 0 0 auto; z-index: 2; width: min(294px, calc(100% - 35px)); background: var(--du-surface); border: 0; box-shadow: var(--du-conversation-shadow); animation: var(--du-motion-rise); }
+  .du-conversation-scrim { display: block !important; position: absolute; inset: 0; z-index: 1; background: var(--du-scrim); animation: var(--du-motion-rise); }
 }
-@keyframes du-conversation-slide { from { transform: translateX(1.5rem); opacity: 0; } }
-@media (max-width: 30rem) { .du-conversation-dock { padding-inline: .875rem; } }
+@media (max-width: 420px) { .du-conversation-dock { padding-inline: var(--du-space-3); } }
 
-.du-conversation-header { border-bottom: 1px solid var(--du-conversation-line-soft); container: du-conversation-header / inline-size; display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .25rem .875rem .25rem 1.25rem; }
-.du-conversation-header:has(> .du-foundation-button-sole) { padding-left: .5rem; }
+.du-conversation-header { border-bottom: 1px solid var(--du-conversation-line-soft); container: du-conversation-header / inline-size; display: flex; align-items: center; gap: var(--du-space-2h); min-height: var(--du-control-lg); padding: var(--du-space-1) var(--du-space-3) var(--du-space-1) var(--du-space-4); }
+.du-conversation-header:has(> .du-foundation-button-sole) { padding-left: var(--du-space-2); }
 /* One line: the name, and after it what little has to be known of where and with whom. */
-.du-conversation-header-people { flex: none; display: inline-flex; margin-inline: -.25rem -.125rem; }
-.du-conversation-header-words { flex: 1; display: flex; align-items: baseline; gap: .75rem; min-width: 0; }
+.du-conversation-header-people { flex: none; display: inline-flex; margin-inline: calc(var(--du-space-1) * -1) calc(var(--du-space-half) * -1); }
+.du-conversation-header-words { flex: 1; display: flex; align-items: baseline; gap: var(--du-space-2h); min-width: 0; }
 .du-conversation-header-words > h2 { flex: 0 1 auto; }
-.du-conversation-header-words > .du-conversation-header-detail { flex: 1 1 12rem; min-width: 0; }
-@container du-conversation-header (max-width: 46rem) { .du-conversation-header-words { display: block; } }
-@container du-conversation-header (max-width: 46rem) { .du-conversation-header-words[data-marked] > .du-conversation-header-detail { padding-left: calc(14px + .5rem); } }
-.du-conversation-header h2 { display: flex; align-items: center; gap: .5rem; min-width: 0; font-size: var(--du-text-md); font-weight: 600; line-height: 1.5; }
-.du-conversation-header h2 > :is(button, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; border-radius: calc(var(--du-radius) * .5); }
-.du-conversation-header h2 > button { padding: .125rem .375rem; margin: -.125rem -.375rem; }
+.du-conversation-header-words > .du-conversation-header-detail { flex: 1 1 168px; min-width: 0; }
+@container du-conversation-header (max-width: 720px) { .du-conversation-header-words { display: block; } }
+@container du-conversation-header (max-width: 720px) { .du-conversation-header-words[data-marked] > .du-conversation-header-detail { padding-left: calc(var(--du-icon-sm) + var(--du-space-2)); } }
+.du-conversation-header h2 { display: flex; align-items: center; gap: var(--du-space-2); min-width: 0; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); line-height: var(--du-leading-normal); }
+.du-conversation-header h2 > :is(button, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; border-radius: var(--du-radius-xs); }
+.du-conversation-header h2 > button { padding: var(--du-space-half) var(--du-space-1h); margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1h) * -1); }
 .du-conversation-header h2 > button:hover { background: var(--du-hover); }
 .du-conversation-header h2 > button:focus-visible { outline-offset: -2px; }
-.du-conversation-header-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: 1.4; }
-.du-conversation-header-acts { flex: none; display: flex; align-items: center; gap: .125rem; }
-.du-conversation-name-field { display: grid; gap: .1875rem; width: 100%; max-width: 26rem; }
-.du-conversation-name-field > .du-conversation-input { min-height: 1.75rem; padding: .125rem .375rem; margin-left: -.375rem; }
+.du-conversation-header-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--du-subtle); font-size: var(--du-conversation-small); line-height: var(--du-leading-dense); }
+.du-conversation-header-acts { flex: none; display: flex; align-items: center; gap: var(--du-space-half); }
+.du-conversation-name-field { display: grid; gap: var(--du-space-half); width: 100%; max-width: 364px; }
+.du-conversation-name-field > .du-conversation-input { min-height: var(--du-control-xs); padding: var(--du-space-half) var(--du-space-1h); margin-left: calc(var(--du-space-1h) * -1); }
 
 /* The outline is a row of marks until the pointer or the keyboard comes to it. */
 .du-conversation-outline { display: none; }
-@container du-conversation-whole (min-width: 56rem) {
-  .du-conversation-outline { display: block; position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); max-height: 70%; border-radius: calc(var(--du-radius) * 1.2); overflow: hidden auto; scrollbar-width: none; font-size: var(--du-conversation-small); transition: background .16s, box-shadow .16s; }
-  .du-conversation-outline > ul { padding: .375rem .25rem; }
-  .du-conversation-outline button { display: flex; align-items: center; justify-content: flex-end; gap: .625rem; width: 100%; height: .75rem; padding: 0 .375rem; border-radius: calc(var(--du-radius) * .6); color: var(--du-subtle); transition: height .18s var(--du-ease); }
-  .du-conversation-outline span { width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: width .18s var(--du-ease), opacity .12s; }
-  .du-conversation-outline i { flex: none; width: .75rem; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--du-ink) 22%, transparent); transition: background .12s, width .12s; }
-  .du-conversation-outline [aria-current] > i { width: 1.125rem; background: var(--du-ink); }
+@container du-conversation-whole (min-width: 720px) {
+  .du-conversation-outline { display: block; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); max-height: 70%; border-radius: var(--du-radius); overflow: hidden auto; scrollbar-width: none; font-size: var(--du-conversation-small); transition: background var(--du-normal), box-shadow var(--du-normal); }
+  .du-conversation-outline > ul { padding: var(--du-space-1h) var(--du-space-1); }
+  .du-conversation-outline button { display: flex; align-items: center; justify-content: flex-end; gap: var(--du-space-2); width: 100%; height: 10.5px; padding: 0 var(--du-space-1h); border-radius: var(--du-radius-sm); color: var(--du-subtle); transition: height var(--du-normal) var(--du-ease); }
+  .du-conversation-outline span { width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: width var(--du-normal) var(--du-ease), opacity var(--du-fast); }
+  .du-conversation-outline i { flex: none; width: 10.5px; height: 2px; border-radius: var(--du-radius-full); background: color-mix(in srgb, var(--du-ink) 22%, transparent); transition: background var(--du-fast), width var(--du-fast); }
+  .du-conversation-outline [aria-current] > i { width: 15.75px; background: var(--du-ink); }
   /* The parts of the answer being read stand under its question, as shorter marks. */
-  .du-conversation-outline [data-late] i { width: .5625rem; }
-  .du-conversation-outline [data-section] i { width: .4375rem; }
-  .du-conversation-outline [data-section] [aria-current] > i { width: .75rem; }
-  .du-conversation-outline [data-within] > i { width: 1.125rem; background: color-mix(in srgb, var(--du-ink) 55%, transparent); }
+  .du-conversation-outline [data-late] i { width: 7.88px; }
+  .du-conversation-outline [data-section] i { width: 6.13px; }
+  .du-conversation-outline [data-section] [aria-current] > i { width: 10.5px; }
+  .du-conversation-outline [data-within] > i { width: 15.75px; background: color-mix(in srgb, var(--du-ink) 55%, transparent); }
   .du-conversation-outline [data-waits] > i { background: var(--du-warning-ink); }
   .du-conversation-outline:is(:hover, :focus-within) { background: var(--du-surface); box-shadow: var(--du-conversation-shadow); }
-  .du-conversation-outline:is(:hover, :focus-within) button { height: 1.75rem; }
-  .du-conversation-outline:is(:hover, :focus-within) span { width: 14rem; opacity: 1; }
-  .du-conversation-outline:is(:hover, :focus-within) [data-late] span { width: 13.5rem; }
-  .du-conversation-outline:is(:hover, :focus-within) [data-section] span { width: 13rem; }
-  .du-conversation-outline:is(:hover, :focus-within) [data-section] button { height: 1.5rem; }
+  .du-conversation-outline:is(:hover, :focus-within) button { height: var(--du-control-xs); }
+  .du-conversation-outline:is(:hover, :focus-within) span { width: 196px; opacity: 1; }
+  .du-conversation-outline:is(:hover, :focus-within) [data-late] span { width: 189px; }
+  .du-conversation-outline:is(:hover, :focus-within) [data-section] span { width: 182px; }
+  .du-conversation-outline:is(:hover, :focus-within) [data-section] button { height: 21px; }
   .du-conversation-outline button:hover { background: var(--du-hover); color: var(--du-ink); }
   .du-conversation-outline :is([aria-current], [data-within]) { color: var(--du-ink); }
   .du-conversation-outline button:focus-visible { outline-offset: -2px; }

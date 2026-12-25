@@ -2,6 +2,7 @@ import { useRef, type AriaRole, type CSSProperties, type HTMLAttributes, type Re
 import { Portal, useLayer, usePresence, type LayerOptions } from "../core/layers";
 import { usePosition, type Anchor, type PlaceOptions } from "../core/position";
 import { cx, useMergedRef, type Size } from "../core/react";
+import "../core/tokens.css";
 import "./floating.css";
 
 export interface FloatingProps extends PlaceOptions, Omit<LayerOptions, "panel"> {

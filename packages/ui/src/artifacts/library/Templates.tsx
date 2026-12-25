@@ -8,7 +8,9 @@ import { EmptyState, Marked, Notice, SearchBox, Segmented } from "../core/parts.
 import type { Actor, ArtifactKind } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { FilterChip } from "./Library.tsx";
+import "./library.css";
 import "./templates.css";
+import "../revise/ask.css";
 
 export interface ArtifactTemplate {
   id: string;
@@ -90,7 +92,7 @@ function TemplateCard({ template, query, busy, onOpen, onUse }: { template: Arti
   const look = useKind(template.kind);
   return (
     <li className="du-artifacts-template" data-featured={template.featured || undefined}>
-      <div aria-hidden="true" className="du-artifacts-template-face">{template.thumbnail ?? <KindMark kind={template.kind} size={44} />}</div>
+      <div aria-hidden="true" className="du-artifacts-template-face">{template.thumbnail ?? <KindMark kind={template.kind} size="lg" />}</div>
       <div className="du-artifacts-template-text">
         <button type="button" onClick={onOpen}><Marked text={template.title} query={query} /></button>
         {template.about && <p>{template.about}</p>}
@@ -136,7 +138,7 @@ function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: Te
       footer={<>{onDiscuss && <Button variant="ghost" icon="chat" disabled={act.busy} onClick={() => void go(() => onDiscuss(template, values), false)}>{t.template.discuss}</Button>}
         <Button variant="solid" busy={act.busy} onClick={() => void go(() => onUse(template, values), true)}>{t.template.use}</Button></>}>
       <div className="du-artifacts-template-body">
-        <div className="du-artifacts-template-view">{renderPreview?.(template, values) ?? template.thumbnail ?? <KindMark kind={template.kind} size={72} />}</div>
+        <div className="du-artifacts-template-view">{renderPreview?.(template, values) ?? template.thumbnail ?? <KindMark kind={template.kind} size="xl" />}</div>
         <div className="du-artifacts-template-side">
           {act.problem && <Notice tone="danger">{act.problem}</Notice>}
           <dl>
@@ -193,7 +195,7 @@ export function StartPanel({ ideas, onPick, onSubmit, kinds, tools }: StartPanel
         {ideas.map((idea) => (
           <li key={idea.id}>
             <button type="button" onClick={() => onPick(idea)}>
-              {renderIcon(idea.icon, 20)}<span>{idea.label}{idea.about && <small>{idea.about}</small>}</span><Icon name="arrowUpRight" size={14} />
+              {renderIcon(idea.icon, "lg")}<span>{idea.label}{idea.about && <small>{idea.about}</small>}</span><Icon name="arrowUpRight" size="sm" />
             </button>
           </li>
         ))}

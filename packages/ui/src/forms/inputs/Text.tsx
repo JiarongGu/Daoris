@@ -10,6 +10,9 @@ import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
 import { Frame } from "./Frame.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/select.css";
 
 type Native<T extends "input" | "textarea"> = Omit<
   ComponentProps<T>,
@@ -478,7 +481,7 @@ export function InlineEdit({ value, onCommit, name, placeholder, disabled, check
           }
         }}
       />
-      {busy ? <Spinner size={12} /> : null}
+      {busy ? <Spinner size="xs" /> : null}
       {problem ? <span role="alert" className="du-forms-inline-note">{problem}</span> : null}
     </span>
   );

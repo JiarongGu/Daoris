@@ -7,8 +7,9 @@ import { cx, isComposing } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
 import type { Marker, MarkerTone } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
-import "./styles/wave.css";
+import "./styles/base.css";
 import "./styles/markers.css";
+import "./styles/wave.css";
 
 export interface MarkerListProps {
   markers: readonly Marker[];
@@ -112,7 +113,7 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
               {onChange && editing !== marker.id && (
                 <div className="du-media-marker-acts">
                   <IconButton size="sm" icon="edit" label={words.edit} onClick={() => setEditing(marker.id)} />
-                  <IconButton size="sm" icon={<Icon name="here" size={16} />} label={words.markerHere} onClick={() => {
+                  <IconButton size="sm" icon={<Icon name="here" size="md" />} label={words.markerHere} onClick={() => {
                     const now = deck ? deck.time() : time;
                     update(marker.id, { time: now, ...(marker.end === undefined ? {} : { end: now + marker.end - marker.time }) });
                   }} />

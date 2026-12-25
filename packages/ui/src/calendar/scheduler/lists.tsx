@@ -9,6 +9,8 @@ import {
 import { eventTitle, firstDay, lastDay, type Occurrence } from "../core/events.ts";
 import { dayNote } from "../core/lunar.ts";
 import { spokenEvent, useEventKeys, useScheduleContext } from "./shared.tsx";
+import "../styles/base.css";
+import "../styles/schedule.css";
 
 export function Agenda({ range, occurrences, onMore }: { range: DateRange; occurrences: readonly Occurrence[]; onMore?: () => void }) {
   const { today, lunar, marks, nowAt, onDay } = useScheduleContext();
@@ -63,7 +65,7 @@ function AgendaRow({ occurrence, date }: { occurrence: Occurrence; date: DateTex
       <i aria-hidden="true" />
       {renderEvent?.(occurrence) ?? (
         <span className="du-calendar-agenda-main">
-          <span className="du-calendar-event-title">{eventTitle(event)}{event.repeat && <Icon name="repeat" size={12} />}{event.locked && <Icon name="lock" size={12} />}</span>
+          <span className="du-calendar-event-title">{eventTitle(event)}{event.repeat && <Icon name="repeat" size="xs" />}{event.locked && <Icon name="lock" size="xs" />}</span>
           {(event.place || event.people?.length) && <span className="du-calendar-agenda-detail">{[event.place, event.people?.join("、")].filter(Boolean).join("，")}</span>}
         </span>
       )}

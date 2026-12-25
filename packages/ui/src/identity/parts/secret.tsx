@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { cleanSecret, looksBroken } from "../core/secret.ts";
 import { useAccessWords } from "../settings.tsx";
 import { Button, Checkbox, CopyButton, Icon, PasswordField } from "./shared.ts";
+import "../styles/base.css";
 
 export interface SecretFieldProps {
   /** undefined 是没动过。已有存好的密钥时，没动过就是保留它。 */
@@ -25,7 +26,7 @@ export function SecretField({ value, onChange, saved, store, recognize, placehol
   const known = value ? recognize?.(value) : undefined;
   if (kept) return (
     <div className="du-identity-secret-kept">
-      <Icon name="key" size={15} /><code>{saved}</code>
+      <Icon name="key" size="md" /><code>{saved}</code>
       {!disabled && <Button size="sm" variant="ghost" onClick={() => onChange("")}>{words.change}</Button>}
     </div>
   );
@@ -41,9 +42,9 @@ export function SecretField({ value, onChange, saved, store, recognize, placehol
           onChange(cleanSecret(text));
         }} />
       <div className="du-identity-secret-notes">
-        {value && looksBroken(value) ? <span data-tone="warning"><Icon name="warning" size={13} />{words.broken}</span>
-          : known ? <span data-tone={known.wrong ? "warning" : "success"}><Icon name={known.wrong ? "warning" : "check"} size={13} />{known.label}</span> : null}
-        {store && <span><Icon name="lock" size={13} />{words.storedIn(store)}</span>}
+        {value && looksBroken(value) ? <span data-tone="warning"><Icon name="warning" size="sm" />{words.broken}</span>
+          : known ? <span data-tone={known.wrong ? "warning" : "success"}><Icon name={known.wrong ? "warning" : "check"} size="sm" />{known.label}</span> : null}
+        {store && <span><Icon name="lock" size="sm" />{words.storedIn(store)}</span>}
         {saved !== undefined && <Button size="xs" variant="ghost" onClick={() => onChange(undefined)}>{words.keep}</Button>}
       </div>
     </div>

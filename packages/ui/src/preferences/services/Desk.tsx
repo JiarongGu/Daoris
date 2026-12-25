@@ -17,6 +17,7 @@ import { KindRoutes } from "./Routes.tsx";
 import { LayerMark, layerTitle, PhaseMark, PluginStages, ServiceLayer, stanceIcon } from "./Standing.tsx";
 import type { PluginEntry, PluginLayer, PluginPair, ServiceEvent, ServiceFinding, ServiceStance, ServiceTarget } from "./types.ts";
 import { useServiceWords } from "./words.tsx";
+import "./services.css";
 
 export interface ServiceDeskProps {
   /** 宿主给的最新一份读数。同一份保持同一个引用。 */
@@ -130,7 +131,7 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings:
     </div>
     <Disclosure title={words.legend} icon="help" lazy>
       <div className="du-preferences-legend">
-        <dl>{stances.map((does) => <div key={does}><dt><Icon name={stanceIcon[does]} size={14} />{words.stances[does]}</dt><dd>{words.stanceAbout[does]}</dd></div>)}</dl>
+        <dl>{stances.map((does) => <div key={does}><dt><Icon name={stanceIcon[does]} size="sm" />{words.stances[does]}</dt><dd>{words.stanceAbout[does]}</dd></div>)}</dl>
         <ul>{words.legendNotes.map((note) => <li key={note}>{note}</li>)}</ul>
       </div>
     </Disclosure>

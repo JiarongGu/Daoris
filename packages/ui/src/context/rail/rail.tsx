@@ -7,6 +7,7 @@ import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import type { RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ArrangingContext, RailMenu, useArranging, type RailArrangement } from "./arrange.tsx";
+import "../parts/parts.css";
 import "./rail.css";
 
 /** 哪几组收起、哪几组展开，按组的编号记。没记的按那一组自己的 `startsFolded`。 */
@@ -91,7 +92,7 @@ export function RailSection({ id, title, count, summary, hint, startsFolded = fa
               aria-keyshortcuts={arranging ? "Alt+ArrowUp Alt+ArrowDown" : undefined} {...arranging?.grip(id)}>
               <span id={name} className="du-context-rail-title">{title}</span>
               {count !== undefined && <span className="du-context-rail-count">{count}</span>}
-              <span className="du-context-rail-turn"><Icon name="chevronRight" size={12} /></span>
+              <span className="du-context-rail-turn"><Icon name="chevronRight" size="xs" /></span>
               {folded && summary && <span className="du-context-rail-summary">{summary}</span>}
             </button>
           </h2>
@@ -181,7 +182,7 @@ export interface RailRowProps {
 export function RailRow({ icon, mark, label, detail, description, disclosure, figure, note, tone = "neutral", state, current, hint, meter, onOpen, command, actions, acting, children }: RailRowProps) {
   const acts = Children.toArray(actions).length;
   const line = <>
-    {(mark || icon) && <span className="du-context-rail-mark">{mark ?? renderIcon(icon, 16)}</span>}
+    {(mark || icon) && <span className="du-context-rail-mark">{mark ?? renderIcon(icon, "md")}</span>}
     <span className="du-context-rail-words"><span className="du-context-rail-label">{label}</span>{detail && <span className="du-context-rail-detail">{detail}</span>}</span>
     {figure !== undefined && figure !== null && <span className="du-context-rail-figure">{figure}</span>}
     {description && <span className="du-context-rail-description">{description}</span>}
@@ -201,7 +202,7 @@ export function RailRow({ icon, mark, label, detail, description, disclosure, fi
       {meter && <div className="du-context-rail-meter"><MeterTrack size="sm" {...meter} /></div>}
       {note && <p className="du-context-rail-note">{note}</p>}
       {disclosure && <button type="button" className="du-context-rail-more du-context-rail-fold" title={disclosure.label} aria-label={`${disclosure.said} · ${disclosure.label}`} aria-expanded={disclosure.expanded}
-        onClick={() => disclosure.change(!disclosure.expanded)}>{disclosure.said}<Icon name={disclosure.expanded ? "chevronDown" : "chevronRight"} size={12} /></button>}
+        onClick={() => disclosure.change(!disclosure.expanded)}>{disclosure.said}<Icon name={disclosure.expanded ? "chevronDown" : "chevronRight"} size="xs" /></button>}
       {children && <div className="du-context-rail-under">{children}</div>}
     </li>
   );

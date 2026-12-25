@@ -12,6 +12,10 @@ import { Marked } from "../select/List.tsx";
 import type { Option } from "../select/options.ts";
 import { useSelection } from "./useSelection.ts";
 import type { Selection, SelectionOptions } from "./useSelection.ts";
+import "../styles/base.css";
+import "../styles/choice.css";
+import "../styles/select.css";
+import "../styles/combine.css";
 
 export interface SelectableListProps<T> extends Omit<SelectionOptions, "keys" | "canSelect" | "columns"> {
   items: readonly T[];

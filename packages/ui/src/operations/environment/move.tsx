@@ -6,6 +6,7 @@ import { useAct } from "../parts/act.ts";
 import { Problem } from "../parts/bits.tsx";
 import { Button, Checkbox, Dialog, DialogClose, Icon, type IconName, useLatest, Spinner } from "../parts/shared.ts";
 import { PlaceChip, PlaceList } from "./place.tsx";
+import "../base.css";
 import "./environment.css";
 
 export interface MoveRequest {
@@ -65,14 +66,14 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
       <div className="du-operations du-operations-stack">
         <div className="du-operations-way">
           {from ? <PlaceChip place={from} /> : <span className="du-operations-quiet">{words.place.none}</span>}
-          <Icon name="arrowRight" size={16} label={w.to} />
+          <Icon name="arrowRight" size="md" label={w.to} />
           {target ? <PlaceChip place={target} /> : <span className="du-operations-quiet">{w.where}</span>}
         </div>
         {moved ? null : moving ? (
           <ol className="du-operations-steps" aria-live="polite">
             {(steps?.length ? steps : [{ id: "move", title: w.moving, state: "running" as const }]).map((step) => (
               <li key={step.id} data-state={step.state}>
-                <span className="du-operations-steps-mark" role="img" aria-label={words.setup.states[step.state]}>{step.state === "done" ? <Icon name="check" size={14} /> : step.state === "failed" ? <Icon name="close" size={14} /> : step.state === "running" ? <Spinner size={13} /> : <i />}</span>
+                <span className="du-operations-steps-mark" role="img" aria-label={words.setup.states[step.state]}>{step.state === "done" ? <Icon name="check" size="sm" /> : step.state === "failed" ? <Icon name="close" size="sm" /> : step.state === "running" ? <Spinner size="sm" /> : <i />}</span>
                 <div className="du-operations-steps-line"><span>{step.title}</span>{step.detail && <small>{step.detail}</small>}</div>
               </li>
             ))}
@@ -85,7 +86,7 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
               <ul aria-live="polite" aria-busy={checking}>
                 {checks.map((check) => (
                   <li key={check.id} data-tone={check.state === "stop" ? "danger" : check.state === "note" ? "warning" : check.state === "ok" ? "success" : "neutral"}>
-                    <Icon name={checkIcon[check.state]} size={15} label={w.checkStates[check.state]} />
+                    <Icon name={checkIcon[check.state]} size="md" label={w.checkStates[check.state]} />
                     <span><span>{check.title}</span>{check.detail && <small>{check.detail}</small>}</span>
                     {check.fix && onFix && (check.state === "stop" || check.state === "note") && <Button size="sm" busy={act.busy === check.id} disabled={!!act.busy && act.busy !== check.id} onClick={() => act.run(check.id, () => onFix(check.id, target.id))}>{check.fix}</Button>}
                   </li>

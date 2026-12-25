@@ -8,6 +8,8 @@ import { Calendar } from "./Calendar.tsx";
 import { useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import { ZonePicker } from "./ZonePicker.tsx";
+import "./styles/base.css";
+import "./styles/month.css";
 
 export type Slot = Span & {
   /** 还剩几个位置，0 就是满了。不写就不显示 */

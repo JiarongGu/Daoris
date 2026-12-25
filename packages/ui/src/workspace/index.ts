@@ -1,11 +1,3 @@
-import "./styles/base.css";
-import "./styles/people.css";
-import "./styles/board.css";
-import "./styles/lists.css";
-import "./styles/discussion.css";
-import "./styles/review.css";
-import "./styles/inbox.css";
-
 export type { Awaitable, Hue, Person, PersonKind, Presence, Size, TimeInput, Tone } from "./types.ts";
 
 export { Avatar, AvatarStack, PersonChip, PersonLine, describePerson } from "./People.tsx";

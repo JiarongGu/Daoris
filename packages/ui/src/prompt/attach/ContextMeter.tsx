@@ -5,16 +5,17 @@ import { Spinner } from "../../foundation/spinner.tsx";
 import { PickerChip } from "../parts/chip.tsx";
 import type { ContextUse, Handled } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/catalogue.css";
 import "../styles/context.css";
 
-export interface ContextRingProps { use: ContextUse; size?: number }
+export interface ContextRingProps { use: ContextUse }
 
-export function ContextRing({ use, size = 17 }: ContextRingProps) {
+export function ContextRing({ use }: ContextRingProps) {
   const share = use.used === undefined ? undefined : Math.min(1, use.used / Math.max(1, use.limit));
   const tone = share === undefined ? "unknown" : share >= 0.95 ? "danger" : share >= Math.min(0.8, use.compactsAt ?? 1) ? "warning" : "neutral";
-  if (use.compacting) return <Spinner size={size} />;
+  if (use.compacting) return <Spinner />;
   return (
-    <svg className="du-prompt-context-ring" data-tone={tone} viewBox="0 0 20 20" width={size} height={size} aria-hidden="true">
+    <svg className="du-prompt-context-ring" data-tone={tone} viewBox="0 0 20 20" aria-hidden="true">
       <circle cx="10" cy="10" r="7.6" />
       {share !== undefined && share > 0 && <circle cx="10" cy="10" r="7.6" pathLength="100" strokeDasharray={`${Math.max(2, share * 100)} 100`} />}
     </svg>

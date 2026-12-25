@@ -11,17 +11,17 @@
 .du-documents-composer > textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--du-row-md);
   max-height: 14em;
   margin: 0;
-  padding: 5px var(--du-space-2);
+  padding: var(--du-space-1) var(--du-space-2);
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-sm);
   outline: none;
   background-color: var(--du-surface);
   color: var(--du-ink);
   font: inherit;
-  line-height: 1.55;
+  line-height: var(--du-leading-normal);
   overflow-y: auto;
   resize: none;
   field-sizing: content;
@@ -63,7 +63,7 @@
   color: var(--du-subtle);
   font-family: var(--du-font);
   font-size: var(--du-text-xs);
-  line-height: 1.4;
+  line-height: var(--du-leading-dense);
   white-space: nowrap;
 }
 
@@ -76,7 +76,7 @@
 }
 
 .du-documents-byline-role {
-  padding: 0 5px;
+  padding: 0 var(--du-space-1);
   border-radius: var(--du-radius-xs);
   background-color: var(--du-muted);
 }
@@ -87,7 +87,7 @@
 /* ---------- 讨论 ---------- */
 
 .du-documents-thread {
-  --_edge: light-dark(#d9a700, #e4bd45);
+  --_edge: var(--du-hue-2);
 
   position: relative;
   display: grid;
@@ -100,14 +100,14 @@
   color: var(--du-ink);
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.6;
+  line-height: var(--du-leading);
   transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-normal) var(--du-ease);
 }
 
-.du-documents-thread[data-tone="green"] { --_edge: light-dark(#4c9a3f, #86c98a); }
-.du-documents-thread[data-tone="blue"] { --_edge: light-dark(#3f86c4, #84b8e6); }
-.du-documents-thread[data-tone="pink"] { --_edge: light-dark(#d05a83, #ec9ab6); }
-.du-documents-thread[data-tone="purple"] { --_edge: light-dark(#8762c9, #b8a0ea); }
+.du-documents-thread[data-tone="green"] { --_edge: var(--du-hue-4); }
+.du-documents-thread[data-tone="blue"] { --_edge: var(--du-hue-5); }
+.du-documents-thread[data-tone="pink"] { --_edge: var(--du-hue-8); }
+.du-documents-thread[data-tone="purple"] { --_edge: var(--du-hue-6); }
 
 .du-documents-thread:not([data-active]) { cursor: pointer; }
 .du-documents-thread:not([data-active]):hover { border-color: var(--du-line-strong); }
@@ -127,7 +127,7 @@
 .du-documents-thread-quote {
   display: grid;
   justify-items: start;
-  gap: 2px;
+  gap: var(--du-space-half);
   margin: 0;
   padding: 0 0 0 var(--du-space-2);
   border: 0;
@@ -197,7 +197,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--du-space-1);
-  min-height: 24px;
+  min-height: var(--du-control-xs);
 }
 
 .du-documents-comment-tools {
@@ -214,7 +214,7 @@
 }
 
 .du-documents-comment-text {
-  margin-top: 2px;
+  margin-top: var(--du-space-half);
   overflow-wrap: anywhere;
 }
 
@@ -226,7 +226,7 @@
   display: flex;
   align-items: center;
   gap: var(--du-space-1);
-  margin: 2px 0 0;
+  margin: var(--du-space-half) 0 0;
   color: var(--du-faint);
   font-size: var(--du-text-xs);
 }

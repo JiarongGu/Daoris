@@ -13,6 +13,8 @@ import { TextDiff } from "../parts/history.tsx";
 import { Choice } from "../parts/menu.tsx";
 import { memoryIcon } from "./library.tsx";
 import type { Memory } from "./types.ts";
+import "../parts/parts.css";
+import "../knowledge/knowledge.css";
 import "./memory.css";
 
 export interface MemorySuggestion {
@@ -86,7 +88,7 @@ export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, 
       </>
     )}>
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {!now || !scope ? (total > 0 ? <Empty art={<Icon name="success" size={24} />} title={w.done} description={w.doneHint(tally.accepted, tally.rejected)} /> : <Empty art={<Icon name="bulb" size={24} />} title={w.empty} description={w.emptyHint} />) : (
+      {!now || !scope ? (total > 0 ? <Empty art={<Icon name="success" size="xl" />} title={w.done} description={w.doneHint(tally.accepted, tally.rejected)} /> : <Empty art={<Icon name="bulb" size="xl" />} title={w.empty} description={w.emptyHint} />) : (
         <div ref={box} tabIndex={-1} role="group" aria-label={now.memory.text} className="du-context-panel du-context-review"
           onKeyDown={(event) => {
             if (isComposing(event)) return;
@@ -147,7 +149,7 @@ export function MemoryNotice({ kind, text, scope, onView, onUndo, className, id 
   const task = useTask();
   return (
     <div id={id} role="status" className={cx("du-context", "du-context-noted", className)}>
-      <Icon name={kind === "withdrawn" ? "ban" : "bookmark"} size={14} />
+      <Icon name={kind === "withdrawn" ? "ban" : "bookmark"} size="sm" />
       <span className="du-context-strong">{w.noted[kind]}</span>
       <span className="du-context-grow du-context-clip" title={text}>{task.error ?? text}</span>
       {scope && <span className="du-context-faint">{scope.label ?? common.scope[scope.kind]}</span>}

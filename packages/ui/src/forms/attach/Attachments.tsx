@@ -24,6 +24,9 @@ import { InlineEdit, TextArea } from "../inputs/Text.tsx";
 import { ImageEditor } from "./ImageEditor.tsx";
 import { linesOf } from "./store.ts";
 import type { Attachment, AttachmentStore } from "./store.ts";
+import "../styles/base.css";
+import "../styles/select.css";
+import "../styles/attach.css";
 
 /** 状态一句话：不只靠颜色和图标 */
 function stateText(item: Attachment, words: Words): string {
@@ -194,7 +197,7 @@ function Refused({ store }: { store: AttachmentStore }) {
     <div aria-live="polite" className="du-forms-attach-notes">
       {refused.length ? (
         <div className="du-forms-attach-note is-wrong">
-          <Icon name="alert" size={14} />
+          <Icon name="alert" size="sm" />
           <ul>{refused.slice(0, 4).map((line) => <li key={line}>{line}</li>)}{refused.length > 4 ? <li>{words.andMore(refused.length - 4)}</li> : null}</ul>
           <IconButton size="xs" icon="close" label={words.close} onClick={() => store.dismiss()} />
         </div>
@@ -280,7 +283,7 @@ export function AttachmentEditor({ attachments: store, layout = "list", captions
     >
       {still ? null : (
         <div className={cx("du-forms-drop", items.length > 0 && "is-slim", store.full && "is-full")} tabIndex={-1}>
-          <span className="du-forms-drop-icon"><Icon name="upload" size={items.length ? 16 : 20} /></span>
+          <span className="du-forms-drop-icon"><Icon name="upload" size={items.length ? "md" : "lg"} /></span>
           <div>
             {drop.over ? <strong>{words.dropHere}</strong> : (
               <span>
@@ -297,7 +300,7 @@ export function AttachmentEditor({ attachments: store, layout = "list", captions
         <ul {...order.box} ref={order.box.ref as never} className={layout === "grid" ? "du-forms-attach-grid" : "du-forms-attach-list"}>
           {items.map((item, at) => (
             <li key={item.id} {...order.item(at)} className="du-forms-attach-item" data-state={item.state}>
-              {sortable && !still && items.length > 1 ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size={14} /></button> : null}
+              {sortable && !still && items.length > 1 ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size="sm" /></button> : null}
               <button
                 type="button"
                 className="du-forms-attach-open"
@@ -317,7 +320,7 @@ export function AttachmentEditor({ attachments: store, layout = "list", captions
                   onCommit={(name) => store.rename(item.id, name)}
                 />
                 <span className="du-forms-attach-state">
-                  {item.state === "uploading" ? <Spinner size={11} /> : item.state === "failed" ? <Icon name="alert" size={12} /> : null}
+                  {item.state === "uploading" ? <Spinner size="xs" /> : item.state === "failed" ? <Icon name="alert" size="xs" /> : null}
                   {stateText(item, words)}
                 </span>
                 {captions ? (
@@ -385,10 +388,10 @@ export function AttachmentTray({ attachments: store, disabled, className }: Atta
                     <small>{stateText(item, words)}</small>
                   </span>
                 )}
-                {item.state === "failed" ? <span className="du-forms-tile-cover"><Icon name="refresh" size={16} /></span> : null}
+                {item.state === "failed" ? <span className="du-forms-tile-cover"><Icon name="refresh" size="md" /></span> : null}
               </button>
               {disabled ? null : (
-                <button type="button" className="du-forms-tile-drop" aria-label={words.removeItem(item.name)} onClick={() => store.remove(item.id)}><Icon name="close" size={11} /></button>
+                <button type="button" className="du-forms-tile-drop" aria-label={words.removeItem(item.name)} onClick={() => store.remove(item.id)}><Icon name="close" size="xs" /></button>
               )}
               {item.state === "uploading" ? <ProgressBar size="sm" className="du-forms-progress" label={item.name} value={item.progress === null ? undefined : Math.round(item.progress * 100)} /> : null}
             </li>

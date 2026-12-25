@@ -8,6 +8,7 @@ import { useContextWords, type ContextWords } from "../core/words.tsx";
 import { hueStyle, Notice, Section } from "../parts/basics.tsx";
 import { Segments } from "../parts/fields.tsx";
 import { fitOf, fullnessOf, isRead, REST, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
+import "../parts/parts.css";
 import "./window.css";
 
 /** 一段的颜色。没有分项的那一段是灰的，不占分类色。 */
@@ -99,16 +100,16 @@ export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, 
             </div>
             <span className="du-context-num du-context-small">{compactNumber(row.tokens)}</span>
             <span className="du-context-num du-context-faint du-context-map-part">{percent(row.tokens, row.of)}</span>
-            <Icon name="chevronRight" size={14} className={cx("du-context-faint", !row.open && "du-context-gone")} />
+            <Icon name="chevronRight" size="sm" className={cx("du-context-faint", !row.open && "du-context-gone")} />
           </li>
         ))}
         {rows.length === 0 && <li className="du-context-note du-context-pad">{w.nothingIn}</li>}
         {!share && read && usage.limit && (
-          <li className="du-context-map-row"><i className="du-context-dot du-context-dot-free" /><span className="du-context-grow du-context-faint">{w.free}</span><span className="du-context-num du-context-small">{compactNumber(Math.max(0, usage.limit - used - (usage.reserved ?? 0)))}</span><span className="du-context-num du-context-faint du-context-map-part">{percent(Math.max(0, usage.limit - used - (usage.reserved ?? 0)), limit)}</span><Icon name="chevronRight" size={14} className="du-context-gone" /></li>
+          <li className="du-context-map-row"><i className="du-context-dot du-context-dot-free" /><span className="du-context-grow du-context-faint">{w.free}</span><span className="du-context-num du-context-small">{compactNumber(Math.max(0, usage.limit - used - (usage.reserved ?? 0)))}</span><span className="du-context-num du-context-faint du-context-map-part">{percent(Math.max(0, usage.limit - used - (usage.reserved ?? 0)), limit)}</span><Icon name="chevronRight" size="sm" className="du-context-gone" /></li>
         )}
         {!share && !!usage.deferred?.length && <li className="du-context-note du-context-pad">{w.deferred} · {w.deferredHint}</li>}
         {!share && usage.deferred?.map((each) => (
-          <li key={each.id} className="du-context-map-row"><i className="du-context-dot du-context-dot-later" /><span className="du-context-grow">{each.label}</span><span className="du-context-num du-context-small">{compactNumber(each.tokens)}</span><span className="du-context-map-part" /><Icon name="chevronRight" size={14} className="du-context-gone" /></li>
+          <li key={each.id} className="du-context-map-row"><i className="du-context-dot du-context-dot-later" /><span className="du-context-grow">{each.label}</span><span className="du-context-num du-context-small">{compactNumber(each.tokens)}</span><span className="du-context-map-part" /><Icon name="chevronRight" size="sm" className="du-context-gone" /></li>
         ))}
       </ul>
     </Section>

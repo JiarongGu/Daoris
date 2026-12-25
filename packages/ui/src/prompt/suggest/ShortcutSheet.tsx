@@ -1,6 +1,7 @@
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import type { SendKey } from "../composer/context.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/layer.css";
 import "../styles/suggest.css";
 
 export interface ShortcutSheetProps {

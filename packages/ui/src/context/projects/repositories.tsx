@@ -12,6 +12,7 @@ import { Confirm } from "../parts/dialog.tsx";
 import { MenuButton } from "../parts/menu.tsx";
 import { layerRepositories, reach, route } from "./graph.ts";
 import type { Repository } from "./types.ts";
+import "../parts/parts.css";
 import "./projects.css";
 
 const stateTone: Record<NonNullable<Repository["state"]>, Tone> = { clean: "neutral", changed: "warning", ahead: "info", behind: "warning", missing: "danger", syncing: "info" };
@@ -71,7 +72,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
     <Section id={id} className={className} title={w.title} description={w.hint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>}>
       {cycle.length > 0 && <Notice tone="warning">{w.cycle(names(cycle))}</Notice>}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {repositories.length === 0 ? <Empty art={<Icon name="branch" size={24} />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} /> : (
+      {repositories.length === 0 ? <Empty art={<Icon name="branch" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} /> : (
         <div ref={board} className="du-context-repos" onPointerLeave={() => setFocus(undefined)}>
           <svg aria-hidden="true" className="du-context-repo-lines">
             {lines.map((line) => <path key={`${line.from}>${line.to}`} d={line.d} data-lit={(related?.has(line.from) && related.has(line.to)) || undefined} data-dim={(related && !(related.has(line.from) && related.has(line.to))) || undefined} />)}
@@ -86,7 +87,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
                   <li key={each.id} data-repository={each.id} className={cx("du-context-repo", "du-context-hit")} data-dim={(related && !related.has(each.id)) || undefined} data-off={each.included === false || undefined}
                     onPointerEnter={() => setFocus(each.id)} onFocus={() => setFocus(each.id)} onBlur={() => setFocus(undefined)}>
                     <div className="du-context-row">
-                      <Icon name="branch" size={15} className="du-context-faint" />
+                      <Icon name="branch" size="md" className="du-context-faint" />
                       {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-grow" onClick={() => onOpen(each)}>{each.name}</button> : <span className="du-context-strong du-context-clip du-context-grow">{each.name}</span>}
                       <div className="du-context-over du-context-row">
                         {onIncludedChange && <IconButton size="xs" icon={each.included === false ? "eyeOff" : "eye"} label={`${each.name}，${each.included === false ? w.excluded : w.included}`} hint={each.included === false ? w.excluded : w.included} pressed={each.included !== false} action={() => task.run(() => onIncludedChange(each, each.included === false))} />}

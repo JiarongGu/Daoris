@@ -7,7 +7,9 @@ import type { Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { useZoom } from "./core/zoom.ts";
 import { ZoomTools } from "./ZoomPane.tsx";
+import "./styles/base.css";
 import "./styles/compare.css";
+import "./styles/zoom.css";
 
 /** slide：拉开分界线；side：左右并排；fade：叠在一起调浓淡；difference：只亮出不同的地方。 */
 export type CompareMode = "slide" | "side" | "fade" | "difference";

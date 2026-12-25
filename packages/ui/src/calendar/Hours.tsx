@@ -9,6 +9,8 @@ import { trackPointer, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings } from "./parts/settings.tsx";
 import { TimeRangeField } from "./TimeField.tsx";
+import "./styles/base.css";
+import "./styles/month.css";
 
 type HoursValue = {
   value?: WeekHours;

@@ -9,6 +9,8 @@ import { OutputMark } from "../parts/mark.tsx";
 import { useOutputs } from "../provider.tsx";
 import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/desk.css";
 
 function Last({ item }: { item: OutputItem }) {
   const words = useWords();
@@ -38,7 +40,7 @@ export function OutputButton({ size = "sm" }: { size?: "sm" | "md" }) {
   const words = useWords();
   const { items, made, unseen, shown, toggle } = useOutputs();
   const live = items.some((item) => isLive(item));
-  const dot = unseen.size > 0 ? <StatusDot tone="accent" size={7} /> : live ? <StatusDot tone="accent" size={6} live /> : undefined;
+  const dot = unseen.size > 0 ? <StatusDot tone="accent" size="sm" /> : live ? <StatusDot tone="accent" size="sm" live /> : undefined;
   return (
     <Button size={size} variant="ghost" icon="layers" className="du-outputs-button" trailing={dot} aria-expanded={shown} aria-label={words.outputsCount(made.length, unseen.size)} onClick={toggle}>
       {words.outputs}{made.length > 0 && <span className="du-outputs-tally">{made.length}</span>}

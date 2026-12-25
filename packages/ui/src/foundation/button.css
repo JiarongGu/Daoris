@@ -10,10 +10,10 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  gap: 7px;
+  gap: var(--du-space-2);
   max-width: 100%;
   height: var(--du-control-md);
-  padding: 0 14px;
+  padding: 0 var(--du-space-3h);
   border: 1px solid var(--_edge);
   border-radius: var(--du-radius);
   outline: none;
@@ -23,7 +23,7 @@
   font-family: inherit;
   font-size: var(--du-text-md);
   font-weight: var(--du-weight-medium);
-  line-height: 1.2;
+  line-height: var(--du-leading-tight);
   text-align: center;
   text-decoration: none;
   touch-action: manipulation;
@@ -51,36 +51,36 @@
 
 /* ---- 尺寸 ---- */
 .du-foundation-button-xs {
-  gap: 4px;
+  gap: var(--du-space-1);
   height: var(--du-control-xs);
-  padding: 0 8px;
+  padding: 0 var(--du-space-2);
   border-radius: var(--du-radius-sm);
   font-size: var(--du-text-xs);
 }
 
 .du-foundation-button-sm {
-  gap: 6px;
+  gap: var(--du-space-1h);
   height: var(--du-control-sm);
-  padding: 0 10px;
-  border-radius: 8px;
+  padding: 0 var(--du-space-2h);
+  border-radius: var(--du-radius-md);
   font-size: var(--du-text-sm);
 }
 
 .du-foundation-button-lg {
-  gap: 8px;
+  gap: var(--du-space-2);
   height: var(--du-control-lg);
-  padding: 0 20px;
-  border-radius: 12px;
-  font-size: calc(15px * var(--du-scale, 1));
+  padding: 0 var(--du-space-5);
+  border-radius: var(--du-radius);
+  font-size: var(--du-text-md);
 }
 
 /* 有图标的一侧少留一点，视觉上才居中 */
-.du-foundation-button-md:has(> svg:first-child) { padding-inline-start: 11px; }
-.du-foundation-button-sm:has(> svg:first-child) { padding-inline-start: 8px; }
-.du-foundation-button-lg:has(> svg:first-child) { padding-inline-start: 16px; }
-.du-foundation-button-md:has(> .du-foundation-button-trailing) { padding-inline-end: 10px; }
-.du-foundation-button-sm:has(> .du-foundation-button-trailing) { padding-inline-end: 7px; }
-.du-foundation-button-lg:has(> .du-foundation-button-trailing) { padding-inline-end: 15px; }
+.du-foundation-button-md:has(> svg:first-child) { padding-inline-start: var(--du-space-3); }
+.du-foundation-button-sm:has(> svg:first-child) { padding-inline-start: var(--du-space-2); }
+.du-foundation-button-lg:has(> svg:first-child) { padding-inline-start: var(--du-space-4); }
+.du-foundation-button-md:has(> .du-foundation-button-trailing) { padding-inline-end: var(--du-space-2h); }
+.du-foundation-button-sm:has(> .du-foundation-button-trailing) { padding-inline-end: var(--du-space-2); }
+.du-foundation-button-lg:has(> .du-foundation-button-trailing) { padding-inline-end: var(--du-space-4); }
 
 /* ---- 样式与语气 ---- */
 .du-foundation-button-outline {
@@ -173,7 +173,7 @@
 .du-foundation-button-label {
   min-width: 0;
   overflow: hidden;
-  padding-block: 2px;
+  padding-block: var(--du-space-half);
   text-overflow: ellipsis;
 }
 
@@ -182,7 +182,7 @@
 .du-foundation-button-swap > [data-away] { visibility: hidden; }
 
 .du-foundation-button-trailing { display: inline-flex; opacity: 0.72; }
-.du-foundation-button-shortcut { margin-inline-start: 2px; opacity: 0.62; }
+.du-foundation-button-shortcut { margin-inline-start: var(--du-space-half); opacity: 0.62; }
 
 .du-foundation-button-covered > :not(.du-foundation-button-cover) { opacity: 0; }
 .du-foundation-button-cover { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -215,9 +215,9 @@
   width: auto;
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
+  padding: 0 var(--du-space-1);
   color: var(--du-on-accent);
-  font-size: 10px;
+  font-size: var(--du-text-2xs);
   font-variant-numeric: tabular-nums;
   font-weight: var(--du-weight-strong);
   line-height: 16px;
@@ -233,7 +233,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--du-radius-xs);
   background: none;
   color: var(--du-accent-ink);
   cursor: pointer;

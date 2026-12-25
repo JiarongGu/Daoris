@@ -16,6 +16,7 @@ import { useReadingWords, type ReadingWords } from "./reading-words";
 import type { ConversationHandlers, ConversationSize, ToolCallData, ToolKind, ToolOutput, WorkData } from "./types";
 import type { ConversationWords } from "./words";
 import "./base.css";
+import "./reasoning.css";
 import "./tool-card.css";
 
 const icons: Record<ToolKind, IconName> = { read: "file", edit: "fileEdit", create: "filePlus", delete: "trash", command: "terminal", search: "search", web: "globe", agent: "people", tool: "tool" };
@@ -104,7 +105,7 @@ export const ToolCard = memo(function ToolCard({ call, look = "card", counted, o
   const more = said || out.length > 0 || state === "failed" && !!problem && problem.length > 120, failure = problem ?? (state === "failed" && exitCode !== undefined ? words.tools.exit(exitCode) : state === "refused" ? words.tools.refused : undefined);
   const got = yieldOf(call, words, reading);
   const line = <>
-    {(look !== "brief" || state !== "done" && state !== "queued" && !live) && <span className="du-conversation-tool-icon">{look === "card" || state === "done" || state === "queued" ? <Icon name={icons[kind]} /> : <StateMark state={state} size={15} />}</span>}
+    {(look !== "brief" || state !== "done" && state !== "queued" && !live) && <span className="du-conversation-tool-icon">{look === "card" || state === "done" || state === "queued" ? <Icon name={icons[kind]} /> : <StateMark state={state} size="md" />}</span>}
     <span className="du-conversation-tool-words" data-part={own}><span className={live ? "du-conversation-shimmer" : undefined}>{actWords(call, words)}</span><Target call={call} /></span>
     {got && <span className="du-conversation-tool-got">{got}</span>}{delta && (look !== "brief" || counted) && <Delta {...delta} />}{(look !== "brief" || live) && <Elapsed from={startedAt} to={endedAt} live={live} />}
     {look === "card" && state !== "done" && <StateMark state={state} />}
@@ -113,7 +114,7 @@ export const ToolCard = memo(function ToolCard({ call, look = "card", counted, o
   return <div className="du-conversation du-conversation-tool" data-look={look} data-state={state} data-size={scale} data-open={open && more || undefined}>
     <div className="du-conversation-tool-head">
       {more ? <button type="button" className="du-conversation-tool-line" data-brief={brief} aria-expanded={open} aria-controls={id} aria-label={words.list([actWords(call, words), ...target ? [target] : [], ...state === "done" ? [] : [state === "refused" ? words.tools.refused : words.states[state]]])}
-        onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button> : <div className="du-conversation-tool-line" data-brief={brief}>{line}</div>}
+        onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <div className="du-conversation-tool-line" data-brief={brief}>{line}</div>}
       {live && onStopCall && <IconButton size="xs" icon="stop" label={words.stop} busy={stop.busy} onClick={() => void stop.run(call.id)} />}
       {(state === "failed" || state === "stopped") && onRetryCall && <IconButton size="xs" icon="refresh" label={words.retry} busy={retry.busy} onClick={() => void retry.run(call.id)} />}
       {target && onOpenTarget && !command && kind !== "search" && kind !== "agent" && state === "done" && kind !== "delete" && <IconButton size="xs" icon={kind === "web" ? "link" : "eye"} label={kind === "web" ? words.open : words.tools.file} className="du-conversation-tool-open" onClick={() => onOpenTarget(target, call.id)} />}
@@ -159,7 +160,7 @@ export function WorkLine({ said, failed = 0, open, controls, onTurn, children }:
   return <button type="button" className="du-conversation-tool-line" data-brief aria-expanded={open} aria-controls={controls} title={children ? undefined : said} onClick={onTurn}>
     {children || <span className="du-conversation-tool-words"><span>{said}</span></span>}
     {failed > 0 && <span className="du-conversation-tool-trouble">{words.tools.trouble(failed)}</span>}
-    <span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span>
+    <span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span>
   </button>;
 }
 
@@ -198,7 +199,7 @@ function Bundle({ calls, size, ...acts }: Acts & { calls: ToolCallData[]; size: 
   return <div className="du-conversation-tool" data-look="line" data-bundle data-open={open || undefined}>
     <div className="du-conversation-tool-head"><button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>
       <span className="du-conversation-tool-icon"><Icon name={icons[calls[0]!.kind]} /></span><span className="du-conversation-tool-words"><span>{workSummary(calls, words)}</span>{!open && names.length > 0 && <span title={names.join("\n")}>{words.list(names)}</span>}</span>
-      <span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button></div>
+      <span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button></div>
     <Fold open={open} id={id}><div className="du-conversation-work-lines">{calls.map(call => <ToolCard key={call.id} call={call} look="line" size={size} {...acts} />)}</div></Fold>
   </div>;
 }
@@ -227,7 +228,7 @@ function FileLine({ file: { path, calls, added, removed }, size, onOpenTarget, o
   const line = <><span className="du-conversation-tool-icon"><Icon name={icons[last.kind === "delete" ? "delete" : calls[0]!.kind]} /></span>
     <span className="du-conversation-tool-words" title={path}><span>{name}</span>{folder && <span>{folder}</span>}</span>{several > 1 && <span className="du-conversation-tool-got">{reading.among(several)}</span>}<Delta added={added} removed={removed} /></>;
   return <li className="du-conversation-tool" data-look="line" data-file data-open={open && more || undefined}>
-    <div className="du-conversation-tool-head">{more ? <button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button>
+    <div className="du-conversation-tool-head">{more ? <button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
       : review ? <button type="button" className="du-conversation-tool-line" onClick={review}>{line}</button> : <div className="du-conversation-tool-line">{line}</div>}
       {more && review && <IconButton size="xs" icon="diff" label={words.list([reading.review, name])} hint={reading.review} onClick={review} />}</div>
     {more && <Fold open={open} id={id}><div className="du-conversation-tool-body">{shown.map(({ key, call, output }) => <ToolOutputView key={key} output={output} size={size} onOpenTarget={onOpenTarget && (target => onOpenTarget(target, call.id))} onLink={onLink} />)}</div></Fold>}
@@ -273,7 +274,7 @@ export function ToolGroup({ work: { calls }, bare, files, going, open: held, def
   const touched = touchedIn(calls).filter(({ path }) => files || left(nameOfFile(path)));
   return <div className="du-conversation du-conversation-work" data-size={scale} data-live={running ? true : undefined} data-open={open || undefined} onKeyDown={roving}>
     <WorkLine said={done || (running ? words.tools.working : reading.steps(calls.length))} failed={standing.length} open={open} controls={id} onTurn={turn}>{running && !open && <>
-      {running.state === "needs-you" && <StateMark state="needs-you" size={15} />}
+      {running.state === "needs-you" && <StateMark state="needs-you" size="md" />}
       <span className="du-conversation-tool-words" key={running.id}><span className="du-conversation-shimmer">{actWords(running, words)}</span><Target call={running} /></span>
       <span className="du-conversation-tool-got">{done || reading.step(calls.length)}</span><Elapsed from={calls[0]!.startedAt} live />
     </>}</WorkLine>

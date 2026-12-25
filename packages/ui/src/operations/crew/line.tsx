@@ -50,14 +50,14 @@ export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hin
   const { turns } = useWords().crew, now = useClock(), runs = [who.maker, who.model].filter((part) => part && part !== who.name).join(" ");
   const body = (
     <>
-      <ParticipantMark who={who} size={28} />
+      <ParticipantMark who={who} size="md" />
       <span className="du-operations-member-words">
         <span className="du-operations-member-name"><strong>{who.name}</strong>{runs && <small>{runs}</small>}{tag && <Badge size="sm">{tag}</Badge>}</span>
         <span className="du-operations-member-now"><i aria-hidden="true" /><span>{said ?? turns[turn]}</span>{at !== undefined && (turn === "busy" ? <Elapsed from={at} to={now} /> : <When at={at} />)}</span>
         {lines.map((line, n) => <Fragment key={n}>{line && <span className="du-operations-member-text">{line}</span>}</Fragment>)}
         {load && <LoadBar load={load} />}
       </span>
-      {open !== undefined && <Icon name="chevronDown" size={14} className="du-operations-member-turn" />}
+      {open !== undefined && <Icon name="chevronDown" size="sm" className="du-operations-member-turn" />}
     </>
   );
   return (

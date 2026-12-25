@@ -36,7 +36,7 @@ export function AlertRow({ alert, onOpen, onAct, onRead, onSnooze, onRemove, onM
   ];
   const body = (
     <>
-      <span className="du-operations-alert-mark" data-tone={kindTone[alert.kind]}><Icon name={kindIcon[alert.kind]} size={16} label={w.kinds[alert.kind]} /></span>
+      <span className="du-operations-alert-mark" data-tone={kindTone[alert.kind]}><Icon name={kindIcon[alert.kind]} size="md" label={w.kinds[alert.kind]} /></span>
       <span className="du-operations-alert-words">
         <span>{alert.title}</span>
         {alert.text && <span>{alert.text}</span>}
@@ -90,8 +90,8 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, aside, ...on }: Aler
         {on.onRead && unread.length > 0 && <IconButton size="sm" icon="checkAll" label={w.readAll} busy={act.busy === "all"} onClick={() => act.run("all", () => on.onRead!(unread.map((one) => one.id), true))} />}
         {aside}
       </header>
-      {quiet && <p className="du-operations-alerts-quiet"><Icon name="bellOff" size={14} />{w.quieted}</p>}
-      {!shown.length ? <Empty art={<Icon name="bell" size={24} />} title={own === "all" ? w.none : own === "unread" ? w.noneUnread : w.noneAsks} description={own === "all" ? w.noneDetail : undefined} /> : <>{list(first.length ? w.first : undefined, first)}{list(first.length ? w.rest : undefined, rest)}</>}
+      {quiet && <p className="du-operations-alerts-quiet"><Icon name="bellOff" size="sm" />{w.quieted}</p>}
+      {!shown.length ? <Empty art={<Icon name="bell" size="xl" />} title={own === "all" ? w.none : own === "unread" ? w.noneUnread : w.noneAsks} description={own === "all" ? w.noneDetail : undefined} /> : <>{list(first.length ? w.first : undefined, first)}{list(first.length ? w.rest : undefined, rest)}</>}
       {later > 0 && <p className="du-operations-quiet du-operations-alerts-later">{w.later(later)}</p>}
       <Problem onClose={act.clear}>{act.problem}</Problem>
     </div>

@@ -3,6 +3,7 @@ import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
 import type { IconSource } from "../../foundation/icon.tsx";
 import type { LineRange } from "../core/ranges.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
 
 export interface LineAction {
   id: string;

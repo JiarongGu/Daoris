@@ -4,7 +4,8 @@ import { toTime } from "../core/time.ts";
 import { useAccessClock, useAccessWords } from "../settings.tsx";
 import { useReport, type Reporting } from "../parts/act.ts";
 import { Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
-import { Badge, Button, Disclosure, Icon, IconButton, InlineEdit, Menu, Timestamp, useConfirm, type MenuEntry, extendIcons } from "../parts/shared.ts";
+import { Badge, Button, Disclosure, Icon, IconButton, InlineEdit, Menu, Timestamp, useConfirm, type MenuEntry, extendIcons, type IconSize } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/devices.css";
 
 const DeviceGlyph = extendIcons({
@@ -12,7 +13,7 @@ const DeviceGlyph = extendIcons({
   server: "M4 3.6h12v5.2H4ZM4 11.2h12v5.2H4ZM6.6 6.2h.01M6.6 13.8h.01M9.4 6.2h4M9.4 13.8h4",
 });
 
-export function DeviceMark({ kind, size = 18 }: { kind: DeviceKind; size?: number }) {
+export function DeviceMark({ kind, size = "lg" }: { kind: DeviceKind; size?: IconSize }) {
   return <span className="du-identity-glyph"><DeviceGlyph name={kind === "browser" ? "globe" : kind === "desktop" ? "monitor" : kind === "other" ? "plug" : kind} size={size} /></span>;
 }
 

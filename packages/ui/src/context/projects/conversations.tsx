@@ -15,6 +15,7 @@ import { Confirm } from "../parts/dialog.tsx";
 import { SearchField } from "../parts/fields.tsx";
 import { MenuButton } from "../parts/menu.tsx";
 import type { ProjectConversation } from "./types.ts";
+import "../parts/parts.css";
 import "./projects.css";
 
 export interface ProjectConversationsProps extends RootProps {
@@ -70,7 +71,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
             <ul className="du-context-lines">
               {items.map((each) => (
                 <li key={each.id} className="du-context-thread du-context-hit">
-                  {each.by ? <ActorMark actor={each.by} size={26} /> : <Icon name="chat" size={17} className="du-context-faint" />}
+                  {each.by ? <ActorMark actor={each.by} size="sm" /> : <Icon name="chat" size="md" className="du-context-faint" />}
                   <div className="du-context-grow">
                     {renaming?.id === each.id ? (
                       <input autoFocus className="du-context-inline du-context-over" aria-label={w.rename} value={renaming.text} onFocus={(event) => event.target.select()} onChange={(event) => setRenaming({ id: each.id, text: event.target.value })} onBlur={() => rename(each)}
@@ -100,8 +101,8 @@ export function ProjectConversations({ conversations, status = "ready", error, o
           </div>
         ))}
         {groups.length === 0 && (query
-          ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} description={common.tryOther} />
-          : <Empty art={<Icon name="chat" size={24} />} title={w.empty} description={w.emptyHint} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>} />)}
+          ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} />
+          : <Empty art={<Icon name="chat" size="xl" />} title={w.empty} description={w.emptyHint} actions={onStart && <Button size="sm" icon="compose" onClick={onStart}>{w.start}</Button>} />)}
       </Load>
       {deleting && <Confirm title={w.removeAsk(deleting.title)} confirm={w.remove} danger onClose={() => setDeleting(undefined)} onConfirm={() => onDelete?.(deleting)}>{w.removeNote}</Confirm>}
     </Section>

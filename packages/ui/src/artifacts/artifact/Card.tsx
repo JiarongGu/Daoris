@@ -56,7 +56,7 @@ export function ArtifactCard({
   return (
     <article className={cx("du-artifacts-card", `du-artifacts-card-${size}`, className)} data-status={status} data-active={active || undefined} data-still={!onOpen || undefined}>
       <span aria-hidden="true" className="du-artifacts-card-stand">
-        <span className="du-artifacts-card-sheet">{thumbnail ?? <KindMark kind={kind} size={size === "sm" ? 22 : 30} />}</span>
+        <span className="du-artifacts-card-sheet">{thumbnail ?? <KindMark kind={kind} size={size === "sm" ? "sm" : "md"} />}</span>
       </span>
       <div className="du-artifacts-card-text">
         {onOpen

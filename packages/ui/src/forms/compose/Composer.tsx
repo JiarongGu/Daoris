@@ -14,6 +14,8 @@ import { RichEditor } from "../rich/RichEditor.tsx";
 import type { RichHandle } from "../rich/RichEditor.tsx";
 import type { Trigger } from "../rich/suggest.tsx";
 import { RichToolbar } from "../rich/Toolbar.tsx";
+import "../styles/base.css";
+import "../styles/compose.css";
 
 export interface ComposerMessage {
   doc: Doc;

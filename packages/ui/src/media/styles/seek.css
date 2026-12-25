@@ -17,7 +17,7 @@
 
 .du-media-seek-rail {
   display: flex;
-  gap: 3px;
+  gap: var(--du-space-1);
   width: 100%;
   height: 4px;
 }
@@ -27,7 +27,7 @@
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background: var(--du-line-strong);
   transition: transform var(--du-fast) var(--du-ease);
 }
@@ -55,7 +55,7 @@
   top: 50%;
   width: 14px;
   height: 14px;
-  margin: -7px;
+  margin: calc(var(--du-space-2) * -1);
   border-radius: 50%;
   background: var(--du-accent);
   transform: scale(0);
@@ -67,7 +67,7 @@
 }
 
 .du-media-seek:focus-visible .du-media-seek-knob {
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 @media (hover: none) {
@@ -81,7 +81,7 @@
   top: 2px;
   width: 6px;
   height: 6px;
-  margin-left: -3px;
+  margin-left: calc(var(--du-space-1) * -1);
   border-radius: 50%;
   background: var(--du-media-tone);
   transition: transform var(--du-fast) var(--du-ease);
@@ -98,7 +98,7 @@
   z-index: 2;
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: var(--du-space-half);
   max-width: 180px;
   padding: var(--du-space-1);
   border-radius: var(--du-radius-sm);
@@ -106,7 +106,7 @@
   color: var(--du-ink);
   box-shadow: 0 0 0 1px var(--du-line), var(--du-shadow-2);
   font-size: var(--du-text-xs);
-  line-height: 1.4;
+  line-height: var(--du-leading-dense);
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;

@@ -6,6 +6,7 @@ import { composing, isMac, stride } from "../core/keys";
 import { controlSize, useLabels, useSize } from "../core/labels";
 import { cx, type Size } from "../core/react";
 import { ContextMenu, Menu, MenuEntries, type MenuEntry, type MenuEntryList } from "../overlay/Menu";
+import "../core/tokens.css";
 import "./workspace.css";
 
 export interface TitleBarProps {

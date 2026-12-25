@@ -18,6 +18,7 @@ import type { OutputItem } from "../types.ts";
 import { openApart, sourceBeside, tellApart, whereFrom } from "../shelf/names.ts";
 import type { ShelfPeekSource } from "../shelf/peek.tsx";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
 
 export interface OutputRowProps {
   /** 哪一样，连同它这次改了几行、先前有几份。由 `bundleOutputs` 给出。 */
@@ -77,7 +78,7 @@ export function OutputRow({ of, look = "list", query = "", apart, opens, peek, o
     more={onSteps ? [{ id: "steps", label: words.allOfReply, icon: "terminal", onSelect: onSteps }] : []} />;
   return (
     <Line id={item.id} look={delivery ? "delivery" : "process"} state={item.state} current={here} last={list && !current && read === item.id} title={full} still={!list} onOpen={() => open(item.id, alone ? change?.path : undefined)}
-      peek={list ? peek : undefined} icon={(card) => card ? <Icon name={iconOf(item)} size={16} /> : item.state === "done" ? <OutputThumb item={item} {...(alone ? { icon: "fileEdit" } : {})} /> : <OutputMark item={item} />}
+      peek={list ? peek : undefined} icon={(card) => card ? <Icon name={iconOf(item)} size="md" /> : item.state === "done" ? <OutputThumb item={item} {...(alone ? { icon: "fileEdit" } : {})} /> : <OutputMark item={item} />}
       name={file ? <FileName query={query}>{alone ? path.name : item.title}</FileName>
         : <span className="du-outputs-ellipsis" data-command={!alone && item.kind === "command" && item.title === item.command || undefined}><Highlight query={query}>{alone ? path.name : item.title}</Highlight></span>}
       badge={unseen.has(item.id) && <i className="du-outputs-dot" role="img" aria-label={words.unseen} />}

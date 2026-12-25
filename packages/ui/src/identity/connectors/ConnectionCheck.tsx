@@ -1,6 +1,7 @@
 import type { CheckStep, Moment } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { Button, Icon, Spinner, Timestamp, type IconName } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/connectors.css";
 
 const marks: Record<CheckStep["state"], { icon: IconName; tone: string }> = {
@@ -29,7 +30,7 @@ export function ConnectionCheck({ steps, running, checkedAt, onRun, onFix }: Con
         <ol>
           {steps.map((step) => (
             <li key={step.id} data-tone={marks[step.state].tone}>
-              {step.state === "running" ? <Spinner size={16} /> : <Icon name={marks[step.state].icon} size={16} label={w.states[step.state]} />}
+              {step.state === "running" ? <Spinner size="md" /> : <Icon name={marks[step.state].icon} size="md" label={w.states[step.state]} />}
               <div><span>{step.title}</span>{step.detail && <small>{step.detail}</small>}</div>
               {step.took !== undefined && <span className="du-identity-time">{step.took < 1000 ? `${Math.round(step.took)} ms` : `${(step.took / 1000).toFixed(1)} s`}</span>}
               {step.fix && onFix && <Button size="xs" onClick={() => onFix(step.id, step.fix!.id)}>{step.fix.label}</Button>}

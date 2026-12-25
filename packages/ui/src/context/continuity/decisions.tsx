@@ -16,7 +16,10 @@ import { Confirm } from "../parts/dialog.tsx";
 import { SearchField, Segments } from "../parts/fields.tsx";
 import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
+import "../parts/parts.css";
 import "./continuity.css";
+import "../rail/rail.css";
+import "../window/window.css";
 
 const statusTone: Record<DecisionStatus, Tone> = { standing: "success", proposed: "accent", questioned: "warning", superseded: "neutral", withdrawn: "neutral" };
 
@@ -126,8 +129,8 @@ export function DecisionLog({ decisions, status = "ready", error, onRetry, onAdd
           </div>
         ))}
         {shown.length === 0 && (decisions.length > 0
-          ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} actions={<Button size="sm" onClick={() => { setQuery(""); setFilter("all"); }}>{common.clearFilters}</Button>} />
-          : <Empty art={<Icon name="flag" size={24} />} title={w.empty} description={w.emptyHint} />)}
+          ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} actions={<Button size="sm" onClick={() => { setQuery(""); setFilter("all"); }}>{common.clearFilters}</Button>} />
+          : <Empty art={<Icon name="flag" size="xl" />} title={w.empty} description={w.emptyHint} />)}
       </Load>
     </Section>
   );
@@ -151,7 +154,7 @@ export function DecisionNotice({ decision, proposal, onFollow, onChange, onOnce,
   const task = useTask();
   return (
     <section id={id} role="group" aria-label={w.noticeTitle} className={cx("du-context", "du-context-panel", "du-context-pad", "du-context-stack", className)}>
-      <div className="du-context-row"><Icon name="flag" size={16} className="du-context-warn" /><h3 className="du-context-strong">{w.noticeTitle}</h3></div>
+      <div className="du-context-row"><Icon name="flag" size="md" className="du-context-warn" /><h3 className="du-context-strong">{w.noticeTitle}</h3></div>
       <dl className="du-context-versus">
         <div><dt>{w.noticeNow}</dt><dd>{proposal}</dd></div>
         <div><dt>{w.noticeThen}<span className="du-context-faint">　{decision.by && `${decision.by.name}，`}{relativeTime(decision.at, now, locale, justNow)}</span></dt><dd>{onOpen ? <button type="button" className="du-context-link" onClick={onOpen}>{decision.statement}</button> : decision.statement}{decision.reason && <p className="du-context-note">{decision.reason}</p>}</dd></div>

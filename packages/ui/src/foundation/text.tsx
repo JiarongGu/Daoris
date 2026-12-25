@@ -153,7 +153,7 @@ export function Clamp({ lines = 3, expanded, defaultExpanded = false, onExpanded
       <div ref={body} className={cx("du-foundation-clamp-body", !open && "du-foundation-clamp-closed")} style={{ "--_lines": lines } as CSSProperties}>{children}</div>
       {(over || open) && (
         <button type="button" className="du-foundation-clamp-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? words.less : words.more}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+          {open ? words.less : words.more}<Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
         </button>
       )}
     </div>

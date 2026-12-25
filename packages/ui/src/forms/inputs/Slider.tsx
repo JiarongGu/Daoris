@@ -5,6 +5,8 @@ import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
+import "../styles/base.css";
+import "../styles/special.css";
 
 export interface SliderMark {
   value: number;

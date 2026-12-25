@@ -4,6 +4,7 @@ import { Spinner } from "../../foundation/spinner.tsx";
 import { composing } from "./keys";
 import { useLabels } from "./labels";
 import { useEvent } from "./react";
+import "./tokens.css";
 import "./parts.css";
 
 /** Small pieces the components share among themselves. */
@@ -28,7 +29,7 @@ export function State({ kind, title, detail, action, compact }: {
 }) {
   const labels = useLabels();
   return <div className="du-navigation-state" data-kind={kind} data-compact={compact ? "" : undefined} role={kind === "failed" ? "alert" : "status"}>
-    {kind === "loading" ? <Spinner size={14} /> : kind === "failed" ? <Icon name="warning" /> : null}
+    {kind === "loading" ? <Spinner size="sm" /> : kind === "failed" ? <Icon name="warning" /> : null}
     <span className="du-navigation-state-title">{title ?? (kind === "loading" ? labels.loading : kind === "failed" ? labels.failed : labels.empty)}</span>
     {detail && <span className="du-navigation-state-detail">{detail}</span>}
     {action}

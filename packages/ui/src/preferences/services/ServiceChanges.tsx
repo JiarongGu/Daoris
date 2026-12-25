@@ -8,6 +8,8 @@ import { arrangeChanges } from "./changes.ts";
 import { titleOfKey } from "./Standing.tsx";
 import type { ServiceChange, ServiceTarget } from "./types.ts";
 import { useServiceWords, type ServiceWords } from "./words.tsx";
+import "../preferences.css";
+import "./services.css";
 
 const clock = (at: Moment, locale: string) => dateFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(toTime(at));
 

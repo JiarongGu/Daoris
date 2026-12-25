@@ -9,6 +9,7 @@ import { Icon, InlineEdit } from "../parts/shared.ts";
 import { placeIcon } from "../environment/place.tsx";
 import { RunControls } from "./controls.tsx";
 import { PhaseTag, RunNotice } from "./phase.tsx";
+import "../base.css";
 import "./run.css";
 
 export interface RunHeaderProps extends RunHandlers {
@@ -29,7 +30,7 @@ export interface RunHeaderProps extends RunHandlers {
 
 export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, onDue, noticeAction, above, extra, ...on }: RunHeaderProps) {
   const words = useWords(), { place, changes, progress } = run, live = isLive(run.phase);
-  const where = place && <><Icon name={placeIcon[place.kind]} size={14} />{place.name}{run.branch && <span className="du-operations-mono">{run.branch}</span>}</>;
+  const where = place && <><Icon name={placeIcon[place.kind]} size="sm" />{place.name}{run.branch && <span className="du-operations-mono">{run.branch}</span>}</>;
   return (
     <header className="du-operations du-operations-header">
       {above && <div className="du-operations-header-above">{above}</div>}
@@ -40,7 +41,7 @@ export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, onDue, no
             <PhaseTag phase={run.phase} />
             <Who who={run.who} maker />
             {where && (onOpenPlace ? <button type="button" onClick={() => onOpenPlace(place.id)}>{where}</button> : <span>{where}</span>)}
-            <span><Icon name="clock" size={14} />{live ? <Elapsed from={run.startedAt} live /> : <><When at={run.endedAt ?? run.startedAt} />{run.endedAt !== undefined && <> · {words.took} <Elapsed from={run.startedAt} to={run.endedAt} /></>}</>}</span>
+            <span><Icon name="clock" size="sm" />{live ? <Elapsed from={run.startedAt} live /> : <><When at={run.endedAt ?? run.startedAt} />{run.endedAt !== undefined && <> · {words.took} <Elapsed from={run.startedAt} to={run.endedAt} /></>}</>}</span>
             {changes && (onOpenChanges ? <button type="button" onClick={() => onOpenChanges(run.id)}><Delta {...changes} /></button> : <Delta {...changes} />)}
             {run.spent && <span>{run.spent}</span>}
           </div>

@@ -11,6 +11,8 @@ import { DateField } from "./DateField.tsx";
 import { Choices, Stepper } from "./parts/controls.tsx";
 import { useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import "./styles/base.css";
+import "./styles/month.css";
 
 /* ---------- 规则编辑 ---------- */
 
@@ -145,7 +147,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
             {[...value.except].sort().map((date) => (
               <button key={date} type="button" className="du-calendar-chip" disabled={disabled} aria-label={`恢复${formatDate(date)}`} title="恢复这一次"
                 onClick={() => change({ except: value.except!.filter((item) => item !== date) })}>
-                {formatDate(date, "medium")}<Icon name="undo" size={12} />
+                {formatDate(date, "medium")}<Icon name="undo" size="xs" />
               </button>
             ))}
           </span>

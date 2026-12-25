@@ -7,6 +7,7 @@ import { agoText, untilText } from "../core/format.ts";
 import { PickerChip } from "../parts/chip.tsx";
 import type { AccountOption, AccountState, Handled, UsageWindow } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
+import "../styles/options.css";
 import "../styles/pickers.css";
 
 /** 能不能指定它。到了限额也能指定，只是要等。 */
@@ -59,7 +60,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
     <div className="du-prompt-accounts">
       <div role="radiogroup" aria-label={words.account.title} onKeyDown={roving}>
         <button type="button" role="radio" aria-checked={value === null} tabIndex={value === null || !inside ? 0 : -1} className="du-prompt-account-main" onClick={() => onChange(null)}>
-          <Icon name="sort" size={17} /><span className="du-prompt-account-name"><span>{words.account.auto}</span><small>{words.account.autoDetail}</small></span><span className="du-prompt-radio" aria-hidden="true" />
+          <Icon name="sort" size="md" /><span className="du-prompt-account-name"><span>{words.account.auto}</span><small>{words.account.autoDetail}</small></span><span className="du-prompt-radio" aria-hidden="true" />
         </button>
         {shown.map(account => {
           const { id, state } = account;
@@ -68,7 +69,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
           return (
             <div key={id} className="du-prompt-account" data-state={state}>
               <button type="button" role="radio" aria-checked={value === id} aria-disabled={can ? undefined : true} tabIndex={value === id ? 0 : -1} className="du-prompt-account-main" onClick={() => { if (can) onChange(id); }}>
-                {renderIcon(account.icon ?? "person", 17)}
+                {renderIcon(account.icon ?? "person", "md")}
                 <span className="du-prompt-account-name"><span>{account.name}{account.plan && <span className="du-prompt-tag">{account.plan}</span>}</span>
                   <small data-state={state}>{mixed && account.maker ? `${account.maker} · ` : ""}{words.account.states[state]}{account.note ? ` · ${account.note}` : ""}</small></span>
                 <span className="du-prompt-radio" aria-hidden="true" />

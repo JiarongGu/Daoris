@@ -4,6 +4,7 @@ import { useMenuFloat } from "../../foundation/float.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import { cx } from "../../foundation/utils.ts";
+import "./parts.css";
 
 export interface MenuAction {
   id: string;
@@ -55,10 +56,10 @@ function List({ anchor, label, align, entries, close }: { anchor: RefObject<HTML
             className={cx("du-context-menu-item", entry.danger && "du-context-menu-danger")}
             onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
             onClick={() => { if (entry.blocked) return; if (!entry.stay) close(); entry.onSelect(); }}>
-            {entry.icon && <span className="du-context-menu-icon">{renderIcon(entry.icon, 16)}</span>}
+            {entry.icon && <span className="du-context-menu-icon">{renderIcon(entry.icon, "md")}</span>}
             <span className="du-context-menu-text"><span>{entry.label}</span>{note && <small>{note}</small>}</span>
             {entry.shortcut && <Shortcut keys={entry.shortcut} plain className="du-context-menu-keys" />}
-            {choice && <Icon name="check" size={15} className="du-context-menu-check" />}
+            {choice && <Icon name="check" size="md" className="du-context-menu-check" />}
           </button>
         );
       })}

@@ -9,6 +9,8 @@ import { OutputMark } from "../parts/mark.tsx";
 import { useOutputs } from "../provider.tsx";
 import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/reply.css";
 
 function Task({ item, active, onOpen }: { item: OutputItem; active: boolean; onOpen: () => void }) {
   const words = useWords();
@@ -19,7 +21,7 @@ function Task({ item, active, onOpen }: { item: OutputItem; active: boolean; onO
     <li data-active={active || undefined} data-state={item.state}>
       <div>
         <Pressable className="du-outputs-task" aria-label={`${item.title}，${words.states[item.state]}`} aria-current={active || undefined} onPress={onOpen}>
-          <OutputMark item={item} size={14} /><span className="du-outputs-task-title">{item.title}</span>
+          <OutputMark item={item} size="sm" /><span className="du-outputs-task-title">{item.title}</span>
           <span className="du-outputs-ellipsis du-outputs-task-line">{live ? line : item.problem ?? words.states[item.state]}</span>
           {item.startedAt !== undefined && <Duration since={item.startedAt} until={live ? undefined : item.endedAt} />}
         </Pressable>

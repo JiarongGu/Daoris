@@ -1,14 +1,14 @@
-.du-conversation-reasoning-line, .du-conversation-reasoning-none { display: inline-flex; align-items: center; gap: .4375rem; min-height: 1.625rem; max-width: 100%; color: var(--du-subtle); border-radius: calc(var(--du-radius) * .6); }
+.du-conversation-reasoning-line, .du-conversation-reasoning-none { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-height: 22.75px; max-width: 100%; color: var(--du-subtle); border-radius: var(--du-radius-sm); }
 .du-conversation-reasoning-none { display: flex; opacity: .8; }
-button.du-conversation-reasoning-line { padding-inline: .3125rem; margin-inline: -.3125rem; transition: color .12s; }
+button.du-conversation-reasoning-line { padding-inline: var(--du-space-1); margin-inline: calc(var(--du-space-1) * -1); transition: color var(--du-fast); }
 button.du-conversation-reasoning-line:hover { color: var(--du-ink); }
 .du-conversation-shimmer {
-  background: linear-gradient(100deg, var(--du-subtle) 38%, var(--du-ink) 50%, var(--du-subtle) 62%) 0 0 / 220% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: du-conversation-shimmer 2.2s linear infinite;
+  background: linear-gradient(100deg, var(--du-subtle) 38%, var(--du-ink) 50%, var(--du-subtle) 62%) 0 0 / 220% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: var(--du-motion-sweep);
 }
 @media (forced-colors: active) { .du-conversation-shimmer { background: none; color: CanvasText; } }
 @media (prefers-reduced-motion: reduce) { .du-conversation-shimmer { background: none; color: inherit; } }
 /* The last words stay at the foot of two lines and leave at the top. */
-.du-conversation-reasoning-peek { display: flex; flex-direction: column; justify-content: flex-end; height: 2.9em; margin-left: .1875rem; padding-left: .75rem; border-left: 1px solid var(--du-line); overflow: hidden; font-size: var(--du-conversation-text); line-height: 1.45; color: var(--du-subtle); mask-image: linear-gradient(transparent, #000 60%); }
+.du-conversation-reasoning-peek { display: flex; flex-direction: column; justify-content: flex-end; height: 2.9em; margin-left: var(--du-space-half); padding-left: var(--du-space-2h); border-left: 1px solid var(--du-line); overflow: hidden; font-size: var(--du-conversation-text); line-height: var(--du-leading-dense); color: var(--du-subtle); mask-image: linear-gradient(transparent, #000 60%); }
 .du-conversation-reasoning-peek > span { overflow-wrap: anywhere; }
-.du-conversation-reasoning-body { max-height: 20rem; overflow: auto; margin: .25rem 0 .375rem .1875rem; padding: .125rem .75rem .125rem .75rem; border-left: 1px solid var(--du-line); overscroll-behavior: contain; }
+.du-conversation-reasoning-body { max-height: 280px; overflow: auto; margin: var(--du-space-1) 0 var(--du-space-1h) var(--du-space-half); padding: var(--du-space-half) var(--du-space-2h) var(--du-space-half) var(--du-space-2h); border-left: 1px solid var(--du-line); overscroll-behavior: contain; }
 .du-conversation-reasoning-body > .du-conversation-prose { font-size: calc(var(--du-conversation-read) * .92); color: color-mix(in srgb, var(--du-ink) 66%, var(--du-subtle)); }

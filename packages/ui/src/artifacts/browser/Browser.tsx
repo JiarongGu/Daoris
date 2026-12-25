@@ -62,7 +62,7 @@ function TabItem({ tab, on, entries, onPick, onClose, onKeyDown }: { tab: Browse
   return (
     <div role="presentation" data-on={on || undefined} data-controlled={tab.controlled || undefined} data-pinned={tab.pinned || undefined} onContextMenu={context.onContextMenu} onAuxClick={(event) => { if (event.button === 1 && onClose) { event.preventDefault(); onClose(); } }}>
       <button type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} title={`${tab.title}\n${tab.address}`} onClick={onPick} onKeyDown={onKeyDown}>
-        {tab.loading ? <Spinner size={14} /> : renderIcon(tab.icon ?? "globe", 14)}
+        {tab.loading ? <Spinner size="sm" /> : renderIcon(tab.icon ?? "globe", "sm")}
         <span>{tab.title || t.browser.untitled}</span>
         {tab.controlled && <span className="du-foundation-hidden">（{t.browser.controlled}）</span>}
         {tab.waiting && <i role="img" aria-label={t.browser.waiting} />}
@@ -132,7 +132,7 @@ export function AddressBar({ address, onNavigate, loading, progress, canGoBack, 
         {onHome && <IconButton icon="home" label={t.browser.home} size="sm" onClick={onHome} />}
       </div>
       <div className="du-artifacts-address-box" data-security={security}>
-        {security && <Icon name={securityIcons[security]} size={14} label={t.browser.security[security]} />}
+        {security && <Icon name={securityIcons[security]} size="sm" label={t.browser.security[security]} />}
         {!editing && <button type="button" tabIndex={-1} aria-hidden="true" title={readOnlyReason ?? address} disabled={Boolean(readOnlyReason)} onClick={() => { setDraft(address); requestAnimationFrame(() => input.current?.select()); }}>
           {address ? <>{from >= 0 && address.slice(0, from).replace(/^https?:\/\//u, "")}<b>{host}</b>{from >= 0 && address.slice(from + host.length).replace(/^\/$/u, "")}</> : <span>{t.browser.placeholder}</span>}
         </button>}
@@ -152,7 +152,7 @@ export function AddressBar({ address, onNavigate, loading, progress, canGoBack, 
           <ul id={`${id}-list`} role="listbox" aria-label={t.browser.suggestions}>
             {suggestions.map((item, index) => (
               <li key={item.id} id={`${id}-${index}`} role="option" aria-selected={index === at} onPointerDown={(event) => event.preventDefault()} onPointerMove={() => setAt(index)} onClick={() => go(item.address)}>
-                {renderIcon(item.icon ?? "history", 14)}<span>{item.title}</span><small>{item.address}</small>
+                {renderIcon(item.icon ?? "history", "sm")}<span>{item.title}</span><small>{item.address}</small>
               </li>
             ))}
           </ul>
@@ -207,7 +207,7 @@ export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fi
   const device = devices.find((item) => item.id === value?.device);
   return (
     <div role="group" aria-label={t.browser.viewport} className="du-artifacts-device">
-      <Menu label={t.browser.device} trigger={<button type="button" className="du-artifacts-device-name"><Icon name={value ? "monitor" : "expand"} size={14} />{device ? nameOf(device) : value ? t.browser.custom : t.browser.fill}<Icon name="chevronDown" size={13} /></button>}
+      <Menu label={t.browser.device} trigger={<button type="button" className="du-artifacts-device-name"><Icon name={value ? "monitor" : "expand"} size="sm" />{device ? nameOf(device) : value ? t.browser.custom : t.browser.fill}<Icon name="chevronDown" size="sm" /></button>}
         entries={[
           { id: "fill", label: t.browser.fill, icon: "expand", checked: value === undefined, onSelect: () => onChange(undefined) },
           "line",
@@ -222,7 +222,7 @@ export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fi
         </>
       )}
       {value && onZoomChange && (
-        <Menu label={t.browser.zoom} align="end" trigger={<button type="button" className="du-artifacts-device-name">{zoom === "fit" ? t.browser.zoomFit : `${Math.round(zoom * 100)}%`}<Icon name="chevronDown" size={13} /></button>}
+        <Menu label={t.browser.zoom} align="end" trigger={<button type="button" className="du-artifacts-device-name">{zoom === "fit" ? t.browser.zoomFit : `${Math.round(zoom * 100)}%`}<Icon name="chevronDown" size="sm" /></button>}
           entries={[{ id: "fit", label: t.browser.zoomFit, checked: zoom === "fit", onSelect: () => onZoomChange("fit") }, "line", ...[0.5, 0.75, 1, 1.25, 1.5].map((step) => ({ id: String(step), label: `${step * 100}%`, checked: zoom === step, onSelect: () => onZoomChange(step) }))]} />
       )}
       {tools && <span className="du-artifacts-device-tools">{tools}</span>}
@@ -354,7 +354,7 @@ export function BrowserWorkbench({ label, tabs, address, banner, children, panel
               <div role="group" aria-label={t.browser.panels}>
                 {panels.map((item) => (
                   <button key={item.id} type="button" aria-expanded={item.id === open} onClick={() => setOpen(item.id === open ? null : item.id)}>
-                    {renderIcon(item.icon, 14)}{item.label}{item.count ? <small data-tone={item.tone}>{item.count > 99 ? "99+" : item.count}</small> : null}
+                    {renderIcon(item.icon, "sm")}{item.label}{item.count ? <small data-tone={item.tone}>{item.count > 99 ? "99+" : item.count}</small> : null}
                   </button>
                 ))}
                 {current && <IconButton icon="chevronDown" label={t.browser.closePanel} size="xs" onClick={() => setOpen(null)} />}

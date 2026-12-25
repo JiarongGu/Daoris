@@ -16,6 +16,8 @@ import { MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
 import { TerminalText } from "./TerminalText.tsx";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 export type TerminalState = "idle" | "running" | "done" | "failed" | "stopped";
 
@@ -178,7 +180,7 @@ export function TerminalView(props: TerminalViewProps) {
       {toolbar === true && (
         <header className="du-developer-toolbar">
           <div className="du-developer-title">
-            {running ? <Spinner size={14} /> : <Icon name={state === "failed" ? "failure" : state === "done" ? "success" : "terminal"} size={15} />}
+            {running ? <Spinner size="sm" /> : <Icon name={state === "failed" ? "failure" : state === "done" ? "success" : "terminal"} size="md" />}
             {title && <strong className="du-developer-term-title">{title}</strong>}
             {command && <code className="du-developer-term-title" title={command}>{command}</code>}
             <span className="du-developer-meta du-developer-term-state" role="status">{stands}</span>
@@ -209,7 +211,7 @@ export function TerminalView(props: TerminalViewProps) {
       )}
       {filter !== "all" && (
         <div className="du-developer-notice">
-          <Icon name="filter" size={13} /><span>{filter === "problems" ? words.onlyProblems : words.onlyErrorStream}</span>
+          <Icon name="filter" size="sm" /><span>{filter === "problems" ? words.onlyProblems : words.onlyErrorStream}</span>
           <Button size="xs" variant="ghost" onClick={() => reading.show("all")}>{words.showEverything}</Button>
         </div>
       )}
@@ -228,7 +230,7 @@ export function TerminalView(props: TerminalViewProps) {
           {toolbar === "over" && <div className="du-developer-tools du-developer-term-over">{long && searching}{copying}{growing}</div>}
           {!following && (running || unread > 0) && (
             <button type="button" className="du-developer-to-end" onClick={() => reading.follow(true)}>
-              <Icon name="arrowDown" size={13} />{unread ? words.newLines(unread) : words.toEnd}
+              <Icon name="arrowDown" size="sm" />{unread ? words.newLines(unread) : words.toEnd}
             </button>
           )}
         </div>

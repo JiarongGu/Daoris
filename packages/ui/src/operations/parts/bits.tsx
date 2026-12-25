@@ -1,4 +1,5 @@
 // 各处都用的小部件：标签、进度、时间、人、空白和报错。
+import type { AvatarSize } from "../../foundation/avatar.tsx";
 import { useEffect, useId, useRef, type ComponentPropsWithRef, type ReactNode } from "react";
 import { clockText, HOUR, moment, momentText, spanParts } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords } from "../settings.tsx";
@@ -25,7 +26,7 @@ export function Card({ title, note, icon, tone, aside, flush, className, childre
     <section {...(title ? { "aria-labelledby": id } : {})} {...rest} data-tone={tone} data-flush={flush || undefined} className={cx("du-operations du-operations-card", className)}>
       {(title || aside) && (
         <header className="du-operations-head">
-          {icon && <span className="du-operations-head-icon"><Icon name={icon} size={17} /></span>}
+          {icon && <span className="du-operations-head-icon"><Icon name={icon} size="md" /></span>}
           <div className="du-operations-head-words">
             <h3 id={id}>{title}</h3>
             {note && <p>{note}</p>}
@@ -72,7 +73,7 @@ export function When({ at, ahead }: { at: Moment | undefined; /** 说的是将�
 }
 
 /** 头像加名字。maker 为真时跟上厂家和型号。 */
-export function Who({ who, size = 18, maker, role }: { who: Participant; size?: number; maker?: boolean; role?: string }) {
+export function Who({ who, size = "xs", maker, role }: { who: Participant; size?: AvatarSize; maker?: boolean; role?: string }) {
   const quiet = [role, maker && [who.maker, who.model].filter(Boolean).join(" ")].filter((part): part is string => !!part && part !== who.name);
   return (
     <span className="du-operations-who">
@@ -88,7 +89,7 @@ export function Problem({ children, onClose }: { children?: ReactNode; onClose?:
   if (!children) return null;
   return (
     <p className="du-operations-problem" role="alert">
-      <Icon name="alert" size={15} /><span>{children}</span>
+      <Icon name="alert" size="md" /><span>{children}</span>
       {onClose && <IconButton size="xs" icon="close" label={words.close} hint={false} onClick={onClose} />}
     </p>
   );

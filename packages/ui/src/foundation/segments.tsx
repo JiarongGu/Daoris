@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Hint } from "./hint.tsx";
 import { useRoving } from "./hooks.ts";
-import { renderIcon, type IconSource } from "./icon.tsx";
+import { renderIcon, type IconSize, type IconSource } from "./icon.tsx";
 
 export interface SegmentOption<T extends string = string> {
   value: T;
@@ -27,7 +27,7 @@ export interface SegmentsProps<T extends string = string> {
   onChange: (value: T) => void;
   /** 只画图标，名字放进提示。 */
   iconOnly?: boolean | undefined;
-  iconSize?: number;
+  iconSize?: IconSize;
   /** tabs 用在切换一块内容，radio 用在选一个值。 */
   as?: "radio" | "tabs" | undefined;
   /** 做成标签页时，对应内容的 id。 */
@@ -40,7 +40,7 @@ export interface SegmentsProps<T extends string = string> {
 }
 
 /** 并排放得下的几个里选一个。整组只占一个 Tab 位，方向键走到哪就选到哪。 */
-export function Segments<T extends string>({ label, value, options, onChange, iconOnly, iconSize = 15, as = "radio", panelId, disabled, className, size, style }: SegmentsProps<T>) {
+export function Segments<T extends string>({ label, value, options, onChange, iconOnly, iconSize = "sm", as = "radio", panelId, disabled, className, size, style }: SegmentsProps<T>) {
   const role = as === "tabs" ? "tab" : "radio";
   const walk = useRoving({ selector: `[role=${role}]`, orientation: "both", onMove: (element) => element.click() });
   const free = (option: SegmentOption<T>) => !option.disabled && !option.blocked;

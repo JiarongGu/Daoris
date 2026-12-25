@@ -5,6 +5,7 @@ import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { Segments as Choices, type SegmentsProps as ChoiceProps } from "../../foundation/segments.tsx";
 import { cx, isComposing, mergeRefs } from "../../foundation/utils.ts";
 import { useContextWords } from "../core/words.tsx";
+import "./parts.css";
 
 export interface FieldControl { id: string; "aria-describedby"?: string; "aria-invalid"?: true }
 export interface FieldProps {
@@ -28,7 +29,7 @@ export function Field({ label, hint, error, optional, side, children }: FieldPro
         {side && <span className="du-context-field-side">{side}</span>}
       </div>
       {children({ id, ...(described ? { "aria-describedby": described } : {}), ...(error ? { "aria-invalid": true } : {}) })}
-      {error && <p id={`${id}e`} className="du-context-field-error"><Icon name="alert" size={14} />{error}</p>}
+      {error && <p id={`${id}e`} className="du-context-field-error"><Icon name="alert" size="sm" />{error}</p>}
       {hint && <p id={`${id}h`} className="du-context-field-hint">{hint}</p>}
     </div>
   );
@@ -90,7 +91,7 @@ export function SearchField({ value, onChange, label, placeholder, onEnter, onDo
   };
   return (
     <div className={cx("du-context-search", className)}>
-      <Icon name="search" size={16} />
+      <Icon name="search" size="md" />
       <input ref={input} type="text" role="searchbox" enterKeyHint="search" aria-label={label} aria-busy={busy || undefined} placeholder={placeholder ?? label} value={value} {...(first ? { "data-first": true } : {})}
         autoComplete="off" spellCheck={false} onChange={(event) => onChange(event.target.value)} onKeyDown={key} />
       {value && <IconButton size="xs" round icon="close" label={w.clearSearch} hint={false} onClick={() => { onChange(""); input.current?.focus(); }} />}
@@ -141,7 +142,7 @@ export function Check({ checked, mixed, onChange, label, disabled, children, cla
       <input type="checkbox" checked={checked} disabled={disabled} aria-label={children ? undefined : label}
         ref={(node) => { if (node) node.indeterminate = Boolean(mixed && !checked); }}
         onClick={(event) => { shift.current = event.shiftKey; }} onChange={(event) => { onChange(event.target.checked, shift.current); shift.current = false; }} />
-      <span aria-hidden="true"><Icon name={mixed && !checked ? "minus" : "check"} size={12} /></span>
+      <span aria-hidden="true"><Icon name={mixed && !checked ? "minus" : "check"} size="xs" /></span>
       {children}
     </label>
   );
@@ -165,7 +166,7 @@ export function OptionCards<T extends string>({ label, value, options, onChange,
         <button key={option.value} type="button" role="radio" aria-checked={option.value === value} aria-disabled={option.blocked ? true : undefined} data-value={option.value}
           tabIndex={option.value === value || (value === undefined && option.value === first) ? 0 : -1} className="du-context-option"
           onClick={() => { if (!option.blocked) onChange(option.value); }}>
-          {option.icon ? <span className="du-context-option-icon">{renderIcon(option.icon, 17)}</span> : <span className="du-context-radio" aria-hidden="true" />}
+          {option.icon ? <span className="du-context-option-icon">{renderIcon(option.icon, "md")}</span> : <span className="du-context-radio" aria-hidden="true" />}
           <span className="du-context-grow">
             <span className="du-context-strong">{option.label}</span>
             {(option.blocked ?? option.description) && <span className="du-context-note">{option.blocked ?? option.description}</span>}

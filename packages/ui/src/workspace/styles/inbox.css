@@ -164,8 +164,8 @@
 .du-workspace-inbox-icon {
   display: grid;
   place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: var(--du-icon-xl);
+  block-size: var(--du-icon-xl);
   border-radius: 50%;
   background: var(--du-muted);
   color: var(--du-subtle);
@@ -204,7 +204,7 @@
 .du-workspace-inbox-line {
   color: var(--du-subtle);
   font-size: var(--du-text-sm);
-  line-height: 1.45;
+  line-height: var(--du-leading-dense);
   overflow-wrap: anywhere;
 }
 

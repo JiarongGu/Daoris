@@ -17,7 +17,9 @@ import { rowAt, useVirtual } from "../core/virtual";
 import { MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
 import { useRows, type SelectionMode } from "./selection";
 import { canPlace, filterTree, findNode, flatten, isBranch, outermost, pathTo, tick, tickOf, type Lazy, type TreeNode, type TreeRow, type TreeTarget } from "./tree-model";
+import "../core/tokens.css";
 import "./collections.css";
+import "../core/ghost.css";
 
 export interface TreeHandle {
   focus: () => void;
@@ -252,7 +254,7 @@ export function Tree<T = unknown>({
           const index = view.first + i, depth = { "--depth": row.depth } as CSSProperties;
           if (row.kind !== "node") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-row" data-aside={row.kind} style={depth} role="presentation">
             <Guides depth={row.depth} />
-            <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size={12} />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.problem || labels.failed}</span>
+            <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size="xs" />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.problem || labels.failed}</span>
             {row.kind === "failed" && <button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={() => { const above = rowOf.get(row.parent); if (above) load(above.node); }}>{labels.retry}</button>}
           </div>;
           const { node } = row, on = selected.includes(row.id), ranges = found?.found.get(row.id), icon = typeof node.icon === "function" ? node.icon(row.open) : node.icon, mark = ticks && tickOf(node, ticks);

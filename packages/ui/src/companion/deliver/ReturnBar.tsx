@@ -54,7 +54,7 @@ export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLo
   const going = acting.busy !== undefined;
   let body: ReactNode;
   if (state === "sending") {
-    body = <span role="status" className="du-companion-return-say"><Spinner size={15} />{words.deliver.sending}</span>;
+    body = <span role="status" className="du-companion-return-say"><Spinner size="md" />{words.deliver.sending}</span>;
   } else if (state === "sent" || state === "undone") {
     body = (
       <>
@@ -119,5 +119,5 @@ export function DeliveryMark({ delivery, className }: DeliveryMarkProps) {
   const { state } = delivery;
   if (state === "ready") return null;
   const tone = state === "sent" ? "success" : state === "failed" ? "danger" : state === "conflict" || state === "unavailable" ? "warning" : "neutral";
-  return <InlineMessage tone={tone} live={false} className={className} icon={state === "sending" ? <Spinner size={13} /> : state === "undone" ? <Icon name="undo" size={14} /> : undefined}>{words.deliver.states[state]}</InlineMessage>;
+  return <InlineMessage tone={tone} live={false} className={className} icon={state === "sending" ? <Spinner size="sm" /> : state === "undone" ? <Icon name="undo" size="sm" /> : undefined}>{words.deliver.states[state]}</InlineMessage>;
 }

@@ -15,6 +15,7 @@ import {
 } from "./dock-model";
 import { Keeper, Outlet } from "./keeper";
 import { Split, SplitPanel } from "./Split";
+import "../core/tokens.css";
 import "./dock.css";
 
 export type DockTab = Omit<TabItem, "id">;

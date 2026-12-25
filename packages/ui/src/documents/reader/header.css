@@ -18,7 +18,7 @@
   font-size: 2.05em;
   font-weight: var(--du-weight-strong);
   letter-spacing: -0.012em;
-  line-height: 1.28;
+  line-height: var(--du-leading-tight);
   text-wrap: balance;
 }
 
@@ -26,7 +26,7 @@
   margin: 0.6em 0 0;
   color: var(--du-subtle);
   font-size: 1.06em;
-  line-height: 1.7;
+  line-height: var(--du-leading);
   text-indent: 0;
   text-wrap: pretty;
 }
@@ -40,7 +40,7 @@
   color: var(--du-subtle);
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
 }
 
 .du-documents-header-authors {

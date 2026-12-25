@@ -18,19 +18,21 @@ import { useReadingWords } from "./reading-words";
 import type { ActivityData, ActivityStep, ConversationSize, Handled, PlanItem, RunState, StepData, TurnData } from "./types";
 import "./base.css";
 import "./activity.css";
+import "./flow.css";
+import "./reasoning.css";
 
 export function PlanList({ plan, label, size }: { plan: PlanItem[]; label?: string; size?: ConversationSize }) {
   const words = useWords(), scale = useSize(size);
   return <ol className="du-conversation du-conversation-plan" data-size={scale} aria-label={label ?? words.activity.plan}>{plan.map(item => <li key={item.id} data-state={item.state} aria-current={item.state === "running" ? "step" : undefined}>
-    <StateMark state={item.state} size={15} label /><span><span>{item.title}</span>{item.now && item.state === "running" && <small>{item.now}</small>}</span></li>)}</ol>;
+    <StateMark state={item.state} size="md" label /><span><span>{item.title}</span>{item.now && item.state === "running" && <small>{item.now}</small>}</span></li>)}</ol>;
 }
 
 const kept = 3;
 
 function Step({ step, onOpen }: { step: ActivityStep; onOpen?: (step: ActivityStep) => void }) {
   const { title, detail, state, who, startedAt, endedAt, children = [] } = step;
-  const inner = <><span className="du-conversation-step-words"><span>{title}</span>{detail && <small>{detail}</small>}</span>{who && <span className="du-conversation-step-who"><ParticipantMark who={who} size={18} />{who.name}</span>}<Elapsed from={startedAt} to={endedAt} live={state === "running"} /></>;
-  return <li data-state={state} aria-current={state === "running" ? "step" : undefined}><span className="du-conversation-step-mark"><StateMark state={state} size={15} label /></span>
+  const inner = <><span className="du-conversation-step-words"><span>{title}</span>{detail && <small>{detail}</small>}</span>{who && <span className="du-conversation-step-who"><ParticipantMark who={who} size="xs" />{who.name}</span>}<Elapsed from={startedAt} to={endedAt} live={state === "running"} /></>;
+  return <li data-state={state} aria-current={state === "running" ? "step" : undefined}><span className="du-conversation-step-mark"><StateMark state={state} size="md" label /></span>
     {onOpen ? <button type="button" className="du-conversation-step" onClick={() => onOpen(step)}>{inner}</button> : <div className="du-conversation-step">{inner}</div>}
     {children.length > 0 && <Steps steps={children} onOpen={onOpen} />}</li>;
 }
@@ -39,7 +41,7 @@ function Steps({ steps, onOpen, fold, label }: { steps: ActivityStep[]; onOpen?:
   const words = useWords(), [all, setAll] = useState(false), firstOpen = steps.findIndex(({ state }) => state !== "done"), quiet = firstOpen < 0 ? steps.length : firstOpen;
   // Steps that went well make room for the ones still going. One that failed is never among them.
   const hidden = fold && !all && quiet > kept + 1 ? quiet - kept : 0;
-  return <ol className="du-conversation-steps" aria-label={label}>{hidden > 0 && <li data-state="done"><span className="du-conversation-step-mark"><StateMark state="done" size={15} /></span><button type="button" className="du-conversation-step" onClick={() => setAll(true)}><span className="du-conversation-step-words">{words.activity.earlier(hidden)}</span></button></li>}
+  return <ol className="du-conversation-steps" aria-label={label}>{hidden > 0 && <li data-state="done"><span className="du-conversation-step-mark"><StateMark state="done" size="md" /></span><button type="button" className="du-conversation-step" onClick={() => setAll(true)}><span className="du-conversation-step-words">{words.activity.earlier(hidden)}</span></button></li>}
     {steps.slice(hidden).map(step => <Step key={step.id} step={step} onOpen={onOpen} />)}</ol>;
 }
 
@@ -69,13 +71,13 @@ export function ActivityBar({ activity, onStop, onRetry, onAnswer, onOpenStep, o
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), say = words.activity, id = useId(), [open, setOpen] = useControlled(held, defaultOpen, onOpenChange), stop = useAction(onStop), retry = useAction(onRetry);
   const { who, state, now, startedAt, endedAt, plan = [], steps = [], queued = 0, problem } = activity, live = state === "running" || state === "waiting" || state === "stopping" || state === "reconnecting" || state === "needs-you", ended = !live;
   const more = plan.length > 0 || steps.length > 0, done = plan.filter(({ state }) => state === "done").length, stopping = state === "stopping" || stop.busy, said = stopping ? words.stopping : state === "reconnecting" ? say.reconnecting : now;
-  const line = <><StateMark state={stopping ? "running" : shown[state]} size={15} />{who && <b>{who.name}</b>}
+  const line = <><StateMark state={stopping ? "running" : shown[state]} size="md" />{who && <b>{who.name}</b>}
     <span key={said} className="du-conversation-activity-now" title={said}><span className={cx(state === "running" && !stopping && "du-conversation-shimmer")}>{said}</span></span>
     {plan.length > 0 && <span className="du-conversation-activity-plan"><ProgressRing label={words.activity.progress(done, plan.length)} value={done} max={plan.length} size={16} />{words.of(done, plan.length)}</span>}
     {ended ? <Elapsed from={startedAt} to={endedAt} prefix={say.took} /> : <Elapsed from={startedAt} live />}</>;
   return <section className="du-conversation du-conversation-activity" data-state={state} data-size={scale} data-open={open && more || undefined} aria-label={words.tools.working}>
     <div className="du-conversation-activity-head">
-      {more ? <button type="button" className="du-conversation-activity-line" aria-expanded={open} aria-controls={id} title={say.details} onClick={() => setOpen(!open)}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button> : <div className="du-conversation-activity-line">{line}</div>}
+      {more ? <button type="button" className="du-conversation-activity-line" aria-expanded={open} aria-controls={id} title={say.details} onClick={() => setOpen(!open)}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <div className="du-conversation-activity-line">{line}</div>}
       {live && onShow && state !== "needs-you" && <IconButton size="sm" icon="target" label={reading.show} onClick={onShow} />}
       {queued > 0 && <Badge icon="chat">{say.queued(queued)}</Badge>}
       {state === "needs-you" && onAnswer && <Button size="sm" onClick={onAnswer}>{words.states["needs-you"]}</Button>}
@@ -99,9 +101,9 @@ function FactList({ facts }: { facts: NonNullable<TurnData["facts"]> }) {
 /** 对话里单独一行的事。 */
 export function StepLine({ title, state, problem, facts = [], size }: StepData & { size?: ConversationSize }) {
   const scale = useSize(size), id = useId(), [open, toggle] = useFoldable("facts", ({ part }) => part === "facts");
-  const line = <>{state && <StateMark state={state} size={13} />}<span data-part="title">{title}</span></>;
+  const line = <>{state && <StateMark state={state} size="sm" />}<span data-part="title">{title}</span></>;
   return <div className="du-conversation" data-size={scale}>
-    <div className="du-conversation-flow-step">{facts.length > 0 ? <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button> : <span>{line}</span>}</div>
+    <div className="du-conversation-flow-step">{facts.length > 0 ? <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <span>{line}</span>}</div>
     {problem && <div data-part="problem"><Problem>{problem}</Problem></div>}
     {facts.length > 0 && <Fold open={open} id={id}><div className="du-conversation-turn-detail"><FactList facts={facts} /></div></Fold>}
   </div>;
@@ -119,11 +121,11 @@ export function TurnSummary({ turn, lead, tail, again, onOpenChange, onRetry, de
   const line = <>{quiet ? <span className={bare && more ? undefined : "du-foundation-hidden"}>{bare && more ? words.turn.facts : words.turn.done}</span> : <><StateMark state={state} />{words.turn[state]}</>}{took !== undefined && <span className="du-conversation-time">{duration(took, words)}</span>}{named && <span title={words.turn.ran}>{ran}</span>}{named && wanted && <span className="du-conversation-turn-wanted">{words.turn.wanted(wanted)}</span>}
     {changes.length > 0 && <span className="du-conversation-turn-changed">{changes.length === 1 ? <span className="du-conversation-path" title={changes[0]!.path}>{changes[0]!.path.split(/[\\/]/).at(-1)}</span> : words.turn.changed(changes.length)}<Delta added={added} removed={removed} /></span>}</>;
   return <div className="du-conversation du-conversation-turn" data-state={state} data-size={scale}>
-    <div className="du-conversation-turn-head">{lead}{more ? <button type="button" className="du-conversation-turn-line" title={title} aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button> : <p className="du-conversation-turn-line" title={title}>{line}</p>}
+    <div className="du-conversation-turn-head">{lead}{more ? <button type="button" className="du-conversation-turn-line" title={title} aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-turn-line" title={title}>{line}</p>}
       {onRetry && state !== "done" && <Button size="xs" variant="ghost" busy={retry.busy} onClick={() => void retry.run()}>{words.retry}</Button>}{tail}</div>
     {problem ? <div data-part="problem"><Problem>{problem}</Problem></div> : <Problem>{retry.problem}</Problem>}
     {more && <Fold open={open} id={id}><div className="du-conversation-turn-detail">
-      {changes.length > 0 && <ul data-part="changes" aria-label={words.turn.changes}>{changes.map(change => { const inner = <><Icon name="fileEdit" size={15} /><span className="du-conversation-path">{change.path}</span><Delta {...change} /></>; return <li key={change.path}>{onOpenChange ? <button type="button" onClick={() => onOpenChange(change.path)}>{inner}</button> : <span>{inner}</span>}</li>; })}</ul>}
+      {changes.length > 0 && <ul data-part="changes" aria-label={words.turn.changes}>{changes.map(change => { const inner = <><Icon name="fileEdit" size="md" /><span className="du-conversation-path">{change.path}</span><Delta {...change} /></>; return <li key={change.path}>{onOpenChange ? <button type="button" onClick={() => onOpenChange(change.path)}>{inner}</button> : <span>{inner}</span>}</li>; })}</ul>}
       {facts.length > 0 && <FactList facts={facts} />}
     </div></Fold>}
   </div>;

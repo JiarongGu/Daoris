@@ -5,6 +5,7 @@ import { Truncate } from "../../foundation/text.tsx";
 import { isCut } from "../core/facts.ts";
 import type { OutputExtent } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
 
 export interface ExtentNoteProps {
   extent?: OutputExtent | undefined;

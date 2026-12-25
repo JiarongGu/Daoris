@@ -3,7 +3,7 @@
   color: var(--du-subtle);
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.45;
+  line-height: var(--du-leading-dense);
 }
 
 .du-documents-outline *,
@@ -61,7 +61,7 @@
   inset-block: 0;
   inset-inline-start: 0;
   width: 2px;
-  border-radius: 1px;
+  border-radius: var(--du-radius-full);
   background-color: var(--du-line);
   content: "";
 }
@@ -72,7 +72,7 @@
   top: 0;
   inset-inline-start: 0;
   width: 2px;
-  border-radius: 1px;
+  border-radius: var(--du-radius-full);
   background-color: var(--du-accent);
   transition: translate var(--du-normal) var(--du-ease), height var(--du-normal) var(--du-ease);
 }
@@ -88,7 +88,7 @@
   align-items: baseline;
   gap: var(--du-space-1h);
   min-width: 0;
-  padding: 5px 24px 5px calc(var(--du-space-2) + var(--_depth) * 14px);
+  padding: var(--du-space-1) var(--du-space-6) var(--du-space-1) calc(var(--du-space-2) + var(--_depth) * var(--du-space-3h));
   border-radius: var(--du-radius-sm);
   cursor: pointer;
   transition: color var(--du-fast) var(--du-ease);
@@ -170,7 +170,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 7px;
+  gap: var(--du-space-2);
   padding: var(--du-space-3) var(--du-space-2);
   border: 0;
   border-radius: var(--du-radius);
@@ -188,7 +188,7 @@
 .du-documents-rail > button > span {
   width: 18px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--du-radius-full);
   background-color: var(--du-line-strong);
   transition: background-color var(--du-fast) var(--du-ease), width var(--du-normal) var(--du-ease);
 }

@@ -8,6 +8,8 @@ import { revealWithin } from "../core/reveal.ts";
 import type { ArtifactStatus } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { SlideShow } from "./Show.tsx";
+import "../artifact/workbench.css";
+import "../revise/ask.css";
 import "./deck.css";
 
 export interface Slide {
@@ -247,7 +249,7 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
           {render(slide, at)}
         </Thumbnail>
       ))}
-      {onAdd && <li className="du-artifacts-thumb-add"><button type="button" onClick={onAdd}><Icon name="plus" size={15} />{t.slides.add}</button></li>}
+      {onAdd && <li className="du-artifacts-thumb-add"><button type="button" onClick={onAdd}><Icon name="plus" size="md" />{t.slides.add}</button></li>}
     </ol>
   );
 }
@@ -265,8 +267,8 @@ function Thumbnail({ slide, number, current, width, height, entries, draggable, 
       <button type="button" className="du-artifacts-thumb" aria-current={current} tabIndex={current ? 0 : -1} aria-label={t.slides.pageOf(number, slide.title, Boolean(slide.hidden))} onClick={onPick} onDoubleClick={onOpen}>
         <span aria-hidden="true" className="du-artifacts-thumb-number">{number}</span>
         <span aria-hidden="true" inert className="du-artifacts-thumb-face" style={{ aspectRatio: `${width} / ${height}` }}>
-          {slide.status === "generating" ? <i className="du-artifacts-thumb-wait" /> : slide.status === "failed" ? <Icon name="alert" size={18} /> : <SlideFit width={width} height={height}>{children}</SlideFit>}
-          {slide.hidden && <em><Icon name="eyeOff" size={13} /></em>}
+          {slide.status === "generating" ? <i className="du-artifacts-thumb-wait" /> : slide.status === "failed" ? <Icon name="alert" size="lg" /> : <SlideFit width={width} height={height}>{children}</SlideFit>}
+          {slide.hidden && <em><Icon name="eyeOff" size="sm" /></em>}
         </span>
       </button>
       {context.menu}

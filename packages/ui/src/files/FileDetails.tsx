@@ -76,7 +76,7 @@ export function FileDetails(props: FileDetailsProps) {
       {onClose && <IconButton icon="close" label="收起明细" size="xs" className="du-files-info-close" onClick={onClose} />}
       {entries.length === 0 ? (
         (fallback ?? (
-          <Empty art={<Icon name="info" size={22} />} title="选一项看明细" description="大小、标签、备注和版本会显示在这里。" />
+          <Empty art={<Icon name="info" size="xl" />} title="选一项看明细" description="大小、标签、备注和版本会显示在这里。" />
         ))
       ) : only ? (
         <Single key={only.id} {...props} entry={only} />
@@ -145,7 +145,7 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
         ) : onRename && !entry.locked ? (
           <button ref={title} type="button" className="du-files-info-name" title="点一下改名" onClick={() => setRenaming(true)}>
             {entry.name}
-            <Icon name="edit" size={13} />
+            <Icon name="edit" size="sm" />
           </button>
         ) : (
           <h3 className="du-files-info-name">{entry.name}</h3>
@@ -156,7 +156,7 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
       </div>
       {entry.locked && (
         <p className="du-files-info-lock">
-          <Icon name="lock" size={13} />
+          <Icon name="lock" size="sm" />
           {entry.lockedReason ?? "已锁住，不能改名、移动或删除"}
         </p>
       )}
@@ -318,7 +318,7 @@ function TagEditor({ label = "标签", tags, choices, onChange, onCreate }: TagE
             ))}
             {fresh && (
               <li id={`${id}-${left.length}`} role="option" aria-selected={active === left.length} onMouseDown={(event) => event.preventDefault()} onClick={() => add(left.length)}>
-                <Icon name="plus" size={12} />
+                <Icon name="plus" size="xs" />
                 <span>新标签“{text.trim()}”</span>
               </li>
             )}

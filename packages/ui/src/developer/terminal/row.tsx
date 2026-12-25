@@ -7,6 +7,8 @@ import { cells, clock } from "../core/text.ts";
 import type { TerminalMark } from "../core/terminal-reading.ts";
 import type { TerminalLine } from "../core/terminal.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 // 程序挑颜色时多半想着黑底，往墨色靠一点，浅色下也看得清。
 const paint = (color: AnsiColor) => typeof color === "number" && color < 16 ? ansiColor(color) : `color-mix(in oklab, ${ansiColor(color)} 72%, var(--du-ink))`;

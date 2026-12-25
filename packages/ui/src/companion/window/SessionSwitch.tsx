@@ -1,6 +1,7 @@
 import { Button, Icon, Menu, StateMark, type MenuEntry } from "../base.ts";
 import type { SessionRef } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
+import "./window.css";
 
 export interface SessionSwitchProps {
   /** 最近的会话，按宿主给的先后列。 */
@@ -20,7 +21,7 @@ export function SessionSwitch({ sessions, value, onChange, disabled }: SessionSw
     ...(sessions.length ? [{ type: "separator" as const }, { type: "label" as const, label: words.window.recent }] : []),
     ...sessions.map((session): MenuEntry => ({
       id: session.id, label: session.title, checked: session.id === value, onSelect: () => onChange(session.id),
-      icon: session.state ? <StateMark state={session.state} iconOnly size={15} /> : <Icon name="chat" />,
+      icon: session.state ? <StateMark state={session.state} iconOnly size="md" /> : <Icon name="chat" />,
       description: session.project,
     })),
   ];

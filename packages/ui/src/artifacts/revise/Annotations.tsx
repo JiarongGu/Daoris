@@ -6,6 +6,7 @@ import { Byline, EmptyState, Segmented, Time } from "../core/parts.tsx";
 import type { Annotation, Area, ContentTarget } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./annotations.css";
+import "../share/share.css";
 
 export interface AnnotationLayerProps {
   annotations: readonly Annotation[];
@@ -50,7 +51,7 @@ export function AnnotationLayer({ annotations, areas, activeId, onActivate, draf
             {active && <span aria-hidden="true" className="du-artifacts-notes-area" style={boxStyle(area)} />}
             <button ref={(node) => { if (node) pins.current.set(annotation.id, node); return () => { pins.current.delete(annotation.id); }; }} type="button" className="du-artifacts-pin" style={pinStyle(area)} data-on={active || undefined}
               aria-label={t.note.pin(index + 1, annotation.text)} aria-expanded={active} onClick={() => onActivate(active ? null : annotation.id)}>
-              {resolved ? <Icon name="check" size={13} /> : index + 1}
+              {resolved ? <Icon name="check" size="sm" /> : index + 1}
             </button>
             {active && (
               <Floating anchor={() => pins.current.get(annotation.id)} side="right" align="start" gap={10} label={t.note.thread} className="du-artifacts-thread" onClose={() => onActivate(null)}>
@@ -63,7 +64,7 @@ export function AnnotationLayer({ annotations, areas, activeId, onActivate, draf
       {draft && inside(place) && (
         <div data-status="open">
           <span aria-hidden="true" className="du-artifacts-notes-area" style={boxStyle(place)} />
-          <span ref={draftPin} aria-hidden="true" className="du-artifacts-pin" data-on style={pinStyle(place)}><Icon name="plus" size={13} /></span>
+          <span ref={draftPin} aria-hidden="true" className="du-artifacts-pin" data-on style={pinStyle(place)}><Icon name="plus" size="sm" /></span>
           <Floating key={draft.id} anchor={() => draftPin.current} side="right" align="start" gap={10} focus="first" label={t.note.add} className="du-artifacts-thread" onClose={(reason) => { if (reason === "escape") onCancelDraft?.(); }}>
             <NoteBox label={t.note.add} placeholder={t.note.placeholder(draft.label)} submit={t.note.submit} onSubmit={(text) => onSubmitDraft?.(draft, text)} onCancel={onCancelDraft} />
           </Floating>
@@ -122,7 +123,7 @@ export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onS
         </div>
       ))}
       {act.problem && <p role="alert" className="du-artifacts-note-problem">{act.problem}</p>}
-      {annotation.status === "sent" && <p className="du-artifacts-note-sent"><Icon name="sparkle" size={13} />{t.note.sent}</p>}
+      {annotation.status === "sent" && <p className="du-artifacts-note-sent"><Icon name="sparkle" size="sm" />{t.note.sent}</p>}
       {onSend && (annotation.status ?? "open") === "open" && <Button size="sm" variant="soft" tone="accent" icon="sparkle" block busy={act.busy} onClick={() => void act.run(() => onSend([annotation]))}>{t.note.sendOne}</Button>}
       {onReply && !resolved && <NoteBox autoFocus={false} label={t.note.reply} placeholder={t.note.reply} submit={t.note.replySubmit} onSubmit={(text) => onReply(annotation, text)} />}
     </article>
@@ -166,13 +167,13 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
             <li key={annotation.id} data-on={annotation.id === activeId || undefined} data-status={status}>
               {onSend && status === "open"
                 ? <label className="du-artifacts-notelist-check"><input type="checkbox" checked={!skipped.has(annotation.id)} aria-label={t.note.include(number)} onChange={() => flip(annotation.id)} /></label>
-                : <span className="du-artifacts-notelist-check">{status === "sent" ? <Icon name="sparkle" size={14} /> : status === "resolved" ? <Icon name="check" size={14} /> : status === "lost" ? <Icon name="help" size={14} /> : null}</span>}
+                : <span className="du-artifacts-notelist-check">{status === "sent" ? <Icon name="sparkle" size="sm" /> : status === "resolved" ? <Icon name="check" size="sm" /> : status === "lost" ? <Icon name="help" size="sm" /> : null}</span>}
               <div>
                 <button type="button" onClick={() => onActivate(annotation.id)}><b>{number}</b>{annotation.target.label}</button>
                 <p>{annotation.text}</p>
                 {status === "lost" && <small>{t.note.lost}</small>}
                 <footer>
-                  <Byline actor={annotation.by} size={16} />
+                  <Byline actor={annotation.by} size="xs" />
                   {annotation.at !== undefined && <Time at={annotation.at} />}
                   {annotation.replies?.length ? <span>{t.note.replies(annotation.replies.length)}</span> : null}
                   <span>

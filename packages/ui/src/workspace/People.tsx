@@ -6,6 +6,8 @@ import type { Person, Presence } from "./types.ts";
 import { cx, hueOf } from "./internal/util.ts";
 import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/avatar.tsx";
 import { Floating } from "./internal/Floating.tsx";
+import "./styles/base.css";
+import "./styles/people.css";
 
 const PRESENCE: Record<Presence, string> = { online: "在线", busy: "忙碌", away: "暂离", offline: "离线" };
 const KIND = { human: "", agent: "智能体", team: "小组" } as const;
@@ -86,7 +88,7 @@ export function PersonChip({ person, onRemove, disabled }: PersonChipProps) {
       <span className="du-workspace-clip">{person.name}</span>
       {onRemove && (
         <button type="button" className="du-workspace-chip-remove" aria-label={`移除${person.name}`} disabled={disabled} onClick={onRemove}>
-          <Icon name="close" size={12} />
+          <Icon name="close" size="xs" />
         </button>
       )}
     </span>

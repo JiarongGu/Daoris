@@ -6,7 +6,7 @@ import { countdown, toTime } from "../core/time.ts";
 import type { IconSource, LinkState, Managed, Moment, Problem } from "../core/types.ts";
 import { useAccessClock, useAccessSettings, useAccessWords } from "../settings.tsx";
 import type { Reporting } from "./act.ts";
-import { Avatar, Badge, Hint, Icon, IconButton, InlineMessage, Spinner, cx, useLatest } from "./shared.ts";
+import { Avatar, Badge, Hint, Icon, IconButton, InlineMessage, Spinner, cx, useLatest, type AvatarSize } from "./shared.ts";
 import "../styles/base.css";
 
 export interface LinkStatusProps {
@@ -19,7 +19,7 @@ export interface LinkStatusProps {
 /** 连接的处境。每种都有自己的形状，不靠颜色也分得清。 */
 export function LinkStatus({ state, label, size = "md" }: LinkStatusProps) {
   const words = useAccessWords(), { icon, tone, moving } = linkLook[state];
-  return <Badge tone={tone} size={size} icon={moving ? <Spinner size={size === "sm" ? 10 : 12} /> : icon}>{label ?? words.states[state]}</Badge>;
+  return <Badge tone={tone} size={size} icon={moving ? <Spinner size={size === "sm" ? "xs" : "xs"} /> : icon}>{label ?? words.states[state]}</Badge>;
 }
 
 /** 邮箱、手机号之类。开了遮挡只露头尾，按一下看这一个。 */
@@ -28,20 +28,20 @@ export function Handle({ children }: { children: string }) {
   if (!conceal) return <span className="du-identity-handle">{children}</span>;
   return (
     <button type="button" className="du-identity-handle du-identity-handle-hidden" aria-pressed={shown} aria-label={shown ? children : words.common.reveal} onClick={() => show(!shown)}>
-      {shown ? children : concealHandle(children)}<Icon name={shown ? "eyeOff" : "eye"} size={12} />
+      {shown ? children : concealHandle(children)}<Icon name={shown ? "eyeOff" : "eye"} size="xs" />
     </button>
   );
 }
 
 /** 厂家、连接器、组织的方形记号。旁边总有名字，读屏不重复念。 */
-export function Emblem({ name, icon, hue, picture, size = 34 }: { name: string; icon?: IconSource; hue?: number; picture?: string; size?: number }) {
+export function Emblem({ name, icon, hue, picture, size = "md" }: { name: string; icon?: IconSource; hue?: number; picture?: string; size?: AvatarSize }) {
   return <Avatar name={name} src={picture} icon={icon} hue={hue} size={size} shape="square" decorative />;
 }
 
 /** 这一项由别人定。停在上面能看到说明。 */
 export function ManagedMark({ managed }: { managed: Managed }) {
   const words = useAccessWords(), said = words.common.managedBy(managed.by);
-  const mark = <span className="du-identity-managed" tabIndex={managed.note ? 0 : undefined}><Icon name="lock" size={12} />{said}</span>;
+  const mark = <span className="du-identity-managed" tabIndex={managed.note ? 0 : undefined}><Icon name="lock" size="xs" />{said}</span>;
   return managed.note ? <Hint content={managed.note}>{mark}</Hint> : mark;
 }
 

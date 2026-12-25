@@ -1,6 +1,5 @@
 // 别的目录已经做好的部件，都从这一处引入：按钮与图标来自基础层，浮层来自导航，字段来自表单，时间控件来自日历，头像来自会话。
 // 对方改名或搬家时只改这个文件。
-import "../../conversation/base.css";
 
 export { useActing } from "../../foundation/act.ts";
 export { announce } from "../../foundation/announce.ts";
@@ -9,7 +8,7 @@ export { Collapse } from "../../foundation/disclosure.tsx";
 export { Empty } from "../../foundation/empty.tsx";
 export { Hint } from "../../foundation/hint.tsx";
 export { useControlled, useLatest, useRoving } from "../../foundation/hooks.ts";
-export { extendIcons, GlyphDrawing, Icon, type Glyph, type IconName } from "../../foundation/icon.tsx";
+export { extendIcons, GlyphDrawing, Icon, type Glyph, type IconName, type IconSize } from "../../foundation/icon.tsx";
 export { Spinner } from "../../foundation/spinner.tsx";
 export { Badge } from "../../foundation/status.tsx";
 export { Truncate } from "../../foundation/text.tsx";

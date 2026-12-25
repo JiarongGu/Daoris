@@ -13,6 +13,8 @@ import { clamp, hasModifier, isComposing, isThenable, messageOf, nextId } from "
 import { LiveRegion, Notice, Skeleton } from "./internal/Feedback.tsx";
 import { MenuButton } from "./internal/Menu.tsx";
 import type { MenuEntry } from "./internal/Menu.tsx";
+import "./styles/base.css";
+import "./styles/board.css";
 
 export interface BoardCardState {
   /** 正被拿起：键盘搬移中，或是跟着指针的那张。 */
@@ -477,7 +479,7 @@ export function Board<T extends { id: string }>({
                 data-blocked={(aimed && pointer?.blocked) || undefined}
               >
                 <button type="button" className="du-workspace-column-unfold" aria-expanded="false" aria-label={`展开「${column.title}」，${tallyText}`} onClick={() => setFolded(folded.filter((id) => id !== column.id))}>
-                  <Icon name="chevronRight" size={14} />
+                  <Icon name="chevronRight" size="sm" />
                   <span className="du-workspace-column-tally" data-over={over || undefined}>{tally}</span>
                   <span className="du-workspace-column-name">{column.title}</span>
                 </button>
@@ -612,7 +614,7 @@ function AddCard({ label, column, onAdd }: { label: string; column: string; onAd
   if (!open) {
     return (
       <button ref={trigger} type="button" className="du-workspace-column-add" aria-label={`在「${column}」里${label}`} onClick={() => setOpen(true)}>
-        <Icon name="plus" size={14} />
+        <Icon name="plus" size="sm" />
         {title.trim() ? `继续写「${title.trim()}」` : label}
       </button>
     );

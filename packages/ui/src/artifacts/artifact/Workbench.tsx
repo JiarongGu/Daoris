@@ -202,7 +202,7 @@ export function ArtifactWorkbench({
     <section ref={root} aria-label={t.workbench.label(artifact.title)} data-width={width} data-full={full || undefined} className={cx("du-artifacts-workbench", className)} onKeyDown={onKeyDown}>
       <header className="du-artifacts-workbench-head">
         <div className="du-artifacts-workbench-name">
-          <KindMark kind={artifact.kind} size={26} />
+          <KindMark kind={artifact.kind} size="sm" />
           <div>
             <EditableTitle value={artifact.title} label={t.common.rename} onRename={onRename} editing={renaming} onEditingChange={setRenaming} />
             {!narrow && <small>{[look.label, artifact.format].filter(Boolean).join(" · ")}{artifact.updatedAt !== undefined && wide && <> · <Time at={artifact.updatedAt} /></>}</small>}
@@ -295,7 +295,7 @@ export function ArtifactTabs({ artifacts, value, onChange, onClose, className }:
                 const target = artifacts[next];
                 if (target) { onChange(target.id); focusAt(next); }
               }}>
-              {artifact.status === "generating" ? <span className="du-artifacts-tabs-dot" /> : artifact.status === "failed" ? <Icon name="alert" size={13} /> : <KindMark kind={artifact.kind} size={18} />}
+              {artifact.status === "generating" ? <span className="du-artifacts-tabs-dot" /> : artifact.status === "failed" ? <Icon name="alert" size="sm" /> : <KindMark kind={artifact.kind} size="xs" />}
               <span>{artifact.title}</span>
             </button>
             {onClose && <IconButton icon="close" label={t.workbench.closeTab(artifact.title)} size="xs" tabIndex={-1} hint={false} onClick={() => onClose(artifact.id)} />}

@@ -104,7 +104,7 @@ const CUBE = [0, 95, 135, 175, 215, 255];
 /** 颜色的写法。前 16 色跟着主题走，其余按标准色阶换算。 */
 export function ansiColor(color: AnsiColor): string {
   if (typeof color === "string") return color;
-  if (color < 16) return `var(--du-developer-ansi-${color})`;
+  if (color < 16) return `var(--du-ansi-${color})`;
   if (color >= 232) return hex(Array<number>(3).fill(8 + (color - 232) * 10));
   const at = color - 16;
   return hex([CUBE[Math.floor(at / 36)], CUBE[Math.floor(at / 6) % 6], CUBE[at % 6]]);

@@ -24,6 +24,8 @@ import { Menu, MenuButton, type MenuAnchor, type MenuEntry } from "../parts/menu
 import { PickedBar, type LineAction } from "../parts/picked.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/code.css";
 
 export interface CodeDiagnostic {
   id?: string;
@@ -543,7 +545,7 @@ export function CodeView(props: CodeViewProps) {
       {toolbar && (
         <header className="du-developer-toolbar">
           <div className="du-developer-title">
-            {path && <><Icon name="fileCode" size={15} /><span className="du-developer-path" title={path}><span>{folder}</span><strong>{name}</strong></span></>}
+            {path && <><Icon name="fileCode" size="md" /><span className="du-developer-path" title={path}><span>{folder}</span><strong>{name}</strong></span></>}
             <span className="du-developer-meta" role="status">
               {chosen.length > 1 ? words.pickedCount(chosenCount) : chosenCount ? words.selectedLines(chosen[0].start, chosen[0].end)
                 : status === "ready" ? `${languageName(language)} · ${words.lineCount(partial?.total ?? lines.length, unknown)}` : languageName(language)}
@@ -670,7 +672,7 @@ const CodeRow = memo(function CodeRow(props: CodeRowProps) {
         <span className="du-developer-blame" role="gridcell" data-first={props.blameFirst || undefined} title={blame ? `${blame.summary}\n${blame.author} · ${blame.when}` : undefined}>
           {blame && props.blameFirst && (
             <button type="button" tabIndex={-1} disabled={!props.onBlame} onClick={() => props.onBlame?.(blame)}>
-              <Icon name={blame.agent ? "agent" : "person"} size={11} /><span>{blame.author}</span><time>{blame.when}</time>
+              <Icon name={blame.agent ? "agent" : "person"} size="xs" /><span>{blame.author}</span><time>{blame.when}</time>
             </button>
           )}
         </span>
@@ -679,14 +681,14 @@ const CodeRow = memo(function CodeRow(props: CodeRowProps) {
         <button
           type="button" className="du-developer-line-menu" tabIndex={-1} aria-label={words.actionsOfLine(number)} title={words.lineActions}
           onClick={(event) => props.onMenu(event.currentTarget, line)}
-        ><Icon name="more" size={12} /></button>
+        ><Icon name="more" size="xs" /></button>
         {props.numbers && <span className="du-developer-number" onPointerDown={props.onDrag}>{number}</span>}
         <span className="du-developer-fold">
           {props.foldable && (
             <button
               type="button" tabIndex={-1} aria-expanded={!props.hidden} aria-label={props.hidden ? words.unfoldLine(number) : words.foldLine(number)}
               data-folded={props.hidden ? true : undefined} onClick={() => props.onFold(line)}
-            ><Icon name="chevronDown" size={12} /></button>
+            ><Icon name="chevronDown" size="xs" /></button>
           )}
         </span>
       </span>
@@ -698,7 +700,7 @@ const CodeRow = memo(function CodeRow(props: CodeRowProps) {
         {props.hidden > 0 && /^[}\])]/.test(props.tail) && <span className="du-developer-fold-tail" aria-hidden="true">{props.tail}</span>}
         {first && (
           <span className="du-developer-inline-problem" data-tone={first.severity} title={diagnostics!.map((item) => item.message).join("\n")}>
-            <Icon name={first.severity === "error" ? "failure" : first.severity === "warning" ? "alert" : "info"} size={12} />
+            <Icon name={first.severity === "error" ? "failure" : first.severity === "warning" ? "alert" : "info"} size="xs" />
             {first.message}{diagnostics!.length > 1 && <em>{words.andMore(diagnostics!.length - 1)}</em>}
           </span>
         )}

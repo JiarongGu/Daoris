@@ -5,6 +5,8 @@ import { Icon } from "../../foundation/icon.tsx";
 import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useFormsSettings, useWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
 
 export type Tone = "danger" | "warning" | "success";
 
@@ -193,15 +195,15 @@ export function Field({
         <Context.Provider value={state}>{children}</Context.Provider>
         <div id={noteId} className="du-forms-note" data-tone={busy ? undefined : tone} aria-live="polite">
           {busy ? (
-            <span className="du-forms-note-line"><Spinner size={13} />{words.checking}</span>
+            <span className="du-forms-note-line"><Spinner size="sm" />{words.checking}</span>
           ) : errors.length ? (
             errors.map((line, at) => (
-              <span key={at} className="du-forms-note-line"><Icon name="alert" size={14} /><span>{line}</span></span>
+              <span key={at} className="du-forms-note-line"><Icon name="alert" size="sm" /><span>{line}</span></span>
             ))
           ) : warning ? (
-            <span className="du-forms-note-line"><Icon name="warning" size={14} /><span>{warning}</span></span>
+            <span className="du-forms-note-line"><Icon name="warning" size="sm" /><span>{warning}</span></span>
           ) : success ? (
-            <span className="du-forms-note-line"><Icon name="success" size={14} /><span>{success}</span></span>
+            <span className="du-forms-note-line"><Icon name="success" size="sm" /><span>{success}</span></span>
           ) : hint ? (
             <span className="du-forms-hint">{hint}</span>
           ) : null}

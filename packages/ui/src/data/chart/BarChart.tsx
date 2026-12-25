@@ -6,6 +6,8 @@ import { band, barPath, clipText, linear, niceAxis, textWidth } from "../core/sc
 import { useDataWords } from "../core/words.tsx";
 import { ChartFrame, ChartLegend, ChartTip, HatchPattern, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./frame.tsx";
 import type { TrendLimit } from "./TrendChart.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 /** null 是没有报告，画成斜纹；0 是真的零，画成一道底线。 */
 export interface BarSeries { key: string; name: string; values: readonly (number | null)[]; color?: DataColor }

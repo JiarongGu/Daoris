@@ -5,8 +5,9 @@ import { arrange, neighbour, type AlbumLayout } from "./core/geometry.ts";
 import { cx, revealIn, useControlled, useSize } from "./core/hooks.ts";
 import type { PictureItem } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
-import "./styles/picture.css";
+import "./styles/base.css";
 import "./styles/album.css";
+import "./styles/picture.css";
 
 export interface AlbumProps {
   items: readonly PictureItem[];
@@ -161,7 +162,7 @@ export function Album({
           const face = (
             <>
               <img src={item.thumb ?? item.src} alt="" loading={height === undefined ? "lazy" : "eager"} decoding="async" draggable={false} />
-              {selectable && <span className="du-media-tile-mark" data-mark="" aria-hidden="true"><Icon name="check" size={14} /></span>}
+              {selectable && <span className="du-media-tile-mark" data-mark="" aria-hidden="true"><Icon name="check" size="sm" /></span>}
               {item.badge && <span className="du-media-badge">{item.badge}</span>}
               {item.title && <span className="du-media-tile-name" aria-hidden="true">{item.title}</span>}
             </>

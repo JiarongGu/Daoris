@@ -13,6 +13,8 @@ import { Spinner } from "../../foundation/spinner.tsx";
 import { cx, useControlled, useEvent, useMergedRef, type Size } from "../core/react";
 import { Menu, MenuAt, menuPlace, MenuItem, type MenuEntryList } from "../overlay/Menu";
 import type { Box } from "../core/position";
+import "../core/tokens.css";
+import "../core/ghost.css";
 import "./tabs.css";
 
 export interface TabItem {
@@ -211,7 +213,7 @@ export function TabStrip({
           <button type="button" role="tab" id={nameOf(item.id)} className="du-navigation-tabs-tab" aria-selected={on} aria-controls={on ? panelId?.(item.id) : undefined} aria-disabled={item.disabled || undefined}
             tabIndex={item.id === stop ? 0 : -1} title={item.title} onFocus={() => setNear(item.id)}
             onClick={() => { if (!item.disabled) onValueChange(item.id); }} onKeyDown={event => press(event, item)} onPointerDown={event => { if (!item.disabled) grab(event, item); }}>
-            {item.busy ? <Spinner size={14} /> : item.icon && <span className="du-navigation-tabs-icon">{drawIcon(item.icon)}</span>}
+            {item.busy ? <Spinner size="sm" /> : item.icon && <span className="du-navigation-tabs-icon">{drawIcon(item.icon)}</span>}
             {/* The bold copy holds the width, so choosing a tab moves none of the others. */}
             <span className="du-navigation-tabs-words" data-words={item.label}><span>{item.label}</span></span>
             {item.badge !== undefined && item.badge !== null && <span className="du-navigation-tabs-badge">{item.badge}</span>}

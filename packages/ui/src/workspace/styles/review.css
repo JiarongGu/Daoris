@@ -27,7 +27,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--du-space-1) var(--du-space-2);
-  min-block-size: 32px;
+  min-block-size: var(--du-row-md);
 }
 
 .du-workspace-reviewer > .du-workspace-person {
@@ -53,7 +53,7 @@
 
 .du-workspace-review-comment {
   margin-block-start: var(--du-space-1);
-  margin-inline-start: 30px;
+  margin-inline-start: var(--du-space-8);
   color: var(--du-ink);
   font-size: var(--du-text-sm);
   overflow-wrap: anywhere;
@@ -94,7 +94,7 @@
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-sm);
   font-size: var(--du-text-sm);
-  line-height: 1.4;
+  line-height: var(--du-leading-dense);
   cursor: pointer;
   transition: border-color var(--du-fast) var(--du-ease), background-color var(--du-fast) var(--du-ease);
 }
@@ -111,7 +111,7 @@
 }
 
 .du-workspace-verdicts > label > svg {
-  margin-block-start: 2px;
+  margin-block-start: var(--du-space-half);
   color: var(--du-subtle);
 }
 
@@ -124,7 +124,7 @@
 }
 
 .du-workspace-verdicts > label:has(input:focus-visible) {
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 .du-workspace-verdicts > label[data-checked] { border-color: var(--du-line-strong); background: var(--du-muted); }
@@ -162,7 +162,7 @@
 .du-workspace-history > ol {
   display: grid;
   gap: var(--du-space-3);
-  padding: var(--du-space-2) 0 0 18px;
+  padding: var(--du-space-2) 0 0 var(--du-space-5);
   font-size: var(--du-text-sm);
 }
 
@@ -216,7 +216,7 @@
 }
 
 .du-workspace-handoff-parts li > svg {
-  margin-block-start: 4px;
+  margin-block-start: var(--du-space-1);
   color: var(--du-subtle);
 }
 

@@ -9,6 +9,8 @@ import { FileName } from "../parts/name.tsx";
 import { useWords } from "../words.ts";
 import { ShelfActs, ShelfTold, useShelfActs, type ShelfActList } from "./acts.tsx";
 import { useBesideShelf } from "./split.tsx";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 export interface ReadingHeadProps {
   name: string;
@@ -47,7 +49,7 @@ export function ReadingHead({ name, crumbs, icon, title = name, back, detail, st
     <header ref={root} className="du-outputs-head">
       {back && !beside && <IconButton size="sm" icon="arrowLeft" label={back.label} onClick={back.onBack} />}
       {crumbs ? <div className="du-outputs-head-words"><Breadcrumbs size="sm" items={crumbs} /></div> : <>
-        <span className="du-outputs-head-icon"><Icon name={icon ?? fileIcon(name)} size={16} /></span>
+        <span className="du-outputs-head-icon"><Icon name={icon ?? fileIcon(name)} size="md" /></span>
         <div className="du-outputs-head-words"><h2 title={title}><FileName>{name}</FileName></h2>{detail && <span className="du-outputs-head-detail">{detail}</span>}</div>
       </>}
       {turns && <span className="du-outputs-step">

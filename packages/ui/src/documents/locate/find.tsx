@@ -138,7 +138,7 @@ export function FindBar({ find, onClose, autoFocus = true, list, onListChange, c
   return (
     <div role="search" aria-label={words.find} {...rest} className={cx("du-documents-find", className)} data-none={(asked && total === 0) || undefined}>
       <div className="du-documents-find-field">
-        <Icon name="search" size={15} />
+        <Icon name="search" size="md" />
         <input ref={input} value={find.query} placeholder={words.findPlaceholder} aria-label={words.findPlaceholder} spellCheck={false} autoComplete="off" enterKeyHint="search"
           onChange={(event) => find.setQuery(event.target.value)}
           onKeyDown={(event) => {

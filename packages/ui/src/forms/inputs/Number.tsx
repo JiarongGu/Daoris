@@ -7,6 +7,8 @@ import { useFormsSettings } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
 import { Frame } from "./Frame.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
 
 /** 加减乘除与括号。写错返回 null。 */
 export function calculate(text: string): number | null {
@@ -177,7 +179,7 @@ export function NumberField(props: NumberFieldProps) {
           if (event.detail === 0) walk(direction === "up" ? 1 : -1);
         }}
       >
-        {direction === "up" ? <Icon name="plus" size={steppers === "split" ? 14 : 10} /> : <Icon name="minus" size={steppers === "split" ? 14 : 10} />}
+        {direction === "up" ? <Icon name="plus" size={steppers === "split" ? "sm" : "xs"} /> : <Icon name="minus" size={steppers === "split" ? "sm" : "xs"} />}
       </button>
     );
   };

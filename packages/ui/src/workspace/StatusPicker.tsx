@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import type { Tone } from "./types.ts";
 import { MenuButton } from "./internal/Menu.tsx";
+import "./styles/base.css";
+import "./styles/people.css";
 
 export interface StatusOption {
   value: string;
@@ -54,7 +56,7 @@ export function StatusPicker({ options, value, onChange, label = "状态", disab
         onSelect: () => option.value !== value && onChange(option.value),
       }))}>
       {body}
-      <Icon name="chevronDown" size={12} />
+      <Icon name="chevronDown" size="xs" />
     </MenuButton>
   );
 }
@@ -68,7 +70,7 @@ const PRIORITIES: readonly Priority[] = ["urgent", "high", "normal", "low"];
 export function PriorityMark({ priority }: { priority: Priority }) {
   return (
     <span className="du-workspace-priority" data-priority={priority}>
-      <Icon name="flag" size={13} />
+      <Icon name="flag" size="sm" />
       <span className="du-foundation-hidden">优先级</span>
       {PRIORITY_LABEL[priority]}
     </span>
@@ -86,12 +88,12 @@ export function PriorityPicker({ value, onChange, disabled }: PriorityPickerProp
     <MenuButton label={`优先级：${PRIORITY_LABEL[value]}`} className="du-workspace-status" align="start" disabled={disabled} entries={PRIORITIES.map((item) => ({
         id: item,
         label: PRIORITY_LABEL[item],
-        icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size={14} /></span>,
+        icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size="sm" /></span>,
         checked: item === value,
         onSelect: () => item !== value && onChange(item),
       }))}>
       <PriorityMark priority={value} />
-      <Icon name="chevronDown" size={12} />
+      <Icon name="chevronDown" size="xs" />
     </MenuButton>
   );
 }

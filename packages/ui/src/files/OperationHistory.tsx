@@ -3,8 +3,6 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
 import { Spinner } from "../foundation/spinner.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
-import "./base.css";
-import "./history.css";
 import { formatDay, formatFullTime, formatTimeOfDay, toDate, daysApart } from "./format.ts";
 import { FileLabel } from "./glyph.tsx";
 import { commandKey, composing, cx, useEvent, useNow } from "./hooks.ts";
@@ -14,6 +12,9 @@ import { Bones } from "./parts.tsx";
 import type { FileEntry, FileTime } from "./types.ts";
 import { Actor } from "./VersionHistory.tsx";
 import type { FileActor } from "./VersionHistory.tsx";
+import "./base.css";
+import "./history.css";
+import "./navigate.css";
 
 export type OperationType = "create" | "upload" | "rename" | "move" | "copy" | "delete" | "restore" | "edit" | "tag" | "reorder";
 
@@ -235,10 +236,10 @@ export function OperationHistory(props: OperationHistoryProps) {
         loading ? (
           <Bones lines={5} label="正在取历史" />
         ) : (
-          <Empty art={<Icon name="clock" size={22} />} title="还没有动过" description="改名、移动、删除都会记在这里，能撤销。" />
+          <Empty art={<Icon name="clock" size="xl" />} title="还没有动过" description="改名、移动、删除都会记在这里，能撤销。" />
         )
       ) : shown.length === 0 ? (
-        <Empty art={<Icon name="filter" size={22} />} title="没有符合的" actions={<Button size="sm" onClick={() => {
+        <Empty art={<Icon name="filter" size="xl" />} title="没有符合的" actions={<Button size="sm" onClick={() => {
                 setTypes([]);
                 setPeople([]);
               }}>
@@ -269,7 +270,7 @@ export function OperationHistory(props: OperationHistoryProps) {
                       }}
                     >
                       <span className="du-files-operation-mark" data-type={operation.type} aria-hidden="true">
-                        {state === "working" ? <Spinner size={14} /> : <Icon name={marks[operation.type].icon} size={14} />}
+                        {state === "working" ? <Spinner size="sm" /> : <Icon name={marks[operation.type].icon} size="sm" />}
                       </span>
                       <div className="du-files-operation-main">
                         <p className="du-files-operation-text">
@@ -340,7 +341,7 @@ export function OperationHistory(props: OperationHistoryProps) {
                         )}
                         {operation.locked !== undefined && state === "done" ? (
                           <span className="du-files-operation-lock" title={operation.locked}>
-                            <Icon name="lock" size={12} />
+                            <Icon name="lock" size="xs" />
                             <span className="du-foundation-hidden">不能撤销：{operation.locked}</span>
                           </span>
                         ) : state === "undone" && onRedo ? (
@@ -433,7 +434,7 @@ function Notice({ children, onUndo, undoLabel = "撤销", onClose, duration = 70
           <circle cx="8" cy="8" r="6.25" pathLength={1} style={{ animationDuration: `${duration}ms` }} />
         </svg>
       )}
-      {busy && <Spinner size={14} />}
+      {busy && <Spinner size="sm" />}
       <span className="du-files-notice-text">{children}</span>
       {onUndo && (
         <button type="button" className="du-files-notice-undo" disabled={busy} onClick={onUndo}>
@@ -441,7 +442,7 @@ function Notice({ children, onUndo, undoLabel = "撤销", onClose, duration = 70
         </button>
       )}
       <button type="button" className="du-files-notice-close" aria-label="关掉" title="关掉" onClick={close}>
-        <Icon name="close" size={13} />
+        <Icon name="close" size="sm" />
       </button>
     </div>
   );

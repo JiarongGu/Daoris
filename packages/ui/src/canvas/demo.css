@@ -1,40 +1,40 @@
-.du-canvas-demo { display: flex; flex-direction: column; gap: 14px; min-width: 0; color: var(--du-ink); font-size: 14px; }
-.du-canvas-demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.du-canvas-demo { display: flex; flex-direction: column; gap: var(--du-space-3h); min-width: 0; color: var(--du-ink); font-size: var(--du-text-md); }
+.du-canvas-demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2) var(--du-space-5); }
 
-.du-canvas-demo-choice { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: 11px; background-color: var(--du-muted); }
+.du-canvas-demo-choice { display: inline-flex; flex-wrap: wrap; gap: var(--du-space-half); margin: 0; padding: var(--du-space-1); border: 0; border-radius: var(--du-radius); background-color: var(--du-muted); }
 
 .du-canvas-demo-choice > button {
   height: 30px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 var(--du-space-3);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--du-radius-md);
   outline: none;
   background: none;
   color: var(--du-subtle);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--du-text-sm);
 }
 
 .du-canvas-demo-choice > button:hover { color: var(--du-ink); }
 .du-canvas-demo-choice > button[aria-pressed="true"],
-.du-canvas-demo-choice > button[aria-selected="true"] { background-color: var(--du-surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--du-ink) 12%, transparent); color: var(--du-ink); font-weight: 500; }
+.du-canvas-demo-choice > button[aria-selected="true"] { background-color: var(--du-surface); box-shadow: var(--du-shadow-1); color: var(--du-ink); font-weight: var(--du-weight-medium); }
 .du-canvas-demo-choice > button:focus-visible { box-shadow: 0 0 0 2px var(--du-accent); }
 
-.du-canvas-demo-stage { width: 100%; height: clamp(420px, 68vh, 720px); overflow: hidden; border: 1px solid var(--du-line); border-radius: 16px; transition: width 200ms; }
+.du-canvas-demo-stage { width: 100%; height: clamp(420px, 68vh, 720px); overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); transition: width var(--du-normal); }
 .du-canvas-demo-stage[data-width="middle"] { width: min(100%, 720px); }
 .du-canvas-demo-stage[data-width="narrow"] { width: min(100%, 400px); }
 
-.du-canvas-demo-about { margin: 0; max-width: 72ch; color: var(--du-subtle); line-height: 1.7; }
-.du-canvas-demo-log { margin: 0; padding: 0; color: var(--du-subtle); font-size: 13px; list-style: none; }
+.du-canvas-demo-about { margin: 0; max-width: 72ch; color: var(--du-subtle); line-height: var(--du-leading); }
+.du-canvas-demo-log { margin: 0; padding: 0; color: var(--du-subtle); font-size: var(--du-text-sm); list-style: none; }
 .du-canvas-demo-log > li:first-child { color: var(--du-ink); }
-.du-canvas-demo-outline { max-height: 220px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 11px; background-color: var(--du-muted); font: 13px/1.6 var(--du-font-mono, monospace); white-space: pre-wrap; }
-.du-canvas-demo-empty { display: grid; justify-items: center; gap: 10px; }
-.du-canvas-demo-empty strong { color: var(--du-ink); font-size: 16px; font-weight: 600; }
+.du-canvas-demo-outline { max-height: 220px; margin: 0; padding: var(--du-space-3) var(--du-space-3h); overflow: auto; border-radius: var(--du-radius); background-color: var(--du-muted); font: var(--du-text-sm)/var(--du-leading) var(--du-font-mono); white-space: pre-wrap; }
+.du-canvas-demo-empty { display: grid; justify-items: center; gap: var(--du-space-2h); }
+.du-canvas-demo-empty strong { color: var(--du-ink); font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); }
 
-.du-canvas-demo-person { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border: 1px solid var(--du-line); border-radius: 26px; background-color: var(--du-surface); }
-.du-canvas-demo-person > b { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background-color: var(--du-canvas-wash); color: var(--du-canvas-tone); font-weight: 600; }
-.du-canvas-demo-person > span { display: grid; line-height: 1.4; white-space: nowrap; }
-.du-canvas-demo-person small { color: var(--du-subtle); font-size: 12px; }
+.du-canvas-demo-person { display: flex; align-items: center; gap: var(--du-space-2h); padding: var(--du-space-2) var(--du-space-4) var(--du-space-2) var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-xl); background-color: var(--du-surface); }
+.du-canvas-demo-person > b { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background-color: var(--du-canvas-wash); color: var(--du-canvas-tone); font-weight: var(--du-weight-strong); }
+.du-canvas-demo-person > span { display: grid; line-height: var(--du-leading-dense); white-space: nowrap; }
+.du-canvas-demo-person small { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-canvas-node[data-kind="person"] { --du-canvas-corner: 27px; }

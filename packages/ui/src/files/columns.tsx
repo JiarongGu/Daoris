@@ -4,6 +4,8 @@ import { ProgressRing } from "../foundation/loading.tsx";
 import { describeKind, formatBytes, formatFullTime, formatWhen, kindOf } from "./format.ts";
 import { Icon } from "./icons.tsx";
 import type { FileEntry, FileHue, FileSortKey, FileStatus, FileTag, FileTime } from "./types.ts";
+import "./base.css";
+import "./view.css";
 
 export type FileColumnId = "name" | "modified" | "created" | "size" | "kind" | "owner" | "tags" | "status";
 
@@ -30,7 +32,7 @@ export function Tag({ tag, onRemove }: { tag: FileTag; onRemove?: () => void }) 
       <span>{tag.label}</span>
       {onRemove && (
         <button type="button" aria-label={`去掉标签“${tag.label}”`} title="去掉" onClick={onRemove}>
-          <Icon name="close" size={10} />
+          <Icon name="close" size="xs" />
         </button>
       )}
     </span>
@@ -54,9 +56,9 @@ export function StatusMark({ entry, words }: { entry: Pick<FileEntry, "status" |
   const percent = status === "syncing" && entry.progress !== undefined ? ` ${Math.round(entry.progress * 100)}%` : "";
   const mark =
     status === "syncing" ? (
-      entry.progress === undefined ? <Spinner size={14} /> : <ProgressRing label={word} value={Math.round(entry.progress * 100)} size={14} thickness={2} />
+      entry.progress === undefined ? <Spinner size="sm" /> : <ProgressRing label={word} value={Math.round(entry.progress * 100)} size={14} thickness={2} />
     ) : (
-      <Icon name={status === "synced" ? "check" : status === "cloud" ? "cloud" : status === "modified" ? "sync" : "warning"} size={14} />
+      <Icon name={status === "synced" ? "check" : status === "cloud" ? "cloud" : status === "modified" ? "sync" : "warning"} size="sm" />
     );
   return (
     <span className="du-files-status" data-status={status} title={entry.statusText ?? word}>

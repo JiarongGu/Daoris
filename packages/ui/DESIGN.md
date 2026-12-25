@@ -1,10 +1,10 @@
 # 设计定义（初稿）
 
-从现有组件归纳，不改现在的样子。数值只写在一处：[`src/foundation/tokens.css`](src/foundation/tokens.css)。本文说每个变量管什么、怎么用，不重复数值。标"待加"的还没进 `tokens.css`，定了再加。
+数值只写在一处：[`src/foundation/tokens.css`](src/foundation/tokens.css)。本文说每个变量管什么、怎么用，不重复数值。
 
 ## 一、变量
 
-组件只取变量，不写数值。三种情况例外：0、1px 的线、百分比。变量后面不再抄后备值。
+组件只取变量，不写数值。例外：0、1px 的线、百分比、跟着字走的 `em`、版面的宽高，以及给浮在上面的东西让出的地方。变量后面不抄后备值。`tests/design.test.ts` 守着这一条。
 
 ### 颜色
 
@@ -20,32 +20,33 @@
 |叠加|`hover` `active` `selected`|盖在任何底上都成立|
 |分类|`hue-1` 到 `hue-8`，各带 `-soft`|只用来区分，不表达好坏|
 |代码与查找|`code-*` `added` `removed` `found` `found-now`||
-|盖在图片和视频上（待加）|`on-media` `media-scrim`|不分日夜，取代写死的二十多处|
+|图片和影片上|`media` 底，`on-media` 字和线，`media-scrim` 压暗|不分日夜|
+|纸面和二维码|`paper` `on-paper`|不分日夜|
+|终端|`ansi-0` 到 `ansi-15`|只给终端输出|
 
 名字前面都有 `--du-`。语义只有这几种：蓝是可以做的事，绿是成了，黄是等人决定，红只给失败和删除。等待、空闲、停用不用颜色，用形状。
-
-高对比模式那一段还是早先的暖色，要换成现在这套灰。
 
 ### 字
 
 - 三种字体：界面 `font`，大标题 `font-display`（衬线，只给大字），代码 `font-mono`。
 - 九档字号：`text-2xs` 到 `text-4xl`，11 到 36 像素，正文 `md` 是 14。汉字不小于 `xs`。
 - 三档字重：`normal` `medium` `strong`。
-- 行高现在三档，不够。待加两档：`leading-dense` 1.4 给列表和菜单，`leading-normal` 1.5 给控件里的多行字。`leading-tight` 给标题，`leading` 给正文，`leading-loose` 给长文。
+- 五档行高：`leading-tight` 给标题，`leading-dense` 给列表和菜单，`leading-normal` 给控件里的多行字，`leading` 给正文，`leading-loose` 给长文。
 
 ### 间距
 
-四的倍数：`space-1` 到 `space-16`，另有 2 和 6 留给控件内部。待加 10 和 14 两档，它们在现有组件里分别用了 390 次和 194 次。3、5、7、9、11 归到最近的一档，差一个像素。
+四的倍数：`space-1` 到 `space-16`。2、6、10、14 四档（`half` `1h` `2h` `3h`）留给控件内部。树和表格每深一层缩进 `space-4`。
 
 ### 圆角
 
-`xs` 4、`sm` 6、标准 10、`lg` 14、`xl` 20、`full`。待加 8，给卡片里的控件。里层比外层小一档。细条和标记的两头用 `full`。
+`xs` 4、`sm` 6、`md` 8、标准 10、`lg` 14、`xl` 20、`full`。`md` 给卡片里的控件。里层比外层小一档。细条和标记的两头用 `full`。
 
 ### 尺寸
 
 - 控件高：`control-xs/sm/md/lg`，24、28、34、42 像素。触屏自动放大，组件不自己写 `pointer: coarse`。
-- 行高（待加）：`row-sm/md/lg`，26、30、36 像素，给列表、树和菜单。现在有四种写法。
-- 图标（待加）：12、14、16、20、24 五档，现在有 18 种。
+- 一行的高：`row-sm/md/lg`，26、30、36 像素，给列表、树和菜单。触屏同样自动放大。
+- 图标：`xs` 到 `xl`，12、14、16、20、24 像素。
+- 头像和方形记号：`xs` 到 `xl`，20、24、32、40、56 像素。
 
 ### 层次
 
@@ -55,12 +56,12 @@
 ### 动效
 
 - 时长 `fast` 110、`normal` 180、`slow` 300 毫秒。出现用 `ease`，离开用 `ease-in`。
-- 共用的动作只有五个：淡入、浮起、转圈、呼吸、扫光。放在 foundation，取代各组的 114 个。
-- 系统要求减少动效时，时长归零，转圈改成缓慢的呼吸。
+- 共用的动作有七个，写成 `motion-fade/rise/leave/spin/breathe/sweep/travel`：淡入、浮起、离开、转圈、呼吸、扫光、来回。浮起从哪一侧来由 `--du-from` 说。只有一处用得上的动作（光标闪、图表展开、倒计时）才自己写。
+- 系统要求减少动效时，时长归零，转圈改成缓慢的呼吸，这些都在 `tokens.css` 里做完，组件不再各写一遍。
 
 ### 疏密和字号
 
-根上写 `data-density` 和 `data-text-size`。控件高、行高、字号都跟着变。布局窄了看容器，不看窗口，只用三个断点：420、560、720 像素。
+根上写 `data-density` 和 `data-text-size`。控件高、行高、字号都跟着变。布局窄了看容器，不看窗口。断点六个：侧栏里 240、340，面板 420、560、720，整屏 960。
 
 ## 二、分层
 
@@ -125,7 +126,7 @@
 |平常||||
 |悬停||`:hover`|叠一层 `hover`。没有悬停的设备不画|
 |按下||`:active`|叠一层 `active`|
-|焦点||`:focus-visible`|2 像素主色描边；输入框用 `focus-field`|
+|焦点||`:focus-visible`|2 像素主色描边，在 `base.css` 里定；输入框用 `focus-field`|
 |打开|`open`|`aria-expanded` 或 `data-open`|触发它的按钮保持按下的样子|
 |选中|`selected`|`aria-selected`|叠一层 `selected`|
 |正在看的|`current`|`aria-current`|同上|

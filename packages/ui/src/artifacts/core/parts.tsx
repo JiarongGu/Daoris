@@ -3,9 +3,10 @@ import { useArtifactWords } from "../words.tsx";
 import type { Actor, When } from "../types.ts";
 import { useAct } from "./act.ts";
 import { fullTime, relativeTime, toDate } from "./format.ts";
-import { cx, Hint, Icon, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar } from "./foundation.ts";
+import { cx, Hint, Icon, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar, type AvatarSize } from "./foundation.ts";
 import { Segments, type SegmentsProps } from "../../foundation/segments.tsx";
 import "./parts.css";
+import "../browser/browser.css";
 
 /* ---------- 几选一 ---------- */
 
@@ -17,7 +18,7 @@ export interface SegmentedProps<T extends string> extends Pick<SegmentsProps<T>,
 }
 
 export function Segmented<T extends string>({ size = "sm", block, className, ...rest }: SegmentedProps<T>) {
-  return <Segments {...rest} iconSize={size === "sm" ? 15 : 16} className={cx("du-artifacts-segmented", `du-artifacts-segmented-${size}`, block && "du-artifacts-segmented-block", className)} />;
+  return <Segments {...rest} iconSize="md" className={cx("du-artifacts-segmented", `du-artifacts-segmented-${size}`, block && "du-artifacts-segmented-block", className)} />;
 }
 
 /* ---------- 可以就地改的标题 ---------- */
@@ -110,7 +111,7 @@ export function Time({ at, className }: { at: When; className?: string | undefin
 }
 
 /** 小头像加名字。nameless 时名字只给读屏。 */
-export function Byline({ actor, nameless, size = 18 }: { actor: Actor; nameless?: boolean | undefined; size?: number | undefined }) {
+export function Byline({ actor, nameless, size = "xs" }: { actor: Actor; nameless?: boolean | undefined; size?: AvatarSize | undefined }) {
   const agent = actor.kind === "agent";
   return (
     <span className="du-artifacts-by">
@@ -136,7 +137,7 @@ export interface EmptyStateProps {
 export function EmptyState({ icon, title, children, actions, tone = "neutral", fill, className }: EmptyStateProps) {
   return (
     <div className={cx("du-artifacts-empty", fill && "du-artifacts-empty-fill", className)} data-tone={tone}>
-      {icon && <span className="du-artifacts-empty-icon">{renderIcon(icon, 22)}</span>}
+      {icon && <span className="du-artifacts-empty-icon">{renderIcon(icon, "xl")}</span>}
       <strong>{title}</strong>
       {children && <div className="du-artifacts-empty-text">{children}</div>}
       {actions && <div className="du-artifacts-empty-actions">{actions}</div>}
@@ -158,7 +159,7 @@ export function Notice({ tone = "neutral", icon, actions, onDismiss, className, 
   const words = useSharedWords();
   return (
     <div role={tone === "danger" ? "alert" : "status"} {...rest} className={cx("du-artifacts-notice", className)} data-tone={tone}>
-      <span className="du-artifacts-notice-icon">{renderIcon(icon ?? noticeIcons[tone], 16)}</span>
+      <span className="du-artifacts-notice-icon">{renderIcon(icon ?? noticeIcons[tone], "md")}</span>
       <div className="du-artifacts-notice-text">{children}</div>
       {actions && <div className="du-artifacts-notice-actions">{actions}</div>}
       {onDismiss && <IconButton icon="close" label={words.close} size="xs" onClick={onDismiss} />}
@@ -183,7 +184,7 @@ export function SearchBox({ value, onChange, placeholder, label, className }: { 
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className={cx("du-artifacts-search", className)}>
-      <Icon name="search" size={15} />
+      <Icon name="search" size="md" />
       <input ref={input} type="search" value={value} aria-label={label} placeholder={placeholder ?? label} onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && value && !isComposing(event)) { event.preventDefault(); event.stopPropagation(); onChange(""); } }} />
       {value && <IconButton icon="close" label={words.common.clear} size="xs" onClick={() => { onChange(""); input.current?.focus(); }} />}

@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useMenuFloat } from "../../foundation/float.ts";
 import { Icon, type IconSource, renderIcon } from "../../foundation/icon.tsx";
 import { IconButton } from "../../foundation/button.tsx";
+import "../styles/base.css";
 
 export interface MenuEntry {
   id: string;
@@ -80,12 +81,12 @@ function List({ id, label, entries, from, align, anchor, onClose }: Pick<MenuBut
             onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
             onClick={() => { if (!entry.disabled) { onClose(); entry.onSelect(); } }}
           >
-            {entry.icon && <span className="du-workspace-menu-icon">{renderIcon(entry.icon, 14)}</span>}
+            {entry.icon && <span className="du-workspace-menu-icon">{renderIcon(entry.icon, "sm")}</span>}
             <span className="du-workspace-menu-text">
               <span>{entry.label}</span>
               {entry.hint && <small>{entry.hint}</small>}
             </span>
-            {entry.checked && <Icon name="check" size={14} className="du-workspace-menu-check" />}
+            {entry.checked && <Icon name="check" size="sm" className="du-workspace-menu-check" />}
           </button>
         </div>
       ))}

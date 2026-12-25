@@ -6,7 +6,7 @@
   overflow: hidden;
   border-radius: var(--du-radius);
   outline: none;
-  background: #14120f;
+  background: var(--du-media);
   color: var(--du-ink);
 }
 
@@ -65,7 +65,7 @@
   border-radius: 50%;
   background: var(--du-accent);
   color: var(--du-on-accent);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.36);
+  box-shadow: var(--du-shadow-3);
   cursor: pointer;
   transition: transform var(--du-fast) var(--du-ease), background-color var(--du-fast) var(--du-ease);
 }
@@ -95,7 +95,7 @@
   justify-content: space-between;
   gap: var(--du-space-3);
   padding: var(--du-space-3) var(--du-space-3) var(--du-space-8) var(--du-space-4);
-  background: linear-gradient(rgb(12 10 8 / 0.62), transparent);
+  background: linear-gradient(var(--du-media-scrim), transparent);
   pointer-events: none;
 }
 
@@ -116,7 +116,7 @@
 .du-media-video-foot {
   bottom: 0;
   padding: var(--du-space-10) var(--du-space-3) var(--du-space-2);
-  background: linear-gradient(transparent, rgb(12 10 8 / 0.78) 62%);
+  background: linear-gradient(transparent, var(--du-media-scrim) 62%);
   pointer-events: none;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .du-media-video-row .du-foundation-button:not([aria-pressed="true"], :disabled):hover {
-  background: rgb(255 255 255 / 0.14);
+  background: color-mix(in srgb, var(--du-on-media) 16%, transparent);
 }
 
 .du-media-video-row .du-media-readout {
@@ -173,7 +173,7 @@
   transform: translate(-50%, -50%);
 }
 
-@container (max-width: 520px) {
+@container (max-width: 560px) {
   .du-media-video-row .du-media-skip,
   .du-media-video .du-media-volume > .du-media-range {
     display: none;

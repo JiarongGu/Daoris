@@ -170,7 +170,7 @@ export function ThemeSwitch({ labels, value, onChange, className, ...rest }: The
         const option = (
           <button key={mode} type="button" role="radio" aria-checked={now === mode} aria-label={words[word]} tabIndex={now === mode ? 0 : -1}
             className="du-foundation-theme-option" onClick={() => choose(mode)}>
-            <Icon name={icon} size={16} />
+            <Icon name={icon} size="md" />
             {labels && <span>{words[word]}</span>}
           </button>
         );

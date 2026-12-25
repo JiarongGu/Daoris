@@ -23,21 +23,19 @@
 .du-foundation-toast {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 10px 11px 14px;
+  gap: var(--du-space-2h);
+  padding: var(--du-space-3) var(--du-space-2h) var(--du-space-3) var(--du-space-3h);
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-lg);
   background-color: var(--du-raised);
   box-shadow: var(--du-shadow-3);
-  animation: du-foundation-toast-in var(--du-slow) var(--du-ease);
+  animation: var(--du-motion-rise);
 }
 
 .du-foundation-toast[data-leaving] { pointer-events: none; animation: du-foundation-toast-out var(--du-normal) var(--du-ease-in) forwards; }
-.du-foundation-toast-icon { display: inline-flex; flex: none; height: 24px; align-items: center; color: var(--_tone); }
+.du-foundation-toast-icon { display: inline-flex; flex: none; height: var(--du-icon-xl); align-items: center; color: var(--_tone); }
 .du-foundation-toast-words { flex: 1; min-width: 0; padding-block: 1px; overflow-wrap: anywhere; }
 .du-foundation-toast-title { font-weight: var(--du-weight-medium); }
 .du-foundation-toast-description { color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-foundation-toasts-rest { align-self: flex-end; padding: 1px 8px; border-radius: var(--du-radius-full); background-color: var(--du-raised); box-shadow: var(--du-shadow-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
-
-@keyframes du-foundation-toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.du-foundation-toasts-rest { align-self: flex-end; padding: 1px var(--du-space-2); border-radius: var(--du-radius-full); background-color: var(--du-raised); box-shadow: var(--du-shadow-1); color: var(--du-subtle); font-size: var(--du-text-xs); }
 @keyframes du-foundation-toast-out { to { opacity: 0; transform: scale(0.97); } }

@@ -5,7 +5,7 @@ import {
 import { announce } from "./announce.ts";
 import { Hint } from "./hint.tsx";
 import { useControlled, useCopy, useLatest } from "./hooks.ts";
-import { Icon, renderIcon, type IconSource } from "./icon.tsx";
+import { Icon, renderIcon, type IconSize, type IconSource } from "./icon.tsx";
 import { Spinner } from "./spinner.tsx";
 import { Shortcut } from "./shortcut.tsx";
 import { chain, cx, type Size } from "./utils.ts";
@@ -38,8 +38,8 @@ export function buttonClass({ variant = "outline", tone, size = "md" }: ButtonLo
   );
 }
 
-const glyphSize: Record<ButtonSize, number> = { xs: 14, sm: 15, md: 16, lg: 18 };
-const soleSize: Record<ButtonSize, number> = { xs: 14, sm: 16, md: 18, lg: 20 };
+const glyphSize = { xs: "sm", sm: "sm", md: "md", lg: "md" } as const satisfies Record<ButtonSize, IconSize>;
+const soleSize = { xs: "sm", sm: "md", md: "md", lg: "lg" } as const satisfies Record<ButtonSize, IconSize>;
 
 type NativeButton = Omit<ComponentPropsWithRef<"button">, "children">;
 

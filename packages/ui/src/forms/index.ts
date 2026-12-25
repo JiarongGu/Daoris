@@ -1,5 +1,3 @@
-import "./styles/index.css";
-
 export { FormsProvider, useFormsSettings, useWords, zh, en } from "./core/words.tsx";
 export type { FormsProviderProps, FormsSettings, Words } from "./core/words.tsx";
 export type { ChangeMeta, ChangeReason, Size, ValueChange } from "./core/base.ts";

@@ -161,7 +161,7 @@ export function DropZone(props: DropZoneProps) {
         {over && (
           <div className="du-files-drop-cover" data-tone={over.ok ? "accent" : "danger"}>
             <span className="du-files-drop-mark">
-              <Icon name={over.ok ? "download" : "warning"} size={20} />
+              <Icon name={over.ok ? "download" : "warning"} size="lg" />
             </span>
             <p className="du-files-drop-title">{status}</p>
             {over.ok && hint && <p className="du-files-drop-hint">{hint}</p>}
@@ -182,7 +182,7 @@ export function DropZone(props: DropZoneProps) {
     <div className={cx("du-files-root du-files-drop", className)} data-variant={variant} data-over={over ? (over.ok ? "yes" : "no") : undefined} {...dropProps}>
       <button type="button" aria-disabled={closed || undefined} aria-busy={busy || undefined} aria-describedby={hint ? id : undefined} className="du-files-drop-area" onClick={browse}>
         <span className="du-files-drop-mark" aria-hidden="true">
-          {busy ? <Spinner size={14} /> : <Icon name={over && !over.ok ? "warning" : over ? "download" : "upload"} size={variant === "strip" ? 16 : 20} />}
+          {busy ? <Spinner size="sm" /> : <Icon name={over && !over.ok ? "warning" : over ? "download" : "upload"} size={variant === "strip" ? "md" : "lg"} />}
         </span>
         <span className="du-files-drop-title">
           {status ??

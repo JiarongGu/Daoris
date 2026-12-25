@@ -10,7 +10,7 @@ import { cx } from "./hooks.ts";
 export function CheckMark({ state, className }: { state: boolean | "mixed"; className?: string }) {
   return (
     <span className={cx("du-files-check", className)} data-state={state === "mixed" ? "mixed" : state ? "on" : "off"} aria-hidden="true">
-      {state === "mixed" ? <Icon name="minus" size={12} strokeWidth={2.25} /> : state ? <Icon name="check" size={12} strokeWidth={2.25} /> : null}
+      {state === "mixed" ? <Icon name="minus" size="xs" strokeWidth={2.25} /> : state ? <Icon name="check" size="xs" strokeWidth={2.25} /> : null}
     </span>
   );
 }
@@ -44,7 +44,7 @@ export function Checkbox({ checked, onChange, label, visible, disabled, classNam
 
 /** 并排的几个选择。 */
 export const Segments = <T extends string>({ className, ...rest }: Pick<SegmentsProps<T>, "label" | "value" | "options" | "onChange" | "iconOnly"> & { className?: string }) =>
-  <Choices {...rest} iconSize={16} className={cx("du-files-segments", className)} />;
+  <Choices {...rest} iconSize="md" className={cx("du-files-segments", className)} />;
 
 /** 还没取到时占住位置的几行。 */
 export function Bones({ lines, label }: { lines: number; label: string }) {

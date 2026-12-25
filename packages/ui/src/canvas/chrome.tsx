@@ -3,6 +3,7 @@ import { normalOf, portPoint, portsOf, smoothPath, unionRects, type EdgeGeometry
 import { resizeDirections, type CanvasOverlay } from "./gestures.ts";
 import type { SnapGap, SnapGuide } from "./snapping.ts";
 import type { CanvasNode, CanvasNodeKinds, Point, Rect, ResizeDirection } from "./types.ts";
+import "./canvas.css";
 
 export interface ChromeProps {
   overlay: CanvasOverlay;

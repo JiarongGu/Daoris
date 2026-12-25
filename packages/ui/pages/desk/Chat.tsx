@@ -45,7 +45,7 @@ function Team({ desk, onOpen }: { desk: Desk; onOpen: (talk: string) => void }) 
     return { id: talk.id, who: talk.lead, state: state === "idle" ? talk.background ? "running" : "done" : state, part: talk.title, latest: talk.now, held: questionOf(talk)?.title, unread: talk.unread };
   });
   return (
-    <Popover label="谁在做" align="end" flush className="desk-team" trigger={<Button size="sm" variant="ghost" aria-label="谁在做这件事"><ParticipantStack people={members.map(({ who }) => who)} size={20} states={Object.fromEntries(members.map(({ who, state }) => [who.id, state === "done" ? "idle" : state]))} /></Button>}>
+    <Popover label="谁在做" align="end" flush className="desk-team" trigger={<Button size="sm" variant="ghost" aria-label="谁在做这件事"><ParticipantStack people={members.map(({ who }) => who)} size="xs" states={Object.fromEntries(members.map(({ who, state }) => [who.id, state === "done" ? "idle" : state]))} /></Button>}>
       {close => <TeamPanel members={members} current={desk.here} onOpen={({ id }) => { close(); onOpen(id); }} />}
     </Popover>
   );

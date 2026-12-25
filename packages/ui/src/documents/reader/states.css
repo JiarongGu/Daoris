@@ -61,7 +61,7 @@
   align-items: center;
   gap: var(--du-space-2);
   box-sizing: border-box;
-  min-height: 40px;
+  min-height: var(--du-control-lg);
   padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3);
   border-radius: var(--du-radius);
   background-color: var(--du-info-soft);

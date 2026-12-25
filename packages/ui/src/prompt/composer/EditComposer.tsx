@@ -6,6 +6,7 @@ import type { Handled, PromptAttachment, PromptDraft, PromptSource, PromptSubmis
 import { usePromptWords } from "../words.tsx";
 import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerShelf, type ComposerProps } from "./Composer.tsx";
 import { useComposer } from "./context.ts";
+import "../styles/composer.css";
 
 export interface EditComposerProps {
   /** 原来的内容。 */

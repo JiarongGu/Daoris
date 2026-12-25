@@ -2,6 +2,7 @@ import { useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { useArtifactWords } from "../words.tsx";
 import { cx, Icon, IconButton, isComposing, renderIcon, useRoving, type IconSource } from "./foundation.ts";
 import { Segmented } from "./parts.tsx";
+import "../browser/browser.css";
 import "./controls.css";
 
 export type ControlValue = string | number | boolean;
@@ -187,7 +188,7 @@ export function Select({ id, label, value, options, onChange, disabled, classNam
       <select {...rest} id={id} aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
-      <Icon name="chevronDown" size={14} />
+      <Icon name="chevronDown" size="sm" />
     </span>
   );
 }
@@ -209,7 +210,7 @@ export function OptionList({ label, value, options, onChange, disabled, classNam
       {options.map((option) => (
         <button key={option.value} type="button" role="radio" aria-checked={option.value === value} aria-disabled={Boolean(option.disabledReason) || undefined} disabled={disabled}
           tabIndex={option.value === first ? 0 : -1} className="du-artifacts-option" onClick={() => { if (!option.disabledReason && option.value !== value) onChange(option.value); }}>
-          {option.icon && <span className="du-artifacts-option-icon">{renderIcon(option.icon, 18)}</span>}
+          {option.icon && <span className="du-artifacts-option-icon">{renderIcon(option.icon, "lg")}</span>}
           <span className="du-artifacts-option-text"><span>{option.label}</span>{(option.disabledReason || option.detail) && <small>{option.disabledReason ?? option.detail}</small>}</span>
           <span aria-hidden="true" className="du-artifacts-option-dot" />
         </button>
@@ -256,7 +257,7 @@ function ColorRow({ label, value, swatches = [], disabled, onChange, onCommit }:
       })}
       <label className="du-artifacts-colors-own" data-on={!known || undefined} style={known ? undefined : { backgroundColor: value }}>
         <span className="du-foundation-hidden">{words.tweak.ownColor}</span>
-        {known && <Icon name="plus" size={14} />}
+        {known && <Icon name="plus" size="sm" />}
         <input type="color" value={/^#[\da-f]{6}$/iu.test(value) ? value : "#888888"} disabled={disabled} onChange={(event) => onChange(event.target.value)} onBlur={(event) => onCommit(event.target.value)} />
       </label>
     </div>

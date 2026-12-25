@@ -69,8 +69,8 @@ export function MessagesPage({ onSay }: { onSay: Say }) {
       <Reasoning reasoning={{ id: "r2", state: "running", startedAt: opened }} /><Reasoning reasoning={{ id: "r3", state: "stopped", text: "想到一半，你按了停下。" }} /><Reasoning reasoning={{ id: "r4", state: "withheld" }} />
     </Piece>
     <Piece title="附件和身份"><div className="du-conversation du-conversation-demo-line"><AttachmentChip attachment={{ id: "1", name: "摊主报名.csv", size: 1840, kind: "text" }} onRemove={() => onSay("移除")} /><AttachmentChip attachment={{ id: "2", name: "录音.m4a", state: "loading" }} /><AttachmentChip attachment={{ id: "3", name: "名单.numbers", state: "failed", problem: "这种格式读不了" }} onRemove={() => onSay("移除")} /></div>
-      <div className="du-conversation du-conversation-demo-line">{[me, lead, site, money, critic, writer].map(who => <ParticipantMark key={who.id} who={who} size={30} label />)}<ParticipantMark who={site} size={30} state="running" label /><ParticipantMark who={lead} size={30} state="needs-you" label /><ParticipantStack people={[lead, site, money, critic, writer, me]} /></div>
-      <div className="du-conversation du-conversation-demo-line">{(["queued", "running", "waiting", "needs-you", "done", "failed", "stopped", "idle"] as RunState[]).map(state => <ConversationStateMark key={state} state={state} label size={18} />)}</div></Piece>
+      <div className="du-conversation du-conversation-demo-line">{[me, lead, site, money, critic, writer].map(who => <ParticipantMark key={who.id} who={who} size="md" label />)}<ParticipantMark who={site} size="md" state="running" label /><ParticipantMark who={lead} size="md" state="needs-you" label /><ParticipantStack people={[lead, site, money, critic, writer, me]} /></div>
+      <div className="du-conversation du-conversation-demo-line">{(["queued", "running", "waiting", "needs-you", "done", "failed", "stopped", "idle"] as RunState[]).map(state => <ConversationStateMark key={state} state={state} label size="lg" />)}</div></Piece>
   </Board>;
 }
 

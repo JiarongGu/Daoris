@@ -14,7 +14,7 @@ import { PickerChip, type PickerChipProps } from "../parts/chip.tsx";
 import type { EffortOption, ModelOption } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import { effortsOf, varies } from "./run.ts";
-import "../../forms/styles/index.css";
+import "../styles/catalogue.css";
 import "../styles/pickers.css";
 
 export interface EffortPickerProps {

@@ -6,6 +6,7 @@ import { Shortcut } from "../../foundation/shortcut.tsx";
 import { type IconName, Icon } from "../../foundation/icon.tsx";
 import { IconButton, type ButtonSize } from "../../foundation/button.tsx";
 import { useWords } from "../provider";
+import "../base.css";
 
 export interface MenuEntry {
   id: string;
@@ -38,7 +39,7 @@ export function Menu({ label, entries, anchor, placing, from, onClose }: MenuPro
     {entries.map(entry => <button key={entry.id} type="button" tabIndex={-1} role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={entry.checked} aria-disabled={entry.disabled ? true : undefined}
       title={entry.disabled} data-label={entry.label} data-danger={entry.danger || undefined} data-apart={entry.apart || undefined} onPointerMove={event => event.currentTarget.focus({ preventScroll: true })}
       onClick={() => { if (!entry.disabled) { onClose(); entry.onSelect(); } }}>
-      {entry.icon ? <Icon name={entry.icon} /> : <span className="du-conversation-menu-gap" />}<span>{entry.label}</span>{entry.keys && <Shortcut keys={entry.keys} plain />}{entry.checked && <Icon name="check" size={14} />}
+      {entry.icon ? <Icon name={entry.icon} /> : <span className="du-conversation-menu-gap" />}<span>{entry.label}</span>{entry.keys && <Shortcut keys={entry.keys} plain />}{entry.checked && <Icon name="check" size="sm" />}
     </button>)}
   </div>;
 }

@@ -4,6 +4,7 @@ import { type IconSource, renderIcon } from "../../foundation/icon.tsx";
 import { IconButton } from "../../foundation/button.tsx";
 import { useMenuFloat } from "../../foundation/float.ts";
 import { Shortcut } from "../../foundation/shortcut.tsx";
+import "../styles/base.css";
 
 export interface MenuAction {
   id: string;
@@ -37,7 +38,7 @@ export function Menu({ anchor, items, label, onClose, header }: {
           onClick={() => { onClose(); item.onSelect(); }}
         >
           <span className="du-developer-menu-icon">
-            {renderIcon(item.checked ? "check" : item.icon, 14)}
+            {renderIcon(item.checked ? "check" : item.icon, "sm")}
           </span>
           <span className="du-developer-menu-label">{item.label}</span>
           {item.shortcut && <Shortcut keys={item.shortcut} plain />}

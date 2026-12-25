@@ -10,6 +10,8 @@ import { dayNote } from "../core/lunar.ts";
 import { isComposing, trackPointer, useSize } from "../parts/hooks.ts";
 import { dismissedJustNow, Popover } from "../parts/Popover.tsx";
 import { canMove, EventButton, useScheduleContext, type Draft } from "./shared.tsx";
+import "../styles/base.css";
+import "../styles/schedule.css";
 
 export type MonthGridProps = {
   month: MonthText;

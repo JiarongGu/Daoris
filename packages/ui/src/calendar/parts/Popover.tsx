@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import { useFloat } from "../../foundation/float.ts";
 import { cx } from "../../foundation/utils.ts";
+import "../styles/base.css";
 
 /** 函数形式用在锚点会重建的地方，例如拖动之后的日程块。按在锚点上不算按在外面。 */
 export type Anchor = RefObject<HTMLElement | null> | (() => Element | null | undefined);

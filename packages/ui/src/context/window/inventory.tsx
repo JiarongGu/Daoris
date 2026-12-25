@@ -12,6 +12,7 @@ import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, Sectio
 import { Check, SearchField } from "../parts/fields.tsx";
 import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { ContextEntry, ContextPart, EntryState } from "./types.ts";
+import "../parts/parts.css";
 import "./window.css";
 
 const stateIcon: Record<EntryState, IconName> = { in: "circleDot", summarized: "circleHalf", dropped: "circleDashed", queued: "clock" };
@@ -100,7 +101,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
                         <span className="du-context-num du-context-faint du-context-small">{compactNumber(entry.tokens)}</span>
                         <div className="du-context-row">
                           {entry.stale && onUpdate && <Button size="xs" action={() => task.run(() => onUpdate(entry))}>{w.update}</Button>}
-                          {entry.locked ? <Icon name="lock" size={15} label={entry.locked} className="du-context-faint" /> : onPin && <IconButton size="xs" icon="pin" label={entry.pinned ? w.unpin : w.pin} pressed={Boolean(entry.pinned)} action={() => task.run(() => onPin([entry], !entry.pinned))} />}
+                          {entry.locked ? <Icon name="lock" size="md" label={entry.locked} className="du-context-faint" /> : onPin && <IconButton size="xs" icon="pin" label={entry.pinned ? w.unpin : w.pin} pressed={Boolean(entry.pinned)} action={() => task.run(() => onPin([entry], !entry.pinned))} />}
                           <MenuButton size="xs" label={`${entry.title}，${common.more}`} entries={[
                             onOpen && entry.origin && { id: "open", label: w.open, hint: entry.origin.title, icon: originIcon[entry.origin.kind], onSelect: () => onOpen(entry.origin!, entry) },
                             onExclude && !entry.locked && { id: "exclude", label: now === "dropped" ? w.restore : w.exclude, icon: now === "dropped" ? "undo" : "logout", blocked: entry.pinned && now !== "dropped" ? w.pinned : undefined, onSelect: () => void task.run(() => onExclude([entry], now !== "dropped")) },
@@ -116,8 +117,8 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
           );
         })}
         {shown.length === 0 && (entries.length > 0
-          ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} actions={<Button size="sm" onClick={() => { setQuery(""); setState("all"); }}>{common.clearFilters}</Button>} />
-          : <Empty art={<Icon name="layers" size={24} />} title={w.none} />)}
+          ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} actions={<Button size="sm" onClick={() => { setQuery(""); setState("all"); }}>{common.clearFilters}</Button>} />
+          : <Empty art={<Icon name="layers" size="xl" />} title={w.none} />)}
       </Load>
     </Section>
   );

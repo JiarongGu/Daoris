@@ -7,6 +7,7 @@ import { useAccessWords } from "../settings.tsx";
 import { SecretField, type SecretFieldProps } from "./secret.tsx";
 import { ManagedMark } from "./bits.tsx";
 import { Button, Dialog, DialogClose, Disclosure, Field, IconButton, InlineMessage, NumberField, Select, Switch, TextArea, TextField } from "./shared.ts";
+import "../styles/base.css";
 
 export interface FieldEditorProps {
   field: FieldSpec;

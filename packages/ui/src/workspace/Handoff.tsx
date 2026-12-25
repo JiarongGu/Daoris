@@ -9,6 +9,8 @@ import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
 import { dueInfo, fullTime, relativeTime } from "./internal/time.ts";
 import { Notice } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/review.css";
 
 export type HandoffState = "draft" | "offered" | "accepted" | "returned" | "withdrawn";
 
@@ -106,19 +108,19 @@ export function Handoff({
         {done.length > 0 && (
           <div>
             <h4>已经做完</h4>
-            <ul>{done.map((item) => <li key={item}><Icon name="check" size={14} />{item}</li>)}</ul>
+            <ul>{done.map((item) => <li key={item}><Icon name="check" size="sm" />{item}</li>)}</ul>
           </div>
         )}
         {remaining.length > 0 && (
           <div>
             <h4>还剩下</h4>
-            <ul>{remaining.map((item) => <li key={item}><Icon name="circle" size={14} />{item}</li>)}</ul>
+            <ul>{remaining.map((item) => <li key={item}><Icon name="circle" size="sm" />{item}</li>)}</ul>
           </div>
         )}
       </div>
       {cautions.length > 0 && (
         <div className="du-workspace-cautions">
-          <h4><Icon name="warning" size={14} />{answering ? "接手前请逐条确认" : "需要当心"}</h4>
+          <h4><Icon name="warning" size="sm" />{answering ? "接手前请逐条确认" : "需要当心"}</h4>
           <ul>
             {cautions.map((item) => (
               <li key={item}>
@@ -126,7 +128,7 @@ export function Handoff({
                   <label>
                     <span className="du-workspace-check">
                       <input type="checkbox" checked={seen.includes(item)} onChange={(event) => setSeen(event.target.checked ? [...seen, item] : seen.filter((entry) => entry !== item))} />
-                      <Icon name="check" size={12} />
+                      <Icon name="check" size="xs" />
                     </span>
                     <span>{item}</span>
                   </label>
@@ -139,7 +141,7 @@ export function Handoff({
       {materials.length > 0 && (
         <ul className="du-workspace-materials" aria-label="随附材料">
           {materials.map((item) => {
-            const body = <><Icon name="attach" size={14} /><span className="du-workspace-clip">{item.name}</span>{item.hint && <small>{item.hint}</small>}</>;
+            const body = <><Icon name="attach" size="sm" /><span className="du-workspace-clip">{item.name}</span>{item.hint && <small>{item.hint}</small>}</>;
             return <li key={item.id}>{onOpenMaterial ? <button type="button" onClick={() => onOpenMaterial(item.id)}>{body}</button> : <span>{body}</span>}</li>;
           })}
         </ul>

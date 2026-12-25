@@ -5,6 +5,7 @@ import { useRoving } from "../../foundation/hooks.ts";
 import { Segments } from "../parts/controls.tsx";
 import type { PromptDraft, StarterPrompt } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/pickers.css";
 import "../styles/suggest.css";
 
 export interface StarterPromptsProps {
@@ -40,9 +41,9 @@ export function StarterPrompts({ items, onPick, look = "cards", count = 4, title
       <ul>
         {shown.map(item => (
           <li key={item.id}><button type="button" onClick={() => onPick(item, item.draft ?? item.title)}>
-            {item.icon && <span className="du-prompt-starter-icon">{renderIcon(item.icon, look === "cards" ? 18 : 15)}</span>}
+            {item.icon && <span className="du-prompt-starter-icon">{renderIcon(item.icon, look === "cards" ? "lg" : "md")}</span>}
             <span className="du-prompt-starter-text"><span>{item.title}</span>{item.detail && look !== "chips" && <small>{item.detail}</small>}</span>
-            {look === "lines" && <Icon name="arrowUpRight" size={14} />}
+            {look === "lines" && <Icon name="arrowUpRight" size="sm" />}
           </button></li>
         ))}
       </ul>
@@ -65,8 +66,8 @@ export function FollowUps({ items, onPick, onDismiss, busy }: FollowUpsProps) {
   if (!items.length && !busy) return null;
   return (
     <div className="du-prompt-follow" role="group" aria-label={words.follow.title} aria-busy={busy || undefined} onKeyDown={roving}>
-      {busy && !items.length ? <><i /><i /><i /></> : items.map((item, i) => <button key={item.id} type="button" data-follow="" tabIndex={i === 0 ? 0 : -1} onClick={event => onPick(item.text, event.ctrlKey || event.metaKey)}><Icon name="arrowUpRight" size={13} /><span>{item.text}</span></button>)}
-      {onDismiss && items.length > 0 && <button type="button" data-follow="" tabIndex={-1} className="du-prompt-follow-close" aria-label={words.follow.dismiss} title={words.follow.dismiss} onClick={onDismiss}><Icon name="close" size={12} /></button>}
+      {busy && !items.length ? <><i /><i /><i /></> : items.map((item, i) => <button key={item.id} type="button" data-follow="" tabIndex={i === 0 ? 0 : -1} onClick={event => onPick(item.text, event.ctrlKey || event.metaKey)}><Icon name="arrowUpRight" size="sm" /><span>{item.text}</span></button>)}
+      {onDismiss && items.length > 0 && <button type="button" data-follow="" tabIndex={-1} className="du-prompt-follow-close" aria-label={words.follow.dismiss} title={words.follow.dismiss} onClick={onDismiss}><Icon name="close" size="xs" /></button>}
     </div>
   );
 }

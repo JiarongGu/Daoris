@@ -9,6 +9,9 @@ import { Select } from "../select/Select.tsx";
 import { edges, isCaret } from "./model.ts";
 import type { BlockType, MarkName } from "./model.ts";
 import type { RichStore } from "./store.ts";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/rich.css";
 
 export interface ToolProps {
   label: string;

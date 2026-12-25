@@ -95,7 +95,7 @@ export function RewritePanel({
       <div className="du-companion-rewrite-bar">
         {tasks.length > 1 && job && (
           <Segmented size="sm" aria-label={words.rewrite.title} value={job.id} onValueChange={(next) => onTaskChange(next)}
-            options={tasks.map((item) => ({ value: item.id, label: item.label, icon: renderIcon(item.icon, 14) }))} />
+            options={tasks.map((item) => ({ value: item.id, label: item.label, icon: renderIcon(item.icon, "sm") }))} />
         )}
         {job?.options?.map((option) => <OptionMenu key={option.id} option={option} disabled={running} onChange={(choice) => onOptionChange?.(option.id, choice)} />)}
       </div>
@@ -110,7 +110,7 @@ export function RewritePanel({
           <div role="tablist" aria-label={words.rewrite.versions} className="du-companion-versions" onKeyDown={move}>
             {versions.map((item, at) => (
               <button key={item.id} type="button" role="tab" id={`${id}-${item.id}`} aria-selected={item === now} aria-controls={`${id}-sheet`} tabIndex={item === now ? 0 : -1} onClick={() => pick(item.id)}>
-                {item.state === "running" ? <Spinner size={13} label={words.rewrite.running} /> : item.state === "failed" ? <Icon name="alert" size={14} label={words.failed} /> : null}{titleOf(item, at)}
+                {item.state === "running" ? <Spinner size="sm" label={words.rewrite.running} /> : item.state === "failed" ? <Icon name="alert" size="sm" label={words.failed} /> : null}{titleOf(item, at)}
               </button>
             ))}
           </div>

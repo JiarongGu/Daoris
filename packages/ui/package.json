@@ -6,11 +6,12 @@
   "description": "Independent React components for a desktop agent workspace.",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/foundation/index.ts"
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./style.css": "./src/foundation/tokens.css",
+    "./style.css": "./src/foundation/base.css",
     "./pages/desk": "./pages/desk/Desk.tsx",
     "./*": "./src/*/index.ts"
   },

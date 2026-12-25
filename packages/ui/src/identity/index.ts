@@ -1,5 +1,3 @@
-import "./styles/base.css";
-
 export * from "./core/types.ts";
 export { byUrgency, linkLook, needsPerson, nextStep, usable, type NextStep } from "./core/state.ts";
 export { addScopes, compareScopes, dropScopes, heaviest, neededBy, presetOf, settleScopes } from "./core/scopes.ts";

@@ -4,6 +4,7 @@ import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
 import { Avatar, Button, Icon, InlineEdit, Menu, Timestamp, renderIcon, useConfirm, type IconName, type MenuEntry } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/people.css";
 
 export interface ProfileCardProps {
@@ -18,7 +19,7 @@ export function ProfileCard({ profile, onEvent, children }: ProfileCardProps) {
   const w = useAccessWords().profile, report = useReport(onEvent), file = useRef<HTMLInputElement>(null), { managed } = profile;
   const choose = () => file.current?.click();
   const picture = <button type="button" className="du-identity-picture" aria-label={w.changePicture} aria-busy={report.busy("picture") || undefined} disabled={!!managed} onClick={profile.picture ? undefined : choose}>
-    <Avatar name={profile.name} src={profile.picture} size={64} decorative />{!managed && <span><Icon name="edit" size={14} /></span>}
+    <Avatar name={profile.name} src={profile.picture} size="xl" decorative />{!managed && <span><Icon name="edit" size="sm" /></span>}
   </button>;
   return (
     <Panel aria-label={w.title}>
@@ -59,7 +60,7 @@ export function LinkedMethods({ methods, options = [], onEvent }: LinkedMethodsP
       <Trouble of={report} at="link" />
       <ul className="du-identity-list">
         {methods.map((one) => (
-          <Item key={one.id} mark={<span className="du-identity-glyph">{renderIcon(one.icon ?? "key", 17)}</span>} title={<span>{one.title}</span>} tags={one.managed && <ManagedMark managed={one.managed} />}
+          <Item key={one.id} mark={<span className="du-identity-glyph">{renderIcon(one.icon ?? "key", "md")}</span>} title={<span>{one.title}</span>} tags={one.managed && <ManagedMark managed={one.managed} />}
             detail={[one.handle && <Handle>{one.handle}</Handle>, one.detail, one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : one.addedAt !== undefined && <>{w.added} <Timestamp at={one.addedAt} look="date" /></>]}
             below={<Trouble of={report} at={one.id} />}
             side={!one.managed && <Button size="sm" variant="ghost" busy={report.busy(one.id)} disabledReason={methods.length < 2 ? w.lastMethod : undefined}

@@ -3,6 +3,7 @@ import type { AccessScope, ConnectorTool, ToolRule } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { ManagedMark } from "../parts/bits.tsx";
 import { Empty, SearchField, Segmented } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/connectors.css";
 
 const rules: readonly ToolRule[] = ["allow", "ask", "deny"];

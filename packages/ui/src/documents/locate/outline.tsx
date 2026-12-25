@@ -134,7 +134,7 @@ export function Outline({ items, active, onSelect, numbers, note, filterable, co
       {filterable && items.length > 0 && (
         <div className="du-documents-outline-tools">
           <label className="du-documents-outline-filter">
-            <Icon name="filter" size={14} />
+            <Icon name="filter" size="sm" />
             <input value={query} placeholder={words.filterOutline} aria-label={words.filterOutline} onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (isComposing(event)) return;
@@ -166,7 +166,7 @@ export function Outline({ items, active, onSelect, numbers, note, filterable, co
                 </div>
                 {folds && (
                   <button type="button" tabIndex={-1} aria-label={open ? words.collapseSection(item.text) : words.expandSection(item.text)} data-open={open || undefined} onClick={() => toggle(item.id)}>
-                    <Icon name="chevronRight" size={13} />
+                    <Icon name="chevronRight" size="sm" />
                   </button>
                 )}
               </div>

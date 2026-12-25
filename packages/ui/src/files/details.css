@@ -4,9 +4,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--du-space-3h);
   min-width: 0;
-  padding: 16px;
+  padding: var(--du-space-4);
 }
 
 .du-files-info-close.du-foundation-button {
@@ -18,7 +18,7 @@
 
 .du-files-info-preview {
   height: 172px;
-  border-radius: var(--du-radius, 10px);
+  border-radius: var(--du-radius);
   background: var(--du-muted);
 }
 
@@ -44,44 +44,44 @@
 .du-files-info-title {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--du-space-2);
 }
 
 .du-files-info-title > .du-files-rename {
-  margin: -2px -6px;
+  margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1h) * -1);
 }
 
 .du-files-info-name {
   flex: 1;
   min-width: 0;
-  font-size: var(--du-text-md, 14px);
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-strong);
+  line-height: var(--du-leading-dense);
   overflow-wrap: anywhere;
   text-align: left;
 }
 
 button.du-files-info-name {
-  margin: -2px -6px;
-  padding: 2px 6px;
+  margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1h) * -1);
+  padding: var(--du-space-half) var(--du-space-1h);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--du-radius-xs);
   background: none;
-  font-size: var(--du-text-md, 14px);
-  font-weight: 600;
+  font-size: var(--du-text-md);
+  font-weight: var(--du-weight-strong);
   cursor: text;
 }
 
 button.du-files-info-name .du-foundation-icon {
   display: inline-block;
-  margin-left: 6px;
+  margin-left: var(--du-space-1h);
   color: var(--du-subtle);
   opacity: 0;
   vertical-align: -1px;
 }
 
 button.du-files-info-name:is(:hover, :focus-visible) {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 button.du-files-info-name:is(:hover, :focus-visible) .du-foundation-icon {
@@ -94,7 +94,7 @@ button.du-files-info-name:focus-visible {
 
 .du-files-info-star.du-foundation-button[aria-pressed="true"] {
   background: none;
-  color: var(--du-warning, var(--du-accent));
+  color: var(--du-warning);
 }
 
 .du-files-info-star[aria-pressed="true"] .du-foundation-icon {
@@ -104,23 +104,23 @@ button.du-files-info-name:focus-visible {
 :where(.du-files-root) .du-files-info-lock {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: -8px;
+  gap: var(--du-space-1h);
+  margin-top: calc(var(--du-space-2) * -1);
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-info-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--du-space-1h);
 }
 
 .du-files-info-facts > div {
   display: grid;
   grid-template-columns: 68px minmax(0, 1fr);
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--du-space-2);
+  padding: var(--du-space-1) 0;
 }
 
 .du-files-info-facts dt {
@@ -130,7 +130,7 @@ button.du-files-info-name:focus-visible {
 .du-files-info-facts dt.du-files-info-kind {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--du-space-1h);
   white-space: nowrap;
 }
 
@@ -154,15 +154,15 @@ button.du-files-info-name:focus-visible {
 }
 
 .du-files-info-part {
-  padding-top: 14px;
+  padding-top: var(--du-space-3h);
   border-top: 1px solid var(--du-line);
 }
 
 :where(.du-files-root) .du-files-info-part h4 {
-  margin-bottom: 8px;
+  margin-bottom: var(--du-space-2);
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
-  font-weight: 500;
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-medium);
 }
 
 .du-files-info-tags {
@@ -170,71 +170,71 @@ button.du-files-info-name:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: var(--du-space-1);
 }
 
 .du-files-info-tags[data-editable] {
-  min-height: 34px;
-  padding: 5px 7px;
+  min-height: var(--du-control-md);
+  padding: var(--du-space-1) var(--du-space-2);
   border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-sm, 6px);
+  border-radius: var(--du-radius-sm);
   background: var(--du-surface);
   cursor: text;
 }
 
 .du-files-info-tags[data-editable]:focus-within {
   border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field, none);
+  box-shadow: var(--du-focus-field);
 }
 
 .du-files-info-tags input {
   flex: 1;
   min-width: 72px;
   height: 22px;
-  padding: 0 2px;
+  padding: 0 var(--du-space-half);
   border: 0;
   outline: none;
   background: none;
 }
 
 .du-files-info-tags input::placeholder {
-  color: var(--du-faint, var(--du-subtle));
+  color: var(--du-faint);
 }
 
 :where(.du-files-root) .du-files-info-choices {
   position: absolute;
-  z-index: 10;
+  z-index: 1;
   top: calc(100% + 5px);
   right: -1px;
   left: -1px;
   max-height: 220px;
-  padding: 5px;
+  padding: var(--du-space-1);
   overflow: auto;
-  border: 0.5px solid var(--du-line-strong, var(--du-line));
-  border-radius: var(--du-radius, 10px);
-  background: var(--du-raised, var(--du-surface));
-  box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.2));
+  border: 0.5px solid var(--du-line-strong);
+  border-radius: var(--du-radius);
+  background: var(--du-raised);
+  box-shadow: var(--du-shadow-3);
 }
 
 .du-files-info-choices li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 3px 8px;
-  border-radius: 6px;
+  gap: var(--du-space-2);
+  min-height: var(--du-control-sm);
+  padding: var(--du-space-1) var(--du-space-2);
+  border-radius: var(--du-radius-sm);
   cursor: default;
 }
 
 .du-files-info-choices li:is(:hover, [aria-selected="true"]) {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-info-note {
   height: auto;
   min-height: 58px;
-  padding: 7px 10px;
-  line-height: 1.55;
+  padding: var(--du-space-2) var(--du-space-2h);
+  line-height: var(--du-leading-normal);
   resize: vertical;
   field-sizing: content;
 }
@@ -251,9 +251,9 @@ button.du-files-info-name:focus-visible {
   width: 120px;
   height: 104px;
   border: 1px solid var(--du-line);
-  border-radius: 9px;
-  background: var(--du-raised, var(--du-surface));
-  box-shadow: var(--du-shadow-2, none);
+  border-radius: var(--du-radius-md);
+  background: var(--du-raised);
+  box-shadow: var(--du-shadow-2);
 }
 
 .du-files-info-pile .du-files-info-pile-0 {
@@ -275,7 +275,7 @@ button.du-files-info-name:focus-visible {
 .du-files-meter {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--du-space-2);
 }
 
 :where(.du-files-root) .du-files-meter-text {
@@ -285,28 +285,28 @@ button.du-files-info-name:focus-visible {
 
 .du-files-meter-text strong {
   color: var(--du-ink);
-  font-weight: 600;
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-meter-text em {
   float: right;
   color: var(--du-danger);
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--du-weight-medium);
 }
 
 .du-files-meter-bar {
   display: flex;
-  gap: 1.5px;
+  gap: var(--du-space-half);
   height: 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--du-radius-xs);
   background: color-mix(in srgb, var(--du-ink) 8%, transparent);
 }
 
 .du-files-meter-bar > span {
   min-width: 2px;
-  transition: opacity var(--du-normal, 180ms), width var(--du-slow, 300ms) var(--du-ease, ease);
+  transition: opacity var(--du-normal), width var(--du-slow) var(--du-ease);
 }
 
 .du-files-meter-bar > [data-dim] {
@@ -314,35 +314,35 @@ button.du-files-info-name:focus-visible {
 }
 
 .du-files-meter-bar[data-tight] {
-  box-shadow: 0 0 0 2px var(--du-danger-soft, transparent);
+  box-shadow: 0 0 0 2px var(--du-danger-soft);
 }
 
 :where(.du-files-root) .du-files-meter-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
-  gap: 0 8px;
+  gap: 0 var(--du-space-2);
 }
 
 .du-files-meter-list li > * {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--du-space-2);
   width: 100%;
   height: 26px;
-  padding: 0 6px;
+  padding: 0 var(--du-space-1h);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--du-radius-sm);
   background: none;
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-meter-list button:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-meter-list button[aria-pressed="true"] {
-  background: var(--du-selected, var(--du-muted));
-  font-weight: 600;
+  background: var(--du-selected);
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-meter-list button:focus-visible {

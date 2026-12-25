@@ -1,59 +1,59 @@
 /* ---------- 模型旁边的一枚，和它向上打开的明细 ---------- */
-.du-context-gauge-slot { display: inline-flex; min-width: 0; margin-inline-end: -7px; font-size: inherit; }
-.du-context-gauge { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 24px; padding: 0 7px; border-radius: var(--du-radius-sm); color: var(--du-subtle); font-size: var(--du-text-xs); white-space: nowrap; transition: background-color var(--du-fast), color var(--du-fast); }
+.du-context-gauge-slot { display: inline-flex; min-width: 0; margin-inline-end: calc(var(--du-space-2) * -1); font-size: inherit; }
+.du-context-gauge { display: inline-flex; align-items: center; gap: var(--du-space-2); min-width: 0; height: var(--du-control-xs); padding: 0 var(--du-space-2); border-radius: var(--du-radius-sm); color: var(--du-subtle); font-size: var(--du-text-xs); white-space: nowrap; transition: background-color var(--du-fast), color var(--du-fast); }
 .du-context-gauge:is(:hover, [aria-expanded="true"]) { background-color: var(--du-hover); color: var(--du-ink); }
 .du-context-gauge-name { min-width: 0; max-width: 20em; overflow: hidden; text-overflow: ellipsis; }
 .du-context-gauge-bar { flex: none; width: 30px; height: 5px; overflow: hidden; border-radius: var(--du-radius-full); background-color: var(--du-active); }
 .du-context-gauge-bar > i { display: block; min-width: 2px; height: 100%; border-radius: inherit; background-color: currentColor; transition: width var(--du-slow) var(--du-ease); }
-.du-context-gauge[data-busy] > .du-context-gauge-bar { animation: du-context-breathe 1.6s var(--du-ease) infinite; }
+.du-context-gauge[data-busy] > .du-context-gauge-bar { animation: var(--du-motion-breathe); }
 .du-context-gauge[data-state="tight"] { color: var(--du-warning-ink); }
 .du-context-gauge[data-state="full"] { color: var(--du-danger-ink); }
 .du-context-gauge[data-state="unread"] > .du-context-gauge-bar { border: 1px dashed var(--du-line-strong); background: none; }
 
 .du-context-floating.du-context-gauge-card { display: flex; flex-direction: column; width: min(440px, calc(100vw - 16px)); max-height: min(clamp(620px, 80dvh, 850px), calc(100dvh - 16px)); padding: 0; overflow: hidden; }
 .du-context-gauge-inside { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
-.du-context-gauge-head { flex: none; padding: 13px 16px 10px; }
+.du-context-gauge-head { flex: none; padding: var(--du-space-3) var(--du-space-4) var(--du-space-2h); }
 .du-context-gauge-head h3 { flex: none; outline: none; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
-.du-context-gauge-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--du-space-3); margin: 6px 0 7px; color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-context-gauge-total > strong { color: var(--du-ink); font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); line-height: 1.3; }
+.du-context-gauge-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--du-space-3); margin: var(--du-space-1h) 0 var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-context-gauge-total > strong { color: var(--du-ink); font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); line-height: var(--du-leading-tight); }
 .du-context-gauge-head .du-context-usage-bar { height: 6px; }
-.du-context-gauge-from { margin-top: 2px; color: var(--du-faint); font-size: var(--du-text-xs); text-wrap: pretty; }
-.du-context-gauge-state { margin-top: 5px; color: var(--du-warning-ink); font-size: var(--du-text-sm); }
+.du-context-gauge-from { margin-top: var(--du-space-half); color: var(--du-faint); font-size: var(--du-text-xs); text-wrap: pretty; }
+.du-context-gauge-state { margin-top: var(--du-space-1); color: var(--du-warning-ink); font-size: var(--du-text-sm); }
 .du-context-gauge-state[data-state="full"] { color: var(--du-danger-ink); }
 
 /* 下面还有内容时，底边压一道淡影，滚到底就没有了。 */
-.du-context-gauge-body { flex: 0 1 auto; min-height: 0; padding: 0 8px 10px; overflow: auto; overscroll-behavior: contain; background: linear-gradient(var(--du-raised), var(--du-raised)) bottom / 100% 18px no-repeat local, linear-gradient(to top, var(--du-active), transparent) bottom / 100% 12px no-repeat scroll; }
-.du-context-gauge-body > :is(.du-context-gauge-from, .du-context-notice) { margin-inline: 8px; }
-.du-context-gauge-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 44px 13px; align-items: center; gap: 9px; width: 100%; min-height: 27px; padding: 2px 8px; border-radius: var(--du-radius-sm); font-size: var(--du-text-sm); }
+.du-context-gauge-body { flex: 0 1 auto; min-height: 0; padding: 0 var(--du-space-2) var(--du-space-2h); overflow: auto; overscroll-behavior: contain; background: linear-gradient(var(--du-raised), var(--du-raised)) bottom / 100% 18px no-repeat local, linear-gradient(to top, var(--du-active), transparent) bottom / 100% 12px no-repeat scroll; }
+.du-context-gauge-body > :is(.du-context-gauge-from, .du-context-notice) { margin-inline: var(--du-space-2); }
+.du-context-gauge-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 44px 13px; align-items: center; gap: var(--du-space-2); width: 100%; min-height: var(--du-control-sm); padding: var(--du-space-half) var(--du-space-2); border-radius: var(--du-radius-sm); font-size: var(--du-text-sm); }
 .du-context-gauge-row > .du-context-num { text-align: end; }
 .du-context-gauge-row > svg { color: var(--du-faint); transition: rotate var(--du-fast); }
 .du-context-gauge-row[aria-expanded="true"] > svg { rotate: 90deg; }
 .du-context-gauge-row[data-quiet] { color: var(--du-subtle); }
 button.du-context-gauge-row:hover { background-color: var(--du-hover); }
 button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
-.du-context-gauge-label { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.du-context-gauge-label { display: flex; align-items: baseline; gap: var(--du-space-1h); min-width: 0; }
 /* 一行都不能展开时，不给箭头留位置，数字和上面的总数对齐。 */
 :is(.du-context-breakdown, .du-context-gauge-body):not(:has(button.du-context-gauge-row)) .du-context-gauge-row { grid-template-columns: 8px minmax(0, 1fr) 48px 44px; }
 /* 名称由别处给，长短不定。最多折成三行，再长的指着看全名。 */
 .du-context-gauge-words { display: -webkit-box; min-width: 0; overflow: hidden; line-height: var(--du-leading-tight); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .du-context-gauge-row.du-context-gauge-fold { grid-template-columns: minmax(0, 1fr) auto 13px; }
-.du-context-gauge-hint { padding: 0 8px 3px; color: var(--du-subtle); font-size: var(--du-text-xs); text-wrap: pretty; }
-.du-context-gauge-hint[data-under] { margin-top: -2px; padding-inline-start: 25px; }
-.du-context-gauge-parts:not([hidden]) { display: grid; gap: 3px; margin: 1px 83px 7px 25px; color: var(--du-subtle); font-size: var(--du-text-xs); }
+.du-context-gauge-hint { padding: 0 var(--du-space-2) var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); text-wrap: pretty; }
+.du-context-gauge-hint[data-under] { margin-top: calc(var(--du-space-half) * -1); padding-inline-start: var(--du-space-6); }
+.du-context-gauge-parts:not([hidden]) { display: grid; gap: var(--du-space-1); margin: 1px 83px var(--du-space-2) var(--du-space-6); color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-context-gauge-parts > li:not(:has(> button)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--du-space-3); }
 /* 能打开的一项。数字仍和上面一行对齐，箭头占右边空着的地方。 */
-.du-context-gauge-part { display: grid; grid-template-columns: minmax(0, 1fr) auto 11px; align-items: center; gap: 9px; width: calc(100% + 32px); min-height: 22px; margin-inline: -6px -26px; padding: 1px 6px; border-radius: var(--du-radius-sm); text-align: start; }
+.du-context-gauge-part { display: grid; grid-template-columns: minmax(0, 1fr) auto 11px; align-items: center; gap: var(--du-space-2); width: calc(100% + 32px); min-height: 22px; margin-inline: calc(var(--du-space-1h) * -1) calc(var(--du-space-6) * -1); padding: 1px var(--du-space-1h); border-radius: var(--du-radius-sm); text-align: start; }
 .du-context-gauge-part:is(:hover, [aria-expanded="true"]) { color: var(--du-ink); }
 .du-context-gauge-part:hover { background-color: var(--du-hover); }
 .du-context-gauge-part:focus-visible { outline-offset: -2px; }
 .du-context-gauge-part > svg { color: var(--du-faint); transition: rotate var(--du-fast); }
 .du-context-gauge-part[aria-expanded="true"] > svg { rotate: 90deg; }
-.du-context-gauge-text { max-height: 200px; margin: 3px -75px 6px 0; padding: 8px 10px; overflow: auto; overscroll-behavior: contain; border-radius: var(--du-radius-sm); background-color: var(--du-sunken); color: var(--du-ink); line-height: var(--du-leading-tight); white-space: pre-wrap; overflow-wrap: anywhere; }
+.du-context-gauge-text { max-height: 200px; margin: var(--du-space-1) -75px var(--du-space-1h) 0; padding: var(--du-space-2) var(--du-space-2h); overflow: auto; overscroll-behavior: contain; border-radius: var(--du-radius-sm); background-color: var(--du-sunken); color: var(--du-ink); line-height: var(--du-leading-tight); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.du-context-gauge-aside { margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--du-line); }
-.du-context-gauge-aside > h4 { padding: 0 8px 3px; color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
-.du-context-gauge-notes { display: grid; gap: 4px; padding: 1px 8px; font-size: var(--du-text-sm); }
-.du-context-gauge-notes > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.du-context-gauge-aside { margin-top: var(--du-space-2); padding-top: var(--du-space-2); border-top: 1px solid var(--du-line); }
+.du-context-gauge-aside > h4 { padding: 0 var(--du-space-2) var(--du-space-1); color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
+.du-context-gauge-notes { display: grid; gap: var(--du-space-1); padding: 1px var(--du-space-2); font-size: var(--du-text-sm); }
+.du-context-gauge-notes > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--du-space-2h); }
 .du-context-gauge-notes > li > .du-context-num:last-child { margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; white-space: normal; }
 .du-context-gauge-notes > li > .du-context-faint { margin-inline-start: auto; font-size: var(--du-text-xs); overflow-wrap: anywhere; }
 .du-context-gauge-notes > [data-tone="warning"] > .du-context-num { color: var(--du-warning-ink); }
@@ -61,7 +61,7 @@ button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
 .du-context-gauge-notes > [data-tone]:not(:has(> .du-context-num)) > :first-child { color: var(--du-warning-ink); }
 .du-context-gauge-notes > [data-tone]:not(:has(> .du-context-num)) > .du-context-faint { flex-basis: 100%; margin-inline-start: 0; }
 .du-context-gauge-notes > [data-tone="danger"] > .du-context-num { color: var(--du-danger-ink); }
-.du-context-gauge-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding: 7px 8px 7px 16px; border-top: 1px solid var(--du-line); }
+.du-context-gauge-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-4); border-top: 1px solid var(--du-line); }
 .du-context-gauge-foot > .du-context-num { flex: 1 1 auto; color: var(--du-faint); font-size: var(--du-text-xs); }
 
 .du-context-gauge-told { flex: 1 0 100%; font-size: var(--du-text-sm); text-wrap: pretty; }
@@ -73,60 +73,60 @@ button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
 .du-context-dot-later { border: 1.5px dotted var(--du-subtle); background-color: transparent; }
 .du-context-dot-kept { background: repeating-linear-gradient(-45deg, var(--du-line-strong) 0 1.5px, transparent 1.5px 4px); }
 
-@media (prefers-reduced-motion: reduce) { .du-context-gauge[data-busy] > .du-context-gauge-bar { opacity: 0.5; animation: none; } }
-@media (max-width: 30rem) { .du-context-gauge-name { max-width: 9em; } }
-@media (pointer: coarse) { .du-context-gauge { height: 36px; } .du-context-gauge-row, .du-context-gauge-part { min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .du-context-gauge[data-busy] > .du-context-gauge-bar { opacity: 0.5; } }
+@media (max-width: 420px) { .du-context-gauge-name { max-width: 9em; } }
+@media (pointer: coarse) { .du-context-gauge-row, .du-context-gauge-part { min-height: 40px; } }
 
-.du-context-usage { position: relative; padding-bottom: 5px; }
-.du-context-usage-bar { display: flex; height: 14px; overflow: hidden; border-radius: 5px; background-color: var(--du-muted); }
+.du-context-usage { position: relative; padding-bottom: var(--du-space-1); }
+.du-context-usage-bar { display: flex; height: 14px; overflow: hidden; border-radius: var(--du-radius-xs); background-color: var(--du-muted); }
 .du-context-usage-bar > span { flex: none; background-color: var(--_hue); transition: width var(--du-slow) var(--du-ease), opacity var(--du-fast); }
 /* 挨着的两段隔开一线，颜色相近也分得出。画在前一段上，不占宽度。 */
 .du-context-usage-bar > span + span:not(.du-context-usage-reserved) { box-shadow: -1px 0 var(--du-surface); }
-.du-context-usage-unread { height: 6px; margin-bottom: 5px; border: 1px dashed var(--du-line-strong); border-radius: var(--du-radius-full); }
+.du-context-usage-unread { height: 6px; margin-bottom: var(--du-space-1); border: 1px dashed var(--du-line-strong); border-radius: var(--du-radius-full); }
 .du-context-usage-bar > [data-pick] { cursor: pointer; }
 .du-context-usage-bar > [data-dim] { opacity: 0.3; }
 .du-context-usage-bar > .du-context-usage-reserved { margin-inline-start: auto; background: repeating-linear-gradient(-45deg, var(--du-line-strong) 0 1.5px, transparent 1.5px 5px); }
-.du-context-usage-line { position: absolute; top: -3px; bottom: 0; width: 2px; border-radius: 1px; background-color: var(--du-warning); }
+.du-context-usage-line { position: absolute; top: -3px; bottom: 0; width: 2px; border-radius: var(--du-radius-full); background-color: var(--du-warning); }
 
 /* 侧栏里的同一份。行内的边距让出去，点和文字与周围对齐。 */
 .du-context-breakdown > .du-context-gauge-total { margin-top: 0; }
 .du-context-breakdown .du-context-usage-bar { height: 6px; }
-.du-context-breakdown > .du-context-gauge-list, .du-context-breakdown > .du-context-gauge-aside { margin-inline: -8px; }
-.du-context-breakdown > .du-context-gauge-list { margin-top: 6px; }
+.du-context-breakdown > .du-context-gauge-list, .du-context-breakdown > .du-context-gauge-aside { margin-inline: calc(var(--du-space-2) * -1); }
+.du-context-breakdown > .du-context-gauge-list { margin-top: var(--du-space-1h); }
 
-.du-context-map-total strong { font-size: var(--du-text-2xl); font-weight: var(--du-weight-strong); line-height: 1.2; }
-.du-context-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: 3px; margin-bottom: var(--du-space-1h); }
-.du-context-cells > i { aspect-ratio: 1; border-radius: 3px; background-color: var(--_hue); transition: opacity var(--du-fast); }
+.du-context-map-total strong { font-size: var(--du-text-2xl); font-weight: var(--du-weight-strong); line-height: var(--du-leading-tight); }
+.du-context-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: var(--du-space-1); margin-bottom: var(--du-space-1h); }
+.du-context-cells > i { aspect-ratio: 1; border-radius: var(--du-radius-xs); background-color: var(--_hue); transition: opacity var(--du-fast); }
 .du-context-cells > [data-kind="free"] { background-color: var(--du-muted); }
 .du-context-cells > [data-kind="reserved"] { background: repeating-linear-gradient(-45deg, var(--du-line-strong) 0 1px, transparent 1px 4px); }
 .du-context-cells > [data-dim] { opacity: 0.25; }
-.du-context-map-row { display: flex; align-items: center; gap: var(--du-space-3); min-height: 42px; padding: 7px var(--du-space-3); }
+.du-context-map-row { display: flex; align-items: center; gap: var(--du-space-3); min-height: var(--du-control-lg); padding: var(--du-space-2) var(--du-space-3); }
 .du-context-map-row:is([data-lit], .du-context-hit:hover) { background-color: var(--du-hover); }
 .du-context-map-part { flex: none; width: 3.2em; font-size: var(--du-text-xs); text-align: end; }
 .du-context-gone { visibility: hidden; }
 .du-context-warn { color: var(--du-warning-ink); }
 
 .du-context-part { display: grid; gap: var(--du-space-2); }
-.du-context-part > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--du-space-2); padding-top: var(--du-space-1); }
+.du-context-part > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--du-space-half) var(--du-space-2); padding-top: var(--du-space-1); }
 .du-context-part > header > .du-context-num { margin-inline-start: auto; }
 .du-context-part h3 { font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
 .du-context-part-no { color: var(--du-faint); font-size: var(--du-text-sm); font-variant-numeric: tabular-nums; }
-.du-context-entry { display: flex; align-items: flex-start; gap: var(--du-space-3); padding: 9px var(--du-space-2) 9px var(--du-space-3); }
-.du-context-entry > .du-context-check { margin-top: 2px; }
-.du-context-entry > .du-context-num { margin-top: 2px; }
+.du-context-entry { display: flex; align-items: flex-start; gap: var(--du-space-3); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-3); }
+.du-context-entry > .du-context-check { margin-top: var(--du-space-half); }
+.du-context-entry > .du-context-num { margin-top: var(--du-space-half); }
 .du-context-entry[data-picked] { background-color: color-mix(in srgb, var(--du-accent) 7%, transparent); }
 .du-context-entry-title { overflow-wrap: anywhere; }
 .du-context-entry[data-state="dropped"] .du-context-entry-title { color: var(--du-faint); text-decoration: line-through; text-decoration-color: var(--du-line-strong); }
 .du-context-entry .du-context-revision-text { max-height: 260px; overflow: auto; }
 
 .du-context-budget-bar { height: 26px; border-radius: var(--du-radius-sm); }
-.du-context-budget-bar > span { overflow: hidden; padding: 0 7px; background-color: var(--_soft); color: var(--_hue); font-size: var(--du-text-xs); line-height: 26px; text-overflow: ellipsis; white-space: nowrap; transition: none; }
+.du-context-budget-bar > span { overflow: hidden; padding: 0 var(--du-space-2); background-color: var(--_soft); color: var(--_hue); font-size: var(--du-text-xs); line-height: 26px; text-overflow: ellipsis; white-space: nowrap; transition: none; }
 .du-context-budget-bar > span:not([data-auto]) { box-shadow: inset 0 -3px var(--_hue); }
-.du-context-budget { display: grid; gap: var(--du-space-1); padding: 10px var(--du-space-3); }
+.du-context-budget { display: grid; gap: var(--du-space-1); padding: var(--du-space-2h) var(--du-space-3); }
 .du-context-range { --_track: linear-gradient(to right, var(--_hue) var(--_at), var(--du-line) var(--_at)); width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; appearance: none; }
-.du-context-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--_track); }
-.du-context-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--_track); }
-.du-context-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; border: 2px solid var(--_hue); border-radius: 50%; background-color: var(--du-surface); box-shadow: var(--du-shadow-1); appearance: none; }
+.du-context-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
+.du-context-range::-moz-range-track { height: 4px; border-radius: var(--du-radius-full); background: var(--_track); }
+.du-context-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: calc(var(--du-space-1h) * -1); border: 2px solid var(--_hue); border-radius: 50%; background-color: var(--du-surface); box-shadow: var(--du-shadow-1); appearance: none; }
 .du-context-range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid var(--_hue); border-radius: 50%; background-color: var(--du-surface); }
 .du-context-range:focus-visible { outline: none; }
 .du-context-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--du-accent); outline-offset: 2px; }
@@ -137,40 +137,40 @@ button.du-context-gauge-row:focus-visible { outline-offset: -2px; }
 
 .du-context-compare { display: grid; justify-items: start; gap: var(--du-space-2); padding: var(--du-space-3) var(--du-space-4); border-radius: var(--du-radius); background-color: var(--du-sunken); }
 .du-context-compare > div { display: grid; grid-template-columns: 4em 1fr auto; align-items: center; gap: var(--du-space-3); width: 100%; }
-.du-context-fate { display: flex; align-items: center; gap: var(--du-space-3); min-height: 48px; padding: 6px var(--du-space-2) 6px var(--du-space-3); }
+.du-context-fate { display: flex; align-items: center; gap: var(--du-space-3); min-height: 48px; padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1h) var(--du-space-3); }
 .du-context-fate b { color: var(--du-ink); font-weight: var(--du-weight-medium); }
 .du-context-fate[data-fate="drop"] .du-context-clip { color: var(--du-faint); text-decoration: line-through; }
 
 .du-context-compacted { display: grid; justify-items: center; gap: var(--du-space-2); margin-block: var(--du-space-4); }
 .du-context-compacted-line { display: flex; align-items: center; gap: var(--du-space-3); width: 100%; color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-context-compacted-line::before, .du-context-compacted-line::after { content: ""; flex: 1; border-top: 1px solid var(--du-line); }
-.du-context-compacted-line > span { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 7px; }
+.du-context-compacted-line > span { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--du-space-half) var(--du-space-2); }
 .du-context-compacted-fold { width: min(100%, 640px); text-align: center; }
 .du-context-compacted-fold > div { text-align: start; }
 
 .du-context-handover { display: grid; gap: var(--du-space-3); padding: var(--du-space-3) var(--du-space-4); border-radius: var(--du-radius); background-color: var(--du-sunken); }
 .du-context-handover ul { display: grid; gap: var(--du-space-2); margin-top: var(--du-space-2); }
 .du-context-handover li { display: flex; align-items: flex-start; gap: var(--du-space-2); }
-.du-context-handover li > svg { flex: none; margin-top: 4px; color: var(--du-success); }
+.du-context-handover li > svg { flex: none; margin-top: var(--du-space-1); color: var(--du-success); }
 .du-context-handover [data-lost] li { color: var(--du-subtle); }
 .du-context-handover [data-lost] li > svg { color: var(--du-warning); }
 
-.du-context-flow { position: relative; height: 96px; margin: var(--du-space-2) 7px; cursor: crosshair; }
-.du-context-flow:focus-visible { outline-offset: 10px; border-radius: 2px; }
+.du-context-flow { position: relative; height: 96px; margin: var(--du-space-2) var(--du-space-2); cursor: crosshair; }
+.du-context-flow:focus-visible { outline-offset: 10px; border-radius: var(--du-radius-xs); }
 .du-context-flow svg:not(.du-foundation-icon) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .du-context-flow :is(path, line) { vector-effect: non-scaling-stroke; }
 .du-context-flow-fill { fill: color-mix(in srgb, var(--du-accent) 11%, transparent); }
 .du-context-flow-line { fill: none; stroke: var(--du-accent); stroke-width: 1.75; stroke-linejoin: round; }
 .du-context-flow-limit { stroke: var(--du-warning); stroke-dasharray: 4 4; }
-.du-context-flow-event { position: absolute; display: grid; place-items: center; width: 20px; height: 20px; margin: -10px; border: 1px solid var(--du-line-strong); border-radius: 50%; background-color: var(--du-surface); color: var(--du-subtle); }
-.du-context-flow-at { position: absolute; width: 9px; height: 9px; margin: -4.5px; border: 2px solid var(--du-surface); border-radius: 50%; background-color: var(--du-accent); box-shadow: 0 0 0 1px var(--du-accent); pointer-events: none; }
+.du-context-flow-event { position: absolute; display: grid; place-items: center; width: 20px; height: 20px; margin: calc(var(--du-space-2h) * -1); border: 1px solid var(--du-line-strong); border-radius: 50%; background-color: var(--du-surface); color: var(--du-subtle); }
+.du-context-flow-at { position: absolute; width: 9px; height: 9px; margin: calc(var(--du-space-1) * -1); border: 2px solid var(--du-surface); border-radius: 50%; background-color: var(--du-accent); box-shadow: 0 0 0 1px var(--du-accent); pointer-events: none; }
 
 @container (min-width: 560px) {
   .du-context-handover { grid-template-columns: 1fr 1fr; }
 }
-@container (max-width: 480px) {
+@container (max-width: 420px) {
   .du-context-entry, .du-context-fate { flex-wrap: wrap; }
   .du-context-entry > .du-context-grow { flex-basis: calc(100% - 40px); }
   .du-context-fate > .du-context-grow { flex-basis: 150px; }
-  .du-context-entry > .du-context-check + .du-context-grow + * { margin-inline-start: 29px; }
+  .du-context-entry > .du-context-check + .du-context-grow + * { margin-inline-start: var(--du-space-8); }
 }

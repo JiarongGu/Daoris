@@ -6,7 +6,9 @@ import { cx, isPressable, isTyping } from "./core/hooks.ts";
 import { SkipIcon } from "./core/icons.tsx";
 import { formatTime } from "./core/time.ts";
 import { useMediaWords } from "./core/words.tsx";
+import "./styles/base.css";
 import "./styles/transport.css";
+import "./styles/video.css";
 
 /* 播放器的零件，也可以单独拿去拼自己的播放器。每一件只订阅自己用到的状态。 */
 

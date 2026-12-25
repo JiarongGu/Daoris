@@ -17,7 +17,9 @@ import { Confirm } from "../parts/dialog.tsx";
 import { Check, SearchField } from "../parts/fields.tsx";
 import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
+import "../parts/parts.css";
 import "./knowledge.css";
+import "../projects/projects.css";
 
 export const kindIcon: Record<KnowledgeKind, IconName> = { file: "fileText", note: "text", link: "globe", repository: "branch", folder: "folder", conversation: "chat" };
 const useIcon: Record<KnowledgeUse, IconName> = { always: "pin", search: "search", off: "eyeOff" };
@@ -118,8 +120,8 @@ export function KnowledgeLibrary({
                 return (
                   <li key={item.id} className="du-context-knowledge du-context-hit" data-picked={selection.has(item.id) || undefined} data-off={use === "off" || undefined}>
                     {canSelect && !item.locked
-                      ? <div className="du-context-over du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size={18} /><Check label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, range) => selection.toggle(item.id, range)} /></div>
-                      : <div className="du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size={18} /></div>}
+                      ? <div className="du-context-over du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size="lg" /><Check label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, range) => selection.toggle(item.id, range)} /></div>
+                      : <div className="du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
                     <div className="du-context-grow">
                       {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-block" onClick={() => onOpen(item)}><Marked text={item.title} query={query} /></button> : <div className="du-context-strong du-context-clip"><Marked text={item.title} query={query} /></div>}
                       <Meta>
@@ -151,12 +153,12 @@ export function KnowledgeLibrary({
               })}
             </ul>
           ) : items.length > 0
-            ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => { setQuery(""); setKind("all"); setProblems(false); }}>{common.clearFilters}</Button>} />
-            : <div className="du-context-dropzone"><Empty art={<Icon name="book" size={24} />} title={w.empty} description={w.emptyHint} actions={onAddFiles && <Button size="sm" icon="upload" onClick={upload}>{w.upload}</Button>} /></div>}
+            ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => { setQuery(""); setKind("all"); setProblems(false); }}>{common.clearFilters}</Button>} />
+            : <div className="du-context-dropzone"><Empty art={<Icon name="book" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAddFiles && <Button size="sm" icon="upload" onClick={upload}>{w.upload}</Button>} /></div>}
         </Load>
       </Section>
       {onAddFiles && pick.input}
-      {drop.over && <div className="du-context-drop-veil" aria-hidden="true"><Icon name="download" size={22} />{w.drop}</div>}
+      {drop.over && <div className="du-context-drop-veil" aria-hidden="true"><Icon name="download" size="xl" />{w.drop}</div>}
       {removing && <Confirm title={w.removeAsk(removing.length, removing[0]?.title ?? "")} confirm={w.remove} danger onClose={() => setRemoving(undefined)} onConfirm={async () => { await onRemove?.(removing); selection.clear(); }}>{w.removeNote}</Confirm>}
     </div>
   );

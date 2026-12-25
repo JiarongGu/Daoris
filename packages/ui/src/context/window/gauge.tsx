@@ -13,6 +13,7 @@ import { Notice } from "../parts/basics.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { UsageHead, UsageLists, useUsageReading } from "./breakdown.tsx";
 import { fullnessOf, isRead, usedTokens, type ContextUsage } from "./types.ts";
+import "../parts/parts.css";
 import "./window.css";
 
 /** 明细下面另起的一段，例如账号额度、压缩记录。只有字，不画条，免得和上面的占用看成一件事。 */

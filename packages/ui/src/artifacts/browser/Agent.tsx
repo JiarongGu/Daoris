@@ -7,6 +7,8 @@ import { Byline, EmptyState, Time } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./agent.css";
+import "../core/controls.css";
+import "../revise/ask.css";
 
 /* ---------- 谁在操作 ---------- */
 
@@ -30,7 +32,7 @@ export function ControlBanner({ state, actor, doing, onTakeOver, onHandBack, onS
   const name = actor?.name ?? t.agent.assistant;
   return (
     <div className="du-artifacts-control-banner" data-state={state}>
-      <Icon name={state === "handed" ? "person" : state === "waiting" ? "circlePause" : state === "done" ? "check" : "sparkle"} size={15} />
+      <Icon name={state === "handed" ? "person" : state === "waiting" ? "circlePause" : state === "done" ? "check" : "sparkle"} size="md" />
       <span role="status"><b>{t.agent.states[state](name)}</b>{doing && <span className={state === "working" ? "du-artifacts-shimmer" : undefined}>{doing}</span>}</span>
       {act.problem && <span role="alert">{act.problem}</span>}
       {(state === "working" || state === "waiting") && onTakeOver && <Button size="xs" onClick={() => void act.run(onTakeOver)}>{t.agent.takeOver}</Button>}
@@ -97,7 +99,7 @@ export function BrowserActivity({ actions, onOpenShot, className }: { actions: r
           <li key={action.id} data-status={status}>
             {host && host !== (before && hostOf(before)) && <span className="du-artifacts-activity-site">{host}</span>}
             <div>
-              <Icon name={status === "failed" ? "alert" : status === "denied" ? "ban" : actionIcons[action.kind]} size={14} label={t.agent.kinds[action.kind]} />
+              <Icon name={status === "failed" ? "alert" : status === "denied" ? "ban" : actionIcons[action.kind]} size="sm" label={t.agent.kinds[action.kind]} />
               <div>
                 <p className={status === "running" ? "du-artifacts-shimmer" : undefined}>{action.text}</p>
                 {status === "waiting" && <small>{t.agent.waiting}</small>}
@@ -200,7 +202,7 @@ function SiteDecision({ action, onAllow, onDeny, allowances, preview, onTakeOver
   if (status !== "pending") {
     return (
       <section aria-label={action.title} className={cx("du-artifacts-site du-artifacts-site-settled", className)} data-status={status}>
-        <Icon name={status === "allowed" ? "check" : status === "denied" ? "ban" : "clock"} size={15} />
+        <Icon name={status === "allowed" ? "check" : status === "denied" ? "ban" : "clock"} size="md" />
         <p><b>{t.site.settled[status]}</b>{action.title}<small>{[host, action.note].filter(Boolean).join(" · ")}</small></p>
       </section>
     );
@@ -214,20 +216,20 @@ function SiteDecision({ action, onAllow, onDeny, allowances, preview, onTakeOver
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !saying) { event.preventDefault(); allow(); }
       }}>
       <header>
-        <span>{renderIcon(action.icon ?? siteIcons[action.kind], 18)}</span>
+        <span>{renderIcon(action.icon ?? siteIcons[action.kind], "lg")}</span>
         <div>
           <h3 id={`${id}-title`}>{action.title}</h3>
           <p title={action.address}><b>{host}</b>{action.address.replace(/^[a-z]+:\/\//iu, "").slice(host.length).replace(/^\/$/u, "")}</p>
         </div>
         <small data-risk={risk}>{t.site.kinds[action.kind]}</small>
       </header>
-      {action.reason && <p className="du-artifacts-site-reason">{action.by && <Byline actor={action.by} size={16} nameless />}{action.reason}</p>}
+      {action.reason && <p className="du-artifacts-site-reason">{action.by && <Byline actor={action.by} size="xs" nameless />}{action.reason}</p>}
       {action.amount && <p className="du-artifacts-site-amount">{action.amount}</p>}
       {preview && <div className="du-artifacts-site-preview">{preview}</div>}
       {action.fields?.length ? (
         <dl aria-label={t.site.sends}>{action.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.secret ? <Secret value={field.value} label={field.label} /> : field.value}</dd></div>)}</dl>
       ) : null}
-      {action.files?.length ? <ul aria-label={t.site.files}>{action.files.map((file) => <li key={file}><Icon name="file" size={14} />{file}</li>)}</ul> : null}
+      {action.files?.length ? <ul aria-label={t.site.files}>{action.files.map((file) => <li key={file}><Icon name="file" size="sm" />{file}</li>)}</ul> : null}
       {allowance && high && (
         <label className="du-artifacts-site-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />{t.site.checked[action.kind === "purchase" ? "purchase" : action.kind === "delete" ? "delete" : "other"]}</label>
       )}
@@ -278,7 +280,7 @@ export function SitePlanRequest({ plan, onApprove, onDeny, onEdit }: { plan: Sit
   const kept = plan.sites.filter((site) => !skipped.has(site.address));
   return (
     <section aria-label={plan.title} className="du-artifacts-site du-artifacts-plan">
-      <header><span><Icon name="checklist" size={18} /></span><div><h3>{plan.title}</h3><p>{t.site.planAbout}</p></div></header>
+      <header><span><Icon name="checklist" size="lg" /></span><div><h3>{plan.title}</h3><p>{t.site.planAbout}</p></div></header>
       <ol>{plan.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
       <div role="group" aria-label={t.site.planSites}>
         <h4>{t.site.planSites}</h4>
@@ -287,7 +289,7 @@ export function SitePlanRequest({ plan, onApprove, onDeny, onEdit }: { plan: Sit
             <span>{hostOf(site.address)}{site.why && <small>{site.why}</small>}</span></label>
         ))}
       </div>
-      {plan.avoids?.length ? <div><h4>{t.site.planAvoids}</h4><ul>{plan.avoids.map((item) => <li key={item}><Icon name="ban" size={13} />{item}</li>)}</ul></div> : null}
+      {plan.avoids?.length ? <div><h4>{t.site.planAvoids}</h4><ul>{plan.avoids.map((item) => <li key={item}><Icon name="ban" size="sm" />{item}</li>)}</ul></div> : null}
       {act.problem && <p role="alert" className="du-artifacts-site-problem">{act.problem}</p>}
       <footer>
         <Button size="sm" variant="solid" busy={act.busy} disabled={kept.length === 0} onClick={() => void act.run(() => onApprove(kept.map((site) => site.address)))}>{t.site.planApprove}</Button>
@@ -334,10 +336,10 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
         <ul>
           {rules.map((rule) => (
             <li key={rule.id}>
-              {renderIcon(rule.icon ?? "globe", 16)}
+              {renderIcon(rule.icon ?? "globe", "md")}
               <span>{rule.host}{rule.lastUsed !== undefined && <small>{t.app.used} <Time at={rule.lastUsed} /></small>}</span>
               {rule.locked
-                ? <span className="du-artifacts-rules-locked"><Icon name="lock" size={13} />{t.site.rules[rule.rule]}<small>{t.site.locked}</small></span>
+                ? <span className="du-artifacts-rules-locked"><Icon name="lock" size="sm" />{t.site.rules[rule.rule]}<small>{t.site.locked}</small></span>
                 : <Select label={t.site.ruleOf(rule.host)} value={rule.rule} options={(["ask", "allow", "block"] as const).map((value) => ({ value, label: t.site.rules[value] }))} onChange={(next) => void act.run(() => onChange(rule, next as SiteRule["rule"]))} />}
               {onRemove && !rule.locked && <IconButton icon="close" label={t.site.removeRule(rule.host)} size="xs" onClick={() => void act.run(() => onRemove(rule))} />}
             </li>

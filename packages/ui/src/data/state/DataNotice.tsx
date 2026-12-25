@@ -3,6 +3,7 @@ import { Button } from "../../foundation/button.tsx";
 import { Empty, type EmptyProps } from "../../foundation/empty.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
 
 export type NoticeKind = "empty" | "filtered" | "error" | "denied" | "offline";
 
@@ -31,7 +32,7 @@ export function DataNotice({ kind, title, note, art, onAction, actionLabel, smal
     empty: [w.empty, w.emptyNote, w.refresh], filtered: [w.noMatch, w.noMatchNote, w.clearFilters], error: [w.failed, w.failedNote, w.retry],
     denied: [w.denied, w.deniedNote, w.refresh], offline: [w.offline, w.offlineNote, w.retry],
   }[kind];
-  const mark: ReactElement = <span className="du-data-notice-icon" data-kind={kind}><Icon name={icons[kind]} size={16} /></span>;
+  const mark: ReactElement = <span className="du-data-notice-icon" data-kind={kind}><Icon name={icons[kind]} size="md" /></span>;
   return <Empty role={kind === "error" ? "alert" : "status"} className={className} art={art ?? (small || kind === "denied" ? mark : arts[kind])} title={title ?? said[0]} description={note ?? said[1]}
     actions={onAction && <Button size="sm" icon={kind === "error" || kind === "offline" ? "refresh" : undefined} action={onAction}>{actionLabel ?? said[2]}</Button>}>{children}</Empty>;
 }

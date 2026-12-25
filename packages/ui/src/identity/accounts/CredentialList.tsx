@@ -7,6 +7,7 @@ import { Emblem, Item, LinkStatus, ManagedMark, Panel, ProblemText, Trouble } fr
 import { FormDialog } from "../parts/fields.tsx";
 import { SecretField, type SecretFieldProps } from "../parts/secret.tsx";
 import { Button, Empty, Icon, IconButton, InlineEdit, Menu, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
+import "../styles/base.css";
 
 export interface CredentialListProps {
   credentials: readonly Credential[];

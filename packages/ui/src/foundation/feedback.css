@@ -3,27 +3,27 @@
   align-items: flex-start;
   gap: var(--du-space-3);
   min-width: 0;
-  padding: 12px 14px;
+  padding: var(--du-space-3) var(--du-space-3h);
   border: 1px solid color-mix(in srgb, var(--_tone) 22%, transparent);
   border-radius: var(--du-radius);
   background-color: color-mix(in srgb, var(--_tone-soft) 72%, var(--du-surface));
 }
 
 .du-foundation-callout.du-foundation-status-neutral { border-color: var(--du-line); background-color: var(--du-sunken); }
-.du-foundation-callout-icon { display: inline-flex; flex: none; margin-top: 2px; color: var(--_tone); }
+.du-foundation-callout-icon { display: inline-flex; flex: none; margin-top: var(--du-space-half); color: var(--_tone); }
 .du-foundation-callout-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .du-foundation-callout-title { font-weight: var(--du-weight-strong); }
 .du-foundation-callout-words { color: var(--du-ink); }
 .du-foundation-callout-title + .du-foundation-callout-words { margin-top: 1px; color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-foundation-callout-actions { display: flex; flex-wrap: wrap; gap: var(--du-space-2); margin-top: 10px; }
-.du-foundation-callout-close { margin: -2px -4px 0 0; }
+.du-foundation-callout-actions { display: flex; flex-wrap: wrap; gap: var(--du-space-2); margin-top: var(--du-space-2h); }
+.du-foundation-callout-close { margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1) * -1) 0 0; }
 
 .du-foundation-callout-more {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  margin: 5px 0 0 -5px;
-  padding: 1px 5px;
+  gap: var(--du-space-1);
+  margin: var(--du-space-1) 0 0 calc(var(--du-space-1) * -1);
+  padding: 1px var(--du-space-1);
   border: 0;
   border-radius: var(--du-radius-xs);
   background: none;
@@ -37,8 +37,8 @@
 
 .du-foundation-callout-details {
   max-height: 220px;
-  margin-top: 6px;
-  padding: 8px 10px;
+  margin-top: var(--du-space-1h);
+  padding: var(--du-space-2) var(--du-space-2h);
   overflow: auto;
   border-radius: var(--du-radius-sm);
   background-color: var(--du-hover);
@@ -51,8 +51,8 @@
   display: flex;
   align-items: center;
   gap: var(--du-space-2);
-  min-height: 38px;
-  padding: 5px 12px;
+  min-height: var(--du-row-lg);
+  padding: var(--du-space-1) var(--du-space-3);
   border-bottom: 1px solid color-mix(in srgb, var(--_tone) 22%, transparent);
   background-color: var(--_tone-soft);
   color: var(--_tone-ink);
@@ -62,5 +62,5 @@
 .du-foundation-banner-words { flex: 1; min-width: 0; }
 .du-foundation-banner-actions { display: flex; flex: none; gap: var(--du-space-2); }
 
-.du-foundation-message { display: inline-flex; align-items: flex-start; gap: 5px; min-width: 0; color: var(--_tone-ink); font-size: var(--du-text-sm); line-height: 1.5; }
+.du-foundation-message { display: inline-flex; align-items: flex-start; gap: var(--du-space-1); min-width: 0; color: var(--_tone-ink); font-size: var(--du-text-sm); line-height: var(--du-leading-normal); }
 .du-foundation-message > svg { margin-top: 0.2em; }

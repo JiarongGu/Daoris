@@ -14,6 +14,7 @@ import { useReadingWords } from "./reading-words";
 import { troubleIn, WorkLine, workSummary } from "./tool-card";
 import type { ConversationEntry, ConversationSize, MessageData } from "./types";
 import "./base.css";
+import "./flow.css";
 import "./reading.css";
 
 /** How far below the top of the flow a line has to stand to be clear of the question kept there. */
@@ -121,8 +122,8 @@ export function AskedBar({ rows, matterOf, room, list, shown, onGo, onSection, r
   // One question is gone back to. Where several are answered together, the line that tells of all of them is.
   return <div className="du-conversation-asked"><div ref={bar} role="group" aria-label={words.asked} data-shown={visible || undefined} inert={!visible}>
     <button type="button" className="du-conversation-asked-text" title={matters.map(({ title }) => title).join("\n") || undefined} aria-label={matters.length > 1 ? words.toStart : words.toAsk(text)} onClick={() => stop && go(stop.of.length === 1 ? stop.of[0]! : stop.id, false)}>
-      <Icon name="reply" size={14} /><span>{text || kept.current}</span></button>
-    {at?.section && <button type="button" className="du-conversation-asked-section" aria-label={words.toSection(at.section)} title={words.toSection(at.section)} onClick={() => heading.current && onSection(heading.current)}><Icon name="chevronRight" size={12} /><span>{at.section}</span></button>}
+      <Icon name="reply" size="sm" /><span>{text || kept.current}</span></button>
+    {at?.section && <button type="button" className="du-conversation-asked-section" aria-label={words.toSection(at.section)} title={words.toSection(at.section)} onClick={() => heading.current && onSection(heading.current)}><Icon name="chevronRight" size="xs" /><span>{at.section}</span></button>}
     {at?.who && <span className="du-conversation-asked-who">{at.who}</span>}
     {asked > 1 && n !== undefined && <span className="du-conversation-asked-place" title={words.place(n + 1, asked)}>{say.of(n + 1, asked)}</span>}
     {stops.length > 1 && <span className="du-conversation-asked-steps"><IconButton size="xs" icon="chevronUp" label={words.previousAsk} shortcut="Alt+ArrowUp" hintSide="bottom" disabled={here <= 0 && !!at?.led} onClick={() => step(-1)} />
@@ -142,13 +143,13 @@ export function LateLine({ of, matterOf, marked, onGo }: LateLineProps) {
   const words = useReadingWords(), matters = of.map(matterOf).filter(({ text }) => text), [first] = matters;
   if (!first) return null;
   return <div className="du-conversation-late" data-late="" data-marked={marked || undefined}><span>{matters.length > 1 ? words.lateOf(matters.length) : first.n === undefined ? words.lateSent : words.late}</span>
-    {matters.map(({ id, text, title }) => <button key={id} type="button" title={title} aria-label={words.toAsk(text)} onClick={() => onGo(id)}><Icon name="reply" size={14} /><span>{text}</span></button>)}</div>;
+    {matters.map(({ id, text, title }) => <button key={id} type="button" title={title} aria-label={words.toAsk(text)} onClick={() => onGo(id)}><Icon name="reply" size="sm" /><span>{text}</span></button>)}</div>;
 }
 
 /** 这一问在下面又有了回答。画在它先停下来的那一轮的末行里，不多占一行。 */
 export function LaterPress({ gist, onPress }: { gist: string; onPress: () => void }) {
   const words = useReadingWords();
-  return <button type="button" className="du-conversation-later" title={gist || words.later} aria-label={gist ? words.toLater(gist) : words.later} onClick={onPress}><span>{words.later}</span><Icon name="arrowDown" size={14} /></button>;
+  return <button type="button" className="du-conversation-later" title={gist || words.later} aria-label={gist ? words.toLater(gist) : words.later} onClick={onPress}><span>{words.later}</span><Icon name="arrowDown" size="sm" /></button>;
 }
 
 /** 提问写成一行，连着发的几句接在一起。只带了附件时说附件的名字。 */
@@ -198,8 +199,8 @@ export function Ways({ room, following, away, unseen, waiting, find, back, onLat
   useEffect(() => { left.current = false; }, [key]);
   useEffect(() => { if (gone) left.current = true; else if (left.current && key) { left.current = false; returned.current(); } }, [gone, key, returned]);
   return <div className="du-conversation-flow-ways">
-    <button type="button" className="du-conversation-flow-way" data-shown={gone ? true : undefined} inert={!gone} onClick={onBack}><Icon name="undo" size={15} />{words.back}</button>
-    <button type="button" className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}><StateMark state="needs-you" size={12} />{say.states["needs-you"]}<Icon name={asks === "above" ? "arrowUp" : "arrowDown"} size={14} /></button>
+    <button type="button" className="du-conversation-flow-way" data-shown={gone ? true : undefined} inert={!gone} onClick={onBack}><Icon name="undo" size="md" />{words.back}</button>
+    <button type="button" className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}><StateMark state="needs-you" size="xs" />{say.states["needs-you"]}<Icon name={asks === "above" ? "arrowUp" : "arrowDown"} size="sm" /></button>
     <button type="button" className="du-conversation-flow-way du-conversation-flow-latest" data-shown={latest || undefined} inert={!latest} onClick={onLatest}><Icon name="arrowDown" />{unseen > 0 ? say.flow.unseen(unseen) : <span className="du-foundation-hidden">{say.flow.latest}</span>}</button>
   </div>;
 }

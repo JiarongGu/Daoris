@@ -5,11 +5,9 @@ import { cx, hueOf, initials } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./avatar.css";
 
-export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl" | number;
+export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 export type Presence = "online" | "busy" | "away" | "offline";
 
-const pixels = { xs: 20, sm: 24, md: 32, lg: 40, xl: 56 } as const;
-const toPixels = (size: AvatarSize) => (typeof size === "number" ? size : pixels[size]);
 
 const inks = { ink: ["var(--du-bg)", "var(--du-ink)"], neutral: ["var(--du-subtle)", "var(--du-muted)"] } as const;
 
@@ -36,18 +34,18 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
 export function Avatar({ name, src, icon, size = "md", shape = "circle", hue, presence, working, badge, decorative, className, style, ...rest }: AvatarProps) {
   const words = useWords();
   const [broken, setBroken] = useState<string>();
-  const px = toPixels(size);
   const tint = typeof hue === "string" ? inks[hue] : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
-  const letters = initials(name, px >= 36 ? 2 : 1);
+  const letters = initials(name, size === "lg" || size === "xl" ? 2 : 1);
   const spoken = presence ? `${name}，${words[presence]}` : name;
   return (
     <span {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": spoken })} {...rest}
+      data-size={size}
       className={cx("du-foundation-avatar", `du-foundation-avatar-${shape}`, className)}
-      style={{ "--_px": `${px}px`, "--_tint": tint[0], "--_soft": tint[1], ...style } as CSSProperties}>
+      style={{ "--_tint": tint[0], "--_soft": tint[1], ...style } as CSSProperties}>
       <span className="du-foundation-avatar-face">
         {src && broken !== src
           ? <img src={src} alt="" draggable={false} onError={() => setBroken(src)} />
-          : icon ? renderIcon(icon, Math.round(px * 0.56)) : <span className="du-foundation-avatar-letters" data-count={letters.length}>{letters}</span>}
+          : icon ? renderIcon(icon) : <span className="du-foundation-avatar-letters" data-count={letters.length}>{letters}</span>}
       </span>
       {working && (
         <svg className="du-foundation-avatar-orbit" viewBox="0 0 40 40" aria-hidden="true">
@@ -80,7 +78,7 @@ export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: dr
   const over = all.length - shown.length;
   const more = <span className="du-foundation-avatar-more" role="img" aria-label={words.others(over)}>+{over}</span>;
   return (
-    <span role="group" aria-label={label} {...rest} className={cx("du-foundation-avatars", className)} style={{ "--_px": `${toPixels(size)}px`, ...style } as CSSProperties}>
+    <span role="group" aria-label={label} {...rest} data-size={size} className={cx("du-foundation-avatars", className)} style={style}>
       {shown}
       {over > 0 && (drawMore ? drawMore(over) : hiddenNames?.length ? <Hint content={hiddenNames.join("、")}>{more}</Hint> : more)}
     </span>

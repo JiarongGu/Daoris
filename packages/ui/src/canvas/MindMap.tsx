@@ -14,6 +14,7 @@ import { StripRule, ToolButton, ToolStrip } from "./strip.tsx";
 import { canvasText, type CanvasText } from "./text.ts";
 import { viewTools } from "./tools.tsx";
 import type { CanvasChange, CanvasDocument, CanvasDropRule, CanvasNodeKinds, CanvasNodeProps, CanvasTone, Point, Size } from "./types.ts";
+import "./canvas.css";
 
 type Handled = "document" | "onChange" | "history" | "kinds" | "tools" | "dropRule" | "onKey" | "onMeasure" | "onEditEnd" | "onCopyData" | "onPasteData"
   | "onOpenNode" | "onOpenEdge" | "canConnect" | "onConnectBlank" | "edgeDefaults" | "snapToGrid" | "guides";
@@ -58,12 +59,12 @@ function TopicNode({ node, selected, editing, readOnly, update, finishEditing }:
       {folds && (
         <button type="button" tabIndex={-1} className="du-canvas-topic-fold" data-collapsed={collapsed ? "" : undefined}
           aria-label={collapsed ? words.topicUnfold(hidden) : words.topicFold} aria-expanded={!collapsed} onClick={toggle}>
-          {collapsed ? hidden : <Icon name="minus" size={12} />}
+          {collapsed ? hidden : <Icon name="minus" size="xs" />}
         </button>
       )}
       {selected && !readOnly && !editing && !collapsed && (
         <button type="button" tabIndex={-1} className="du-canvas-topic-add" data-past-fold={folds ? "" : undefined}
-          aria-label={words.topicChild} onClick={add}><Icon name="plus" size={14} /></button>
+          aria-label={words.topicChild} onClick={add}><Icon name="plus" size="sm" /></button>
       )}
     </div>
   );
@@ -417,18 +418,18 @@ function TopicBar({ tones }: { tones: readonly CanvasTone[] }) {
         {!coloring && (
           <>
             <StripRule />
-            {single && <ToolButton icon={<Icon name="plus" size={16} />} label={text.topicChild} shortcut="tab" onPress={() => actions.addChild(id)} />}
+            {single && <ToolButton icon={<Icon name="plus" size="md" />} label={text.topicChild} shortcut="tab" onPress={() => actions.addChild(id)} />}
             {single && !center && (
-              <ToolButton icon={<Icon name="arrowDown" size={16} />} label={text.topicSibling} shortcut="enter" onPress={() => actions.addSibling(id)} />
+              <ToolButton icon={<Icon name="arrowDown" size="md" />} label={text.topicSibling} shortcut="enter" onPress={() => actions.addSibling(id)} />
             )}
             {single && !center && at.topic.children.length > 0 && (
-              <ToolButton icon={<Icon name={at.topic.collapsed ? "expand" : "shrink"} size={16} />} shortcut="."
+              <ToolButton icon={<Icon name={at.topic.collapsed ? "expand" : "shrink"} size="md" />} shortcut="."
                 label={at.topic.collapsed ? text.topicUnfold(countTopics(at.topic)) : text.topicFold} onPress={() => actions.toggle(id)} />
             )}
             {!center && (
               <>
                 <StripRule />
-                <ToolButton icon={<Icon name="trash" size={16} />} label={text.remove} shortcut="delete" danger onPress={() => actions.remove(selection)} />
+                <ToolButton icon={<Icon name="trash" size="md" />} label={text.remove} shortcut="delete" danger onPress={() => actions.remove(selection)} />
               </>
             )}
           </>

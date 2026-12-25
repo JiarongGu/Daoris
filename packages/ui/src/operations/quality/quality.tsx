@@ -46,13 +46,13 @@ export function ReviewGate({ verdicts, version, title, onOpen, onAsk, onWaive, p
   return (
     <Card title={title ?? w.title} icon={gate.open ? "shieldCheck" : "shield"} tone={gate.open ? "success" : "neutral"} note={gate.open ? w.clear : verdicts.length ? w.waitingFor(gate.holding.length) : undefined} flush
       aside={pass && <Button size="sm" variant="solid" busy={act.busy === "pass"} disabledReason={gate.open ? undefined : w.notYet(gate.holding.map((one) => one.who.name))} onClick={() => act.run("pass", pass.onPass)}>{pass.label}</Button>}>
-      {!verdicts.length ? <Empty art={<Icon name="shield" size={24} />} title={w.none} description={w.noneDetail} /> : (
+      {!verdicts.length ? <Empty art={<Icon name="shield" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ul className="du-operations-verdicts">
           {verdicts.map((one) => {
             const stale = isStale(one, version) && one.state !== "running" && one.state !== "todo";
             const body = (
               <>
-                <span className="du-operations-verdict-mark" data-tone={stale ? "neutral" : verdictTone[one.state]}><Icon name={stale ? "history" : verdictIcon[one.state]} size={17} label={stale ? w.stale : w.states[one.state]} /></span>
+                <span className="du-operations-verdict-mark" data-tone={stale ? "neutral" : verdictTone[one.state]}><Icon name={stale ? "history" : verdictIcon[one.state]} size="md" label={stale ? w.stale : w.states[one.state]} /></span>
                 <span className="du-operations-verdict-words">
                   <span><Who who={one.who} role={one.angle} />{one.required === false && <Badge>{words.optional}</Badge>}</span>
                   <small>{stale ? w.staleDetail : one.text ?? w.states[one.state]}{!stale && !!one.open && <> · {w.open(one.open)}</>}{one.at !== undefined && <> · <When at={one.at} /></>}</small>
@@ -71,7 +71,7 @@ export function ReviewGate({ verdicts, version, title, onOpen, onAsk, onWaive, p
           })}
         </ul>
       )}
-      {act.problem && !open && <div style={{ padding: "8px 16px" }}><Problem onClose={act.clear}>{act.problem}</Problem></div>}
+      {act.problem && !open && <div style={{ padding: "var(--du-space-2) var(--du-space-4)" }}><Problem onClose={act.clear}>{act.problem}</Problem></div>}
       {onWaive && (
         <Dialog open={open} onOpenChange={setOpen} width="sm" busy={act.busy === "waive"} title={waiving && w.waiveTitle(waiving.who.name)} description={w.waiveDetail}
           onSubmit={() => { if (waiving && reason.trim()) act.run("waive", () => onWaive(waiving.id, reason.trim()), () => setOpen(false)); }}
@@ -98,7 +98,7 @@ export function RepairRounds({ rounds, most, onOpen }: RepairRoundsProps) {
   const tone: Record<NonNullable<typeof trend>, Tone> = { clear: "success", down: "success", flat: "warning", up: "danger" };
   return (
     <Card title={w.rounds} icon="refresh" note={last && w.roundNow(last.number, last.open)} aside={<>{trend && <Badge tone={tone[trend]}>{w.trends[trend]}</Badge>}{most !== undefined && last && <Badge tone={last.number >= most && last.open > 0 ? "danger" : "neutral"}>{w.most(last.number, most)}</Badge>}</>}>
-      {!rounds.length ? <Empty art={<Icon name="refresh" size={24} />} title={w.noRounds} /> : (
+      {!rounds.length ? <Empty art={<Icon name="refresh" size="xl" />} title={w.noRounds} /> : (
         <ol className="du-operations-rounds">
           {rounds.map((round) => {
             const said = w.roundIs(round.number, round.found, round.fixed, round.open);
@@ -144,11 +144,11 @@ export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, pa
   const why = !choice ? w.needChoice : choice.asks && !text.trim() ? w.needWords : undefined;
   return (
     <section className="du-operations du-operations-loop" data-tone="warning" role="alert">
-      <header><span className="du-operations-loop-mark"><Icon name="refresh" size={18} /></span><div><strong>{w.titles[finding.kind](finding.count)}</strong><p>{paused ? w.paused : w.still}</p></div></header>
+      <header><span className="du-operations-loop-mark"><Icon name="refresh" size="lg" /></span><div><strong>{w.titles[finding.kind](finding.count)}</strong><p>{paused ? w.paused : w.still}</p></div></header>
       <ol className="du-operations-loop-track" aria-label={w.evidence}>
         {evidence.map((one) => (
           <li key={one.id} data-result={one.result}>
-            <Icon name={one.result === "failed" ? "close" : one.result === "passed" ? "check" : "minus"} size={12} label={w.results[one.result]} />
+            <Icon name={one.result === "failed" ? "close" : one.result === "passed" ? "check" : "minus"} size="xs" label={w.results[one.result]} />
             <span><span>{one.text}</span>{(one.detail ?? one.sign) && <small className="du-operations-mono">{one.detail ?? one.sign}</small>}</span>
             <small>{one.open !== undefined && w.left(one.open)}{one.open !== undefined && one.at !== undefined && " · "}<When at={one.at} /></small>
           </li>
@@ -158,7 +158,7 @@ export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, pa
         {choices.map((one) => (
           <label key={one.id} className="du-operations-option">
             <input type="radio" name={name} checked={one.id === picked} disabled={!!one.disabled || !!act.busy} onChange={() => setPicked(one.id)} />
-            {one.icon && <Icon name={one.icon} size={17} />}
+            {one.icon && <Icon name={one.icon} size="md" />}
             <span className="du-operations-option-words"><span>{one.title}{one.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(one.disabled ?? one.detail) && <span>{one.disabled ?? one.detail}</span>}</span>
           </label>
         ))}

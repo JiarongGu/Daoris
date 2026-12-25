@@ -11,20 +11,24 @@ import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { fullTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
+import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, hueStyle, Marked, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
 import { SearchField, Segments } from "../parts/fields.tsx";
 import { MenuButton } from "../parts/menu.tsx";
 import type { ReportClaim, ClaimStatus, ResearchSource, SourceKind, SourceTrust } from "./types.ts";
+import "../parts/parts.css";
+import "../knowledge/knowledge.css";
+import "../projects/projects.css";
 import "./research.css";
 
 const kindIcon: Record<SourceKind, IconName> = { web: "globe", paper: "book", file: "fileText", conversation: "chat", data: "table" };
 const trustTone: Record<SourceTrust, Tone> = { primary: "success", secondary: "neutral", weak: "warning" };
 
 /** 来源的小方块。用站点名的首字和固定颜色，不去外面取图标。 */
-export function SourceMark({ source, size = 18 }: { source: ResearchSource; size?: number }) {
+export function SourceMark({ source, size = "xs" }: { source: ResearchSource; size?: AvatarSize }) {
   const from = source.site ?? source.title;
-  return <span className="du-context-source-mark" aria-hidden="true" style={{ ...hueStyle(source.hue ?? hueOf(from)), width: size, height: size, fontSize: size * 0.58 }}>{source.kind === "web" || source.kind === "paper" ? [...from][0]?.toUpperCase() : <Icon name={kindIcon[source.kind]} size={Math.round(size * 0.7)} />}</span>;
+  return <Avatar decorative shape="square" name={from} hue={source.hue ?? hueOf(from)} size={size} icon={source.kind === "web" || source.kind === "paper" ? undefined : kindIcon[source.kind]} />;
 }
 
 export interface SourceCardProps extends RootProps {
@@ -50,7 +54,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
   const title = <Marked text={source.title} query={query} />;
   return (
     <article id={id} className={cx("du-context", "du-context-source", className)} data-lit={lit || undefined} data-off={off || undefined}>
-      {number !== undefined ? <span className="du-context-source-no">{number}</span> : <SourceMark source={source} size={20} />}
+      {number !== undefined ? <span className="du-context-source-no">{number}</span> : <SourceMark source={source} size="xs" />}
       <div className="du-context-grow du-context-stack du-context-stack-tight">
         <div className="du-context-source-title">
           {onOpen ? <button type="button" className="du-context-link" onClick={() => onOpen(source)}>{title}</button> : source.url ? <a href={source.url} target="_blank" rel="noreferrer">{title}</a> : <span>{title}</span>}
@@ -109,7 +113,7 @@ export function SourceList({ sources, numbers, counts, litId, onOpen, onExclude,
         {sources.length > 5 && <SearchField label={w.search} value={query} onChange={setQuery} />}
         {sources.length > 0 && <Segments label={common.filter} value={which} onChange={setFilter} options={(["cited", "all", "rejected"] as const).filter((each) => each !== "cited" || numbers?.size).map((each) => ({ value: each, label: w.filters[each], count: sources.filter((source) => inside(source, each)).length }))} />}
       </div>
-      {shown.length === 0 ? <Empty art={<Icon name="globe" size={24} />} title={sources.length ? common.nothingFound(query) : w.empty} /> : (
+      {shown.length === 0 ? <Empty art={<Icon name="globe" size="xl" />} title={sources.length ? common.nothingFound(query) : w.empty} /> : (
         <ol className="du-context-lines">{shown.map((source) => <li key={source.id} data-source={source.id}><SourceCard source={source} number={numbers?.get(source.id)} cited={counts?.get(source.id)} query={query} lit={source.id === litId} onOpen={onOpen} onExclude={onExclude} /></li>)}</ol>
       )}
     </Section>
@@ -150,7 +154,7 @@ export function ClaimList({ claims, sources, numbers, onOpenSource, onShow, onRe
     <Section id={id} className={className} level={3} title={w.title} description={claims.length > 0 ? w.summary(claims.filter((claim) => claim.status === "verified").length, claims.length) : w.hint}>
       {claims.length > 0 && <Segments label={w.title} value={filter} onChange={setFilter} options={[{ value: "all", label: w.all, count: claims.length }, ...order.filter((status) => claims.some((claim) => claim.status === status)).map((status) => ({ value: status, label: w.states[status], count: claims.filter((claim) => claim.status === status).length }))]} />}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {claims.length === 0 ? <Empty art={<Icon name="shieldCheck" size={24} />} title={w.empty} /> : (
+      {claims.length === 0 ? <Empty art={<Icon name="shieldCheck" size="xl" />} title={w.empty} /> : (
         <ul className="du-context-lines">
           {shown.map((claim) => (
             <li key={claim.id} className="du-context-claimed">

@@ -8,6 +8,8 @@ import { DraftContext } from "../hooks/drafts.ts";
 import { Segments } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
+import "../styles/base.css";
+import "../styles/review.css";
 
 export interface ComposerProps {
   /** 说明这条评论写在哪里。 */
@@ -108,7 +110,7 @@ export function Composer({
       <div className="du-developer-composer-bar">
         {place && <span className="du-developer-composer-place" id={`${id}-place`}>{place}</span>}
         <span className="du-developer-tools">
-          {view === "write" && original && <IconButton size="xs" icon={<Icon name="suggest" size={14} />} label={words.insertSuggestion} onClick={suggest} />}
+          {view === "write" && original && <IconButton size="xs" icon={<Icon name="suggest" size="sm" />} label={words.insertSuggestion} onClick={suggest} />}
           <Segments
             label={words.composerView} value={view} onChange={setView}
             options={[{ value: "write", label: words.write }, { value: "preview", label: words.preview, disabled: !text.trim() }]}

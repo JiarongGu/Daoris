@@ -6,6 +6,8 @@ import { arcPath } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
 import { ChartTable, ChartViewContext } from "./frame.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export interface Slice { key: string; name: string; value: number; color?: DataColor }
 

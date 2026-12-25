@@ -125,7 +125,7 @@ export function LimitBoard({ accounts, sorted = true, aside, ...on }: LimitBoard
   const free = accounts.filter((one) => ["clear", "close"].includes(accountLevel(one, now))).length;
   return (
     <Card title={w.title} icon="bolt" note={accounts.length ? w.free(free, accounts.length) : undefined} aside={aside}>
-      {!accounts.length ? <Empty art={<Icon name="bolt" size={24} />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{(sorted ? byRoom(accounts, now) : accounts).map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
+      {!accounts.length ? <Empty art={<Icon name="bolt" size="xl" />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{(sorted ? byRoom(accounts, now) : accounts).map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
     </Card>
   );
 }
@@ -158,7 +158,7 @@ export function LimitNotice({ account, subject, choices, onChoose, onClose }: Li
   return (
     <section className="du-operations du-operations-limited" data-tone={spent ? "danger" : "warning"} role={spent ? "alert" : "status"}>
       <header>
-        <Icon name="bolt" size={17} />
+        <Icon name="bolt" size="md" />
         <div>
           <strong>{spent ? w.outTitle(account.maker) : w.closeTitle(account.maker, window?.value ?? formatShare(window?.used, locale, { empty: w.unread }), window?.label ?? "")}</strong>
           <p>{subject && (spent ? w.stopped(subject) : w.mayStop(subject))}{free !== undefined && <>{w.back(momentText(free, now, zone, locale))}</>}</p>
@@ -168,7 +168,7 @@ export function LimitNotice({ account, subject, choices, onChoose, onClose }: Li
       <ul>
         {choices.map((choice) => (
           <li key={choice.id}>
-            {choice.icon && <Icon name={choice.icon} size={17} />}
+            {choice.icon && <Icon name={choice.icon} size="md" />}
             <span><span>{choice.title}{choice.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(choice.disabled ?? choice.detail) && <small>{choice.disabled ?? choice.detail}</small>}</span>
             <Button size="sm" variant={choice.recommended ? "solid" : "outline"} aria-label={w.choose(choice.title)} busy={act.busy === choice.id} disabled={!!act.busy && act.busy !== choice.id} disabledReason={choice.disabled} onClick={() => act.run(choice.id, () => onChoose(choice.id))}>{w.thisWay}</Button>
           </li>
@@ -215,7 +215,7 @@ export function ResourcePanel({ resources = [], slots, onSlots, title, readAt }:
         )}
         {resources.map((one) => {
           const said = one.figure ?? formatShare(one.used, locale, { empty: w.unread });
-          return <div key={one.id} className="du-operations-limit"><div className="du-operations-limit-line"><span>{one.icon && <Icon name={one.icon} size={14} />}{one.label}</span><small className="du-operations-quiet">{said}</small></div><MeterTrack label={one.label} share={one.used} text={said} tone={toneOfShare(one.used, [0.8, 0.92], "info")} /></div>;
+          return <div key={one.id} className="du-operations-limit"><div className="du-operations-limit-line"><span>{one.icon && <Icon name={one.icon} size="sm" />}{one.label}</span><small className="du-operations-quiet">{said}</small></div><MeterTrack label={one.label} share={one.used} text={said} tone={toneOfShare(one.used, [0.8, 0.92], "info")} /></div>;
         })}
         <Problem onClose={act.clear}>{act.problem}</Problem>
       </div>

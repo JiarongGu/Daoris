@@ -59,7 +59,7 @@ export function OperationsCenter({ title, sections, section, defaultSection, onS
           <div role="tablist" aria-orientation="vertical" onKeyDown={move}>
             {sections.map((one) => (
               <button key={one.id} type="button" role="tab" data-section={one.id} id={`${id}-${one.id}`} aria-selected={one === here} aria-controls={`${id}-panel`} tabIndex={one === here ? 0 : -1} onClick={() => setNow(one.id)}>
-                <Icon name={one.icon} size={17} /><span>{one.label}</span>
+                <Icon name={one.icon} size="md" /><span>{one.label}</span>
                 {!!one.badge && <b data-urgent={one.urgent || undefined} data-dot={one.badge === true || undefined}>{one.badge === true ? "" : one.badge > 99 ? "99+" : one.badge}</b>}
               </button>
             ))}

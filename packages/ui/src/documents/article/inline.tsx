@@ -3,6 +3,7 @@ import { mentionText, plainText, type Inline } from "@daoris/documents";
 import { ArticleContext, MarksContext, type ArticleValue, type LeafMark } from "./context.ts";
 import { CitationMark, NoteReference } from "./notes.tsx";
 import { useDocumentWords } from "../words.tsx";
+import "./article.css";
 
 interface Cursor {
   at: number;

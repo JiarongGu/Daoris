@@ -17,7 +17,9 @@ import { rowAt, useVirtual } from "../core/virtual";
 import { MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
 import { useRows, type SelectionMode } from "./selection";
 import { rowHeights, Tick } from "./Tree";
+import "../core/tokens.css";
 import "./collections.css";
+import "../core/ghost.css";
 
 export interface ListItem<T = unknown> {
   id: string;
@@ -197,7 +199,7 @@ export function List<T = unknown>({
             const index = view.first + i;
             if (row.kind === "group") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-list-group" role="presentation"><span>{row.group.label}</span>{row.group.meta ?? <span className="du-navigation-list-count">{row.count}</span>}</div>;
             if (row.kind === "end") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-list-end" role="presentation">
-              {moreProblem ? <><Icon name="warning" /><span role="alert">{moreProblem}</span><button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={onLoadMore}>{labels.retry}</button></> : <><Spinner size={14} />{labels.loading}</>}</div>;
+              {moreProblem ? <><Icon name="warning" /><span role="alert">{moreProblem}</span><button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={onLoadMore}>{labels.retry}</button></> : <><Spinner size="sm" />{labels.loading}</>}</div>;
             const { item } = row, on = selected.includes(item.id), state: ListRowState = { selected: on, active: item.id === active, ranges: found.get(item.id) ?? [] };
             return <div key={row.id} ref={view.measure} id={`${id}-${item.id}`} data-row={item.id} data-index={index} role="option" aria-posinset={row.at + 1} aria-setsize={hasMore ? -1 : shown.length} aria-selected={selectionMode === "none" ? undefined : on}
               aria-disabled={item.disabled || undefined} className="du-navigation-row" data-active={state.active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.item.id === item.id ? "" : undefined}

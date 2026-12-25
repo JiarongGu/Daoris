@@ -10,8 +10,9 @@ import { useMediaWords } from "./core/words.tsx";
 import { SeekBar } from "./SeekBar.tsx";
 import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./transport.tsx";
 import { Waveform } from "./Waveform.tsx";
-import "./styles/picture.css";
+import "./styles/base.css";
 import "./styles/audio.css";
+import "./styles/picture.css";
 
 export interface AudioPlayerProps {
   /** 还没准备好时不给，播放器保持等待的样子。 */
@@ -99,7 +100,7 @@ export function AudioPlayer({
       ) : (
         <>
           <header>
-            <span className="du-media-audio-art" aria-hidden="true">{artwork ? <img src={artwork} alt="" draggable={false} /> : <Icon name="music" size={22} />}</span>
+            <span className="du-media-audio-art" aria-hidden="true">{artwork ? <img src={artwork} alt="" draggable={false} /> : <Icon name="music" size="xl" />}</span>
             <div>
               <h3>{title}</h3>
               <p aria-live="polite">{waiting ?? subtitle}</p>

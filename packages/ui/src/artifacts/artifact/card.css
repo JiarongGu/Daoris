@@ -1,14 +1,13 @@
-.du-artifacts-kind { display: inline-grid; flex: none; place-items: center; background-color: var(--du-muted); color: var(--du-subtle); }
 
 .du-artifacts-card {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--du-space-3h);
   width: 100%;
   max-width: 560px;
   min-height: 72px;
-  padding: 0 14px 0 0;
+  padding: 0 var(--du-space-3h) 0 0;
   overflow: hidden;
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-lg);
@@ -31,42 +30,41 @@
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--du-line);
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--du-radius-md) var(--du-radius-md) 0 0;
   background-color: var(--du-raised);
   box-shadow: var(--du-shadow-1);
   transform: rotate(-3deg);
   transition: transform var(--du-slow) var(--du-ease-spring);
 }
-.du-artifacts-card-sheet .du-artifacts-kind { margin-bottom: 10px; background: none; }
+.du-artifacts-card-sheet .du-foundation-avatar { margin-bottom: var(--du-space-2h); }
 .du-artifacts-card-sheet > :is(img, svg:not(.du-foundation-icon)) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .du-artifacts-card:not([data-still]):hover .du-artifacts-card-sheet { transform: rotate(-1deg) translateY(-4px); }
 .du-artifacts-card[data-status="generating"] .du-artifacts-card-sheet { animation: du-artifacts-breathe 1.8s ease-in-out infinite alternate; }
 @keyframes du-artifacts-breathe { to { transform: rotate(-2deg) translateY(-3px); } }
 
-.du-artifacts-card-text { flex: 1; min-width: 0; padding: 12px 0; }
-.du-artifacts-card-open, .du-artifacts-card-name { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; outline: none; background: none; color: inherit; font: inherit; font-weight: var(--du-weight-medium); line-height: 1.5; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.du-artifacts-card-text { flex: 1; min-width: 0; padding: var(--du-space-3) 0; }
+.du-artifacts-card-open, .du-artifacts-card-name { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; outline: none; background: none; color: inherit; font: inherit; font-weight: var(--du-weight-medium); line-height: var(--du-leading-normal); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .du-artifacts-card-open { cursor: pointer; }
 .du-artifacts-card-open::after { position: absolute; inset: 0; content: ""; }
-.du-artifacts-card p { display: flex; gap: 10px; margin: 1px 0 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.6; }
+.du-artifacts-card p { display: flex; gap: var(--du-space-2h); margin: 1px 0 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); }
 .du-artifacts-card p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .du-artifacts-card p > :last-child:not(:first-child) { flex: none; color: var(--du-faint); font-variant-numeric: tabular-nums; }
 .du-artifacts-card p > .du-artifacts-card-problem { color: var(--du-danger); white-space: normal; }
-.du-artifacts-card-acts { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 4px; }
+.du-artifacts-card-acts { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: var(--du-space-1); }
 .du-artifacts-card-meter { position: absolute; inset: auto 0 0; height: 2px; border-radius: 0; background: none; }
 
-.du-artifacts-card-sm { min-height: 52px; gap: 11px; font-size: var(--du-text-sm); }
+.du-artifacts-card-sm { min-height: 52px; gap: var(--du-space-3); font-size: var(--du-text-sm); }
 .du-artifacts-card-sm .du-artifacts-card-stand { width: 54px; }
-.du-artifacts-card-sm .du-artifacts-card-sheet { inset: 9px 10px -12px; border-radius: 5px 5px 0 0; }
-.du-artifacts-card-sm .du-artifacts-card-text { padding: 7px 0; }
+.du-artifacts-card-sm .du-artifacts-card-sheet { inset: 9px 10px -12px; border-radius: var(--du-radius-xs) var(--du-radius-xs) 0 0; }
+.du-artifacts-card-sm .du-artifacts-card-text { padding: var(--du-space-2) 0; }
 
 /* 正在进行的字：一道光慢慢扫过 */
 .du-artifacts-shimmer {
   background: linear-gradient(90deg, var(--du-subtle) 35%, var(--du-ink) 50%, var(--du-subtle) 65%) 0 0 / 240% 100%;
   background-clip: text;
   color: transparent;
-  animation: du-artifacts-shimmer 2.2s linear infinite;
+  animation: var(--du-motion-sweep);
 }
-@keyframes du-artifacts-shimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .du-artifacts-shimmer, .du-artifacts-card[data-status="generating"] .du-artifacts-card-sheet { animation: none; }

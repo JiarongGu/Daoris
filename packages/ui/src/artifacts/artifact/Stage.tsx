@@ -5,6 +5,8 @@ import { EmptyState, Meter } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactStatus, GenerationProgress, RuntimeProblem } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./stage.css";
+import "../core/controls.css";
+import "../revise/ask.css";
 
 export interface StageProblem {
   title?: string;
@@ -81,7 +83,7 @@ export function ArtifactStage({
       <div className="du-artifacts-stage-body" data-dim={dim || undefined}>{body}</div>
       {status === "generating" && (
         <div role="status" className="du-artifacts-stage-chip">
-          <Icon name="sparkle" size={14} />
+          <Icon name="sparkle" size="sm" />
           <span className="du-artifacts-shimmer">{progress?.label ?? t.card.generating}</span>
           {progress?.detail && <small>{progress.detail}</small>}
           {onStop && <Button size="xs" variant="soft" icon="stop" busy={act.busy} onClick={() => void act.run(onStop)}>{t.card.stop}</Button>}
@@ -89,7 +91,7 @@ export function ArtifactStage({
       )}
       {status === "stopped" && has && (
         <div role="status" className="du-artifacts-stage-chip">
-          <Icon name="circlePause" size={14} /><span>{act.problem ?? t.stage.partial}</span>
+          <Icon name="circlePause" size="sm" /><span>{act.problem ?? t.stage.partial}</span>
           {onResume && <Button size="xs" variant="soft" busy={act.busy} onClick={() => void act.run(onResume)}>{t.stage.resume}</Button>}
         </div>
       )}
@@ -108,7 +110,7 @@ function ProblemDetail({ text }: { text: string }) {
   const t = useArtifactWords();
   return (
     <details className="du-artifacts-problem">
-      <summary><Icon name="chevronRight" size={14} />{t.stage.detail}</summary>
+      <summary><Icon name="chevronRight" size="sm" />{t.stage.detail}</summary>
       <div><pre tabIndex={0}>{text}</pre><CopyButton value={text} size="xs" label={t.stage.copyDetail} /></div>
     </details>
   );
@@ -152,7 +154,7 @@ export function RuntimeProblems({ problems, onRepair, onOpenSource, onClear, def
     <section className="du-artifacts-runtime" aria-label={t.stage.runtime(total)} data-open={open || undefined}>
       <header>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name="warning" size={15} /><span key={bump} role="status">{t.stage.runtime(total)}</span><Icon name={open ? "chevronDown" : "chevronUp"} size={14} />
+          <Icon name="warning" size="md" /><span key={bump} role="status">{t.stage.runtime(total)}</span><Icon name={open ? "chevronDown" : "chevronUp"} size="sm" />
         </button>
         {onClear && <IconButton icon="close" label={t.stage.clearProblems} size="xs" onClick={onClear} />}
       </header>

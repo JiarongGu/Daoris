@@ -16,6 +16,7 @@ import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import { changeTime, draftTime, isBlank, timeDraft, timeSegments, TimeColumns, useLeft, type TimeDraft } from "./TimeField.tsx";
 import { ZonePicker } from "./ZonePicker.tsx";
+import "./styles/base.css";
 
 type DateDraft = { year: number | null; month: number | null; day: number | null };
 

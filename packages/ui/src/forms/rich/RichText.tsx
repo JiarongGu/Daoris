@@ -4,6 +4,8 @@ import { cx } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { isMention, numbersOf } from "./model.ts";
 import type { Block, Doc, Mention, Piece } from "./model.ts";
+import "../styles/base.css";
+import "../styles/rich.css";
 
 export interface RichTextProps {
   value: Doc;

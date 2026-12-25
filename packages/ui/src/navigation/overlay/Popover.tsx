@@ -5,6 +5,8 @@ import { IconButton } from "../../foundation/button.tsx";
 import type { Align, Side } from "../core/position";
 import { cx, useControlled, useEvent, useSlot } from "../core/react";
 import { Floating } from "./Floating";
+import "../core/tokens.css";
+import "./floating.css";
 
 export interface PopoverProps {
   /** The control it opens from. It stays the caller's own element. */

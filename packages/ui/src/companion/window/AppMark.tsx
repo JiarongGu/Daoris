@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { cx, hueOf, renderIcon } from "../base.ts";
+import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
+import { cx } from "../base.ts";
 import { sourceName } from "../core/material.ts";
 import type { SourceApp } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
@@ -7,20 +7,13 @@ import "./mark.css";
 
 export interface AppMarkProps {
   app: SourceApp;
-  /** 边长，像素。 */
-  size?: number;
+  size?: AvatarSize;
   className?: string;
 }
 
 /** 应用的小图标。没有图标时用名字的第一个字，同名同色。旁边总要写着名字，所以对读屏隐藏。 */
-export function AppMark({ app, size = 20, className }: AppMarkProps) {
-  const hue = app.hue ?? hueOf(app.name);
-  return (
-    <span aria-hidden="true" data-gone={app.state === "gone" || undefined} className={cx("du-companion-mark", className)}
-      style={{ "--_px": `${size}px`, "--_tint": `var(--du-hue-${hue})`, "--_soft": `var(--du-hue-${hue}-soft)` } as CSSProperties}>
-      {app.icon ? renderIcon(app.icon, Math.round(size * 0.64)) : [...app.name.trim()][0]?.toUpperCase()}
-    </span>
-  );
+export function AppMark({ app, size = "xs", className }: AppMarkProps) {
+  return <Avatar decorative shape="square" name={app.name} icon={app.icon} hue={app.hue} size={size} data-gone={app.state === "gone" || undefined} className={cx("du-companion-mark", className)} />;
 }
 
 export interface SourceChipProps {
@@ -37,7 +30,7 @@ export function SourceChip({ app, onPress, size = "md", className }: SourceChipP
   const state = app.state && words.gather.sources[app.state];
   const body = (
     <>
-      <AppMark app={app} size={size === "sm" ? 16 : 18} />
+      <AppMark app={app} size="xs" />
       <span className="du-companion-chip-words"><b>{app.name}</b>{app.title && <span>{app.title}</span>}</span>
       {state && <span className="du-companion-chip-state" data-state={app.state}>{state}</span>}
     </>

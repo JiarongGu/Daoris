@@ -2,6 +2,8 @@
 import { useImperativeHandle, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { cx, isComposing } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 export interface CommandInputHandle { focus: () => void; insert: (text: string) => void }
 

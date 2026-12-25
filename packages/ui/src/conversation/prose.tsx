@@ -20,7 +20,7 @@ export const InlineFilesContext = createContext<InlineFiles | undefined>(undefin
 function Picture({ src, alt }: { src: string; alt: string }) {
   const words = useWords(), [state, setState] = useState<"asked" | "shown" | "failed">("asked");
   if (state === "shown") return <img className="du-conversation-prose-shown" src={src} alt={alt} referrerPolicy="no-referrer" onError={() => setState("failed")} />;
-  return <button type="button" className="du-conversation-prose-picture" title={src} onClick={() => setState("shown")}><Icon name="image" size={15} />{state === "failed" ? words.pictureFailed : words.picture(alt)}</button>;
+  return <button type="button" className="du-conversation-prose-picture" title={src} onClick={() => setState("shown")}><Icon name="image" size="md" />{state === "failed" ? words.pictureFailed : words.picture(alt)}</button>;
 }
 
 const web = /^(?:https?|mailto):/i, scheme = /^[a-z][a-z\d+.-]+:/i, file = /^file:|^[^:]*\.[^:]*:\d+(?::\d+)?$/i;

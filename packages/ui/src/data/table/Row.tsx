@@ -6,6 +6,8 @@ import type { DataWords } from "../core/words.tsx";
 import { CellEdit, type EditState } from "./CellEdit.tsx";
 import { textOf, type TableItem } from "./items.ts";
 import type { PlacedColumn, TableLayout } from "./layout.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export function cellStyle<Row>(place: PlacedColumn<Row>): CSSProperties {
   return { width: place.width, ...(place.region === "left" && { left: place.inset }), ...(place.region === "right" && { right: place.inset }) };
@@ -64,21 +66,21 @@ function RowView<Row>(props: RowProps<Row>) {
 
   const content = (place: PlacedColumn<Row>): ReactNode => {
     if (place.special === "select") return group ? null : <Tick checked={selected} disabled={!selectable} readOnly tabIndex={-1} label={w.selectRow} />;
-    if (place.special === "expand") return group ? null : <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={expanded} aria-label={w.rowDetail}><Icon name="chevronRight" size={14} /></button>;
+    if (place.special === "expand") return group ? null : <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={expanded} aria-label={w.rowDetail}><Icon name="chevronRight" size="sm" /></button>;
     if (place.special === "actions") return group ? null : <button type="button" className="du-data-row-more" tabIndex={-1} aria-haspopup="menu" aria-label={w.rowActions}><Icon name="more" /></button>;
     const column = place.column!;
     if (group) {
       if (place.key !== treeKey) return column.summary?.(item.rows);
-      return <span className="du-data-group-name"><button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={item.open} aria-label={item.open ? w.collapse : w.expand}><Icon name="chevronRight" size={14} /></button>
+      return <span className="du-data-group-name"><button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={item.open} aria-label={item.open ? w.collapse : w.expand}><Icon name="chevronRight" size="sm" /></button>
         <strong>{item.label}</strong><span className="du-data-count">{item.rows.length}</span></span>;
     }
     if (edit?.column === place.key) return <CellEdit column={column} state={edit} onCommit={props.onEdit} onCancel={props.onEditCancel} />;
     const pending = saving?.get(place.key);
-    if (pending !== undefined) return <span className="du-data-saving"><span className="du-data-cell-text">{column.edit?.options?.find((option) => option.value === pending)?.label ?? pending}</span><Spinner size={12} /></span>;
+    if (pending !== undefined) return <span className="du-data-saving"><span className="du-data-cell-text">{column.edit?.options?.find((option) => option.value === pending)?.label ?? pending}</span><Spinner size="xs" /></span>;
     const shown = column.render ? column.render(item.row, { active: activeKey === place.key, selected, width: place.width }) : <span className="du-data-cell-text">{textOf(column, item.row, w.locale, w)}</span>;
     if (place.key !== treeKey || !tree) return shown;
-    return <span className="du-data-tree" style={{ paddingInlineStart: item.depth * 18 }}>
-      {item.branch ? <button type="button" className="du-data-fold" data-branch="" tabIndex={-1} aria-expanded={item.branch === "open"} aria-label={item.branch === "open" ? w.collapse : w.expand}><Icon name="chevronRight" size={14} /></button> : <span className="du-data-fold-space" />}
+    return <span className="du-data-tree" style={{ paddingInlineStart: item.depth * 16 }}>
+      {item.branch ? <button type="button" className="du-data-fold" data-branch="" tabIndex={-1} aria-expanded={item.branch === "open"} aria-label={item.branch === "open" ? w.collapse : w.expand}><Icon name="chevronRight" size="sm" /></button> : <span className="du-data-fold-space" />}
       {shown}
     </span>;
   };

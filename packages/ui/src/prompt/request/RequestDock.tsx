@@ -14,7 +14,7 @@ import { clockText, timeOf } from "../core/format.ts";
 import type { Handled, Moment, Participant, PermissionAnswer, PermissionChoice, PermissionData, QuestionAnswer, QuestionData } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { useAct } from "./useAct.ts";
-import "../../conversation/base.css";
+import "../styles/catalogue.css";
 import "../styles/request.css";
 
 const QUIET = 650;
@@ -66,9 +66,9 @@ function Choice({ index, label, detail, icon, chosen, multiple, busy, disabled, 
   const role = chosen === undefined ? {} : { role: multiple ? "checkbox" : "radio", "aria-checked": chosen };
   return (
     <button type="button" {...role} data-choice="" data-danger={danger || undefined} aria-disabled={disabled || undefined} aria-busy={busy || undefined} className="du-prompt-choice" onClick={() => { if (!disabled) onPress(); }}>
-      <kbd aria-hidden="true">{busy ? <Spinner size={12} /> : chosen ? <Icon name="check" size={13} /> : index < 10 ? index : ""}</kbd>
+      <kbd aria-hidden="true">{busy ? <Spinner size="xs" /> : chosen ? <Icon name="check" size="sm" /> : index < 10 ? index : ""}</kbd>
       <span><span>{label}{tag && <span className="du-prompt-tag">{tag}</span>}</span>{detail && <small>{detail}</small>}</span>
-      {icon && <Icon name={icon} size={15} />}
+      {icon && <Icon name={icon} size="md" />}
     </button>
   );
 }
@@ -119,9 +119,9 @@ export function RequestCard({ from, title, lead, about, waiting, deadline, risky
   return (
     <section ref={ref} data-request="" tabIndex={-1} aria-labelledby={id} className="du-prompt-request" data-risk={risky ? "high" : undefined} onKeyDown={onKeyDown}>
       <header>
-        <ParticipantMark who={from} size={24} />
+        <ParticipantMark who={from} size="sm" />
         <div><small>{lead ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id}>{title}</h3></div>
-        {risky && <span className="du-prompt-risk"><Icon name="warning" size={13} />{words.request.risk}</span>}
+        {risky && <span className="du-prompt-risk"><Icon name="warning" size="sm" />{words.request.risk}</span>}
         {until !== undefined && until > now && <time>{words.request.expires(clockText(until - now, words))}</time>}
       </header>
       {children}
@@ -187,14 +187,14 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, note
   return (
     <RequestCard from={from} title={title} about={about} waiting={waiting} deadline={deadline} risky={risk === "high"} onKeyDown={keys}>
       {reason && <p>{reason}</p>}
-      {target && <div className="du-prompt-request-target">{call && <Icon name={kinds[call.kind]} size={15} />}<code tabIndex={0}>{target}</code></div>}
+      {target && <div className="du-prompt-request-target">{call && <Icon name={kinds[call.kind]} size="md" />}<code tabIndex={0}>{target}</code></div>}
       {risk === "high" && warning && <p className="du-prompt-request-warning">{warning}</p>}
       {details && <><TextButton tone="neutral" trailing={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => setOpen(!open)} className="du-prompt-link">{open ? words.collapse : words.request.details}</TextButton>{open && <div className="du-prompt-request-details" tabIndex={0}>{details}</div>}</>}
       <div className="du-prompt-choices" role="group" aria-label={title}>
         {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} detail={choice.detail} danger={choice.effect === "allow" && risk === "high"} busy={pending === choice.id} disabled={pending !== ""} onPress={() => answer(choice)} />)}
       </div>
       {refusal && (
-        <label className="du-prompt-request-note"><Icon name="chat" size={14} />
+        <label className="du-prompt-request-note"><Icon name="chat" size="sm" />
           <input type="text" value={note} placeholder={words.request.note} aria-label={words.request.note} onChange={event => setNote(event.target.value)}
             onKeyDown={event => { if (event.key === "Enter" && !isComposing(event) && note.trim()) { event.preventDefault(); answer(refusal); } }} />
           {note.trim() && <TextButton tone="neutral" onClick={() => answer(refusal)} className="du-prompt-link">{refusal.label}<kbd>↵</kbd></TextButton>}
@@ -252,7 +252,7 @@ export function QuestionRequest({ questions, onSubmit }: QuestionRequestProps) {
         {question.delegable && <Choice index={question.options.length + 1} label={words.request.decide} disabled={pending !== ""} chosen={!!answer.delegated} multiple={question.multiple} onPress={() => { const all = set({ options: [], delegated: true }); if (!last) forward(all); }} />}
       </div>
       {question.open && (
-        <label className="du-prompt-request-note"><Icon name="edit" size={14} />
+        <label className="du-prompt-request-note"><Icon name="edit" size="sm" />
           <input type="text" value={answer.text ?? ""} placeholder={words.request.ownPlaceholder} aria-label={words.request.own}
             onChange={event => { const { delegated: _, ...rest } = answer; set({ ...rest, options: question.multiple ? answer.options : [], text: event.target.value }); }}
             onKeyDown={event => { if (event.key === "Enter" && !isComposing(event) && answered(answer)) { event.preventDefault(); forward(); } }} />

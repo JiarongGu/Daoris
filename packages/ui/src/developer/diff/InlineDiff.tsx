@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { cx } from "../../foundation/utils.ts";
 import { diffWords } from "../core/diff.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/diff.css";
 
 export function InlineDiff({ before, after, className }: { before: string; after: string; className?: string }) {
   const words = useWords();

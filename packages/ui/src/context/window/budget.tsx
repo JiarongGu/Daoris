@@ -8,6 +8,7 @@ import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Notice, Section } from "../parts/basics.tsx";
 import { Switch } from "../parts/fields.tsx";
 import { MenuButton } from "../parts/menu.tsx";
+import "../parts/parts.css";
 import "./window.css";
 
 export interface BudgetShare {

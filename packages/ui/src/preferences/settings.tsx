@@ -1,5 +1,6 @@
 import { Button } from "../foundation/button.tsx";
 import { useId, useState, type ReactNode } from "react";
+import "./preferences.css";
 
 export interface Scope {
   id: string;

@@ -1,5 +1,3 @@
-import "./canvas.css";
-
 export { Canvas, type CanvasProps } from "./Canvas.tsx";
 export { MindMap, MindMapBar, type MindMapProps } from "./MindMap.tsx";
 export {

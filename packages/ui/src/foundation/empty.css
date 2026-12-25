@@ -6,15 +6,15 @@
 .du-foundation-empty > .du-foundation-icon { color: var(--du-faint); }
 .du-foundation-empty-words { max-width: 42ch; min-width: 0; }
 .du-foundation-empty-words > p { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
-.du-foundation-empty-title { font-size: calc(15px * var(--du-scale, 1)); font-weight: var(--du-weight-medium); }
-.du-foundation-empty-page .du-foundation-empty-title { font-family: var(--du-font-display); font-size: var(--du-text-2xl); line-height: 1.4; }
+.du-foundation-empty-title { font-size: var(--du-text-lg); font-weight: var(--du-weight-medium); }
+.du-foundation-empty-page .du-foundation-empty-title { font-family: var(--du-font-display); font-size: var(--du-text-2xl); line-height: var(--du-leading-dense); }
 .du-foundation-empty-line .du-foundation-empty-title { color: var(--du-subtle); font-size: var(--du-text-sm); font-weight: var(--du-weight-normal); }
-.du-foundation-empty-description { margin-top: 4px !important; color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-foundation-empty-page .du-foundation-empty-description { margin-top: 8px !important; font-size: var(--du-text-md); }
+.du-foundation-empty-description { margin-top: var(--du-space-1) !important; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-foundation-empty-page .du-foundation-empty-description { margin-top: var(--du-space-2) !important; font-size: var(--du-text-md); }
 .du-foundation-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--du-space-2); }
 
 .du-foundation-empty-detail { width: min(100%, 460px); text-align: start; }
-.du-foundation-empty-detail > .du-foundation-disclosure-head { width: auto; margin-inline: auto; padding: 3px 8px; color: var(--du-subtle); font-size: var(--du-text-sm); }
+.du-foundation-empty-detail > .du-foundation-disclosure-head { width: auto; margin-inline: auto; padding: var(--du-space-1) var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-sm); }
 .du-foundation-empty-detail .du-foundation-disclosure-title { font-weight: var(--du-weight-normal); }
-.du-foundation-empty-detail .du-foundation-disclosure-body { padding: 8px 0 0; }
-.du-foundation-empty-detail pre { max-height: 180px; margin: 0 0 8px; padding: 10px 12px; overflow: auto; border-radius: var(--du-radius-sm); background-color: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); white-space: pre-wrap; }
+.du-foundation-empty-detail .du-foundation-disclosure-body { padding: var(--du-space-2) 0 0; }
+.du-foundation-empty-detail pre { max-height: 180px; margin: 0 0 var(--du-space-2); padding: var(--du-space-2h) var(--du-space-3); overflow: auto; border-radius: var(--du-radius-sm); background-color: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); white-space: pre-wrap; }

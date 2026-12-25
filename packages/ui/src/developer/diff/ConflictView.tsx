@@ -13,6 +13,8 @@ import { Blank, Segments } from "../parts/controls.tsx";
 import { LineText } from "../parts/line.tsx";
 import { MenuButton } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/diff.css";
 
 export type ConflictChoices = Readonly<Record<string, ConflictChoice | undefined>>;
 type Conflict = Extract<ConflictPart, { kind: "conflict" }>;
@@ -77,7 +79,7 @@ export function ConflictView({
     <section className={cx("du-developer-frame", "du-developer-conflicts", className)} data-size={size} aria-label={words.conflictsOf(path ?? "")} onKeyDown={press}>
       <header className="du-developer-toolbar">
         <div className="du-developer-title">
-          <Icon name="merge" size={15} />
+          <Icon name="merge" size="md" />
           {path && <span className="du-developer-path" title={path}><span>{splitPath(path).folder}</span><strong>{splitPath(path).name}</strong></span>}
           <span className="du-developer-meta" role="status">{result.remaining ? words.conflictsLeft(result.remaining, conflicts.length) : words.allChosen}</span>
         </div>
@@ -196,7 +198,7 @@ function ConflictCard({ part, index, count, choice, current, language, onChoose,
           {kept && (
             <div className="du-developer-conflict-kept">
               <header>
-                <Icon name="check" size={13} /><strong>{name === "own" ? words.ownVersion : words.willKeep}</strong>
+                <Icon name="check" size="sm" /><strong>{name === "own" ? words.ownVersion : words.willKeep}</strong>
                 <Button size="xs" variant="ghost" icon="undo" onClick={() => onChoose(undefined)}>{words.takeBack}</Button>
               </header>
               {(name === "own" || name === "both" || name === "both-reversed") && <Lines lines={kept} language={language} empty={words.nothingKept} />}

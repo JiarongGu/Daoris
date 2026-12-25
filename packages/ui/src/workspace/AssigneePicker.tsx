@@ -8,6 +8,8 @@ import { cx, isComposing } from "./internal/util.ts";
 import { Floating } from "./internal/Floating.tsx";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import { Avatar, AvatarStack, PersonLine } from "./People.tsx";
+import "./styles/base.css";
+import "./styles/people.css";
 
 export interface AssigneeOption extends Person {
   /** 推荐理由，例如「上次负责同类工作」。有理由的排在最前。 */
@@ -96,7 +98,7 @@ export function PeoplePalette({
   return (
     <div className="du-workspace-palette">
       <div className="du-workspace-palette-search">
-        <Icon name="search" size={14} />
+        <Icon name="search" size="sm" />
         <input
           ref={input}
           type="text"
@@ -146,7 +148,7 @@ export function PeoplePalette({
                     note={against ?? person.suggested ?? person.role}
                   />
                   {person.load && !against && <span className="du-workspace-palette-load">{person.load}</span>}
-                  <span className="du-workspace-palette-check">{chosen && <Icon name="check" size={14} />}</span>
+                  <span className="du-workspace-palette-check">{chosen && <Icon name="check" size="sm" />}</span>
                 </div>
               </div>
             );
@@ -217,7 +219,7 @@ export function AssigneePicker({
   const avatarSize = size === "lg" ? "md" : size === "sm" ? "xs" : "sm";
 
   const face = chosen.length === 0
-    ? <span className="du-workspace-unassigned"><Icon name="personAdd" size={14} /></span>
+    ? <span className="du-workspace-unassigned"><Icon name="personAdd" size="sm" /></span>
     : chosen.length === 1 && first
       ? <Avatar person={first} size={avatarSize} decorative />
       : <span aria-hidden="true" className="du-foundation-avatars">{chosen.slice(0, 3).map((person) => <Avatar key={person.id} person={person} size={avatarSize} decorative />)}</span>;
@@ -259,7 +261,7 @@ export function AssigneePicker({
       >
         {face}
         {appearance !== "avatar" && text}
-        {appearance === "field" && <Icon name="chevronDown" size={14} className="du-workspace-assignee-arrow" />}
+        {appearance === "field" && <Icon name="chevronDown" size="sm" className="du-workspace-assignee-arrow" />}
       </button>
       <Floating
         open={open}

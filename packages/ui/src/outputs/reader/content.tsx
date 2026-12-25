@@ -12,6 +12,8 @@ import { ChangeFiles } from "../parts/changes.tsx";
 import { useOutputParts, useOutputs } from "../provider.tsx";
 import type { OutputContent, OutputItem, OutputShown } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/reader.css";
 
 type Table = Extract<OutputContent, { type: "table" }>;
 type Row = Table["rows"][number];

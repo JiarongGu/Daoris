@@ -1,9 +1,9 @@
 .du-context-diff { overflow-wrap: anywhere; white-space: pre-wrap; }
-.du-context-diff ins { border-radius: 2px; background-color: var(--du-added); box-shadow: 0 0 0 1px var(--du-added); color: var(--du-ink); text-decoration: none; }
-.du-context-diff del { border-radius: 2px; background-color: var(--du-removed); box-shadow: 0 0 0 1px var(--du-removed); color: var(--du-subtle); text-decoration-color: color-mix(in srgb, var(--du-danger) 60%, transparent); }
+.du-context-diff ins { border-radius: var(--du-radius-xs); background-color: var(--du-added); box-shadow: 0 0 0 1px var(--du-added); color: var(--du-ink); text-decoration: none; }
+.du-context-diff del { border-radius: var(--du-radius-xs); background-color: var(--du-removed); box-shadow: 0 0 0 1px var(--du-removed); color: var(--du-subtle); text-decoration-color: color-mix(in srgb, var(--du-danger) 60%, transparent); }
 
 .du-context-rail { position: relative; display: grid; }
-.du-context-rail > li { position: relative; padding: 0 0 var(--du-space-4) 26px; }
+.du-context-rail > li { position: relative; padding: 0 0 var(--du-space-4) var(--du-space-6); }
 .du-context-rail > li:last-child { padding-bottom: 0; }
 .du-context-rail > li::before { content: ""; position: absolute; top: 20px; bottom: -4px; left: 7px; width: 1px; background-color: var(--du-line-strong); }
 .du-context-rail > li:last-child::before { display: none; }
@@ -13,7 +13,7 @@
 .du-context-rail-dot:has(svg)::before { display: none; }
 
 .du-context-revision { display: grid; gap: var(--du-space-1h); }
-.du-context-revision-text { padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius-sm); background-color: var(--du-sunken); font-size: var(--du-text-sm); line-height: 1.7; }
+.du-context-revision-text { padding: var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius-sm); background-color: var(--du-sunken); font-size: var(--du-text-sm); line-height: var(--du-leading); }
 
 .du-context-trail > li { padding-bottom: var(--du-space-3); }
 .du-context-trail-step { display: grid; gap: var(--du-space-1); font-size: var(--du-text-sm); }

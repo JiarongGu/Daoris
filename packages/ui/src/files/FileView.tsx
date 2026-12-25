@@ -176,7 +176,7 @@ const Row = memo(function Row(props: RowProps) {
     <>
       {entry.locked && (
         <span className="du-files-status" title={entry.lockedReason ?? "已锁住"}>
-          <Icon name="lock" size={13} />
+          <Icon name="lock" size="sm" />
           <span className="du-foundation-hidden">{entry.lockedReason ?? "已锁住"}</span>
         </span>
       )}
@@ -185,7 +185,7 @@ const Row = memo(function Row(props: RowProps) {
   );
   const star = (props.canFavorite || entry.favorite) && (
     <span className="du-files-star" data-part={props.canFavorite ? "favorite" : undefined} data-on={entry.favorite || undefined} title={props.canFavorite ? (entry.favorite ? "取消收藏" : "收藏") : "已收藏"}>
-      <Icon name="star" size={14} />
+      <Icon name="star" size="sm" />
       {entry.favorite && <span className="du-foundation-hidden">已收藏</span>}
     </span>
   );
@@ -1004,7 +1004,7 @@ export function FileView(props: FileViewProps) {
                           })
                         }
                       >
-                        <Icon name="chevronRight" size={12} />
+                        <Icon name="chevronRight" size="xs" />
                         <span>{group.label}</span>
                         <span className="du-files-group-count">{group.entries.length}</span>
                       </button>
@@ -1059,7 +1059,7 @@ export function FileView(props: FileViewProps) {
           })}
         {hasMore && !body && (
           <div ref={tail} className="du-files-view-more" role="presentation">
-            <Spinner size={14} />
+            <Spinner size="sm" />
             <span>正在取更多</span>
           </div>
         )}
@@ -1096,7 +1096,7 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
         const text = (
           <>
             <span className="du-files-head-label">{column.label}</span>
-            {active && <Icon name={sort.direction === "asc" ? "arrowUp" : "arrowDown"} size={12} />}
+            {active && <Icon name={sort.direction === "asc" ? "arrowUp" : "arrowDown"} size="xs" />}
           </>
         );
         /* 分隔线在两列之间，拖它改右边那一列；名字列占剩下的。 */

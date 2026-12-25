@@ -14,6 +14,8 @@ import { TextField } from "../inputs/Text.tsx";
 import { MultiSelect, Select } from "../select/Select.tsx";
 import type { Option } from "../select/options.ts";
 import { Segmented } from "../choice/Choice.tsx";
+import "../styles/base.css";
+import "../styles/combine.css";
 
 export interface InputGroupProps extends ControlProps {
   className?: string;
@@ -108,7 +110,7 @@ export function ListEditor<T>(props: ListEditorProps<T>) {
           >
             {value.map((item, at) => (
               <li key={keyOf?.(item, at) ?? ids.current[at]} className="du-forms-row" {...order.item(at)}>
-                {sortable && !still ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size={14} /></button> : null}
+                {sortable && !still ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size="sm" /></button> : null}
                 <div className="du-forms-row-body">
                   {renderItem(item, (next) => put(value.map((one, index) => (index === at ? next : one)), ids.current, "type"), { index: at, disabled: still })}
                 </div>

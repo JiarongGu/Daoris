@@ -10,7 +10,6 @@ import { isComposing } from "../../foundation/utils.ts";
 import { agoText, clockText, timeOf } from "../core/format.ts";
 import type { Moment, Participant } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
-import "../../conversation/base.css";
 import "../styles/request-list.css";
 
 export interface RequestItem {
@@ -86,7 +85,7 @@ export function RequestList({ items, title, openId, onOpenChange, onEmpty, child
     const left = item.deadline === undefined ? 0 : timeOf(item.deadline) - now;
     return (
       <button type="button" className="du-prompt-requests-line" onClick={() => go(item.id)}>
-        <ParticipantMark who={item.from} size={24} />
+        <ParticipantMark who={item.from} size="sm" />
         <span className="du-prompt-requests-words">
           <span><b>{item.title}</b>{item.status && <em>{item.status}</em>}</span>
           {(item.about || item.preview) && <small>{[item.about, item.preview].filter(Boolean).join(" · ")}</small>}

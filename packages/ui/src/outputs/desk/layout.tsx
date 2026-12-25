@@ -13,6 +13,8 @@ import { useOutputParts, useOutputs } from "../provider.tsx";
 import { useWords } from "../words.ts";
 import { OutputDesk } from "./desk.tsx";
 import { OutputStrip } from "./strip.tsx";
+import "../styles/parts.css";
+import "../styles/desk.css";
 
 const ROOM = 380, LIST = 360;
 

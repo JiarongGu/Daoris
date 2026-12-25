@@ -6,6 +6,7 @@ import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSou
 import { Dialog } from "../core/overlay.tsx";
 import { Meter, Notice } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
+import "../core/controls.css";
 import "./export.css";
 
 export interface ExportFormat {
@@ -94,7 +95,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
     return (
       <Dialog open={open} onClose={onClose} size="sm" title={t.export.done} footer={<>{onReset && <Button variant="ghost" onClick={onReset}>{t.export.again}</Button>}{doneActions}<Button variant="solid" onClick={onClose}>{t.common.done}</Button></>}>
         <div className="du-artifacts-export-done">
-          <span><Icon name="check" size={22} /></span>
+          <span><Icon name="check" size="xl" /></span>
           <div><strong>{job.file}</strong><small>{[job.bytes === undefined ? undefined : formatBytes(job.bytes, shared.locale), job.note].filter(Boolean).join(" · ")}</small></div>
         </div>
       </Dialog>
@@ -229,8 +230,8 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
               }}>
               {places.map((item) => (
                 <button key={item.id} type="button" role="radio" data-place={item.id} aria-checked={item.id === place} disabled={act.busy || Boolean(item.disabledReason)} tabIndex={item.id === place ? 0 : -1} title={item.disabledReason}
-                  style={{ paddingInlineStart: 10 + (item.depth ?? 0) * 18 }} onClick={() => setPlace(item.id)}>
-                  {renderIcon(item.icon ?? (item.id === place ? "folderOpen" : "folder"), 16)}<span>{item.label}</span>{(item.disabledReason ?? item.detail) && <small>{item.disabledReason ?? item.detail}</small>}
+                  style={{ paddingInlineStart: 8 + (item.depth ?? 0) * 16 }} onClick={() => setPlace(item.id)}>
+                  {renderIcon(item.icon ?? (item.id === place ? "folderOpen" : "folder"), "md")}<span>{item.label}</span>{(item.disabledReason ?? item.detail) && <small>{item.disabledReason ?? item.detail}</small>}
                 </button>
               ))}
             </div>

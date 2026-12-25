@@ -11,6 +11,8 @@ import { useAction } from "./internal/hooks.ts";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import { Floating } from "./internal/Floating.tsx";
 import { MenuButton } from "./internal/Menu.tsx";
+import "./styles/base.css";
+import "./styles/people.css";
 
 export interface Duty {
   value: string;
@@ -92,7 +94,7 @@ export function Participants({
       </Floating>
       {action.error && <Notice onDismiss={action.clear}>{action.error}</Notice>}
       {loading ? <Skeleton rows={3} label="正在载入参与者" /> : people.length === 0 ? (
-        <Empty art={<Icon name="person" size={20} />} title="还没有人加入" description="加入之后，各自的分工会显示在这里。" />
+        <Empty art={<Icon name="person" size="lg" />} title="还没有人加入" description="加入之后，各自的分工会显示在这里。" />
       ) : (
         <ul className="du-workspace-list">
           {people.map((person) => {
@@ -112,7 +114,7 @@ export function Participants({
                       },
                     }))}>
                     {duty?.label ?? "未定"}
-                    <Icon name="chevronDown" size={12} />
+                    <Icon name="chevronDown" size="xs" />
                   </MenuButton>
                 ) : duty && <span className="du-workspace-duty">{duty.label}</span>}
                 {!readOnly && onRemove && (

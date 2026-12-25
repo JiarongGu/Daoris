@@ -11,6 +11,8 @@ import { Fold, Notice, Section } from "../parts/basics.tsx";
 import { Area, Check, Field, Input, OptionCards } from "../parts/fields.tsx";
 import { Choice } from "../parts/menu.tsx";
 import type { ResearchDepth } from "./types.ts";
+import "../parts/parts.css";
+import "../projects/projects.css";
 import "./research.css";
 
 export interface ResearchPlace { id: string; label: string; description?: string; icon?: IconSource; /** 用不了的原因，例如没连接。 */ blocked?: string }
@@ -63,10 +65,10 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
         <legend>{w.sources}</legend>
         {places.map((place) => (
           <Check key={place.id} label={place.label} disabled={Boolean(place.blocked)} checked={!place.blocked && request.places.includes(place.id)} onChange={(on) => set({ places: on ? [...request.places, place.id] : request.places.filter((each) => each !== place.id) })}>
-            {place.icon && <span className="du-context-faint">{renderIcon(place.icon, 16)}</span>}<span>{place.label}{(place.blocked ?? place.description) && <span className="du-context-note">{place.blocked ?? place.description}</span>}</span>
+            {place.icon && <span className="du-context-faint">{renderIcon(place.icon, "md")}</span>}<span>{place.label}{(place.blocked ?? place.description) && <span className="du-context-note">{place.blocked ?? place.description}</span>}</span>
           </Check>
         ))}
-        {tried && request.places.length === 0 && <p role="alert" className="du-context-field-error"><Icon name="alert" size={14} />{w.noSource}</p>}
+        {tried && request.places.length === 0 && <p role="alert" className="du-context-field-error"><Icon name="alert" size="sm" />{w.noSource}</p>}
       </fieldset>
       <Fold summary={w.more} open={request.since !== "any" || request.only.length + request.avoid.length > 0 || undefined}>
         <div className="du-context-stack">
@@ -171,7 +173,7 @@ export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => 
                 if (to !== drag.to) setDrag({ ...drag, to });
               }}
               onPointerUp={() => { if (drag) move(at, drag.to); setDrag(undefined); }} onPointerCancel={() => setDrag(undefined)} onLostPointerCapture={() => setDrag(undefined)}>
-              <Icon name="drag" size={15} />
+              <Icon name="drag" size="md" />
             </button>
             <span className="du-context-plan-no" aria-hidden="true">{at + 1}</span>
             <Area aria-label={`${w.title} ${at + 1}`} minRows={1} maxRows={5} value={step.text} placeholder={w.placeholder} onChange={(event) => onChange(steps.map((each) => (each.id === step.id ? { ...each, text: event.target.value.replaceAll("\n", " ") } : each)))}

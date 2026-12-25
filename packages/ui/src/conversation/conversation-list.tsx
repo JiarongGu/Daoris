@@ -481,7 +481,7 @@ export function ConversationList({
   // a line of its own then. Later it is a button beside the word.
   const leads = shelf !== undefined && (shelf === 0 || !tops.length), opener = onOpenProject && lines.length > 0 && <IconButton size="xs" icon="folderPlus" label={own.openProject} onClick={onOpenProject} />;
   const head = shelf !== undefined && [!leads && <h3 key="projects" className="du-conversation-list-label"><span>{own.projects}</span>{opener}</h3>,
-    !lines.length && (onOpenProject ? <button key="none" type="button" className="du-conversation-list-open" onClick={onOpenProject}><span className="du-conversation-row-mark" aria-hidden="true"><Icon name="folderPlus" size={15} /></span><span>{own.openProject}</span></button>
+    !lines.length && (onOpenProject ? <button key="none" type="button" className="du-conversation-list-open" onClick={onOpenProject}><span className="du-conversation-row-mark" aria-hidden="true"><Icon name="folderPlus" size="md" /></span><span>{own.openProject}</span></button>
       : <p key="none" className="du-conversation-list-hollow">{own.noProjects}</p>)];
   const blank = onCreate && showCreateButton ? <div className="du-conversation-list-none"><b>{say.empty}</b><Button size="sm" icon="plus" onClick={() => onCreate({})}>{say.create}</Button></div> : <p className="du-conversation-list-hollow">{say.empty}</p>;
   // Projects at rest have nothing to say, and there can be dozens. One alone would take the same room as the line for it.
@@ -516,7 +516,7 @@ export function ConversationList({
   return <nav className="du-conversation du-conversation-list" data-size={scale} data-picking={picking || undefined} data-carrying={carrying ? true : undefined} aria-label={label ?? say.label}>
     {(fielded || leads || findable || arranging || creating) && <div ref={top} className="du-conversation-list-top">
       {!fielded && <><h3>{leads ? own.projects : say.label}</h3>{leads && opener}{findable && <IconButton size="xs" icon="search" label={finds} data-tool="search" onClick={toField} onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); (all()[0] ?? stops()[0])?.focus(); } }} />}</>}
-      {fielded && <div className="du-conversation-list-search" onBlur={event => { if (!query && document.activeElement !== field.current && !event.currentTarget.contains(event.relatedTarget)) setSeeking(false); }}><Icon name="search" size={15} /><input ref={field} autoFocus={seeking} onFocus={() => setSeeking(true)} type="text" role="searchbox" value={query} placeholder={finds} aria-label={finds} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+      {fielded && <div className="du-conversation-list-search" onBlur={event => { if (!query && document.activeElement !== field.current && !event.currentTarget.contains(event.relatedTarget)) setSeeking(false); }}><Icon name="search" size="md" /><input ref={field} autoFocus={seeking} onFocus={() => setSeeking(true)} type="text" role="searchbox" value={query} placeholder={finds} aria-label={finds} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
         if (composing(event)) return;
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (query) setQuery(""); else { leaving.current = true; setSeeking(false); } }
         if (event.key === "ArrowDown") { event.preventDefault(); ((asking ? undefined : all()[0]) ?? stops()[0])?.focus(); }
@@ -543,22 +543,22 @@ export function ConversationList({
               <PlaceLine key={place.id} place={place} name={called(place.id)} holds={holds} query={wanted} say={own} onGo={() => goTo(place.id)} onCreate={onCreate && (() => onCreate({ project: place.id }))} />)}</ul>
               {spots.length > placesFirst + (longer.places ?? 0) && <div className="du-conversation-list-rest"><button type="button" className="du-conversation-list-more" onClick={() => setLonger({ ...longer, places: most })}>{words.showMore(Math.min(most, spots.length - placesFirst))}</button></div>}</section>}
             {found.length > 0 && <section data-found data-enter={!toSpot || undefined}><h3><span>{say.results(found.length)}</span></h3><ul>{found.slice(0, (longer.found ?? 0) + most * 2).map(item => row(item))}</ul>{found.length > (longer.found ?? 0) + most * 2 && <div className="du-conversation-list-rest"><button type="button" className="du-conversation-list-more" onClick={() => setLonger({ ...longer, found: (longer.found ?? 0) + most * 2 })}>{words.showMore(Math.min(most * 2, found.length - (longer.found ?? 0) - most * 2))}</button></div>}</section>}
-            {searching ? <p className="du-conversation-list-searching" role="status"><Spinner size={13} />{own.searching}</p>
+            {searching ? <p className="du-conversation-list-searching" role="status"><Spinner size="sm" />{own.searching}</p>
               : !found.length && !spots.length && !(hits && hasMore) && <div className="du-conversation-list-none" role="status"><b>{say.noResults(wanted.trim())}</b><p>{say.noResultsDetail}</p>{filtered(view) && <Button size="sm" onClick={() => change({ ...view, show: "all", projects: [] })}>{own.reset}</Button>}</div>}</>
           : !items.length && !sections.length && !head ? <>{making}{blank}</>
           : <>
             {filtered(view) && !seen.length && <div className="du-conversation-list-none" role="status"><b>{own.nothing}</b><p>{own.nothingDetail}</p><Button size="sm" onClick={() => change({ ...view, show: "all", projects: [] })}>{own.reset}</Button></div>}
             {lastOwn < 0 && making}
             {tops.flatMap((one, n) => [n === shelf && head, !tucked.has(one.id) && drawn(one), making && n === lastOwn && making,
-              one === lines.at(-1) && asleep.length > 1 && <button key="asleep" type="button" className="du-conversation-list-open" onClick={() => setLonger({ ...longer, projects: tucked.size && 1 })}><span className="du-conversation-row-mark" aria-hidden="true"><Icon name={tucked.size ? "chevronDown" : "chevronUp"} size={13} /></span><span>{tucked.size ? own.moreProjects(tucked.size) : own.fewerProjects}</span></button>])}
+              one === lines.at(-1) && asleep.length > 1 && <button key="asleep" type="button" className="du-conversation-list-open" onClick={() => setLonger({ ...longer, projects: tucked.size && 1 })}><span className="du-conversation-row-mark" aria-hidden="true"><Icon name={tucked.size ? "chevronDown" : "chevronUp"} size="sm" /></span><span>{tucked.size ? own.moreProjects(tucked.size) : own.fewerProjects}</span></button>])}
             {shelf === -1 && head}
           </>}
         {status === "ready" && (asking ? !!hits && !searching : true) && hasMore && onLoadMore && <Button size="sm" variant="ghost" className="du-conversation-list-load" busy={more.busy} onClick={() => void more.run()}>{say.loadMore}</Button>}
       </div>
-      {where && !carrying && <button type="button" className="du-conversation-list-locate" data-side={where} onClick={() => { if (current) { refocus.current = current; reveal(current); } }}><Icon name={where === "above" ? "arrowUp" : where === "below" ? "arrowDown" : "target"} size={13} />{own.locate}</button>}
+      {where && !carrying && <button type="button" className="du-conversation-list-locate" data-side={where} onClick={() => { if (current) { refocus.current = current; reveal(current); } }}><Icon name={where === "above" ? "arrowUp" : where === "below" ? "arrowDown" : "target"} size="sm" />{own.locate}</button>}
       {/* Laid over the list, so that nothing moves under the pointer as a drag begins. */}
-      {carrying && !groups.some(({ kind }) => kind === "pinned") && <div className="du-conversation-list-zone" data-drop="pinned" data-over={over === "pinned" || undefined}><Icon name="pin" size={14} />{own.dropPin}</div>}
-      {carrying && <div className="du-conversation-list-zone" data-drop="new" data-over={landing?.on === "new" || undefined}><Icon name="folderPlus" size={14} />{own.dropNew}</div>}
+      {carrying && !groups.some(({ kind }) => kind === "pinned") && <div className="du-conversation-list-zone" data-drop="pinned" data-over={over === "pinned" || undefined}><Icon name="pin" size="sm" />{own.dropPin}</div>}
+      {carrying && <div className="du-conversation-list-zone" data-drop="new" data-over={landing?.on === "new" || undefined}><Icon name="folderPlus" size="sm" />{own.dropNew}</div>}
     </div>
     {failure && <div className="du-conversation-list-note"><Problem>{failure}</Problem></div>}
     {picking ? <div className="du-conversation-list-note" role="group" aria-label={say.selected(picked.size)}>{sure ? <><span>{say.confirmRemove(picked.size)}</span><Problem>{remove.problem}</Problem><div className="du-conversation-acts"><Button size="xs" tone="danger" busy={remove.busy} onClick={() => void remove.run([...picked]).then(done => { if (done) setPicked(new Set()); })}>{say.remove}</Button><Button size="xs" variant="ghost" autoFocus onClick={() => setSure(false)}>{words.cancel}</Button></div></>

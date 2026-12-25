@@ -6,6 +6,7 @@ import { Shortcut } from "../../foundation/shortcut.tsx";
 import { cx, isComposing } from "../../foundation/utils.ts";
 import type { ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/controls.css";
 import "../styles/menu.css";
 
 export interface EntryMenuProps {
@@ -76,12 +77,12 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
       <button key={entry.id} type="button" role={role} tabIndex={-1} data-id={entry.id} data-label={entry.label} {...(entry.id === first ? { "data-autofocus": "" } : {})} className={cx("du-prompt-menu-item", "danger" in entry && entry.danger && "du-prompt-menu-danger")}
         aria-disabled={off ? true : undefined} {...(entry.type === "switch" ? { "aria-checked": entry.on } : {})} {...(nested(entry) ? { "aria-haspopup": "menu" as const } : {})}
         onPointerMove={event => { if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); }} onClick={press}>
-        <span className="du-prompt-menu-icon">{renderIcon(entry.icon, 17)}</span>
+        <span className="du-prompt-menu-icon">{renderIcon(entry.icon, "md")}</span>
         <span className="du-prompt-menu-text"><span>{entry.label}</span>{(off ?? entry.detail) && <small>{off ?? entry.detail}</small>}</span>
         {"shortcut" in entry && entry.shortcut && <Shortcut keys={entry.shortcut} plain />}
         {(chosen ?? inner) !== undefined && <span className="du-prompt-menu-value">{chosen ?? inner}</span>}
         {entry.type === "switch" && <span className="du-prompt-switch" aria-hidden="true" />}
-        {nested(entry) && <Icon name="chevronRight" size={14} />}
+        {nested(entry) && <Icon name="chevronRight" size="sm" />}
       </button>
     );
   };
@@ -90,14 +91,14 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
     <div ref={list} role="menu" aria-label={parent?.label ?? label} className="du-prompt-menu" onKeyDown={keys}>
       {parent && (
         <button type="button" role="menuitem" tabIndex={-1} data-back="" data-label="" className="du-prompt-menu-back" aria-label={words.back} onClick={leave}>
-          <Icon name="chevronLeft" size={15} /><span>{parent.label}</span>
+          <Icon name="chevronLeft" size="md" /><span>{parent.label}</span>
         </button>
       )}
       {parent?.type === "choice" ? parent.options.map(option => (
         <button key={option.id} type="button" role="menuitemradio" tabIndex={-1} data-label={option.label} aria-checked={option.id === parent.value} aria-disabled={option.unavailable ? true : undefined} className="du-prompt-menu-item"
           onPointerMove={event => { if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); }}
           onClick={() => { if (option.unavailable) return; parent.onChange(option.id); leave(); }}>
-          <span className="du-prompt-menu-icon">{option.id === parent.value && <Icon name="check" size={16} />}</span>
+          <span className="du-prompt-menu-icon">{option.id === parent.value && <Icon name="check" size="md" />}</span>
           <span className="du-prompt-menu-text"><span>{option.label}</span>{(option.unavailable ?? option.detail) && <small>{option.unavailable ?? option.detail}</small>}</span>
         </button>
       )) : here.map(entry => entry.type === "line" ? <div key={entry.id} role="separator" className="du-prompt-menu-line" />

@@ -12,7 +12,9 @@ import { Dialog } from "../parts/dialog.tsx";
 import { Area } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
 import { MenuButton } from "../parts/menu.tsx";
+import "../parts/parts.css";
 import "./instructions.css";
+import "../window/window.css";
 
 export interface InstructionIssue {
   id: string;

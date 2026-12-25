@@ -81,10 +81,10 @@ export function VoiceCall(props: VoiceCallProps) {
       {onClose && <Button size={look === "bar" ? "sm" : "md"} onClick={onClose}>{words.close}</Button>}</>
   ) : (
     <>
-      {onMutedChange && <button type="button" className="du-prompt-call-act" aria-pressed={muted} aria-label={muted ? words.voice.unmute : words.voice.mute} title={muted ? words.voice.unmute : words.voice.mute} onClick={() => onMutedChange(!muted)}><span data-off={muted || undefined}><Icon name="microphone" size={look === "bar" ? 16 : 20} /></span></button>}
-      {look === "stage" && <button type="button" className="du-prompt-call-act" aria-pressed={showing} aria-label={words.voice.captions} title={words.voice.captions} onClick={() => { setOwn(!showing); onCaptionsChange?.(!showing); }}><Icon name="text" size={20} /></button>}
-      {onType && <button type="button" className="du-prompt-call-act" aria-label={words.voice.type} title={words.voice.type} onClick={onType}><Icon name="keyboard" size={look === "bar" ? 16 : 20} /></button>}
-      <button type="button" className="du-prompt-call-act du-prompt-call-end" aria-label={words.voice.hangUp} title={words.voice.hangUp} onClick={onHangUp}><Icon name="close" size={look === "bar" ? 16 : 20} /></button>
+      {onMutedChange && <button type="button" className="du-prompt-call-act" aria-pressed={muted} aria-label={muted ? words.voice.unmute : words.voice.mute} title={muted ? words.voice.unmute : words.voice.mute} onClick={() => onMutedChange(!muted)}><span data-off={muted || undefined}><Icon name="microphone" size={look === "bar" ? "md" : "lg"} /></span></button>}
+      {look === "stage" && <button type="button" className="du-prompt-call-act" aria-pressed={showing} aria-label={words.voice.captions} title={words.voice.captions} onClick={() => { setOwn(!showing); onCaptionsChange?.(!showing); }}><Icon name="text" size="lg" /></button>}
+      {onType && <button type="button" className="du-prompt-call-act" aria-label={words.voice.type} title={words.voice.type} onClick={onType}><Icon name="keyboard" size={look === "bar" ? "md" : "lg"} /></button>}
+      <button type="button" className="du-prompt-call-act du-prompt-call-end" aria-label={words.voice.hangUp} title={words.voice.hangUp} onClick={onHangUp}><Icon name="close" size={look === "bar" ? "md" : "lg"} /></button>
     </>
   );
   if (look === "bar") return (

@@ -42,7 +42,7 @@ export function ZoomControl({ value, scale = typeof value === "number" ? value :
   const choose = (next: ZoomLevel) => { onChange(next); setOpen(false); };
   const item = (next: ZoomLevel, label: string, chosen: boolean): ReactNode => (
     <button key={label} type="button" role="menuitemradio" aria-checked={chosen} tabIndex={-1} data-autofocus={chosen ? "" : undefined} onClick={() => choose(next)}>
-      <Icon name="check" size={14} />{label}
+      <Icon name="check" size="sm" />{label}
     </button>
   );
   const listed = steps.filter((step) => step >= 0.5 && step <= 4 && [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].includes(step));

@@ -61,7 +61,7 @@ function Story({ mode }: { mode: Mode }) {
         <nav className="du-outputs-demo-sessions" aria-label="会话">
           {sessions.map((one) => (
             <Button key={one.id} size="sm" variant="ghost" aria-current={one.id === session ? "page" : undefined}
-              trailing={live[one.id] ? <StatusDot tone="accent" size={6} live label="有事在进行" /> : undefined} onClick={() => setSession(one.id)}>
+              trailing={live[one.id] ? <StatusDot tone="accent" size="sm" live label="有事在进行" /> : undefined} onClick={() => setSession(one.id)}>
               {one.title}
             </Button>
           ))}

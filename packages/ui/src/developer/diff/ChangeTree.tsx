@@ -9,6 +9,8 @@ import { changeTree, type ChangeNode } from "../core/tree.ts";
 import { Blank, Segments } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
+import "../styles/base.css";
+import "../styles/review.css";
 
 export interface ChangeTreeProps {
   files: readonly FileChange[];
@@ -93,7 +95,7 @@ export function ChangeTree({
       {filterable && (
         <div className="du-developer-changes-bar">
           <label className="du-developer-filter-field">
-            <Icon name="filter" size={14} />
+            <Icon name="filter" size="sm" />
             <input
               value={text} placeholder={words.filterFiles} aria-label={words.filterFiles} onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
@@ -126,17 +128,17 @@ export function ChangeTree({
                 key={node.key} id={`${id}-${index}`} data-key={node.key} role="treeitem" aria-level={node.depth + 1} className="du-developer-change"
                 aria-selected={node.key === current} aria-expanded={node.kind === "folder" ? !closed.has(node.key) || !!text : undefined}
                 data-kind={node.kind} data-at={index === here || undefined} data-done={done || undefined}
-                style={{ paddingInlineStart: 8 + node.depth * 14 }} title={node.kind === "file" ? node.file.path : node.key}
+                style={{ paddingInlineStart: 8 + node.depth * 16 }} title={node.kind === "file" ? node.file.path : node.key}
                 onClick={() => { setAt(node.key); if (node.kind === "folder") toggle(node.key); else onSelect(node.file); }}
               >
                 {node.kind === "folder" ? (
-                  <><Icon name={closed.has(node.key) && !text ? "chevronRight" : "chevronDown"} size={13} /><Icon name="folder" size={14} /><span className="du-developer-change-name">{node.name}</span></>
+                  <><Icon name={closed.has(node.key) && !text ? "chevronRight" : "chevronDown"} size="sm" /><Icon name="folder" size="sm" /><span className="du-developer-change-name">{node.name}</span></>
                 ) : (
                   <>
                     <StatusMark status={node.file.status} />
                     <span className="du-developer-change-name">{node.name}{layout === "list" && node.folder && <small>{node.folder}</small>}</span>
-                    {count > 0 && <span className="du-developer-count" title={words.openComments(count)}><Icon name="chat" size={12} />{count}</span>}
-                    {done ? <span className="du-developer-change-done" role="img" aria-label={words.viewed}><Icon name="check" size={13} /></span>
+                    {count > 0 && <span className="du-developer-count" title={words.openComments(count)}><Icon name="chat" size="xs" />{count}</span>}
+                    {done ? <span className="du-developer-change-done" role="img" aria-label={words.viewed}><Icon name="check" size="sm" /></span>
                       : <DiffStat additions={node.file.additions} deletions={node.file.deletions} />}
                   </>
                 )}

@@ -1,10 +1,9 @@
-.du-companion-reply { display: grid; gap: 6px; min-width: 0; width: 100%; }
-.du-companion-reply-field { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.du-companion-reply { display: grid; gap: var(--du-space-1h); min-width: 0; width: 100%; }
+.du-companion-reply-field { display: flex; align-items: flex-end; gap: var(--du-space-1h); min-width: 0; }
 .du-companion-reply-field > :first-child { flex: 1; min-width: 0; }
-.du-companion-reply-ready { display: flex; flex-wrap: wrap; gap: 5px; }
-.du-companion-reply-ready > button { max-width: 100%; min-height: 26px; padding: 2px 10px; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-full); outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; font-size: var(--du-text-xs); text-align: start; }
+.du-companion-reply-ready { display: flex; flex-wrap: wrap; gap: var(--du-space-1); }
+.du-companion-reply-ready > button { max-width: 100%; min-height: var(--du-row-sm); padding: var(--du-space-half) var(--du-space-2h); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-full); outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; font-size: var(--du-text-xs); text-align: start; }
 .du-companion-reply-ready > button:hover { background-color: color-mix(in srgb, var(--du-surface), var(--du-ink) 5%); }
 .du-companion-reply-ready > button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
 .du-companion-reply-ready > button:disabled { color: var(--du-disabled); cursor: default; }
 .du-companion-reply-ready > button[data-going] { border-color: var(--du-accent-line); background-color: var(--du-accent-soft); color: var(--du-accent-ink); }
-@media (pointer: coarse) { .du-companion-reply-ready > button { min-height: 38px; } }

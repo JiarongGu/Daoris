@@ -1,6 +1,6 @@
 // 别的目录已经做好的部件都从这一处引入。对方改名或搬家时只改这个文件。
 export { announce } from "../../foundation/announce.ts";
-export { Avatar } from "../../foundation/avatar.tsx";
+export { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 export { Button, ConfirmButton, CopyButton, IconButton } from "../../foundation/button.tsx";
 export { Card, Facts, type Fact } from "../../foundation/card.tsx";
 export { Disclosure } from "../../foundation/disclosure.tsx";
@@ -8,7 +8,7 @@ export { Empty } from "../../foundation/empty.tsx";
 export { Banner, Callout, InlineMessage } from "../../foundation/feedback.tsx";
 export { Hint } from "../../foundation/hint.tsx";
 export { useControlled, useLatest, useRoving } from "../../foundation/hooks.ts";
-export { extendIcons, Icon, renderIcon, type IconName } from "../../foundation/icon.tsx";
+export { extendIcons, Icon, renderIcon, type IconName, type IconSize } from "../../foundation/icon.tsx";
 export { ProgressRing } from "../../foundation/loading.tsx";
 export { Spinner } from "../../foundation/spinner.tsx";
 export { Badge, Counter, Tag } from "../../foundation/status.tsx";

@@ -4,6 +4,7 @@ import { ProgressBar } from "../foundation/loading.tsx";
 import { Trouble } from "./controls.tsx";
 import { cx } from "./core/hooks.ts";
 import { useMediaWords } from "./core/words.tsx";
+import "./styles/base.css";
 import "./styles/picture.css";
 
 export interface PictureProps {

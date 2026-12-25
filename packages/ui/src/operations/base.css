@@ -9,16 +9,9 @@
   color: var(--du-ink);
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.55;
+  line-height: var(--du-leading-normal);
   text-align: start;
 }
-
-.du-operations *, .du-operations *::before, .du-operations *::after { box-sizing: border-box; }
-:where(.du-operations) :is(h2, h3, h4, p, ol, ul, dl, dd, pre) { margin: 0; padding: 0; }
-:where(.du-operations) :is(ol, ul) { list-style: none; }
-:where(.du-operations) :is(h2, h3, h4) { font-size: inherit; font-weight: var(--du-weight-strong); line-height: 1.45; }
-:where(.du-operations) :is(small) { font-size: var(--du-text-xs); }
-:where(.du-operations) :is(ins, del) { text-decoration: none; }
 
 /* 语气：给一块东西定下自己的字色、软底和边线，里面的部件跟着走 */
 .du-operations [data-tone="neutral"], .du-operations[data-tone="neutral"] { --_ink: var(--du-subtle); --_soft: var(--du-muted); --_edge: var(--du-line); --_fill: var(--du-subtle); }
@@ -31,52 +24,52 @@
 /* ---- 块 ---- */
 .du-operations-card {
   container: du-operations / inline-size;
-  padding: 14px 16px 16px;
+  padding: var(--du-space-3h) var(--du-space-4) var(--du-space-4);
   border: 1px solid var(--_edge);
   border-radius: var(--du-radius-lg);
   background-color: var(--du-surface);
 }
 
-.du-operations-card[data-flush] { padding: 14px 0 6px; }
-.du-operations-card[data-flush] > .du-operations-head { padding-inline: 16px; }
-.du-operations-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
-.du-operations-head-icon { display: inline-flex; margin-top: 2px; color: var(--_ink); }
+.du-operations-card[data-flush] { padding: var(--du-space-3h) 0 var(--du-space-1h); }
+.du-operations-card[data-flush] > .du-operations-head { padding-inline: var(--du-space-4); }
+.du-operations-head { display: flex; align-items: flex-start; gap: var(--du-space-2h); margin-bottom: var(--du-space-3); }
+.du-operations-head-icon { display: inline-flex; margin-top: var(--du-space-half); color: var(--_ink); }
 .du-operations-head-words { flex: 1; min-width: 0; }
 .du-operations-head-words > h3 { font-size: var(--du-text-md); overflow-wrap: anywhere; }
 .du-operations-head-words > p { color: var(--du-subtle); overflow-wrap: anywhere; }
-.du-operations-head-aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; max-width: 60%; }
+.du-operations-head-aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); max-width: 60%; }
 .du-operations-quiet { color: var(--du-subtle); }
 .du-operations-mono { font-family: var(--du-font-mono); font-size: 0.95em; overflow-wrap: anywhere; }
-.du-operations-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
-.du-operations-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.du-operations-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-2h); min-width: 0; }
+.du-operations-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
 .du-operations-label { color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
-.du-operations-stack { display: grid; gap: 14px; min-width: 0; }
+.du-operations-stack { display: grid; gap: var(--du-space-3h); min-width: 0; }
 .du-operations-stack > * { min-width: 0; }
 
 /* ---- 标签 ---- */
 /* ---- 时间与人 ---- */
 .du-operations-time { color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.du-operations-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.du-operations-who { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; max-width: 100%; vertical-align: middle; }
 .du-operations-who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .du-operations-who > small { overflow: hidden; color: var(--du-subtle); text-overflow: ellipsis; white-space: nowrap; }
-.du-operations-delta { display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.du-operations-delta { display: inline-flex; gap: var(--du-space-1h); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .du-operations-delta > ins { color: var(--du-success-ink); }
 .du-operations-delta > del { color: var(--du-danger-ink); }
 
 /* ---- 报错与空白 ---- */
-.du-operations-problem { display: flex; align-items: flex-start; gap: 7px; padding: 8px 10px !important; border-radius: var(--du-radius-sm); background-color: var(--du-danger-soft); color: var(--du-danger-ink); overflow-wrap: anywhere; }
-.du-operations-problem > svg { margin-top: 2.5px; }
+.du-operations-problem { display: flex; align-items: flex-start; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-2h) !important; border-radius: var(--du-radius-sm); background-color: var(--du-danger-soft); color: var(--du-danger-ink); overflow-wrap: anywhere; }
+.du-operations-problem > svg { margin-top: var(--du-space-half); }
 .du-operations-problem > span { flex: 1; min-width: 0; }
-.du-operations-problem > .du-foundation-button { margin: -2px -4px -2px 0; color: inherit; }
+.du-operations-problem > .du-foundation-button { margin: calc(var(--du-space-half) * -1) calc(var(--du-space-1) * -1) calc(var(--du-space-half) * -1) 0; color: inherit; }
 
 /* ---- 可以选的一行：地点、接手的人、恢复办法都用它 ---- */
-.du-operations-options { display: grid; gap: 6px; }
+.du-operations-options { display: grid; gap: var(--du-space-1h); }
 .du-operations-option {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--du-space-2h);
+  padding: var(--du-space-2h) var(--du-space-3);
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius);
   background-color: var(--du-surface);
@@ -89,18 +82,15 @@
 .du-operations-option:has(> input:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 2px; }
 .du-operations-option:has(> input:disabled) { background-color: transparent; color: var(--du-subtle); cursor: not-allowed; }
 .du-operations-option > input { position: absolute; opacity: 0; pointer-events: none; }
-.du-operations-option > svg, .du-operations-option-icon { flex: none; margin-top: 2px; color: var(--du-subtle); }
+.du-operations-option > svg, .du-operations-option-icon { flex: none; margin-top: var(--du-space-half); color: var(--du-subtle); }
 .du-operations-option-icon { display: inline-flex; }
 .du-operations-option:has(> input:checked) > :is(svg, .du-operations-option-icon) { color: var(--du-accent-ink); }
 .du-operations-option-words { display: grid; flex: 1; gap: 1px; min-width: 0; }
-.du-operations-option-words > :first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-weight: var(--du-weight-medium); }
+.du-operations-option-words > :first-child { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); font-weight: var(--du-weight-medium); }
 .du-operations-option-words > :not(:first-child) { color: var(--du-subtle); font-size: var(--du-text-xs); overflow-wrap: anywhere; }
 .du-operations-option-side { flex: none; color: var(--du-subtle); font-size: var(--du-text-xs); text-align: end; }
 
 .du-operations :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
-
-@keyframes du-operations-in { from { opacity: 0; transform: translateY(4px); } }
-@keyframes du-operations-breathe { 50% { opacity: 0.4; } }
 
 @media (forced-colors: active) {
   .du-operations-option:has(> input:checked) { outline: 2px solid Highlight; }

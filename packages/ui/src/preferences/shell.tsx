@@ -53,7 +53,7 @@ export function SettingsShell({ title, back, pages, page, onPageChange, id, acti
       <div className="du-preferences-rail">
         <div className="du-preferences-top">
           {back && <button type="button" className="du-preferences-back" title={back.label} aria-keyshortcuts={back.keys} onClick={back.onBack}>
-            {renderIcon("arrowLeft", 16)}<span>{back.label}</span>
+            {renderIcon("arrowLeft", "md")}<span>{back.label}</span>
           </button>}
           <h1>{title}</h1>
         </div>
@@ -61,7 +61,7 @@ export function SettingsShell({ title, back, pages, page, onPageChange, id, acti
           {pages.map((item, at) => <button key={item.id} type="button" role="tab" id={`${own}-${item.id}`} data-page={item.id}
             data-apart={at > 0 && item.group !== pages[at - 1]!.group || undefined} aria-selected={item === shown} aria-controls={own}
             tabIndex={item === shown ? 0 : -1} onClick={() => onPageChange(item.id)}>
-            {renderIcon(item.icon, 16)}
+            {renderIcon(item.icon, "md")}
             <span>{item.title}</span>
             {!!item.waiting && <Counter value={item.waiting} tone="warning" strong label={item.waitingLabel} />}
           </button>)}

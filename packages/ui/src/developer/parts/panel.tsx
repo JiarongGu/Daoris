@@ -2,6 +2,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useFloat } from "../../foundation/float.ts";
 import { cx } from "../../foundation/utils.ts";
+import "../styles/base.css";
 
 export function Panel({ anchor, label, onClose, children, className }: {
   anchor: HTMLElement; label: string; onClose: () => void; children: ReactNode; className?: string;

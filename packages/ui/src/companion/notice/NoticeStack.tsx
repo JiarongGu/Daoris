@@ -71,7 +71,7 @@ export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, onSnooze
   return (
     <article ref={card} tabIndex={0} data-notice={notice.id} data-kind={kind} aria-labelledby={`${id}-title`} aria-describedby={`${id}-from`} className={cx("du-companion-notice", className)} onKeyDown={keys}>
       <header>
-        <span className={cx("du-companion-notice-mark", `du-foundation-status-${look.tone}`)}>{icon ? renderIcon(icon, 15) : <Icon name={look.icon} size={15} />}</span>
+        <span className={cx("du-companion-notice-mark", `du-foundation-status-${look.tone}`)}>{icon ? renderIcon(icon, "md") : <Icon name={look.icon} size="md" />}</span>
         <span id={`${id}-from`} className="du-companion-notice-from">{[words.notice.kinds[kind], source?.name, from?.name].filter(Boolean).join(" · ")} · <Timestamp at={at} hint={false} /></span>
         <span className="du-companion-notice-tools">
           {later.length > 0 && <Menu label={words.notice.snooze} align="end" entries={later} trigger={<IconButton size="xs" icon="clock" label={words.notice.snooze} />} />}

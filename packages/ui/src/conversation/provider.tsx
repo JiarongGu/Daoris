@@ -1,5 +1,6 @@
 // The words, the size and the clock every component here reads. Without a provider: Chinese, medium, the machine's own clock.
 import { createContext, use, useMemo, type ReactNode } from "react";
+import type { AvatarSize } from "../foundation/avatar.tsx";
 import { DocumentWordsProvider } from "../documents/words.tsx";
 import { chinese, english, useWords as useSharedWords, WordsProvider } from "../foundation/words.tsx";
 import type { ConversationSize, Participant } from "./types";
@@ -13,7 +14,7 @@ export interface ConversationSettings {
   /** 把所有计时停在这一刻，截图和测试时用。 */
   now?: number;
   /** 画带 `face` 的那几位，size 是像素。同一个函数要一直用下去，换了才重画。 */
-  faces?: (who: Participant, size: number) => ReactNode;
+  faces?: (who: Participant, size: AvatarSize) => ReactNode;
 }
 
 const Settings = createContext<ConversationSettings>({ words: zh, locale: "zh-CN", size: "medium" });

@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { beginDrag } from "../core/drag";
 import { useLabels } from "../core/labels";
 import { clamp, cx, useEvent } from "../core/react";
+import "../core/tokens.css";
 import "./split.css";
 
 export type EdgePhase = "start" | "move" | "end" | "cancel";

@@ -26,6 +26,10 @@
 :root {
   color-scheme: light dark;
 
+  /* 字号和疏密各拨一个数，下面算出来的尺寸都跟着变 */
+  --du-scale: 1;
+  --du-tighten: 0px;
+
   /* ---------- 面 ---------- */
   --du-bg: light-dark(#ffffff, #1e2023);
   --du-surface: light-dark(#ffffff, #26282c);
@@ -92,7 +96,7 @@
 
   /* ---------- 代码与对比 ---------- */
   --du-code-bg: light-dark(#f7f8fa, #17181b);
-  --du-code-ink: light-dark(#2e2c27, #e5e8ec);
+  --du-code-ink: light-dark(#2a2d33, #e5e8ec);
   --du-code-comment: light-dark(#636c78, #adb2bb);
   --du-code-keyword: light-dark(#194db8, #a4c5ff);
   --du-code-string: light-dark(#4b6b2f, #b0c578);
@@ -110,21 +114,49 @@
   --du-found-now: light-dark(#f0a24f, #e0974a);
   --du-on-found-now: light-dark(#1b1d21, #24160a);
 
+  /* ---------- 不分日夜的面：图片和影片上，纸面上 ---------- */
+  --du-media: #101215;
+  --du-on-media: #ffffff;
+  --du-media-scrim: rgb(16 18 22 / 0.66);
+  --du-paper: #ffffff;
+  --du-on-paper: #1b1d21;
+
+  /* 终端十六色 */
+  --du-ansi-0: light-dark(#33373e, #868d98);
+  --du-ansi-1: light-dark(#b0271d, #f08d80);
+  --du-ansi-2: light-dark(#2d6a2f, #93c583);
+  --du-ansi-3: light-dark(#7a5600, #e2b65f);
+  --du-ansi-4: light-dark(#2354b4, #90b6f6);
+  --du-ansi-5: light-dark(#87308c, #d99fdf);
+  --du-ansi-6: light-dark(#0e6670, #7bc8cf);
+  --du-ansi-7: light-dark(#596070, #ccd1d9);
+  --du-ansi-8: light-dark(#636a77, #979ea9);
+  --du-ansi-9: light-dark(#c2332a, #ffa99c);
+  --du-ansi-10: light-dark(#357537, #aedb9f);
+  --du-ansi-11: light-dark(#875f00, #f3cd7c);
+  --du-ansi-12: light-dark(#2b60cc, #b0ccff);
+  --du-ansi-13: light-dark(#9a3b9f, #ebb9ef);
+  --du-ansi-14: light-dark(#13727d, #9adfe5);
+  --du-ansi-15: light-dark(#1b1d21, #f5f6f8);
+
   /* ---------- 圆角：外层用大的，里层用小一级的 ---------- */
   --du-radius-xs: 4px;
   --du-radius-sm: 6px;
+  --du-radius-md: 8px;
   --du-radius: 10px;
   --du-radius-lg: 14px;
   --du-radius-xl: 20px;
   --du-radius-full: 999px;
 
-  /* ---------- 间距：四的倍数，2 与 6 留给控件内部 ---------- */
+  /* ---------- 间距：四的倍数，2、6、10、14 留给控件内部 ---------- */
   --du-space-0: 0px;
   --du-space-half: 2px;
   --du-space-1: 4px;
   --du-space-1h: 6px;
   --du-space-2: 8px;
+  --du-space-2h: 10px;
   --du-space-3: 12px;
+  --du-space-3h: 14px;
   --du-space-4: 16px;
   --du-space-5: 20px;
   --du-space-6: 24px;
@@ -132,6 +164,13 @@
   --du-space-10: 40px;
   --du-space-12: 48px;
   --du-space-16: 64px;
+
+  /* ---------- 图标 ---------- */
+  --du-icon-xs: 12px;
+  --du-icon-sm: 14px;
+  --du-icon-md: 16px;
+  --du-icon-lg: 20px;
+  --du-icon-xl: 24px;
 
   /* ---------- 字体：西文在前，汉字随后，两者同一粗细 ---------- */
   --du-font: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans",
@@ -151,6 +190,15 @@
   --du-ease: cubic-bezier(0.2, 0, 0.1, 1);
   --du-ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
   --du-ease-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+
+  /* 共用的动作。浮起从哪一侧来，由 --du-from 说，不写就从下面 */
+  --du-motion-fade: du-fade var(--du-normal) var(--du-ease) backwards;
+  --du-motion-rise: du-rise var(--du-normal) var(--du-ease) backwards;
+  --du-motion-leave: du-leave var(--du-fast) var(--du-ease-in) forwards;
+  --du-motion-spin: du-spin 900ms linear infinite;
+  --du-motion-breathe: du-breathe 1600ms ease-in-out infinite;
+  --du-motion-sweep: du-sweep 1800ms linear infinite;
+  --du-motion-travel: du-travel 1400ms var(--du-ease) infinite;
 
   /* ---------- 层：数值拉开，应用可以插在中间 ---------- */
   --du-z-sticky: 10;
@@ -193,24 +241,31 @@
     0 20px 48px -12px light-dark(rgb(19 30 48 / 0.22), rgb(0 0 0 / 0.6));
 
   /* 字号：整套随 --du-scale 缩放。2xs 只给数字和拉丁字母，汉字不小于 xs */
-  --du-text-2xs: calc(11px * var(--du-scale, 1));
-  --du-text-xs: calc(12px * var(--du-scale, 1));
-  --du-text-sm: calc(13px * var(--du-scale, 1));
-  --du-text-md: calc(14px * var(--du-scale, 1));
-  --du-text-lg: calc(16px * var(--du-scale, 1));
-  --du-text-xl: calc(18px * var(--du-scale, 1));
-  --du-text-2xl: calc(22px * var(--du-scale, 1));
-  --du-text-3xl: calc(28px * var(--du-scale, 1));
-  --du-text-4xl: calc(36px * var(--du-scale, 1));
+  --du-text-2xs: calc(11px * var(--du-scale));
+  --du-text-xs: calc(12px * var(--du-scale));
+  --du-text-sm: calc(13px * var(--du-scale));
+  --du-text-md: calc(14px * var(--du-scale));
+  --du-text-lg: calc(16px * var(--du-scale));
+  --du-text-xl: calc(18px * var(--du-scale));
+  --du-text-2xl: calc(22px * var(--du-scale));
+  --du-text-3xl: calc(28px * var(--du-scale));
+  --du-text-4xl: calc(36px * var(--du-scale));
   --du-leading-tight: 1.3;
+  --du-leading-dense: 1.4;
+  --du-leading-normal: 1.5;
   --du-leading: 1.6;
   --du-leading-loose: 1.8;
 
   /* 控件高度：同一行里的按钮、输入框、选择框用同一个尺寸就能对齐 */
-  --du-control-xs: calc(24px * var(--du-scale, 1) - var(--du-tighten, 0px));
-  --du-control-sm: calc(28px * var(--du-scale, 1) - var(--du-tighten, 0px));
-  --du-control-md: calc(34px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
-  --du-control-lg: calc(42px * var(--du-scale, 1) - var(--du-tighten, 0px) * 2);
+  --du-control-xs: calc(24px * var(--du-scale) - var(--du-tighten));
+  --du-control-sm: calc(28px * var(--du-scale) - var(--du-tighten));
+  --du-control-md: calc(34px * var(--du-scale) - var(--du-tighten) * 2);
+  --du-control-lg: calc(42px * var(--du-scale) - var(--du-tighten) * 2);
+
+  /* 列表、树、菜单里一行的高度 */
+  --du-row-sm: calc(26px * var(--du-scale) - var(--du-tighten));
+  --du-row-md: calc(30px * var(--du-scale) - var(--du-tighten));
+  --du-row-lg: calc(36px * var(--du-scale) - var(--du-tighten));
 }
 
 /* 用手指操作时控件整体放大，同一行仍然对齐 */
@@ -219,10 +274,13 @@
   [data-theme],
   [data-density],
   [data-text-size] {
-    --du-control-xs: calc(32px * var(--du-scale, 1) - var(--du-tighten, 0px));
-    --du-control-sm: calc(36px * var(--du-scale, 1) - var(--du-tighten, 0px));
-    --du-control-md: calc(40px * var(--du-scale, 1) - var(--du-tighten, 0px));
-    --du-control-lg: calc(46px * var(--du-scale, 1) - var(--du-tighten, 0px));
+    --du-control-xs: calc(32px * var(--du-scale) - var(--du-tighten));
+    --du-control-sm: calc(36px * var(--du-scale) - var(--du-tighten));
+    --du-control-md: calc(40px * var(--du-scale) - var(--du-tighten));
+    --du-control-lg: calc(46px * var(--du-scale) - var(--du-tighten));
+    --du-row-sm: calc(36px * var(--du-scale) - var(--du-tighten));
+    --du-row-md: calc(40px * var(--du-scale) - var(--du-tighten));
+    --du-row-lg: calc(44px * var(--du-scale) - var(--du-tighten));
   }
 }
 
@@ -256,10 +314,10 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --du-subtle: light-dark(#45433c, #d8d3c7);
-    --du-faint: light-dark(#57544b, #bfbaae);
-    --du-line: light-dark(#a39e90, #7a766b);
-    --du-line-strong: light-dark(#6f6b60, #a9a497);
+    --du-subtle: light-dark(#3a3f47, #d6d9de);
+    --du-faint: light-dark(#4c535d, #bfc3ca);
+    --du-line: light-dark(#9097a2, #757b86);
+    --du-line-strong: light-dark(#646b77, #a2a8b2);
   }
 }
 
@@ -268,5 +326,17 @@
     --du-fast: 0ms;
     --du-normal: 0ms;
     --du-slow: 0ms;
+    --du-motion-spin: du-breathe 1800ms ease-in-out infinite;
+    --du-motion-breathe: none;
+    --du-motion-sweep: none;
+    --du-motion-travel: du-breathe 1800ms ease-in-out infinite;
   }
 }
+
+@keyframes du-fade { from { opacity: 0; } }
+@keyframes du-rise { from { opacity: 0; translate: var(--du-from, 0 4px); } }
+@keyframes du-leave { to { opacity: 0; } }
+@keyframes du-spin { to { transform: rotate(1turn); } }
+@keyframes du-breathe { 50% { opacity: 0.45; } }
+@keyframes du-sweep { from { background-position: 130% 0; } to { background-position: -60% 0; } }
+@keyframes du-travel { from { transform: translateX(-100%); } to { transform: translateX(300%); } }

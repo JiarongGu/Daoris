@@ -7,7 +7,7 @@ import { Segments } from "../parts/controls.tsx";
 import type { PromptTemplate } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { fillTemplate, parseTemplate } from "./template.ts";
-import "../../forms/styles/index.css";
+import "../styles/pickers.css";
 import "../styles/suggest.css";
 
 export interface TemplateFormProps {
@@ -26,7 +26,7 @@ export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
   const send = (event: FormEvent) => { event.preventDefault(); onUse(fillTemplate(parsed, values)); };
   return (
     <form className="du-prompt-template" onSubmit={send}>
-      <button type="button" className="du-prompt-menu-back" onClick={onBack} disabled={!onBack}>{onBack && <Icon name="chevronLeft" size={15} />}<span>{template.title}</span></button>
+      <button type="button" className="du-prompt-menu-back" onClick={onBack} disabled={!onBack}>{onBack && <Icon name="chevronLeft" size="md" />}<span>{template.title}</span></button>
       <div className="du-prompt-template-body">
         {parsed.blanks.map((blank, i) => (
           <div key={blank.name} className="du-prompt-template-blank"><span>{blank.name}</span>

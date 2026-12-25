@@ -5,6 +5,8 @@ import { toneColor } from "../core/palette.ts";
 import { textWidth } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 /** 外层可以把里面的图表一起换成表格，读数和朗读都更直接。DataPanel 的切换用的就是它。 */
 export const ChartViewContext = createContext<"chart" | "table">("chart");

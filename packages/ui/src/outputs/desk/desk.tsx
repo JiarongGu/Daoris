@@ -15,6 +15,8 @@ import { useOutputParts, useOutputs } from "../provider.tsx";
 import { OutputReader } from "../reader/reader.tsx";
 import { Reading } from "../shelf/split.tsx";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/desk.css";
 
 const KEPT = 5;
 

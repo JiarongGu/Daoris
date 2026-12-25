@@ -5,6 +5,7 @@ import { InlineText } from "./inline.tsx";
 import { UnknownNode } from "./nodes.tsx";
 import type { CanvasText } from "./text.ts";
 import type { CanvasEdge, CanvasNode, CanvasNodeKind, DropPlacement } from "./types.ts";
+import "./canvas.css";
 
 export interface NodeViewProps {
   node: CanvasNode;

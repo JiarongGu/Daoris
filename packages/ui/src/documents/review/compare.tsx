@@ -13,6 +13,7 @@ import { blockLabel, compareDocuments } from "../core/revise.ts";
 import type { ComparedBlock, LeafChange } from "../core/revise.ts";
 import { Segments } from "../parts/segments.tsx";
 import { useDocumentWords } from "../words.tsx";
+import "../pages/paged-article.css";
 import "./compare.css";
 
 export type CompareLayout = "side" | "inline";
@@ -151,7 +152,7 @@ export function DocumentCompare({
             if (group.type === "rows" || opened.has(key)) return group.rows.map(row);
             return (
               <button key={`fold-${key}`} type="button" className="du-documents-compare-fold" onClick={() => setOpened(new Set([...opened, key]))}>
-                <Icon name="chevronUpDown" size={14} />{words.unchanged(group.rows.length)}
+                <Icon name="chevronUpDown" size="sm" />{words.unchanged(group.rows.length)}
               </button>
             );
           })}

@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { InlineMessage } from "../../foundation/feedback.tsx";
 import { stride } from "../core/hooks";
+import "../base.css";
 
 /** 一排按钮。Tab 只停一次，方向键在里面移动。 */
 export function Toolbar({ label, className, children }: { label: string; className?: string; children: ReactNode }) {

@@ -11,6 +11,8 @@ import { CommentComposer, DiscussionThread } from "./Discussion.tsx";
 import { useAnnouncer, useControlled, useWidth } from "./internal/hooks.ts";
 import { Floating } from "./internal/Floating.tsx";
 import { LiveRegion, Skeleton } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/discussion.css";
 
 export interface AnnotatedTextProps extends Pick<DiscussionThreadProps, "onReply" | "onResolvedChange" | "onEdit" | "onDelete" | "onRetry"> {
   blocks: readonly TextBlock[];
@@ -344,13 +346,13 @@ export function AnnotatedText({
           )}
           {placed.map(({ note }) => card(note, false))}
           {placed.length === 0 && !draft && (
-            <Empty art={<Icon name="chat" size={20} />} title="还没有批注" description={onCreate ? "选中一段文字，或点段落旁的图标开始。" : undefined} />
+            <Empty art={<Icon name="chat" size="lg" />} title="还没有批注" description={onCreate ? "选中一段文字，或点段落旁的图标开始。" : undefined} />
           )}
         </div>
       </div>
       {lost.length > 0 && (
         <div className="du-workspace-lost">
-          <p className="du-workspace-hint"><Icon name="warning" size={14} />下面 {lost.length} 条批注所指的原文已经改动，讨论仍然保留。</p>
+          <p className="du-workspace-hint"><Icon name="warning" size="sm" />下面 {lost.length} 条批注所指的原文已经改动，讨论仍然保留。</p>
           {lost.map((note) => card(note, true))}
         </div>
       )}

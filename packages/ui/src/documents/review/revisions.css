@@ -4,7 +4,7 @@
 }
 
 .du-documents-diff > ins {
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background-color: var(--du-added);
   color: var(--du-success-ink);
   text-decoration: underline;
@@ -12,7 +12,7 @@
 }
 
 .du-documents-diff > del {
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background-color: var(--du-removed);
   color: var(--du-danger-ink);
   text-decoration: line-through;
@@ -30,7 +30,7 @@
   color: var(--du-ink);
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.6;
+  line-height: var(--du-leading);
   transition: border-color var(--du-fast) var(--du-ease), box-shadow var(--du-normal) var(--du-ease);
 }
 
@@ -60,7 +60,7 @@
 
 .du-documents-revision-kind {
   flex: none;
-  padding: 0 6px;
+  padding: 0 var(--du-space-1h);
   border-radius: var(--du-radius-xs);
   background-color: var(--du-muted);
   color: var(--du-subtle);

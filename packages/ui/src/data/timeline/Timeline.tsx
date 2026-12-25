@@ -8,6 +8,8 @@ import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { dayKey, formatDate } from "../core/format.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
+import "../styles/base.css";
+import "../styles/timeline.css";
 
 export interface TimelineEvent {
   key: string;
@@ -100,12 +102,12 @@ export function Timeline({ label, events, order = "newest", byDay = true, time =
     const opens = Boolean(onEventOpen || event.detail), expanded = open.has(event.key);
     const words = <><span className="du-data-event-title">{event.actor && <b>{event.actor}</b>}<span>{event.title}</span>{event.live && <em>{w.running}</em>}</span>{event.note && <span className="du-data-event-note">{event.note}</span>}</>;
     return <li key={event.key} className="du-data-event" data-tone={event.tone} data-live={event.live || undefined} data-current={current === event.key || undefined}>
-      <span className="du-data-event-mark" data-icon={event.icon ? "" : undefined} aria-hidden="true">{renderIcon(event.icon, 13)}</span>
+      <span className="du-data-event-mark" data-icon={event.icon ? "" : undefined} aria-hidden="true">{renderIcon(event.icon, "sm")}</span>
       <div className="du-data-event-body">
         <div className="du-data-event-head">
           {opens ? <button type="button" data-stop="" aria-expanded={!onEventOpen && event.detail ? expanded : undefined} aria-current={current === event.key || undefined} onClick={() => press(event)}>{words}</button> : <div data-stop="" tabIndex={-1}>{words}</div>}
           <span className="du-data-event-meta">{event.meta}<time dateTime={new Date(toTime(event.at)).toISOString()} title={formatDate(event.at, "full", w.locale)}>{time === "clock" ? formatDate(event.at, byDay ? "time" : "minute", w.locale) : relativeTime(event.at, toTime(now), w)}</time>
-            {event.detail && <button type="button" className="du-data-fold" aria-expanded={expanded} aria-label={expanded ? w.collapse : w.expand} onClick={() => setOpen(flip(open, event.key))}><Icon name="chevronRight" size={13} /></button>}</span>
+            {event.detail && <button type="button" className="du-data-fold" aria-expanded={expanded} aria-label={expanded ? w.collapse : w.expand} onClick={() => setOpen(flip(open, event.key))}><Icon name="chevronRight" size="sm" /></button>}</span>
         </div>
         {expanded && event.detail && <div className="du-data-event-detail">{event.detail}</div>}
       </div>

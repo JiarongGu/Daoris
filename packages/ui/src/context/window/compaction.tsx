@@ -11,6 +11,7 @@ import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
 import { Area, Field, SwitchRow } from "../parts/fields.tsx";
 import { Choice } from "../parts/menu.tsx";
+import "../parts/parts.css";
 import "./window.css";
 
 export type CompactionFate = "keep" | "summarize" | "drop";
@@ -86,7 +87,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
           </div>
         </div>
       )}
-      {phase.kind === "idle" && (items.length === 0 ? <Empty art={<Icon name="layers" size={24} />} title={w.nothing} /> : (
+      {phase.kind === "idle" && (items.length === 0 ? <Empty art={<Icon name="layers" size="xl" />} title={w.nothing} /> : (
         <>
           <div className="du-context-compare">
             {([[w.before, before], [w.after, after]] as const).map(([label, tokens], at) => (
@@ -141,7 +142,7 @@ export function CompactionMark({ reason, before, after, at, summary, kept = [], 
   const task = useTask();
   return (
     <div id={id} role="note" className={cx("du-context", "du-context-compacted", className)}>
-      <div className="du-context-compacted-line"><span><Icon name="layers" size={14} />{w.mark[reason]}<span className="du-context-faint du-context-num">{compactNumber(before)} → {compactNumber(after)}</span>{at !== undefined && <Moment at={at} className="du-context-faint" />}</span></div>
+      <div className="du-context-compacted-line"><span><Icon name="layers" size="sm" />{w.mark[reason]}<span className="du-context-faint du-context-num">{compactNumber(before)} → {compactNumber(after)}</span>{at !== undefined && <Moment at={at} className="du-context-faint" />}</span></div>
       {(summary || kept.length > 0) && (
         <Fold summary={w.markSummary} className="du-context-compacted-fold">
           <div className="du-context-revision-text du-context-stack du-context-stack-tight">

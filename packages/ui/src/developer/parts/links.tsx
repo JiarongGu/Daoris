@@ -1,6 +1,7 @@
 /** 一行里的网址与文件位置，叠在带样式的文字上。终端与调用栈共用。 */
 import type { ReactNode } from "react";
 import type { FilePlace } from "../core/paths.ts";
+import "../styles/base.css";
 
 export type OpenFile = (place: FilePlace) => void;
 

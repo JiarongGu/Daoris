@@ -11,6 +11,10 @@ import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { Control, ControlProps } from "../field/Field.tsx";
 import { Marked } from "./List.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/choice.css";
+import "../styles/select.css";
 
 export interface TreeNode {
   value: string;
@@ -269,7 +273,7 @@ export function TreeList(props: TreeListProps) {
                   expand(line, !line.open);
                 }}
               >
-                {state === "loading" ? <Spinner size={12} /> : <Icon name="chevronRight" size={13} />}
+                {state === "loading" ? <Spinner size="xs" /> : <Icon name="chevronRight" size="sm" />}
               </button>
             ) : <span className="du-forms-twist" />}
             {multiple ? <span aria-hidden="true" className={cx("du-forms-box is-drawn", tick === "all" && "is-on", tick === "some" && "is-some")} /> : null}
@@ -363,7 +367,7 @@ function TreeButton({ ref, control, open, popup, title, show, close, clear, chil
       {clear && !still ? (
         <IconButton size="xs" icon="close" label={words.clear} tabIndex={-1} onClick={clear} className="du-forms-clear" />
       ) : null}
-      <span className="du-forms-select-arrow" aria-hidden="true"><Icon name="chevronUpDown" size={14} /></span>
+      <span className="du-forms-select-arrow" aria-hidden="true"><Icon name="chevronUpDown" size="sm" /></span>
     </div>
   );
 }
@@ -408,7 +412,7 @@ export function TreeSelect(props: TreeSelectProps) {
       <Popup open={open} onClose={close} anchor={outline} width="least" focus="first" className="du-forms-picker">
         {searchable ? (
           <div className="du-forms-picker-search">
-            <Icon name="search" size={14} />
+            <Icon name="search" size="sm" />
             <input
               role="combobox"
               data-autofocus
@@ -579,7 +583,7 @@ export function Cascader(props: CascaderProps) {
       </TreeButton>
       <Popup open={open} onClose={() => setOpen(false)} anchor={outline} focus="first" role="dialog" label={rest["aria-label"] ?? words.choose} className="du-forms-picker">
         <div className="du-forms-picker-search">
-          <Icon name="search" size={14} />
+          <Icon name="search" size="sm" />
           <input
             data-autofocus
             role="combobox"
@@ -639,7 +643,7 @@ export function Cascader(props: CascaderProps) {
                     {node.icon ? <span className="du-forms-slot">{node.icon}</span> : null}
                     <span className="du-forms-item-label">{node.label}</span>
                     <span className={cx("du-forms-item-check", Boolean(node.children?.length) && "is-onward")}>
-                      {node.children?.length ? <Icon name="chevronRight" size={13} /> : now[depth] === node.value ? <Icon name="check" /> : null}
+                      {node.children?.length ? <Icon name="chevronRight" size="sm" /> : now[depth] === node.value ? <Icon name="check" /> : null}
                     </span>
                   </div>
                 );

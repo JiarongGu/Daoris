@@ -10,6 +10,8 @@ import type { LevelSource, VoiceState } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { joinSpeech, voiceSpent } from "./state.ts";
 import { Waveform } from "./Waveform.tsx";
+import "../styles/chip.css";
+import "../styles/send.css";
 import "../styles/voice.css";
 
 export interface DictateButtonProps {
@@ -48,7 +50,7 @@ export function DictateButton({ onStart, onRelease, unavailable, active, shortcu
       <button type="button" className="du-prompt-chip du-prompt-chip-bare" data-size={size} aria-label={words.voice.dictate} aria-pressed={active} aria-disabled={unavailable ? true : undefined}
         onPointerDown={down} onContextMenu={event => { if (held.current) event.preventDefault(); }}
         onClick={() => { if (!unavailable && !held.current) onStart(); held.current = false; }}>
-        <Icon name="microphone" size={17} />
+        <Icon name="microphone" size="md" />
       </button>
     </Hint>
   );
@@ -97,16 +99,16 @@ export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, on
     <div ref={root} role="group" tabIndex={-1} aria-label={words.voice.dictate} className="du-prompt-dictation" data-phase={phase} onKeyDown={keys}>
       <div ref={script} className="du-prompt-dictation-text" aria-live="polite">
         {all ? <><span>{text}</span>{partial && <span data-partial="">{joinSpeech(text, partial).slice(text.length)}</span>}</> : phase === "failed" ? null : <span data-partial="">{live ? words.voice.listening : words.voice.phases[phase]}</span>}
-        {phase === "failed" && <p role="alert"><Icon name="alert" size={15} />{problemText ?? words.voice.problems[problem ?? "other"]}</p>}
+        {phase === "failed" && <p role="alert"><Icon name="alert" size="md" />{problemText ?? words.voice.problems[problem ?? "other"]}</p>}
       </div>
       <div className="du-prompt-dictation-bar">
         <IconButton size="sm" icon="close" label={words.voice.discard} shortcut="esc" onClick={onDiscard} />
         {phase !== "failed" && <Waveform levels={levels} live={live && !state.muted} />}
-        {phase === "failed" ? <span className="du-prompt-dictation-gap" /> : <time role="timer">{waiting ? <Spinner size={14} label={words.voice.phases[phase]} /> : clockText(voiceSpent(state, now), words)}</time>}
+        {phase === "failed" ? <span className="du-prompt-dictation-gap" /> : <time role="timer">{waiting ? <Spinner size="sm" label={words.voice.phases[phase]} /> : clockText(voiceSpent(state, now), words)}</time>}
         {live && onPause && <IconButton size="sm" icon="pause" label={words.voice.pause} shortcut="space" onClick={onPause} />}
         {phase === "paused" && onResume && <IconButton size="sm" icon="microphone" label={words.voice.resume} shortcut="space" onClick={onResume} />}
         {phase === "failed" && onRetry && <Button size="sm" onClick={onRetry}>{words.voice.retry}</Button>}
-        {(phase !== "failed" || all) && <button type="button" className="du-prompt-send" data-size="sm" aria-label={words.voice.accept} title={words.voice.accept} aria-disabled={waiting || undefined} onClick={() => accept()}><Icon name="check" size={16} /></button>}
+        {(phase !== "failed" || all) && <button type="button" className="du-prompt-send" data-size="sm" aria-label={words.voice.accept} title={words.voice.accept} aria-disabled={waiting || undefined} onClick={() => accept()}><Icon name="check" size="md" /></button>}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { List, type ListHandle } from "../../navigation/collections/List.tsx";
 import { useBrought, useSoughtIn } from "../core/seek";
 import type { Sought } from "../core/find";
 import type { Attachment } from "../types";
+import "../base.css";
 import "./files.css";
 
 /** A file as the list takes it. The composer tells more kinds apart than a message does. */
@@ -51,7 +52,7 @@ function FileRow<T extends Filed>({ file, facts }: { file: T; facts?: ((file: T)
   const { id, name, kind, size, state } = file, spot = useRef<HTMLSpanElement>(null), src = usePreview(file, spot);
   const { note, tone, end = size === undefined ? "" : formatBytes(size) } = facts?.(file) ?? {};
   return <span className="du-conversation-file" title={[name, note].filter(Boolean).join("\n")}>
-    <span ref={spot} className="du-conversation-file-face" data-tone={tone}>{state === "loading" ? <Spinner size={14} /> : state === "failed" ? <Icon name="alert" size={16} />
+    <span ref={spot} className="du-conversation-file-face" data-tone={tone}>{state === "loading" ? <Spinner size="sm" /> : state === "failed" ? <Icon name="alert" size="md" />
       : src ? <img src={src} alt="" /> : <FileGlyph kind={kind === "image" || kind === "folder" ? kind : inferKind(name)} size={18} />}</span>
     <span className="du-conversation-file-name" data-part={`attachment/${id}`}>{name}</span>
     {note && <span className="du-conversation-file-note" data-tone={tone}>{note}</span>}

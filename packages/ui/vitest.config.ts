@@ -9,7 +9,7 @@ export default defineConfig({
       { test: { name: "unit", include: ["tests/*.test.ts"] } },
       {
         extends: true,
-        plugins: [storybookTest({ configDir: ".storybook" })],
+        plugins: [storybookTest({ configDir: import.meta.dirname + "/.storybook" })],
         optimizeDeps: { include: ["react/jsx-dev-runtime"] },
         test: { name: "stories", browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }], viewport: { width: 1280, height: 900 } } },
       },

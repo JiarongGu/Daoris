@@ -22,6 +22,10 @@ import { useSuggest } from "./suggest.tsx";
 import type { Trigger } from "./suggest.tsx";
 import { atEdge, paint, pointFrom, rangeOf, readSpan, readText, rectOf, spoil, writeSpan } from "./surface.ts";
 import { MarkTools, RichToolbar, Tool, ToolRow } from "./Toolbar.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/select.css";
+import "../styles/rich.css";
 
 const own = "application/x-daoris-rich";
 

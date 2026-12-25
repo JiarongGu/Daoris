@@ -18,6 +18,7 @@ import { useWords } from "./provider";
 import type { ConversationHandlers, ConversationSize, HandoffAct, HandoffCandidate, HandoffData, HandoffDraft, HandoffItem, HandoffStop, Handled, RunState } from "./types";
 import "./base.css";
 import "./handoff.css";
+import "./reading.css";
 
 const itemIcons: Record<HandoffItem["kind"], IconName> = { file: "file", context: "lines", decision: "check", open: "help", branch: "branch" };
 const marks: Record<HandoffData["state"], RunState> = { offered: "waiting", accepted: "done", working: "running", waiting: "waiting", "needs-you": "needs-you", returned: "done", declined: "stopped", failed: "failed" };
@@ -82,14 +83,14 @@ export function HandoffCard({ handoff, onAct, acts, onOpenItem, onOpenParticipan
     {wrong && outcome && !open && <p className="du-conversation-handoff-trouble">{previewText(outcome, 240)}</p>}
     <Problem>{act.problem}</Problem>
     <Fold open={open} id={id}><div className="du-conversation-handoff-detail">
-      <div className="du-conversation-handoff-way"><ParticipantMark who={from} size={18} /><ParticipantName who={from} onOpen={onOpenParticipant} /><Icon name="arrowRight" size={13} /><ParticipantMark who={to} size={18} /><ParticipantName who={to} onOpen={onOpenParticipant} /></div>
+      <div className="du-conversation-handoff-way"><ParticipantMark who={from} size="xs" /><ParticipantName who={from} onOpen={onOpenParticipant} /><Icon name="arrowRight" size="sm" /><ParticipantMark who={to} size="xs" /><ParticipantName who={to} onOpen={onOpenParticipant} /></div>
       {whole && <h4 data-part="title">{title}</h4>}
       {note && <Prose part="note" text={note} onLink={onLink} size={scale} />}
       {items.length > 0 && <Items items={items} onOpen={onOpenItem} />}
       {/* What came back takes the place of what was said while it was awaited, so nothing above it moves. */}
       {reason && <p data-part="reason">{reason}</p>}
       {outcome && <div className="du-conversation-handoff-outcome"><h5>{wrong ? say.why : say.outcome}</h5><Prose part="outcome" text={outcome} onLink={onLink} size={scale} /></div>}
-      {onToReply && <button type="button" className="du-conversation-goto" onClick={onToReply}><Icon name="arrowDown" size={14} />{reading.toReply}</button>}
+      {onToReply && <button type="button" className="du-conversation-goto" onClick={onToReply}><Icon name="arrowDown" size="sm" />{reading.toReply}</button>}
       {rowsOf([note, reason, outcome].filter(Boolean).join("\n")) > longFold && <FoldEnd id={id} onTurn={press} />}
     </div></Fold>
   </section>;
@@ -145,7 +146,7 @@ export function HandoffForm({ candidates, items = [], from, initial, onSubmit, o
         {people.map(candidate => {
           const { participant, availability = "free", detail, suits } = candidate, able = can(candidate), on = participant.id === to;
           return <button key={participant.id} type="button" role="radio" aria-checked={on} aria-disabled={!able || undefined} data-who={participant.id} tabIndex={participant.id === stop ? 0 : -1} onClick={() => able && choose(participant.id)}>
-            <ParticipantMark who={participant} size={30} /><span><ParticipantName who={participant} />{suits && <small>{suits}</small>}</span>
+            <ParticipantMark who={participant} size="md" /><span><ParticipantName who={participant} />{suits && <small>{suits}</small>}</span>
             <span className="du-conversation-candidate-state" data-availability={availability}><span><i />{say.availability[availability]}</span>{detail && <small>{detail}</small>}</span>
           </button>;
         })}
@@ -167,7 +168,7 @@ export interface HandoffTrailProps { stops: HandoffStop[]; current?: string; onO
 export function HandoffTrail({ stops, current, onOpen, size }: HandoffTrailProps) {
   const words = useWords(), scale = useSize(size);
   return <div className="du-conversation du-conversation-trail-room" data-size={scale}><ol className="du-conversation-trail" aria-label={words.handoff.trail}>{stops.map(stop => {
-    const inner = <><ParticipantMark who={stop.who} size={28} state={stop.state} /><span className="du-conversation-trail-words"><b>{stop.who.name}</b><small>{stop.title ?? stop.who.role}</small><small>{words.states[stop.state]}<Elapsed from={stop.startedAt} to={stop.endedAt} live={stop.state === "running"} /></small></span></>;
+    const inner = <><ParticipantMark who={stop.who} size="md" state={stop.state} /><span className="du-conversation-trail-words"><b>{stop.who.name}</b><small>{stop.title ?? stop.who.role}</small><small>{words.states[stop.state]}<Elapsed from={stop.startedAt} to={stop.endedAt} live={stop.state === "running"} /></small></span></>;
     return <li key={stop.id} aria-current={stop.id === current ? "step" : undefined} data-state={stop.state}>{onOpen ? <button type="button" onClick={() => onOpen(stop)}>{inner}</button> : <div>{inner}</div>}</li>;
   })}</ol></div>;
 }

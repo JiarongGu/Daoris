@@ -65,7 +65,7 @@ function Items({ label, items }: { label: string; items: readonly RelayItem[] })
     <section aria-labelledby={id}>
       <h4 id={id}>{label}</h4>
       <ul>{items.map(({ id, label, detail, icon, onOpen }) => {
-        const inner = <><Icon name={icon} size={15} /><span><span>{label}</span>{detail && <small>{detail}</small>}</span></>;
+        const inner = <><Icon name={icon} size="md" /><span><span>{label}</span>{detail && <small>{detail}</small>}</span></>;
         return <li key={id}>{onOpen ? <button type="button" onClick={onOpen}>{inner}</button> : <div>{inner}</div>}</li>;
       })}</ul>
     </section>
@@ -78,7 +78,7 @@ export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps 
   return (
     <div className="du-operations du-operations-relay">
       <div className="du-operations-relay-who">
-        <ParticipantMark who={who} size={38} />
+        <ParticipantMark who={who} size="lg" />
         <span><strong>{who.name}</strong>{now && <span>{w.now(now)}</span>}</span>
         {said && <span role="status">{said}</span>}
       </div>
@@ -89,7 +89,7 @@ export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps 
           <ol>{next.map(({ id, name, state, detail }) => (
             <li key={id} data-state={state} data-tone={nextTones[state]}>
               <span>{name}</span>
-              <span><Icon name={nextIcons[state]} size={14} />{detail ?? w.standing[state]}</span>
+              <span><Icon name={nextIcons[state]} size="sm" />{detail ?? w.standing[state]}</span>
             </li>
           ))}</ol>
         </> : <p>{next ? w.none : unread ?? w.reading}</p>}
@@ -98,7 +98,7 @@ export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps 
       <section aria-labelledby={`${id}-steps`}>
         <h4 id={`${id}-steps`}>{w.steps}</h4>
         {steps.length ? <ol className="du-operations-relay-steps">{steps.map(({ id, from, to, state, detail, at, onOpen }) => {
-          const inner = <><Icon name={stepIcons[state]} size={15} /><span><span>{w.way(from, to)}</span><small>{[w.stepStates[state], detail].filter(Boolean).join(" · ")}</small></span>{at !== undefined && <When at={at} />}</>;
+          const inner = <><Icon name={stepIcons[state]} size="md" /><span><span>{w.way(from, to)}</span><small>{[w.stepStates[state], detail].filter(Boolean).join(" · ")}</small></span>{at !== undefined && <When at={at} />}</>;
           return <li key={id} data-tone={stepTones[state]}>{onOpen ? <button type="button" onClick={onOpen}>{inner}</button> : <div>{inner}</div>}</li>;
         })}</ol> : <p>{w.noSteps}</p>}
       </section>

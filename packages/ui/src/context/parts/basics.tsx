@@ -1,5 +1,5 @@
 import { Children, useId, type CSSProperties, type ReactNode } from "react";
-import { Avatar } from "../../foundation/avatar.tsx";
+import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconName, type IconSource } from "../../foundation/icon.tsx";
@@ -45,7 +45,7 @@ export interface NoticeProps { tone?: Tone; title?: ReactNode; icon?: IconSource
 export function Notice({ tone = "neutral", title, icon, children, actions, live, className }: NoticeProps) {
   return (
     <div className={cx("du-context-notice", className)} data-tone={tone} {...(live ? { role: tone === "danger" ? "alert" : "status" } : {})}>
-      {icon !== false && renderIcon(icon ?? noticeIcon[tone], 17)}
+      {icon !== false && renderIcon(icon ?? noticeIcon[tone], "md")}
       <div className="du-context-grow">
         {title && <div className="du-context-strong">{title}</div>}
         {children && <div className="du-context-notice-text">{children}</div>}
@@ -96,13 +96,13 @@ export function Progress({ value, label }: { value?: number; label: string }) {
 
 export const hueStyle = (hue: number): CSSProperties => ({ "--_hue": `var(--du-hue-${hue})`, "--_soft": `var(--du-hue-${hue}-soft)` }) as CSSProperties;
 
-export function ActorMark({ actor, size = 22 }: { actor: Actor; size?: number }) {
+export function ActorMark({ actor, size = "sm" }: { actor: Actor; size?: AvatarSize }) {
   const agent = actor.kind === "agent";
   return <Avatar decorative name={actor.name} src={actor.avatarUrl} hue={actor.hue ?? hueOf(actor.id)} icon={agent ? "agent" : undefined} shape={agent ? "square" : "circle"} size={size} />;
 }
 
 export function ActorName({ actor, mark = true, role }: { actor: Actor; mark?: boolean; role?: boolean }) {
-  return <span className="du-context-by">{mark && <ActorMark actor={actor} size={18} />}<span>{actor.name}</span>{role && actor.role && <span className="du-context-faint">{actor.role}</span>}</span>;
+  return <span className="du-context-by">{mark && <ActorMark actor={actor} size="xs" />}<span>{actor.name}</span>{role && actor.role && <span className="du-context-faint">{actor.role}</span>}</span>;
 }
 
 /** 相对时间，悬停看准确时间，自己会走。 */
@@ -142,7 +142,7 @@ export function Meta({ children, className, id, hidden }: { children: ReactNode;
 export function Fold({ summary, children, open, className }: { summary: ReactNode; children: ReactNode; open?: boolean; className?: string }) {
   return (
     <details className={cx("du-context-fold", className)} open={open}>
-      <summary><Icon name="chevronRight" size={14} />{summary}</summary>
+      <summary><Icon name="chevronRight" size="sm" />{summary}</summary>
       <div>{children}</div>
     </details>
   );

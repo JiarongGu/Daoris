@@ -1,7 +1,7 @@
 .du-foundation-theme-switch {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
+  gap: var(--du-space-half);
+  padding: var(--du-space-half);
   border-radius: var(--du-radius-full);
   background-color: var(--du-muted);
 }
@@ -12,8 +12,8 @@
   justify-content: center;
   gap: var(--du-space-1h);
   min-width: 30px;
-  height: 28px;
-  padding: 0 7px;
+  height: var(--du-control-sm);
+  padding: 0 var(--du-space-2);
   border: 0;
   border-radius: var(--du-radius-full);
   outline: none;
@@ -25,7 +25,7 @@
 }
 
 .du-foundation-theme-option:has(span) {
-  padding: 0 12px 0 10px;
+  padding: 0 var(--du-space-3) 0 var(--du-space-2h);
 }
 
 .du-foundation-theme-option:hover {

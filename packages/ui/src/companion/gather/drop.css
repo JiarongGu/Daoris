@@ -1,7 +1,7 @@
 .du-companion-drop { position: relative; min-width: 0; }
-.du-companion-drop-panel, .du-companion-drop-cover { display: grid; place-content: center; justify-items: center; gap: 3px; padding: var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-xs); text-align: center; }
+.du-companion-drop-panel, .du-companion-drop-cover { display: grid; place-content: center; justify-items: center; gap: var(--du-space-1); padding: var(--du-space-4); color: var(--du-subtle); font-size: var(--du-text-xs); text-align: center; }
 .du-companion-drop-panel > b, .du-companion-drop-cover > b { color: var(--du-ink); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); overflow-wrap: anywhere; }
-.du-companion-drop-icon { display: grid; place-items: center; height: 28px; }
+.du-companion-drop-icon { display: grid; place-items: center; height: var(--du-icon-xl); }
 .du-companion-drop-panel { min-height: 116px; border: 1.5px dashed var(--du-line-strong); border-radius: var(--du-radius-lg); transition: border-color var(--du-fast), background-color var(--du-fast); }
 
 .du-companion-drop-cover {
@@ -18,10 +18,10 @@
 .du-companion-drop[data-over="ok"] > .du-companion-drop-panel { border-color: var(--du-accent); background-color: var(--du-accent-soft); color: var(--du-accent-ink); }
 .du-companion-drop[data-over="refused"] > .du-companion-drop-panel { border-color: var(--du-danger); background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
 .du-companion-drop[data-over="refused"] > .du-companion-drop-cover { border-color: var(--du-danger); background-color: color-mix(in srgb, var(--du-danger-soft) 92%, transparent); color: var(--du-danger-ink); }
-.du-companion-drop-problem { margin-top: 6px; }
+.du-companion-drop-problem { margin-top: var(--du-space-1h); }
 
-.du-companion-shelf { display: flex; gap: 2px; min-width: 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }
-.du-companion-shelf > button { display: grid; flex: none; justify-items: center; gap: 4px; width: 68px; padding: 7px 4px 5px; border: 0; border-radius: var(--du-radius); outline: none; background: none; color: inherit; cursor: grab; font: inherit; font-size: var(--du-text-xs); }
+.du-companion-shelf { display: flex; gap: var(--du-space-half); min-width: 0; padding: var(--du-space-1); overflow-x: auto; scrollbar-width: none; }
+.du-companion-shelf > button { display: grid; flex: none; justify-items: center; gap: var(--du-space-1); width: 68px; padding: var(--du-space-2) var(--du-space-1) var(--du-space-1); border: 0; border-radius: var(--du-radius); outline: none; background: none; color: inherit; cursor: grab; font: inherit; font-size: var(--du-text-xs); }
 .du-companion-shelf > button > span:last-child { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .du-companion-shelf > button:hover { background-color: var(--du-hover); }
 .du-companion-shelf > button:active { cursor: grabbing; }

@@ -14,6 +14,9 @@ import { Frame } from "../inputs/Frame.tsx";
 import { OptionList, useWalk } from "./List.tsx";
 import { buildRows, useRemembered, useSource } from "./options.ts";
 import type { Filter, Loader, Option, OptionValue, Row } from "./options.ts";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/select.css";
 
 interface SourceProps<V extends OptionValue> {
   options?: readonly Option<V>[];
@@ -193,7 +196,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
           <IconButton size="xs" icon="close" label={words.clear} tabIndex={-1} onClick={() => set(null, { reason: "clear" })} className="du-forms-clear" />
         ) : null}
         <span className="du-forms-select-arrow" aria-hidden="true">
-          {look === "quiet" ? <Icon name="chevronDown" size={13} /> : <Icon name="chevronUpDown" size={14} />}
+          {look === "quiet" ? <Icon name="chevronDown" size="sm" /> : <Icon name="chevronUpDown" size="sm" />}
         </span>
       </div>
       <Popup
@@ -207,7 +210,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
       >
         {search ? (
           <div className="du-forms-picker-search">
-            <Icon name="search" size={14} />
+            <Icon name="search" size="sm" />
             <input
               {...popup}
               aria-autocomplete="list"
@@ -359,7 +362,7 @@ export function MultiSelect<V extends OptionValue = string>(props: MultiSelectPr
                       drop(at);
                     }}
                   >
-                    <Icon name="close" size={12} />
+                    <Icon name="close" size="xs" />
                   </button>
                 )}
               </span>

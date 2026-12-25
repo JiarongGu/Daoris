@@ -7,6 +7,8 @@ import { splitPath } from "../core/text.ts";
 import { parseStack, type StackFrame } from "../core/trace.ts";
 import { FileLink, placeText, type OpenFile } from "../parts/links.tsx";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/code.css";
 
 export interface StackTraceProps {
   value: string;
@@ -38,7 +40,7 @@ export function StackTrace({ value, onOpen, defaultExpanded = false, className }
   return (
     <section className={cx("du-developer-trace", className)} aria-label={words.stack}>
       <header>
-        <Icon name="failure" size={16} />
+        <Icon name="failure" size="md" />
         <strong title={first}>{first}</strong>
         <span className="du-developer-tools">
           {sections.length > 0 && <IconButton size="xs" icon="text" label={words.rawText} pressed={raw} onClick={() => setRaw(!raw)} />}
@@ -57,7 +59,7 @@ export function StackTrace({ value, onOpen, defaultExpanded = false, className }
                 <li key={key}>
                   {group.external && (
                     <button type="button" className="du-developer-trace-fold" aria-expanded="true" onClick={() => setOpen((before) => flip(before, key))}>
-                      <Icon name="chevronDown" size={12} />{words.outsideFrames(group.frames.length)}
+                      <Icon name="chevronDown" size="xs" />{words.outsideFrames(group.frames.length)}
                     </button>
                   )}
                   <ol>{group.frames.map((frame, at) => <Frame key={at} frame={frame} onOpen={onOpen} />)}</ol>
@@ -65,7 +67,7 @@ export function StackTrace({ value, onOpen, defaultExpanded = false, className }
               ) : (
                 <li key={key}>
                   <button type="button" className="du-developer-trace-fold" aria-expanded="false" onClick={() => setOpen((before) => flip(before, key))}>
-                    <Icon name="chevronRight" size={12} />{words.outsideFrames(group.frames.length)}
+                    <Icon name="chevronRight" size="xs" />{words.outsideFrames(group.frames.length)}
                   </button>
                 </li>
               );

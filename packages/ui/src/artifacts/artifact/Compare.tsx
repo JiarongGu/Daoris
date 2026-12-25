@@ -98,7 +98,7 @@ function Swipe({ before, after, beforeLabel, afterLabel }: { before: ReactNode; 
           else if (event.key === "End") keep(100);
           else return;
           event.preventDefault();
-        }}><span><Icon name="chevronLeft" size={13} /><Icon name="chevronRight" size={13} /></span></div>
+        }}><span><Icon name="chevronLeft" size="sm" /><Icon name="chevronRight" size="sm" /></span></div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { behindModal, Portal } from "../core/layers";
 import { Shortcut } from "../../foundation/shortcut.tsx";
 import { MenuCheckItem, MenuItem, type MenuEntry } from "../overlay/Menu";
 import { answer, CommandRegistry, type Bindings, type Command, type CommandSnapshot, type RegistryOptions } from "./registry";
+import "../core/tokens.css";
 import "./command.css";
 
 const Known = createContext<CommandRegistry | null>(null);

@@ -10,6 +10,7 @@ import { focusables, loopTab, Portal, useLayer, usePresence, type DismissReason 
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { cx, useControlled, useEvent, useSlot, type Size } from "../core/react";
 import { ResizeEdge } from "../layout/ResizeEdge";
+import "../core/tokens.css";
 import "./dialog.css";
 
 const Closing = createContext<(reason?: DismissReason) => void>(() => {});

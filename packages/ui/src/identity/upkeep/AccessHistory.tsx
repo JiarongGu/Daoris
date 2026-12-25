@@ -6,6 +6,7 @@ import { useAccessClock, useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { Item, Panel, Trouble } from "../parts/bits.tsx";
 import { Button, Chips, Empty, Timestamp, renderIcon } from "../parts/shared.ts";
+import "../styles/base.css";
 
 export interface AccessHistoryProps {
   records: readonly AccessRecord[];
@@ -32,7 +33,7 @@ export function AccessHistory({ records, onEvent, onMore }: AccessHistoryProps) 
           <header><h4>{name}</h4></header>
           <ul className="du-identity-list">
             {list.map((one) => (
-              <Item key={one.id} data-unusual={one.unusual || undefined} mark={<span className="du-identity-glyph" data-tone={one.unusual ? "warning" : one.tone}>{renderIcon(one.icon ?? (one.unusual ? "warning" : "key"), 16)}</span>} title={<span>{one.title}</span>}
+              <Item key={one.id} data-unusual={one.unusual || undefined} mark={<span className="du-identity-glyph" data-tone={one.unusual ? "warning" : one.tone}>{renderIcon(one.icon ?? (one.unusual ? "warning" : "key"), "md")}</span>} title={<span>{one.title}</span>}
                 detail={[<Timestamp key="at" at={one.at} look="time" />, one.by, one.device, one.place, one.detail]}
                 below={<>{one.unusual && <span className="du-identity-note" data-tone="warning">{w.unusual}</span>}<Trouble of={report} at={one.id} /></>}
                 side={one.unusual && <><Button size="sm" disabled={report.busy(one.id)} onClick={() => report.send({ type: "mine", record: one.id }, one.id)}>{w.mine}</Button><Button size="sm" tone="danger" busy={report.busy(one.id)} onClick={() => report.send({ type: "not-mine", record: one.id }, one.id)}>{w.notMine}</Button></>} />

@@ -15,6 +15,7 @@ import { useWorkspace } from "../layout/Workspace";
 import { Menu, MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
 import { Popover } from "../overlay/Popover";
 import type { Box } from "../core/position";
+import "../core/tokens.css";
 import "./sidebar.css";
 
 interface Inside { railed: boolean; stop: string | null; setStop: (id: string | null) => void; size: Size; leave: () => void }
@@ -128,7 +129,7 @@ export interface SidebarItemProps {
 }
 
 const Status = ({ state, label }: { state: NonNullable<SidebarItemProps["state"]>; label?: string }) => <span className="du-navigation-sidebar-state" data-state={state}>
-  {state === "busy" ? <Spinner size={12} /> : null}{label && <span className="du-foundation-hidden">{label}</span>}</span>;
+  {state === "busy" ? <Spinner size="xs" /> : null}{label && <span className="du-foundation-hidden">{label}</span>}</span>;
 
 export function SidebarItem({
   label, icon, description, meta, state, stateLabel, active = false, disabled, href, onSelect, menu, actions, renaming, onRenameStart, onRename, onRenameEnd, checkName, open: held, defaultOpen = false, onOpenChange, children,

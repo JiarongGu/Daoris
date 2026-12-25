@@ -7,6 +7,8 @@ import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { emptyView, orderedColumns, pinOf } from "./layout.ts";
 import type { DataColumn, DataTableView, Density } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export interface DataTableToolsProps<Row> {
   columns: readonly DataColumn<Row>[];
@@ -36,7 +38,7 @@ export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, 
     {show.includes("sort") && <MenuAct label={w.sort} icon="sort" on={Boolean(first)} align="end" entries={[
       ...columns.filter((column) => column.sortable !== false).map((column) => {
         const rule = view.sort.find((item) => item.key === column.key);
-        return { key: column.key, label: column.title, checked: Boolean(rule), stay: true, hint: rule && <Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size={13} />,
+        return { key: column.key, label: column.title, checked: Boolean(rule), stay: true, hint: rule && <Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="sm" />,
           onSelect: () => change({ sort: !rule ? [{ key: column.key, direction: column.firstSort ?? "asc" }] : rule.direction === (column.firstSort ?? "asc") ? [{ key: column.key, direction: rule.direction === "asc" ? "desc" : "asc" }] : [] }) };
       }),
       ...(first ? [{ key: ":clear", label: w.sortClear, checked: false, apart: true, onSelect: () => change({ sort: [] }) }] : []),

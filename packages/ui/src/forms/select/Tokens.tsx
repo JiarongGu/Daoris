@@ -12,6 +12,8 @@ import { Frame } from "../inputs/Frame.tsx";
 import { OptionList, useWalk } from "./List.tsx";
 import { buildRows, useSource } from "./options.ts";
 import type { Loader, Option } from "./options.ts";
+import "../styles/base.css";
+import "../styles/select.css";
 
 export interface TokenFieldProps extends ControlProps {
   value?: readonly string[];
@@ -157,7 +159,7 @@ export function TokenField(props: TokenFieldProps) {
               <span className="du-forms-token-label">{one}</span>
               {still ? null : (
                 <button type="button" tabIndex={-1} aria-label={words.removeItem(one)} onMouseDown={(event) => event.preventDefault()} onClick={() => drop(at)}>
-                  <Icon name="close" size={12} />
+                  <Icon name="close" size="xs" />
                 </button>
               )}
             </span>

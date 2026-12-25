@@ -6,6 +6,8 @@ import { isComposing } from "../../foundation/utils.ts";
 import type { ReviewVerdict } from "../core/review.ts";
 import { useTask } from "../hooks/basics.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/review.css";
 
 export interface ReviewSubmission { verdict: ReviewVerdict; summary: string }
 
@@ -51,7 +53,7 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
         {verdicts.map((item, index) => (
           <label key={item} data-verdict={item} data-checked={item === verdict || undefined}>
             <input type="radio" name={id} value={item} checked={item === verdict} data-autofocus={index === 0 || undefined} onChange={() => setVerdict(item)} />
-            <Icon name={ICONS[item]} size={16} />
+            <Icon name={ICONS[item]} size="md" />
             <span><strong>{words.verdicts[item]}</strong><small>{words.verdictHints[item]}</small></span>
           </label>
         ))}

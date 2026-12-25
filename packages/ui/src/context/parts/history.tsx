@@ -9,6 +9,7 @@ import type { Awaitable, Origin, Revision, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice, originIcon } from "./basics.tsx";
 import { Segments } from "./fields.tsx";
+import "./parts.css";
 import "./history.css";
 
 export interface TextDiffProps extends RootProps {
@@ -100,7 +101,7 @@ export function ProvenanceTrail({ steps, onOpen, className, id }: ProvenanceTrai
     <ol id={id} aria-label={w.title} className={cx("du-context", "du-context-rail", "du-context-trail", className)}>
       {steps.map((step) => (
         <li key={step.id}>
-          <span className="du-context-rail-dot"><Icon name={originIcon[step.kind]} size={15} /></span>
+          <span className="du-context-rail-dot"><Icon name={originIcon[step.kind]} size="md" /></span>
           <div className="du-context-trail-step">
             <div className="du-context-row du-context-wrap">
               {step.href && !step.missing

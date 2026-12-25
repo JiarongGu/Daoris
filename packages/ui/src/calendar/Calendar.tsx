@@ -15,6 +15,8 @@ import { dayNote, festivalsOf, lunarOf, type DayMark } from "./core/lunar.ts";
 import { isComposing, useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import type { EventHue } from "./core/events.ts";
+import "./styles/base.css";
+import "./styles/month.css";
 
 export type DayDot = { hue?: EventHue; label?: string };
 
@@ -309,11 +311,11 @@ export function Calendar(props: CalendarProps) {
           {view === "days" ? visible.map((month, index) => (
             <button key={month} type="button" id={`${id}-${index}`} className="du-calendar-month-title" aria-live={index ? undefined : "polite"}
               aria-label={`${formatMonth(month)}，换月份`} disabled={disabled} onClick={() => setView("months")}>
-              {formatMonth(month)}<Icon name="chevronDown" size={13} />
+              {formatMonth(month)}<Icon name="chevronDown" size="sm" />
             </button>
           )) : (
             <button type="button" className="du-calendar-month-title" onClick={() => setView(view === "months" ? "years" : "days")}>
-              {view === "months" ? `${year}年` : `${decade} – ${decade + 11}`}<Icon name={view === "months" ? "chevronDown" : "chevronUp"} size={13} />
+              {view === "months" ? `${year}年` : `${decade} – ${decade + 11}`}<Icon name={view === "months" ? "chevronDown" : "chevronUp"} size="sm" />
             </button>
           )}
         </div>

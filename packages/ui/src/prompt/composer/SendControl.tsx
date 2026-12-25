@@ -34,7 +34,7 @@ export function SendButton({ label, blocked, disabled, busy, icon = "arrowUp", s
     <Hint content={blocked || label} shortcut={blocked ? undefined : shortcut}>
       <button type="button" className="du-prompt-send" data-size={size} aria-label={label} aria-disabled={blocked || disabled || busy ? true : undefined} aria-busy={busy || undefined}
         onMouseDown={event => event.preventDefault()} onClick={() => { if (!busy && !disabled) onPress(); }}>
-        {busy ? <Spinner size={16} /> : <Icon name={icon} size={size === "sm" ? 15 : 18} />}
+        {busy ? <Spinner size="md" /> : <Icon name={icon} size={size === "sm" ? "md" : "lg"} />}
       </button>
     </Hint>
   );
@@ -101,7 +101,7 @@ export function SendControl({ ways = everyWay, later = [], onPickTime, pickTimeL
           <SendButton label={sending ? words.send.sending : label(how)} blocked={blocked} disabled={disabled} busy={sending} size={size} shortcut={sendKey} onPress={() => submit()} />
           {choosing && (
             <button ref={anchor} type="button" className="du-prompt-send-more" data-size={size} aria-label={words.send.choose} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-              <Icon name="chevronDown" size={13} />
+              <Icon name="chevronDown" size="sm" />
             </button>
           )}
         </span>

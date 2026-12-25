@@ -12,6 +12,7 @@ import { DisplayBoundary } from "./Boundary.tsx";
 import { blockKeys, isDisplayBlock, useKept } from "./core.ts";
 import { SpotContext, useHost, useSpot } from "./host.tsx";
 import type { DisplayBlock, DisplayCell, DisplayDrawing, DisplayRenderer, DisplaySpot } from "./types.ts";
+import "./displays.css";
 
 /** 套到这一层就不再往里画。装着自己的内容也停得下来。 */
 const DEEPEST = 12;

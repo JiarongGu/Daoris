@@ -4,6 +4,7 @@ import { useModal } from "../../foundation/modal.ts";
 import { cx, IconButton, isComposing, useNow } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import { SlideFit, type Slide } from "./Deck.tsx";
+import "../browser/browser.css";
 import "./show.css";
 
 export interface SlideShowProps {

@@ -100,8 +100,8 @@
 .du-media-overview > span {
   position: absolute;
   border: 2px solid var(--du-accent);
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.18);
+  border-radius: var(--du-radius-xs);
+  background: color-mix(in srgb, var(--du-on-media) 16%, transparent);
 }
 
 @container (max-width: 560px) {

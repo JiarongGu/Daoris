@@ -1,8 +1,3 @@
-import "./styles/base.css";
-import "./styles/month.css";
-import "./styles/schedule.css";
-import "./styles/planning.css";
-
 export { CalendarProvider, useCalendarSettings, useNow, useToday, type CalendarSettings } from "./parts/settings.tsx";
 export type { FieldProps, FieldSize } from "./parts/Shell.tsx";
 

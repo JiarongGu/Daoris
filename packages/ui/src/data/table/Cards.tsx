@@ -12,6 +12,8 @@ import { emptyView, orderedColumns } from "./layout.ts";
 import type { TableModel } from "./model.ts";
 import { MoreLine, TableNotice, useLoadMore } from "./Notice.tsx";
 import type { DataColumn, DataTableHandle } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 /**
  * 窄处的表格：每行一张卡片，标题列在上，其余列按“名字 值”排开。
@@ -64,7 +66,7 @@ export function TableCards<Row>({ model, handle }: { model: TableModel<Row>; han
           if (!item) return null;
           const place = { ref: virtual.measure(item.key), id: `${uid}-${index}`, role: "listitem", style: { top: virtual.offset(index) }, "data-active": index === at || undefined };
           if (item.kind === "group") return <div key={item.key} {...place} className="du-data-card-group">
-            <button type="button" aria-expanded={item.open} tabIndex={-1} onClick={() => model.toggleGroup(item.key)}><Icon name="chevronRight" size={14} /><strong>{item.label}</strong><span className="du-data-count">{item.rows.length}</span></button>
+            <button type="button" aria-expanded={item.open} tabIndex={-1} onClick={() => model.toggleGroup(item.key)}><Icon name="chevronRight" size="sm" /><strong>{item.label}</strong><span className="du-data-count">{item.rows.length}</span></button>
           </div>;
           const open = Boolean(detail) && model.expanded.has(item.key);
           return <div key={item.key} {...place} className="du-data-card" data-selected={selected.has(item.key) || undefined} data-current={props.currentRow === item.key || undefined} data-tone={props.rowTone?.(item.row)}
@@ -73,9 +75,9 @@ export function TableCards<Row>({ model, handle }: { model: TableModel<Row>; han
               setActive(item.key);
               props.onRowOpen?.(item.row);
             }}>
-            <div className="du-data-card-head" style={{ paddingInlineStart: item.depth * 14 }}>
+            <div className="du-data-card-head" style={{ paddingInlineStart: item.depth * 16 }}>
               {selection !== "none" && <Tick checked={selected.has(item.key)} disabled={!(props.canSelect?.(item.row) ?? true)} label={w.selectRow} onChange={() => model.toggleSelected(item.key)} />}
-              {item.branch && <button type="button" className="du-data-fold" aria-expanded={item.branch === "open"} aria-label={item.branch === "open" ? w.collapse : w.expand} onClick={() => model.toggleBranch(item.key)}><Icon name="chevronRight" size={14} /></button>}
+              {item.branch && <button type="button" className="du-data-fold" aria-expanded={item.branch === "open"} aria-label={item.branch === "open" ? w.collapse : w.expand} onClick={() => model.toggleBranch(item.key)}><Icon name="chevronRight" size="sm" /></button>}
               <div className="du-data-card-title">{title && draw(title, item.row)}</div>
               {lead.map((column) => <span key={column.key}>{draw(column, item.row)}</span>)}
               {detail && <IconButton size="xs" icon={open ? "chevronUp" : "chevronDown"} label={w.rowDetail} aria-expanded={open} onClick={() => model.toggleExpanded(item.key)} />}

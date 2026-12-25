@@ -10,6 +10,8 @@ import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { CommandCard, type CommandRun } from "./CommandCard.tsx";
 import { CommandInput, useRecall, type CommandInputHandle } from "./CommandInput.tsx";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 export interface TerminalSessionProps {
   runs: readonly CommandRun[];
@@ -86,7 +88,7 @@ export function TerminalSession({
     <section className={cx("du-developer-frame", "du-developer-session", className)} data-size={size} style={style} aria-label={label ?? words.terminal}>
       <header className="du-developer-toolbar">
         <div className="du-developer-title">
-          <Icon name="terminal" size={15} />
+          <Icon name="terminal" size="md" />
           {title && <strong className="du-developer-term-title">{title}</strong>}
           <span className="du-developer-meta" role="status">{running ? words.runningNow : words.commandCount(runs.length)}</span>
         </div>
@@ -106,7 +108,7 @@ export function TerminalSession({
             </div>
           ) : <Blank icon="terminal" title={words.noCommands}>{onRun ? words.noCommandsHint : undefined}</Blank>}
         </div>
-        {!follow && runs.length > 0 && <button type="button" className="du-developer-to-end" onClick={() => setFollow(true)}><Icon name="arrowDown" size={13} />{words.toEnd}</button>}
+        {!follow && runs.length > 0 && <button type="button" className="du-developer-to-end" onClick={() => setFollow(true)}><Icon name="arrowDown" size="sm" />{words.toEnd}</button>}
       </div>
       {onRun && (
         <CommandInput

@@ -7,6 +7,8 @@ import { formatDate, formatDuration } from "../core/format.ts";
 import { toneColor } from "../core/palette.ts";
 import { linear, textWidth, timeTicks } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/timeline.css";
 
 export interface UpcomingItem {
   key: string;

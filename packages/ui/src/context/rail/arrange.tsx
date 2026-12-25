@@ -7,6 +7,8 @@ import { enterLayer } from "../../foundation/layers.ts";
 import { isComposing } from "../../foundation/utils.ts";
 import { useContextWords } from "../core/words.tsx";
 import { MenuButton } from "../parts/menu.tsx";
+import "../parts/parts.css";
+import "./rail.css";
 
 /** 人自己排的样子，都按组的编号记。 */
 export interface RailArrangement {

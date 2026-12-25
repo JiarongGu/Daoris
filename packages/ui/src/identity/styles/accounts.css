@@ -1,9 +1,9 @@
-.du-identity-rule { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 3fr); gap: var(--du-space-3) var(--du-space-4); padding: 13px 14px; }
+.du-identity-rule { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 3fr); gap: var(--du-space-3) var(--du-space-4); padding: var(--du-space-3) var(--du-space-3h); }
 .du-identity-rule-place { display: flex; align-items: flex-start; gap: var(--du-space-2); min-width: 0; }
-.du-identity-rule-place > svg { flex: none; margin-top: 3px; color: var(--du-subtle); }
+.du-identity-rule-place > svg { flex: none; margin-top: var(--du-space-1); color: var(--du-subtle); }
 .du-identity-rule-place > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .du-identity-rule-place strong { font-weight: var(--du-weight-medium); }
 .du-identity-rule-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--du-space-3); }
 .du-identity-rule-picks > div { min-width: 0; }
-.du-identity-rule-picks .du-identity-managed { margin-top: 5px; }
+.du-identity-rule-picks .du-identity-managed { margin-top: var(--du-space-1); }
 @container du-identity (max-width: 560px) { .du-identity-rule { grid-template-columns: minmax(0, 1fr); } }

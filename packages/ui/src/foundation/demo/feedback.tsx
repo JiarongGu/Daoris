@@ -74,7 +74,7 @@ export function FeedbackChapter() {
       </Chapter>
 
       <Chapter id="foundation-loading" title="加载" description="很快就好的事不闪一下；要等的事说清在等什么。">
-        <Sample title="转动与等待"><Spinner size={14} /><Spinner size={20} /><Spinner size={32} /><Loading layout="inline" label="正在读取文件夹" delay={0} /><Shimmer>正在思考</Shimmer><TypingDots label="对方正在输入" /></Sample>
+        <Sample title="转动与等待"><Spinner size="sm" /><Spinner size="lg" /><Spinner size="xl" /><Loading layout="inline" label="正在读取文件夹" delay={0} /><Shimmer>正在思考</Shimmer><TypingDots label="对方正在输入" /></Sample>
         <Sample title="进度" stack><Progress /></Sample>
         <Sample title="内容到来之前" note="第一次用占位，之后只把旧内容压淡。九十毫秒的加载看不到任何变化。" stack><Reloading /></Sample>
       </Chapter>

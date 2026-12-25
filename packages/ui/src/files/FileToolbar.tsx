@@ -121,7 +121,7 @@ export function FileToolbar(props: FileToolbarProps) {
       {onSizeChange && layout === "grid" && (
         <label className="du-files-tools-size">
           <span className="du-foundation-hidden">缩略图大小</span>
-          <Icon name="grid" size={12} />
+          <Icon name="grid" size="xs" />
           <input
             type="range"
             min={0}
@@ -160,7 +160,7 @@ function Search({ query, onChange, busy, placeholder, found, inputRef }: { query
   }, [query]);
   return (
     <div className="du-files-search" role="search">
-      {busy ? <Spinner size={14} /> : <Icon name="search" />}
+      {busy ? <Spinner size="sm" /> : <Icon name="search" />}
       <input
         ref={inputRef}
         type="text"

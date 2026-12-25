@@ -61,7 +61,7 @@ export function ConsolePanel({ entries, onClear, onSend }: ConsolePanelProps) {
         <ol ref={list} role="log" aria-label={t.inspect.console} tabIndex={0} onScroll={(event) => { const node = event.currentTarget; following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 24; }}>
           {shown.map((entry) => (
             <li key={entry.id} data-level={entry.level}>
-              <Icon name={levelIcons[entry.level]} size={13} label={entry.level === "log" ? "" : entry.level} />
+              <Icon name={levelIcons[entry.level]} size="sm" label={entry.level === "log" ? "" : entry.level} />
               <pre>{entry.text}</pre>
               {(entry.count ?? 1) > 1 && <small>{entry.count}</small>}
               {entry.source && <span>{entry.source}</span>}
@@ -120,7 +120,7 @@ export function NetworkPanel({ entries, onClear, renderDetail }: NetworkPanelPro
               {shown.map((entry) => (
                 <tr key={entry.id} data-bad={bad(entry) || undefined} data-on={entry.id === open || undefined} onClick={() => { if (renderDetail) setOpen(entry.id === open ? undefined : entry.id); }}>
                   <td>{renderDetail ? <button type="button" aria-expanded={entry.id === open} title={entry.address}><b>{entry.method}</b>{entry.address}</button> : <span title={entry.address}><b>{entry.method}</b>{entry.address}</span>}</td>
-                  <td>{entry.problem ? <span title={entry.problem}>{entry.problem}</span> : entry.status ?? <Spinner size={12} label={t.inspect.pending} />}</td>
+                  <td>{entry.problem ? <span title={entry.problem}>{entry.problem}</span> : entry.status ?? <Spinner size="xs" label={t.inspect.pending} />}</td>
                   <td>{entry.kind}</td>
                   <td>{entry.bytes === undefined ? "" : formatBytes(entry.bytes, locale)}</td>
                   <td>{entry.milliseconds !== undefined && <span className="du-artifacts-network-time"><i style={{ width: `${(entry.milliseconds / slowest) * 100}%` }} />{entry.milliseconds} ms</span>}</td>
@@ -164,7 +164,7 @@ export function ElementInspector({ target, facts, onSelectPath, onAsk, onAnnotat
         <nav aria-label={t.inspect.path}>
           {facts.path.map((step, index) => {
             const own = index === facts.path.length - 1;
-            return <span key={step.locator}>{index > 0 && <Icon name="chevronRight" size={11} />}{onSelectPath && !own ? <button type="button" onClick={() => onSelectPath(step.locator)}>{step.label}</button> : <b>{step.label}</b>}</span>;
+            return <span key={step.locator}>{index > 0 && <Icon name="chevronRight" size="xs" />}{onSelectPath && !own ? <button type="button" onClick={() => onSelectPath(step.locator)}>{step.label}</button> : <b>{step.label}</b>}</span>;
           })}
         </nav>
       )}
@@ -228,7 +228,7 @@ export function ServerList({ servers, value, onOpen, onStart, onStop, onRestart,
                 {server.problem && <small role="status" data-problem>{server.problem}</small>}
               </div>
               {(server.status === "stopped" || server.status === "failed") && onStart && <Button size="xs" icon="play" onClick={() => void act.run(() => onStart(server))}>{t.server.start}</Button>}
-              {server.status === "starting" && <Spinner size={14} />}
+              {server.status === "starting" && <Spinner size="sm" />}
               <Menu label={t.common.actionsOf(server.name)} align="end" trigger={<IconButton icon="more" label={t.common.moreActions} size="xs" />} entries={[
                 up && onRestart && { id: "restart", label: t.server.restart, icon: "refresh", onSelect: () => act.run(() => onRestart(server)) },
                 (up || server.status === "starting") && onStop && { id: "stop", label: t.server.stop, icon: "stop", onSelect: () => act.run(() => onStop(server)) },

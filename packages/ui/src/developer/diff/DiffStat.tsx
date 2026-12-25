@@ -2,6 +2,8 @@
 import { cx } from "../../foundation/utils.ts";
 import type { ChangeStatus } from "../core/diff.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
+import "../styles/diff.css";
 
 /** `+12 −3`；`bar` 加一条五格的比例。 */
 export function DiffStat({ additions, deletions, bar, className }: { additions: number; deletions: number; bar?: boolean; className?: string }) {

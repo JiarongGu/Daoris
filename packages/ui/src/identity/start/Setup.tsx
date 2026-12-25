@@ -6,6 +6,7 @@ import { useReport } from "../parts/act.ts";
 import { Trouble } from "../parts/bits.tsx";
 import { usePhase } from "../parts/phase.ts";
 import { Button, Card, Disclosure, Icon, IconButton, ProgressRing, Steps, cx } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/start.css";
 
 export interface StartChoice {
@@ -128,7 +129,7 @@ export function SetupChecklist({ items, onEvent, title, defaultOpen = true }: Se
         <ul className="du-identity-todo-list">
           {items.map((item) => (
             <li key={item.id} data-done={item.done || undefined}>
-              <Icon name={item.done ? "success" : "circleDashed"} size={18} label={item.done ? w.done : w.notDone} />
+              <Icon name={item.done ? "success" : "circleDashed"} size="lg" label={item.done ? w.done : w.notDone} />
               <div><span>{item.title}{item.optional && !item.done && <small>{w.optional}</small>}</span>{item.detail && !item.done && <small>{item.detail}</small>}<Trouble of={report} at={item.id} /></div>
               {!item.done && <Button size="sm" variant={item === first ? "solid" : "outline"} busy={report.busy(item.id)} disabledReason={item.blocked} onClick={() => report.send({ type: "do", item: item.id }, item.id)}>{item.label ?? w.go}</Button>}
             </li>

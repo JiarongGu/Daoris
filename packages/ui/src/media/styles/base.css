@@ -1,9 +1,5 @@
 /* 媒体目录共用的零件。颜色、字号、圆角、层级都取自 foundation。 */
 
-:where([class*="du-media-"], [class*="du-media-"] *) {
-  box-sizing: border-box;
-}
-
 .du-media-gap {
   flex: 1;
 }
@@ -43,19 +39,19 @@
 
 .du-media-range::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--du-radius-full);
   background: linear-gradient(to right, var(--du-accent) var(--du-media-share), var(--du-line-strong) var(--du-media-share));
 }
 
 .du-media-range::-moz-range-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--du-radius-full);
   background: var(--du-line-strong);
 }
 
 .du-media-range::-moz-range-progress {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--du-radius-full);
   background: var(--du-accent);
 }
 
@@ -63,7 +59,7 @@
   appearance: none;
   width: 14px;
   height: 14px;
-  margin-top: -5px;
+  margin-top: calc(var(--du-space-1) * -1);
   border: 2px solid var(--du-accent);
   border-radius: 50%;
   background: var(--du-surface);
@@ -94,7 +90,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--du-space-half);
-  padding: 3px;
+  padding: var(--du-space-1);
   border-radius: var(--du-radius);
   background: var(--du-muted);
 }
@@ -107,7 +103,7 @@
   height: calc(var(--du-control-sm) - 2px);
   padding: 0 var(--du-space-3);
   border: 0;
-  border-radius: calc(var(--du-radius) - 3px);
+  border-radius: var(--du-radius-md);
   background: transparent;
   color: var(--du-subtle);
   font: inherit;
@@ -156,7 +152,7 @@
 }
 
 .du-media-menu:popover-open {
-  animation: du-media-rise var(--du-normal) var(--du-ease);
+  animation: var(--du-motion-rise);
 }
 
 .du-media-menu > div + div {
@@ -208,13 +204,6 @@
   visibility: visible;
 }
 
-@keyframes du-media-rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
 /* ---------- 等待与出错 ---------- */
 
 .du-media-waiting {
@@ -226,13 +215,7 @@
   pointer-events: none;
   opacity: 0;
   /* 四分之一秒内到了就不出现 */
-  animation: du-media-appear 0.2s 0.25s forwards;
-}
-
-@keyframes du-media-appear {
-  to {
-    opacity: 1;
-  }
+  animation: var(--du-motion-fade) 0.25s;
 }
 
 .du-media-trouble {
@@ -273,14 +256,14 @@
   bottom: var(--du-space-1h);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px var(--du-space-1h);
+  gap: var(--du-space-1);
+  padding: var(--du-space-half) var(--du-space-1h);
   border-radius: var(--du-radius-xs);
-  background: rgb(24 21 17 / 0.72);
-  color: #faf7f1;
+  background: var(--du-media-scrim);
+  color: var(--du-on-media);
   font-size: var(--du-text-2xs);
   font-variant-numeric: tabular-nums;
-  line-height: 1.5;
+  line-height: var(--du-leading-normal);
   pointer-events: none;
 }
 
@@ -288,14 +271,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--du-space-half);
-  padding: 3px;
+  padding: var(--du-space-1);
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius);
   background: var(--du-raised);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-media-menu:popover-open {
-    animation: none;
-  }
 }

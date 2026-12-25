@@ -6,6 +6,7 @@ import { useReport } from "../parts/act.ts";
 import { Emblem } from "../parts/bits.tsx";
 import { Button, Card, Dialog, Empty, Highlight, SearchField } from "../parts/shared.ts";
 import { SignIn, type SignInProps } from "./SignIn.tsx";
+import "../styles/base.css";
 import "../styles/signin.css";
 
 export interface ProviderPickerProps {
@@ -38,7 +39,7 @@ export function ProviderPicker({ providers, connected = {}, onPick, searchFrom =
           {group && <h4>{group}</h4>}
           <div className="du-identity-provider-grid">
             {list.map((provider) => (
-              <Card key={provider.id} size="sm" icon={<Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size={28} />} disabled={!!provider.unavailable} onPress={() => onPick(provider.id)}
+              <Card key={provider.id} size="sm" icon={<Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="md" />} disabled={!!provider.unavailable} onPress={() => onPick(provider.id)}
                 title={<Highlight query={query}>{provider.name}</Highlight>} description={provider.unavailable ?? provider.methods.map((method) => method.title).join(" · ")}
                 footer={connected[provider.id] ? words.connectedCount(connected[provider.id]!) : undefined} />
             ))}

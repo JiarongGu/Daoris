@@ -32,6 +32,8 @@ import { PickedBar, type LineAction } from "../parts/picked.tsx";
 import { useWords } from "../words.ts";
 import { Composer } from "./Composer.tsx";
 import { ThreadCard } from "./Thread.tsx";
+import "../styles/base.css";
+import "../styles/diff.css";
 
 export type Decisions = Readonly<Record<string, HunkDecision | undefined>>;
 
@@ -637,7 +639,7 @@ function HunkBar({ row, id, current, picked, onOpen, onRequestContext, decision,
             : <span>{words.hiddenLines(hidden)}</span>)}
         {hidden === 0 && hunk?.unnumbered && <span aria-hidden="true">⋯</span>}
         {hunk?.heading && <code title={hunk.heading}>{hunk.heading}</code>}
-        {row.comments > 0 && <span className="du-developer-tag"><Icon name="chat" size={11} />{words.commentCount(row.comments)}</span>}
+        {row.comments > 0 && <span className="du-developer-tag"><Icon name="chat" size="xs" />{words.commentCount(row.comments)}</span>}
       </span>
       {hunk && (onDecide || actions) && (
         <span role="gridcell" className="du-developer-hunk-actions">
@@ -684,7 +686,7 @@ const DiffLineRow = memo(function DiffLineRow(props: DiffLineRowProps) {
   const words = useWords();
   const plus = (side: DiffSide, line: number) => commentable && (
     <button type="button" className="du-developer-add-comment" tabIndex={-1} aria-label={words.commentOn(line)} title={words.commentLine} onClick={() => onComment(index, side)}>
-      <Icon name="plus" size={12} />
+      <Icon name="plus" size="xs" />
     </button>
   );
   const said = (line: DiffLine) => line.kind !== "context"

@@ -7,6 +7,7 @@ import { Dialog } from "../core/overlay.tsx";
 import { Byline, Notice, Segmented, Time } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
+import "../core/controls.css";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */
@@ -119,7 +120,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
             <ul className="du-artifacts-share-people">
               {value.people?.map((person) => (
                 <li key={person.id}>
-                  <Byline actor={person} size={26} />
+                  <Byline actor={person} size="sm" />
                   {person.pending && <Badge size="sm">{t.share.pending}</Badge>}
                   {onRole ? <Select label={t.share.roleOf(person.name)} value={person.role} options={roleOptions} onChange={(role) => void act.run(() => onRole(person, role))} /> : <span>{roleOptions.find((role) => role.value === person.role)?.label ?? person.role}</span>}
                   {onRemovePerson && <IconButton icon="close" label={t.share.removePerson(person.name)} size="xs" onClick={() => void act.run(() => onRemovePerson(person))} />}
@@ -217,12 +218,12 @@ export function PublishedFrame({ title, by, at, about, onRemix, onReport, onOpen
     <section aria-label={title} className={cx("du-artifacts-published", className)}>
       <header>
         {onOpenHome && <IconButton icon="home" label={t.published.home} size="sm" onClick={onOpenHome} />}
-        <div><h2>{title}</h2><p>{by && <Byline actor={by} size={16} />}{at !== undefined && <Time at={at} />}{about && <span>{about}</span>}</p></div>
+        <div><h2>{title}</h2><p>{by && <Byline actor={by} size="xs" />}{at !== undefined && <Time at={at} />}{about && <span>{about}</span>}</p></div>
         {onReport && <Button size="sm" variant="ghost" icon="flag" onClick={onReport}>{t.published.report}</Button>}
         {onRemix && <Button size="sm" variant="solid" icon="edit" busy={remix.busy} hint={t.published.remixHint} onClick={() => void remix.run()}>{t.published.remix}</Button>}
       </header>
       {remix.problem && <Notice tone="danger" onDismiss={remix.clear}>{remix.problem}</Notice>}
-      {unverified && !noted && <Notice icon={<Icon name="info" size={16} />} onDismiss={() => setNoted(true)}>{t.published.unverified}</Notice>}
+      {unverified && !noted && <Notice icon={<Icon name="info" size="md" />} onDismiss={() => setNoted(true)}>{t.published.unverified}</Notice>}
       <div>{children}</div>
     </section>
   );

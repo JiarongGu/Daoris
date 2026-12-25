@@ -23,44 +23,44 @@ export function placeNew(
 }
 
 export const selectTool: CanvasTool = {
-  id: "select", label: "选择", icon: <CanvasIcon name="select" size={18} />, shortcut: "v", behavior: "select", group: "move",
+  id: "select", label: "选择", icon: <CanvasIcon name="select" size="lg" />, shortcut: "v", behavior: "select", group: "move",
 };
 export const panTool: CanvasTool = {
-  id: "pan", label: "拖动画布", icon: <CanvasIcon name="hand" size={18} />, shortcut: "h", behavior: "pan", group: "move",
+  id: "pan", label: "拖动画布", icon: <CanvasIcon name="hand" size="lg" />, shortcut: "h", behavior: "pan", group: "move",
 };
 export const cardTool: CanvasTool = {
-  id: "card", label: "卡片", icon: <CanvasIcon name="card" size={18} />, shortcut: "a", behavior: "create", group: "add", editAfterCreate: true,
+  id: "card", label: "卡片", icon: <CanvasIcon name="card" size="lg" />, shortcut: "a", behavior: "create", group: "add", editAfterCreate: true,
   create: (request) => placeNew(request, { width: 220 }, { type: "card", data: { title: "" } }, { width: 140, height: 44 }),
 };
 export const noteTool: CanvasTool = {
-  id: "note", label: "便签", icon: <CanvasIcon name="note" size={18} />, shortcut: "n", behavior: "create", group: "add", editAfterCreate: true,
+  id: "note", label: "便签", icon: <CanvasIcon name="note" size="lg" />, shortcut: "n", behavior: "create", group: "add", editAfterCreate: true,
   create: (request) => placeNew(request, request.rect ? { width: 180, height: 120 } : { width: 180 }, { type: "note", data: { text: "", tone: "sand" } }, { width: 100, height: 64 }),
 };
 export const textTool: CanvasTool = {
-  id: "text", label: "文字", icon: <Icon name="text" size={18} />, shortcut: "t", behavior: "create", group: "add", editAfterCreate: true,
+  id: "text", label: "文字", icon: <Icon name="text" size="lg" />, shortcut: "t", behavior: "create", group: "add", editAfterCreate: true,
   create: (request) => placeNew(request, {}, { type: "text", data: { text: "" } }, { width: 48, height: 24 }),
 };
 export const rectangleTool: CanvasTool = {
-  id: "rectangle", label: "矩形", icon: <CanvasIcon name="rectangle" size={18} />, shortcut: "r", behavior: "create", group: "shape",
+  id: "rectangle", label: "矩形", icon: <CanvasIcon name="rectangle" size="lg" />, shortcut: "r", behavior: "create", group: "shape",
   create: (request) => placeNew(request, { width: 148, height: 84 }, { type: "shape", data: { shape: "rectangle", text: "" } }, { width: 48, height: 36 }),
 };
 export const ellipseTool: CanvasTool = {
-  id: "ellipse", label: "椭圆", icon: <CanvasIcon name="ellipse" size={18} />, shortcut: "o", behavior: "create", group: "shape",
+  id: "ellipse", label: "椭圆", icon: <CanvasIcon name="ellipse" size="lg" />, shortcut: "o", behavior: "create", group: "shape",
   create: (request) => placeNew(request, { width: 148, height: 84 }, { type: "shape", data: { shape: "ellipse", text: "" } }, { width: 48, height: 36 }),
 };
 export const diamondTool: CanvasTool = {
-  id: "diamond", label: "菱形", icon: <CanvasIcon name="diamond" size={18} />, shortcut: "d", behavior: "create", group: "shape",
+  id: "diamond", label: "菱形", icon: <CanvasIcon name="diamond" size="lg" />, shortcut: "d", behavior: "create", group: "shape",
   create: (request) => placeNew(request, { width: 148, height: 96 }, { type: "shape", data: { shape: "diamond", text: "" } }, { width: 48, height: 36 }),
 };
 export const frameTool: CanvasTool = {
-  id: "frame", label: "分区", icon: <CanvasIcon name="frame" size={18} />, shortcut: "f", behavior: "create", group: "shape", editAfterCreate: true,
+  id: "frame", label: "分区", icon: <CanvasIcon name="frame" size="lg" />, shortcut: "f", behavior: "create", group: "shape", editAfterCreate: true,
   create: (request) => placeNew(request, { width: 420, height: 280 }, { type: "frame", data: { title: "" } }, { width: 160, height: 120 }),
 };
 export const connectTool: CanvasTool = {
-  id: "connect", label: "连线", icon: <CanvasIcon name="connect" size={18} />, shortcut: "l", behavior: "connect", group: "draw",
+  id: "connect", label: "连线", icon: <CanvasIcon name="connect" size="lg" />, shortcut: "l", behavior: "connect", group: "draw",
 };
 export const drawTool: CanvasTool = {
-  id: "draw", label: "手绘", icon: <CanvasIcon name="pen" size={18} />, shortcut: "p", behavior: "draw", group: "draw",
+  id: "draw", label: "手绘", icon: <CanvasIcon name="pen" size="lg" />, shortcut: "p", behavior: "draw", group: "draw",
 };
 
 /** 只看不改时用的一套。 */

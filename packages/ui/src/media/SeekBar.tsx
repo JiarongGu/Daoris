@@ -6,8 +6,9 @@ import { cx, pointIn, useDrag, useSize } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
 import type { Chapter, Marker, Span } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
-import "./styles/wave.css";
+import "./styles/base.css";
 import "./styles/seek.css";
+import "./styles/wave.css";
 
 export interface SeekBarProps {
   /** 接上播放机后，时间、总长、缓冲和跳转都由它负责。 */

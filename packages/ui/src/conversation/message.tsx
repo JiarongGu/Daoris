@@ -23,6 +23,8 @@ import { useConversationSettings, useWords } from "./provider";
 import type { Attachment, ConversationHandlers, ConversationSize, Handled, MessageData, Moment, Participant, Quote } from "./types";
 import "./base.css";
 import "./message.css";
+import "./reading.css";
+import "./tool-card.css";
 
 export function TimeOf({ at, className }: { at?: Moment; className?: string }) {
   const { locale } = useConversationSettings(), value = moment(at);
@@ -32,7 +34,7 @@ export function TimeOf({ at, className }: { at?: Moment; className?: string }) {
 /** 从这里起是谁在说。换了人才显示，同一个智能体接着答不再写一遍。 */
 export const SpeakerHead = memo(function SpeakerHead({ who, onOpen, model = true }: { who: Participant; onOpen?: (who: Participant) => void; model?: boolean }) {
   const detail = model ? undefined : [who.maker, who.model].filter(Boolean).join(" · ");
-  return <div className="du-conversation-speaker" title={detail || undefined}><ParticipantMark who={who} size={20} /><ParticipantName who={who} model={model} onOpen={onOpen} /></div>;
+  return <div className="du-conversation-speaker" title={detail || undefined}><ParticipantMark who={who} size="xs" /><ParticipantName who={who} model={model} onOpen={onOpen} /></div>;
 });
 
 export interface AttachmentChipProps { attachment: Attachment; onOpen?: () => void; onRemove?: () => void; removeLabel?: string }
@@ -40,7 +42,7 @@ export interface AttachmentChipProps { attachment: Attachment; onOpen?: () => vo
 export function AttachmentChip({ attachment, onOpen, onRemove, removeLabel }: AttachmentChipProps) {
   const words = useWords(), { name, size, revision, kind = "file", state = "ready", problem } = attachment, spot = useRef<HTMLSpanElement>(null), preview = usePreview(attachment, spot);
   const inner = <>
-    <span ref={spot} className="du-conversation-chip-face">{state === "loading" ? <Spinner size={14} /> : preview ? <img src={preview} alt="" /> : <Icon name={kind === "image" ? "image" : kind === "link" ? "link" : kind === "text" ? "lines" : "file"} />}</span>
+    <span ref={spot} className="du-conversation-chip-face">{state === "loading" ? <Spinner size="sm" /> : preview ? <img src={preview} alt="" /> : <Icon name={kind === "image" ? "image" : kind === "link" ? "link" : kind === "text" ? "lines" : "file"} />}</span>
     <span className="du-conversation-chip-words"><span>{name}</span><small>{revision != null && <>{words.attachment.revision(revision)} · </>}{state === "loading" ? words.attachment.loading : state === "failed" ? problem ?? words.attachment.failed : size === undefined ? name.includes(".") ? name.split(".").at(-1)!.toUpperCase() : "" : formatBytes(size)}</small></span>
   </>;
   return <span className="du-conversation-chip" data-state={state} data-part={`attachment/${attachment.id}`}>
@@ -169,11 +171,11 @@ function CameBack({ message, menu, content, onQuote, onLink, onToOrigin, size, c
   const words = useWords(), reading = useReadingWords(), id = useId(), [open, turn] = useFoldable("text", ({ part }) => part === "text"), { from, text, given, at } = message, { as, about } = given!;
   const said = [...from.name === as ? [] : [from.name], as, ...about ? [about] : []].join(" · "), begins = previewText(text, 120);
   return <section aria-label={words.list([said])}>
-    <WorkLine said={said} open={open} controls={id} onTurn={turn}><span className="du-conversation-tool-icon"><Icon name="reply" size={14} /></span>
+    <WorkLine said={said} open={open} controls={id} onTurn={turn}><span className="du-conversation-tool-icon"><Icon name="reply" size="sm" /></span>
       <span className="du-conversation-tool-words"><span>{said}</span>{!open && begins && <span>{begins}</span>}</span></WorkLine>
     <Fold open={open} id={id}><div className="du-conversation-came">
       {children}<Part id="text" className="du-conversation-given-text" data-quotable={message.id}>{content?.(message) ?? <Prose text={text} onLink={onLink} size={size} />}</Part>
-      <div className="du-conversation-message-foot"><MessageActs {...{ message, menu, onQuote }} /><TimeOf at={at} />{onToOrigin && <button type="button" className="du-conversation-goto" onClick={onToOrigin}><Icon name="arrowUp" size={14} />{reading.toOrigin}</button>}{rowsOf(text) > longFold && <FoldEnd id={id} onTurn={turn} />}</div>
+      <div className="du-conversation-message-foot"><MessageActs {...{ message, menu, onQuote }} /><TimeOf at={at} />{onToOrigin && <button type="button" className="du-conversation-goto" onClick={onToOrigin}><Icon name="arrowUp" size="sm" />{reading.toOrigin}</button>}{rowsOf(text) > longFold && <FoldEnd id={id} onTurn={turn} />}</div>
     </div></Fold>
   </section>;
 }
@@ -189,9 +191,9 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
 
   const files = attachments.length > 0 && <MessageFiles files={attachments} onOpen={onOpenAttachment && (file => onOpenAttachment(file, id))} />;
   const more = taller && <button type="button" className="du-conversation-bubble-more" aria-expanded={open} data-tail onClick={turn}>
-    <Icon name={open ? "fold" : "unfold"} size={14} />{open ? words.collapse : words.expandAll}{!open && <small>{reading.letters([...text].length)}</small>}</button>;
+    <Icon name={open ? "fold" : "unfold"} size="sm" />{open ? words.collapse : words.expandAll}{!open && <small>{reading.letters([...text].length)}</small>}</button>;
   const became = <>
-    {state === "failed" && <div className="du-conversation-message-failed" role="alert"><Icon name="warning" size={14} /><span data-part="problem">{words.list([person || given ? words.message.notSent : words.message.interrupted, ...message.problem ? [message.problem] : []])}</span>
+    {state === "failed" && <div className="du-conversation-message-failed" role="alert"><Icon name="warning" size="sm" /><span data-part="problem">{words.list([person || given ? words.message.notSent : words.message.interrupted, ...message.problem ? [message.problem] : []])}</span>
       {onRetry && <Button size="xs" variant="ghost" busy={retry.busy} onClick={() => void retry.run(id)}>{words.retry}</Button>}</div>}
     {state === "stopped" && <p className="du-conversation-message-note">{words.message.stopped}</p>}
     {(state === "sending" || state === "queued") && <p className="du-conversation-message-note" role="status">{state === "sending" ? words.message.sending : words.message.queued}
@@ -205,7 +207,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
     const named = from.name !== given.as;
     return <div className="du-conversation du-conversation-message" data-kind="given" data-asks={given.asks || undefined} data-state={state} data-size={scale}>
       <section className="du-conversation-given" aria-label={words.list([...named ? [from.name] : [], given.as])}>
-        <header>{named ? <><ParticipantMark who={from} size={18} /><ParticipantName who={from} model={false} onOpen={onOpenParticipant} /><span>{given.as}</span></> : <><Icon name="clipboard" size={15} /><b>{given.as}</b></>}
+        <header>{named ? <><ParticipantMark who={from} size="xs" /><ParticipantName who={from} model={false} onOpen={onOpenParticipant} /><span>{given.as}</span></> : <><Icon name="clipboard" size="md" /><b>{given.as}</b></>}
           {settled && <MessageActs {...{ message, menu, onQuote }} />}<TimeOf at={message.at} /></header>
         {files}
         <Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-given-text" data-quotable={id} data-cut={taller && !open || undefined}>{content?.(message) ?? <Prose text={text} onLink={onLink} size={scale} />}</Part>

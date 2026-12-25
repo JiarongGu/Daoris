@@ -6,6 +6,8 @@ import { shade } from "../core/palette.ts";
 import { Say } from "../core/controls.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { ChartTable, ChartTip, ChartViewContext, useChartWidth } from "./frame.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export type HeatValue = number | null | "none";
 

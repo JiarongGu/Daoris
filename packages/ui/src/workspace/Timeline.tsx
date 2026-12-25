@@ -8,6 +8,9 @@ import { Avatar } from "./People.tsx";
 import { useAction, useNow } from "./internal/hooks.ts";
 import { dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/review.css";
+import "./styles/people.css";
 
 export interface ActivityChange {
   field: string;
@@ -68,7 +71,7 @@ export function Timeline({ events, label = "活动记录", order = "newest", ini
 
   return (
     <section className="du-workspace-root du-workspace-timeline" aria-label={label}>
-      {loading ? <Skeleton rows={4} label="正在载入活动" /> : events.length === 0 ? <Empty art={<Icon name="clock" size={20} />} title={emptyText} /> : (
+      {loading ? <Skeleton rows={4} label="正在载入活动" /> : events.length === 0 ? <Empty art={<Icon name="clock" size="lg" />} title={emptyText} /> : (
         <>
           {order === "oldest" && more}
           {days.map((day) => (
@@ -92,7 +95,7 @@ export function Timeline({ events, label = "活动记录", order = "newest", ini
                             <div key={change.field}>
                               <dt>{change.field}</dt>
                               <dd>
-                                {change.from !== undefined && <><del>{change.from}</del><Icon name="arrowRight" size={12} label="改为" /></>}
+                                {change.from !== undefined && <><del>{change.from}</del><Icon name="arrowRight" size="xs" label="改为" /></>}
                                 {change.to !== undefined ? <ins>{change.to}</ins> : <span className="du-workspace-hint">清空</span>}
                               </dd>
                             </div>

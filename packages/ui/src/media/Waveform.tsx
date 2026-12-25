@@ -7,6 +7,7 @@ import { resample, type Peaks } from "./core/peaks.ts";
 import { formatTime } from "./core/time.ts";
 import type { Marker, Span } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
+import "./styles/base.css";
 import "./styles/wave.css";
 
 export interface WaveformProps {

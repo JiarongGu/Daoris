@@ -6,6 +6,8 @@ import { cx, type Tone } from "../../foundation/utils.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export interface RankItem {
   key: string;

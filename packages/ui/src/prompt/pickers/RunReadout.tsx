@@ -4,6 +4,7 @@ import { PickerChip } from "../parts/chip.tsx";
 import type { AccountOption, EffortOption, ModelOption, RunChoice, RunReport, TierOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { compareRun, type RunField } from "./run.ts";
+import "../styles/catalogue.css";
 import "../styles/pickers.css";
 
 export interface RunReadoutProps {
@@ -32,7 +33,7 @@ export function RunReadout({ wanted, ran, models = [], efforts = [], accounts = 
             <tbody>{rows.map(row => (
               <tr key={row.field} data-differs={row.differs || undefined}>
                 <th scope="row">{words.run.field[row.field]}</th><td>{name(row.field, row.wanted) ?? words.auto}</td>
-                <td data-missing={row.ran === undefined || undefined}>{name(row.field, row.ran) ?? words.run.unreported}{row.differs && <Icon name="alert" size={13} label={words.run.differs} />}</td>
+                <td data-missing={row.ran === undefined || undefined}>{name(row.field, row.ran) ?? words.run.unreported}{row.differs && <Icon name="alert" size="sm" label={words.run.differs} />}</td>
               </tr>
             ))}</tbody>
           </table>

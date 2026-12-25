@@ -1,30 +1,30 @@
 /* The question an answer belongs to. It lies over the top of the flow in the same column, so nothing moves when it comes or goes. */
-.du-conversation-asked { position: absolute; z-index: 1; inset: 0 0 auto; padding: .5rem 1.25rem 0; pointer-events: none; }
+.du-conversation-asked { position: absolute; z-index: 1; inset: 0 0 auto; padding: var(--du-space-2) var(--du-space-4) 0; pointer-events: none; }
 .du-conversation-asked > div {
-  display: flex; align-items: center; gap: .25rem; width: fit-content; max-width: min(100%, var(--du-conversation-measure)); min-height: 2.25rem; margin-inline: auto; padding: .1875rem .25rem; border-radius: calc(var(--du-radius) * 1.2);
-  background: var(--du-surface); box-shadow: var(--du-conversation-shadow); color: var(--du-subtle); font-size: var(--du-conversation-text); opacity: 0; visibility: hidden; transform: translateY(-.375rem); transition: opacity .14s, transform .18s var(--du-ease), visibility .18s;
+  display: flex; align-items: center; gap: var(--du-space-1); width: fit-content; max-width: min(100%, var(--du-conversation-measure)); min-height: var(--du-row-md); margin-inline: auto; padding: var(--du-space-half) var(--du-space-1); border-radius: var(--du-radius);
+  background: var(--du-surface); box-shadow: var(--du-conversation-shadow); color: var(--du-subtle); font-size: var(--du-conversation-text); opacity: 0; visibility: hidden; transform: translateY(-5.25px); transition: opacity var(--du-fast), transform var(--du-normal) var(--du-ease), visibility var(--du-normal);
 }
 .du-conversation-asked > div[data-shown] { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
-.du-conversation-asked-text { flex: 0 1 auto; display: flex; align-items: center; gap: .4375rem; min-width: 0; min-height: 1.875rem; padding: 0 .5rem; border-radius: calc(var(--du-radius) * .8); color: var(--du-ink); }
+.du-conversation-asked-text { flex: 0 1 auto; display: flex; align-items: center; gap: var(--du-space-1h); min-width: 0; min-height: var(--du-row-sm); padding: 0 var(--du-space-2); border-radius: var(--du-radius-md); color: var(--du-ink); }
 .du-conversation-asked-text:hover { background: var(--du-hover); }
 .du-conversation-asked-text > svg { flex: none; color: var(--du-subtle); rotate: 90deg; }
 .du-conversation-asked-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Where in a long answer the reader is. A question is often longer than the bar and is known by its beginning, so it is the one that gives way. */
-.du-conversation-asked-section { flex: none; display: flex; align-items: center; gap: .3125rem; max-width: 45%; min-height: 1.875rem; margin-left: -.375rem; padding: 0 .5rem 0 .25rem; border-radius: calc(var(--du-radius) * .8); color: var(--du-subtle); }
+.du-conversation-asked-section { flex: none; display: flex; align-items: center; gap: var(--du-space-1); max-width: 45%; min-height: var(--du-row-sm); margin-left: calc(var(--du-space-1h) * -1); padding: 0 var(--du-space-2) 0 var(--du-space-1); border-radius: var(--du-radius-md); color: var(--du-subtle); }
 .du-conversation-asked-section:hover { background: var(--du-hover); color: var(--du-ink); }
 .du-conversation-asked-section > svg { flex: none; }
 .du-conversation-asked-section > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-conversation-asked-who { flex: none; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: .5rem; border-left: 1px solid var(--du-line); font-size: var(--du-conversation-small); }
-.du-conversation-asked-place { flex: none; min-width: 2.75rem; padding-inline: .5rem .25rem; text-align: right; font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; }
+.du-conversation-asked-who { flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: var(--du-space-2); border-left: 1px solid var(--du-line); font-size: var(--du-conversation-small); }
+.du-conversation-asked-place { flex: none; min-width: 38.5px; padding-inline: var(--du-space-2) var(--du-space-1); text-align: right; font-size: var(--du-conversation-small); font-variant-numeric: tabular-nums; }
 .du-conversation-asked-steps { flex: none; display: flex; }
-.du-conversation-asked-who + .du-conversation-asked-place { padding-left: .25rem; }
+.du-conversation-asked-who + .du-conversation-asked-place { padding-left: var(--du-space-1); }
 /* The lines fade out before they reach it, instead of being cut in two by it. The scrollbar beside them is left alone. */
 @container du-conversation-whole (min-width: 0) {
-  .du-conversation-asked { inset-inline: .75rem; padding: .5rem .5rem .75rem; }
+  .du-conversation-asked { inset-inline: 10.5px; padding: var(--du-space-2) var(--du-space-2) var(--du-space-2h); }
   .du-conversation-asked:has(> [data-shown]) { background: linear-gradient(var(--du-bg) 62%, transparent); }
 }
-@container du-conversation-whole (max-width: 34rem) {
-  .du-conversation-asked { padding: .375rem 0 .75rem; }
+@container du-conversation-whole (max-width: 420px) {
+  .du-conversation-asked { padding: var(--du-space-1h) 0 var(--du-space-2h); }
   /* There is no room for this and for the strip that looks for words. */
   .du-conversation-flow:has(.du-conversation-find) .du-conversation-asked { display: none; }
   .du-conversation-asked > div { width: 100%; }
@@ -32,33 +32,31 @@
   .du-conversation-asked-who { display: none; }
 }
 @media (pointer: coarse) {
-  .du-conversation-asked > div { min-height: 2.75rem; }
-  .du-conversation-asked-text { min-height: 2.375rem; }
-  .du-conversation-asked-steps > button { width: 2.25rem; height: 2.25rem; }
+  .du-conversation-asked-steps > button { width: 31.5px; height: 31.5px; }
 }
 @media (forced-colors: active) { .du-conversation-asked > div, .du-conversation-flow-way { border: 1px solid CanvasText; } }
 
 /* A reply that came late goes back to an earlier question. The line that says so stands where the question would, over all that was made of it. */
 .du-conversation-flow-row[data-back]:not(:first-child) { padding-top: calc(var(--du-conversation-gap) * 1.8); }
-.du-conversation-late { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .25rem; margin-bottom: .5rem; font-size: var(--du-conversation-text); color: var(--du-subtle); scroll-margin-top: 3.75rem; }
-.du-conversation-late > span { flex: none; margin-right: .25rem; font-size: var(--du-conversation-small); }
-.du-conversation-late > button { display: flex; align-items: center; gap: .375rem; max-width: 100%; min-width: 0; min-height: 1.875rem; padding: 0 .625rem; border-radius: calc(var(--du-radius) * .8); background: var(--du-muted); color: var(--du-ink); transition: background .12s; }
+.du-conversation-late { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-1); margin-bottom: var(--du-space-2); font-size: var(--du-conversation-text); color: var(--du-subtle); scroll-margin-top: var(--du-space-12); }
+.du-conversation-late > span { flex: none; margin-right: var(--du-space-1); font-size: var(--du-conversation-small); }
+.du-conversation-late > button { display: flex; align-items: center; gap: var(--du-space-1h); max-width: 100%; min-width: 0; min-height: var(--du-row-sm); padding: 0 var(--du-space-2); border-radius: var(--du-radius-md); background: var(--du-muted); color: var(--du-ink); transition: background var(--du-fast); }
 .du-conversation-late > button:hover { background: var(--du-active); }
 .du-conversation-late > button > svg { flex: none; color: var(--du-subtle); rotate: 90deg; }
 .du-conversation-late > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-conversation-late[data-marked] > button { background: var(--du-accent-soft); transition-duration: .12s; }
+.du-conversation-late[data-marked] > button { background: var(--du-accent-soft); transition-duration: var(--du-fast); }
 /* The ways between a question and what answers it: at the end of the line its turn ended on, and in the fold of a part and of its reply. */
-.du-conversation-later, .du-conversation-goto { flex: none; display: inline-flex; align-items: center; gap: .25rem; min-height: 1.625rem; padding: 0 .4375rem; border-radius: calc(var(--du-radius) * .6); font-size: var(--du-conversation-small); color: var(--du-accent-ink); white-space: nowrap; }
-.du-conversation-later { margin-left: .125rem; }
+.du-conversation-later, .du-conversation-goto { flex: none; display: inline-flex; align-items: center; gap: var(--du-space-1); min-height: 22.75px; padding: 0 var(--du-space-1h); border-radius: var(--du-radius-sm); font-size: var(--du-conversation-small); color: var(--du-accent-ink); white-space: nowrap; }
+.du-conversation-later { margin-left: var(--du-space-half); }
 .du-conversation-goto { justify-self: start; }
-.du-conversation-handoff-detail > .du-conversation-goto { margin-left: -.4375rem; }
+.du-conversation-handoff-detail > .du-conversation-goto { margin-left: calc(var(--du-space-1h) * -1); }
 .du-conversation-later:hover, .du-conversation-goto:hover { background: var(--du-hover); }
 /* It comes to a line that has been read already. In a narrow column it takes no more room there than the time it stands in for, so the line does not break and push down what is below. */
-@container du-conversation (max-width: 34rem) {
-  .du-conversation-later { padding: 0 .3125rem; }
+@container du-conversation (max-width: 420px) {
+  .du-conversation-later { padding: 0 var(--du-space-1); }
   .du-conversation-later > span { display: none; }
   .du-conversation-turn-head:has(> .du-conversation-later) > .du-conversation-time { display: none; }
 }
-@media (pointer: coarse) { .du-conversation-late > button, .du-conversation-later, .du-conversation-goto { min-height: 2.375rem; } }
+@media (pointer: coarse) { .du-conversation-late > button, .du-conversation-later, .du-conversation-goto { min-height: 33.25px; } }
 
 /* The way to close what was done on the way there, at its lower end. */

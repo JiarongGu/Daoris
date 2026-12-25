@@ -166,11 +166,11 @@ export function ConversationFind({ flow, entries, onClose, query: held, defaultQ
   const opener = inside !== undefined && inside === current?.key ? frame?.openerOf(placeOf(current)) : undefined, none = !!wanted && !matches.length;
   const atEnd = !!wanted && n <= 0, more = atEnd && earlier !== "none" && !!onEarlier && !before.length;
   let note: ReactNode;
-  if (reaching && reach.busy) note = <><Spinner size={13} /><span>{say.reaching}</span></>;
+  if (reaching && reach.busy) note = <><Spinner size="sm" /><span>{say.reaching}</span></>;
   else if (reach.problem || lost) note = <Problem>{reach.problem ?? say.reached}</Problem>;
   else if (inside !== undefined && inside === current?.key) note = <><span>{say.within(current?.piece.about?.split(/[\\/]/).at(-1) ?? "")}</span>{opener && <Button size="xs" variant="ghost" onClick={opener}>{say.open}</Button>}</>;
-  else if (atEnd && searching) note = <><Spinner size={13} /><span>{say.searching}</span></>;
-  else if (more && earlier === "loading") note = <><Spinner size={13} /><span>{say.loadingMore}</span></>;
+  else if (atEnd && searching) note = <><Spinner size="sm" /><span>{say.searching}</span></>;
+  else if (more && earlier === "loading") note = <><Spinner size="sm" /><span>{say.loadingMore}</span></>;
   else if (none && before.length) note = <><span>{say.further(before.length)}</span>{onReach && <Button size="xs" variant="ghost" onClick={() => fetch(before[0]!)}>{say.go}</Button>}</>;
   else if (more || none && onWiden) note = <><span>{more ? none ? say.noneYet : say.more : say.none}</span>{more && <Button size="xs" variant="ghost" onClick={loadMore}>{earlier === "failed" ? words.retry : say.loadMore}</Button>}{none && onWiden && <Button size="xs" variant="ghost" onClick={() => onWiden(wanted)}>{say.widen}</Button>}</>;
 

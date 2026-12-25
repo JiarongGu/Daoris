@@ -17,6 +17,9 @@ import { isComposing, trackPointer, useControlled } from "./parts/hooks.ts";
 import { dismissedJustNow, Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import type { Resource } from "./scheduler/shared.tsx";
+import "./styles/base.css";
+import "./styles/schedule.css";
+import "./styles/planning.css";
 
 export type TimelineItem = {
   id: string;
@@ -334,7 +337,7 @@ export function Timeline(props: TimelineProps) {
                   title={`${item.title}\n${formatRange(item)}，${diffDays(item.start, item.end) + 1} 天`} style={{ left: from * width + 1, width: size, top: top + PAD + lanes.get(key)! * LANE }}
                   onPointerDown={(event) => drag(event, item)} onKeyDown={(event) => onItemKey(event, item)}>
                   {item.progress !== undefined && <span className="du-calendar-bar-progress" style={{ width: `${Math.max(0, Math.min(1, item.progress)) * 100}%` }} />}
-                  <span className="du-calendar-bar-title" data-outside={size < 48 ? "" : undefined}>{broken.length > 0 && <Icon name="warning" size={12} />}{item.title}</span>
+                  <span className="du-calendar-bar-title" data-outside={size < 48 ? "" : undefined}>{broken.length > 0 && <Icon name="warning" size="xs" />}{item.title}</span>
                   {!readOnly && !item.locked && <><span className="du-calendar-event-grip" data-side="start" onPointerDown={(event) => drag(event, item, "start")} /><span className="du-calendar-event-grip" data-side="end" onPointerDown={(event) => drag(event, item, "end")} /></>}
                 </div>
               );
@@ -386,7 +389,7 @@ function TimelineDetails({ item, items, rows, readOnly, onChange, onRemove, onCl
       )}
       <p>{item.start && item.end ? `${formatRange({ start: item.start, end: item.end })}，${diffDays(item.start, item.end) + 1} 天` : `还没排，打算做 ${item.days ?? 3} 天`}</p>
       {item.resource && <p>{rows.find((row) => row.id === item.resource)?.name}</p>}
-      {broken.length > 0 && <p data-tone="danger"><Icon name="warning" size={14} />要等{broken.map((other) => `“${other.title}”`).join("、")}完成，现在排早了</p>}
+      {broken.length > 0 && <p data-tone="danger"><Icon name="warning" size="sm" />要等{broken.map((other) => `“${other.title}”`).join("、")}完成，现在排早了</p>}
       {item.note && <p>{item.note}</p>}
       {!readOnly && item.progress !== undefined && (
         <label className="du-calendar-timeline-progress">完成<input type="range" min={0} max={100} step={5} value={Math.round(item.progress * 100)} onChange={(event) => onChange({ ...item, progress: Number(event.target.value) / 100 })} /><span>{Math.round(item.progress * 100)}%</span></label>

@@ -15,6 +15,9 @@ import { Floating } from "./internal/Floating.tsx";
 import { MenuButton } from "./internal/Menu.tsx";
 import type { MenuEntry } from "./internal/Menu.tsx";
 import { Notice } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/people.css";
+import "./styles/discussion.css";
 
 /** 把正文里的「@名字」标出来；名字长的先匹配，「林见」不会抢走「林见青」。 */
 export function MentionText({ text, people = [] }: { text: string; people?: readonly Person[] }) {
@@ -245,7 +248,7 @@ export function DiscussionThread({
       {subject && <div className="du-workspace-thread-subject">{subject}</div>}
       {resolved && (
         <p className="du-workspace-thread-resolved">
-          <Icon name="success" size={14} />
+          <Icon name="success" size="sm" />
           <span>{resolved.by ? `${resolved.by.name}标为已解决` : "已解决"}{resolved.at !== undefined && `，${relativeTime(resolved.at, at)}`}</span>
         </p>
       )}

@@ -54,7 +54,7 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
   const say = drag && (drag.refused ?? words.drop.over(what!));
   const face = (
     <>
-      <span className="du-companion-drop-icon">{acting.busy ? <Spinner size={22} /> : drag ? renderIcon(drag.refused ? "ban" : drag.icon ?? icons[drag.kind], 24) : <Icon name="download" size={22} />}</span>
+      <span className="du-companion-drop-icon">{acting.busy ? <Spinner size="xl" /> : drag ? renderIcon(drag.refused ? "ban" : drag.icon ?? icons[drag.kind], "xl") : <Icon name="download" size="xl" />}</span>
       <b>{say || (title ?? words.drop.title)}</b>
       {!drag && <span>{hint ?? words.drop.hint}</span>}
     </>
@@ -90,7 +90,7 @@ export function AppShelf({ apps, onPick, linked = [], className }: AppShelfProps
         return (
           <button key={app.id} type="button" draggable={app.state !== "gone"} aria-pressed={on} disabled={app.state === "gone"} title={sourceName(app)} aria-label={[sourceName(app), on && words.drop.linked].filter(Boolean).join("，")}
             onDragStart={(event) => beginAppDrag(event.dataTransfer, app)} onClick={() => onPick(app)}>
-            <AppMark app={app} size={34} /><span>{app.name}</span>
+            <AppMark app={app} size="md" /><span>{app.name}</span>
           </button>
         );
       })}

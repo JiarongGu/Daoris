@@ -6,6 +6,7 @@ import { cx, isTyping, useControlled } from "./core/hooks.ts";
 import type { PictureItem } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { ZoomPane, type ZoomPaneHandle } from "./ZoomPane.tsx";
+import "./styles/base.css";
 import "./styles/lightbox.css";
 
 export interface LightboxProps {

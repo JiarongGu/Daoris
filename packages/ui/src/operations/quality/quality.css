@@ -1,40 +1,38 @@
-.du-operations-verdicts > li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 4px 10px 4px 8px; border-top: 1px solid var(--du-line); }
-.du-operations-verdicts > li > :is(button, div:first-child) { display: flex; flex: 1 1 240px; align-items: flex-start; gap: 10px; min-width: 0; padding: 7px 8px; border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; font: inherit; text-align: start; }
+.du-operations-verdicts > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); padding: var(--du-space-1) var(--du-space-2h) var(--du-space-1) var(--du-space-2); border-top: 1px solid var(--du-line); }
+.du-operations-verdicts > li > :is(button, div:first-child) { display: flex; flex: 1 1 240px; align-items: flex-start; gap: var(--du-space-2h); min-width: 0; padding: var(--du-space-2) var(--du-space-2); border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; font: inherit; text-align: start; }
 .du-operations-verdicts > li > button { cursor: pointer; }
 .du-operations-verdicts > li > button:hover { background-color: var(--du-hover); }
-.du-operations-verdict-mark { display: inline-flex; margin-top: 2px; color: var(--_fill); }
-[data-state="running"] > * > .du-operations-verdict-mark { animation: du-operations-breathe 1.8s ease-in-out infinite; }
+.du-operations-verdict-mark { display: inline-flex; margin-top: var(--du-space-half); color: var(--_fill); }
+[data-state="running"] > * > .du-operations-verdict-mark { animation: var(--du-motion-breathe); }
 .du-operations-verdict-words { display: grid; gap: 1px; min-width: 0; }
-.du-operations-verdict-words > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-weight: var(--du-weight-medium); }
+.du-operations-verdict-words > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); font-weight: var(--du-weight-medium); }
 .du-operations-verdict-words small { color: var(--du-subtle); font-weight: var(--du-weight-normal); overflow-wrap: anywhere; }
 
-.du-operations-rounds { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.du-operations-rounds { display: flex; gap: var(--du-space-1h); overflow-x: auto; padding-bottom: var(--du-space-half); }
 .du-operations-rounds > li { flex: 1 1 44px; min-width: 44px; max-width: 84px; }
-.du-operations-rounds > li > :is(button, div) { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 6px 4px; border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; font: inherit; }
+.du-operations-rounds > li > :is(button, div) { display: grid; justify-items: center; gap: var(--du-space-half); width: 100%; padding: var(--du-space-1h) var(--du-space-1); border: 0; border-radius: var(--du-radius-sm); background: none; color: inherit; font: inherit; }
 .du-operations-rounds > li > button { cursor: pointer; }
 .du-operations-rounds > li > button:hover { background-color: var(--du-hover); }
-.du-operations-rounds-bar { position: relative; width: 22px; height: 64px; border-radius: 4px; background-color: color-mix(in srgb, var(--du-ink) 5%, transparent); }
-.du-operations-rounds-bar > :is(i, b) { position: absolute; inset: auto 0 0; min-height: 2px; border-radius: 4px; }
+.du-operations-rounds-bar { position: relative; width: 22px; height: 64px; border-radius: var(--du-radius-xs); background-color: color-mix(in srgb, var(--du-ink) 5%, transparent); }
+.du-operations-rounds-bar > :is(i, b) { position: absolute; inset: auto 0 0; min-height: 2px; border-radius: var(--du-radius-xs); }
 .du-operations-rounds-bar > i { background-color: color-mix(in srgb, var(--du-accent) 24%, transparent); }
 .du-operations-rounds-bar > b { background-color: var(--du-accent); }
 .du-operations-rounds strong { font-variant-numeric: tabular-nums; font-weight: var(--du-weight-strong); }
 .du-operations-rounds small { color: var(--du-subtle); white-space: nowrap; }
 .du-operations-rounds > [data-left] { opacity: 0.45; }
 
-.du-operations-loop { display: grid; gap: 13px; padding: 15px 16px; border: 1px solid var(--_edge); border-radius: var(--du-radius-lg); background-color: var(--du-surface); animation: du-operations-in var(--du-normal) var(--du-ease); }
-.du-operations-loop > header { display: flex; gap: 12px; }
+.du-operations-loop { display: grid; gap: var(--du-space-3); padding: var(--du-space-4) var(--du-space-4); border: 1px solid var(--_edge); border-radius: var(--du-radius-lg); background-color: var(--du-surface); animation: var(--du-motion-rise); }
+.du-operations-loop > header { display: flex; gap: var(--du-space-3); }
 .du-operations-loop > header strong { font-size: var(--du-text-md); }
 .du-operations-loop > header p { color: var(--du-subtle); }
 .du-operations-loop-mark { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background-color: var(--_soft); color: var(--_ink); }
-.du-operations-loop-track { display: grid; padding: 4px 12px !important; border-radius: var(--du-radius); background-color: var(--du-sunken); }
-.du-operations-loop-track > li { display: flex; align-items: flex-start; gap: 9px; padding-block: 6px; }
+.du-operations-loop-track { display: grid; padding: var(--du-space-1) var(--du-space-3) !important; border-radius: var(--du-radius); background-color: var(--du-sunken); }
+.du-operations-loop-track > li { display: flex; align-items: flex-start; gap: var(--du-space-2); padding-block: var(--du-space-1h); }
 .du-operations-loop-track > li + li { border-top: 1px dashed var(--du-line); }
-.du-operations-loop-track > li > svg { margin-top: 4px; color: var(--du-subtle); }
+.du-operations-loop-track > li > svg { margin-top: var(--du-space-1); color: var(--du-subtle); }
 .du-operations-loop-track > li[data-result="failed"] > svg { color: var(--du-danger); }
 .du-operations-loop-track > li[data-result="passed"] > svg { color: var(--du-success); }
 .du-operations-loop-track > li > span { display: grid; flex: 1; min-width: 0; }
 .du-operations-loop-track small { color: var(--du-subtle); }
 .du-operations-loop-track > li > small { flex: none; }
-.du-operations-loop > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-
-@media (prefers-reduced-motion: reduce) { .du-operations-verdict-mark { animation: none !important; } }
+.du-operations-loop > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--du-space-2); }

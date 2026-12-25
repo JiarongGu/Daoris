@@ -13,6 +13,7 @@ import { Fold, Meta, Notice, Progress } from "../parts/basics.tsx";
 import { Input } from "../parts/fields.tsx";
 import { SourceMark } from "./sources.tsx";
 import type { ResearchPhase, ResearchSource, ResearchStep, StepState } from "./types.ts";
+import "../parts/parts.css";
 import "./research.css";
 
 const stepIcon: Record<Exclude<StepState, "working">, IconName> = { waiting: "circleDashed", done: "success", skipped: "minus", failed: "failure" };
@@ -55,7 +56,7 @@ export function ResearchProgress({ question, phase, steps, sources = [], started
     <section id={id} aria-label={question} className={cx("du-context", "du-context-panel", "du-context-run", className)} data-phase={phase}>
       <header>
         <div className="du-context-row du-context-wrap">
-          <span className="du-context-run-phase" role="status">{running ? <Spinner size={16} /> : <Icon name={phase === "done" ? "success" : phase === "failed" ? "failure" : "pause"} size={16} />}{w.phases[phase]}</span>
+          <span className="du-context-run-phase" role="status">{running ? <Spinner size="md" /> : <Icon name={phase === "done" ? "success" : phase === "failed" ? "failure" : "pause"} size="md" />}{w.phases[phase]}</span>
           <Meta>{sources.length > 0 && <span>{w.found(sources.length)}</span>}{read > 0 && <span>{w.read(read)}</span>}{elapsed !== undefined && <span className="du-context-num">{duration(elapsed)}</span>}</Meta>
           <span className="du-context-grow" />
           <div className="du-context-actions">
@@ -77,15 +78,15 @@ export function ResearchProgress({ question, phase, steps, sources = [], started
           const own = (step.sources ?? []).flatMap((each) => known.get(each) ?? []);
           return (
             <li key={step.id} data-state={step.state} aria-current={step.state === "working" ? "step" : undefined}>
-              <span className="du-context-step-mark">{step.state === "working" ? (running ? <Spinner size={16} label={w.states.working} /> : <Icon name="circlePause" size={16} />) : <Icon name={stepIcon[step.state]} size={16} label={w.states[step.state]} />}</span>
+              <span className="du-context-step-mark">{step.state === "working" ? (running ? <Spinner size="md" label={w.states.working} /> : <Icon name="circlePause" size="md" />) : <Icon name={stepIcon[step.state]} size="md" label={w.states[step.state]} />}</span>
               <div className="du-context-grow">
                 <p className="du-context-step-title">{step.title}</p>
                 {step.note && <p className="du-context-note">{step.note}</p>}
                 {(own.length > 0 || (step.queries?.length ?? 0) > 0) && (
-                  <Fold open={step.state === "working" || undefined} summary={<span className="du-context-row">{own.slice(0, 5).map((source) => <SourceMark key={source.id} source={source} size={15} />)}<span>{own.length > 0 ? w.found(own.length) : w.queries}</span></span>}>
+                  <Fold open={step.state === "working" || undefined} summary={<span className="du-context-row">{own.slice(0, 5).map((source) => <SourceMark key={source.id} source={source} size="xs" />)}<span>{own.length > 0 ? w.found(own.length) : w.queries}</span></span>}>
                     <div className="du-context-stack du-context-stack-tight">
                       {step.queries && step.queries.length > 0 && <div className="du-context-actions">{step.queries.map((query) => <Badge key={query} icon="search">{query}</Badge>)}</div>}
-                      {own.length > 0 && <ul className="du-context-step-sources">{own.map((source) => <li key={source.id}><SourceMark source={source} size={16} />{onOpenSource ? <button type="button" className="du-context-clip" onClick={() => onOpenSource(source)}>{source.title}</button> : <span className="du-context-clip">{source.title}</span>}{source.site && <span className="du-context-faint du-context-clip">{source.site}</span>}{source.state === "reading" && <Spinner size={12} />}</li>)}</ul>}
+                      {own.length > 0 && <ul className="du-context-step-sources">{own.map((source) => <li key={source.id}><SourceMark source={source} size="xs" />{onOpenSource ? <button type="button" className="du-context-clip" onClick={() => onOpenSource(source)}>{source.title}</button> : <span className="du-context-clip">{source.title}</span>}{source.site && <span className="du-context-faint du-context-clip">{source.site}</span>}{source.state === "reading" && <Spinner size="xs" />}</li>)}</ul>}
                     </div>
                   </Fold>
                 )}

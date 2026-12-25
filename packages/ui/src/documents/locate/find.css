@@ -19,7 +19,7 @@
   align-items: center;
   gap: var(--du-space-1h);
   min-width: 0;
-  height: 30px;
+  height: var(--du-row-md);
   margin-inline-end: var(--du-space-1);
   padding-inline: var(--du-space-2) var(--du-space-1);
   border-radius: var(--du-radius-sm);
@@ -60,7 +60,7 @@
   flex: none;
   min-width: 24px;
   height: 22px;
-  padding: 0 4px;
+  padding: 0 var(--du-space-1);
   border: 0;
   border-radius: var(--du-radius-xs);
   background: none;
@@ -93,7 +93,7 @@
 .du-documents-find-empty {
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.55;
+  line-height: var(--du-leading-normal);
 }
 
 .du-documents-find-empty {
@@ -146,7 +146,7 @@
 }
 
 .du-documents-find-results mark {
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background-color: var(--du-found);
   color: var(--du-on-found);
 }

@@ -6,6 +6,8 @@ import { eventTitle, isBanner, type EventHue, type Occurrence } from "../core/ev
 import type { WeekHours } from "../core/hours.ts";
 import type { DayMark } from "../core/lunar.ts";
 import { isComposing } from "../parts/hooks.ts";
+import "../styles/base.css";
+import "../styles/schedule.css";
 
 export type Resource = { id: string; name: string; note?: string; hue?: EventHue };
 
@@ -149,7 +151,7 @@ export function EventButton({ occurrence, shape, className = "", style, dragging
           </>
         )}
       </span>
-      {(event.repeat || event.locked) && <span className="du-calendar-event-mark"><Icon name={event.locked ? "lock" : "repeat"} size={11} /></span>}
+      {(event.repeat || event.locked) && <span className="du-calendar-event-mark"><Icon name={event.locked ? "lock" : "repeat"} size="xs" /></span>}
       {movable && onResize && !after && <span className="du-calendar-event-grip" data-side="end" onPointerDown={(pointer) => { pointer.stopPropagation(); onResize(pointer, "end"); }} />}
     </div>
   );

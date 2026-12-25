@@ -9,7 +9,7 @@
 .du-preferences-back > svg { flex: none; }
 .du-preferences-back > span { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; line-height: var(--du-leading-tight); }
 .du-preferences-back:hover { background: var(--du-hover); }
-.du-preferences-back:focus-visible { outline: none; box-shadow: var(--du-focus); }
+.du-preferences-back:focus-visible { outline: 2px solid var(--du-accent); }
 .du-preferences-tabs { display: grid; gap: var(--du-space-half); }
 .du-preferences-tabs button { display: flex; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-md); min-width: 0; padding: var(--du-space-1) var(--du-space-3); border: 0; border-radius: var(--du-radius); background: transparent; color: var(--du-subtle); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease); }
 .du-preferences-tabs button > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -19,7 +19,7 @@
 .du-preferences-tabs button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--du-accent); }
 .du-preferences-tabs button[data-apart] { margin-block-start: var(--du-space-3); }
 
-.du-preferences-page { min-width: 0; box-sizing: border-box; width: 100%; max-width: 940px; margin-inline: auto; padding-inline: clamp(24px, 4cqi, 48px); padding-block: var(--du-space-6) var(--du-space-16); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--du-space-6); }
+.du-preferences-page { min-width: 0; box-sizing: border-box; width: 100%; max-width: 940px; margin-inline: auto; padding-inline: clamp(var(--du-space-6), 4cqi, var(--du-space-12)); padding-block: var(--du-space-6) var(--du-space-16); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--du-space-6); }
 .du-preferences-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-5); outline: none; }
 .du-preferences-panel:focus-visible { border-radius: var(--du-radius); box-shadow: 0 0 0 var(--du-space-2) var(--du-bg), 0 0 0 calc(var(--du-space-2) + 2px) var(--du-accent); }
 .du-preferences-page-head { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: var(--du-space-3) var(--du-space-6); }
@@ -28,14 +28,14 @@
 .du-preferences-page-head p { margin: var(--du-space-1) 0 0; max-width: 58ch; color: var(--du-subtle); text-wrap: pretty; }
 .du-preferences-page-actions { flex: 0 1 240px; min-width: 0; }
 
-@container du-preferences-shell (min-width: 780px) {
+@container du-preferences-shell (min-width: 720px) {
   .du-preferences-shell-frame::before { content: ""; grid-area: 1 / 1; background: var(--du-sunken); border-inline-end: 1px solid var(--du-line); }
   .du-preferences-rail { grid-area: 1 / 1; }
 }
 
 /* 窄窗在正文上方展示全部页签。返回那一行留在最上面，页签随正文滚走，滚起来才有分隔线 */
 @keyframes du-preferences-stuck { to { box-shadow: 0 1px 0 var(--du-line); } }
-@container du-preferences-shell (max-width: 779px) {
+@container du-preferences-shell (max-width: 719.98px) {
   .du-preferences-shell-frame { --_edge: var(--du-space-5); display: flex; flex-direction: column; padding-inline: var(--_edge); }
   .du-preferences-rail { display: contents; }
   .du-preferences-top { position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 calc(-1 * var(--_edge)); padding: var(--du-space-2) var(--_edge); background: var(--du-bg); animation: du-preferences-stuck linear both; animation-timeline: scroll(); animation-range: 0 1px; }
@@ -48,7 +48,7 @@
   .du-preferences-tabs button[data-apart] { margin-block-start: 0; }
   .du-preferences-page { padding-inline: 0; padding-block-start: var(--du-space-5); }
 }
-@container du-preferences-shell (max-width: 520px) {
+@container du-preferences-shell (max-width: 560px) {
   .du-preferences-shell-frame { --_edge: var(--du-space-4); }
   .du-preferences-page { padding-block-start: var(--du-space-3); }
   .du-preferences-page-head > div:first-child { flex-basis: 180px; }

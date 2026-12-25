@@ -1,5 +1,7 @@
 // What can be done with a line of the list, laid over its end while the pointer or the keyboard is on it. A row and a heading have the same.
 import type { KeyboardEvent, ReactNode } from "react";
+import "../base.css";
+import "../conversation-list.css";
 
 export function LineActs({ children }: { children: ReactNode }) {
   // Left and right walk through them, and left of the first is the line itself.

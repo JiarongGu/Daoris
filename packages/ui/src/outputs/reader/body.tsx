@@ -14,6 +14,8 @@ import type { OutputActing } from "../parts/acts.tsx";
 import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
 import { OutputContentView, type OutputContentViewProps } from "./content.tsx";
+import "../styles/parts.css";
+import "../styles/reader.css";
 
 interface BodyProps extends Omit<OutputContentViewProps, "content"> { item: OutputItem; reading: OutputReading; acting: OutputActing }
 
@@ -21,7 +23,7 @@ function Waiting({ item, compact }: { item: OutputItem; compact: boolean }) {
   const words = useWords();
   return (
     <Empty size={compact ? "line" : "panel"} title={item.state === "waiting" ? words.waitsTitle : words.waitingOutput} description={item.now ?? (compact ? undefined : words.waitingHint)}
-      art={<span className="du-outputs-waiting"><Spinner size={22} />{item.startedAt !== undefined && <Duration since={item.startedAt} />}</span>} />
+      art={<span className="du-outputs-waiting"><Spinner size="xl" />{item.startedAt !== undefined && <Duration since={item.startedAt} />}</span>} />
   );
 }
 

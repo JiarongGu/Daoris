@@ -27,7 +27,7 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
   return (
     <section className="du-operations du-operations-recovery" data-tone={auto ? "warning" : "danger"} role="alert" aria-label={failure.title}>
       <header>
-        <span className="du-operations-recovery-mark"><Icon name={auto ? "refresh" : "alert"} size={18} /></span>
+        <span className="du-operations-recovery-mark"><Icon name={auto ? "refresh" : "alert"} size="lg" /></span>
         <div>
           <h3>{failure.title}</h3>
           <p>{failure.text}</p>
@@ -36,8 +36,8 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
       </header>
       {(kept.length > 0 || lost.length > 0) && (
         <ul className="du-operations-recovery-kept">
-          {kept.map((one) => <li key={one} data-tone="success"><Icon name="check" size={14} label={w.kept} />{one}</li>)}
-          {lost.map((one) => <li key={one} data-tone="danger"><Icon name="minus" size={14} label={w.lost} />{one}</li>)}
+          {kept.map((one) => <li key={one} data-tone="success"><Icon name="check" size="sm" label={w.kept} />{one}</li>)}
+          {lost.map((one) => <li key={one} data-tone="danger"><Icon name="minus" size="sm" label={w.lost} />{one}</li>)}
         </ul>
       )}
       {auto && (
@@ -54,7 +54,7 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold, onDue }:
           <h4 className="du-operations-label">{w.tried}</h4>
           <ol className="du-operations-recovery-tried">
             {attempts.length > shown.length && <li><button type="button" onClick={() => setAll(true)}>{w.earlier(attempts.length - shown.length)}</button></li>}
-            {shown.map((one) => <li key={one.id} data-result={one.result}><Icon name={one.result === "worked" ? "check" : one.result === "running" ? "circleDot" : "close"} size={13} label={w.results[one.result]} /><span>{one.text}{one.detail && <small>{one.detail}</small>}</span><small><When at={one.at} /></small></li>)}
+            {shown.map((one) => <li key={one.id} data-result={one.result}><Icon name={one.result === "worked" ? "check" : one.result === "running" ? "circleDot" : "close"} size="sm" label={w.results[one.result]} /><span>{one.text}{one.detail && <small>{one.detail}</small>}</span><small><When at={one.at} /></small></li>)}
           </ol>
         </div>
       )}

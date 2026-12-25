@@ -14,6 +14,8 @@ import type { TableModel } from "./model.ts";
 import { MoreLine, TableNotice, TableSkeleton, useLoadMore } from "./Notice.tsx";
 import { cellStyle, lineUp, TableRow } from "./Row.tsx";
 import type { DataColumn, DataTableHandle } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 const summaryHeight = 38, moreHeight = 48;
 const widthGlyph = "M3.5 4v12M16.5 4v12M6 10h8M8.2 7.7 5.9 10l2.3 2.3M11.8 7.7l2.3 2.3-2.3 2.3";
@@ -305,7 +307,7 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
       ...(column.groupable ? [{ key: "group", label: view.groupBy === column.key ? w.ungroup : w.groupByThis, icon: "layers" as const, checked: view.groupBy === column.key, apart: true, onSelect: () => model.change({ groupBy: view.groupBy === column.key ? null : column.key }) }] : []),
       { key: "left", label: pin === "left" ? w.unpin : w.pinLeft, icon: "pin" as const, checked: pin === "left", apart: true, onSelect: () => setPin(pin === "left" ? "none" : "left") },
       { key: "right", label: pin === "right" ? w.unpin : w.pinRight, icon: "pin" as const, checked: pin === "right", onSelect: () => setPin(pin === "right" ? "none" : "right") },
-      ...(column.resizable !== false ? [{ key: "fit", label: w.fitColumn, icon: <GlyphDrawing glyph={widthGlyph} size={15} />, checked: false, apart: true, onSelect: () => fit(column) }] : []),
+      ...(column.resizable !== false ? [{ key: "fit", label: w.fitColumn, icon: <GlyphDrawing glyph={widthGlyph} size="md" />, checked: false, apart: true, onSelect: () => fit(column) }] : []),
       ...(column.hideable !== false ? [{ key: "hide", label: w.hideColumn, icon: "eyeOff" as const, checked: false, disabled: shown < 2, onSelect: () => model.change({ hidden: [...view.hidden, column.key] }) }] : []),
     ];
   };

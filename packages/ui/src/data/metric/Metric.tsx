@@ -8,6 +8,8 @@ import { cx, type Tone } from "../../foundation/utils.ts";
 import { Sparkline, type SparklineProps } from "../chart/Sparkline.tsx";
 import { blank, formatNumber, formatPercent } from "../core/format.ts";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/panel.css";
 
 export interface DeltaProps {
   /** 变化量。默认当比例写成百分数。 */
@@ -29,7 +31,7 @@ export function Delta({ value, format, better = "up", still = 0.0005, note, clas
   const tone = way === "flat" || better === "none" ? undefined : way === better ? "success" : "danger";
   const text = format ? format(Math.abs(value)) : formatPercent(Math.abs(value), {}, w.locale);
   return <span className={cx("du-data-delta", className)} data-tone={tone}>
-    <Icon name={way === "flat" ? "minus" : way === "up" ? "arrowUp" : "arrowDown"} size={12} /><span className="du-foundation-hidden">{way === "flat" ? w.flat : way === "up" ? w.up : w.down}</span>{way === "flat" ? w.flat : text}{note && <small>{note}</small>}
+    <Icon name={way === "flat" ? "minus" : way === "up" ? "arrowUp" : "arrowDown"} size="xs" /><span className="du-foundation-hidden">{way === "flat" ? w.flat : way === "up" ? w.up : w.down}</span>{way === "flat" ? w.flat : text}{note && <small>{note}</small>}
   </span>;
 }
 
@@ -86,8 +88,8 @@ export function Metric({ label, value, unit, hint, icon, delta, trend, trendKind
   const w = useDataWords();
   const ready = status === "ready";
   return <div className={cx("du-data-metric", className)} data-size={size} data-tone={tone} data-selected={selected || undefined} data-openable={onOpen ? "" : undefined} aria-busy={status === "loading" || undefined}>
-    <div className="du-data-metric-label">{renderIcon(icon, 15)}{onOpen ? <button type="button" aria-pressed={selected} onClick={onOpen}>{label}</button> : <span>{label}</span>}
-      {hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size={13} /></span></Hint>}</div>
+    <div className="du-data-metric-label">{renderIcon(icon, "md")}{onOpen ? <button type="button" aria-pressed={selected} onClick={onOpen}>{label}</button> : <span>{label}</span>}
+      {hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</div>
     <div className="du-data-metric-value">{status === "loading" ? <Skeleton width={"62%"} /> : ready ? <><strong data-none={value === null || value === undefined || undefined}>{value ?? w.unreported}</strong>{unit && <span>{unit}</span>}</> : <strong data-none="">{blank}</strong>}</div>
     <div className="du-data-metric-foot">{status === "loading" ? <Skeleton width={"44%"} /> : status === "error" ? <span className="du-data-bad">{w.failed}</span> : status === "empty" ? <span>{w.noData}</span> : <>{delta && <Delta {...delta} />}{note && <span>{note}</span>}</>}</div>
     {ready && trend && <Sparkline className="du-data-metric-trend" values={trend} kind={trendKind} fluid width={160} height={size === "lg" ? 52 : 34} tone={tone} />}

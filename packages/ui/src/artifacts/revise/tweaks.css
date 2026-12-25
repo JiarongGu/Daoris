@@ -1,6 +1,6 @@
-.du-artifacts-tweaks { display: flex; flex-direction: column; align-items: stretch; gap: 16px; min-height: 100%; padding: 8px 16px 0; font-size: var(--du-text-sm); }
-.du-artifacts-tweaks > .du-foundation-button { align-self: flex-start; margin-inline-start: -8px; }
-.du-artifacts-tweaks-note { margin: 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: 1.6; }
-.du-artifacts-tweaks > footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; margin: auto -16px 0; padding: 10px 12px 10px 16px; border-top: 1px solid var(--du-line); background-color: var(--du-surface); }
+.du-artifacts-tweaks { display: flex; flex-direction: column; align-items: stretch; gap: var(--du-space-4); min-height: 100%; padding: var(--du-space-2) var(--du-space-4) 0; font-size: var(--du-text-sm); }
+.du-artifacts-tweaks > .du-foundation-button { align-self: flex-start; margin-inline-start: calc(var(--du-space-2) * -1); }
+.du-artifacts-tweaks-note { margin: 0; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading); }
+.du-artifacts-tweaks > footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--du-space-1h); margin: auto calc(var(--du-space-4) * -1) 0; padding: var(--du-space-2h) var(--du-space-3) var(--du-space-2h) var(--du-space-4); border-top: 1px solid var(--du-line); background-color: var(--du-surface); }
 .du-artifacts-tweaks > footer > span { flex: 1; min-width: 0; color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-artifacts-tweaks > footer > span[data-problem] { color: var(--du-danger); }

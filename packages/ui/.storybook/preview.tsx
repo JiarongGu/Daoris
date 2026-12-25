@@ -1,6 +1,5 @@
 import type { Preview } from "@storybook/react-vite";
 import { useLayoutEffect } from "react";
-import "../src/foundation/tokens.css";
 import "../src/foundation/base.css";
 
 const choice = (title: string, icon: string, items: Record<string, string>) =>

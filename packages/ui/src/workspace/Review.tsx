@@ -10,6 +10,9 @@ import { PersonLine } from "./People.tsx";
 import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { dueInfo, fullTime, relativeTime } from "./internal/time.ts";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/review.css";
+import "./styles/people.css";
 
 export interface VerdictText {
   label: string;
@@ -231,7 +234,7 @@ export function Review({
       )}
       {history.length > 0 && (
         <details className="du-workspace-history">
-          <summary><Icon name="chevronRight" size={14} />以前 {history.length} 轮</summary>
+          <summary><Icon name="chevronRight" size="sm" />以前 {history.length} 轮</summary>
           <ol>
             {history.map((round) => (
               <li key={round.id}>

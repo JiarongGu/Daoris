@@ -12,6 +12,8 @@ import { offsetAt, offsetLabel, toInstant, toWall, zoneCity } from "../core/zone
 import { isComposing, trackPointer, useLatest } from "../parts/hooks.ts";
 import { dismissedJustNow } from "../parts/Popover.tsx";
 import { canMove, columnsOf, EventButton, spanText, useScheduleContext, type Draft, type Resource } from "./shared.tsx";
+import "../styles/base.css";
+import "../styles/schedule.css";
 
 export type GridColumn = { key: string; date: DateText; resource?: Resource };
 

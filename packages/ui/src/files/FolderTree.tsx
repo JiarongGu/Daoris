@@ -326,7 +326,7 @@ export function FolderTree(props: FolderTreeProps) {
                 }}
               >
                 <span className="du-files-tree-twist" data-twist={line.branch || undefined} aria-hidden="true">
-                  {loading ? <Spinner size={14} /> : line.branch && <Icon name="chevronRight" size={12} />}
+                  {loading ? <Spinner size="sm" /> : line.branch && <Icon name="chevronRight" size="xs" />}
                 </span>
                 {node.icon ? <span className="du-files-tree-icon">{node.icon}</span> : <FileGlyph kind="folder" size={18} hue={node.hue} open={line.open || target?.refusal === null} />}
                 {renamingId === node.id ? (
@@ -346,7 +346,7 @@ export function FolderTree(props: FolderTreeProps) {
                     {node.name}
                   </span>
                 )}
-                {node.locked && <Icon name="lock" size={12} className="du-files-tree-lock" />}
+                {node.locked && <Icon name="lock" size="xs" className="du-files-tree-lock" />}
                 {node.count !== undefined && renamingId !== node.id && <span className="du-files-tree-count">{node.count}</span>}
               </div>
               {creatingIn === node.id && creator(depth + 1, node.id, node.children ?? [])}

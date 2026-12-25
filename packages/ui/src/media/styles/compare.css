@@ -7,7 +7,7 @@
 .du-media-compare-stage {
   position: relative;
   display: flex;
-  gap: 2px;
+  gap: var(--du-space-half);
   width: 100%;
   min-height: 180px;
   max-height: min(72vh, 680px);
@@ -48,7 +48,7 @@
 .du-media-compare-stage .du-media-badge {
   top: var(--du-space-3);
   bottom: auto;
-  padding: 3px var(--du-space-2);
+  padding: var(--du-space-1) var(--du-space-2);
   font-size: var(--du-text-xs);
   transition: opacity var(--du-fast) var(--du-ease);
 }
@@ -67,7 +67,7 @@
   top: 0;
   bottom: 0;
   width: 36px;
-  margin-left: -18px;
+  margin-left: calc(var(--du-space-5) * -1);
   outline: none;
   cursor: ew-resize;
   touch-action: none;
@@ -77,8 +77,8 @@
   content: "";
   position: absolute;
   inset: 0 17px;
-  background: #faf7f1;
-  box-shadow: 0 0 4px rgb(24 21 17 / 0.5);
+  background: var(--du-on-media);
+  box-shadow: var(--du-shadow-1);
 }
 
 .du-media-compare-line > span {
@@ -87,13 +87,13 @@
   left: 3px;
   width: 30px;
   height: 30px;
-  margin-top: -15px;
+  margin-top: calc(var(--du-space-4) * -1);
   border-radius: 50%;
   background:
-    linear-gradient(#5c574c, #5c574c) 11px 50% / 1.5px 10px no-repeat,
-    linear-gradient(#5c574c, #5c574c) 17px 50% / 1.5px 10px no-repeat,
-    #faf7f1;
-  box-shadow: 0 1px 6px rgb(24 21 17 / 0.42);
+    linear-gradient(var(--du-media-scrim), var(--du-media-scrim)) 11px 50% / 1.5px 10px no-repeat,
+    linear-gradient(var(--du-media-scrim), var(--du-media-scrim)) 17px 50% / 1.5px 10px no-repeat,
+    var(--du-on-media);
+  box-shadow: var(--du-shadow-2);
   transition: transform var(--du-fast) var(--du-ease);
 }
 

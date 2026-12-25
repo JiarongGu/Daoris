@@ -32,14 +32,14 @@ export function Callout({ tone = "neutral", title, icon, actions, onDismiss, det
   const [open, setOpen] = useState(false);
   return (
     <div {...(live ? { role: tone === "danger" ? "alert" : "status" } : { role: "note" })} {...rest} className={cx("du-foundation-callout", `du-foundation-status-${tone}`, className)}>
-      {icon !== false && <span className="du-foundation-callout-icon">{renderIcon(icon ?? toneIcon[tone], 18)}</span>}
+      {icon !== false && <span className="du-foundation-callout-icon">{renderIcon(icon ?? toneIcon[tone], "lg")}</span>}
       <div className="du-foundation-callout-body">
         {title && <div className="du-foundation-callout-title">{title}</div>}
         {children && <div className="du-foundation-callout-words">{children}</div>}
         {details && (
           <>
             <button type="button" className="du-foundation-callout-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {detailsLabel ?? words.details}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+              {detailsLabel ?? words.details}<Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
             </button>
             <Collapse open={open} lazy><div className="du-foundation-callout-details">{details}</div></Collapse>
           </>
@@ -63,7 +63,7 @@ export function Banner({ tone = "info", icon, actions, onDismiss, className, chi
   const words = useWords();
   return (
     <div role={tone === "danger" ? "alert" : "status"} {...rest} className={cx("du-foundation-banner", `du-foundation-status-${tone}`, className)}>
-      {icon !== false && renderIcon(icon ?? toneIcon[tone], 16)}
+      {icon !== false && renderIcon(icon ?? toneIcon[tone], "md")}
       <div className="du-foundation-banner-words">{children}</div>
       {actions && <div className="du-foundation-banner-actions">{actions}</div>}
       {onDismiss && <IconButton icon="close" label={words.close} size="xs" onClick={onDismiss} />}
@@ -81,7 +81,7 @@ export interface InlineMessageProps extends HTMLAttributes<HTMLSpanElement> {
 export function InlineMessage({ tone = "neutral", icon, live = true, className, children, ...rest }: InlineMessageProps) {
   return (
     <span {...(live ? { role: tone === "danger" ? "alert" : "status" } : {})} {...rest} className={cx("du-foundation-message", `du-foundation-status-${tone}`, className)}>
-      {icon !== false && renderIcon(icon ?? toneIcon[tone], 15)}
+      {icon !== false && renderIcon(icon ?? toneIcon[tone], "md")}
       <span>{children}</span>
     </span>
   );

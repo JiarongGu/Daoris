@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import type { AriaRole, ReactNode, RefObject } from "react";
 import { useFloat } from "../../foundation/float.ts";
 import { cx } from "../../foundation/utils.ts";
+import "./parts.css";
 
 export interface FloatingProps {
   anchor: RefObject<HTMLElement | null>;

@@ -11,6 +11,9 @@ import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
 import { Slider } from "./Slider.tsx";
 import { TextField } from "./Text.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
+import "../styles/special.css";
 
 export interface PinFieldProps extends ControlProps {
   length?: number;
@@ -158,7 +161,7 @@ export function ShortcutField({ value, defaultValue = "", onValueChange, check, 
         {now && !still && !recording ? (
           <IconButton size="xs" icon="close" label={words.clear} onClick={() => set("", { reason: "clear" })} />
         ) : null}
-        {!now && !still && !recording ? <span className="du-forms-slot"><Icon name="edit" size={14} /></span> : null}
+        {!now && !still && !recording ? <span className="du-forms-slot"><Icon name="edit" size="sm" /></span> : null}
       </div>
       <span role="status" className="du-forms-shortcut-note">{problem?.text}</span>
     </div>
@@ -288,7 +291,7 @@ export function ColorField({ value, defaultValue = "", onValueChange, onCommit, 
                     }
                   }}
                 >
-                  {picked ? <Icon name="check" size={14} /> : null}
+                  {picked ? <Icon name="check" size="sm" /> : null}
                 </button>
               );
             })}

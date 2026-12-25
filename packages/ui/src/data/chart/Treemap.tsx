@@ -7,6 +7,8 @@ import { colorOf, type DataColor } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
 import { ChartTable, ChartViewContext, useChartWidth } from "./frame.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export interface TreeNode { key: string; name: string; /** 有下级时可以不给，按下级合计。 */ value?: number; note?: string; color?: DataColor; children?: readonly TreeNode[] }
 
@@ -106,7 +108,7 @@ export function Treemap({ label, nodes, height = 280, format, path: givenPath, o
   if (!nodes.length) return <DataNotice kind="empty" small note="" title={w.noData} />;
   return <figure className={cx("du-data-treemap", className)} aria-label={label}>
     <nav className="du-data-treemap-trail" aria-label={w.trail}>
-      {[{ name: label, depth: 0 }, ...trail.map((node, index) => ({ name: node.name, depth: index + 1 }))].map((item, index, all) => <span key={item.depth}>{index > 0 && <Icon name="chevronRight" size={12} />}
+      {[{ name: label, depth: 0 }, ...trail.map((node, index) => ({ name: node.name, depth: index + 1 }))].map((item, index, all) => <span key={item.depth}>{index > 0 && <Icon name="chevronRight" size="xs" />}
         {index === all.length - 1 ? <strong>{item.name}</strong> : <button type="button" onClick={() => climb(item.depth)}>{item.name}</button>}</span>)}
       <span className="du-data-treemap-total">{say(total)}</span>
     </nav>
@@ -117,7 +119,7 @@ export function Treemap({ label, nodes, height = 280, format, path: givenPath, o
           return <button key={item.key} type="button" data-tile="" tabIndex={index === 0 ? 0 : -1} style={{ left: x, top: y, width: wide, height: tall, "--tint": tint(item), "--depth": `${Math.round(30 - (index / Math.max(1, tiles.length)) * 16)}%` } as CSSProperties}
             aria-label={`${item.name}，${say(weigh(item))}，${share}`} title={roomy ? undefined : `${item.name} · ${say(weigh(item))}`} onClick={() => enter(item)}>
             {wide > 34 && tall > 22 && <span><strong>{item.name}</strong>{roomy && <small>{say(weigh(item))} · {share}</small>}{roomy && tall > 74 && item.note && <em>{item.note}</em>}</span>}
-            {item.children?.length && roomy ? <Icon name="chevronRight" size={13} /> : null}
+            {item.children?.length && roomy ? <Icon name="chevronRight" size="sm" /> : null}
           </button>;
         })}</div>
       </div>}

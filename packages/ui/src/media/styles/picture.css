@@ -27,8 +27,7 @@ button.du-media-picture-frame:disabled {
 }
 
 .du-media-picture-frame:focus-visible {
-  outline: none;
-  box-shadow: var(--du-focus);
+  outline: 2px solid var(--du-accent);
 }
 
 .du-media-picture-image,

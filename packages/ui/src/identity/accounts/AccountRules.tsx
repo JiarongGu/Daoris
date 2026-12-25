@@ -3,6 +3,7 @@ import { useAccessWords } from "../settings.tsx";
 import { useReport } from "../parts/act.ts";
 import { ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
 import { Badge, Field, Select, renderIcon } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/accounts.css";
 
 export interface AccountRulesProps {
@@ -29,7 +30,7 @@ export function AccountRules({ providers, accounts, places, rules, onEvent, refu
       <ul className="du-identity-list">
         {places.map((place, at) => (
           <li key={place.id} className="du-identity-rule">
-            <div className="du-identity-rule-place">{renderIcon(place.icon ?? "folder", 16)}<span><strong>{place.name}</strong>{place.detail && <small>{place.detail}</small>}</span></div>
+            <div className="du-identity-rule-place">{renderIcon(place.icon ?? "folder", "md")}<span><strong>{place.name}</strong>{place.detail && <small>{place.detail}</small>}</span></div>
             <div className="du-identity-rule-picks">
               {shown.map((provider) => {
                 const rule = find(place.id, provider.id), key = `${place.id}\n${provider.id}`;

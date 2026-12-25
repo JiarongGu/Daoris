@@ -50,7 +50,7 @@ export function PermissionCard({ permission, onAnswer, size }: PermissionCardPro
 
   const more = !!call && (call.input !== undefined || call.output !== undefined);
   if (!waiting) return <div className="du-conversation du-conversation-settled" data-size={scale}>
-    <StateMark state={state === "allowed" ? "done" : state === "pending" ? "waiting" : "stopped"} size={15} />
+    <StateMark state={state === "allowed" ? "done" : state === "pending" ? "waiting" : "stopped"} size="md" />
     <p>
       <span data-part={permission.outcome ? "outcome" : "choice"}>{permission.outcome ?? (given ? say.answered(given.by ?? words.you, given.label) : say[state])}</span>
       <span data-part="title">{permission.title}</span>
@@ -59,13 +59,13 @@ export function PermissionCard({ permission, onAnswer, size }: PermissionCardPro
     </p>
   </div>;
   return <section className="du-conversation du-conversation-card du-conversation-asking" data-waits data-risk={risk} data-size={scale} aria-labelledby={title} onKeyDown={keyed}>
-    <header><Badge tone="warning" icon={<StateMark state="needs-you" size={11} />}>{say.waiting}</Badge><ParticipantName who={from} model={false} />{moment(deadline) !== undefined && <Deadline at={moment(deadline)!} />}</header>
+    <header><Badge tone="warning" icon={<StateMark state="needs-you" size="xs" />}>{say.waiting}</Badge><ParticipantName who={from} model={false} />{moment(deadline) !== undefined && <Deadline at={moment(deadline)!} />}</header>
     <h4 id={title} data-part="title">{permission.title}</h4>
     {reason && <p className="du-conversation-asking-reason" data-part="reason">{reason}</p>}
-    {risk === "high" && warning && <p className="du-conversation-asking-warning" data-part="warning"><Icon name="warning" size={15} />{warning}</p>}
+    {risk === "high" && warning && <p className="du-conversation-asking-warning" data-part="warning"><Icon name="warning" size="md" />{warning}</p>}
     {call && <div className="du-conversation-asking-act">
       {more ? <button type="button" className="du-conversation-asking-line" aria-expanded={show} aria-controls={detail} onClick={turn}>
-        <Icon name={toolIcon(call.kind)} /><span>{actWords({ ...call, state: "needs-you" }, words)}</span>{call.target && <code data-part="call/asked" title={call.target}>{call.target}</code>}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button>
+        <Icon name={toolIcon(call.kind)} /><span>{actWords({ ...call, state: "needs-you" }, words)}</span>{call.target && <code data-part="call/asked" title={call.target}>{call.target}</code>}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
         : <p className="du-conversation-asking-line"><Icon name={toolIcon(call.kind)} /><span>{actWords({ ...call, state: "needs-you" }, words)}</span>{call.target && <code data-part="call/asked">{call.target}</code>}</p>}
       {more && <Fold open={show} id={detail}><div className="du-conversation-asking-detail">{call.input !== undefined && <Part id="call/asked/input"><ToolInput input={call.input} size={scale} /></Part>}
         {listOf(call.output).map((output, n) => <Part id={`call/asked/output/${n}`} key={n}><ToolOutputView output={output} size={scale} /></Part>)}</div></Fold>}

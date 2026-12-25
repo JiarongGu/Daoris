@@ -19,6 +19,9 @@ import type { OutputSection } from "../types.ts";
 import { useWords } from "../words.ts";
 import { LastRead, OutputRow, useApart, useOpens } from "./row.tsx";
 import { useStops } from "./stops.ts";
+import "../styles/parts.css";
+import "../styles/desk.css";
+import "../styles/shelf.css";
 
 const FILES = 8, STEPS = 6, REPLIES = 5;
 const none: readonly OutputBundle[] = [];
@@ -76,7 +79,7 @@ function Reply({ group, latest }: { group: OutputGroup; latest: boolean }) {
     <li>
       <div className="du-outputs-row-line du-outputs-reply-head">
         <button type="button" className="du-outputs-row-open" data-outputs-stop aria-expanded={open} onClick={() => choose(!open)}>
-          <Icon name="chevronRight" size={12} />
+          <Icon name="chevronRight" size="xs" />
           <span className="du-outputs-ellipsis">{turn?.ask ?? words.unknownTurn}</span>
           <small>{words.steps(process.length)}{failed > 0 && <b data-trouble>{words.trouble(failed)}</b>}</small>
         </button>

@@ -16,8 +16,8 @@
   width: 15px;
   height: 15px;
   border-radius: var(--du-radius-full);
-  background-color: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
+  background-color: var(--du-paper);
+  box-shadow: var(--du-shadow-1);
   content: "";
   transition: transform var(--du-normal) var(--du-ease);
 }
@@ -29,13 +29,13 @@
 .du-prompt-switch-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--du-space-2h);
   width: 100%;
-  min-height: 36px;
+  min-height: var(--du-row-lg);
   margin: 0;
-  padding: 6px 9px;
+  padding: var(--du-space-1h) var(--du-space-2);
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--du-radius-md);
   outline: none;
   background: none;
   color: var(--du-ink);
@@ -55,11 +55,11 @@
 .du-prompt-segments {
   display: inline-flex;
   box-sizing: border-box;
-  gap: 2px;
+  gap: var(--du-space-half);
   max-width: 100%;
-  padding: 3px;
+  padding: var(--du-space-1);
   overflow-x: auto;
-  border-radius: 11px;
+  border-radius: var(--du-radius);
   background-color: var(--du-muted);
   scrollbar-width: none;
 }
@@ -69,12 +69,12 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  gap: 6px;
-  height: 28px;
+  gap: var(--du-space-1h);
+  height: var(--du-control-sm);
   margin: 0;
-  padding: 0 11px;
+  padding: 0 var(--du-space-3);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--du-radius-md);
   outline: none;
   background: none;
   color: var(--du-subtle);
@@ -85,8 +85,8 @@
   transition: background-color var(--du-normal) var(--du-ease), color var(--du-fast);
 }
 
-.du-prompt-segments[data-size="sm"] { padding: 2px; border-radius: 9px; }
-.du-prompt-segments[data-size="sm"] > button { height: 24px; padding: 0 9px; border-radius: 7px; font-size: var(--du-text-xs); }
+.du-prompt-segments[data-size="sm"] { padding: var(--du-space-half); border-radius: var(--du-radius-md); }
+.du-prompt-segments[data-size="sm"] > button { height: var(--du-control-xs); padding: 0 var(--du-space-2); border-radius: var(--du-radius-md); font-size: var(--du-text-xs); }
 .du-prompt-segments > button:hover { color: var(--du-ink); }
 /* 深色里浮起的一块要比底槽亮，不能反过来凹下去 */
 .du-prompt-segments > button[aria-checked="true"] { background-color: light-dark(var(--du-raised), var(--du-line-strong)); box-shadow: var(--du-shadow-1); color: var(--du-ink); }
@@ -95,16 +95,11 @@
 .du-prompt-segments-block { display: flex; }
 .du-prompt-segments-block > button { flex: 1 1 0; min-width: 0; }
 .du-prompt-segments-wrap { display: grid; grid-template-columns: repeat(var(--_columns), minmax(0, 1fr)); overflow-x: visible; }
-.du-prompt-segments-wrap > button { min-width: 0; height: auto; min-height: 28px; padding: 3px 5px; white-space: normal; }
+.du-prompt-segments-wrap > button { min-width: 0; height: auto; min-height: var(--du-control-sm); padding: var(--du-space-1) var(--du-space-1); white-space: normal; }
 .du-prompt-segments-wrap > button > span { overflow-wrap: anywhere; }
 
 @media (forced-colors: active) {
   .du-prompt-switch { border: 1px solid ButtonText; }
   [aria-checked="true"] > .du-prompt-switch { background-color: Highlight; forced-color-adjust: none; }
   .du-prompt-segments > button[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
-}
-
-@media (pointer: coarse) {
-  .du-prompt-segments > button { height: 36px; }
-  .du-prompt-switch-row { min-height: 46px; }
 }

@@ -1,8 +1,8 @@
 /* Seven lines at most, whatever the number: the rest is scrolled to inside. */
 .du-conversation-files { width: 100%; height: calc(var(--rows) * 30px + 8px); min-width: 0; }
 .du-conversation-files .du-navigation-scroll { overscroll-behavior: contain; }
-.du-conversation-file { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); line-height: 1.45; }
-.du-conversation-file-face { display: grid; place-items: center; flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 5px; color: var(--du-subtle); }
+.du-conversation-file { display: flex; align-items: center; flex: 1; gap: var(--du-space-2); min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); line-height: var(--du-leading-dense); }
+.du-conversation-file-face { display: grid; place-items: center; flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: var(--du-radius-xs); color: var(--du-subtle); }
 .du-conversation-file-face > img { width: 100%; height: 100%; object-fit: cover; }
 .du-conversation-file-name { flex: 0 1 auto; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .du-conversation-file-note { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }

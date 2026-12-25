@@ -12,7 +12,6 @@ import { filterOptions, OptionList, type OptionItem } from "../core/options.tsx"
 import { PickerChip, PromptChip } from "../parts/chip.tsx";
 import type { Participant } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
-import "../../conversation/base.css";
 import "../styles/menu.css";
 import "../styles/pickers.css";
 
@@ -35,10 +34,10 @@ export interface Recipient {
 /** 列表下面的入口：去管理名单。 */
 export interface RecipientMore { label: string; icon?: IconName; onSelect: () => void }
 
-const face = 30, many = 6;
+const many = 6;
 
 function optionOf({ who, duty, scope, note, group, alone, unavailable }: Recipient, also?: string): OptionItem {
-  return { id: who.id, label: who.name, icon: <ParticipantMark who={who} size={face} />, tags: who.role ? [who.role] : undefined, group, unavailable, trailing: unavailable ? undefined : note, also: alone ? undefined : also,
+  return { id: who.id, label: who.name, icon: <ParticipantMark who={who} size="md" />, tags: who.role ? [who.role] : undefined, group, unavailable, trailing: unavailable ? undefined : note, also: alone ? undefined : also,
     detail: duty || scope ? <>{duty && <span className="du-prompt-people-duty">{duty}</span>}{scope && <span className="du-prompt-people-scope">{scope}</span>}</> : undefined,
     keywords: [who.role, who.maker, who.model, note, duty, scope].filter((word): word is string => !!word) };
 }
@@ -70,12 +69,12 @@ export function RecipientLine({ people, value, onChange, everyone }: RecipientLi
       <span className="du-prompt-to-label">{words.to.title}</span>
       {chosen.map(({ who, note, unavailable }) => (
         <span key={who.id} className="du-prompt-person" data-off={unavailable ? "" : undefined} title={unavailable ?? note}>
-          <ParticipantMark who={who} size={18} /><span>{who.name}</span>
-          <button type="button" aria-label={words.to.remove(who.name)} onClick={() => { onChange(without(value, who.id)); anchor.current?.focus(); }}><Icon name="close" size={11} /></button>
+          <ParticipantMark who={who} size="xs" /><span>{who.name}</span>
+          <button type="button" aria-label={words.to.remove(who.name)} onClick={() => { onChange(without(value, who.id)); anchor.current?.focus(); }}><Icon name="close" size="xs" /></button>
         </span>
       ))}
       <button ref={anchor} type="button" className="du-prompt-to-add" aria-haspopup="dialog" aria-expanded={open} aria-label={chosen.length ? words.to.add : `${words.to.title}：${everyone ?? words.to.all}`} onClick={() => setOpen(!open)}>
-        {chosen.length ? <Icon name="plus" size={14} /> : <>{everyone ?? words.to.all}<Icon name="chevronDown" size={12} /></>}
+        {chosen.length ? <Icon name="plus" size="sm" /> : <>{everyone ?? words.to.all}<Icon name="chevronDown" size="xs" /></>}
       </button>
       <Layer open={open} onClose={() => setOpen(false)} anchor={anchor} label={words.to.title} width={360}>
         <OptionList className="du-prompt-people" label={words.to.title} multiple value={value} onPick={toggle} {...(people.length > many ? { search: words.to.search } : {})} items={people.map(person => optionOf(person))}
@@ -113,7 +112,7 @@ export function RecipientPicker({ browse, people, value, onChange, label, everyo
   const chosen = value.flatMap(id => people.find(({ who }) => who.id === id) ?? []), [one] = chosen, several = chosen.length > 1, off = chosen.find(({ unavailable }) => unavailable);
   const joins = people.filter(({ alone }) => !alone).length > 1, names = words.list(chosen.map(({ who }) => who.name));
   const said = `${title}：${[one ? names : all, !several && one?.note, off?.unavailable].filter(Boolean).join(" · ")}`;
-  const mark = several ? <ParticipantStack people={chosen.map(({ who }) => who)} most={3} size={20} /> : one ? <ParticipantMark who={one.who} size={20} /> : everyoneIcon;
+  const mark = several ? <ParticipantStack people={chosen.map(({ who }) => who)} most={3} size="xs" /> : one ? <ParticipantMark who={one.who} size="xs" /> : everyoneIcon;
   const name = chosen.length > 2 ? words.to.people(chosen.length) : one ? names : all;
   if (browse) return <PromptChip className="du-prompt-to-one" aria-haspopup="dialog" onClick={browse} hint={said} aria-label={said} tone={off ? "warning" : "neutral"}
     icon={mark} extra={several ? undefined : one?.who.model}>{name}</PromptChip>;
@@ -176,11 +175,11 @@ function Parts({ people, parts, onChange, more, close }: RecipientPartsProps & {
   }, [at]);
   const turn = (id?: string) => { setQuery(""); go(id); };
   if (!one) return <div ref={room} className="du-prompt-panel"><OptionList className="du-prompt-people" label={words.to.parts} onPick={turn}
-    items={people.map(({ who, part }) => ({ id: who.id, label: who.name, icon: <ParticipantMark who={who} size={face} />, detail: part || words.to.noPart, more: true, tone: part ? undefined : "warning" }))} /></div>;
+    items={people.map(({ who, part }) => ({ id: who.id, label: who.name, icon: <ParticipantMark who={who} size="md" />, detail: part || words.to.noPart, more: true, tone: part ? undefined : "warning" }))} /></div>;
   const items = filterOptions(known.map(part => ({ ...optionOf(part), id: part.who.name })), query);
   if (name && !known.some(({ who }) => who.name === name)) items.push({ id: writing, label: name, icon: "plus" });
   return <div ref={room} className="du-prompt-panel">
-    {people.length > 1 && <button type="button" className="du-prompt-menu-back du-prompt-panel-back" onClick={() => turn()}><Icon name="chevronLeft" size={15} /><ParticipantMark who={one.who} size={20} /><span>{one.who.name}</span></button>}
+    {people.length > 1 && <button type="button" className="du-prompt-menu-back du-prompt-panel-back" onClick={() => turn()}><Icon name="chevronLeft" size="md" /><ParticipantMark who={one.who} size="xs" /><span>{one.who.name}</span></button>}
     <OptionList className="du-prompt-people" label={words.to.partOf(one.who.name)} items={items} filter={false} value={one.part} search={words.to.searchPart} query={query} onQueryChange={setQuery} empty={words.to.noParts}
       onPick={id => { onChange?.(one.who.id, id === writing ? name : id); if (people.length > 1) turn(); else close(); }} footer={foot(undefined, more, close)} />
   </div>;
@@ -207,19 +206,19 @@ export function RecipientSeats({ grid, activePart, people, value, onChange, labe
         const on = value.includes(who.id) || !!single && who.name === activePart, alone = on && (single || value.length === 1), about = duty ?? scope;
         return <div key={who.id} className="du-prompt-seat" data-on={on || undefined} data-kind={grid ? single ? "role" : "person" : undefined}>
           <button type="button" className="du-prompt-seat-open" aria-pressed={on} disabled={!!unavailable && !on && !(grid && single)} title={[who.name, who.role, duty, scope, note, unavailable].filter(Boolean).join("\n")} onClick={() => onChange(alone && !(grid && single) ? [] : [who.id])}>
-            <ParticipantMark who={who} size={grid ? 36 : 34} />
+            <ParticipantMark who={who} size={grid ? "lg" : "md"} />
             <span className="du-prompt-seat-words"><span className="du-prompt-seat-name"><b>{who.name}</b>{!grid && who.role && <small>{who.role}</small>}</span>
               {grid && <span className="du-prompt-seat-caption">{note || who.role || group}</span>}
               {!grid && (unavailable ?? about) && <span className="du-prompt-seat-duty">{unavailable ?? about}</span>}</span>
             {grid && (unavailable ?? about) && <span className="du-prompt-seat-duty">{unavailable ?? about}</span>}
           </button>
           {!single && value.length > 0 && !alone && (!unavailable || on) && <button type="button" className="du-prompt-seat-also" aria-label={(on ? words.to.leave : words.to.also)(who.name)} title={(on ? words.to.leave : words.to.also)(who.name)}
-            onClick={() => onChange(on ? without(value, who.id) : [...value, who.id])}><Icon name={on ? "check" : "plus"} size={15} /></button>}
-          {alone && <span className="du-prompt-seat-also" aria-hidden="true"><Icon name="check" size={15} /></span>}
+            onClick={() => onChange(on ? without(value, who.id) : [...value, who.id])}><Icon name={on ? "check" : "plus"} size="md" /></button>}
+          {alone && <span className="du-prompt-seat-also" aria-hidden="true"><Icon name="check" size="md" /></span>}
         </div>;
       })}
       {more && <div className="du-prompt-seat" data-more><button type="button" className="du-prompt-seat-open" onClick={more.onSelect}>
-        <span className="du-prompt-seat-none" aria-hidden="true"><Icon name={more.icon ?? "more"} size={17} /></span>
+        <span className="du-prompt-seat-none" aria-hidden="true"><Icon name={more.icon ?? "more"} size="md" /></span>
         <span className="du-prompt-seat-words"><span className="du-prompt-seat-name"><b>{more.label}</b></span>{more.detail && <span className="du-prompt-seat-duty">{more.detail}</span>}</span>
       </button></div>}
     </div>

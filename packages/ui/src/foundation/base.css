@@ -1,8 +1,10 @@
+@import "./tokens.css";
+
 /*
-  基础样式。选择器全部包在 :where() 里，权重为零，任何组件的一个类名都能盖过它。
-  作用范围是带 data-theme 的元素之内，ThemeProvider 会写好这个属性。
+  基础样式：清掉浏览器自带的边距和按钮样子，定焦点的样子。选择器全部包在 :where() 里，权重为零，任何组件的一个类名都能盖过它。
+  整个库只在这里清一次，各组不再各清各的。
 */
-:where([data-theme]) {
+:where(:root, [data-theme]) {
   background-color: var(--du-bg);
   color: var(--du-ink);
   font-family: var(--du-font);
@@ -16,32 +18,87 @@
   accent-color: var(--du-accent);
 }
 
-:where([data-theme]) :where(*, *::before, *::after) {
+:where(*, *::before, *::after) {
   box-sizing: border-box;
 }
 
-:where([data-theme]) :where(button, input, textarea, select) {
+:where(body, h1, h2, h3, h4, h5, h6, p, ul, ol, menu, dl, dd, figure, blockquote, pre, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+}
+
+:where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: var(--du-weight-strong);
+  line-height: var(--du-leading-tight);
+}
+
+:where(ul, ol, menu) {
+  list-style: none;
+}
+
+:where(fieldset) {
+  min-width: 0;
+  border: 0;
+}
+
+:where(small) {
+  font-size: var(--du-text-xs);
+}
+
+:where(b, strong) {
+  font-weight: var(--du-weight-strong);
+}
+
+:where(ins, del) {
+  text-decoration: none;
+}
+
+:where(button, input, textarea, select) {
   margin: 0;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
 }
 
-:where([data-theme]) :where(img, svg, video, canvas) {
+:where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+:where(a) {
+  color: var(--du-accent-ink);
+  text-underline-offset: 3px;
+}
+
+:where(img, svg, video, canvas) {
   max-width: 100%;
 }
 
-:where([data-theme]) ::selection {
+:where(svg) {
+  flex: none;
+}
+
+:where(a, button, summary, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--du-accent);
+  outline-offset: 1px;
+}
+
+:where(:root) ::selection {
   background-color: color-mix(in srgb, var(--du-accent) 26%, transparent);
 }
 
-:where([data-theme], [data-theme] *) {
+:where(*) {
   scrollbar-color: var(--du-line-strong) transparent;
   scrollbar-width: thin;
-}
-
-:where(body[data-theme], [data-theme] body) {
-  margin: 0;
 }
 
 /* 日夜切换的一瞬间关掉所有过渡，免得每个控件各自慢慢变色 */

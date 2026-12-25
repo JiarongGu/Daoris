@@ -32,6 +32,8 @@ import { DiffFile, FILE_HEADER, type DiffFileProps } from "./DiffFile.tsx";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import type { Decisions, DiffFound, DiffViewHandle } from "./DiffView.tsx";
 import { ReviewSubmit, type ReviewSubmission } from "./ReviewSubmit.tsx";
+import "../styles/base.css";
+import "../styles/review.css";
 
 export interface ChangeReviewProps extends ReviewHandlersOfFiles {
   files: readonly FileChange[];
@@ -403,7 +405,7 @@ export function ChangeReview(props: ChangeReviewProps) {
             )}
             {!tight && <Segments
               iconOnly label={words.diffMode} value={mode} onChange={setMode}
-              options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size={14} /> }, { value: "split", label: words.split, icon: "columns" }]}
+              options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size="sm" /> }, { value: "split", label: words.split, icon: "columns" }]}
             />}
             <IconButton size="sm" icon="search" label={words.findInChanges} shortcut="mod+f" pressed={find.open} disabled={!ready} onClick={() => find.open ? closeFind() : find.show()} />
             <MenuButton

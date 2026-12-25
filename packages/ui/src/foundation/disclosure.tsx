@@ -53,8 +53,8 @@ export function Disclosure({ title, description, icon, aside, open, defaultOpen 
   const press = () => { if (group) { group.toggle(own); onOpenChange?.(!shown); } else setAlone(!shown); };
   const head = (
     <button type="button" id={`${own}-head`} aria-expanded={shown} aria-controls={`${own}-body`} disabled={disabled} className="du-foundation-disclosure-head" onClick={press}>
-      <Icon name="chevronRight" size={14} className="du-foundation-disclosure-chevron" />
-      {icon && <span className="du-foundation-disclosure-icon">{renderIcon(icon, 16)}</span>}
+      <Icon name="chevronRight" size="sm" className="du-foundation-disclosure-chevron" />
+      {icon && <span className="du-foundation-disclosure-icon">{renderIcon(icon, "md")}</span>}
       <span className="du-foundation-disclosure-words">
         <span className="du-foundation-disclosure-title">{title}</span>
         {description && <span className="du-foundation-disclosure-description">{description}</span>}

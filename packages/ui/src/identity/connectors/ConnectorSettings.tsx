@@ -15,6 +15,7 @@ import { SignIn } from "../signin/SignIn.tsx";
 import { ConnectionCheck } from "./ConnectionCheck.tsx";
 import { ScopePicker, ScopeSummary } from "./Scopes.tsx";
 import { ToolAccess, usualRule } from "./ToolAccess.tsx";
+import "../styles/base.css";
 import "../styles/connectors.css";
 
 export const emptyDraft: ConnectorDraft = { values: {}, scopes: [], tools: {}, places: null };
@@ -38,7 +39,7 @@ export function PlacePicker({ places, value, onChange, disabled }: PlacePickerPr
       <RadioGroup aria-label={w.places} look="inline" disabled={disabled} value={value === null ? "all" : "some"} options={[{ value: "all", label: w.everywhere }, { value: "some", label: w.onlyIn }]} onValueChange={(next: string) => onChange(next === "all" ? null : [])} />
       {value !== null && (
         <ul>
-          {places.map((place) => <li key={place.id}><Checkbox label={<span className="du-identity-scope-name">{renderIcon(place.icon ?? "folder", 15)}{place.name}</span>} description={place.unavailable ?? place.detail} disabled={disabled || !!place.unavailable} checked={value.includes(place.id)}
+          {places.map((place) => <li key={place.id}><Checkbox label={<span className="du-identity-scope-name">{renderIcon(place.icon ?? "folder", "md")}{place.name}</span>} description={place.unavailable ?? place.detail} disabled={disabled || !!place.unavailable} checked={value.includes(place.id)}
             onCheckedChange={(on: boolean) => onChange(places.filter((one) => (one.id === place.id ? on : value.includes(one.id))).map((one) => one.id))} /></li>)}
           {value.length === 0 && <li className="du-identity-note" data-tone="warning">{w.nowhere}</li>}
         </ul>
@@ -81,7 +82,7 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
   return (
     <Panel aria-label={connector.name}>
       <div className="du-identity-hero">
-        <Emblem name={connector.name} icon={connector.icon} hue={connector.hue} size={48} />
+        <Emblem name={connector.name} icon={connector.icon} hue={connector.hue} size="xl" />
         <div>
           <strong>{connector.name}</strong>
           <span className="du-identity-item-detail">{connector.by && <span>{connector.by}</span>}{connector.account && <span>{connector.account.name}</span>}{connector.account?.handle && <Handle>{connector.account.handle}</Handle>}{connector.expiresAt !== undefined && <span>{words.accounts.expiresAt} <Timestamp at={connector.expiresAt} /></span>}{connector.managed && <ManagedMark managed={connector.managed} />}</span>
@@ -152,7 +153,7 @@ export function ConnectorSetup({ connector, initial = emptyDraft, onEvent, attem
           {places.length > 0 && <section><h4>{w.places}</h4><PlacePicker places={places} value={draft.places} onChange={(value) => setDraft({ ...draft, places: value })} /></section>}
         </>}
         {stage === "sign-in" && (signedIn && !attempt
-          ? <p className="du-identity-waiting"><Icon name="success" size={16} />{w.signedInAs(connector.account?.name ?? connector.name)}</p>
+          ? <p className="du-identity-waiting"><Icon name="success" size="md" />{w.signedInAs(connector.account?.name ?? connector.name)}</p>
           : <SignIn provider={{ id, name: connector.name, icon: connector.icon, hue: connector.hue, methods }} attempt={attempt} hideHeader recognize={recognize} finishLabel={w.next}
             onEvent={(event) => { const answer = onSignIn(event); if (event.type === "finish") go(1); return answer; }} />)}
         {stage === "check" && <ConnectionCheck steps={check?.steps ?? []} running={check?.running || report.busy("check")} checkedAt={check?.at} onRun={run} onFix={(step, fix) => report.send({ type: "fix", connector: id, step, fix }, "check")} />}

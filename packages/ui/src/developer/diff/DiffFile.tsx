@@ -14,6 +14,8 @@ import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import { DiffView, type DiffViewProps } from "./DiffView.tsx";
 import { ThreadCard } from "./Thread.tsx";
+import "../styles/base.css";
+import "../styles/diff.css";
 
 export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"> {
   status?: "ready" | "loading" | "failed";
@@ -105,18 +107,18 @@ export function DiffFile(props: DiffFileProps) {
         <StatusMark status={file.status} />
         <button type="button" className="du-developer-file-name" title={moved ? `${file.oldPath} → ${file.path}` : file.path} onClick={() => setCollapsed(!collapsed)}>
           <span className="du-developer-path">
-            {moved && <><s>{file.oldPath}</s><Icon name="arrowRight" size={12} /></>}
+            {moved && <><s>{file.oldPath}</s><Icon name="arrowRight" size="xs" /></>}
             <span>{folder}</span><strong>{name}</strong>
           </span>
         </button>
         <DiffStat additions={file.additions} deletions={file.deletions} bar />
-        {comments > 0 && <span className="du-developer-count" title={words.openComments(comments)}><Icon name="chat" size={13} />{comments}</span>}
+        {comments > 0 && <span className="du-developer-count" title={words.openComments(comments)}><Icon name="chat" size="sm" />{comments}</span>}
         <span className="du-developer-tools">
           {extras}
           {onModeChange && (
             <Segments
               iconOnly label={words.diffMode} value={mode} onChange={onModeChange}
-              options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size={14} /> }, { value: "split", label: words.split, icon: "columns" }]}
+              options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size="sm" /> }, { value: "split", label: words.split, icon: "columns" }]}
             />
           )}
           {onViewedChange && <Check checked={!!viewed} onChange={onViewedChange}>{words.viewed}</Check>}

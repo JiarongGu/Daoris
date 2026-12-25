@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { StatusDot, Tag } from "../../foundation/status.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export interface StatusCellProps { tone?: Tone; children: ReactNode; /** 还在进行。 */ live?: boolean }
 
 /** 状态：一个点加一个词。颜色只是辅助，词本身就说清楚。 */
 export function StatusCell({ tone, live, children }: StatusCellProps) {
-  return <span className="du-data-status"><StatusDot tone={tone} live={live} size={7} /><span>{children}</span></span>;
+  return <span className="du-data-status"><StatusDot tone={tone} live={live} size="sm" /><span>{children}</span></span>;
 }
 
 export interface TitleCellProps { title: ReactNode; note?: ReactNode; icon?: ReactNode }

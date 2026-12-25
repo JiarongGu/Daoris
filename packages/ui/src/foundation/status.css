@@ -10,10 +10,10 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 4px;
+  gap: var(--du-space-1);
   max-width: 100%;
-  height: calc(22px * var(--du-scale, 1));
-  padding: 0 8px;
+  height: calc(22px * var(--du-scale));
+  padding: 0 var(--du-space-2);
   border: 1px solid transparent;
   border-radius: var(--du-radius-sm);
   background-color: var(--_tone-soft);
@@ -25,8 +25,8 @@
   white-space: nowrap;
 }
 
-.du-foundation-badge > span:last-child { overflow: hidden; padding-block: 2px; text-overflow: ellipsis; }
-.du-foundation-badge-sm { height: calc(18px * var(--du-scale, 1)); padding: 0 6px; border-radius: 5px; font-size: calc(11.5px * var(--du-scale, 1)); }
+.du-foundation-badge > span:last-child { overflow: hidden; padding-block: var(--du-space-half); text-overflow: ellipsis; }
+.du-foundation-badge-sm { height: calc(18px * var(--du-scale)); padding: 0 var(--du-space-1h); border-radius: var(--du-radius-xs); font-size: var(--du-text-xs); }
 .du-foundation-badge-outline { border-color: color-mix(in srgb, var(--_tone) 42%, transparent); background: none; }
 .du-foundation-badge-solid { background-color: var(--_tone); color: var(--_tone-on); }
 .du-foundation-badge-solid.du-foundation-status-neutral { background-color: var(--du-ink); }
@@ -60,7 +60,7 @@
   align-items: stretch;
   flex: none;
   max-width: 100%;
-  height: calc(26px * var(--du-scale, 1));
+  height: calc(26px * var(--du-scale));
   overflow: hidden;
   border: 1px solid var(--du-line);
   border-radius: var(--du-radius-full);
@@ -72,14 +72,14 @@
   transition: background-color var(--du-fast), border-color var(--du-fast);
 }
 
-.du-foundation-tag-sm { height: calc(22px * var(--du-scale, 1)); font-size: var(--du-text-xs); }
+.du-foundation-tag-sm { height: calc(22px * var(--du-scale)); font-size: var(--du-text-xs); }
 
 .du-foundation-tag-body {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--du-space-1h);
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 var(--du-space-2h);
   border: 0;
   border-radius: inherit;
   outline: none;
@@ -87,10 +87,10 @@
   color: inherit;
 }
 
-.du-foundation-tag-sm > .du-foundation-tag-body { gap: 5px; padding: 0 8px; }
-.du-foundation-tag-body:not(:last-child) { padding-inline-end: 4px; }
+.du-foundation-tag-sm > .du-foundation-tag-body { gap: var(--du-space-1); padding: 0 var(--du-space-2); }
+.du-foundation-tag-body:not(:last-child) { padding-inline-end: var(--du-space-1); }
 button.du-foundation-tag-body { cursor: pointer; }
-.du-foundation-tag-words { min-width: 0; overflow: hidden; padding-block: 2px; text-overflow: ellipsis; white-space: nowrap; }
+.du-foundation-tag-words { min-width: 0; overflow: hidden; padding-block: var(--du-space-half); text-overflow: ellipsis; white-space: nowrap; }
 .du-foundation-tag-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background-color: var(--_tint); }
 .du-foundation-tag-pressable:hover { border-color: var(--du-line-strong); background-color: var(--du-muted); }
 
@@ -103,7 +103,7 @@ button.du-foundation-tag-body { cursor: pointer; }
   align-self: center;
   width: 18px;
   height: 18px;
-  margin-inline: 0 4px;
+  margin-inline: 0 var(--du-space-1);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -124,12 +124,14 @@ button.du-foundation-tag-body { cursor: pointer; }
   position: relative;
   display: inline-block;
   flex: none;
-  width: var(--_px);
-  height: var(--_px);
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--du-radius-full);
   background-color: var(--_tone);
   vertical-align: middle;
 }
+
+.du-foundation-dot[data-size="sm"] { width: 6px; height: 6px; }
 
 .du-foundation-dot-live::after {
   position: absolute;
@@ -142,7 +144,7 @@ button.du-foundation-tag-body { cursor: pointer; }
 
 @keyframes du-foundation-ripple { from { opacity: 0.55; } to { opacity: 0; transform: scale(2.6); } }
 
-.du-foundation-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--du-text-sm); white-space: nowrap; }
+.du-foundation-state { display: inline-flex; align-items: center; gap: var(--du-space-1h); min-width: 0; font-size: var(--du-text-sm); white-space: nowrap; }
 .du-foundation-state > svg { color: var(--_tone); }
 .du-foundation-state-words { overflow: hidden; color: var(--_tone-ink); text-overflow: ellipsis; }
 

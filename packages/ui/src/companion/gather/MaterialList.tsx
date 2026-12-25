@@ -52,11 +52,11 @@ export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, on
   const picture = preview
     ? <img src={preview} alt={previewAlt ?? ""} draggable={false} />
     : kind === "files" ? <FileGlyph kind={files?.length === 1 ? files[0]!.kind ?? inferKind(files[0]!.name) : "folder"} size={26} />
-      : from && kind !== "clipboard" ? <AppMark app={from} size={26} /> : <Icon name={materialIcon[kind]} size={18} />;
+      : from && kind !== "clipboard" ? <AppMark app={from} size="sm" /> : <Icon name={materialIcon[kind]} size="lg" />;
   return (
     <li className={cx("du-companion-material", className)} data-state={reading ? "reading" : state} onKeyDown={keys}>
       <button type="button" data-material="" className="du-companion-material-main" aria-disabled={onOpen ? undefined : true} onClick={() => onOpen?.(material)}>
-        <span className="du-companion-material-picture" data-picture={preview ? "" : undefined}>{reading ? <Spinner size={18} /> : picture}</span>
+        <span className="du-companion-material-picture" data-picture={preview ? "" : undefined}>{reading ? <Spinner size="lg" /> : picture}</span>
         <span className="du-companion-material-words">
           <span className="du-companion-material-name">{text && kind === "selection" ? `“${text.replace(/\s+/gu, " ").slice(0, 80)}”` : name}</span>
           <span className="du-companion-material-facts">
@@ -101,7 +101,7 @@ export function MaterialList({ materials, limit = 3, className, ...acts }: Mater
       <ul aria-label={words.gather.list} onKeyDown={move}>{shown.map((material) => <MaterialCard key={material.id} material={material} {...acts} />)}</ul>
       {folds && (
         <button type="button" aria-expanded={open} className="du-companion-materials-more" onClick={() => setOpen(!open)}>
-          {open ? words.gather.less : words.gather.more(materials.length - limit)}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+          {open ? words.gather.less : words.gather.more(materials.length - limit)}<Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
         </button>
       )}
     </div>

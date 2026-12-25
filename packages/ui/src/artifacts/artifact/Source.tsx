@@ -4,6 +4,7 @@ import { Button, CopyButton, cx, Icon, IconButton, useControlled } from "../core
 import { EmptyState } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import "./source.css";
+import "../browser/browser.css";
 
 export interface SourceFile {
   /** 路径，也是它的标识。 */
@@ -197,7 +198,7 @@ function SourceEditor({ value, label, onChange, onSave }: { value: string; label
           }
           if (event.key !== "Shift") setEscaped(false);
         }} />
-      <span className="du-foundation-hidden" role="note"><Icon name="info" size={12} />{t.source.tabHint}</span>
+      <span className="du-foundation-hidden" role="note"><Icon name="info" size="xs" />{t.source.tabHint}</span>
     </>
   );
 }

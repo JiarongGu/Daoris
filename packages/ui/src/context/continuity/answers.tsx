@@ -13,7 +13,9 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { Area, Check, Field, Input, SearchField } from "../parts/fields.tsx";
 import type { Claim, ConflictAnswer, PastAnswer, StandingAnswer } from "./types.ts";
+import "../parts/parts.css";
 import "./continuity.css";
+import "../projects/projects.css";
 
 export interface ConflictResolverProps extends RootProps {
   /** 两种或更多说法。 */
@@ -71,7 +73,7 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
               {claim.origin?.quote && <blockquote className="du-context-quote">{claim.origin.quote}</blockquote>}
               <Meta>
                 {claim.by && <ActorName actor={claim.by} />}{claim.at !== undefined && <Moment at={claim.at} />}{claim.scope && <ScopeTag scope={claim.scope} />}{claim.used !== undefined && <span>{w.used(claim.used)}</span>}
-                {claim.origin && (onOpenOrigin && !claim.origin.missing ? <button type="button" className="du-context-link du-context-over" onClick={() => onOpenOrigin(claim.origin!, claim)}><Icon name={originIcon[claim.origin.kind]} size={13} />{claim.origin.title}</button> : <span>{claim.origin.title}</span>)}
+                {claim.origin && (onOpenOrigin && !claim.origin.missing ? <button type="button" className="du-context-link du-context-over" onClick={() => onOpenOrigin(claim.origin!, claim)}><Icon name={originIcon[claim.origin.kind]} size="sm" />{claim.origin.title}</button> : <span>{claim.origin.title}</span>)}
               </Meta>
             </div>
           ))}
@@ -173,7 +175,7 @@ export function StandingAnswers({ answers, onEdit, onStop, className, id }: Stan
     <Section id={id} className={className} title={w.standing} description={w.standingHint}>
       {answers.length > 6 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
-      {answers.length === 0 ? <Empty art={<Icon name="help" size={24} />} title={w.none} description={w.noneHint} /> : shown.length === 0 ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} /> : (
+      {answers.length === 0 ? <Empty art={<Icon name="help" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} /> : (
         <ul className="du-context-lines">
           {shown.map((each) => (
             <li key={each.id} className="du-context-standing">

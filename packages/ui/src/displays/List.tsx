@@ -13,6 +13,7 @@ import { displaysIn } from "./core.ts";
 import { useGiven, useHost } from "./host.tsx";
 import { DisplayPanel, type DisplayExtras, type DisplayPanelProps } from "./Panel.tsx";
 import type { Display, DisplayOpenChange, DisplayOpenReason } from "./types.ts";
+import "./displays.css";
 
 /* ---------- 焦点所在的显示被撤回时 ---------- */
 
@@ -148,7 +149,7 @@ export function DisplayTabs({ displays, label, value, defaultValue, onValueChang
           const ill = trouble !== undefined || state === "stopped";
           return {
             id, label: title, icon,
-            badge: ill || tone === "danger" || tone === "warning" ? <Icon name={ill ? "warning" : toneIcon[tone ?? "warning"]} size={13} label={ill ? words.trouble : undefined} className="du-displays-warn" /> : undefined,
+            badge: ill || tone === "danger" || tone === "warning" ? <Icon name={ill ? "warning" : toneIcon[tone ?? "warning"]} size="sm" label={ill ? words.trouble : undefined} className="du-displays-warn" /> : undefined,
           };
         })} />
         {displays.map((display) => (
@@ -180,9 +181,9 @@ function Chip({ display }: { display: Display }) {
   const ill = trouble !== undefined || state === "stopped";
   return (
     <>
-      {ill ? <Icon name="warning" size={14} label={words.trouble} className="du-displays-warn" />
-        : tone && tone !== "neutral" && tone !== "accent" ? <span className={cx("du-displays-tone", `du-foundation-status-${tone}`)}><Icon name={toneIcon[tone]} size={14} /></span>
-          : state === "live" ? <StatusDot tone="accent" size={7} label={words.states.live} /> : renderIcon(icon, 14)}
+      {ill ? <Icon name="warning" size="sm" label={words.trouble} className="du-displays-warn" />
+        : tone && tone !== "neutral" && tone !== "accent" ? <span className={cx("du-displays-tone", `du-foundation-status-${tone}`)}><Icon name={toneIcon[tone]} size="sm" /></span>
+          : state === "live" ? <StatusDot tone="accent" size="sm" label={words.states.live} /> : renderIcon(icon, "sm")}
       <span className="du-displays-chip-title">{title}</span>
       {summary && <span className="du-displays-chip-summary">{summary}</span>}
     </>

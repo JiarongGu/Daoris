@@ -23,10 +23,10 @@ export function ComposerNotice({ tone = "neutral", icon, children, detail, acts,
   const words = usePromptWords();
   return (
     <div className="du-prompt-notice" data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
-      <Icon name={icon ?? (tone === "danger" ? "alert" : tone === "warning" ? "warning" : "info")} size={16} />
+      <Icon name={icon ?? (tone === "danger" ? "alert" : tone === "warning" ? "warning" : "info")} size="md" />
       <div className="du-prompt-notice-text"><span>{children}</span>{detail && <small>{detail}</small>}</div>
       {acts && <div className="du-prompt-notice-acts">{acts}</div>}
-      {onDismiss && <button type="button" className="du-prompt-notice-close" aria-label={words.limit.dismiss} title={words.limit.dismiss} onClick={onDismiss}><Icon name="close" size={13} /></button>}
+      {onDismiss && <button type="button" className="du-prompt-notice-close" aria-label={words.limit.dismiss} title={words.limit.dismiss} onClick={onDismiss}><Icon name="close" size="sm" /></button>}
     </div>
   );
 }

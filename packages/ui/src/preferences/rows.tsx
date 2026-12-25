@@ -88,7 +88,7 @@ export function SettingsEntry({ title, mark, summary, aside, open, onOpenChange,
       {!onOpenChange && mark}
       <h4 id={id} className="du-preferences-entry-name">{onOpenChange
         ? <button type="button" aria-expanded={open} aria-controls={open ? id + "-body" : undefined} onClick={() => onOpenChange(!open)}>
-          {mark}<span className="du-preferences-entry-label">{words}</span><Icon name="chevronRight" size={15} /></button>
+          {mark}<span className="du-preferences-entry-label">{words}</span><Icon name="chevronRight" size="md" /></button>
         : <span>{words}</span>}</h4>
       {aside && <div className="du-preferences-acts">{aside}</div>}
     </div>

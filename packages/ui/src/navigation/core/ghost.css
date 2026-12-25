@@ -1,9 +1,9 @@
 .du-navigation-ghost-host { pointer-events: none; }
 .du-navigation-ghost {
-  position: fixed; inset: 0 auto auto 0; display: flex; align-items: center; gap: 7px; max-width: 260px; padding: 5px 10px; border-radius: var(--du-nav-r-md);
+  position: fixed; inset: 0 auto auto 0; display: flex; align-items: center; gap: var(--du-space-2); max-width: 260px; padding: var(--du-space-1) var(--du-space-2h); border-radius: var(--du-radius-md);
   background: color-mix(in srgb, var(--du-raised) 94%, transparent); box-shadow: var(--du-nav-float); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; will-change: transform;
 }
-.du-navigation-ghost svg { width: 15px; height: 15px; flex: none; color: var(--du-subtle); }
-.du-navigation-ghost-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--du-accent); color: var(--du-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+.du-navigation-ghost svg { width: var(--du-icon-md); height: var(--du-icon-md); flex: none; color: var(--du-subtle); }
+.du-navigation-ghost-count { min-width: 18px; padding: 0 var(--du-space-1); border-radius: var(--du-radius-md); background: var(--du-accent); color: var(--du-on-accent); font-size: var(--du-text-2xs); line-height: 18px; text-align: center; }
 /* A line where the dragged thing would land. */
-.du-navigation-landing { position: absolute; z-index: 4; border-radius: 1px; background: var(--du-accent); pointer-events: none; }
+.du-navigation-landing { position: absolute; z-index: 4; border-radius: var(--du-radius-xs); background: var(--du-accent); pointer-events: none; }

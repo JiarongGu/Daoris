@@ -22,6 +22,8 @@ import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
 import { OutputBody } from "./body.tsx";
 import { ReaderSlot } from "./slot.ts";
+import "../styles/parts.css";
+import "../styles/reader.css";
 
 export interface OutputReaderProps {
   item: OutputItem;
@@ -92,7 +94,7 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
     <article ref={root} className="du-outputs-reader" data-output={item.id} data-state={item.state} aria-label={item.title} tabIndex={-1}>
       <header className="du-outputs-reader-head">
         {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
-        <span className="du-outputs-reader-icon">{item.state === "done" ? <Icon name={iconOf(item)} size={17} /> : <OutputMark item={item} size={17} />}</span>
+        <span className="du-outputs-reader-icon">{item.state === "done" ? <Icon name={iconOf(item)} size="md" /> : <OutputMark item={item} size="md" />}</span>
         <div className="du-outputs-reader-words">
           <h3><Truncate at={isFileName(item) ? "middle" : "end"}>{item.title}</Truncate></h3>
           <p>
@@ -124,11 +126,11 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
       </div>
       <footer className="du-outputs-reader-foot">
         {piece && isTrouble(item) && item.state !== "gone" && (
-          <div className="du-outputs-verdict" role="status"><Icon name="alert" size={15} /><span>{item.problem ?? words.failedTitle}{item.exitCode !== undefined && `（${words.exit(item.exitCode)}）`}</span>
+          <div className="du-outputs-verdict" role="status"><Icon name="alert" size="md" /><span>{item.problem ?? words.failedTitle}{item.exitCode !== undefined && `（${words.exit(item.exitCode)}）`}</span>
             {can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
         )}
         {piece && item.state === "stopped" && (
-          <div className="du-outputs-verdict" data-calm><Icon name="circleStop" size={15} /><span>{item.problem ?? words.stoppedNote}</span>{can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
+          <div className="du-outputs-verdict" data-calm><Icon name="circleStop" size="md" /><span>{item.problem ?? words.stoppedNote}</span>{can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
         )}
         <div className="du-outputs-reader-line">
           {item.state !== "gone" && item.state !== "queued" && <ExtentNote extent={plain ? undefined : extent} place={tight || plain && folderOf(item) !== undefined ? undefined : item.place} live={live} onOpenPlace={can.place ? run.place : undefined} busy={reading.refreshing}

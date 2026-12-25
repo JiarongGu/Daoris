@@ -1,32 +1,32 @@
-.du-operations-place { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); font: inherit; font-size: var(--du-text-xs); }
+.du-operations-place { display: inline-flex; align-items: center; gap: var(--du-space-1); max-width: 100%; padding: var(--du-space-half) var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); font: inherit; font-size: var(--du-text-xs); }
 .du-operations-place > span { overflow: hidden; color: var(--du-ink); text-overflow: ellipsis; white-space: nowrap; }
 button.du-operations-place { cursor: pointer; }
 button.du-operations-place:hover { background-color: var(--du-hover); }
-.du-operations-picker { display: grid; gap: 10px; width: min(360px, calc(100vw - 48px)); }
+.du-operations-picker { display: grid; gap: var(--du-space-2h); width: min(360px, calc(100vw - 48px)); }
 
-.du-operations-way { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--du-faint); }
+.du-operations-way { display: flex; align-items: center; gap: var(--du-space-2h); min-width: 0; color: var(--du-faint); }
 
 /* ---- 步骤 ---- */
-.du-operations-steps { display: grid; gap: 2px; }
-.du-operations-steps > li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding-block: 4px; }
-.du-operations-steps > li > div { display: grid; gap: 8px; min-width: 0; }
+.du-operations-steps { display: grid; gap: var(--du-space-half); }
+.du-operations-steps > li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--du-space-2); padding-block: var(--du-space-1); }
+.du-operations-steps > li > div { display: grid; gap: var(--du-space-2); min-width: 0; }
 .du-operations-steps-mark { display: grid; place-items: center; width: 18px; height: 20px; color: var(--du-success); }
 .du-operations-steps-mark > i { width: 11px; height: 11px; border: 1.5px dashed var(--du-line-strong); border-radius: 50%; }
 [data-state="running"] > .du-operations-steps-mark { color: var(--du-accent); }
 [data-state="failed"] > .du-operations-steps-mark { color: var(--du-danger); }
 [data-state="skipped"] > .du-operations-steps-mark { color: var(--du-faint); }
 .du-operations-steps > li:is([data-state="todo"], [data-state="skipped"]) .du-operations-steps-line { color: var(--du-subtle); }
-.du-operations-steps > li > div.du-operations-steps-line, .du-operations-steps-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.du-operations-steps > li > div.du-operations-steps-line, .du-operations-steps-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--du-space-2); }
 .du-operations-steps-line > small { color: var(--du-subtle); }
 .du-operations-steps-line > :nth-last-child(1 of button) { margin-inline-start: auto; }
 .du-operations-flip > svg { transform: rotate(180deg); }
-.du-operations-output { max-height: 180px; overflow: auto; padding: 9px 12px !important; border-radius: var(--du-radius-sm); background-color: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.du-operations-output { max-height: 180px; overflow: auto; padding: var(--du-space-2) var(--du-space-3) !important; border-radius: var(--du-radius-sm); background-color: var(--du-code-bg); color: var(--du-code-ink); font-family: var(--du-font-mono); font-size: var(--du-text-xs); line-height: var(--du-leading); overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* ---- 搬之前看的事 ---- */
-.du-operations-checks { display: grid; gap: 6px; }
-.du-operations-checks li { display: flex; align-items: flex-start; gap: 9px; padding-block: 5px; }
-.du-operations-checks li > svg { margin-top: 2.5px; color: var(--_fill); }
+.du-operations-checks { display: grid; gap: var(--du-space-1h); }
+.du-operations-checks li { display: flex; align-items: flex-start; gap: var(--du-space-2); padding-block: var(--du-space-1); }
+.du-operations-checks li > svg { margin-top: var(--du-space-half); color: var(--_fill); }
 .du-operations-checks li > span { display: grid; flex: 1; min-width: 0; }
 .du-operations-checks small { color: var(--du-subtle); }
-.du-operations-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px; padding: 12px 14px; border-radius: var(--du-radius); background-color: var(--du-sunken); }
-.du-operations-sides dt { margin-bottom: 3px; color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }
+.du-operations-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--du-space-3) var(--du-space-5); padding: var(--du-space-3) var(--du-space-3h); border-radius: var(--du-radius); background-color: var(--du-sunken); }
+.du-operations-sides dt { margin-bottom: var(--du-space-1); color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-medium); }

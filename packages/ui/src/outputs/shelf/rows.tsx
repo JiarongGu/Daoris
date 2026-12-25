@@ -16,6 +16,8 @@ import { useWords } from "../words.ts";
 import { ShelfActs, ShelfTold, useShelfActs, type ShelfActList } from "./acts.tsx";
 import { openApart, sourceBeside, tellApart, whereFrom } from "./names.ts";
 import type { ShelfPeekSource } from "./peek.tsx";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 export interface ShelfItem {
   id: string;
@@ -69,7 +71,7 @@ export function Row({ item, apart, opens, current, last, query = "", lead }: { i
   const source = under && !query ? undefined : sourceBeside(from, name);
   return (
     <Line id={id} look="delivery" current={current} last={last} under={under && !query} title={title} onOpen={onOpen} peek={lead ? item.peek : undefined}
-      icon={() => <Icon name={icon ?? fileIcon(name)} size={16} />} name={<FileName query={query}>{name}</FileName>}
+      icon={() => <Icon name={icon ?? fileIcon(name)} size="md" />} name={<FileName query={query}>{name}</FileName>}
       apart={apart} told={trouble || [outdated, apart === undefined && whereFrom(source, place), detail, timed && big].filter(Boolean).join(" · ")} trouble={!!trouble} says={says} opens={opens} query={query} below={apart !== undefined || !!source || !!says}
       note={[note, !timed && big].filter(Boolean).join(" · ") || undefined} time={timed && <Timestamp at={at} hint={false} />} marks={mark && <Mark mark={mark} />} acts={acts && <ShelfActs acts={acts} acting={acting} />}>
       <ShelfTold acting={acting} />

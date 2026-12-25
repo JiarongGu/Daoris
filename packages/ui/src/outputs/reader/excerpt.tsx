@@ -11,6 +11,8 @@ import { useOutputParts, useOutputs } from "../provider.tsx";
 import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
 import { OutputBody } from "./body.tsx";
+import "../styles/parts.css";
+import "../styles/reader.css";
 
 export interface OutputExcerptProps {
   item: OutputItem;

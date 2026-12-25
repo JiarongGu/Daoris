@@ -2,6 +2,8 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/reply.css";
 
 export interface FewProps<T> {
   all: readonly T[];
@@ -37,7 +39,7 @@ export function Few<T>({ all, most, by = 50, last, keep, extent, beside, under, 
         // 收起以后上面忽然短了，按过的这一行要还在眼前。
         if (rest === 0) requestAnimationFrame(() => currentTarget.scrollIntoView({ block: "nearest" }));
       }}>
-        <Icon name="chevronDown" size={13} />{rest === 0 ? words.fewer : some ? words.someRows(by, rest) : words.moreRows(rest)}
+        <Icon name="chevronDown" size="sm" />{rest === 0 ? words.fewer : some ? words.someRows(by, rest) : words.moreRows(rest)}
       </button>{beside}</li>
     )}
   </>;

@@ -20,6 +20,7 @@ import { useWords } from "./provider";
 import type { CompareData, ConversationHandlers, ConversationSize, ExchangeData, Finding, FindingAct, Handled, ReviewData, RunState, TeamMember } from "./types";
 import "./base.css";
 import "./team.css";
+import "./tool-card.css";
 
 type Standing = "needs" | "busy" | "held" | "idle" | "finished";
 const standings: Standing[] = ["needs", "busy", "held", "idle", "finished"];
@@ -55,7 +56,7 @@ function SayLine({ member, onSay, onClose }: { member: TeamMember; onSay: NonNul
 
 function Member({ member, current, onOpen, onSay, onStop, menu }: { member: TeamMember; current: boolean } & Pick<TeamPanelProps, "onOpen" | "onSay" | "onStop" | "menu">) {
   const words = useWords(), [saying, setSaying] = useState(false), stop = useAction(onStop), press = useRef<HTMLButtonElement>(null), { who, state, part, latest, held, since, progress, unread = 0 } = member, live = state === "running" || state === "waiting" || state === "needs-you";
-  const inner = <><ParticipantMark who={who} size={30} state={state} />
+  const inner = <><ParticipantMark who={who} size="md" state={state} />
     <span className="du-conversation-member-words"><span><ParticipantName who={who} model={false} /><span className="du-foundation-hidden">{words.states[state]}</span>{unread > 0 && <Counter value={unread} tone="accent" strong label={words.team.unread(unread)} />}
       {progress && <small>{words.of(progress.done, progress.total)}</small>}<Elapsed from={since} live={live} /></span>
       {part && <span className="du-conversation-member-part">{part}</span>}{held ? <small data-held>{held}</small> : latest && <small>{previewText(latest, 160)}</small>}</span></>;
@@ -78,7 +79,7 @@ export function TeamPanel({ members, current, heading = true, size, ...acts }: T
       const these = members.filter(member => standing(member) === state), rows = <ul>{these.map(member => <Member key={member.id} member={member} current={member.id === current} {...acts} />)}</ul>;
       if (!these.length) return null;
       return state === "finished" && members.length > these.length ? <div key={state} className="du-conversation-team-part"><button type="button" className="du-conversation-team-fold" aria-expanded={finished} aria-controls={id} onClick={() => setFinished(!finished)}>
-        <span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span>{say[state]}<small>{these.length}</small></button><Fold open={finished} id={id}>{rows}</Fold></div>
+        <span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span>{say[state]}<small>{these.length}</small></button><Fold open={finished} id={id}>{rows}</Fold></div>
         : <div key={state} className="du-conversation-team-part" data-standing={state}><h4>{say[state]}</h4>{rows}</div>;
     })}
   </section>;
@@ -90,13 +91,13 @@ export interface ExchangeCardProps { exchange: ExchangeData; onLink?: Conversati
 export function ExchangeCard({ exchange: { topic, lines, state, outcome }, onLink, onOpenParticipant, defaultOpen = false, size }: ExchangeCardProps) {
   const words = useWords(), scale = useSize(size), say = words.exchange, id = useId(), [open, turn] = useFoldable("lines", ({ part }) => part.startsWith("line/") || part === "outcome", undefined, defaultOpen), people = [...new Map(lines.map(({ from }) => [from.id, from])).values()], last = lines.at(-1);
   return <section className="du-conversation du-conversation-exchange" data-state={state} data-size={scale} data-open={open || undefined}>
-    <button type="button" className="du-conversation-exchange-line" aria-expanded={open} aria-controls={id} onClick={turn}><ParticipantStack people={people} size={20} />
+    <button type="button" className="du-conversation-exchange-line" aria-expanded={open} aria-controls={id} onClick={turn}><ParticipantStack people={people} size="xs" />
       <span className="du-conversation-exchange-words"><b data-part="topic">{topic}</b><span>{outcome ?? (last && `${last.from.name}：${previewText(last.text, 140)}`)}</span></span>
-      <Badge tone={state === "open" ? "accent" : undefined}>{state === "open" ? say.open : say.settled}</Badge><small>{say.lines(lines.length)}</small><span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button>
+      <Badge tone={state === "open" ? "accent" : undefined}>{state === "open" ? say.open : say.settled}</Badge><small>{say.lines(lines.length)}</small><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
     <Fold open={open} id={id}><ol className="du-conversation-exchange-lines">{lines.map((line, n) => <li key={line.id} data-kind={line.kind} data-side={people.findIndex(({ id }) => id === line.from.id) % 2 ? "far" : "near"}>
-      {lines[n - 1]?.from.id === line.from.id ? <span style={{ width: 22 }} /> : <ParticipantMark who={line.from} size={22} />}
+      {lines[n - 1]?.from.id === line.from.id ? <span style={{ width: 22 }} /> : <ParticipantMark who={line.from} size="sm" />}
       <div>{lines[n - 1]?.from.id !== line.from.id && <p className="du-conversation-exchange-who"><ParticipantName who={line.from} model={false} onOpen={onOpenParticipant} />{line.to && <small>{say.to(line.to.name)}</small>}{line.kind && <small>{say.kinds[line.kind]}</small>}<TimeOf at={line.at} /></p>}<Prose part={`line/${line.id}`} text={line.text} onLink={onLink} size={scale} /></div></li>)}</ol>
-      {outcome && <p className="du-conversation-exchange-outcome" data-part="outcome"><Icon name="check" size={14} />{outcome}</p>}</Fold>
+      {outcome && <p className="du-conversation-exchange-outcome" data-part="outcome"><Icon name="check" size="sm" />{outcome}</p>}</Fold>
   </section>;
 }
 
@@ -119,7 +120,7 @@ function FindingRow({ finding, onFinding, canShow, onLink, size }: { finding: Fi
   const acts: FindingAct[] = state === "open" ? ["fix", "dismiss"] : state === "dismissed" ? ["reopen"] : [];
   const head = <><Badge tone={state !== "open" ? undefined : weight === "must" ? "danger" : weight === "should" ? "warning" : undefined}>{state === "open" ? say.weights[weight] : say.findingStates[state]}</Badge><span className="du-conversation-finding-title" data-part={own}>{title}</span></>;
   return <li className="du-conversation-finding" data-state={state} data-weight={weight}>
-    {detail || reply ? <button type="button" className="du-conversation-finding-line" aria-expanded={open} aria-controls={id} onClick={turn}>{head}<span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span></button> : <p className="du-conversation-finding-line">{head}</p>}
+    {detail || reply ? <button type="button" className="du-conversation-finding-line" aria-expanded={open} aria-controls={id} onClick={turn}>{head}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-finding-line">{head}</p>}
     {where && (onFinding && (canShow?.(finding) ?? true) ? <button type="button" data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path" onClick={() => void press("show")} title={say.acts.show}>{where}</button> : <span data-part={`${own}/where`} className="du-conversation-finding-where du-conversation-path">{where}</span>)}
     {(detail || reply) && <Fold open={open} id={id}>{detail && <Prose part={`${own}/detail`} text={detail} onLink={onLink} size={size} />}{reply && <blockquote data-part={`${own}/reply`}>{reply}</blockquote>}</Fold>}
     <Problem>{act.problem}</Problem>
@@ -143,7 +144,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
     const said = [say.states[state], from.name, from.model].filter(Boolean).join(" · ");
     return <section className="du-conversation du-conversation-report" data-size={scale} aria-label={words.list([said, subject])}>
       <WorkLine said={said} open={expanded} controls={ids} onTurn={toggle}>
-        <StateMark state="done" size={14} /><span className="du-conversation-tool-words"><span>{said}</span></span>
+        <StateMark state="done" size="sm" /><span className="du-conversation-tool-words"><span>{said}</span></span>
       </WorkLine>
       <Fold open={expanded} id={ids}>
         <div className="du-conversation-report-body">
@@ -155,14 +156,14 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
     </section>;
   }
   return <section className="du-conversation du-conversation-card du-conversation-review" data-state={state} data-size={scale} aria-label={words.list([from.name, subject, say.states[state]])}>
-    <header><ParticipantMark who={from} size={26} /><span><ParticipantName who={from} onOpen={onOpenParticipant} /><h4 data-part="title">{subject}</h4></span>
-      <Badge tone={reviewTones[state]} icon={<StateMark state={reviewMarks[state]} size={11} />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
+    <header><ParticipantMark who={from} size="sm" /><span><ParticipantName who={from} onOpen={onOpenParticipant} /><h4 data-part="title">{subject}</h4></span>
+      <Badge tone={reviewTones[state]} icon={<StateMark state={reviewMarks[state]} size="xs" />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
     {summary && <Prose part="summary" text={summary} onLink={onLink} size={scale} />}
     {waiting.length > 0 && rows(waiting)}
     {!findings.length && state === "passed" && !summary && <p className="du-conversation-review-none">{say.none}</p>}
-    {settled.length > 0 && <div><button type="button" className="du-conversation-team-fold" aria-expanded={show} aria-controls={`${ids}-s`} onClick={turnShow}><span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span>{say.settled(settled.length)}</button><Fold open={show} id={`${ids}-s`}>{rows(settled)}</Fold></div>}
-    {covered.length > 0 && <div><button type="button" className="du-conversation-team-fold" aria-expanded={checked} aria-controls={`${ids}-c`} onClick={turnChecked}><span className="du-conversation-turning"><Icon name="chevronRight" size={14} /></span>{say.covered}<small>{covered.length}</small></button>
-      <Fold open={checked} id={`${ids}-c`}><ul className="du-conversation-covered" data-part="covered">{covered.map((one, n) => <li key={n}><Icon name="check" size={13} />{one}</li>)}</ul></Fold></div>}
+    {settled.length > 0 && <div><button type="button" className="du-conversation-team-fold" aria-expanded={show} aria-controls={`${ids}-s`} onClick={turnShow}><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span>{say.settled(settled.length)}</button><Fold open={show} id={`${ids}-s`}>{rows(settled)}</Fold></div>}
+    {covered.length > 0 && <div><button type="button" className="du-conversation-team-fold" aria-expanded={checked} aria-controls={`${ids}-c`} onClick={turnChecked}><span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span>{say.covered}<small>{covered.length}</small></button>
+      <Fold open={checked} id={`${ids}-c`}><ul className="du-conversation-covered" data-part="covered">{covered.map((one, n) => <li key={n}><Icon name="check" size="sm" />{one}</li>)}</ul></Fold></div>}
   </section>;
 }
 
@@ -184,10 +185,10 @@ export function CompareAnswers({ compare: { question, answers, picked }, onPick,
   return <section className="du-conversation du-conversation-compare" data-size={scale} style={{ "--du-conversation-count": answers.length } as CSSProperties} aria-label={words.list([say.title, question])}>
     <p className="du-conversation-compare-asked"><Icon name="scales" /><span data-part="title">{question}</span></p>
     <div ref={tabs} role="tablist" aria-label={say.answers} className="du-conversation-compare-tabs" onKeyDown={move}>{answers.map((answer, n) => <button key={answer.id} type="button" role="tab" id={`${ids}-t${n}`} aria-controls={`${ids}-p${n}`} aria-selected={n === shown} tabIndex={n === shown ? 0 : -1} onClick={() => setAt(n)}>
-      <ParticipantMark who={answer.from} size={18} />{answer.from.name}{answer.id === picked && <Icon name="check" size={13} />}</button>)}</div>
+      <ParticipantMark who={answer.from} size="xs" />{answer.from.name}{answer.id === picked && <Icon name="check" size="sm" />}</button>)}</div>
     <Problem>{pick.problem}</Problem>
     <div className="du-conversation-compare-room">{answers.map((answer, n) => <article key={answer.id} id={`${ids}-p${n}`} data-shown={n === shown || undefined} data-picked={answer.id === picked || undefined} data-left={picked !== undefined && answer.id !== picked || undefined} aria-label={answer.from.name}>
-      <header><ParticipantMark who={answer.from} size={22} /><ParticipantName who={answer.from} />{answer.duration !== undefined && <span className="du-conversation-time">{duration(answer.duration, words)}</span>}</header>
+      <header><ParticipantMark who={answer.from} size="sm" /><ParticipantName who={answer.from} />{answer.duration !== undefined && <span className="du-conversation-time">{duration(answer.duration, words)}</span>}</header>
       {answer.gist && <p className="du-conversation-compare-gist" data-part={`answer/${answer.id}/gist`}>{answer.gist}</p>}
       <div className="du-conversation-compare-text" tabIndex={0}><Prose part={`answer/${answer.id}`} text={answer.text} live={answer.state === "streaming"} onLink={onLink} size={scale} />{answer.state === "failed" && <Problem>{answer.problem ?? words.states.failed}</Problem>}</div>
       <footer>{answer.id === picked ? <Badge tone="success" icon="check">{say.picked}</Badge>
@@ -203,8 +204,8 @@ export function PresenceLine({ people, onOpen, expanded, size }: PresenceLinePro
   const words = useWords(), scale = useSize(size), busy = people.filter(({ state }) => state === "running").length, needs = people.filter(({ state }) => state === "needs-you").length;
   const activity = needs || busy ? words.team.counts(busy, needs) : undefined;
   const label = words.list([words.team.title, words.team.people(people.length), ...(activity ? [activity] : [])]);
-  const inner = <><Icon name="people" size={16} /><span>{people.length}</span>
-    {activity && <StateMark state={needs ? "needs-you" : "running"} size={12} />}</>;
+  const inner = <><Icon name="people" size="md" /><span>{people.length}</span>
+    {activity && <StateMark state={needs ? "needs-you" : "running"} size="xs" />}</>;
   return <div className="du-conversation du-conversation-presence" data-size={scale} title={label}>
     {onOpen ? <button type="button" data-command="participants" aria-label={label} aria-expanded={expanded} onClick={onOpen}>{inner}</button>
       : <span role="img" aria-label={label}>{inner}</span>}

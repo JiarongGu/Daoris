@@ -8,6 +8,7 @@ import { isLive, isSettled } from "../core/gather.ts";
 import { useOutputParts, useOutputs } from "../provider.tsx";
 import type { OutputItem } from "../types.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
 
 /** 这一项的动作和它们的进展。失败的原因由放按钮的地方显示。 */
 export function useOutputActs(item: OutputItem) {

@@ -3,20 +3,20 @@
   align-items: center;
   flex: 0 1 auto;
   box-sizing: border-box;
-  gap: 6px;
+  gap: var(--du-space-1h);
   min-width: 0;
-  height: 30px;
+  height: var(--du-row-md);
   margin: 0;
-  padding: 0 9px;
+  padding: 0 var(--du-space-2);
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--du-radius-md);
   outline: none;
   background-color: transparent;
   color: var(--du-subtle);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--du-text-sm);
-  line-height: 1.2;
+  line-height: var(--du-leading-tight);
   white-space: nowrap;
   touch-action: manipulation;
   user-select: none;
@@ -36,13 +36,12 @@
 .du-prompt-chip[data-tone="danger"] { background-color: var(--du-danger-soft); color: var(--du-danger-ink); }
 .du-prompt-chip:is([data-tone="accent"], [data-tone="warning"], [data-tone="danger"]):hover { background-image: linear-gradient(var(--du-hover), var(--du-hover)); }
 
-.du-prompt-chip-label { min-width: 0; overflow: hidden; padding-block: 2px; text-overflow: ellipsis; }
+.du-prompt-chip-label { min-width: 0; overflow: hidden; padding-block: var(--du-space-half); text-overflow: ellipsis; }
 .du-prompt-chip-extra { flex: none; color: var(--du-faint); }
 .du-prompt-chip[data-tone]:not([data-tone="neutral"]) .du-prompt-chip-extra { color: inherit; opacity: 0.8; }
-.du-prompt-chip-arrow { flex: none; margin-inline: -1px -2px; opacity: 0.7; }
+.du-prompt-chip-arrow { flex: none; margin-inline: -1px calc(var(--du-space-half) * -1); opacity: 0.7; }
 .du-prompt-chip-bare { flex: none; justify-content: center; width: 32px; padding: 0; }
 
 @media (pointer: coarse) {
-  .du-prompt-chip { height: 36px; }
   .du-prompt-chip-bare { width: 38px; }
 }

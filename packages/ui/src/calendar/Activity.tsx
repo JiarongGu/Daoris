@@ -2,6 +2,8 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, dayNumber, diffDays, formatDate, monthOf, startOfWeek, weekdayName, weekdayOrder, type DateText } from "./core/dates.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import "./styles/base.css";
+import "./styles/planning.css";
 
 export type ActivityCalendarProps = {
   /** 每天的数量，没写的当作 0 */

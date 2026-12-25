@@ -5,6 +5,7 @@ import { cx } from "./base.ts";
 import { useWords } from "./words.tsx";
 import { firstFocusable } from "../../foundation/focus.ts";
 import { useModal } from "../../foundation/modal.ts";
+import "../styles/base.css";
 
 export interface DialogProps {
   open: boolean;

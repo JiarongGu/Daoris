@@ -10,7 +10,7 @@ import { momentText } from "../core/format.ts";
 import { PickerChip } from "../parts/chip.tsx";
 import type { Delivery, DeliveryStage, Handled } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
-import "../../conversation/base.css";
+import "../styles/layer.css";
 import "../styles/queue.css";
 
 export const deliveryStages: readonly DeliveryStage[] = ["sent", "delivered", "read", "accepted"];
@@ -23,8 +23,8 @@ export function slowestStage(deliveries: readonly Delivery[]): Delivery["stage"]
 }
 
 function Ticks({ stage, failed }: { stage: Delivery["stage"]; failed?: boolean }) {
-  if (failed) return <Icon name="alert" size={14} />;
-  if (stage === "none") return <Icon name="clock" size={14} />;
+  if (failed) return <Icon name="alert" size="sm" />;
+  if (stage === "none") return <Icon name="clock" size="sm" />;
   return (
     <svg viewBox="0 0 22 16" width="19" height="14" className="du-prompt-ticks" data-stage={stage} aria-hidden="true">
       <path d="m2 8.5 3.6 3.6L13 4.4" />{stage !== "sent" && <path d="m9.6 11.2 1 1L18.4 4.4" />}
@@ -47,13 +47,13 @@ export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge }: Delive
   const reached = rank(stage);
   return (
     <div className="du-prompt-trail">
-      <div className="du-prompt-trail-who"><ParticipantMark who={to} size={20} /><b>{to.name}</b></div>
+      <div className="du-prompt-trail-who"><ParticipantMark who={to} size="xs" /><b>{to.name}</b></div>
       <ol>
         {deliveryStages.map((step, i) => {
           const done = i <= reached, stuck = !!problem && i === reached + 1;
           return (
             <li key={step} data-done={done || undefined} data-stuck={stuck || undefined} aria-current={i === reached ? "step" : undefined}>
-              <span className="du-prompt-trail-dot">{stuck ? <Icon name="close" size={9} /> : done ? <Icon name="check" size={9} /> : null}</span>
+              <span className="du-prompt-trail-dot">{stuck ? <Icon name="close" size="xs" /> : done ? <Icon name="check" size="xs" /> : null}</span>
               <span>{words.delivery.stages[step]}</span><time>{done && at[step] !== undefined ? momentText(at[step]!, now, words) : stuck ? words.delivery.stuck : ""}</time>
             </li>
           );

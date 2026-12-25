@@ -9,6 +9,7 @@ import { Spinner } from "../../foundation/spinner.tsx";
 import { clamp, cx, useControlled, useEvent, type Size } from "../core/react";
 import { Menu, type MenuEntryList } from "../overlay/Menu";
 import { pageRange } from "./pages";
+import "../core/tokens.css";
 import "./paths.css";
 
 export interface Crumb {
@@ -86,7 +87,7 @@ export function Pagination({ page, pageSize, total, onPageChange, around = 1, ju
   const go = (next: number) => { const to = clamp(Math.round(next), 1, count); if (to !== at && !busy) onPageChange(to); };
   const from = total ? (at - 1) * pageSize + 1 : 0;
   return <nav aria-label={labels.pagination} data-size={own} aria-busy={busy || undefined} className={cx("du-navigation-scope du-navigation-pages", className)}>
-    <span className="du-navigation-pages-total" aria-live="polite">{busy && <Spinner size={14} />}{labels.total(from, Math.min(at * pageSize, total), total)}</span>
+    <span className="du-navigation-pages-total" aria-live="polite">{busy && <Spinner size="sm" />}{labels.total(from, Math.min(at * pageSize, total), total)}</span>
     <div className="du-navigation-pages-list">
       <IconButton size="sm" icon="chevronLeft" label={labels.previous} aria-disabled={at <= 1 || busy || undefined} onClick={() => go(at - 1)} />
       {compact ? <span className="du-navigation-pages-at">{at} / {count}</span> : pageRange(at, count, around).map((next, i) => next === null
@@ -121,7 +122,7 @@ export function Steps({ label, items, current, onSelect, free, orientation = "ho
   return <ol aria-label={label} data-orientation={orientation} data-size={own} className={cx("du-navigation-scope du-navigation-steps", className)}>
     {items.map((item, at) => {
       const state = item.state ?? (at < now ? "done" : at === now ? "current" : "next"), opens = !!onSelect && at !== now && (free || at < now);
-      const body = <><span className="du-navigation-steps-mark">{item.busy ? <Spinner size={13} /> : state === "done" ? <Icon name="check" /> : state === "failed" ? <Icon name="warning" /> : at + 1}</span>
+      const body = <><span className="du-navigation-steps-mark">{item.busy ? <Spinner size="sm" /> : state === "done" ? <Icon name="check" /> : state === "failed" ? <Icon name="warning" /> : at + 1}</span>
         <span className="du-navigation-steps-words"><span className="du-navigation-steps-name">{item.label}{item.optional && <span className="du-navigation-steps-optional">{item.optional}</span>}</span>
           {item.description && <span className="du-navigation-steps-detail">{item.description}</span>}</span><span className="du-foundation-hidden">{told[state]}</span></>;
       return <li key={item.id} className="du-navigation-steps-item" data-state={state} aria-current={at === now ? "step" : undefined}>

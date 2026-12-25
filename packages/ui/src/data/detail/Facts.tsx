@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { CopyButton } from "../../foundation/button.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/panel.css";
 
 export interface Fact {
   key: string;

@@ -17,17 +17,11 @@
 .du-media-lightbox[open] {
   display: flex;
   flex-direction: column;
-  animation: du-media-fade var(--du-normal) var(--du-ease);
+  animation: var(--du-motion-fade);
 }
 
 .du-media-lightbox::backdrop {
   background: transparent;
-}
-
-@keyframes du-media-fade {
-  from {
-    opacity: 0;
-  }
 }
 
 .du-media-lightbox > header {
@@ -131,7 +125,7 @@
   text-align: center;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   /* 窄窗里信息盖在图上，不把图挤成一条 */
   .du-media-lightbox-body {
     position: relative;
@@ -141,11 +135,5 @@
     position: absolute;
     inset: 0 0 0 auto;
     background: var(--du-surface);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-media-lightbox[open] {
-    animation: none;
   }
 }

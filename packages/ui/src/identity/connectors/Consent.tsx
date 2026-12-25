@@ -6,6 +6,7 @@ import { useReport } from "../parts/act.ts";
 import { Emblem, Handle, Trouble } from "../parts/bits.tsx";
 import { Badge, Button, Disclosure, Field, Icon, Select } from "../parts/shared.ts";
 import { ScopePicker, ScopeSummary } from "./Scopes.tsx";
+import "../styles/base.css";
 import "../styles/connectors.css";
 
 export interface ConsentAnswer {
@@ -51,7 +52,7 @@ export function ConsentPanel({ requester, target, scopes, asked, granted, preset
   return (
     <section className="du-identity du-identity-consent" aria-label={w.title(requester.name, target.name)}>
       <header>
-        <span className="du-identity-pairing-marks"><Emblem name={requester.name} icon={requester.icon} hue={requester.hue} size={40} /><Icon name="arrowRight" size={16} /><Emblem name={target.name} icon={target.icon} hue={target.hue} size={40} /></span>
+        <span className="du-identity-pairing-marks"><Emblem name={requester.name} icon={requester.icon} hue={requester.hue} size="lg" /><Icon name="arrowRight" size="md" /><Emblem name={target.name} icon={target.icon} hue={target.hue} size="lg" /></span>
         <h3>{w.title(requester.name, target.name)}</h3>
         <p>{requester.by && <span>{w.by(requester.by)}</span>}<Badge size="sm" tone={requester.verified ? "success" : "warning"} icon={requester.verified ? "shieldCheck" : "warning"}>{requester.verified ? w.verified : w.unverified}</Badge></p>
         {reason && <blockquote><small>{w.theySay}</small>{reason}</blockquote>}
@@ -67,7 +68,7 @@ export function ConsentPanel({ requester, target, scopes, asked, granted, preset
       )}
       {mine?.handle && <p className="du-identity-note">{w.as} <Handle>{mine.handle}</Handle></p>}
       {children}
-      {risk === "admin" && <p className="du-identity-note" data-tone="danger"><Icon name="alert" size={14} />{w.grave}</p>}
+      {risk === "admin" && <p className="du-identity-note" data-tone="danger"><Icon name="alert" size="sm" />{w.grave}</p>}
       <Trouble of={report} at="answer" />
       <footer className="du-identity-acts">
         <span className="du-identity-note">{w.canUndo}</span>

@@ -1,9 +1,3 @@
-import "./styles/base.css";
-import "./styles/code.css";
-import "./styles/diff.css";
-import "./styles/review.css";
-import "./styles/terminal.css";
-
 // 读代码
 export {
   CodeView, type CodeDiagnostic, type CodeHighlight, type CodeNote, type CodeViewHandle, type CodeViewProps, type LineBlame,

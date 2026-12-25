@@ -11,7 +11,7 @@
 
 .du-media-readout {
   display: inline-flex;
-  gap: 5px;
+  gap: var(--du-space-1);
   color: var(--du-subtle);
   font-size: var(--du-text-xs);
   font-variant-numeric: tabular-nums;
@@ -23,7 +23,7 @@
 }
 
 .du-media-readout[data-live] {
-  padding: 2px var(--du-space-1h);
+  padding: var(--du-space-half) var(--du-space-1h);
   border-radius: var(--du-radius-xs);
   background: var(--du-danger);
   color: var(--du-on-danger);

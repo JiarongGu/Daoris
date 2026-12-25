@@ -21,7 +21,6 @@ import { AccountList, accountSummary } from "./AccountPicker.tsx";
 import { arrange, levelIn, makersOf, type CatalogueRow, type CatalogueSection } from "./catalogue.ts";
 import { EffortControl, effortName } from "./EffortPicker.tsx";
 import { accountsOf, effortsOf, fitRun, modelOn, varies } from "./run.ts";
-import "../../forms/styles/index.css";
 import "../styles/menu.css";
 import "../styles/pickers.css";
 import "../styles/catalogue.css";
@@ -80,7 +79,7 @@ const rich = ({ detail, context, maxContext, accepts, features, cost }: ModelOpt
 const codeOf = ({ code, id }: ModelOption) => code ?? id;
 const same = (a: RunChoice, b: RunChoice) => a.model === b.model && a.effort === b.effort && (a.account ?? null) === (b.account ?? null) && a.tier === b.tier;
 
-const Mark = ({ maker, makers, size }: { maker: string; makers: readonly ModelMaker[]; size: number }) => {
+const Mark = ({ maker, makers, size }: { maker: string; makers: readonly ModelMaker[]; size: "xs" | "sm" }) => {
   const icon = makers.find(({ name }) => name === maker)?.icon;
   return <span className="du-prompt-model-mark">{icon ? renderIcon(icon, size) : <Avatar name={maker} size={size} shape="square" decorative />}</span>;
 };
@@ -221,7 +220,7 @@ function Catalogue({
           const title = heading(section), mixed = several && (section.kind === "recent" || section.kind === "found" && maker === undefined || section.kind === "own");
           return (
             <div key={section.key} role="group" aria-labelledby={title ? `${id}-s${i}` : undefined}>
-              {title && <div id={`${id}-s${i}`} className="du-prompt-model-head">{section.kind === "maker" && section.maker && <Mark maker={section.maker} makers={makers} size={16} />}{title}{section.kind === "maker" && <small>{section.rows.length}</small>}</div>}
+              {title && <div id={`${id}-s${i}`} className="du-prompt-model-head">{section.kind === "maker" && section.maker && <Mark maker={section.maker} makers={makers} size="xs" />}{title}{section.kind === "maker" && <small>{section.rows.length}</small>}</div>}
               {section.rows.map(row => <ModelRow key={row.key} row={row} id={`${id}-${place++}`} active={row === rows[at]} inUse={!!row.model && row.model.id === value.model} mixed={mixed} two={two} makers={makers}
                 twin={!!row.model && twice.has(`${row.model.maker}\u0000${row.model.name}`)} onPick={go} onSettle={settle} />)}
             </div>
@@ -237,9 +236,9 @@ function Catalogue({
   );
 
   const about = !current ? <p className="du-prompt-model-blank">{words.model.choose}</p> : <>
-    <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back du-prompt-model-back" onClick={back}><Icon name="chevronLeft" size={15} /><span>{words.model.title}</span></button>
+    <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back du-prompt-model-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.model.title}</span></button>
     <div className="du-prompt-model-about">
-      <h3>{(model?.maker ?? current.own?.maker) && <Mark maker={(model?.maker ?? current.own!.maker)!} makers={makers} size={22} />}<span>{name}</span></h3>
+      <h3>{(model?.maker ?? current.own?.maker) && <Mark maker={(model?.maker ?? current.own!.maker)!} makers={makers} size="sm" />}<span>{name}</span></h3>
       {model ? codeOf(model) !== model.name && <code title={words.model.id}>{codeOf(model)}</code> : <p>{words.model.ownDetail}</p>}
       {model?.unavailable && <p data-tone="warning">{model.unavailable}</p>}
       {seen?.detail && <p>{seen.detail}</p>}
@@ -261,7 +260,7 @@ function Catalogue({
       {tier?.detail && <p className="du-prompt-panel-note">{tier.detail}</p>}
     </div>}
     {draft && theirs.length > 0 && <button type="button" data-accounts="" className="du-prompt-panel-row" onClick={() => setPage("accounts")}>
-      <Icon name="person" size={16} /><span>{words.account.title}</span><small data-tone={account && account.state !== "ready" ? "warning" : undefined}>{account ? accountSummary(account, words) : words.account.auto}</small><Icon name="chevronRight" size={14} />
+      <Icon name="person" size="md" /><span>{words.account.title}</span><small data-tone={account && account.state !== "ready" ? "warning" : undefined}>{account ? accountSummary(account, words) : words.account.auto}</small><Icon name="chevronRight" size="sm" />
     </button>}
     {extra && <div className="du-prompt-panel-section">{extra}</div>}
   </>;
@@ -289,12 +288,12 @@ function Catalogue({
           <div className="du-prompt-model-columns" style={{ flexBasis: tall }}>
             {several && <div role="radiogroup" aria-label={words.model.makers} className="du-prompt-model-makers" onKeyDown={roving}>
               {tab(undefined, words.model.all, total)}
-              {makers.map(one => tab(one.name, one.name, counts.get(one.name) ?? 0, <Mark maker={one.name} makers={makers} size={18} />))}
+              {makers.map(one => tab(one.name, one.name, counts.get(one.name) ?? 0, <Mark maker={one.name} makers={makers} size="xs" />))}
             </div>}
             {names}
             {beside && <div ref={side} className="du-prompt-model-side">
               {page === "accounts" && draft ? <>
-                <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back" onClick={back}><Icon name="chevronLeft" size={15} /><span>{words.account.title}</span></button>
+                <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.account.title}</span></button>
                 <AccountList accounts={accounts} value={draft.account ?? null} onSignIn={onSignIn} onRefresh={onRefreshAccount} onManage={onManageAccounts} maker={owner(current) || undefined} only={model?.accounts}
                   onChange={account => { hope({ account }); back(); }} />
               </> : about}
@@ -330,7 +329,7 @@ const ModelRow = memo(function ModelRow({ row, id, active, inUse, mixed, two, tw
     <div id={id} role="option" aria-selected={active} aria-disabled={model?.unavailable ? true : undefined} data-active={active} className="du-prompt-model"
       // 焦点留在搜索框，点完接着能用上下键。
       onMouseDown={event => event.preventDefault()} onClick={() => onPick(row)} onDoubleClick={() => onSettle(row)}>
-      {mixed && maker && <Mark maker={maker} makers={makers} size={two ? 22 : 18} />}
+      {mixed && maker && <Mark maker={maker} makers={makers} size={two ? "sm" : "xs"} />}
       <span className="du-prompt-model-body">
         <span className="du-prompt-model-line">
           <span className="du-prompt-model-name" title={model?.name ?? own?.name}><Marked text={(model?.name ?? own?.name)!} ranges={ranges} /></span>
@@ -341,7 +340,7 @@ const ModelRow = memo(function ModelRow({ row, id, active, inUse, mixed, two, tw
         {two && detail && <span className="du-prompt-model-detail">{detail}</span>}
       </span>
       {trail && <span className="du-prompt-model-trail" title={trail}>{trail}</span>}
-      <Icon name="check" size={16} className="du-prompt-model-check" />
+      <Icon name="check" size="md" className="du-prompt-model-check" />
     </div>
   );
 });

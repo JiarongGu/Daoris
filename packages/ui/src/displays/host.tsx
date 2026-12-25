@@ -7,6 +7,7 @@ import { commandKey, cx } from "../foundation/utils.ts";
 import { findRenderer } from "./core.ts";
 import type { Display, DisplayActionEvent, DisplayProblem, DisplayRendererEntry, DisplayRenderers, DisplaySpot, DisplayVisit } from "./types.ts";
 import { displayChinese, type DisplayWords } from "./words.tsx";
+import "./displays.css";
 
 /** 一个地址通向哪里。href 有值就能用中键、右键打开。 */
 export interface DisplayPlace {

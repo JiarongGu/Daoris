@@ -162,7 +162,7 @@ export function Desk() {
       </div>
       <div ref={stage} className="du-companion-demo-stage">
         <div className="du-companion-demo-app du-companion-demo-writer">
-          <header><AppMark app={apps.writer} size={18} />门店周报.docx</header>
+          <header><AppMark app={apps.writer} size="xs" />门店周报.docx</header>
           <div className="du-companion-demo-page">
             <h4>一、本周情况</h4>
             {doc.map((item) => (

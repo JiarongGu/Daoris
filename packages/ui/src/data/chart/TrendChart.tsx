@@ -9,6 +9,8 @@ import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { areaPath, clipText, linear, linePath, niceAxis, runs, textWidth, timeTicks, type Curve, type Point } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import { ChartFrame, ChartLegend, ChartTip, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./frame.tsx";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export interface TrendSeries {
   key: string;

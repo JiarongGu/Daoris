@@ -41,7 +41,7 @@
 
 .du-media-crop-shade {
   position: absolute;
-  box-shadow: 0 0 0 9999px rgb(24 21 17 / 0.56);
+  box-shadow: 0 0 0 9999px var(--du-media-scrim);
   pointer-events: none;
 }
 
@@ -57,20 +57,20 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  box-shadow: 0 0 0 1px rgb(24 21 17 / 0.4), inset 0 0 0 1.5px #faf7f1;
+  box-shadow: 0 0 0 1px var(--du-media-scrim), inset 0 0 0 1.5px var(--du-on-media);
   cursor: move;
   touch-action: none;
 }
 
 .du-media-crop-body[data-round] {
-  box-shadow: 0 0 0 1px rgb(250 247 241 / 0.5);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--du-on-media) 50%, transparent);
 }
 
 .du-media-crop-body[data-round]::before {
   content: "";
   position: absolute;
   inset: 0;
-  border: 1.5px solid #faf7f1;
+  border: 1.5px solid var(--du-on-media);
   border-radius: 50%;
 }
 
@@ -82,7 +82,7 @@
 /* 三分线，拖的时候才清楚 */
 .du-media-crop-body > i {
   position: absolute;
-  background: #faf7f1;
+  background: var(--du-on-media);
   opacity: 0.28;
   transition: opacity var(--du-fast) var(--du-ease);
 }
@@ -122,7 +122,7 @@
   position: absolute;
   width: 28px;
   height: 28px;
-  margin: -14px;
+  margin: calc(var(--du-space-3h) * -1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -133,9 +133,9 @@
   content: "";
   position: absolute;
   inset: 8px;
-  border: 1px solid rgb(24 21 17 / 0.35);
+  border: 1px solid var(--du-media-scrim);
   border-radius: 50%;
-  background: #faf7f1;
+  background: var(--du-on-media);
 }
 
 .du-media-crop-handle:focus-visible {
@@ -145,7 +145,7 @@
 .du-media-crop-handle:hover::after,
 .du-media-crop-handle:focus-visible::after {
   background: var(--du-accent);
-  box-shadow: 0 0 0 2px #faf7f1;
+  box-shadow: 0 0 0 2px var(--du-on-media);
 }
 
 .du-media-crop-handle[data-handle*="n"] {
@@ -185,12 +185,12 @@
 /* 边上的把手画成短横，和角上的分得开 */
 .du-media-crop-handle:is([data-handle="n"], [data-handle="s"])::after {
   inset: 11px 4px;
-  border-radius: 3px;
+  border-radius: var(--du-radius-xs);
 }
 
 .du-media-crop-handle:is([data-handle="e"], [data-handle="w"])::after {
   inset: 4px 11px;
-  border-radius: 3px;
+  border-radius: var(--du-radius-xs);
 }
 
 .du-media-crop-tools,

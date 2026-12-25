@@ -13,6 +13,8 @@ import { Say } from "../core/controls.tsx";
 import { formatDate } from "../core/format.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "./DataNotice.tsx";
+import "../styles/base.css";
+import "../styles/panel.css";
 
 export type DataStatus = "ready" | "loading" | "refreshing" | "empty" | "filtered" | "error" | "stale" | "offline" | "denied";
 
@@ -51,7 +53,7 @@ export function DataState({ status, skeleton, message, onRetry, onClearFilters, 
   if (status === "offline" && !has) return <DataNotice kind="offline" note={message} onAction={onRetry} />;
   const strip = status === "error" || status === "offline" || status === "stale";
   return <div className="du-data-state" data-status={status} aria-busy={status === "refreshing" || undefined}>
-    {strip && <div className="du-data-strip" data-kind={status} role={status === "error" ? "alert" : "status"}><Icon name={status === "error" ? "alert" : status === "offline" ? "cloud" : "clock"} size={15} /><span>{message ?? (status === "error" ? w.failed : status === "offline" ? w.offline : w.stale)}</span>{onRetry && status !== "offline" && <Button size="xs" variant="outline" onClick={onRetry}>{status === "error" ? w.retry : w.refresh}</Button>}</div>}
+    {strip && <div className="du-data-strip" data-kind={status} role={status === "error" ? "alert" : "status"}><Icon name={status === "error" ? "alert" : status === "offline" ? "cloud" : "clock"} size="md" /><span>{message ?? (status === "error" ? w.failed : status === "offline" ? w.offline : w.stale)}</span>{onRetry && status !== "offline" && <Button size="xs" variant="outline" onClick={onRetry}>{status === "error" ? w.retry : w.refresh}</Button>}</div>}
     {children}
   </div>;
 }
@@ -64,7 +66,7 @@ export function Freshness({ at, now = Date.now(), busy, staleAfter, onRefresh }:
   const old = staleAfter !== undefined && toTime(now) - toTime(at) > staleAfter;
   return <span className="du-data-fresh" data-old={old || undefined}>
     <Hint content={formatDate(at, "full", w.locale)}><span>{busy ? w.refreshing : w.updated(relativeTime(at, toTime(now), w))}</span></Hint>
-    {busy ? <Spinner size={13} /> : onRefresh && <IconButton size="xs" icon="refresh" label={w.refresh} onClick={onRefresh} />}
+    {busy ? <Spinner size="sm" /> : onRefresh && <IconButton size="xs" icon="refresh" label={w.refresh} onClick={onRefresh} />}
   </span>;
 }
 
@@ -96,7 +98,7 @@ export function DataPanel({ title, note, hint, actions, switchable, status = "re
   const busy = useDelayed(status === "refreshing");
   return <section className={cx("du-data-panel", className)} aria-labelledby={id} data-flush={flush || undefined}>
     {busy && <span className="du-data-progress" aria-hidden="true" />}
-    <header><div><h3 id={id}>{title}{hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size={13} /></span></Hint>}</h3>{note && <p>{note}</p>}</div>
+    <header><div><h3 id={id}>{title}{hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</h3>{note && <p>{note}</p>}</div>
       <div className="du-data-panel-acts">{actions}{switchable && <IconButton size="xs" pressed={view === "table"} icon={view === "chart" ? "table" : "chart"} label={view === "chart" ? w.asTable : w.asChart} onClick={() => setView(view === "chart" ? "table" : "chart")} />}</div></header>
     <div className="du-data-panel-body"><ChartViewContext value={view}><DataState status={status} skeleton={skeleton} message={message} onRetry={onRetry} onClearFilters={onClearFilters}>{children}</DataState></ChartViewContext></div>
     {footer && <footer>{footer}</footer>}

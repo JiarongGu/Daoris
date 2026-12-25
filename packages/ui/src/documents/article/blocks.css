@@ -14,13 +14,13 @@
   display: flex;
   align-items: center;
   gap: var(--du-space-2);
-  min-height: 34px;
+  min-height: var(--du-control-md);
   padding: 0 var(--du-space-1h) 0 var(--du-space-3);
   border-bottom: 1px solid var(--du-line);
   color: var(--du-subtle);
   font-family: var(--du-font);
   font-size: var(--du-text-xs);
-  line-height: 1.4;
+  line-height: var(--du-leading-dense);
 }
 
 .du-documents-code-name {
@@ -64,7 +64,7 @@
   overscroll-behavior-x: contain;
   font-family: var(--du-font-mono);
   font-size: 0.86em;
-  line-height: 1.65;
+  line-height: var(--du-leading);
   tab-size: 2;
   white-space: pre;
 }
@@ -106,7 +106,7 @@
   justify-content: center;
   gap: var(--du-space-1);
   width: 100%;
-  min-height: 32px;
+  min-height: var(--du-row-md);
   padding: 0;
   border: 0;
   background: none;
@@ -156,12 +156,7 @@
   min-width: min(100%, 240px);
   min-height: 120px;
   background-color: var(--du-muted);
-  animation: du-documents-breathe 1.6s ease-in-out infinite alternate;
-}
-
-@keyframes du-documents-breathe {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
+  animation: var(--du-motion-breathe);
 }
 
 .du-documents-figure-open {
@@ -180,8 +175,8 @@
   height: 30px;
   place-items: center;
   border-radius: var(--du-radius-sm);
-  background-color: rgb(30 28 24 / 0.66);
-  color: #fff;
+  background-color: var(--du-media-scrim);
+  color: var(--du-on-media);
   opacity: 0;
   transition: opacity var(--du-fast) var(--du-ease);
 }
@@ -221,7 +216,7 @@
   margin: 0.7em auto 0;
   color: var(--du-subtle);
   font-size: 0.875em;
-  line-height: 1.6;
+  line-height: var(--du-leading);
   text-wrap: balance;
 }
 
@@ -254,13 +249,13 @@
 .du-documents-table::before {
   left: 1px;
   border-radius: var(--du-radius) 0 0 var(--du-radius);
-  background: linear-gradient(to right, light-dark(rgb(60 50 30 / 0.1), rgb(0 0 0 / 0.36)), transparent);
+  background: linear-gradient(to right, var(--du-active), transparent);
 }
 
 .du-documents-table::after {
   right: 1px;
   border-radius: 0 var(--du-radius) var(--du-radius) 0;
-  background: linear-gradient(to left, light-dark(rgb(60 50 30 / 0.1), rgb(0 0 0 / 0.36)), transparent);
+  background: linear-gradient(to left, var(--du-active), transparent);
 }
 
 .du-documents-table[data-before]::before,
@@ -272,7 +267,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.92em;
-  line-height: 1.6;
+  line-height: var(--du-leading);
   font-variant-numeric: tabular-nums;
 }
 
@@ -365,7 +360,7 @@ details[open] > summary > .du-documents-turn {
 
 .du-documents-callout-body {
   margin-top: 0.3em;
-  padding-inline-start: calc(17px + 0.5em);
+  padding-inline-start: calc(var(--du-icon-md) + 0.5em);
   --_gap: 0.6em;
 }
 
@@ -394,7 +389,7 @@ details[open] > summary > .du-documents-turn {
 
 .du-documents-toggle-body {
   margin-top: 0.4em;
-  padding-inline-start: calc(15px + 0.4em);
+  padding-inline-start: calc(var(--du-icon-md) + 0.4em);
 }
 
 .du-documents-unsupported {
@@ -403,8 +398,4 @@ details[open] > summary > .du-documents-turn {
   border-radius: var(--du-radius);
   color: var(--du-subtle);
   font-size: 0.9em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-documents-figure[data-state="loading"] .du-documents-figure-frame { animation: none; }
 }

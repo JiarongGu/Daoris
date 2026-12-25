@@ -9,6 +9,7 @@ import { gained } from "./changes.ts";
 import { isListed, layerKey, layersOf, phaseOf, pluginWork, shownEntry, standsOf, startsNext, workOf } from "./model.ts";
 import type { LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, ServiceStance, ServiceTarget } from "./types.ts";
 import { serviceChinese, useServiceWords, type ServiceWords } from "./words.tsx";
+import "./services.css";
 
 interface Look { icon: IconName; tone: Tone }
 
@@ -24,7 +25,7 @@ const phaseLook: Record<PluginPhase, Look> = {
 export const stanceIcon: Record<ServiceStance, IconName> = { intercepts: "shield", takes: "inbox", follows: "eye" };
 
 export function Mark({ icon, tone, children }: Look & { children: ReactNode }) {
-  return <span className="du-preferences-mark" data-tone={tone}><Icon name={icon} size={14} /><span>{children}</span></span>;
+  return <span className="du-preferences-mark" data-tone={tone}><Icon name={icon} size="sm" /><span>{children}</span></span>;
 }
 
 /** “服务 tide”。没有名字的只说是哪一层。 */
@@ -104,7 +105,7 @@ export function ServiceStands({ layer, plugin = "", layerId = layerKey(layer), b
     {stands.map(([key, { does, kinds, inHand, waiting, had, lastAt }]) => {
       const more = gained(baseline, plugin, layerId, key, had);
       return <li key={key} data-place={`${layerId} ${key}`} data-does={does} data-current={current === key || undefined} tabIndex={-1}>
-        <span className="du-preferences-stance" title={words.stanceAbout[does]}><Icon name={stanceIcon[does]} size={14} />{words.stances[does]}</span>
+        <span className="du-preferences-stance" title={words.stanceAbout[does]}><Icon name={stanceIcon[does]} size="sm" />{words.stances[does]}</span>
         <span className="du-preferences-kinds">{kinds.map((kind) => <KindCode key={kind} kind={kind} onOpen={onOpenKind} />)}</span>
         <dl className="du-preferences-counts">
           <div data-tone={inHand ? "accent" : undefined}><dt>{words.inHand}</dt><dd>{inHand}</dd></div>

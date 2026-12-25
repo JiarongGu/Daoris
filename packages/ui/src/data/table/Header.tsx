@@ -7,6 +7,8 @@ import type { DataWords } from "../core/words.tsx";
 import type { PlacedColumn } from "./layout.ts";
 import { cellStyle } from "./Row.tsx";
 import type { DataColumn, SortRule } from "./types.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export interface HeaderCellProps<Row> {
   place: PlacedColumn<Row>;
@@ -69,9 +71,9 @@ export function HeaderCell<Row>({ place, id, index, active, sort, chosen, draggi
     onContextMenu={(event) => { event.preventDefault(); onMenu(column, event.currentTarget); }}>
     <div className="du-data-head-press" data-sortable={sortable || undefined} onPointerDown={grab} onClick={(event) => { if (!moved.current && sortable) onSort(column, event.shiftKey); }}>
       {column.hint ? <Hint content={column.hint} align="start">{title}</Hint> : title}
-      {rule && <span className="du-data-sort"><Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size={12} />{sort.length > 1 && <small>{sort.indexOf(rule) + 1}</small>}</span>}
+      {rule && <span className="du-data-sort"><Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="xs" />{sort.length > 1 && <small>{sort.indexOf(rule) + 1}</small>}</span>}
     </div>
-    <button type="button" className="du-data-head-more" tabIndex={-1} aria-haspopup="menu" aria-label={w.columnMenu(column.title)} onClick={(event) => onMenu(column, event.currentTarget)}><Icon name="chevronDown" size={12} /></button>
+    <button type="button" className="du-data-head-more" tabIndex={-1} aria-haspopup="menu" aria-label={w.columnMenu(column.title)} onClick={(event) => onMenu(column, event.currentTarget)}><Icon name="chevronDown" size="xs" /></button>
     {column.resizable !== false && <span className="du-data-grip" data-side={place.region === "right" ? "start" : "end"} title={w.resizeColumn(column.title)} onPointerDown={stretch} onDoubleClick={() => onFit(column)} />}
   </div>;
 }

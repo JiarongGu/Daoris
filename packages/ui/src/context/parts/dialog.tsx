@@ -8,6 +8,7 @@ import { useContextWords } from "../core/words.tsx";
 import type { Awaitable } from "../core/types.ts";
 import { Field, Input } from "./fields.tsx";
 import { Notice } from "./basics.tsx";
+import "./parts.css";
 
 export interface DialogProps {
   title: string;

@@ -9,6 +9,7 @@ import { usePhase } from "../parts/phase.ts";
 import type { SecretFieldProps } from "../parts/secret.tsx";
 import { Badge, Button, CopyButton, Dialog, Icon, RadioGroup, Spinner, cx, renderIcon, type IconName } from "../parts/shared.ts";
 import { BrowserWait, DeviceCode } from "./DeviceCode.tsx";
+import "../styles/base.css";
 import "../styles/signin.css";
 
 const kindIcon: Readonly<Record<string, IconName>> = { browser: "globe", device: "monitor", secret: "key", form: "edit", command: "terminal", import: "download" };
@@ -26,7 +27,7 @@ export interface MethodPickerProps {
 export function MethodPicker({ methods, value, onChange, disabled, label }: MethodPickerProps) {
   const words = useAccessWords().signIn;
   return <RadioGroup look="cards" aria-label={label ?? words.chooseMethod} value={value} onValueChange={onChange} disabled={disabled} options={methods.map((method) => ({
-    value: method.id, label: method.title, icon: renderIcon(method.icon ?? kindIcon[method.kind] ?? "key", 16),
+    value: method.id, label: method.title, icon: renderIcon(method.icon ?? kindIcon[method.kind] ?? "key", "md"),
     description: method.unavailable ?? method.detail, note: method.note, disabled: !!method.unavailable,
   }))} />;
 }
@@ -85,14 +86,14 @@ export function SignIn({ provider, attempt: given, onEvent, account, defaultMeth
       message={attempt.message} busy={report.busy("renew")} onOpen={open} onRenew={() => report.send({ type: "renew", attempt: attempt.id }, "renew")} />;
     if (attempt.phase === "waiting" && attempt.url) return <BrowserWait url={attempt.url} expiresAt={attempt.expiresAt} message={attempt.message} onOpen={open}
       busy={report.busy("code")} onCode={attempt.paste ? (code) => report.send({ type: "code", attempt: attempt.id, code }, "code") : undefined} />;
-    return <div className="du-identity-waiting" role="status"><Spinner size={14} /><span>{attempt.message ?? w.phases[attempt.phase === "checking" ? "checking" : "starting"]}</span></div>;
+    return <div className="du-identity-waiting" role="status"><Spinner size="sm" /><span>{attempt.message ?? w.phases[attempt.phase === "checking" ? "checking" : "starting"]}</span></div>;
   };
   const running = !!attempt && (attempt.phase === "starting" || attempt.phase === "waiting" || attempt.phase === "checking" || attempt.phase === "choosing" || attempt.phase === "expired");
   return (
     <div {...box} className={cx("du-identity du-identity-sign-in", className)} data-phase={phase}>
       {!hideHeader && (
         <header className="du-identity-sign-in-head">
-          <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size={40} />
+          <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="lg" />
           <div><strong>{account ? w.again(account.name) : w.title(provider.name)}</strong>{account?.handle ? <Handle>{account.handle}</Handle> : provider.detail && <small>{provider.detail}</small>}</div>
         </header>
       )}
@@ -123,7 +124,7 @@ function Start({ method, busy, start, fieldRenderers, recognize }: { method: Sig
       event.stopPropagation();
       form.submit((values) => start(kind === "import" ? { ...values, found: from } : fields.length ? values : undefined));
     }}>
-      {kind === "command" && method.command && <div className="du-identity-command"><Icon name="terminal" size={15} /><code>{method.command}</code><CopyButton value={method.command} label={w.copyCommand} /></div>}
+      {kind === "command" && method.command && <div className="du-identity-command"><Icon name="terminal" size="md" /><code>{method.command}</code><CopyButton value={method.command} label={w.copyCommand} /></div>}
       {kind === "import" && <Choices items={found} value={from} onChange={setFrom} label={w.found} />}
       {fields.length > 0 && <ConfigFields form={form} disabled={busy} renderers={fieldRenderers} recognize={recognize} />}
       <div className="du-identity-acts"><Button type="submit" variant="solid" data-start="" busy={busy} icon={kind === "browser" ? "external" : undefined} disabled={kind === "import" && !from}>{label}</Button></div>
@@ -133,7 +134,7 @@ function Start({ method, busy, start, fieldRenderers, recognize }: { method: Sig
 
 function Choices({ items, value, onChange, label }: { items: readonly SignInChoice[]; value: string | null; onChange: (id: string) => void; label: string }) {
   return <RadioGroup look="cards" aria-label={label} value={value} onValueChange={onChange} options={items.map((item) => ({
-    value: item.id, label: item.title, description: item.unavailable ?? item.detail, icon: item.icon && renderIcon(item.icon, 16), disabled: !!item.unavailable,
+    value: item.id, label: item.title, description: item.unavailable ?? item.detail, icon: item.icon && renderIcon(item.icon, "md"), disabled: !!item.unavailable,
   }))} />;
 }
 
@@ -152,7 +153,7 @@ function Finished({ attempt, label, report }: { attempt: SignInAttempt; label?: 
   const w = useAccessWords().signIn, { account } = attempt;
   return (
     <div className="du-identity-finished">
-      <Icon name="success" size={28} />
+      <Icon name="success" size="xl" />
       <strong>{w.connected}</strong>
       {account && <span className="du-identity-finished-who">{account.name}{account.plan && <Badge size="sm">{account.plan}</Badge>}{account.handle && <Handle>{account.handle}</Handle>}</span>}
       <Button variant="solid" data-start="" busy={report.busy("finish")} onClick={() => report.send({ type: "finish", attempt: attempt.id }, "finish")}>{label ?? w.finish}</Button>

@@ -9,6 +9,7 @@ import { Countdown, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, Checkbox, Collapse, cx, Hint, Icon, ParticipantMark, SearchField, Truncate, useControlled, useRoving, Empty } from "../parts/shared.ts";
 import { RunControls } from "./controls.tsx";
 import { PhaseMark } from "./phase.tsx";
+import "../base.css";
 import "./run.css";
 
 interface RowProps extends RunHandlers {
@@ -47,14 +48,14 @@ export function RunRow({ run, current, tab = true, picked = false, selectable, o
           </span>
         </span>
         <span className="du-operations-run-side">
-          {!!run.background && <span className="du-operations-run-count" title={words.background.count(run.background)}><Icon name="layers" size={13} />{run.background}</span>}
+          {!!run.background && <span className="du-operations-run-count" title={words.background.count(run.background)}><Icon name="layers" size="sm" />{run.background}</span>}
           {progress && progress.total > 0 && !(run.phase === "done") && (
             <span className="du-operations-run-progress">
               <MeterTrack share={progress.done / progress.total} label={words.progress} text={words.of(progress.done, progress.total)} tone={live ? "accent" : "neutral"} /><span aria-hidden="true">{progress.total > 999 ? `${Math.floor((progress.done / progress.total) * 100)}%` : `${progress.done}/${progress.total}`}</span>
             </span>
           )}
           <span className="du-operations-run-time">{live ? <Elapsed from={run.startedAt} live /> : <When at={run.endedAt ?? run.startedAt} />}</span>
-          <Hint content={[run.who.name, run.who.maker, run.who.model].filter(Boolean).join(" · ")}><span><ParticipantMark who={run.who} size={20} label /></span></Hint>
+          <Hint content={[run.who.name, run.who.maker, run.who.model].filter(Boolean).join(" · ")}><span><ParticipantMark who={run.who} size="xs" label /></span></Hint>
         </span>
       </button>
       <div className="du-operations-run-acts"><RunControls run={run} look="compact" acting={act} {...on} /></div>
@@ -129,8 +130,8 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
       {searchable && <div className="du-operations-runs-find"><SearchField size="sm" aria-label={words.findRun} placeholder={words.findRun} value={query} onValueChange={setQuery} /></div>}
       {loading && !runs.length ? (
         <div className="du-operations-skeleton" role="status" aria-label={words.loading}>{[72, 54, 63, 48].map((width) => <span key={width}><i /><i style={{ inlineSize: `${width}%` }} /></span>)}</div>
-      ) : !runs.length ? (empty ?? <Empty art={<Icon name="play" size={24} />} title={words.noRuns} description={words.noRunsDetail} />)
-        : !shown.length && searching ? <Empty art={<Icon name="search" size={24} />} title={words.noMatch(query.trim())} actions={<Button size="sm" onClick={() => setQuery("")}>{words.clearSearch}</Button>} /> : (
+      ) : !runs.length ? (empty ?? <Empty art={<Icon name="play" size="xl" />} title={words.noRuns} description={words.noRunsDetail} />)
+        : !shown.length && searching ? <Empty art={<Icon name="search" size="xl" />} title={words.noMatch(query.trim())} actions={<Button size="sm" onClick={() => setQuery("")}>{words.clearSearch}</Button>} /> : (
           <div onKeyDown={move}>
             {parts.map(({ group, runs: own }) => {
               const rows = (
@@ -144,7 +145,7 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
               return (
                 <section key={group} className="du-operations-runs-group">
                   <h4><button type="button" aria-expanded={open} disabled={searching} onClick={() => setClosed(open ? [...closed, group] : closed.filter((one) => one !== group))}>
-                    <Icon name="chevronRight" size={13} className={cx("du-operations-chevron", open && "is-open")} />{words.groups[group]}<span>{own.length}</span>
+                    <Icon name="chevronRight" size="sm" className={cx("du-operations-chevron", open && "is-open")} />{words.groups[group]}<span>{own.length}</span>
                   </button></h4>
                   <Collapse open={open} lazy>{rows}</Collapse>
                 </section>

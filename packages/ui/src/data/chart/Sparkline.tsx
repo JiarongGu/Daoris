@@ -2,6 +2,8 @@ import { useId } from "react";
 import { cx, type Tone } from "../../foundation/utils.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { areaPath, linear, linePath, runs, type Point } from "../core/scale.ts";
+import "../styles/base.css";
+import "../styles/chart.css";
 
 export interface SparklineProps {
   values: readonly (number | null)[];

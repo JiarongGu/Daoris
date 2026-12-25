@@ -11,6 +11,7 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
 import { Area, Field, OptionCards } from "../parts/fields.tsx";
 import { Choice } from "../parts/menu.tsx";
+import "../parts/parts.css";
 import "./window.css";
 
 export type HandoverState = "same" | "latest" | "new" | "lost";
@@ -46,20 +47,20 @@ export function HandoverPreview({ ways, targets, defaultTarget, defaultNote = ""
   const task = useTask();
   const now = ways.find((each) => each.id === way);
   const row = (part: HandoverWay["parts"][number]) => (
-    <li key={part.id}><Icon name={part.state === "lost" ? "minus" : "check"} size={15} /><span className="du-context-grow"><span>{part.label}</span>{part.detail && <span className="du-context-note">{part.detail}</span>}</span>{part.state !== "lost" && <Badge tone={stateTone[part.state]}>{w.states[part.state]}</Badge>}</li>
+    <li key={part.id}><Icon name={part.state === "lost" ? "minus" : "check"} size="md" /><span className="du-context-grow"><span>{part.label}</span>{part.detail && <span className="du-context-note">{part.detail}</span>}</span>{part.state !== "lost" && <Badge tone={stateTone[part.state]}>{w.states[part.state]}</Badge>}</li>
   );
   const gets = now?.parts.filter((part) => part.state !== "lost") ?? [];
   const misses = now?.parts.filter((part) => part.state === "lost") ?? [];
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
-      {!targets.some((each) => !each.blocked) ? <Empty art={<Icon name="agent" size={24} />} title={w.noTarget} /> : (
+      {!targets.some((each) => !each.blocked) ? <Empty art={<Icon name="agent" size="xl" />} title={w.noTarget} /> : (
         <>
           <OptionCards label={w.ways} columns={2} value={way} onChange={setWay} options={ways.map((each) => ({ value: each.id, label: each.label, description: each.description, icon: each.icon, blocked: each.blocked, aside: each.tokens !== undefined && w.weight(compactNumber(each.tokens)) }))} />
           <div className="du-context-handover" aria-live="polite">
             <div><h3 className="du-context-label">{w.gets}</h3><ul>{gets.map(row)}</ul></div>
             {misses.length > 0 && <div data-lost><h3 className="du-context-label">{w.misses}</h3><ul>{misses.map(row)}</ul></div>}
           </div>
-          <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><Choice label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size={18} />, blocked: each.blocked }))} /></div>
+          <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><Choice label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size="xs" />, blocked: each.blocked }))} /></div>
           <Field label={w.note} hint={w.noteHint} optional>{(field) => <Area {...field} minRows={2} value={note} placeholder={w.notePlaceholder} onChange={(event) => setNote(event.target.value)} />}</Field>
           {task.error && <Notice tone="danger" live>{task.error}</Notice>}
           <div className="du-context-actions du-context-end">
@@ -115,7 +116,7 @@ export function ContextFlow({ points, limit, compactAt, onSelect, className, id 
           <path d={`${line}L${x(points.length - 1)} 100L${x(0)} 100Z`} className="du-context-flow-fill" />
           <path d={line} className="du-context-flow-line" />
         </svg>
-        {points.map((each, index) => each.event && <span key={each.id} className="du-context-flow-event" style={{ left: `${x(index)}%`, top: `${y(each.tokens)}%` }} title={w.events[each.event]}><Icon name={eventIcon[each.event]} size={12} /></span>)}
+        {points.map((each, index) => each.event && <span key={each.id} className="du-context-flow-event" style={{ left: `${x(index)}%`, top: `${y(each.tokens)}%` }} title={w.events[each.event]}><Icon name={eventIcon[each.event]} size="xs" /></span>)}
         <span className="du-context-flow-at" style={{ left: `${x(at)}%`, top: `${y(point.tokens)}%` }} />
       </div>
       <Meta hidden>

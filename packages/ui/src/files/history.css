@@ -9,14 +9,14 @@
 .du-files-operations-bar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 40px;
-  padding: 4px 6px 4px 14px;
+  gap: var(--du-space-1);
+  min-height: var(--du-control-lg);
+  padding: var(--du-space-1) var(--du-space-1h) var(--du-space-1) var(--du-space-3h);
   color: var(--du-subtle);
 }
 
 .du-files-operations-bar {
-  padding-left: 6px;
+  padding-left: var(--du-space-1h);
 }
 
 .du-files-versions-bar > span {
@@ -24,31 +24,31 @@
 }
 
 .du-files-operations-filter {
-  height: var(--du-control-sm, 28px);
-  padding: 0 10px;
-  font-size: var(--du-text-xs, 12px);
+  height: var(--du-control-sm);
+  padding: 0 var(--du-space-2h);
+  font-size: var(--du-text-xs);
 }
 
 :where(.du-files-root) .du-files-day {
-  padding: 10px 14px 4px;
+  padding: var(--du-space-2h) var(--du-space-3h) var(--du-space-1);
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
-  font-weight: 500;
+  font-size: var(--du-text-xs);
+  font-weight: var(--du-weight-medium);
 }
 
 /* ---------- 版本 ---------- */
 
 .du-files-versions-list {
-  padding-bottom: 8px;
+  padding-bottom: var(--du-space-2);
 }
 
 .du-files-version {
   position: relative;
   display: flex;
-  gap: 12px;
-  margin: 0 6px;
-  padding: 8px 6px 8px 10px;
-  border-radius: var(--du-radius-sm, 6px);
+  gap: var(--du-space-3);
+  margin: 0 var(--du-space-1h);
+  padding: var(--du-space-2) var(--du-space-1h) var(--du-space-2) var(--du-space-2h);
+  border-radius: var(--du-radius-sm);
   outline: none;
   cursor: default;
 }
@@ -76,14 +76,14 @@
   place-items: center;
   width: 12px;
   height: 12px;
-  margin-top: 4px;
+  margin-top: var(--du-space-1);
 }
 
 .du-files-version-dot::after {
   content: "";
   width: 8px;
   height: 8px;
-  border: 1.5px solid var(--du-line-strong, var(--du-subtle));
+  border: 1.5px solid var(--du-line-strong);
   border-radius: 50%;
   background: var(--du-surface);
 }
@@ -98,7 +98,7 @@
   height: 10px;
   border-color: var(--du-accent);
   background: var(--du-accent);
-  box-shadow: 0 0 0 3px var(--du-accent-soft, transparent);
+  box-shadow: 0 0 0 3px var(--du-accent-soft);
 }
 
 .du-files-version-pick {
@@ -108,12 +108,12 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border: 1.5px solid var(--du-line-strong, var(--du-subtle));
+  border: 1.5px solid var(--du-line-strong);
   border-radius: 50%;
   background: var(--du-surface);
   color: var(--du-on-accent);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--du-text-2xs);
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-version[data-picked] .du-files-version-pick {
@@ -122,11 +122,11 @@
 }
 
 .du-files-version:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-version[aria-selected="true"] {
-  background: var(--du-accent-soft, var(--du-muted));
+  background: var(--du-accent-soft);
 }
 
 .du-files-version:focus-visible {
@@ -145,29 +145,29 @@
 .du-files-version-line {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--du-space-2);
   min-height: 20px;
 }
 
 .du-files-version-line strong {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: var(--du-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .du-files-version[data-named] .du-files-version-line strong {
-  font-weight: 600;
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-version-badge {
   flex: none;
-  padding: 1px 7px;
-  border-radius: 9px;
-  background: var(--du-accent-soft, var(--du-muted));
-  color: var(--du-accent-ink, var(--du-accent));
-  font-size: var(--du-text-2xs, 11px);
+  padding: 1px var(--du-space-2);
+  border-radius: var(--du-radius-md);
+  background: var(--du-accent-soft);
+  color: var(--du-accent-ink);
+  font-size: var(--du-text-2xs);
   line-height: 16px;
 }
 
@@ -179,28 +179,28 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
+  gap: var(--du-space-half) var(--du-space-2h);
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-version-meta > span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--du-space-1);
 }
 
 .du-files-version-meta .du-files-avatar {
-  font-size: 9px;
+  font-size: var(--du-text-2xs);
 }
 
 .du-files-version-from {
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 :where(.du-files-root) .du-files-version-text {
-  margin-top: 3px;
+  margin-top: var(--du-space-1);
   text-wrap: pretty;
 }
 
@@ -225,23 +225,23 @@
   align-items: center;
   width: calc(100% - 12px);
   height: 30px;
-  margin: 0 6px;
-  padding: 0 10px 0 34px;
+  margin: 0 var(--du-space-1h);
+  padding: 0 var(--du-space-2h) 0 var(--du-space-8);
   border: 0;
-  border-radius: var(--du-radius-sm, 6px);
+  border-radius: var(--du-radius-sm);
   background: none;
   color: var(--du-subtle);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
   text-align: left;
 }
 
 /* 收起的一段，竖线画成虚的。 */
 .du-files-version-fold > span::before {
-  background: repeating-linear-gradient(var(--du-line-strong, var(--du-line)) 0 3px, transparent 3px 6px);
+  background: repeating-linear-gradient(var(--du-line-strong) 0 3px, transparent 3px 6px);
 }
 
 .du-files-version-fold:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
   color: var(--du-ink);
 }
 
@@ -251,38 +251,38 @@
 }
 
 .du-files-history-more {
-  margin: 8px 14px;
+  margin: var(--du-space-2) var(--du-space-3h);
 }
 
 .du-files-ask {
-  margin-top: 8px;
-  padding: 10px 12px;
+  margin-top: var(--du-space-2);
+  padding: var(--du-space-2h) var(--du-space-3);
   border: 1px solid var(--du-line);
-  border-radius: var(--du-radius, 10px);
+  border-radius: var(--du-radius);
   background: var(--du-surface);
-  animation: du-files-rise var(--du-fast, 110ms) var(--du-ease, ease);
+  animation: var(--du-motion-rise);
 }
 
 .du-files-ask > div {
   display: flex;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--du-space-1h);
+  margin-top: var(--du-space-2);
 }
 
 /* ---------- 操作 ---------- */
 
 .du-files-operation {
   display: flex;
-  gap: 10px;
-  margin: 0 6px;
-  padding: 7px 4px 7px 8px;
-  border-radius: var(--du-radius-sm, 6px);
+  gap: var(--du-space-2h);
+  margin: 0 var(--du-space-1h);
+  padding: var(--du-space-2) var(--du-space-1) var(--du-space-2) var(--du-space-2);
+  border-radius: var(--du-radius-sm);
   outline: none;
-  transition: background-color var(--du-fast, 110ms), opacity var(--du-fast, 110ms);
+  transition: background-color var(--du-fast), opacity var(--du-fast);
 }
 
 .du-files-operation:hover {
-  background: var(--du-hover, var(--du-muted));
+  background: var(--du-hover);
 }
 
 .du-files-operation:focus-visible {
@@ -295,13 +295,13 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--du-radius-md);
   background: var(--du-muted);
   color: var(--du-subtle);
 }
 
 .du-files-operation-mark[data-type="delete"] {
-  background: var(--du-danger-soft, var(--du-muted));
+  background: var(--du-danger-soft);
   color: var(--du-danger);
 }
 
@@ -315,12 +315,12 @@
 }
 
 .du-files-operation-text em {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 8px;
+  margin-left: var(--du-space-1h);
+  padding: 1px var(--du-space-1h);
+  border-radius: var(--du-radius-md);
   background: var(--du-muted);
   color: var(--du-subtle);
-  font-size: var(--du-text-2xs, 11px);
+  font-size: var(--du-text-2xs);
   font-style: normal;
 }
 
@@ -329,30 +329,30 @@
 }
 
 .du-files-operation[data-affected] {
-  background: var(--du-warning-soft, var(--du-muted));
+  background: var(--du-warning-soft);
 }
 
 .du-files-operation[data-affected] .du-files-operation-text {
   text-decoration: line-through;
-  text-decoration-color: var(--du-warning, currentColor);
+  text-decoration-color: var(--du-warning);
 }
 
 .du-files-operation-problem {
   color: var(--du-danger);
-  font-size: var(--du-text-xs, 12px);
+  font-size: var(--du-text-xs);
 }
 
 .du-files-operation-targets {
-  margin-top: 5px;
+  margin-top: var(--du-space-1);
   padding-left: 1px;
 }
 
 .du-files-operation-targets li > * {
   max-width: 100%;
-  min-height: 24px;
-  padding: 1px 5px;
+  min-height: var(--du-control-xs);
+  padding: 1px var(--du-space-1);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--du-radius-xs);
   background: none;
   text-align: left;
 }
@@ -362,7 +362,7 @@
 }
 
 .du-files-operation-targets button:hover {
-  background: var(--du-active, var(--du-muted));
+  background: var(--du-active);
 }
 
 .du-files-operation-targets button:focus-visible {
@@ -397,7 +397,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  color: var(--du-faint, var(--du-subtle));
+  color: var(--du-faint);
 }
 
 /* ---------- 撤销提示 ---------- */
@@ -405,22 +405,15 @@
 .du-files-notice {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--du-space-2h);
   max-width: min(100%, 520px);
-  min-height: 42px;
-  padding: 0 7px 0 14px;
-  border-radius: 21px;
+  min-height: var(--du-control-lg);
+  padding: 0 var(--du-space-2) 0 var(--du-space-3h);
+  border-radius: var(--du-radius-xl);
   background: var(--du-ink);
   color: var(--du-bg);
-  box-shadow: var(--du-shadow-3, 0 12px 32px rgb(0 0 0 / 0.25));
-  animation: du-files-notice var(--du-slow, 300ms) var(--du-ease, ease);
-}
-
-@keyframes du-files-notice {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
+  box-shadow: var(--du-shadow-3);
+  animation: var(--du-motion-rise);
 }
 
 .du-files-notice[data-tone="danger"] {
@@ -431,23 +424,23 @@
 .du-files-notice-text {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: var(--du-space-1h) 0;
   overflow-wrap: anywhere;
 }
 
 .du-files-notice-undo,
 .du-files-notice-close {
   flex: none;
-  height: 28px;
+  height: var(--du-control-sm);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--du-radius-lg);
   background: none;
 }
 
 .du-files-notice-undo {
-  padding: 0 12px;
+  padding: 0 var(--du-space-3);
   background: color-mix(in srgb, currentColor 16%, transparent);
-  font-weight: 600;
+  font-weight: var(--du-weight-strong);
 }
 
 .du-files-notice-close {
@@ -502,12 +495,5 @@
 @keyframes du-files-drain {
   to {
     stroke-dashoffset: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-files-notice,
-  .du-files-ask {
-    animation: none;
   }
 }

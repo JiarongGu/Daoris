@@ -11,6 +11,7 @@ import { Popover } from "./parts/Popover.tsx";
 import { Segments, type Segment } from "./parts/Segments.tsx";
 import { useCalendarSettings } from "./parts/settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
+import "./styles/base.css";
 
 /* ---------- 草稿：时、分各自可以空着 ---------- */
 

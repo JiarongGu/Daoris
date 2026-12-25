@@ -6,6 +6,8 @@ import { Say } from "../core/controls.tsx";
 import { TableCards } from "./Cards.tsx";
 import { TableGrid } from "./Grid.tsx";
 import { useTableModel, type DataTableProps } from "./model.ts";
+import "../styles/base.css";
+import "../styles/table.css";
 
 export type { DataTableProps } from "./model.ts";
 
@@ -24,7 +26,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const busy = useDelayed(status === "refreshing" || (status === "loading" && has));
   return <div ref={root} className="du-data-table" data-rows={model.view.density} data-fill={height === "fill" || undefined} style={height === "fill" ? undefined : { maxHeight: height }}>
     {busy && <><span className="du-data-progress" aria-hidden="true" /><Say>{w.refreshing}</Say></>}
-    {status === "error" && has && <div className="du-data-strip" role="alert"><Icon name="alert" size={15} /><span>{props.error ?? w.failed}</span>{props.onRetry && <Button size="xs" variant="outline" onClick={props.onRetry}>{w.retry}</Button>}</div>}
+    {status === "error" && has && <div className="du-data-strip" role="alert"><Icon name="alert" size="md" /><span>{props.error ?? w.failed}</span>{props.onRetry && <Button size="xs" variant="outline" onClick={props.onRetry}>{w.retry}</Button>}</div>}
     {cards ? <TableCards model={model} handle={props.ref} /> : <TableGrid model={model} handle={props.ref} />}
   </div>;
 }

@@ -1,5 +1,6 @@
 /** 概览标尺：在滚动条旁标出结果、问题与改动在全文的什么位置，点一下就到。 */
 import { memo, useMemo } from "react";
+import "../styles/base.css";
 
 export type RulerTone = "found" | "error" | "warning" | "info" | "added" | "removed" | "changed" | "comment" | "selected";
 

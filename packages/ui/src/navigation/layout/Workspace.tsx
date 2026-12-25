@@ -8,6 +8,7 @@ import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { Drawer } from "../overlay/Dialog";
 import { Keeper, Outlet } from "./keeper";
 import { Split, SplitPanel, type SplitLayout } from "./Split";
+import "../core/tokens.css";
 import "./workspace.css";
 
 export interface WorkspaceSide {

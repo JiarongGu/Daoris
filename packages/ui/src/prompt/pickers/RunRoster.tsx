@@ -37,9 +37,9 @@ export function RunRoster({ label, seats, onPick, on, children }: RunRosterProps
   const shown = on ? seats.filter(({ who }) => on.includes(who.id)) : seats, waits = shown.some(({ next }) => next), people = shown.map(({ who }) => who);
   const chip = (
     <PickerChip data-part="people" title={label} hint={label} aria-label={label} width={340} align="end" tone={children && waits ? "accent" : "neutral"} arrow={!!children}
-      icon={people.length === 1 ? <ParticipantMark who={people[0]!} size={18} /> : <ParticipantStack people={people} most={3} size={18} />}
+      icon={people.length === 1 ? <ParticipantMark who={people[0]!} size="xs" /> : <ParticipantStack people={people} most={3} size="xs" />}
       panel={close => <OptionList label={label} value={on?.length === 1 ? on[0] : undefined} onPick={id => { close(); onPick(id); }}
-        items={seats.map(({ who, now, next, caution, unavailable }) => ({ id: who.id, label: who.name, icon: <ParticipantMark who={who} size={26} />, tags: who.role ? [who.role] : undefined, unavailable, more: !unavailable,
+        items={seats.map(({ who, now, next, caution, unavailable }) => ({ id: who.id, label: who.name, icon: <ParticipantMark who={who} size="sm" />, tags: who.role ? [who.role] : undefined, unavailable, more: !unavailable,
           detail: <>{now}{next && <span className="du-prompt-run-next"> → {next}</span>}{caution && <span className="du-prompt-run-caution"> · {caution}</span>}</> }))} />}>
       {children}
     </PickerChip>

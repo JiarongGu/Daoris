@@ -119,12 +119,12 @@ export function WindowPicker({
                 aria-label={[target.app?.name, target.title, target.active && words.windows.active, note].filter(Boolean).join("，")}
                 onFocus={() => setHere(target.id)} onClick={() => toggle(target)} onDoubleClick={() => { if (!target.unavailable) share(multiple ? [...picked.filter((item) => item.id !== target.id), target] : [target]); }}>
                 <span className="du-companion-windows-view">
-                  {target.preview ? <Picture src={target.preview} alt="" ratio={16 / 10} fit="cover" focus="top" /> : target.app ? <AppMark app={target.app} size={44} /> : <Icon name="monitor" size={34} />}
-                  {on && <span className="du-companion-windows-check"><Icon name="check" size={14} /></span>}
+                  {target.preview ? <Picture src={target.preview} alt="" ratio={16 / 10} fit="cover" focus="top" /> : target.app ? <AppMark app={target.app} size="lg" /> : <Icon name="monitor" size="xl" />}
+                  {on && <span className="du-companion-windows-check"><Icon name="check" size="sm" /></span>}
                   {target.active && <Badge size="sm" tone="accent" className="du-companion-windows-active">{words.windows.active}</Badge>}
                 </span>
                 <span className="du-companion-windows-name">
-                  {target.app && target.preview && <AppMark app={target.app} size={18} />}
+                  {target.app && target.preview && <AppMark app={target.app} size="xs" />}
                   <span><span>{target.title}</span><span>{note ?? target.app?.name}</span></span>
                 </span>
               </button>

@@ -7,6 +7,8 @@ import { OptionRow, useCount, useVisibleRow, type OptionCursor } from "../core/o
 import type { SuggestItem } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import type { SuggestState } from "./useSuggest.ts";
+import "../styles/editor.css";
+import "../styles/options.css";
 
 export interface SuggestPanelProps {
   id: string;
@@ -30,7 +32,7 @@ export function SuggestPanel({ id, state, cursor, onPick, onLeave }: SuggestPane
     <div className="du-prompt-suggest">
       {path.length > 0 && (
         <button type="button" tabIndex={-1} className="du-prompt-suggest-path" aria-label={words.suggest.up} onMouseDown={event => event.preventDefault()} onClick={onLeave}>
-          <Icon name="chevronLeft" size={14} />
+          <Icon name="chevronLeft" size="sm" />
           {path.map((item, i) => <span key={item.id}>{i > 0 && <i>/</i>}{item.label}</span>)}
         </button>
       )}
@@ -40,7 +42,7 @@ export function SuggestPanel({ id, state, cursor, onPick, onLeave }: SuggestPane
           let inner: string | undefined;
           return (
             <div key={source.id} role="group" aria-label={source.title}>
-              {several && <div className="du-prompt-options-group" aria-hidden="true">{source.title}{waiting && items.length > 0 && <Spinner size={11} />}</div>}
+              {several && <div className="du-prompt-options-group" aria-hidden="true">{source.title}{waiting && items.length > 0 && <Spinner size="xs" />}</div>}
               {items.map(item => {
                 at += 1;
                 const own = at;

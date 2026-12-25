@@ -5,6 +5,9 @@ import { cx, isComposing, writeClipboard } from "../../foundation/utils.ts";
 import { SearchBox } from "../core/controls.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { useDataWords } from "../core/words.tsx";
+import "../styles/base.css";
+import "../styles/table.css";
+import "../styles/panel.css";
 
 export interface DataTreeProps {
   label: string;
@@ -105,7 +108,7 @@ export function DataTree({ label, value, depth = 1, height = 320, search = true,
         const open = isOpen(index), kind = line.value === null || line.value === undefined ? "none" : line.value instanceof Date ? "string" : typeof line.value;
         return <div key={line.path} id={`${label}-${index}`} role="treeitem" className="du-data-json-line" aria-level={line.level + 1} aria-expanded={line.size ? open : undefined} aria-selected={index === at} data-active={index === at || undefined}
           style={{ top: virtual.offset(index), height: row, paddingInlineStart: 8 + line.level * 16 }} onClick={() => { setActive(line.path); if (line.size) turn(line.path, !open); }} onDoubleClick={() => onPathOpen?.(line.path, line.value)}>
-          {line.size ? <span className="du-data-fold" data-open={open || undefined}><Icon name="chevronRight" size={12} /></span> : <span className="du-data-fold-space" />}
+          {line.size ? <span className="du-data-fold" data-open={open || undefined}><Icon name="chevronRight" size="xs" /></span> : <span className="du-data-fold-space" />}
           {line.name !== null && <><span className="du-data-json-key" data-list={line.list || undefined}>{line.list ? line.name : paint(line.name)}</span><span className="du-data-json-colon">:</span></>}
           {line.size === null ? <span className="du-data-json-value du-data-cell-text" data-kind={kind}>{paint(typeof line.value === "string" ? JSON.stringify(line.value) : plain(line.value))}</span>
             : <span className="du-data-json-size">{Array.isArray(line.value) ? `[ ${w.items(line.size)} ]` : `{ ${w.fields(line.size)} }`}</span>}

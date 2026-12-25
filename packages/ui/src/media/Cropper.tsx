@@ -7,6 +7,7 @@ import { clamp, coverScale, fitZoom, largestCrop, moveCrop, reshapeCrop, resizeC
 import { cx, isComposing, useControlled, useDrag, useSize } from "./core/hooks.ts";
 import type { Rect, Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
+import "./styles/base.css";
 import "./styles/crop.css";
 
 export interface CropRatio {
@@ -210,7 +211,7 @@ export function Cropper({
             <IconButton icon="rotateLeft" label={words.rotateLeft} disabled={!crop || busy} onClick={() => turn(-1)} />
             <IconButton icon="rotateRight" label={words.rotateRight} disabled={!crop || busy} onClick={() => turn(1)} />
             <IconButton icon="flip" label={words.flipX} disabled={!crop || busy} onClick={() => crop && natural && commit(flipCrop(crop, "x", natural))} />
-            <IconButton icon={<Icon name="flip" size={18} style={{ rotate: "90deg" }} />} label={words.flipY} disabled={!crop || busy} onClick={() => crop && natural && commit(flipCrop(crop, "y", natural))} />
+            <IconButton icon={<Icon name="flip" size="lg" style={{ rotate: "90deg" }} />} label={words.flipY} disabled={!crop || busy} onClick={() => crop && natural && commit(flipCrop(crop, "y", natural))} />
             <span className="du-media-pipe" />
             <span className="du-media-crop-tilt">
               <Range label={words.tilt} min={-45} max={45} step={0.5} rest={0} value={crop?.tilt ?? 0} text={`${crop?.tilt ?? 0}°`} disabled={!crop || busy}

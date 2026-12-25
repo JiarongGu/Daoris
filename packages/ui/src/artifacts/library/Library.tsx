@@ -9,6 +9,7 @@ import { EditableTitle, EmptyState, Marked, Notice, SearchBox, Segmented, Time }
 import type { ArtifactKind, ArtifactSummary } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./library.css";
+import "../revise/ask.css";
 
 export interface LibraryItem extends ArtifactSummary {
   /** 出自哪段对话或哪个项目。 */
@@ -184,7 +185,7 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
   const flags: [boolean | undefined, IconSource, string][] = [[item.pinned, "star", t.library.pinned], [item.shared, "globe", t.library.shared]];
   return (
     <li className="du-artifacts-tile" data-chosen={chosen || undefined} data-status={item.status} onContextMenu={context.onContextMenu}>
-      <div aria-hidden="true" className="du-artifacts-tile-face">{item.thumbnail ?? <KindMark kind={item.kind} size={40} />}</div>
+      <div aria-hidden="true" className="du-artifacts-tile-face">{item.thumbnail ?? <KindMark kind={item.kind} size="lg" />}</div>
       <div className="du-artifacts-tile-text">
         {renaming && onRename
           ? <EditableTitle as="span" value={item.title} label={t.common.rename} editing onEditingChange={setRenaming} onRename={onRename} />
@@ -194,7 +195,7 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
           {item.updatedAt !== undefined && <Time at={item.updatedAt} />}
         </p>
       </div>
-      <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size={14} label={label} />)}</div>
+      <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size="sm" label={label} />)}</div>
       {onChoose && <label className="du-artifacts-tile-check"><input type="checkbox" checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onChoose} /></label>}
       <div className="du-artifacts-tile-menu"><Menu label={t.common.actionsOf(item.title)} align="end" entries={list()} trigger={<IconButton icon="more" label={t.common.moreActions} size="xs" variant="outline" tabIndex={reachable ? 0 : -1} />} /></div>
       {context.menu}

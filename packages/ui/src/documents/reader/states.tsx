@@ -54,7 +54,7 @@ export function DocumentState({ kind, title, text, detail, onRetry, actions, cla
   };
   return (
     <div role={kind === "failed" ? "alert" : "status"} {...rest} className={cx("du-documents-state", className)} data-kind={kind}>
-      <Icon name={stateIcons[kind]} size={26} />
+      <Icon name={stateIcons[kind]} size="xl" />
       <strong>{title ?? said[kind][0]}</strong>
       <p>{text ?? said[kind][1]}</p>
       {detail && <code>{detail}</code>}
@@ -73,7 +73,7 @@ export interface DocumentNoticeProps extends HTMLAttributes<HTMLDivElement> {
 export function DocumentNotice({ icon = "info", tone = "info", actions, className, children, ...rest }: DocumentNoticeProps) {
   return (
     <div role="status" {...rest} className={cx("du-documents-notice", className)} data-tone={tone}>
-      <Icon name={icon} size={16} /><span>{children}</span>{actions && <div>{actions}</div>}
+      <Icon name={icon} size="md" /><span>{children}</span>{actions && <div>{actions}</div>}
     </div>
   );
 }

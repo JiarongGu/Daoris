@@ -11,6 +11,7 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
 import { Segments, Switch } from "../parts/fields.tsx";
 import type { LayerKind } from "./words.ts";
+import "../parts/parts.css";
 import "./instructions.css";
 
 export interface InstructionLayer {
@@ -92,11 +93,11 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
     )}>
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       <Load status={status} filled={layers.length > 0} error={error} onRetry={onRetry}>
-        {layers.length === 0 ? <Empty art={<Icon name="text" size={24} />} title={w.empty} description={w.emptyHint} /> : merged ? (
+        {layers.length === 0 ? <Empty art={<Icon name="text" size="xl" />} title={w.empty} description={w.emptyHint} /> : merged ? (
           <div className="du-context-panel du-context-merged">
             {active.filter((layer) => layer.text.trim()).map((layer) => (
               <div key={layer.id} className="du-context-merged-row">
-                <button type="button" className="du-context-merged-from" disabled={!onEdit || Boolean(layer.locked)} onClick={() => onEdit?.(layer)}><Icon name={layerIcon[layer.kind]} size={14} />{layer.title}</button>
+                <button type="button" className="du-context-merged-from" disabled={!onEdit || Boolean(layer.locked)} onClick={() => onEdit?.(layer)}><Icon name={layerIcon[layer.kind]} size="sm" />{layer.title}</button>
                 {body(layer)}
               </div>
             ))}
@@ -110,9 +111,9 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
               return (
                 <li key={layer.id} className="du-context-layer" data-off={off || undefined} data-nested={layer.parentId ? true : undefined}>
                   <div className="du-context-layer-head">
-                    <Icon name={layerIcon[layer.kind]} size={17} className="du-context-faint" />
+                    <Icon name={layerIcon[layer.kind]} size="md" className="du-context-faint" />
                     <div className="du-context-grow">
-                      <button type="button" className="du-context-layer-title" aria-expanded={shown} onClick={() => flip(layer.id)}>{layer.title}<Icon name="chevronDown" size={14} /></button>
+                      <button type="button" className="du-context-layer-title" aria-expanded={shown} onClick={() => flip(layer.id)}>{layer.title}<Icon name="chevronDown" size="sm" /></button>
                       <Meta>
                         <span>{w.kinds[layer.kind]}</span>
                         {layer.applies && <span className="du-context-mono">{w.applies(layer.applies)}</span>}

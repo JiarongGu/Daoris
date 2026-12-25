@@ -1,5 +1,5 @@
 .du-displays-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-4); max-width: 1180px; margin-inline: auto; }
-.du-displays-demo > header p { margin: 6px 0 0; }
+.du-displays-demo > header p { margin: var(--du-space-1h) 0 0; }
 .du-displays-demo [role="tabpanel"] > .du-displays-demo-tools { margin-block: var(--du-space-4); }
 .du-displays-demo-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--du-space-2) var(--du-space-4); }
 .du-displays-demo-note { max-width: 46em; margin: 0; }
@@ -34,9 +34,9 @@
 .du-displays-demo-stake { width: 100%; max-width: 320px; }
 .du-displays-demo-stake path { stroke: var(--du-line-strong); stroke-width: 1.5; }
 .du-displays-demo-stake rect { fill: var(--du-info); }
-.du-displays-demo-stake text { fill: var(--du-ink); font-size: 13px; }
+.du-displays-demo-stake text { fill: var(--du-ink); font-size: var(--du-text-sm); }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .du-displays-demo-desk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .du-displays-demo-talk { gap: var(--du-space-3); padding: var(--du-space-4); }
   .du-displays-demo-side { max-height: none; border-inline-start: 0; border-top: 1px solid var(--du-line); }

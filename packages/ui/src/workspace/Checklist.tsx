@@ -12,6 +12,9 @@ import { useAnnouncer, useLatest, useNow, useShift } from "./internal/hooks.ts";
 import { arrayMove, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
 import { dueInfo, fullTime } from "./internal/time.ts";
 import { LiveRegion, Notice, Skeleton, UndoBar } from "./internal/Feedback.tsx";
+import "./styles/base.css";
+import "./styles/board.css";
+import "./styles/lists.css";
 
 export interface ChecklistProps {
   items?: readonly ChecklistItem[];
@@ -239,7 +242,7 @@ export function Checklist({
       )}
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       {loading ? <Skeleton rows={4} label="正在载入清单" /> : settled.length === 0 && readOnly ? (
-        <Empty art={<Icon name="success" size={20} />} title={emptyText} />
+        <Empty art={<Icon name="success" size="lg" />} title={emptyText} />
       ) : (
         <ul ref={list} className="du-workspace-check-list" data-sorting={sorting ? true : undefined}>
           {shown.map((item) => {
@@ -269,7 +272,7 @@ export function Checklist({
                       nudge(item, event.key === "ArrowUp" ? -1 : 1, event.currentTarget.id);
                     }}
                   >
-                    <Icon name="drag" size={14} />
+                    <Icon name="drag" size="sm" />
                   </button>
                 )}
                 <span className="du-workspace-check">
@@ -281,7 +284,7 @@ export function Checklist({
                     aria-describedby={item.locked || item.note ? `${boxId}-note` : undefined}
                     onChange={(event) => send({ type: "toggle", id: item.id, done: event.target.checked })}
                   />
-                  <Icon name="check" size={12} />
+                  <Icon name="check" size="xs" />
                 </span>
                 {editing === item.id ? (
                   <EditText
@@ -296,7 +299,7 @@ export function Checklist({
                     <label htmlFor={boxId}>{item.text}</label>
                     {(item.locked || item.note) && (
                       <small id={`${boxId}-note`}>
-                        {item.locked && <Icon name="lock" size={12} />}
+                        {item.locked && <Icon name="lock" size="xs" />}
                         {item.locked ?? item.note}
                       </small>
                     )}
@@ -306,7 +309,7 @@ export function Checklist({
                   <span className="du-workspace-check-side">
                     {due && item.due !== undefined && (
                       <span className="du-workspace-meta" data-due={item.done ? "later" : due.state} title={fullTime(item.due)}>
-                        <Icon name="calendar" size={13} /><span className="du-foundation-hidden">截止</span>{due.label}
+                        <Icon name="calendar" size="sm" /><span className="du-foundation-hidden">截止</span>{due.label}
                       </span>
                     )}
                     {editable && (
@@ -352,7 +355,7 @@ export function Checklist({
       )}
       {editable && !loading && (
         <div className="du-workspace-check-add">
-          <Icon name="plus" size={14} />
+          <Icon name="plus" size="sm" />
           <input
             ref={input}
             id={`${id}-add`}

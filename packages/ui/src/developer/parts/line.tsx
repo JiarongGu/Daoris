@@ -2,6 +2,7 @@
 import { memo, useState, type ReactNode } from "react";
 import type { Token } from "../core/highlight.ts";
 import { useWords } from "../words.ts";
+import "../styles/base.css";
 
 export interface Mark {
   readonly from: number;

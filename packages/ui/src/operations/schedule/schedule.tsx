@@ -68,7 +68,7 @@ export function OutcomeStrip({ outcomes, most = 10, onOpen }: { outcomes: readon
         const at = momentText(new Date(one.at).getTime(), now, zone, locale);
         const said = [at, words.schedule.outcomes[one.state], one.took !== undefined && words.span(spanParts(one.took)), one.text].filter(Boolean).join(" · ");
         const props = { "data-tone": outcomeTone[one.state], "data-state": one.state, "aria-label": said };
-        return <li key={one.id}><Hint content={said}>{onOpen ? <button type="button" {...props} onClick={() => onOpen(one)}><Icon name={outcomeIcon[one.state]} size={9} /></button> : <span role="img" {...props}><Icon name={outcomeIcon[one.state]} size={9} /></span>}</Hint></li>;
+        return <li key={one.id}><Hint content={said}>{onOpen ? <button type="button" {...props} onClick={() => onOpen(one)}><Icon name={outcomeIcon[one.state]} size="xs" /></button> : <span role="img" {...props}><Icon name={outcomeIcon[one.state]} size="xs" /></span>}</Hint></li>;
       })}
     </ol>
   );
@@ -108,7 +108,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
       </button>
       {!!schedule.outcomes?.length && <OutcomeStrip outcomes={schedule.outcomes} most={8} {...(onOutcome ? { onOpen: onOutcome } : {})} />}
       <span className="du-operations-schedule-end">
-        {schedule.who && <ParticipantMark who={schedule.who} size={20} label />}
+        {schedule.who && <ParticipantMark who={schedule.who} size="xs" label />}
         {listed.some((entry) => entry.type !== "separator") && <Menu label={words.moreFor(schedule.title)} align="end" entries={listed} trigger={<IconButton size="sm" icon="more" label={words.more} busy={!!act.busy && act.busy !== "toggle"} />} />}
       </span>
       {act.problem && <div className="du-operations-schedule-problem"><Problem onClose={act.clear}>{act.problem}</Problem></div>}
@@ -124,7 +124,7 @@ export interface ScheduleListProps extends ScheduleHandlers {
 
 export function ScheduleList({ schedules, onCreate, empty, ...on }: ScheduleListProps) {
   const words = useWords(), w = words.schedule;
-  if (!schedules.length) return <>{empty ?? <Empty className="du-operations" art={<Icon name="clock" size={24} />} title={w.none} description={w.noneDetail} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{w.create}</Button>} />}</>;
+  if (!schedules.length) return <>{empty ?? <Empty className="du-operations" art={<Icon name="clock" size="xl" />} title={w.none} description={w.noneDetail} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{w.create}</Button>} />}</>;
   // 开着的在前，其余保持原来的次序。
   const order = [...schedules].sort((a, b) => Number(b.on) - Number(a.on));
   return (

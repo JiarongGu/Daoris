@@ -4,6 +4,7 @@
 */
 import { useRef, type KeyboardEvent } from "react";
 import { isComposing } from "./hooks.ts";
+import "../styles/base.css";
 
 export type NumberSegment = {
   kind: "number";

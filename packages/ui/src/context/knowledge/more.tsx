@@ -13,7 +13,9 @@ import { Dialog } from "../parts/dialog.tsx";
 import { Area, Field, Input, SearchField, Segments } from "../parts/fields.tsx";
 import { kindIcon } from "./library.tsx";
 import type { KnowledgeDetails, KnowledgeItem, KnowledgePassage, KnowledgeUse } from "./types.ts";
+import "../parts/parts.css";
 import "./knowledge.css";
+import "../projects/projects.css";
 
 export interface KnowledgeCapacityProps extends RootProps {
   /** 已占用的词元。 */
@@ -106,7 +108,7 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
     <div id={id} className={cx("du-context", "du-context-stack", "du-context-section", className)}>
       {onBack && <div><Button size="sm" variant="ghost" icon="arrowLeft" onClick={onBack}>{w.back}</Button></div>}
       <header className="du-context-row du-context-wrap">
-        <Icon name={kindIcon[item.kind]} size={22} className="du-context-faint" />
+        <Icon name={kindIcon[item.kind]} size="xl" className="du-context-faint" />
         <div className="du-context-grow">
           <h2 className="du-context-detail-title">{item.title}</h2>
           <Meta><span>{w.kinds[item.kind]}</span>{item.source && <span>{item.source}</span>}{item.tokens !== undefined && <span>{common.tokens(compactNumber(item.tokens))}</span>}{item.updatedAt !== undefined && <Moment at={item.updatedAt} />}</Meta>
@@ -139,7 +141,7 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
             <ul className="du-context-lines">
               {details.usedIn.map((origin) => (
                 <li key={origin.id} className="du-context-thread du-context-hit">
-                  <Icon name={originIcon[origin.kind]} size={16} className="du-context-faint" />
+                  <Icon name={originIcon[origin.kind]} size="md" className="du-context-faint" />
                   <div className="du-context-grow">{onOpenUse ? <button type="button" className="du-context-cover du-context-clip du-context-block" onClick={() => onOpenUse(origin)}>{origin.title}</button> : origin.title}{origin.quote && <p className="du-context-note du-context-clip">{origin.quote}</p>}</div>
                   {origin.at !== undefined && <Moment at={origin.at} className="du-context-faint du-context-small" />}
                 </li>
@@ -183,7 +185,7 @@ export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], clas
       {!found && examples.length > 0 && <div className="du-context-actions">{examples.map((each) => <Button key={each} size="xs" variant="soft" onClick={() => run(each)}>{each}</Button>)}</div>}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       <div aria-live="polite">
-        {found && found.passages.length === 0 && <Empty art={<Icon name="search" size={24} />} title={w.none} description={w.noneHint} />}
+        {found && found.passages.length === 0 && <Empty art={<Icon name="search" size="xl" />} title={w.none} description={w.noneHint} />}
         {found && found.passages.length > 0 && (
           <div className="du-context-stack du-context-stack-tight">
             <p className="du-context-label">{w.took(found.passages.filter((each) => each.taken !== false).length, found.took)}</p>

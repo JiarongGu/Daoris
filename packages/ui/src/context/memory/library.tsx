@@ -16,6 +16,7 @@ import { Area, Check, Field, SearchField } from "../parts/fields.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
 import { Choice, MenuButton } from "../parts/menu.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
+import "../parts/parts.css";
 import "./memory.css";
 
 export const memoryIcon: Record<MemoryKind, IconName> = { preference: "heart", fact: "info", lesson: "bulb", rule: "flag", method: "tool" };
@@ -79,8 +80,8 @@ export function MemoryCard({
     <article id={id} className={cx("du-context", "du-context-memory", className)} data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
       <div className="du-context-memory-row">
         {onSelect && editable && live
-          ? <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size={17} /><Check label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, range) => onSelect(range)} /></span>
-          : <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size={17} /></span>}
+          ? <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size="md" /><Check label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, range) => onSelect(range)} /></span>
+          : <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size="md" /></span>}
         <div className="du-context-grow">
           {editing ? (
             <form className="du-context-stack" noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); save(); }}
@@ -102,7 +103,7 @@ export function MemoryCard({
             <ScopeTag scope={memory.scope} />
             {status !== "active" && <Badge tone={statusTone[status]}>{w.states[status]}</Badge>}
             {memory.pinned && <Badge tone="accent" icon="pin">{w.pinned}</Badge>}
-            {memory.origin && <span className="du-context-clip"><Icon name={originIcon[memory.origin.kind]} size={13} />{memory.origin.title}</span>}
+            {memory.origin && <span className="du-context-clip"><Icon name={originIcon[memory.origin.kind]} size="sm" />{memory.origin.title}</span>}
             {memory.updatedAt !== undefined && <Moment at={memory.updatedAt} />}
           </Meta>
         </div>
@@ -218,8 +219,8 @@ export function MemoryLibrary({ memories, scopes, status = "ready", error, onRet
       <Load status={status} filled={memories.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => <div key={title} className="du-context-stack du-context-stack-tight"><h3 className="du-context-label">{title}<span className="du-context-count"> {items.length}</span></h3><ul className="du-context-lines">{items.map(card)}</ul></div>)}
         {live.length === 0 && (memories.length > 0 && (query || kind !== "all")
-          ? past.length === 0 && <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => { setQuery(""); setKind("all"); }}>{common.clearFilters}</Button>} />
-          : <Empty art={<Icon name="bookmark" size={24} />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} />)}
+          ? past.length === 0 && <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => { setQuery(""); setKind("all"); }}>{common.clearFilters}</Button>} />
+          : <Empty art={<Icon name="bookmark" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} />)}
         {past.length > 0 && (
           <div className="du-context-stack du-context-stack-tight">
             <div><Button size="sm" variant="ghost" aria-expanded={old} trailing={old ? "chevronUp" : "chevronDown"} onClick={() => setOld(!old)}>{old ? w.hideOld : w.showOld(past.length)}</Button></div>

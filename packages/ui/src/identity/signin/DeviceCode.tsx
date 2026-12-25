@@ -6,6 +6,7 @@ import { useAccessClock, useAccessWords } from "../settings.tsx";
 import { TimeLeft } from "../parts/bits.tsx";
 import { QrCode } from "../parts/qr.tsx";
 import { Button, CopyButton, Icon, Spinner, TextField, isComposing } from "../parts/shared.ts";
+import "../styles/base.css";
 import "../styles/signin.css";
 
 export interface CodeDisplayProps {
@@ -63,7 +64,7 @@ export function DeviceCode({ code, url, fullUrl, expiresAt, expired, busy, messa
       </ol>
       {!stale && <div className="du-identity-device-code-scan"><QrCode value={fullUrl ?? url} label={words.scanLabel} size={124} /><small>{words.scan}</small></div>}
       <div className="du-identity-waiting" role="status">
-        {stale ? <><Icon name="clock" size={15} /><span>{words.codeExpired}</span></> : <><Spinner size={14} /><span>{message ?? words.waitingConfirm}</span>{end !== undefined && <TimeLeft to={end} say={words.codeLeft} />}</>}
+        {stale ? <><Icon name="clock" size="md" /><span>{words.codeExpired}</span></> : <><Spinner size="sm" /><span>{message ?? words.waitingConfirm}</span>{end !== undefined && <TimeLeft to={end} say={words.codeLeft} />}</>}
         {onRenew && stale && <Button size="sm" variant="solid" icon="refresh" busy={busy} data-start="" onClick={onRenew}>{words.newCode}</Button>}
       </div>
     </div>
@@ -86,7 +87,7 @@ export function BrowserWait({ url, expiresAt, message, onCode, busy, onOpen }: B
   const send = () => { if (code.trim() && !busy) onCode?.(code.trim()); };
   return (
     <div className="du-identity-browser">
-      <div className="du-identity-waiting" role="status"><Spinner size={14} /><span>{message ?? words.waitingBrowser}</span>{expiresAt !== undefined && <TimeLeft to={expiresAt} say={words.linkLeft} />}</div>
+      <div className="du-identity-waiting" role="status"><Spinner size="sm" /><span>{message ?? words.waitingBrowser}</span>{expiresAt !== undefined && <TimeLeft to={expiresAt} say={words.linkLeft} />}</div>
       <div className="du-identity-acts">
         <span className="du-identity-note">{words.notOpened}</span>
         {onOpen && <Button size="sm" variant="ghost" icon="external" onClick={() => onOpen(url)}>{words.openAgain}</Button>}

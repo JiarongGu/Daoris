@@ -15,7 +15,7 @@ function Swatch({ name, use }: { name: string; use: string }) {
   const { state, copy } = useCopy();
   return (
     <Pressable className="du-foundation-demo-swatch" onPress={() => { void copy(`var(--du-${name})`).then((done) => announce(done ? "变量名已复制" : "没能复制")); }}>
-      <span className="du-foundation-demo-chip" style={{ backgroundColor: `var(--du-${name})` }}>{state === "copied" && <Icon name="check" size={18} />}</span>
+      <span className="du-foundation-demo-chip" style={{ backgroundColor: `var(--du-${name})` }}>{state === "copied" && <Icon name="check" size="lg" />}</span>
       <Text size="sm" weight="medium">{use}</Text>
       <Text size="xs" tone="subtle" mono>--du-{name}</Text>
     </Pressable>
@@ -44,7 +44,7 @@ function IconBoard() {
             <div className="du-foundation-demo-icons">
               {found.map((name) => (
                 <Hint key={name} content={name}>
-                  <Pressable aria-label={name} onPress={() => { void copy(name).then((done) => { if (done) setLast(name); }); }}><Icon name={name} size={20} /></Pressable>
+                  <Pressable aria-label={name} onPress={() => { void copy(name).then((done) => { if (done) setLast(name); }); }}><Icon name={name} size="lg" /></Pressable>
                 </Hint>
               ))}
             </div>
@@ -102,7 +102,7 @@ export function DesignChapter() {
 
       <Chapter id="foundation-icons" title="图标" description="统一描边，小图标自动略粗，大图标略细。点一下复制名字。">
         <IconBoard />
-        <Sample title="大小">{[12, 14, 16, 20, 24, 32, 48].map((size) => <Icon key={size} name="folder" size={size} />)}</Sample>
+        <Sample title="大小">{(["xs", "sm", "md", "lg", "xl"] as const).map((size) => <Icon key={size} name="folder" size={size} />)}</Sample>
       </Chapter>
     </>
   );

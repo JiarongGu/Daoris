@@ -188,7 +188,7 @@ export function ComposerBox({ className, children, onDrop, ref, ...rest }: Compo
       // 外面先看过，不要的可以拦下。
       onDrop={chain(onDrop, drop.props.onDrop)}>
       {children}
-      {drop.over && <div className="du-prompt-curtain" aria-hidden="true"><Icon name="attach" size={20} /><b>{words.attach.drop}</b><span>{words.attach.dropDetail}</span></div>}
+      {drop.over && <div className="du-prompt-curtain" aria-hidden="true"><Icon name="attach" size="lg" /><b>{words.attach.drop}</b><span>{words.attach.dropDetail}</span></div>}
     </div>
   );
 }
@@ -260,7 +260,7 @@ export function ComposerMode() {
   if (!mode) return null;
   return (
     <button type="button" className="du-prompt-mode" aria-label={words.mode.leave(mode.name)} onClick={() => { setMode(null); editor.current?.focus(); }}>
-      {mode.icon && <Icon name={mode.icon} size={14} />}<span>{mode.name}</span><Icon name="close" size={12} />
+      {mode.icon && <Icon name={mode.icon} size="sm" />}<span>{mode.name}</span><Icon name="close" size="xs" />
     </button>
   );
 }
@@ -282,7 +282,7 @@ export function ComposerFoot({ children, note, end }: ComposerFootProps) {
   const over = limit === undefined ? 0 : length - limit;
   const near = limit !== undefined && length > limit * 0.9;
   if (!problem && !near && !children && !note && !end) return null;
-  const wrong = problem && <span className="du-prompt-foot-problem"><Icon name="alert" size={14} /><span>{problem}</span><button type="button" aria-label={words.close} onClick={dismiss}><Icon name="close" size={12} /></button></span>;
+  const wrong = problem && <span className="du-prompt-foot-problem"><Icon name="alert" size="sm" /><span>{problem}</span><button type="button" aria-label={words.close} onClick={dismiss}><Icon name="close" size="xs" /></button></span>;
   // 有说明的一行里，左边是能选的东西，出了问题也留着，问题写在说明的位置。
   return (
     <FootLine note={note && wrong || note} end={<>

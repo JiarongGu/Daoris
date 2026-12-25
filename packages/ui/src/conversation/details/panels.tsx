@@ -66,7 +66,7 @@ export function MinimizedPanels({ panels, onRestore, onClose, floating, corner: 
     style={pulled && { transform: `translate(${pulled.dx}px, ${pulled.dy}px)` }}>
     {panels.map(({ id, title, icon = "panelBottom", state, detail, preview }, n) => <article key={id} className="du-conversation-panel" aria-label={title}>
       <header onPointerDown={grab}>
-        {renderIcon(icon, 14)}<span className="du-conversation-panel-title" title={detail ? `${title}\n${detail}` : title}>{title}{detail && <small>{detail}</small>}</span>{state && state !== "idle" && <StateMark state={state} label size={13} />}
+        {renderIcon(icon, "sm")}<span className="du-conversation-panel-title" title={detail ? `${title}\n${detail}` : title}>{title}{detail && <small>{detail}</small>}</span>{state && state !== "idle" && <StateMark state={state} label size="sm" />}
         {floating && n === 0 && <IconButton size="xs" icon="drag" data-grip="" label={say.movePanels} hint={say.moveHint} onKeyDown={keyed} onClick={() => setCorner(corner === "bottom-right" ? "bottom-left" : corner === "bottom-left" ? "top-left" : corner === "top-left" ? "top-right" : "bottom-right")} />}
         <IconButton size="xs" icon="expand" label={say.restore(title)} onClick={() => onRestore(id)} />
         {onClose && <IconButton size="xs" icon="close" label={say.shut(title)} onClick={() => onClose(id)} />}

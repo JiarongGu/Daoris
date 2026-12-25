@@ -4,6 +4,7 @@ import { Callout, InlineMessage } from "../foundation/feedback.tsx";
 import { useWords } from "../foundation/words.tsx";
 import { useHost, useSpot } from "./host.tsx";
 import type { DisplayBlock } from "./types.ts";
+import "./displays.css";
 
 interface GuardProps {
   /** 其中任何一个换了，就当作换了内容，再试一次。 */

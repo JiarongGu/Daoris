@@ -185,7 +185,7 @@ function ToastCard({ entry, store, paused }: { entry: ToastEntry; store: ToastSt
   return (
     <div className={cx("du-foundation-toast", `du-foundation-status-${tone}`)} data-leaving={leaving || undefined} onAnimationEnd={onAnimationEnd}
       onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); dismiss(); } }}>
-      <span className="du-foundation-toast-icon">{busy ? <Spinner size={18} /> : renderIcon(icon ?? toneIcon[tone], 18)}</span>
+      <span className="du-foundation-toast-icon">{busy ? <Spinner size="lg" /> : renderIcon(icon ?? toneIcon[tone], "lg")}</span>
       <div className="du-foundation-toast-words">
         <div className="du-foundation-toast-title">{title}</div>
         {description && <div className="du-foundation-toast-description">{description}</div>}

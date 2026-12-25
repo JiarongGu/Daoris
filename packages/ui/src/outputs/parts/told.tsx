@@ -4,6 +4,7 @@ import { Highlight } from "../../foundation/text.tsx";
 import { splitName, spoken } from "../shelf/names.ts";
 import { useWords } from "../words.ts";
 import { FileName } from "./name.tsx";
+import "../styles/parts.css";
 
 export interface RowToldProps {
   /** 同名的几件靠这一截分清，放在最外层的给空字符串。最后才让位，要截也留住末尾。 */

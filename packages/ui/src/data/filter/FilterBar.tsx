@@ -7,6 +7,8 @@ import { Float, MenuItems } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { describeRule, newRule, type FacetValue, type FilterField, type FilterKind, type FilterRule } from "./model.ts";
 import { RuleEditor } from "./RuleEditor.tsx";
+import "../styles/base.css";
+import "../styles/filter.css";
 
 export interface FilterBarProps<Row> {
   fields: readonly FilterField<Row>[];
@@ -81,7 +83,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
           onKeyDown={(event) => roam(event, rule.id)} onClick={(event) => { if (open?.id === rule.id) close(); else setOpen({ id: rule.id, anchor: event.currentTarget.parentElement! }); }}>
           <span>{said.name}</span><strong>{said.text}</strong>
         </button>
-        <button type="button" className="du-data-chip-remove" tabIndex={-1} aria-label={w.removeFilter(said.name)} onClick={() => remove(rule.id)}><Icon name="close" size={11} /></button>
+        <button type="button" className="du-data-chip-remove" tabIndex={-1} aria-label={w.removeFilter(said.name)} onClick={() => remove(rule.id)}><Icon name="close" size="xs" /></button>
         {open?.id === rule.id && field && <Float anchor={open.anchor} onClose={close} label={w.editFilter(said.name)} width={260} focus=".du-data-choices input, .du-data-search input, .du-data-input, .du-data-quick button">
           <RuleEditor field={field} rule={rule} facet={facet(field.key)} onChange={(next) => onRulesChange(rules.map((item) => item.id === next.id ? next : item))} />
         </Float>}
@@ -128,7 +130,7 @@ export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onU
   return <div className={cx("du-data-views", className)}>
     <div className="du-data-views-list" role="group" aria-label={w.views}>{views.map((view) => <button key={view.id} type="button" aria-pressed={view.id === current} onClick={() => onSelect(view)}
       onKeyDown={(event) => { const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; const to = step && (step > 0 ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling); if (to) (to as HTMLElement).focus(); }}>
-      {renderIcon(view.icon, 14)}{view.name}{view.count !== undefined && <small>{view.count}</small>}{view.id === current && changed && <i className="du-data-changed" title={w.changed} />}
+      {renderIcon(view.icon, "sm")}{view.name}{view.count !== undefined && <small>{view.count}</small>}{view.id === current && changed && <i className="du-data-changed" title={w.changed} />}
     </button>)}</div>
     {onSave && changed && <Button size="xs" variant="ghost" icon="bookmark" onClick={(event) => ask(event.currentTarget)}>{w.saveView}</Button>}
     {now && !now.fixed && (onUpdate || onRename || onDelete) && <IconButton size="xs" icon="more" label={w.more} aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => setMenu(menu ? null : event.currentTarget)} />}

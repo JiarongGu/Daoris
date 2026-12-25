@@ -2,33 +2,33 @@
 .du-context-editor-frame { overflow: hidden; border: 1px solid var(--du-line-strong); border-radius: var(--du-radius-lg); background-color: var(--du-surface); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
 .du-context-editor-frame:focus-within:has(textarea:focus) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-context-editor-frame[data-over] { border-color: var(--du-danger); }
-.du-context-editor-frame .du-context-area { padding: 14px var(--du-space-4); border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--du-ink); line-height: 1.8; }
-.du-context-editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); min-height: 44px; padding: 7px 8px 7px var(--du-space-4); border-top: 1px solid var(--du-line); }
+.du-context-editor-frame .du-context-area { padding: var(--du-space-3h) var(--du-space-4); border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--du-ink); line-height: var(--du-leading-loose); }
+.du-context-editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); min-height: var(--du-control-lg); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-4); border-top: 1px solid var(--du-line); }
 .du-context-dirty { color: var(--du-warning-ink); }
 .du-context-dirty::before { content: ""; width: 6px; height: 6px; border-radius: var(--du-radius-full); background-color: var(--du-warning); }
 
-.du-context-layer { padding: 11px var(--du-space-3); }
-.du-context-layer[data-nested] { padding-inline-start: 38px; }
+.du-context-layer { padding: var(--du-space-3) var(--du-space-3); }
+.du-context-layer[data-nested] { padding-inline-start: var(--du-space-10); }
 .du-context-layer-head { display: flex; align-items: flex-start; gap: var(--du-space-2) var(--du-space-3); }
-.du-context-layer-head > svg { flex: none; margin-top: 3px; }
+.du-context-layer-head > svg { flex: none; margin-top: var(--du-space-1); }
 .du-context-layer-title { display: inline-flex; align-items: center; gap: var(--du-space-1); max-width: 100%; font-weight: var(--du-weight-medium); }
 .du-context-layer-title svg { flex: none; color: var(--du-faint); transition: rotate var(--du-fast); }
 .du-context-layer-title[aria-expanded="true"] svg { rotate: 180deg; }
 .du-context-layer[data-off] :is(.du-context-layer-title, .du-context-layer-text) { color: var(--du-faint); }
-.du-context-layer-body { display: grid; gap: var(--du-space-2); margin: var(--du-space-2) 0 var(--du-space-1) 29px; animation: du-context-fade var(--du-normal); }
-.du-context-layer-text { font-size: var(--du-text-sm); line-height: 1.8; }
+.du-context-layer-body { display: grid; gap: var(--du-space-2); margin: var(--du-space-2) 0 var(--du-space-1) var(--du-space-8); animation: var(--du-motion-fade); }
+.du-context-layer-text { font-size: var(--du-text-sm); line-height: var(--du-leading-loose); }
 .du-context-layer-text s { color: var(--du-faint); text-decoration-color: var(--du-warning); }
 
 .du-context-merged { overflow: hidden; }
 .du-context-merged-row { display: grid; gap: var(--du-space-1); padding: var(--du-space-3) var(--du-space-4); }
 .du-context-merged-row + .du-context-merged-row { border-top: 1px dashed var(--du-line); }
-.du-context-merged-from { display: flex; align-items: center; gap: var(--du-space-1h); align-self: start; color: var(--du-faint); font-size: var(--du-text-xs); line-height: 1.5; }
+.du-context-merged-from { display: flex; align-items: center; gap: var(--du-space-1h); align-self: start; color: var(--du-faint); font-size: var(--du-text-xs); line-height: var(--du-leading-normal); }
 .du-context-merged-from:hover:not(:disabled) { color: var(--du-accent-ink); }
 @container (min-width: 560px) {
   .du-context-merged-row { grid-template-columns: 150px 1fr; gap: var(--du-space-4); }
-  .du-context-merged-from { padding-top: 3px; }
+  .du-context-merged-from { padding-top: var(--du-space-1); }
 }
-@container (max-width: 460px) {
+@container (max-width: 420px) {
   .du-context-layer-head { flex-wrap: wrap; }
   .du-context-layer-head > .du-context-grow { flex-basis: 170px; }
   .du-context-layer-head > .du-context-actions { margin-inline-start: auto; }

@@ -5,6 +5,8 @@ import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import type { Control } from "../field/Field.tsx";
+import "../styles/base.css";
+import "../styles/field.css";
 
 export interface FrameProps {
   control: Control;
@@ -41,7 +43,7 @@ export function Frame({ control, start, end, prefix, suffix, loading, onClear, m
       {prefix ? <span className="du-forms-affix is-start">{prefix}</span> : null}
       {start ? <span className="du-forms-slot">{start}</span> : null}
       {children}
-      {loading || control.busy ? <span className="du-forms-slot"><Spinner size={14} /></span> : null}
+      {loading || control.busy ? <span className="du-forms-slot"><Spinner size="sm" /></span> : null}
       {onClear && !control.disabled && !control.readOnly ? (
         <IconButton size="xs" icon="close" label={words.clear} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={onClear} className="du-forms-clear" />
       ) : null}

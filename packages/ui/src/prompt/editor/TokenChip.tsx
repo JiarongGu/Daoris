@@ -1,6 +1,7 @@
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import type { PromptToken } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import "../styles/editor.css";
 
 const icons: Record<string, IconName> = {
   file: "file", folder: "folder", image: "image", person: "person", people: "people", agent: "agent", conversation: "chat", document: "fileText", branch: "branch",
@@ -16,7 +17,7 @@ export function TokenChip({ token, plain }: { token: PromptToken; plain?: boolea
   return (
     <span className="du-prompt-token" data-kind={token.kind} data-missing={token.missing ? "" : undefined} data-plain={plain || undefined}
       title={token.missing ?? token.detail ?? token.text}>
-      {token.missing ? <Icon name="alert" size={13} /> : icon ? <Icon name={icon} size={13} /> : null}
+      {token.missing ? <Icon name="alert" size="sm" /> : icon ? <Icon name={icon} size="sm" /> : null}
       <span className="du-prompt-token-label">{token.label}</span>
       {token.missing && <span className="du-foundation-hidden">（{words.editor.missing}）</span>}
     </span>

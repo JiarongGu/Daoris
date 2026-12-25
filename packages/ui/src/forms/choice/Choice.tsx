@@ -6,6 +6,8 @@ import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { FieldInside, useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";
+import "../styles/base.css";
+import "../styles/choice.css";
 
 export interface CheckboxProps extends ControlProps {
   checked?: boolean;
@@ -111,7 +113,7 @@ export function Switch(props: SwitchProps) {
           aria-busy={ahead !== null || undefined}
           onChange={(event) => void flip(event.target.checked)}
         />
-        <i>{ahead === null ? null : <Spinner size={10} />}</i>
+        <i>{ahead === null ? null : <Spinner size="xs" />}</i>
       </span>
       {label || description ? (
         <span className="du-forms-option-words">

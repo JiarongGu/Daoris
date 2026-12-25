@@ -15,7 +15,7 @@ const placeTone: Record<NonNullable<PlaceData["state"]>, Tone> = { ready: "succe
 /** 一行小字里说清楚在哪里。 */
 export function PlaceChip({ place, onOpen }: { place: PlaceData; onOpen?: (place: string) => void }) {
   const words = useWords();
-  const body = <><Icon name={placeIcon[place.kind]} size={14} /><span>{place.name}</span>{place.state && place.state !== "ready" && <small>{words.place.states[place.state]}</small>}</>;
+  const body = <><Icon name={placeIcon[place.kind]} size="sm" /><span>{place.name}</span>{place.state && place.state !== "ready" && <small>{words.place.states[place.state]}</small>}</>;
   const title = [words.place.kinds[place.kind], place.detail].filter(Boolean).join(" · ");
   return onOpen
     ? <button type="button" className="du-operations du-operations-place" title={title} onClick={() => onOpen(place.id)}>{body}</button>
@@ -37,13 +37,13 @@ export function PlaceList({ places, value, onChange, label, disabled }: PlaceLis
   const terms = query.trim().toLowerCase();
   const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.detail, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
   return (
-    <div className="du-operations du-operations-stack" style={{ gap: 8 }}>
+    <div className="du-operations du-operations-stack" style={{ gap: "var(--du-space-2)" }}>
       {places.length > 6 && <SearchField size="sm" aria-label={words.place.find} placeholder={words.place.find} value={query} onValueChange={setQuery} />}
       <div className="du-operations-options" role="radiogroup" aria-label={label ?? words.place.choose}>
         {shown.map((place) => (
           <label key={place.id} className="du-operations-option">
             <input type="radio" name={name} value={place.id} checked={place.id === value} disabled={disabled || !!place.blocked} onChange={() => onChange(place.id)} />
-            <Icon name={placeIcon[place.kind]} size={17} />
+            <Icon name={placeIcon[place.kind]} size="md" />
             <span className="du-operations-option-words">
               <span>{place.name}{place.recommended && <Badge tone="accent">{words.recommended}</Badge>}{place.state && place.state !== "ready" && <Badge tone={placeTone[place.state]}>{words.place.states[place.state]}</Badge>}</span>
               <span>{place.blocked ?? place.problem ?? place.detail ?? words.place.about[place.kind]}</span>
@@ -103,7 +103,7 @@ export function SetupProgress({ steps, title, onRetry, onSkip, onCancel }: Setup
           return (
             <li key={step.id} data-state={step.state}>
               <span className="du-operations-steps-mark" role="img" aria-label={w.states[step.state]}>
-                {step.state === "done" ? <Icon name="check" size={14} /> : step.state === "failed" ? <Icon name="close" size={14} /> : step.state === "skipped" ? <Icon name="minus" size={14} /> : step.state === "running" ? <Spinner size={13} /> : <i />}
+                {step.state === "done" ? <Icon name="check" size="sm" /> : step.state === "failed" ? <Icon name="close" size="sm" /> : step.state === "skipped" ? <Icon name="minus" size="sm" /> : step.state === "running" ? <Spinner size="sm" /> : <i />}
               </span>
               <div>
                 <div className="du-operations-steps-line">

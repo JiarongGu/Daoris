@@ -5,13 +5,14 @@ import type { Handled, LinkState, Pairing, RemoteDevice, Tone } from "../types.t
 import { useAct } from "../parts/act.ts";
 import { Card, Countdown, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, CopyButton, Icon, Menu, Switch, Badge, extendIcons } from "../parts/shared.ts";
+import "../base.css";
 import "./remote.css";
 
 const DeviceGlyph = extendIcons({
   watch: "M7 5.6h6a1.4 1.4 0 0 1 1.4 1.4v6a1.4 1.4 0 0 1-1.4 1.4H7A1.4 1.4 0 0 1 5.6 13V7A1.4 1.4 0 0 1 7 5.6ZM7.6 5.4l.5-2.6h3.8l.5 2.6M7.6 14.6l.5 2.6h3.8l.5-2.6M10 8.2V10l1.2.9",
 });
 
-const DeviceIcon = ({ kind }: { kind: RemoteDevice["kind"] }) => <DeviceGlyph name={kind === "desktop" ? "monitor" : kind === "web" ? "globe" : kind} size={17} />;
+const DeviceIcon = ({ kind }: { kind: RemoteDevice["kind"] }) => <DeviceGlyph name={kind === "desktop" ? "monitor" : kind === "web" ? "globe" : kind} size="md" />;
 
 const reaches = ["view", "steer", "full"] as const;
 
@@ -29,7 +30,7 @@ export function LinkBanner({ link, onRetry, onLocal }: LinkBannerProps) {
   const tone: Tone = link.state === "offline" ? "danger" : link.state === "retrying" ? "warning" : "neutral";
   return (
     <div className="du-operations du-operations-link" data-tone={tone} role="status">
-      <Icon name={link.state === "offline" ? "alert" : "refresh"} size={15} spin={link.state !== "offline"} />
+      <Icon name={link.state === "offline" ? "alert" : "refresh"} size="md" spin={link.state !== "offline"} />
       <span>
         <strong>{w.links[link.state]}</strong>
         {link.problem ? <span>{link.problem}</span> : link.attempt ? <span>{w.attempt(link.attempt)}</span> : null}

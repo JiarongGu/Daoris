@@ -9,6 +9,8 @@ import { cx, isThenable } from "../../foundation/utils.ts";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu";
 import { ReaderSlot } from "../reader/slot.ts";
 import { useWords } from "../words.ts";
+import "../styles/parts.css";
+import "../styles/shelf.css";
 
 export interface ShelfAct {
   id: string;

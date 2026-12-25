@@ -54,7 +54,7 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
   // 选人的菜单：适合这个职责的在前，用不了的也列出来并说明。
   const choose = (role: CrewRole, taken: readonly string[], pick: (id: string) => void): MenuEntry[] => {
     const line = (agent: CrewAgent): MenuEntry => ({
-      id: agent.who.id, label: agent.who.name, disabled: taken.includes(agent.who.id), icon: <ParticipantMark who={agent.who} size={18} />,
+      id: agent.who.id, label: agent.who.name, disabled: taken.includes(agent.who.id), icon: <ParticipantMark who={agent.who} size="xs" />,
       description: [agent.who.maker, agent.who.model, agent.limit === "spent" ? words.limits.spent : agent.state === "off" ? w.states.off : agent.detail].filter(Boolean).join(" · "), onSelect: () => pick(agent.who.id),
     });
     const suited = agents.filter((agent) => agent.suits?.includes(role.id)), others = agents.filter((agent) => !suited.includes(agent));
@@ -63,7 +63,7 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
 
   return (
     <Card title={title ?? w.title} note={note} icon="people" flush aside={issues.some((issue) => issue.weight === "must") ? <Badge tone="danger" icon="alert">{w.notReady}</Badge> : <Badge tone="success" icon="check">{w.ready}</Badge>}>
-      {!roles.length ? <Empty art={<Icon name="people" size={24} />} title={w.none} description={w.noneDetail} /> : (
+      {!roles.length ? <Empty art={<Icon name="people" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ul className="du-operations-crew">
           {shown.map((role) => {
             const now = acting(role, agents), other = standIn(role, agents), doing = work.find((one) => one.role === role.id), own = issues.filter((issue) => issue.role === role.id);
@@ -71,7 +71,7 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
             const seat = (id: string, at: number, kind: "holders" | "backups") => {
               const agent = by.get(id), who = agent?.who ?? { id, name: id }, unable = !agent || agent.state === "off" || agent.limit === "spent", list = role[kind] ?? [];
               const active = now.some((one) => one.who.id === id);
-              const chip = <><ParticipantMark who={who} size={kind === "holders" ? 24 : 18} /><span><span>{who.name}</span>{kind === "holders" && <small>{[who.maker, who.model].filter(Boolean).join(" ")}</small>}</span>{agent && active && <i data-tone={tone[agent.state]} role="img" aria-label={w.states[agent.state]} title={w.states[agent.state]} />}</>;
+              const chip = <><ParticipantMark who={who} size={kind === "holders" ? "sm" : "xs"} /><span><span>{who.name}</span>{kind === "holders" && <small>{[who.maker, who.model].filter(Boolean).join(" ")}</small>}</span>{agent && active && <i data-tone={tone[agent.state]} role="img" aria-label={w.states[agent.state]} title={w.states[agent.state]} />}</>;
               const props = { className: cx("du-operations-seat", kind === "backups" && "is-backup"), "data-unable": unable || undefined, "data-active": active || undefined };
               if (!onChange) return <li key={id}>{onOpenAgent ? <button type="button" {...props} onClick={() => onOpenAgent(who)}>{chip}</button> : <span {...props}>{chip}</span>}</li>;
               return (
@@ -105,8 +105,8 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
                   )}
                 </div>
                 <div className="du-operations-crew-now">
-                  {other && <span data-tone="warning"><Icon name="swap" size={13} />{role.holders.length ? w.standing(other.who.name, nameOf(role.holders[0])) : w.covering(other.who.name)}</span>}
-                  {own.map((issue) => <span key={issue.kind + (issue.other ?? "")} data-tone={issue.weight === "must" ? "danger" : "warning"}><Icon name="alert" size={13} />{say(issue)}</span>)}
+                  {other && <span data-tone="warning"><Icon name="swap" size="sm" />{role.holders.length ? w.standing(other.who.name, nameOf(role.holders[0])) : w.covering(other.who.name)}</span>}
+                  {own.map((issue) => <span key={issue.kind + (issue.other ?? "")} data-tone={issue.weight === "must" ? "danger" : "warning"}><Icon name="alert" size="sm" />{say(issue)}</span>)}
                   {doing && <span data-tone={doing.live ? "accent" : "neutral"}>{doing.live && <i className="du-operations-pulse" />}{doing.text}</span>}
                 </div>
               </li>
@@ -136,7 +136,7 @@ export function BatonTrack({ legs, label, current, column, onOpen }: BatonTrackP
       {legs.map((leg) => {
         const body = (
           <>
-            <ParticipantMark who={leg.who} size={26} />
+            <ParticipantMark who={leg.who} size="sm" />
             <span className="du-operations-baton-words">
               <span><strong>{leg.role}</strong>{leg.who.name !== leg.role && <small>{leg.who.name}</small>}</span>
               {leg.text && <span>{leg.text}</span>}
@@ -147,7 +147,7 @@ export function BatonTrack({ legs, label, current, column, onOpen }: BatonTrackP
         return (
           <li key={leg.id} data-state={leg.state} data-current={leg.id === current || undefined} aria-current={leg.state === "now" ? "step" : undefined}>
             {onOpen ? <button type="button" onClick={() => onOpen(leg.id)}>{body}</button> : <div>{body}</div>}
-            <span className="du-operations-baton-link" aria-hidden="true"><Icon name={leg.state === "returned" ? "undo" : "chevronRight"} size={14} /></span>
+            <span className="du-operations-baton-link" aria-hidden="true"><Icon name={leg.state === "returned" ? "undo" : "chevronRight"} size="sm" /></span>
           </li>
         );
       })}

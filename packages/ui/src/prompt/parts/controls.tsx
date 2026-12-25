@@ -20,7 +20,7 @@ export function SwitchRow({ label, detail, icon, on, onChange, unavailable }: Sw
   return (
     <button type="button" role="switch" aria-checked={on} aria-disabled={unavailable ? true : undefined} aria-describedby={note ? id : undefined} aria-label={label}
       className="du-prompt-switch-row" onClick={() => { if (!unavailable) onChange(!on); }}>
-      {icon && <Icon name={icon} size={17} />}
+      {icon && <Icon name={icon} size="md" />}
       <span className="du-prompt-switch-text"><span>{label}</span>{note && <small id={id}>{note}</small>}</span>
       <span className="du-prompt-switch" aria-hidden="true" />
     </button>

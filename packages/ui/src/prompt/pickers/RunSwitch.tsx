@@ -32,7 +32,7 @@ export interface RunSwitchProps {
 export function RunSwitch({ label, name, next, hint, open = false, onOpen, effort, lead }: RunSwitchProps) {
   const words = usePromptWords(), moving = !!next && next.name !== name;
   const { now, strayed, ...level } = effort ?? {}, waits = !!next && !!effort && (moving || now !== effort.value), off = waits || now !== undefined && now !== effort?.value ? undefined : strayed;
-  const mark = next?.arriving ? <Spinner size={14} /> : "clock" as const;
+  const mark = next?.arriving ? <Spinner size="sm" /> : "clock" as const;
   const named = (id: string | undefined) => effortName(words, effort?.efforts ?? [], id);
   return (
     <span role="group" aria-label={label} className="du-prompt-run-switch">

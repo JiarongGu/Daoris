@@ -5,6 +5,7 @@ import type { Checkpoint, Handled, RewindScope, Stage } from "../types.ts";
 import { useAct } from "../parts/act.ts";
 import { Card, Delta, Elapsed, Problem, When } from "../parts/bits.tsx";
 import { Button, DialogClose, Dialog, Icon, IconButton, ParticipantMark, RadioGroup, Empty } from "../parts/shared.ts";
+import "../base.css";
 import "./run.css";
 
 export interface StageTrackProps {
@@ -25,11 +26,11 @@ export function StageTrack({ stages, label, current, onOpen }: StageTrackProps) 
           const body = (
             <>
               <span className="du-operations-stage-mark" aria-hidden="true">
-                {stage.state === "done" ? <Icon name="check" size={12} /> : stage.state === "failed" ? <Icon name="close" size={12} /> : stage.state === "blocked" ? <Icon name="lock" size={11} /> : stage.state === "skipped" ? <Icon name="minus" size={12} /> : at + 1}
+                {stage.state === "done" ? <Icon name="check" size="xs" /> : stage.state === "failed" ? <Icon name="close" size="xs" /> : stage.state === "blocked" ? <Icon name="lock" size="xs" /> : stage.state === "skipped" ? <Icon name="minus" size="xs" /> : at + 1}
               </span>
               <span className="du-operations-stage-words">
                 <span>{stage.title}<span className="du-foundation-hidden">{words.stageStates[stage.state]}</span></span>
-                <small>{stage.who && <ParticipantMark who={stage.who} size={14} />}{stage.detail ?? stage.who?.name ?? words.stageStates[stage.state]}{stage.startedAt !== undefined && <> · <Elapsed from={stage.startedAt} to={stage.endedAt} live={stage.state === "now"} /></>}</small>
+                <small>{stage.who && <ParticipantMark who={stage.who} size="xs" />}{stage.detail ?? stage.who?.name ?? words.stageStates[stage.state]}{stage.startedAt !== undefined && <> · <Elapsed from={stage.startedAt} to={stage.endedAt} live={stage.state === "now"} /></>}</small>
               </span>
             </>
           );
@@ -61,13 +62,13 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
   const ask = (point: Checkpoint) => { act.clear(); setScope("both"); setAsked(point); setOpen(true); };
   return (
     <Card title={w.title} note={w.note} icon="history" flush>
-      {!checkpoints.length ? <Empty art={<Icon name="history" size={24} />} title={w.none} description={w.noneDetail} /> : (
+      {!checkpoints.length ? <Empty art={<Icon name="history" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ol className="du-operations-points">
           {checkpoints.map((point) => (
             <li key={point.id} data-current={point.id === current || undefined}>
               <i aria-hidden="true" />
               <div>
-                <span className="du-operations-points-title">{point.title}{point.kept && <Icon name="bookmark" size={13} label={w.kept} />}</span>
+                <span className="du-operations-points-title">{point.title}{point.kept && <Icon name="bookmark" size="sm" label={w.kept} />}</span>
                 <small><When at={point.at} />{point.changes && <Delta {...point.changes} />}{point.locked && <span>{point.locked}</span>}</small>
               </div>
               <div className="du-operations-points-acts">

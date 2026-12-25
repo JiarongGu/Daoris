@@ -149,9 +149,9 @@ export function VersionHistory({ versions, value, onChange, onRestore, onCompare
               </div>
               {(version.summary || from) && <p>{from ? t.version.restoredFrom(versionNumber(versions, from)) : version.summary}</p>}
               {version.request && <blockquote>{version.request}</blockquote>}
-              {version.problem && <p className="du-artifacts-history-problem"><Icon name="alert" size={13} />{version.problem}</p>}
+              {version.problem && <p className="du-artifacts-history-problem"><Icon name="alert" size="sm" />{version.problem}</p>}
               <div className="du-artifacts-history-meta">
-                {version.by && <Byline actor={version.by} size={16} />}
+                {version.by && <Byline actor={version.by} size="xs" />}
                 {version.at !== undefined && <Time at={version.at} />}
                 {version.changes && <ChangeCount {...version.changes} />}
               </div>

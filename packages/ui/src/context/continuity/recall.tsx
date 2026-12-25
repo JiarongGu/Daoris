@@ -14,7 +14,9 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Marked, Meta, Moment, Notice, Section, Skeleton } from "../parts/basics.tsx";
 import { Segments } from "../parts/fields.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
+import "../parts/parts.css";
 import "./continuity.css";
+import "../rail/rail.css";
 
 export interface ContinuityBriefProps extends RootProps {
   /** 离开了多少毫秒。 */
@@ -57,12 +59,12 @@ export function ContinuityBrief({ away, text, needs = [], done = [], changed = [
           const all = wide.has(key) || items.length <= limit + 1;
           return (
             <div key={key} data-kind={key}>
-              <h3><Icon name={icon} size={15} />{title}<span className="du-context-count">{items.length}</span></h3>
+              <h3><Icon name={icon} size="md" />{title}<span className="du-context-count">{items.length}</span></h3>
               <ul>
                 {(all ? items : items.slice(0, limit)).map((item) => (
                   <li key={item.id}>
                     {onOpen ? <button type="button" className="du-context-brief-item" onClick={() => onOpen(item)}>{item.title}</button> : <span>{item.title}</span>}
-                    {item.from !== undefined && item.to !== undefined && <span className="du-context-shift"><s>{item.from}</s><Icon name="arrowRight" size={13} /><span>{item.to}</span></span>}
+                    {item.from !== undefined && item.to !== undefined && <span className="du-context-shift"><s>{item.from}</s><Icon name="arrowRight" size="sm" /><span>{item.to}</span></span>}
                     <Meta>{item.note && <span>{item.note}</span>}{item.by && <ActorName actor={item.by} mark={false} />}{item.at !== undefined && <Moment at={item.at} />}</Meta>
                   </li>
                 ))}
@@ -95,7 +97,7 @@ export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className
   const kinds = [...new Set(sorted.map((each) => each.kind))];
   const gaps = new Map<string, number>();
   sorted.forEach((each, at) => { const next = sorted[at + 1]; if (next) { const days = daysApart(toTime(next.at), toTime(each.at)); if (days >= gapDays) gaps.set(each.id, days); } });
-  if (milestones.length === 0) return <Section id={id} className={className} title={w.title}><Empty art={<Icon name="history" size={24} />} title={w.empty} /></Section>;
+  if (milestones.length === 0) return <Section id={id} className={className} title={w.title}><Empty art={<Icon name="history" size="xl" />} title={w.empty} /></Section>;
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
       {kinds.length > 1 && <Segments label={common.filter} value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value] }))]} />}
@@ -105,7 +107,7 @@ export function ContinuityTimeline({ milestones, onOpen, gapDays = 10, className
           <ol className="du-context-rail">
             {items.map((each) => (
               <li key={each.id}>
-                <span className="du-context-rail-dot" data-kind={each.kind}><Icon name={milestoneIcon[each.kind]} size={14} label={w.kinds[each.kind]} /></span>
+                <span className="du-context-rail-dot" data-kind={each.kind}><Icon name={milestoneIcon[each.kind]} size="sm" label={w.kinds[each.kind]} /></span>
                 {onOpen ? <button type="button" className="du-context-brief-item" onClick={() => onOpen(each)}>{each.title}</button> : <span>{each.title}</span>}
                 {each.note && <p className="du-context-note">{each.note}</p>}
                 <Meta>{each.by && <ActorName actor={each.by} />}<Moment at={each.at} /></Meta>
@@ -173,7 +175,7 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
   return (
     <Section id={id} className={className} title={w.title}>
       <div className="du-context-search">
-        <Icon name="search" size={16} />
+        <Icon name="search" size="md" />
         <input role="combobox" aria-expanded={shown.length > 0} aria-controls={list} aria-activedescendant={shown.length ? `${list}-${active}` : undefined} aria-label={w.label} aria-busy={state.busy || undefined} placeholder={w.placeholder} autoComplete="off" spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (isComposing(event)) return;
@@ -194,11 +196,11 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
       {state.error && <Notice tone="danger" live actions={<Button size="sm" onClick={() => setAgain(again + 1)}>{common.retry}</Button>}>{state.error}</Notice>}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       <span role="status" className="du-foundation-hidden">{state.busy ? w.searching : found && w.found(hits.length)}</span>
-      {!query.trim() ? <p className="du-context-note">{w.start}</p> : !found && state.busy ? <Skeleton rows={3} /> : found && hits.length === 0 && !state.busy ? <Empty art={<Icon name="search" size={24} />} title={w.none} description={w.noneHint} /> : shown.length > 0 && (
+      {!query.trim() ? <p className="du-context-note">{w.start}</p> : !found && state.busy ? <Skeleton rows={3} /> : found && hits.length === 0 && !state.busy ? <Empty art={<Icon name="search" size="xl" />} title={w.none} description={w.noneHint} /> : shown.length > 0 && (
         <div ref={rows} role="listbox" id={list} aria-label={w.title} className="du-context-lines" data-busy={state.busy || undefined}>
           {shown.map((hit, index) => (
             <div key={hit.id} role="option" id={`${list}-${index}`} aria-selected={index === active} data-active={index === active || undefined} className="du-context-recall" onPointerMove={() => { if (index !== active) setAt(index); }} onClick={() => onOpen(hit)}>
-              <Icon name={recallIcon[hit.kind]} size={16} className="du-context-faint" />
+              <Icon name={recallIcon[hit.kind]} size="md" className="du-context-faint" />
               <div className="du-context-grow">
                 <div className="du-context-row"><span className="du-context-strong du-context-clip"><Marked text={hit.title} query={found?.query} /></span></div>
                 <p className="du-context-recall-text"><Marked text={hit.text} query={found?.query} /></p>

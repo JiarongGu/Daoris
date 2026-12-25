@@ -12,6 +12,8 @@ import type { DeveloperSize } from "../core/text.ts";
 import { useControlled } from "../hooks/basics.ts";
 import { useWords } from "../words.ts";
 import { TerminalView, useTerminalBuffer, useTerminalReading } from "./TerminalView.tsx";
+import "../styles/base.css";
+import "../styles/terminal.css";
 
 export type CommandState = "queued" | "running" | "done" | "failed" | "stopped" | "timeout" | "refused";
 
@@ -66,7 +68,7 @@ export function CommandCard({
     <article className={cx("du-developer-command", className)} data-state={state} data-open={open || undefined} aria-label={words.commandOf(command)}>
       <header>
         <button type="button" className="du-developer-command-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="du-developer-command-state">{going ? <Spinner size={15} /> : <Icon name={ICONS[state] ?? "terminal"} size={16} />}</span>
+          <span className="du-developer-command-state">{going ? <Spinner size="md" /> : <Icon name={ICONS[state] ?? "terminal"} size="md" />}</span>
           <span className="du-developer-command-text">
             {run.purpose && <strong>{run.purpose}</strong>}
             <CodeText value={open || lines === 1 ? command.split("\n")[0] : `${command.split("\n")[0]} …`} language="shell" />
@@ -74,7 +76,7 @@ export function CommandCard({
           <span className="du-developer-command-facts">
             <span role="status">{words.commandStates[state]}{state === "failed" && run.exitCode !== undefined && ` ${words.exitCode(run.exitCode)}`}</span>
             {run.startedAt !== undefined && (going || run.endedAt !== undefined) && <Duration since={run.startedAt} until={going ? undefined : run.endedAt} />}
-            <Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+            <Icon name={open ? "chevronUp" : "chevronDown"} size="sm" />
           </span>
         </button>
         <span className="du-developer-tools">
@@ -88,7 +90,7 @@ export function CommandCard({
       {open && (
         <div className="du-developer-command-body">
           {lines > 1 && <pre className="du-developer-command-script" tabIndex={0}>{command.split("\n").map((line, index) => <CodeText key={index} value={line} language="shell" />)}</pre>}
-          {run.cwd && <p className="du-developer-command-cwd"><Icon name="folder" size={12} />{run.cwd}</p>}
+          {run.cwd && <p className="du-developer-command-cwd"><Icon name="folder" size="xs" />{run.cwd}</p>}
           {!buffer.empty ? (
             <TerminalView
               reading={reading} toolbar="over" variant="bare" size={size} fit={fit} state={going ? "running" : "idle"} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl}

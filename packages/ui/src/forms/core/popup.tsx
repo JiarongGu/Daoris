@@ -2,6 +2,7 @@ import type { AriaRole, CSSProperties, ReactNode, Ref, RefObject } from "react";
 import { useFloat, type FloatClose } from "../../foundation/float.ts";
 import type { Align, Box, Side } from "../../foundation/place.ts";
 import { cx, useMergedRef } from "./base.ts";
+import "../styles/base.css";
 
 /** 一个词写清楚在哪一边、怎么对齐。 */
 export type Placement = "bottom-start" | "bottom-end" | "bottom" | "top-start" | "top-end" | "top";

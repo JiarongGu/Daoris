@@ -1,5 +1,3 @@
-import "./foundation/tokens.css";
-
 export * as Foundation from "./foundation/index.ts";
 export * as Forms from "./forms/index.ts";
 export * as Navigation from "./navigation/index.ts";

@@ -1,22 +1,20 @@
-.du-prompt-requests { display: flex; flex-direction: column; gap: 10px; min-width: 0; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-md); line-height: 1.5; }
+.du-prompt-requests { display: flex; flex-direction: column; gap: var(--du-space-2h); min-width: 0; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-md); line-height: var(--du-leading-normal); }
 .du-prompt-requests *, .du-prompt-requests *::before, .du-prompt-requests *::after { box-sizing: border-box; }
-.du-prompt-requests > header { display: flex; align-items: center; gap: 8px; }
+.du-prompt-requests > header { display: flex; align-items: center; gap: var(--du-space-2); }
 .du-prompt-requests > header h2 { margin: 0; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); }
 .du-prompt-requests > header small { margin-inline-start: auto; color: var(--du-faint); font-size: var(--du-text-xs); }
 /* 键盘到了这里，这句提示才有用 */
 .du-prompt-requests:not(:focus-within) > header small { visibility: hidden; }
-.du-prompt-requests > ol { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.du-prompt-requests > ol { display: flex; flex-direction: column; gap: var(--du-space-1h); margin: 0; padding: 0; list-style: none; }
 .du-prompt-requests > ol > li { min-width: 0; }
 
-.du-prompt-requests-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; margin: 0; padding: 7px 14px; border: 1px solid var(--du-line); border-radius: 14px; outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; text-align: start; transition: background-color var(--du-fast), border-color var(--du-fast); }
+.du-prompt-requests-line { display: flex; align-items: center; gap: var(--du-space-2h); width: 100%; min-height: var(--du-control-lg); margin: 0; padding: var(--du-space-2) var(--du-space-3h); border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); outline: none; background-color: var(--du-surface); color: var(--du-ink); cursor: pointer; font: inherit; text-align: start; transition: background-color var(--du-fast), border-color var(--du-fast); }
 .du-prompt-requests-line:hover { background-color: var(--du-hover); }
 .du-prompt-requests-line:focus-visible { border-color: var(--du-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--du-accent) 25%, transparent); }
 .du-prompt-requests-words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.du-prompt-requests-words > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.du-prompt-requests-words b { overflow: hidden; min-width: 0; font-weight: var(--du-weight-medium, 500); text-overflow: ellipsis; white-space: nowrap; }
+.du-prompt-requests-words > span { display: flex; align-items: baseline; gap: var(--du-space-2); min-width: 0; }
+.du-prompt-requests-words b { overflow: hidden; min-width: 0; font-weight: var(--du-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .du-prompt-requests-words em { flex: none; color: var(--du-warning-ink); font-size: var(--du-text-xs); font-style: normal; }
 .du-prompt-requests-words small { overflow: hidden; color: var(--du-subtle); font-size: var(--du-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .du-prompt-requests-line time { flex: none; color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
 .du-prompt-requests-line time[data-soon] { color: var(--du-warning-ink); }
-
-@media (pointer: coarse) { .du-prompt-requests-line { min-height: 54px; } }

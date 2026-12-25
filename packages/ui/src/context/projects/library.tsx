@@ -1,3 +1,4 @@
+import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AvatarGroup } from "../../foundation/avatar.tsx";
 import { Empty } from "../../foundation/empty.tsx";
@@ -17,6 +18,7 @@ import { Confirm } from "../parts/dialog.tsx";
 import { SearchField, Segments } from "../parts/fields.tsx";
 import { Choice, MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import type { Project } from "./types.ts";
+import "../parts/parts.css";
 import "./projects.css";
 
 export type ProjectTab = "active" | "pinned" | "shared" | "archived";
@@ -48,8 +50,8 @@ function useProjectMenu(project: Project, actions: ProjectActions, run: (action:
   ];
 }
 
-export function ProjectMark({ project, size = 34 }: { project: Pick<Project, "id" | "name" | "hue">; size?: number }) {
-  return <span className="du-context-project-mark" aria-hidden="true" style={{ ...hueStyle(project.hue ?? hueOf(project.id)), width: size, height: size, fontSize: size * 0.46 }}>{[...project.name.trim()][0]?.toUpperCase() ?? "·"}</span>;
+export function ProjectMark({ project, size = "md" }: { project: Pick<Project, "id" | "name" | "hue">; size?: AvatarSize }) {
+  return <Avatar decorative shape="square" name={project.name} hue={project.hue ?? hueOf(project.id)} size={size} />;
 }
 
 export interface ProjectCardProps extends RootProps, ProjectActions {
@@ -78,18 +80,18 @@ export function ProjectCard({ project, view = "grid", query, current, className,
           {actions.onOpen
             ? <button type="button" className="du-context-cover" aria-current={current || undefined} onClick={() => actions.onOpen!(project)}><Marked text={project.name} query={query} /></button>
             : <Marked text={project.name} query={query} />}
-          {project.pinned && <Icon name="pin" size={13} label={w.pinnedTab} />}
+          {project.pinned && <Icon name="pin" size="sm" label={w.pinnedTab} />}
         </h3>
         {project.description && <p><Marked text={project.description} query={query} /></p>}
       </div>
       <Meta className="du-context-project-facts">
         {project.running ? <Badge tone="accent" icon={<i className="du-context-pulse" />}>{w.running(project.running)}</Badge> : null}
-        {facts.map(([icon, count, say]) => count ? <span key={icon} title={say(count)} className="du-context-num"><Icon name={icon} size={13} />{view === "grid" ? count : say(count)}<span className="du-foundation-hidden">{view === "grid" ? say(count) : ""}</span></span> : null)}
+        {facts.map(([icon, count, say]) => count ? <span key={icon} title={say(count)} className="du-context-num"><Icon name={icon} size="sm" />{view === "grid" ? count : say(count)}<span className="du-foundation-hidden">{view === "grid" ? say(count) : ""}</span></span> : null)}
         {project.updatedAt !== undefined && <Moment at={project.updatedAt} />}
       </Meta>
       {project.members && project.members.length > 1 && (
-        <AvatarGroup className="du-context-faces" label={w.members(project.members.length)} role="img" title={project.members.map((member) => member.name).join("、")} max={3} size={20}>
-          {project.members.map((member) => <ActorMark key={member.id} actor={member} size={20} />)}
+        <AvatarGroup className="du-context-faces" label={w.members(project.members.length)} role="img" title={project.members.map((member) => member.name).join("、")} max={3} size="xs">
+          {project.members.map((member) => <ActorMark key={member.id} actor={member} size="xs" />)}
         </AvatarGroup>
       )}
       <div className="du-context-over du-context-project-menu"><MenuButton label={`${project.name}，${common.more}`} entries={menu} busy={task.pending} /></div>
@@ -160,8 +162,8 @@ export function ProjectLibrary({
             {shown.map((project) => <div role="listitem" key={project.id}><ProjectCard {...handlers} project={project} view={look} query={query} current={project.id === currentId} /></div>)}
           </div>
         ) : query
-          ? <Empty art={<Icon name="search" size={24} />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => setQuery("")}>{common.clearSearch}</Button>} />
-          : <Empty art={<Icon name={tab === "archived" ? "archive" : "folder"} size={24} />} title={none} description={tab === "active" && w.emptyHint} actions={tab === "active" && onCreate && <Button size="sm" icon="plus" onClick={onCreate}>{w.create}</Button>} />}
+          ? <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => setQuery("")}>{common.clearSearch}</Button>} />
+          : <Empty art={<Icon name={tab === "archived" ? "archive" : "folder"} size="xl" />} title={none} description={tab === "active" && w.emptyHint} actions={tab === "active" && onCreate && <Button size="sm" icon="plus" onClick={onCreate}>{w.create}</Button>} />}
       </Load>
     </section>
   );
@@ -205,14 +207,14 @@ export function ProjectHeader({ project, onBack, onChange, onManageAccess, child
     <header id={id} className={cx("du-context", "du-context-project-header", className)}>
       {onBack && <Button size="sm" variant="ghost" icon="arrowLeft" onClick={onBack} className="du-context-project-back">{w.back}</Button>}
       <div className="du-context-project-title">
-        <ProjectMark project={project} size={44} />
+        <ProjectMark project={project} size="lg" />
         <div className="du-context-grow">
           {editing === "name" ? field("name", w.name) : (
-            <h1>{canEdit ? <button type="button" className="du-context-editable" title={w.rename} onClick={() => start("name")}>{project.name}<Icon name="edit" size={14} /></button> : project.name}</h1>
+            <h1>{canEdit ? <button type="button" className="du-context-editable" title={w.rename} onClick={() => start("name")}>{project.name}<Icon name="edit" size="sm" /></button> : project.name}</h1>
           )}
           {editing === "description" ? field("description", w.goal) : (
             canEdit
-              ? <button type="button" className={cx("du-context-editable", "du-context-note", !project.description && "du-context-faint")} onClick={() => start("description")}>{project.description || w.addGoal}<Icon name="edit" size={13} /></button>
+              ? <button type="button" className={cx("du-context-editable", "du-context-note", !project.description && "du-context-faint")} onClick={() => start("description")}>{project.description || w.addGoal}<Icon name="edit" size="sm" /></button>
               : project.description && <p className="du-context-note">{project.description}</p>
           )}
         </div>

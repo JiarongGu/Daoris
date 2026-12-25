@@ -10,6 +10,7 @@ import { useDocumentWords } from "../words.tsx";
 import { Blocks } from "./blocks.tsx";
 import { ArticleContext, type CitationStyle } from "./context.ts";
 import "./notes.css";
+import "../pages/paged-article.css";
 
 /* ---------- 脚注 ---------- */
 
@@ -98,7 +99,7 @@ export interface SourceCardProps extends Omit<HTMLAttributes<HTMLElement>, "onSe
 export function SourceCard({ source, number, onOpen, lines = 4, className, ...rest }: SourceCardProps) {
   const words = useDocumentWords();
   const detail = [source.authors?.join("、"), source.date].filter(Boolean).join(" · ");
-  const title = <>{source.title}{source.href && <Icon name="external" size={13} />}</>;
+  const title = <>{source.title}{source.href && <Icon name="external" size="sm" />}</>;
   return (
     <article {...rest} className={cx("du-documents-source", className)}>
       <div className="du-documents-source-site">

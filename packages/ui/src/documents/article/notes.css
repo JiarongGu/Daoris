@@ -18,7 +18,7 @@
   color: var(--du-accent-ink);
   cursor: pointer;
   font: inherit;
-  line-height: 1.4;
+  line-height: var(--du-leading-dense);
   font-variant-numeric: tabular-nums;
 }
 
@@ -90,7 +90,7 @@
   display: flex;
   align-items: center;
   gap: var(--du-space-1);
-  margin: -4px -6px var(--du-space-1h);
+  margin: calc(var(--du-space-1) * -1) calc(var(--du-space-1h) * -1) var(--du-space-1h);
   color: var(--du-subtle);
   font-size: var(--du-text-xs);
   font-variant-numeric: tabular-nums;
@@ -110,7 +110,7 @@
   min-width: 0;
   font-family: var(--du-font);
   font-size: var(--du-text-sm);
-  line-height: 1.55;
+  line-height: var(--du-leading-normal);
   text-indent: 0;
 }
 
@@ -132,11 +132,11 @@
 .du-documents-source-icon {
   display: grid;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--du-icon-lg);
+  height: var(--du-icon-lg);
   place-items: center;
   border-radius: var(--du-radius-xs);
-  font-size: 11px;
+  font-size: var(--du-text-2xs);
   font-weight: var(--du-weight-strong);
   line-height: 1;
 }
@@ -154,10 +154,10 @@
 
 .du-documents-source-title {
   display: inline;
-  margin-top: 2px;
+  margin-top: var(--du-space-half);
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background: none;
   color: var(--du-ink);
   font: inherit;
@@ -168,7 +168,7 @@
 }
 
 .du-documents-source-title > svg {
-  margin-inline-start: 4px;
+  margin-inline-start: var(--du-space-1);
   color: var(--du-faint);
   vertical-align: -1px;
 }
@@ -241,7 +241,7 @@
   --_gap: 0.5em;
   color: var(--du-subtle);
   font-size: 0.875em;
-  line-height: 1.7;
+  line-height: var(--du-leading);
 }
 
 .du-documents-footnotes > ol > li {

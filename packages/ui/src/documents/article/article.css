@@ -5,7 +5,7 @@
 */
 
 .du-documents-prose {
-  --_size: calc(16px * var(--du-scale, 1) * var(--_zoom, 1));
+  --_size: calc(16px * var(--du-scale) * var(--_zoom, 1));
   --_leading: 1.8;
   --_gap: 1.05em;
   --_line: 42em;
@@ -61,12 +61,12 @@
   position: relative;
   color: var(--du-ink);
   font-weight: var(--du-weight-strong);
-  line-height: 1.38;
+  line-height: var(--du-leading-dense);
   text-wrap: balance;
   scroll-margin-top: 4em;
 }
 
-.du-documents-prose :where(h1) { font-size: 1.95em; letter-spacing: -0.012em; line-height: 1.28; }
+.du-documents-prose :where(h1) { font-size: 1.95em; letter-spacing: -0.012em; line-height: var(--du-leading-tight); }
 .du-documents-prose :where(h2) { font-size: 1.42em; letter-spacing: -0.006em; }
 .du-documents-prose :where(h3) { font-size: 1.18em; }
 .du-documents-prose :where(h4) { font-size: 1.04em; }
@@ -81,7 +81,7 @@
 
 /* 单独打开的一篇：标题在页面里降了级，看起来仍是它自己的大小 */
 .du-documents-prose[data-titles="own"] :where([data-level]) { color: var(--du-ink); font-size: 1em; }
-.du-documents-prose[data-titles="own"] :where([data-level="1"]) { font-size: 1.47em; line-height: 1.32; }
+.du-documents-prose[data-titles="own"] :where([data-level="1"]) { font-size: 1.47em; line-height: var(--du-leading-tight); }
 .du-documents-prose[data-titles="own"] :where([data-level="2"]) { font-size: 1.2em; }
 .du-documents-prose[data-titles="own"] :where([data-level="3"]) { font-size: 1.07em; }
 
@@ -167,21 +167,21 @@
 .du-documents-inline-mark {
   padding-inline: 0.12em;
   border-radius: 0.2em;
-  background-color: light-dark(#fbeaa8, #5a4a18);
+  background-color: var(--du-found);
   color: inherit;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
-.du-documents-prose :where([data-align="center"]) { text-align: center; }
-.du-documents-prose :where([data-align="right"]) { text-align: end; }
+.du-documents-prose [data-align="center"] { text-align: center; }
+.du-documents-prose [data-align="right"] { text-align: end; }
 
 /* 文档自己带着的修订 */
 .du-documents-inline-added { color: var(--du-success-ink); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .du-documents-inline-removed { color: var(--du-danger-ink); }
 
 .du-documents-prose :where(a:not([class])) {
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   color: var(--du-accent-ink);
   text-decoration: underline;
   text-decoration-color: var(--du-accent-line);
@@ -392,7 +392,7 @@
   width: 0.5em;
   height: 1em;
   margin-inline-start: 0.15em;
-  border-radius: 1px;
+  border-radius: var(--du-radius-xs);
   background-color: var(--du-accent);
   content: "";
   vertical-align: -0.14em;
@@ -407,10 +407,10 @@
 /* ---------- 标注 ---------- */
 
 .du-documents-mark {
-  --_tint: light-dark(#ffe58a, #6b5615);
-  --_edge: light-dark(#d9a700, #e4bd45);
+  --_tint: var(--du-hue-2-soft);
+  --_edge: var(--du-hue-2);
 
-  border-radius: 2px;
+  border-radius: var(--du-radius-xs);
   background-color: color-mix(in srgb, var(--_tint) 62%, transparent);
   color: inherit;
   text-decoration: none;
@@ -419,10 +419,10 @@
   transition: background-color var(--du-fast) var(--du-ease);
 }
 
-.du-documents-mark[data-tone="green"] { --_tint: light-dark(#bfe6b5, #2f5b35); --_edge: light-dark(#4c9a3f, #86c98a); }
-.du-documents-mark[data-tone="blue"] { --_tint: light-dark(#bcdcf7, #26527a); --_edge: light-dark(#3f86c4, #84b8e6); }
-.du-documents-mark[data-tone="pink"] { --_tint: light-dark(#fbcbd9, #6f3048); --_edge: light-dark(#d05a83, #ec9ab6); }
-.du-documents-mark[data-tone="purple"] { --_tint: light-dark(#dccff5, #4b3b75); --_edge: light-dark(#8762c9, #b8a0ea); }
+.du-documents-mark[data-tone="green"] { --_tint: var(--du-hue-4-soft); --_edge: var(--du-hue-4); }
+.du-documents-mark[data-tone="blue"] { --_tint: var(--du-hue-5-soft); --_edge: var(--du-hue-5); }
+.du-documents-mark[data-tone="pink"] { --_tint: var(--du-hue-8-soft); --_edge: var(--du-hue-8); }
+.du-documents-mark[data-tone="purple"] { --_tint: var(--du-hue-6-soft); --_edge: var(--du-hue-6); }
 
 .du-documents-mark[data-du-mark] { cursor: pointer; }
 
@@ -474,7 +474,7 @@
 }
 
 ::highlight(du-documents-pending) {
-  background-color: light-dark(#f3d6c8, #5c3526);
+  background-color: var(--du-hue-1-soft);
 }
 
 /* 刚跳到的地方亮一下 */
@@ -483,8 +483,8 @@
 }
 
 @keyframes du-documents-flash {
-  0%, 35% { background-color: var(--du-accent-soft); box-shadow: 0 0 0 6px var(--du-accent-soft); border-radius: 3px; }
-  100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; border-radius: 3px; }
+  0%, 35% { background-color: var(--du-accent-soft); box-shadow: 0 0 0 6px var(--du-accent-soft); border-radius: var(--du-radius-xs); }
+  100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; border-radius: var(--du-radius-xs); }
 }
 
 @media (prefers-reduced-motion: reduce) {

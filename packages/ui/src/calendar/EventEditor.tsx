@@ -12,6 +12,8 @@ import { isComposing } from "./parts/hooks.ts";
 import { useCalendarSettings } from "./parts/settings.tsx";
 import { RecurrenceField } from "./Recurrence.tsx";
 import { dayAt, spanText, type Resource } from "./scheduler/shared.tsx";
+import "./styles/base.css";
+import "./styles/schedule.css";
 
 const HUES: { hue: EventHue; name: string }[] = [
   { hue: 1, name: "陶土" }, { hue: 2, name: "琥珀" }, { hue: 3, name: "橄榄" }, { hue: 4, name: "松绿" },
@@ -123,7 +125,7 @@ export function EventEditor(props: EventEditorProps) {
           <label className="du-calendar-check"><input type="checkbox" checked={!!draft.free} onChange={(event) => change({ free: event.target.checked || undefined })} />不占用时间</label>
         </div>
         {conflicts.length > 0 && (
-          <p className="du-calendar-editor-conflict"><Icon name="warning" size={14} />
+          <p className="du-calendar-editor-conflict"><Icon name="warning" size="sm" />
             与{conflicts.slice(0, 2).map((item) => `“${eventTitle(item.event)}”`).join("、")}{conflicts.length > 2 ? `等 ${conflicts.length} 项` : ""}时间重叠
           </p>
         )}
@@ -152,7 +154,7 @@ export function EventEditor(props: EventEditorProps) {
       }}>
         {HUES.map(({ hue, name }) => (
           <button key={hue} type="button" role="radio" aria-checked={(draft.hue ?? 1) === hue} tabIndex={(draft.hue ?? 1) === hue ? 0 : -1} aria-label={name} title={name} data-hue={hue} onClick={() => change({ hue })}>
-            {(draft.hue ?? 1) === hue && <Icon name="check" size={12} />}
+            {(draft.hue ?? 1) === hue && <Icon name="check" size="xs" />}
           </button>
         ))}
       </div>
@@ -238,10 +240,10 @@ export function EventDetails({ occurrence, zone, clock = 24, resources, readOnly
         <p className="du-calendar-details-tags">
           {event.status && event.status !== "confirmed" && <span data-status={event.status}>{STATUSES.find((status) => status.value === event.status)?.label}</span>}
           {event.free && <span>不占用时间</span>}
-          {event.locked && <span><Icon name="lock" size={11} />不能修改</span>}
+          {event.locked && <span><Icon name="lock" size="xs" />不能修改</span>}
         </p>
       )}
-      {lines.length > 0 && <ul>{lines.map(([icon, content]) => <li key={icon}><Icon name={icon} size={15} /><span>{content}</span></li>)}</ul>}
+      {lines.length > 0 && <ul>{lines.map(([icon, content]) => <li key={icon}><Icon name={icon} size="md" /><span>{content}</span></li>)}</ul>}
       {children}
       {!fixed && (onEdit || onDuplicate || onRemove) && (
         <footer>

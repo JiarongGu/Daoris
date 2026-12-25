@@ -6,6 +6,7 @@ import { useReport, type Reporting } from "../parts/act.ts";
 import { Emblem, Item, LinkStatus, Panel, ProblemText, Trouble, gap, problemTone } from "../parts/bits.tsx";
 import { Banner, Button, Callout, Empty, Icon, Menu, Timestamp } from "../parts/shared.ts";
 import type { ReactNode } from "react";
+import "../styles/base.css";
 
 function useSay() {
   const words = useAccessWords(), w = words.reconnect;
@@ -53,7 +54,7 @@ export function ReconnectNotice({ link, onEvent, look = "callout", deferrable }:
   const { tone, icon, moving } = linkLook[state], acts = <Acts link={link} report={report} solid={look !== "line"} onLater={deferrable} />;
   if (moving) return <div className="du-identity-waiting"><LinkStatus state={state} size="sm" /><span>{link.name}</span></div>;
   if (look === "banner") return <Banner className="du-identity-banner" tone={tone} icon={icon} actions={<>{acts}<Trouble of={report} at={link.id} /></>}><strong>{title(link)}</strong>{gap(title(link))}{detail(link)}</Banner>;
-  if (look === "line") return <div className="du-identity-line" data-tone={tone}><Icon name={icon} size={15} /><span>{title(link)}</span>{acts}<Trouble of={report} at={link.id} /></div>;
+  if (look === "line") return <div className="du-identity-line" data-tone={tone}><Icon name={icon} size="md" /><span>{title(link)}</span>{acts}<Trouble of={report} at={link.id} /></div>;
   return <Callout tone={tone} icon={icon} title={title(link)} live actions={<>{acts}<Trouble of={report} at={link.id} /></>}>{detail(link)}</Callout>;
 }
 

@@ -6,6 +6,7 @@ import { useLabels } from "../core/labels";
 import { cx, useEvent } from "../core/react";
 import { ResizeEdge, type EdgePhase } from "./ResizeEdge";
 import { drag, solve, type PaneSpec, type SplitLayout } from "./solve";
+import "../core/tokens.css";
 import "./split.css";
 
 export type { SplitLayout } from "./solve";

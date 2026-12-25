@@ -3,10 +3,10 @@
 .du-foundation-meter-sm { block-size: 4px; }
 .du-foundation-meter-lg { block-size: 8px; }
 .du-foundation-meter > i { display: block; block-size: 100%; min-inline-size: 2px; border-radius: inherit; background-color: var(--_tone); transition: inline-size var(--du-slow) var(--du-ease), background-color var(--du-normal); }
-.du-foundation-meter > b { position: absolute; inset-block: -3px; inline-size: 2px; margin-inline-start: -1px; border-radius: 1px; background-color: var(--du-ink); box-shadow: 0 0 0 1.5px var(--du-surface); transition: inset-inline-start var(--du-slow) var(--du-ease); }
+.du-foundation-meter > b { position: absolute; inset-block: -3px; inline-size: 2px; margin-inline-start: -1px; border-radius: var(--du-radius-full); background-color: var(--du-ink); box-shadow: 0 0 0 1.5px var(--du-surface); transition: inset-inline-start var(--du-slow) var(--du-ease); }
 .du-foundation-meter[data-unknown] { background: var(--du-hatch); box-shadow: inset 0 0 0 1px var(--du-line); }
 .du-foundation-meter[data-past] > i { background-color: color-mix(in srgb, var(--du-faint) 22%, transparent); box-shadow: inset 0 0 0 1px var(--du-faint); }
-.du-foundation-meter[data-over]::after { content: ""; position: absolute; inset-block: -3px; inset-inline-end: 0; inline-size: 3px; border-radius: 1px; background-color: var(--du-ink); }
+.du-foundation-meter[data-over]::after { content: ""; position: absolute; inset-block: -3px; inset-inline-end: 0; inline-size: 3px; border-radius: var(--du-radius-full); background-color: var(--du-ink); }
 
 @media (forced-colors: active) {
   .du-foundation-meter { border: 1px solid CanvasText; }

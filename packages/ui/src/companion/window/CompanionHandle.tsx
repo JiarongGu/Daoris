@@ -70,7 +70,7 @@ export function CompanionHandle({ status = "idle", count = 0, edge = "right", ov
       {...drag} onKeyDown={keys}
       // 指针按下已经在松手时处理，这里只留给键盘和读屏。
       onClick={(event) => { if (event.detail === 0) onOpen(); }}>
-      {status === "working" ? <Spinner size={20} /> : <TrayIcon status={status} size={20} decorative />}
+      {status === "working" ? <Spinner size="lg" /> : <TrayIcon status={status} size={20} decorative />}
       {count > 0 && <span aria-hidden="true" className="du-companion-handle-count">{count > 99 ? "99+" : count}</span>}
     </button>
   );

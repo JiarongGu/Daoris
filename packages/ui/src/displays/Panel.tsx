@@ -19,6 +19,7 @@ import { DisplayBoundary } from "./Boundary.tsx";
 import { useKept } from "./core.ts";
 import { DisplayLink, SpotContext, useHost } from "./host.tsx";
 import type { Display, DisplayAction, DisplayActionName, DisplayBlock, DisplayOpenReason } from "./types.ts";
+import "./displays.css";
 
 /** 宿主可以在一个面板里自己加的东西。 */
 export interface DisplayExtras {
@@ -90,8 +91,8 @@ function Stamp({ display, lively }: { display: Display; lively: boolean }) {
   return (
     <span className="du-displays-stamp">
       {said ? <span>{words.states[state]}</span>
-        : display.trouble ? <Icon name="warning" size={14} label={words.trouble} className="du-displays-warn" />
-          : state === "live" ? <StatusDot tone="accent" live={lively} size={7} label={words.states.live} /> : null}
+        : display.trouble ? <Icon name="warning" size="sm" label={words.trouble} className="du-displays-warn" />
+          : state === "live" ? <StatusDot tone="accent" live={lively} size="sm" label={words.states.live} /> : null}
       {display.updatedAt !== undefined && <Timestamp at={display.updatedAt} className="du-displays-time" />}
     </span>
   );
@@ -145,7 +146,7 @@ function Body({ display, drawn, hold, actions, acting, run, before, after }: Pic
       )}
       {hold.held && (
         <div className="du-displays-held">
-          <Icon name="pause" size={14} />
+          <Icon name="pause" size="sm" />
           <span className="du-displays-held-words">
             {words.held}{hold.held.at !== undefined && <> · <Timestamp at={hold.held.at} look="time" /></>}
             {hold.held.missed > 0 && <span className="du-displays-missed">{words.missed(hold.held.missed)}</span>}
@@ -196,8 +197,8 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
   };
 
   const mark = display.tone && display.tone !== "neutral" && display.tone !== "accent"
-    ? <span className={cx("du-displays-tone", `du-foundation-status-${display.tone}`)}><Icon name={toneIcon[display.tone]} size={14} /></span> : null;
-  const icon = leading ?? renderIcon(display.icon, 16);
+    ? <span className={cx("du-displays-tone", `du-foundation-status-${display.tone}`)}><Icon name={toneIcon[display.tone]} size="sm" /></span> : null;
+  const icon = leading ?? renderIcon(display.icon, "md");
   const canHold = open && (hold.held !== undefined || (display.state === "live" && Boolean(blocks?.length)));
   // 停了以后，“继续”写在说明旁边，不再占标题栏。
   const beside = open && display.state === "stopped" ? actions.filter((action) => action.id !== "resume") : actions;
@@ -216,7 +217,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
       <article {...shared} aria-labelledby={id} className={cx("du-displays-panel", className)}>
         <div className="du-displays-head">
           <span className="du-displays-press">
-            <Icon name="undo" size={14} className="du-displays-chevron" />
+            <Icon name="undo" size="sm" className="du-displays-chevron" />
             <span className="du-displays-names"><span id={id} className="du-displays-title">{display.title}</span></span>
           </span>
           <Stamp display={display} lively={false} />
@@ -241,7 +242,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
       <div className="du-displays-head">
         <Title className="du-displays-heading">
           <button ref={head} type="button" data-du-display-head="" className="du-displays-press" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open, "press")}>
-            <Icon name="chevronRight" size={14} className="du-displays-chevron" />
+            <Icon name="chevronRight" size="sm" className="du-displays-chevron" />
             {icon && <span className="du-displays-icon">{icon}</span>}
             <span className="du-displays-names">
               <span id={id} className="du-displays-title">{display.title}</span>

@@ -12,7 +12,7 @@
   display: flex;
   gap: var(--du-space-1);
   min-width: 0;
-  padding: 2px;
+  padding: var(--du-space-half);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -88,7 +88,7 @@
   outline: none;
   background-color: var(--du-surface);
   color: var(--du-ink);
-  font: var(--du-text-sm) / 1.75 var(--du-font-mono);
+  font: var(--du-text-sm)/var(--du-leading-loose) var(--du-font-mono);
   resize: vertical;
 }
 
@@ -116,7 +116,7 @@
 
 .du-documents-demo-piece > p {
   max-width: 46em;
-  margin: 2px 0 0;
+  margin: var(--du-space-half) 0 0;
   color: var(--du-subtle);
   font-size: var(--du-text-sm);
 }
@@ -132,8 +132,8 @@
 .du-documents-demo-diff,
 .du-documents-demo-sentence {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: var(--du-text-lg);
+  line-height: var(--du-leading-loose);
 }
 
 .du-documents-demo-sample {
@@ -176,7 +176,7 @@
   left: 50%;
   max-width: calc(100% - 32px);
   margin: 0;
-  padding: 7px 14px;
+  padding: var(--du-space-2) var(--du-space-3h);
   border-radius: var(--du-radius-full);
   background-color: var(--du-ink);
   color: var(--du-bg);
@@ -190,8 +190,4 @@
 .du-documents-demo-said[data-shown] {
   opacity: 1;
   translate: -50% 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .du-documents-demo-said { transition: none; }
 }
