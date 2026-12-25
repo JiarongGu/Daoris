@@ -1093,8 +1093,8 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 656,
-        "tests": 1636,
+        "production": 657,
+        "tests": 1653,
         "ratio": 2.62
       }
     },
