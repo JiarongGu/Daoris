@@ -227,8 +227,15 @@ async function inspect() {
 }
 
 async function begin() {
-  const field = await write("Plan the spring beds");
-  field.focus();
+  // A program that fills the box in for the person sends no event with its words. They are the draft all the same, and still there after a look at Settings.
+  box().innerText = "Plan the spring beds";
+  await frame();
+  if (box().dataset.placeholder) throw Error("The hint stands over the words");
+  await click(button(ui("views.settings")));
+  await until("Settings did not open", () => document.querySelector("[data-region=settings]"));
+  await click(button(ui("goBack")));
+  await until("A look at Settings lost the words", () => words() === "Plan the spring beds");
+  box().focus();
   await key("Enter");
   await until("Starting work did not lead to its task", () => heading() === "Plan the spring beds");
   if (document.activeElement !== document.querySelector("main")) throw Error("The new task did not take focus");

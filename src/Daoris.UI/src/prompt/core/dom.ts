@@ -13,6 +13,12 @@ let count = 0;
 
 export const tokenOf = (node: Node | null): PromptToken | undefined => node ? hosts.get(node)?.token : undefined;
 
+/** 在不在标记里面。刚从页面上拿走的标记也算。 */
+export function inToken(node: Node | null): boolean {
+  for (let here = node; here; here = here.parentNode) if (hosts.has(here)) return true;
+  return false;
+}
+
 function makeHost(token: PromptToken): HTMLElement {
   const host = document.createElement("span");
   host.contentEditable = "false";

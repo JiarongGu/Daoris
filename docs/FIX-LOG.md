@@ -7,6 +7,14 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## Words filled in by another program were shown and then lost
+
+The editor read its text back on an `input` event alone. Setting the value through the system's accessibility replaces the
+text without one, so the hint stayed over the words, Send stayed off and the page had nothing to keep. A fill during a composition also
+left the box waiting for an end that the browser never announced. The editor now watches its own content and reads what no
+event announces. Eight checks in a real browser cover fills, real keys and a real composition
+([note 234](rebuild/234-words-from-outside-the-keys.md)).
+
 ## The window went blank as a companion went on with a task
 
 After the handover the live list could already have just a heading for that task. A press still in sight put the heading

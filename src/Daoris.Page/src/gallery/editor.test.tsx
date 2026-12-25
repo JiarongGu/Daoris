@@ -9,8 +9,8 @@ let scene: Scene;
 const told: { text: string; reason: DraftMeta["reason"] }[] = [];
 
 function Page() {
-  const editor = useRef<PromptEditorHandle>(null), [draft, give] = useState<PromptDraft>([]), [held, hold] = useState({});
-  return <PromptEditor {...held} ref={made => { editor.current = made; if (made) scene = { editor: made, give, hold }; }} value={draft} placeholder="Ask a question"
+  const editor = useRef<PromptEditorHandle>(null), [draft, give] = useState<PromptDraft>([]), [held, hold] = useState<{ readOnly?: boolean; disabled?: boolean }>({});
+  return <PromptEditor readOnly={held.readOnly ?? false} disabled={held.disabled ?? false} ref={made => { editor.current = made; if (made) scene = { editor: made, give, hold }; }} value={draft} placeholder="Ask a question"
     onValueChange={(next, { reason }) => { told.push({ text: draftText(next), reason }); give(next); }} />;
 }
 
@@ -74,7 +74,7 @@ const checks: Record<string, () => Promise<void>> = {
   async "typed"() {
     const long = "A bed of beans. ".repeat(20_000), data = Object.getOwnPropertyDescriptor(CharacterData.prototype, "data")!;
     let reads = 0;
-    Date.now = () => 1;   // keys join into one step while little time passes, however slow the machine
+    Object.assign(Date, { now: () => 1 });   // the editor's clock stands still: keys join into one step while little time passes, however slow the machine
     await act(() => scene.give([long]));
     await act(() => scene.editor.focus("end"));
     Object.defineProperty(CharacterData.prototype, "data", { ...data, get() { const text = data.get!.call(this) as string; if (text.length >= long.length) reads += 1; return text; } });
@@ -99,12 +99,21 @@ const checks: Record<string, () => Promise<void>> = {
     await act(() => scene.editor.undo());
     same("two steps back", [shown(), texts().at(-1)], ["", ""]);
   },
+  async "filled-while-composing"() {
+    await act(() => scene.editor.focus("end"));
+    await compose("zhong");
+    await fill("Plan a day ");
+    same("told", texts(), ["Plan a day "]);
+    await compose("zhong");
+    await choose("种");
+    same("told of the next words", texts(), ["Plan a day ", "Plan a day 种"]);
+  },
   async "not-to-be-changed"() {
     await act(() => scene.give(["See ", token("map.png")]));
     for (const how of [{ readOnly: true }, { disabled: true }]) {
       await act(() => scene.hold(how));
       await fill("Something else");
-      same(`${Object.keys(how)[0]} words`, [shown(), field().querySelector("[data-token]")?.textContent, told], ["See map.png", "map.png", []]);
+      same(`${Object.keys(how)[0]} words`, [field().textContent, field().querySelector("[data-token]")?.textContent, told], ["See map.png", "map.png", []]);
       same("the focus was taken", document.activeElement === field(), false);
     }
   },

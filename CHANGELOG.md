@@ -7,6 +7,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- Words that a dictation or accessibility program fills into a box count as your draft. The hint makes way for them, you can send or
+  undo them, and they are still there after a look at Settings or a restart.
+
 - Windows x64 previews can be unpacked and run without a development checkout. The archive brings the page, the
   desktop, the command-line host, .NET, start instructions and notices. The desktop offers to copy work
   from an earlier record into a separate folder and opens the copy on later starts.

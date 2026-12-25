@@ -217,6 +217,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/230-when-a-session-can-finish.md`|How a correction reaches the next turn before the session submits its result|
 |`rebuild/231-opening-a-group.md`|Opening a chat with several people and inviting just those who could not join|
 |`rebuild/232-desktop-distribution.md`|Building and checking a Windows archive and reopening existing work|
+|`rebuild/234-words-from-outside-the-keys.md`|Words a program fills into a box, which come without an input event|
 
 ## The rebuild's old notes (history)
 

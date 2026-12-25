@@ -1,6 +1,7 @@
 /*
   写字的地方。文字里能夹标记，标记整枚进出；中文输入法组词时什么都不动它。
   浏览器负责打字本身，删除、换行、粘贴、撤销由这里算，结果每次都一样。
+  系统辅助功能替人填字时直接换掉页面上的内容，不发输入事件，所以还要看着内容本身有没有变。
 */
 import {
   useEffect, useId, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState,
@@ -10,7 +11,7 @@ import { createPortal } from "react-dom";
 import { useLatest } from "../../foundation/hooks.ts";
 import type { IconName } from "../../foundation/icon.tsx";
 import { cx, isApple, isComposing } from "../../foundation/utils.ts";
-import { atEdge, isPlain, paint, positionOf, rangeOf, read, readSelection, showCaret, tokenHosts, writeSelection, type Range2, type TokenHost } from "../core/dom.ts";
+import { atEdge, inToken, isPlain, paint, positionOf, rangeOf, read, readSelection, showCaret, tokenHosts, writeSelection, type Range2, type TokenHost } from "../core/dom.ts";
 import { MARK, draftLength, draftOf, draftText, emptyDraft, flatText, isBlank, isToken, movePosition, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, stepLength, tokensIn } from "../core/draft.ts";
 import { Layer } from "../core/layer.tsx";
 import { useOptionCursor } from "../core/options.tsx";
@@ -97,6 +98,7 @@ export function PromptEditor({
   const at = useRef<Range2>({ start: 0, end: 0 });
   const composing = useRef(false);
   const plainPaste = useRef(false);
+  const watch = useRef<MutationObserver>(undefined);
   const undo = useRef<UndoStack>(undefined);
   undo.current ??= new UndoStack();
   const recall = useRef<{ index: number; kept: PromptDraft; shown: PromptDraft }>(undefined);
@@ -116,6 +118,8 @@ export function PromptEditor({
     const next = tokenHosts(node);
     setHosts(old => same(old, next) ? old : next);
   };
+  /** 自己画的不是别人填的，不用再读回来。 */
+  const draw = (node: HTMLElement, draft: PromptDraft) => { paint(node, draft); watch.current?.takeRecords(); };
   const say = (next: PromptDraft, reason: DraftReason, from: DraftPoint) => { setOwn(next); redraw(); report(next, { reason, from }); };
 
   /** 由这里算出来的改动。 */
@@ -125,7 +129,7 @@ export function PromptEditor({
     const from = { draft: now.current, ...at.current };
     undo.current!.record(from, join);
     now.current = next;
-    paint(node, next);
+    draw(node, next);
     if (document.activeElement === node) { writeSelection(node, start, end); showCaret(node); }
     settle({ start, end });
     say(next, reason, from);
@@ -135,20 +139,22 @@ export function PromptEditor({
     commit(replaceDraft(now.current, from, to, piece), from + draftLength(piece), reason, join);
   };
 
-  /** 浏览器已经改好的，读回来。 */
-  const absorb = () => {
+  /** 浏览器已经改好的，读回来。filled 是没有经过输入事件、从外面填进来的：自成一步，光标跟着原来的字走。 */
+  const absorb = (filled = false) => {
     const node = root.current;
     if (!node) return;
-    const next = read(node);
+    watch.current?.takeRecords();
+    const next = read(node), fixed = readOnly || disabled;
     const range = readSelection(node) ?? { start: draftLength(next), end: draftLength(next) };
-    if (readOnly || !isPlain(node)) {
-      const show = readOnly ? now.current : next;
+    if (fixed || !isPlain(node)) {
+      const show = fixed ? now.current : next;
       node.replaceChildren();
-      paint(node, show);
-      writeSelection(node, Math.min(range.start, draftLength(show)));
-      if (readOnly) { settle(range); return; }
+      draw(node, show);
+      if (document.activeElement === node) writeSelection(node, Math.min(range.start, draftLength(show)));
+      if (fixed) { settle(range); return; }
     }
     if (sameDraft(next, now.current)) { settle(range); return; }
+    if (filled) { commit(next, movePosition(now.current, next, at.current.end), "type"); return; }
     const typed = flatText(next)[range.start - 1] ?? "", from = { draft: now.current, ...at.current };
     undo.current!.record(from, /\s/.test(typed) ? "" : "type");
     now.current = next;
@@ -176,7 +182,7 @@ export function PromptEditor({
     const from = now.current, next = undo.current![direction]({ draft: from, ...at.current });
     if (!next) return;
     now.current = next.draft;
-    paint(node, next.draft);
+    draw(node, next.draft);
     if (document.activeElement === node) { writeSelection(node, next.start, next.end); showCaret(node); }
     settle({ start: next.start, end: next.end });
     say(next.draft, "undo", { draft: from });
@@ -192,7 +198,7 @@ export function PromptEditor({
     // 光标跟着自己写的字走：上一句离开了，正写着的下一句还在光标下面。
     const end = first ? draftLength(value) : movePosition(now.current, value, at.current.end);
     now.current = value;
-    paint(node, value);
+    draw(node, value);
     if (document.activeElement === node) { writeSelection(node, end); showCaret(node); }
     settle({ start: end, end });
   });
@@ -333,18 +339,31 @@ export function PromptEditor({
     settle(range);
   });
 
+  // 打字、组词时浏览器先改内容再发事件，事件走到一半就会叫到这里：那一次由事件自己读，别读两遍。标记里面由组件自己画。
+  // 剩下的是外面填的。它会打断正在组的词，而浏览器不再说组词结束，所以在这里结束。
+  const changed = useLatest((records: MutationRecord[]) => {
+    const node = root.current, event = window.event;
+    if (!node || (event?.target === node && /input$|^composition/i.test(event.type)) || records.every(({ target }) => inToken(target))) return;
+    composing.current = false;
+    setBusyTyping(false);
+    absorb(true);
+  });
+
   useEffect(() => {
     const node = root.current;
     if (!node) return;
+    watch.current = new MutationObserver(records => changed(records));
+    watch.current.observe(node, { childList: true, characterData: true, subtree: true });
     const onBefore = (event: Event) => before(event as InputEvent);
     const onSelection = () => track();
     node.addEventListener("beforeinput", onBefore);
     document.addEventListener("selectionchange", onSelection);
     return () => {
+      watch.current?.disconnect();
       node.removeEventListener("beforeinput", onBefore);
       document.removeEventListener("selectionchange", onSelection);
     };
-  }, [before, track]);
+  }, [before, track, changed]);
 
   // 选区盖住的标记也要看得出被选中。
   useLayoutEffect(() => {

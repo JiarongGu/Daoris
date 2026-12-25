@@ -82,6 +82,8 @@ import { PromptComposer } from "./prompt/index.ts";
 
 只显示不编辑用 `<DraftView draft={…} />`；改已经发出的消息用 `<EditComposer draft onSave onCancel />`。给了 `onPutAway`，改过以后按 Esc 走它，写的字由调用方留着。
 
+系统辅助功能或别的程序直接往编辑器里填字时，浏览器不发输入事件。编辑器自己看得到，照样从 `onDraftChange` 出来，原因是 `type`，撤销算一步。只读或停用时填进来的不收，恢复原来的内容。
+
 `editorRef` 拿到 `focus(at?)`、`insert(content)`、`openSource("@")`、`undo()`、`redo()`。
 
 ## `@`、`/` 与输入方式

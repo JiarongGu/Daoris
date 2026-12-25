@@ -12,6 +12,7 @@ const checks = {
   "what the editor draws itself is not told as a change": "drawn-by-itself",
   "a key reads long words once and joins the keys before it": "typed",
   "an input method is left alone until its words are chosen": "composed",
+  "words filled in while an input method is at work are kept, and it goes on": "filled-while-composing",
   "words that cannot be changed stay as they are": "not-to-be-changed",
 };
 
