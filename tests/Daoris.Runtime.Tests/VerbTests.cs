@@ -10,6 +10,30 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Fact]
+    public async Task Handing_back_keeps_each_result_and_runs_the_remaining_messages_in_the_same_conversation()
+    {
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        var agent = new Scripted(Rig.Provider, go.Task) { HandBackText = () => $"result {++count}" };
+        await using var rig = await Rig.Open(drivers: agent);
+        var id = await rig.Running("begin");
+        await rig.Call(Say, id, "withdraw this");
+        var number = Rig.Body(rig.Record().Last(Rig.Written(Entered, id)))["entry"]!["n"]!.GetValue<int>();
+        await rig.Window.CallAsync(new Message(Unsay, id)
+            { Request = true, Deadline = rig.Clock.Now.AddHours(1), Attrs = Attrs.None.With(EntryAttr, number) }).WaitAsync(Patience.Token);
+        await rig.Call(Say, id, "replacement");
+        await rig.Call(Say, id, "one more");
+        go.SetResult();
+
+        var read = await rig.Until(Rig.Written(Closed, id));
+        Assert.Equal(["begin", "replacement", "one more"], agent.Turns.Select(t => t.Input.Text));
+        Assert.Single(agent.Starts);
+        Assert.Equal(["result 1", "result 2"], read.Where(Rig.Written(Entered, id)).Select(m => Rig.Body(m)["entry"]!)
+            .Where(e => e["kind"]!.ToString() == Entry.Said && e["text"]!.ToString() != Scripted.Said).Select(e => e["text"]!.ToString()));
+        Assert.Equal("result 3", Rig.Body(read.Single(Rig.Written(Closed, id)))["result"]!.ToString());
+    }
+
+    [Fact]
     public void A_message_requires_a_sender_on_input_and_replay()
     {
         Assert.Throws<System.Text.Json.JsonException>(() => SessionFact.Read(new(Entered, "s")
