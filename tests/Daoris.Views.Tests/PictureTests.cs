@@ -70,6 +70,44 @@ public sealed class PictureTests
     }
 
     [Fact]
+    public void A_conversation_at_rest_keeps_its_time_until_something_is_said_or_goes_wrong()
+    {
+        DateTimeOffset Time() => views.Open(new("home")).Rows.Single(r => r.Id == "session/a").At;
+        bool Moves(SessionFact fact)
+        {
+            clock.Now += TimeSpan.FromHours(1);
+            Send(fact);
+            return Time() == clock.Now;
+        }
+        void Turn(int number)
+        {
+            Send(new TurnStarted("a", 1, number, number));
+            Send(new Became("a", SessionState.Working));
+        }
+        Send(new RunOpened("a", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Turn(1);
+        Assert.True(Moves(new TurnEnded("a", 1, 1, null, "yielded")));
+        Assert.True(Moves(new Became("a", SessionState.WaitingOnPerson)));
+        var rested = clock.Now;
+        Assert.False(Moves(new Filled("a", 1, new(1, 50, 100, "m"))));
+        // Daoris closed with the program still there. All that opening it again writes is that the program is gone.
+        Assert.False(Moves(new RunClosed("a", 1, "lost", RunCause.Lost)));
+        Assert.Equal(rested, Time());
+
+        Assert.True(Moves(new Entered("a", new(2, Entry.Message, "and this?", From: RuntimeProtocol.Person))));
+        Turn(2);
+        // The same end in the middle of a turn cuts it, and the work goes on.
+        Assert.True(Moves(new TurnEnded("a", 1, 2, null, "cut")));
+        Assert.True(Moves(new RunClosed("a", 1, "lost", RunCause.Lost)));
+        Assert.True(Moves(new Became("a", SessionState.Stopped, "no account can take it")));
+        // Words that wait in a stopped conversation are still the person's to change, and a colleague it asked can still answer.
+        Assert.True(Moves(new Entered("a", new(3, Entry.Message, "then this", From: RuntimeProtocol.Person))));
+        Assert.True(Moves(new Revised("a", 3, "then that")));
+        Assert.True(Moves(new Answered("a", 40, "done", new(4, Entry.Answer, "The hall is free."))));
+        Assert.True(Moves(new Closed("a", Failed: "the folder is gone")));
+    }
+
+    [Fact]
     public void The_list_follows_turns_and_messages_and_holds_still_through_the_work_inside_a_turn()
     {
         string[] Order() => [.. views.Open(new("home")).Rows.Single(r => r.Id == "sessions").Children];
