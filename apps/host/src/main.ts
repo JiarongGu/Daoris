@@ -5,6 +5,7 @@ import { JsonRpcLineTransport } from '@daoris/refs/deepseek-harness'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
+import type { openRooms as OpenRooms } from './rooms.ts'
 
 /** What it exits with when another host has the folder. */
 const IN_USE = 3
@@ -13,12 +14,14 @@ async function main(): Promise<void> {
   // Loaded only now, after ./environment.ts has said where things are kept.
   const { FolderInUse, holdFolder } = await import('./folder.ts')
   const { openConversations } = await import('./conversations.ts')
+  const { openRooms, shareSubscriptions } = await import('./rooms.ts')
 
   let conversations: Conversations | undefined
+  let rooms: ReturnType<typeof OpenRooms> | undefined
   let release = () => {}
   let closing: Promise<void> | undefined
   const close = () => {
-    closing ??= Promise.resolve(conversations?.close()).then(
+    closing ??= Promise.resolve(rooms?.close()).then(() => conversations?.close()).then(
       () => {
         release()
         process.exit(0)
@@ -40,11 +43,14 @@ async function main(): Promise<void> {
   const settings = join(DATA, 'host.json')
   const { commands = {} } = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {}
   conversations = await openConversations({ data: DATA, state: STATE, commands })
-  const { subscribe, create, send, cancel, respond, history, list } = conversations
+  const { create, send, cancel, respond, history, list } = conversations
+  const subscribe = shareSubscriptions(conversations.subscribe)
   const window = new JsonRpcLineTransport(process.stdin, process.stdout)
+  rooms = openRooms({ data: DATA, conversations: { ...conversations, subscribe }, notify: (method, params) => window.notify(method, params) })
   const following = new Map<string, () => void>()
 
   const actions: Record<string, (params: any) => unknown> = {
+    ...rooms.actions,
     'agentSession.create': create,
     'agentSession.send': send,
     'agentSession.cancel': cancel,

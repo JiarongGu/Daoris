@@ -6,7 +6,16 @@
  */
 
 /** Conversations with every maker's agents: their records, history and questions. */
-export { ensureStructuredAgentSessionHost, stopStructuredAgentSessionRuntime } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
+import { ensureStructuredAgentSessionHost as openSessionHost } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
+export { stopStructuredAgentSessionRuntime } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-session-runtime'
+/** The MCP servers an agent is started with, given the way its maker takes them and with the token out of sight. */
+import { SessionMcpTools } from '../../../refs/orca/src/main/mcp-servers/session-mcp-tools'
+export { SessionMcpTools }
+/** Orca is told who names those servers only as its host opens. So that is said here, and whoever opens the host need not know. */
+let toolsOf
+export const giveSessionTools = (resolve) => (toolsOf = resolve)
+export const ensureStructuredAgentSessionHost = (deps) =>
+  openSessionHost({ ...deps, resolveSessionToolServers: async (record) => (await toolsOf?.(record)) ?? SessionMcpTools.none })
 /** Which agents there are, and which variable names each one's account folder. */
 export { structuredAgentRuntimeMetadata } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-runtime-metadata'
 /** An agent's program: the one the person names, or the one installed. */
@@ -15,8 +24,14 @@ export { resolveStructuredAgentCommandAsync } from '../../../refs/orca/src/main/
 export { computeAgentSessionPayloadFingerprint } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 /** The id a request to a conversation carries, so that a repeat is not done again. */
 export { createStructuredAgentSessionOperationId } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
-/** A message in the form a conversation takes. */
-export { structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-send-mutation'
+/** A message in the form a conversation takes, and the mark it carries. */
+export { agentSessionSendBodyFingerprint, structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-send-mutation'
+/** Which turn answers one thing that was sent. */
+export { structuredAgentSessionSendTurn } from '../../../refs/orca/src/shared/structured-agent-session-send-turn'
+/** What a turn said in the end. */
+export { structuredAgentSessionTurnReply } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-reply'
+/** Why a turn failed, or why a message was refused before any. */
+export { structuredAgentSessionRefusalLine, structuredAgentSessionTurnFailureLine } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-failure'
 /** Whether a tool call may change something, read from its shell command where it has one. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
 /** What a tool was given, out of the text some makers wrap it in. */

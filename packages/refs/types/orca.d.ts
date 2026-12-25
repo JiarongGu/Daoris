@@ -23,27 +23,52 @@ export type Location = {
 }
 export type SendBody = { kind: 'message'; role: 'user'; blocks: readonly unknown[] }
 
-type Prompt = {
-  options: readonly { id: string; label: string }[]
-  resolution: { state: string }
+/** `intent` is missing from what neither allows nor refuses the one thing asked, such as stopping the turn. */
+export type PromptOption = {
+  id: string
+  label: string
+  intent?: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always'
 }
+type Prompt = { options: readonly PromptOption[]; resolution: { state: string } }
+export type Approval = {
+  kind: 'approval'
+  title: string
+  toolName?: string
+  detail: string | null
+  /** No agent may answer it. */
+  personOnly?: true
+  /** A refusal can say why. */
+  declineFeedback?: true
+} & Prompt
+export type Choice = { id: string; question: string; options: readonly PromptOption[]; freeTextQuestionId?: string }
+/** Several come together in `questions`; one alone may come as the row itself. */
+export type Question = { kind: 'question'; question: string; questions?: readonly Choice[]; freeTextQuestionId?: string } & Prompt
+/** `steered` is one that was ended only to take the words that came next. */
+export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true }
 /** One row of a conversation. Kinds we do not name still arrive. */
 export type ItemBody =
   | { kind: 'message'; role: string; blocks: readonly { type: string; text?: string }[] }
   | { kind: 'tool-call'; name: string; input: unknown; state: string }
-  | ({ kind: 'approval'; title: string; toolName?: string; detail: string | null } & Prompt)
-  | ({ kind: 'question'; question: string; questions?: readonly unknown[]; freeTextQuestionId?: string } & Prompt)
-  | { kind: 'turn'; state: string }
+  | Approval
+  | Question
+  | ({ kind: 'turn' } & TurnState)
   | { kind: 'diff'; path: string }
 /** Rows of one turn share its id. */
 export type Item = { itemId: string; revision: number; body: ItemBody; turnScope?: { turnItemId?: string } }
+/** What became of one thing sent. */
+export type Submission = { clientMessageId: string; dispatchState: string }
+export type Journal = { items: readonly Item[]; submissions: readonly Submission[] }
 /** What is new, and what is gone since the last. */
-type Rows = { items: readonly Item[]; removedItemIds: readonly string[] }
+type Rows = Journal & { removedItemIds: readonly string[] }
 export type HistoryPage = Rows & { hasOlder: boolean }
+/** Something sent that waits for the turn before it to end. A `returned` one waits for a person instead. */
+export type QueuedMessage = { messageId: string; body: SendBody; state: 'waiting' | 'returned'; paused?: true }
+/** The whole list, and missing where it is as it was. */
+type Queue = { queuedMessages?: readonly QueuedMessage[] | null }
 
 export type ConversationEvent =
-  | { type: 'snapshot' | 'reset'; sessionId: string; page: HistoryPage }
-  | { type: 'batch'; sessionId: string; batch: Rows }
+  | ({ type: 'snapshot' | 'reset'; sessionId: string; page: HistoryPage } & Queue)
+  | ({ type: 'batch'; sessionId: string; batch: Rows } & Queue)
   | { type: 'end' }
 
 export type ConversationRecord = {
@@ -73,7 +98,8 @@ export interface ConversationHost {
       options: Readonly<Record<string, string>>
     }
   ): Promise<Answer<{ sessionId: string }>>
-  send(caller: Caller, params: { envelope: Envelope; body: SendBody }): Promise<Answer<unknown>>
+  /** In the middle of a turn it goes into that turn, however the agent takes it. */
+  send(caller: Caller, params: { envelope: Envelope; body: SendBody }): Promise<Answer<{ clientMessageId: string }>>
   cancel(caller: Caller, params: { envelope: Envelope }): Promise<Answer<unknown>>
   respondToPrompt(
     caller: Caller,
@@ -134,6 +160,34 @@ export declare function computeAgentSessionPayloadFingerprint(input: {
 }): string
 export declare function createStructuredAgentSessionOperationId(randomUuid: () => string): string
 export declare function structuredAgentSessionSendBody(text: string, attachments: readonly never[]): SendBody
+
+export declare function agentSessionSendBodyFingerprint(sessionId: string, body: SendBody): string
+
+type TurnRow = { itemId: string; turn: TurnState }
+export declare function structuredAgentSessionSendTurn(
+  journal: Journal,
+  send: { clientMessageId: string; fingerprint: string }
+):
+  | { kind: 'unsent' | 'edited' | 'pending' | 'none' }
+  | ({ kind: 'turn' } & TurnRow)
+  | { kind: 'shared'; turn?: TurnRow }
+  | { kind: 'refused'; rejection?: unknown }
+export declare function structuredAgentSessionTurnReply(items: readonly Item[], turnItemId: string): { prose: string }
+export declare function structuredAgentSessionTurnFailureLine(items: readonly Item[], turnItemId: string): string | undefined
+export declare function structuredAgentSessionRefusalLine(rejection: unknown, agent: string | undefined): string | undefined
+
+/** `credential` keeps the server behind the address and token `grant` gives. */
+type ToolServer = { name: string; url: string; transport: 'http'; credential: string }
+export declare class SessionMcpTools {
+  private readonly nominal: true
+  static readonly none: SessionMcpTools
+  static for(
+    relay: { grant(): Promise<{ origin: string; token: string }> },
+    launch: { bot: null; agent: string },
+    sources: { host: { folder: string; servers: readonly ToolServer[] } }
+  ): Promise<SessionMcpTools>
+}
+export declare function giveSessionTools(resolve: (session: { sessionId: string; provider: string }) => Promise<SessionMcpTools>): void
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
 /** The object in a text that is JSON; anything else as it is. */

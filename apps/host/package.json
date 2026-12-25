@@ -13,8 +13,12 @@
     "test": "npm run build && node --test \"test/*.test.ts\""
   },
   "devDependencies": {
+    "@daoris/character": "file:../../packages/character",
+    "@daoris/kernel": "file:../../packages/kernel",
     "@daoris/refs": "file:../../packages/refs",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "22.20.1",
+    "lyntai": "github:JiarongGu/lyntai#be4d6c065ca6d56f73a05db81b419fba3f881e66",
     "typescript": "5.9.2"
   }
 }

@@ -24,7 +24,8 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 工作区和 git | `git/worktrees/creation/worktree-add.ts`、`git/worktrees/removal/worktree-removal.ts`、`git/source-control/` | 直接调用的函数，删工作树前另有 `workspaces/removal/worktree-removal-safety.ts` 把关。DeepSeek harness 的要先备好六个 Cordis 服务 | 能打包 |
 | 终端 | `providers/local-pty/local-pty-provider.ts` | 能在我们的进程里直接跑，不必起守护进程，代价是后台重启后终端不在了。DeepSeek harness 的也用 `node-pty`，但要 Cordis | 能打包 |
 | 设置 | `persistence/loading-store/store.ts` | 上面几样都从它的设置里读，用它最省事。它牵进 61 万行，道衍自己的设置要另放 | 能打包 |
-| MCP | `mcp-servers/session-mcp-tools.ts` | 会话主机留了接口给它。DeepSeek harness 的只给它自己的 agent 用 | 能打包 |
+| 给会话带 MCP 工具 | `mcp-servers/session-mcp-tools.ts` | 会话主机留了接口给它，地址和口令按各家的写法交过去。DeepSeek harness 的只给它自己的 agent 用。人自己的 MCP 服务名单还没接 | 在用 |
+| 一轮的答复 | `../shared/structured-agent-session-send-turn.ts`、`../shared/agent-session/requests/structured-agent-session-turn-reply.ts` | 说得出哪句话由哪一轮答的、最后说了什么。中途插话各家做法不同，也由会话主机处理 | 在用 |
 | 技能 | `skills/discovery/skill-native-discovery.ts` | 认得各家的技能目录 | 能打包 |
 | 定时 | `automations/automation-service.ts` | 到点能开一个会话。DeepSeek harness 的要先备好四个 Cordis 服务 | 能打包 |
 | 搜索对话、起名字 | `ai-vault-search/session-search-in-process-service.ts`、`native-chat/structured-chat-naming.ts` | 能搜各家 agent 留下的对话。DeepSeek harness 的搜索还在实验，是给 agent 用的工具 | 能打包 |
@@ -53,6 +54,7 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 系统 | 为什么 | 怎么办 |
 | --- | --- | --- |
 | Electron 外壳 | 两家的主进程都和自己的整个产品连在一起 | 留在 `apps/desktop`，只学做法 |
+| 给 agent 用的 MCP 服务端 | Orca 的只转给别的服务，DeepSeek harness 的要 Cordis | 用官方的 `@modelcontextprotocol/sdk`，和 Orca 同一版 |
 | 插件 | Orca 的牵进 128 万行，还要 `electron`；DeepSeek harness 的就是 Cordis | 等真要用时再定 |
 | 自动更新 | 两家都连自己的服务器 | 不带 |
 | 沙箱 | Orca 没有。DeepSeek harness 的 `packages/sandbox/sandbox-windows-acl` 里起不来 `node` 和 PowerShell，见下文 | 不接 |

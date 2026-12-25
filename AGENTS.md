@@ -24,7 +24,7 @@
 | `tools` | 检查和工作树 |
 | `apps/host` | 后台，一个普通的 Node 进程 |
 | `refs`、`packages/refs` | 锁定版本的 Orca 和 DeepSeek harness（git 子模块），和唯一能引用它们的包 |
-| `packages/kernel`、`packages/character` | 内核、角色。在自己的分支上写，还没合入 |
+| `packages/kernel`、`packages/character` | 内核、角色系统，在后台里运行 |
 | `local`、`_fixtures` | git 不带。前者是本机私有的，这个人直接打开的会话先读 `local/scratch/steward/start.md`，后者放临时文件 |
 
 ## 命令

@@ -5,11 +5,27 @@ import childProcess, { ChildProcess } from 'node:child_process'
 import { subscribe } from 'node:diagnostics_channel'
 import { appendFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
+import { Socket } from 'node:net'
 import { isMainThread } from 'node:worker_threads'
 
+// Asked before anything is written down: Node counts the question as a try.
+const online = process.permission?.has('net')
 const write = (what) => appendFileSync(process.env.WATCH, `${JSON.stringify({ pid: process.pid, ...what })}\n`)
 for (const kind of ['fs', 'net']) subscribe(`node:permission-model:${kind}`, (refused) => write({ refused }))
 if (!isMainThread) write({ thread: process.argv[1] })
+
+// Where a test lets it on the network, that is the loopback address, where the host serves its tools.
+if (online) {
+  const connect = Socket.prototype.connect
+  Socket.prototype.connect = function (...args) {
+    const { host, path } = args.flat()[0] ?? {}
+    if (path === undefined && host !== '127.0.0.1') {
+      write({ refused: { permission: 'Net', resource: host } })
+      throw Object.assign(new Error(`watch: connecting to ${host} was refused`), { code: 'ECONNREFUSED' })
+    }
+    return connect.apply(this, args)
+  }
+}
 
 const windows = (process.env.SystemRoot ?? 'C:\\Windows').toLowerCase()
 function admit(file, args) {

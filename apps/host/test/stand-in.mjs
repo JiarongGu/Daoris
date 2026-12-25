@@ -5,12 +5,14 @@
 // for a command it has running beside, or { reads: path }.
 // With STAND_IN_QUESTIONS, a list of { question, options }, it asks those instead. With STAND_IN_STAYS it starts
 // a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT.
+// With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
 
 const [, , agent, ...args] = process.argv
 const VERSIONS = { grok: '0.1.0', opencode: '1.18.31', codex: 'codex-cli 0.158.0', claude: '2.1.300 (Claude Code)' }
@@ -48,8 +50,29 @@ const ask = (id, frame) =>
   })
 let stop = () => {}
 
+const script = process.env.STAND_IN_SCRIPT && (await import(pathToFileURL(process.env.STAND_IN_SCRIPT).href)).default
+/** The MCP servers it was started with, by name: each an address and what to send along. */
+let servers = {}
+async function callTool(name, input) {
+  const { url, headers } = servers.daoris
+  const token = Object.entries(headers).map(([key, value]) => [key, value.replace(/\$\{(\w+)\}/g, (_, variable) => process.env[variable])])
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...Object.fromEntries(token), 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } })
+  })
+  return (await response.json()).result.content[0].text
+}
+
 /** The one thing it does; `say` puts each step into the maker's words. */
 async function turn(heard, say) {
+  if (script) {
+    const stopped = new Promise((resolve) => (stop = () => resolve(false)))
+    const text = heard.map((part) => part.text).join('')
+    const tool = async (name, input) => ((await say.mayUse?.(name, input)) === false ? 'refused' : callTool(name, input))
+    const words = { agent, heard: text, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    return say.end(await Promise.race([stopped, script(words).then(() => true)]))
+  }
   // As an agent leaves a server running.
   const own = process.env.STAND_IN_STAYS && spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
   told({ heard: [...report.heard, heard], ...(own ? { started: own.pid } : {}) })
@@ -73,6 +96,9 @@ const acp = {
       const agentCapabilities = { loadSession: true, promptCapabilities: { image: true } }
       return reply({ protocolVersion: 1, agentCapabilities, agentInfo: { name: agent, version: VERSIONS[agent] }, _meta: { modelState: models } })
     }
+    if (params?.mcpServers) {
+      servers = Object.fromEntries(params.mcpServers.map(({ name, url, headers }) => [name, { url, headers: Object.fromEntries(headers.map((one) => [one.name, one.value])) }]))
+    }
     if (method === 'session/new') return reply({ sessionId: `ses_${randomUUID()}`, models })
     if (method === 'session/load') return told({ resumed: true }), reply({})
     if (method === 'session/cancel') return stop()
@@ -84,6 +110,7 @@ const acp = {
       const toolCallId = `call_${randomUUID()}`
       return void turn(params.prompt, {
         piece: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text } }),
+        write: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId: `msg_${randomUUID()}`, content: { type: 'text', text } }),
         // As OpenCode does: a row for the call first, then the question, whose title is the command or the file.
         async ask({ command, title = command, reads, also }) {
           if (also) update({ sessionUpdate: 'tool_call', toolCallId: `${toolCallId}-also`, title: also, kind: 'execute', status: 'in_progress', rawInput: { command: also } })
@@ -103,7 +130,7 @@ const acp = {
           const request = { jsonrpc: '2.0', id: toolCallId, method: '_x.ai/ask_user_question', params: { sessionId, toolCallId, questions: asked } }
           return (await ask(toolCallId, request)).answers
         },
-        end: () => reply({ stopReason: 'cancelled' })
+        end: (finished) => reply({ stopReason: finished ? 'end_turn' : 'cancelled' })
       })
     }
     if (id !== undefined) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
@@ -131,6 +158,8 @@ const codex = {
     if (method === 'thread/start' || method === 'thread/resume') {
       threadId = params.threadId ?? randomUUID()
       if (method === 'thread/resume') told({ resumed: true })
+      const { 'mcp_servers.daoris.url': url, 'mcp_servers.daoris.http_headers': headers } = params.config ?? {}
+      if (url) servers = { daoris: { url, headers } }
       return reply({ thread: { id: threadId }, model: 'stand-in' })
     }
     if (method === 'turn/interrupt') return reply({}), stop()
@@ -147,6 +176,11 @@ const codex = {
       return void turn(params.input, {
         piece: (delta) => notify('item/agentMessage/delta', { turnId, itemId, delta }),
         whole: (text) => notify('item/completed', { turnId, item: { type: 'agentMessage', id: itemId, text } }),
+        write(text) {
+          const id = `reply-${randomUUID()}`
+          notify('item/started', { turnId, item: { type: 'agentMessage', id, text: '' } })
+          notify('item/completed', { turnId, item: { type: 'agentMessage', id, text } })
+        },
         async ask({ command }) {
           const call = { type: 'commandExecution', id: `command-${turnId}`, command, cwd: process.cwd(), status: 'inProgress', commandActions: [] }
           notify('item/started', { turnId, item: call })
@@ -160,9 +194,9 @@ const codex = {
           const { answers } = await ask(turnId, { id: turnId, method: 'item/tool/requestUserInput', params: request })
           return Object.fromEntries(asked.map(({ id, question }) => [question, answers[id].answers[0]]))
         },
-        end() {
+        end(finished) {
           notify('thread/status/changed', { status: { type: 'idle' } })
-          notify('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
+          notify('turn/completed', { turn: { id: turnId, status: finished ? 'completed' : 'interrupted' } })
         }
       })
     }
@@ -178,6 +212,7 @@ function claudeStandIn() {
   const resumed = option('--resume')
   const session = resumed ?? option('--session-id') ?? randomUUID()
   if (resumed) report.resumed = true
+  servers = JSON.parse(option('--mcp-config') ?? '{}').mcpServers ?? {}
   const permissionMode = args.includes('--dangerously-skip-permissions') ? 'bypassPermissions' : (option('--permission-mode') ?? 'default')
   const model = 'stand-in'
   const usage = { input_tokens: 1, output_tokens: 1 }
@@ -221,13 +256,19 @@ function claudeStandIn() {
           say(whole)
           remember(whole)
         },
+        write(text) {
+          const whole = { type: 'assistant', message: message([{ type: 'text', text }]) }
+          say(whole)
+          remember(whole)
+        },
+        mayUse: async (name, input) => (await use(`mcp__daoris__${name}`, input)).behavior === 'allow',
         ask: async ({ command, reads }) => (await (reads ? use('Read', { file_path: reads }) : use('Bash', { command }))).behavior,
         async choose() {
           const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))
           return (await use('AskUserQuestion', { questions: asked })).updatedInput.answers
         },
-        end: () =>
-          say({ type: 'result', subtype: 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
+        end: (finished) =>
+          say({ type: 'result', subtype: finished ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
       })
     }
   }

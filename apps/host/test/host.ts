@@ -39,13 +39,14 @@ export async function until<T>(what: string, read: () => T | undefined | false |
   }
 }
 
-/** `test` stops the host if the test ends without closing it. */
-export async function openHost(test: TestContext, at: (...path: string[]) => string, env: Record<string, string> = {}) {
+/** `test` stops the host if the test ends without closing it. `more` it may do than the others: `--allow-net`, which
+ *  ./watch.mjs keeps to this machine. */
+export async function openHost(test: TestContext, at: (...path: string[]) => string, env: Record<string, string> = {}, ...more: string[]) {
   // No network, and no writing but in the test's folder. Its workers, and the programs it starts with Node, inherit this.
   const kept = ['--permission', '--allow-fs-read=*', `--allow-fs-write=${at('*')}`]
   const allowed = ['--allow-child-process', '--allow-worker', '--allow-addons']
   const watch = `--import=${pathToFileURL(join(import.meta.dirname, 'watch.mjs')).href}`
-  const child = spawn(process.execPath, [...kept, ...allowed, HOST, '--data', at('data')], {
+  const child = spawn(process.execPath, [...kept, ...allowed, ...more, HOST, '--data', at('data')], {
     env: { ...process.env, ...env, GIT_CEILING_DIRECTORIES: at(), NODE_OPTIONS: watch, WATCH: at('watch.jsonl') },
     stdio: 'pipe',
     windowsHide: true
@@ -58,6 +59,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   const items = new Map<string, Item>()
   const streamed: string[] = []
   const asking = new Map<string, { mayChange: string[]; commands: Record<string, string> }>()
+  const notices: { method: string; params: any }[] = []
   let ready = false
   createInterface({ input: child.stdout }).on('line', (line) => {
     const frame = JSON.parse(line)
@@ -70,7 +72,8 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
         items.set(item.itemId, item)
         if (item.body.kind === 'message' && item.body.role === 'assistant') streamed.push(textOf(item))
       }
-    } else waiting.get(frame.id)?.(frame)
+    } else if (frame.method) notices.push(frame)
+    else waiting.get(frame.id)?.(frame)
   })
   let id = 0
   const call = async (method: string, params: object = {}): Promise<any> => {
@@ -94,6 +97,8 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     streamed,
     /** What the host last said of each conversation's open questions. */
     asking,
+    /** What it said of its own accord about rooms and the person, in order. */
+    notices,
     log: () => log,
     find: (kind: string, which: (item: Item) => boolean = () => true) =>
       [...items.values()].findLast((item) => item.body.kind === kind && which(item)),

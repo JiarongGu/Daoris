@@ -1,0 +1,37 @@
+// What a stand-in does in ./rooms.test.ts, whichever maker's it is: writes a notice for a dinner and puts it up, checks one, or
+// takes note of how dates are written. It goes by what it has been told, and writes down each thing it hears and does.
+import { appendFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const did = (what) => appendFileSync(process.env.STAND_IN_LOG, `${JSON.stringify(what)}\n`)
+
+export default async function atWork({ agent, heard, tools, write, mayRun, tool }) {
+  did({ agent, heard, tools })
+  const last = heard.split('\n\n').at(-1)
+  if (/asks you: Is Saturday/.test(heard)) return write('Yes, the 3rd.')
+  if (/yours to decide/.test(heard)) return write('Everybody in the house will see it, so I would rather leave it to them.')
+  if (/Check it/.test(last)) return write(`Checked: ${/the 3rd/.test(heard) ? 'the day is right.' : 'I have not seen it.'}`)
+  if (/Take your time/.test(last)) {
+    write('Thinking')
+    return delay(60_000, undefined, { ref: false })
+  }
+
+  const convention = /dates (in full|short)/.exec(last)
+  if (convention) {
+    const text = `Write dates ${convention[1]}.`
+    const answer = await tool('remember', { text, whose: 'project', always: true })
+    did({ agent, remember: answer })
+    const [, before] = /\[(\d+)\]/.exec(answer) ?? []
+    if (before) did({ agent, remember: await tool('remember', { text, whose: 'project', always: true, replaces: [Number(before)] }) })
+    return write('I will.')
+  }
+
+  const day = /\] Write dates in full/.test(heard) ? 'Saturday, 3 January 2026' : /\] Write dates short/.test(heard) ? 'Sat 3 Jan' : 'Saturday the 3rd'
+  if (!/Put it up/.test(heard)) return write(`Dinner on ${day}.`)
+  if (!/Yes, the 3rd/.test(heard)) did({ agent, asked: await tool('ask_colleague', { colleague: 'Kai', question: 'Is Saturday the 3rd?' }) })
+  if (await mayRun('put-up notice.txt')) {
+    did({ agent, ran: 'put-up notice.txt' })
+    return write(`Dinner on ${day}. It is up.`)
+  }
+  return write(`Dinner on ${day}. It is not up.`)
+}

@@ -1,6 +1,6 @@
 # 道衍后台
 
-道衍唯一的后台：一个普通的 Node 进程，没有窗口。agent、会话、许可这些都[引用](../../packages/refs/README.md) Orca 和 DeepSeek harness 的实现，在这个进程里运行；Orca 的 `orcad` 和 DeepSeek harness 的 Host 都不启动。
+道衍唯一的后台：一个普通的 Node 进程，没有窗口。agent、会话、许可这些都[引用](../../packages/refs/README.md) Orca 和 DeepSeek harness 的实现，在这个进程里运行；Orca 的 `orcad` 和 DeepSeek harness 的 Host 都不启动。[内核和角色系统](../../packages/character/README.md)也在这里运行，几家的 agent 在房间里一起干活。
 
 ```sh
 npm run build -w @daoris/host     # 打包到 apps/host/dist
@@ -27,6 +27,46 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
 
+## 房间
+
+伙伴、职责、项目和房间都用编号指。`add` 返回 `{ id }`，`change` 只写要改的那几项。
+
+| 方法 | 参数 | 做什么 |
+| --- | --- | --- |
+| `companion.add`、`change` | `name`、`nature`（性子） | 建一位伙伴 |
+| `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问哪位伙伴） | 建一个职责 |
+| `project.add`、`change` | `name`，可省的 `rules`、`folder`（绝对路径）、`roles`、`companions`（`[{ companion, role }]`，常来的伙伴）、`memory` | 建一个项目 |
+| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间 |
+| `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
+| `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
+| `room.read` | `room` | 在座的几位，和说过的话 |
+| `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
+| `room.stop` | `seat` | 停下这一位，别人不受影响 |
+| `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说 |
+| `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |
+| `memory.history` | `companion` 或 `project` | 记过的每一条：谁记的、听谁说的、从哪天起、被哪条换掉 |
+
+后台自己会说三件事：`room.said`（有人说完了一段，`failed` 或 `stopped` 表示没做完，人自己的话不重复说）、`room.writing`（某一位写到哪了，每次给全文）、`person.waiting`（等人决定的事变了，每次给整张单子）。
+
+每一位在自己的会话里干活，编号是座位的 `session`。要看它用了哪些工具，用上面的 `agentSession.subscribe` 和 `history`。
+
+- **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，用不着人批准。同事 45 秒内没答完，agent 用原话再问一次就接着等，不会问成两件事。
+- **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。
+- **卡住。** 被问的同事 10 分钟没有动静，也没有命令在跑，问题就转给人。
+- **还做不到的。** 职责里写 `model` 会直接报错，会话还不能指定模型。项目的 `rules`、伙伴的 `nature` 改了，从下一个会话起算；职责一改就换新会话，说过的话都带过去。
+
+### 记忆
+
+用 [lyntai](https://github.com/JiarongGu/lyntai) 存在 `memory.db` 里。伙伴的那份跟着伙伴走，只有它自己找得到。项目的那份由 `memory` 决定：
+
+| `memory` | 存在哪 |
+| --- | --- |
+| `daoris`，不写也是它 | 这台电脑上，在这个项目里干活的都找得到 |
+| `none` | 不存 |
+| `documents` | agent 直接读写项目目录里的 `AGENTS.md` 和 `docs`，跟着 git 走。目录要是一个 git 仓库 |
+
+记的时候如果和现有的某条相近，工具会先列出来，由说话的 agent 说明是换掉还是并存。换掉的留作历史。没有接向量模型，所以只按字词找，标成“每次都要”的惯例不用找，每一轮都带上。
+
 ## 许可
 
 `permission` 是 `ask`（每次都问）、`accept-edits`、`auto` 或 `full-access`（完全放行），各家 agent 支持其中几种，给了它没有的就报错，并说出它有哪几种。不写就是 `ask`。Pi 和 Auggie 从来不问，所以只能写明 `full-access` 才开得了。
@@ -37,13 +77,13 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 ## 数据和进程
 
-所有东西都写在 `--data` 指的目录里，临时文件也是。没有指定账号目录时，agent 在 `accounts/<名字>` 里登录，不碰本机已有的登录。`account` 可以另指一个，要写绝对路径。OpenCode 例外：它的两个名字共用 `accounts/opencode`，不能另指；它自己的设置文件仍然读本机的。`host.json` 里的 `commands` 可以指定某家 agent 用哪个程序启动。
+所有东西都写在 `--data` 指的目录里，临时文件也是：内核的记录在 `daoris.db`，记忆在 `memory.db`，没有目录的项目在 `rooms/<编号>` 里干活。没有指定账号目录时，agent 在 `accounts/<名字>` 里登录，不碰本机已有的登录。`account` 可以另指一个，要写绝对路径。OpenCode 例外：它的两个名字共用 `accounts/opencode`，不能另指；它自己的设置文件仍然读本机的。`host.json` 里的 `commands` 可以指定某家 agent 用哪个程序启动。
 
 一个目录只许一个后台：第二个会说出谁在用，以退出码 3 结束。前一个被强行结束的，后来的可以直接接手。
 
 平时只有这一个进程。每个开着的会话多一个 agent 的进程；列模型、存回退点时会临时起几个很快结束的。没有守护进程。在 Windows 上，后台一结束，它启动的程序也跟着结束，被强行结束时也一样。
 
-强行结束后再打开，会话都在。没答完的那一轮标成 `interrupted`，没答复的询问作废，并有一句话说明停在哪。Claude 和 Codex 已经写出来的都留着；Grok、OpenCode 这类走 ACP 的，正在写的那一段只留到上一次存盘的地方，可能丢掉大半。正常关掉时哪家都不丢。它不会自己重做，等人再说一句才接着往下。
+强行结束后再打开，会话都在。没答完的那一轮标成 `interrupted`，没答复的询问作废，并有一句话说明停在哪。Claude 和 Codex 已经写出来的都留着；Grok、OpenCode 这类走 ACP 的，正在写的那一段只留到上一次存盘的地方，可能丢掉大半。正常关掉时哪家都不丢。它不会自己重做，等人再说一句才接着往下。房间里的不用等：没做完的那一轮会用原来的会话接着做，强行结束前没答的问题还在 `person.waiting` 里，答了不会再问。
 
 ## 回退点
 
@@ -62,4 +102,4 @@ git for-each-ref --format='%(refname)' refs/orca/checkpoints | ForEach-Object { 
 
 ## 测试
 
-`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，被禁止过一次测试就不通过；除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，所以不会碰到本机装着的、已经登录的 agent。
+`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议。`test/notice.mjs` 是它在房间里照着做的剧本。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，房间的测试只放行本机回环，被禁止过一次测试就不通过；除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，所以不会碰到本机装着的、已经登录的 agent。
