@@ -1,18 +1,19 @@
 /**
  * A worktree removed without reaching through its links. Git (and a recursive delete) follows a Windows junction
- * a builder made to the main checkout's `node_modules`, and empties the target. So changes are looked for before anything
- * is touched; then each link under the worktree is removed as a link, never followed; one that cannot be removed stops
- * the removal before git touches anything; and after git, the main checkout is checked for tracked files that were not
- * deleted before.
+ * a builder made to the main checkout's `node_modules`, and empties the target. So what would be lost
+ * is looked for before anything is touched; then each link under the worktree is removed as a link, never followed; one
+ * that cannot be removed stops the removal before git touches anything; and after git, the main checkout is checked for
+ * tracked files that were not deleted before.
  *
  *   node tools/worktree-remove.mjs <worktree> [--force] [--repo <main checkout>]
  *
  * Exit 0 removed, 1 kept (the reason is printed), 2 tool error. Every removal of a worktree in this repository
  * goes through `removeWorktree`.
  */
-import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, unlinkSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, rmdirSync, unlinkSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { submodules } from '../packages/refs/tools/restore.ts';
 
 /** The links under `root`, found without following any and without entering `.git`. */
 export function findLinks(root) {
@@ -83,7 +84,8 @@ function sweep(path) {
 }
 
 function git(cwd, args) {
-  args = ['-c', 'core.longpaths=true', ...args];
+  // The second for a submodule, which git looks at for itself and by the machine's own settings.
+  args = ['-c', 'core.longpaths=true', '-c', 'status.showUntrackedFiles=all', ...args];
   const run = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return { status: run.status, out: (run.stdout ?? '').trimEnd(), err: (run.stderr ?? run.error?.message ?? '').trim() };
 }
@@ -100,8 +102,25 @@ function changesIn(path, links) {
   return files.filter((file) => !links.some((link) => `${join(path, file)}${sep}`.startsWith(`${link}${sep}`)));
 }
 
+/** What only the submodules of the worktree at `tree` have, which goes with them: a commit on a branch, in the stash or checked out that they did not fetch. */
+function onlyHere(tree) {
+  return submodules(tree).flatMap((path) => {
+    const dir = join(tree, path);
+    if (!existsSync(join(dir, '.git'))) return [];
+    const log = git(dir, ['log', '--format=%H %S', 'HEAD', '--branches', '--glob=refs/stas[h]', '--not', '--remotes']);
+    if (log.status !== 0) return [`${path} (git could not say: ${log.err})`];
+    // A commit fetched without its history is listed here, and one made here never is.
+    const list = resolve(dir, git(dir, ['rev-parse', '--git-path', 'shallow']).out);
+    const fetched = new Set(existsSync(list) ? readFileSync(list, 'utf8').split('\n') : []);
+    const found = new Map();
+    for (const [commit, from] of log.out.split('\n').filter(Boolean).map((line) => line.split(' '))) if (!fetched.has(commit) && !found.has(from)) found.set(from, commit);
+    return [...found].map(([from, commit]) => `${path} ${from} ${commit.slice(0, 10)}`);
+  });
+}
+
 /**
- * Removes the worktree at `path` of the repository at `repo`. One with changes is kept as it was, links and all, unless `force`; a locked one always.
+ * Removes the worktree at `path` of the repository at `repo`. One with something to lose is kept as it was, links and all,
+ * unless `force`; one that is locked, or has another worktree inside it, always.
  * `removeLink` and `afterRemove` are seams for tests; `seen` hands the deleted-files list on to the next removal. Returns `{ ok, why, links }`.
  */
 export function removeWorktree(repo, path, { force = false, removeLink = removeLinkOnly, afterRemove = () => {}, seen = {} } = {}) {
@@ -112,10 +131,14 @@ export function removeWorktree(repo, path, { force = false, removeLink = removeL
   if (!tree) return { ok: false, links, why: `${path} is none of this repository's worktrees: ${trees.map(([at]) => at).join(', ') || 'it has none'}` };
   const locked = tree.find((line) => /^locked\b/.test(line));
   if (locked) return { ok: false, links, why: `it is ${locked.replace(' ', ': ')}` };
+  const inside = trees.map(([at]) => at).filter((at) => existsSync(at) && !samePath(at, path) && !/^\.\.|^\w:/.test(relative(path, at)));
+  if (inside.length) return { ok: false, links, why: `another worktree is inside it, to be removed first: ${inside.join(', ')}` };
   if (lstatSyncSafe(path)) {
     const present = findLinks(path);
     const changed = force ? [] : changesIn(path, present);
     if (changed.length) return { ok: false, links, why: `it has changes: ${some(changed)}; --force removes them with it` };
+    const own = force ? [] : onlyHere(path);
+    if (own.length) return { ok: false, links, why: `these commits are nowhere else: ${some(own)}; push them, or --force removes them with it` };
     for (const link of present) {
       const target = targetOf(link);
       const before = target ? entriesOf(target) : null;

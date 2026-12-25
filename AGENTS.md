@@ -46,4 +46,4 @@ npm run check                          # 核对 refs/、类型检查、打包后
 - 提交说明结尾写做这件事的模型的 `Co-Authored-By`。
 - 一件活一条分支、一份工作树：`git worktree add <目录> -b <分支>`，进去运行 `node tools/worktree-setup.mjs`。怎么交代见 `.claude/skills/subagents/SKILL.md`。
 - 做完先变基到 `main`，`npm run check` 过了，在主检出里 `git merge --ff-only <分支>`。
-- 收走工作树用 `node tools/worktree-remove.mjs <目录>`，不用 `git worktree remove`，它会顺着链接清空别处的 `node_modules`。里面还有改动时它不收，也不动任何东西。
+- 收走工作树用 `node tools/worktree-remove.mjs <目录>`，不用 `git worktree remove`，它会顺着链接清空别处的 `node_modules`。里面还有改动、只有它的子模块才有的提交，或者另一份工作树时，它不收，也不动任何东西。

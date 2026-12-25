@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { git, repository as fixture, withSubmodule } from './fixture.mjs';
+import { commit, git, repository as fixture, withSubmodule } from './fixture.mjs';
 import { removeWorktree } from './worktree-remove.mjs';
 import { prepare } from './worktree-setup.mjs';
 
@@ -109,15 +109,44 @@ test('a worktree with changes is kept unless forced, and a path that is none of 
   assert.deepEqual([forced.ok, existsSync(tree)], [true, false], forced.why);
 });
 
-test('a worktree with a submodule is removed whole, unless something in the submodule was changed', () => {
+test('a worktree with another one inside it is kept, forced or not, until that one is gone', () => {
+  const { repo, tree } = fixture({ 'tracked.txt': 'kept\n', '.gitignore': '_fixtures/\n' });
+  const inner = join(tree, '_fixtures', 'inner');
+  git(repo, 'worktree', 'add', '-q', '-b', 'inner', inner);
+  for (const force of [false, true]) assert.match(removeWorktree(repo, tree, { force }).why, /_fixtures.inner/);
+  assert.ok(existsSync(join(inner, 'tracked.txt')));
+  for (const path of [inner, tree]) assert.equal(removeWorktree(repo, path).ok, true);
+});
+
+test('a worktree with a submodule is removed whole, unless something in the submodule was changed or is nowhere else', () => {
   const { repo, tree } = withSubmodule();
   prepare(tree);
-  const theirs = join(tree, 'refs', 'x', 'theirs.txt');
+  const sub = join(tree, 'refs', 'x'), theirs = join(sub, 'theirs.txt'), loose = join(sub, 'loose.txt');
+  const pin = git(sub, 'rev-parse', 'HEAD').trim();
+  const kept = why => {
+    const result = removeWorktree(repo, tree);
+    assert.match(result.why, why);
+    assert.ok(!result.ok && existsSync(theirs));
+  };
   writeFileSync(theirs, 'changed');
-  const refused = removeWorktree(repo, tree);
-  assert.match(refused.why, /refs\/x/);
-  assert.ok(!refused.ok && existsSync(theirs));
-  git(join(tree, 'refs', 'x'), 'checkout', '-q', '.');
+  kept(/refs\/x/);
+  git(sub, 'stash', '-q');
+  kept(/refs\/x refs\/stash/);
+  git(sub, 'stash', 'drop', '-q');
+  git(sub, 'config', 'status.showUntrackedFiles', 'no');   // as a machine's own settings may say
+  writeFileSync(loose, 'new');
+  kept(/refs\/x/);
+  rmSync(loose);
+  git(sub, 'checkout', '-q', '-b', 'mine');
+  commit(sub, 'on a branch');
+  git(sub, 'checkout', '-q', '--detach', pin);
+  kept(/refs\/x mine/);
+  git(sub, 'branch', '-q', '-D', 'mine');
+  commit(sub, 'pinned and nowhere else');
+  commit(tree, 'pin it');
+  kept(/refs\/x HEAD/);
+  git(sub, 'checkout', '-q', '--detach', pin);
+  commit(tree, 'pin what it was');
   const removed = removeWorktree(repo, tree);
   assert.deepEqual([removed.ok, existsSync(tree), existsSync(join(repo, '.git', 'worktrees'))], [true, false, false], removed.why);
   assert.equal(git(repo, 'status', '--porcelain'), '');
