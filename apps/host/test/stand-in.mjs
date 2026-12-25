@@ -1,7 +1,9 @@
 // Stands in for an agent's program: `node stand-in.mjs <grok|opencode|codex|claude> <its arguments>`. A real process
 // speaking the maker's real protocol, doing the same thing whichever it is: it writes two pieces of an answer, waiting
 // between them for the file STAND_IN_GO, asks to run STAND_IN_COMMAND, and then waits to be stopped. It runs nothing.
-// What it was told goes to STAND_IN_REPORT.
+// With STAND_IN_QUESTIONS, a list of { question, options }, it asks those instead. With STAND_IN_STAYS it starts
+// a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT.
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,7 +22,8 @@ if (agent === 'opencode' && args[0] === 'models') {
 }
 
 const command = process.env.STAND_IN_COMMAND ?? 'pwd'
-const report = { resumed: false, heard: [], answer: null, stopped: false }
+const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
+const report = { pid: process.pid, resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.
@@ -39,13 +42,15 @@ let stop = () => {}
 
 /** The one thing it does; `say` puts each step into the maker's words. */
 async function turn(heard, say) {
-  told({ heard: [...report.heard, heard] })
+  // As an agent leaves a server running.
+  const own = process.env.STAND_IN_STAYS && spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
+  told({ heard: [...report.heard, heard], ...(own ? { started: own.pid } : {}) })
   const stopped = new Promise((resolve) => (stop = resolve))
   say.piece('First words')
   while (process.env.STAND_IN_GO && !existsSync(process.env.STAND_IN_GO)) await delay(10)
   say.piece(' and the rest.')
   say.whole?.('First words and the rest.')
-  told({ answer: await say.ask() })
+  told({ answer: await (questions ? say.choose() : say.ask()) })
   await stopped
   told({ stopped: true })
   say.end()
@@ -80,6 +85,12 @@ const acp = {
           ]
           const request = { jsonrpc: '2.0', id: toolCallId, method: 'session/request_permission', params: { sessionId, toolCall, options } }
           return { yes: 'allow', no: 'deny' }[(await ask(toolCallId, request)).outcome.optionId]
+        },
+        // Grok's own request. Orca keeps OpenCode 1.x from asking, since it could not take the answer.
+        async choose() {
+          const asked = questions.map(({ question, options }) => ({ question, options: options.map((label) => ({ label })) }))
+          const request = { jsonrpc: '2.0', id: toolCallId, method: '_x.ai/ask_user_question', params: { sessionId, toolCallId, questions: asked } }
+          return (await ask(toolCallId, request)).answers
         },
         end: () => reply({ stopReason: 'cancelled' })
       })
@@ -130,6 +141,12 @@ const codex = {
           const { decision } = await ask(turnId, { id: turnId, method: 'item/commandExecution/requestApproval', params: request })
           return { accept: 'allow', decline: 'deny' }[decision]
         },
+        async choose() {
+          const asked = questions.map(({ question, options }, at) => ({ id: `question-${at}`, header: question, question, options: options.map((label) => ({ label })) }))
+          const request = { threadId, turnId, itemId: `question-${turnId}`, questions: asked }
+          const { answers } = await ask(turnId, { id: turnId, method: 'item/tool/requestUserInput', params: request })
+          return Object.fromEntries(asked.map(({ id, question }) => [question, answers[id].answers[0]]))
+        },
         end() {
           notify('thread/status/changed', { status: { type: 'idle' } })
           notify('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
@@ -159,6 +176,11 @@ function claudeStandIn() {
     mkdirSync(folder, { recursive: true })
     appendFileSync(join(folder, `${session}.jsonl`), `${JSON.stringify({ uuid: randomUUID(), ...frame, sessionId: session })}\n`)
   }
+  const use = (name, input) => {
+    const id = `toolu_${randomUUID()}`
+    say({ type: 'assistant', message: message([{ type: 'tool_use', id, name, input }]) })
+    return ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, input, tool_use_id: id } })
+  }
   return {
     handle(frame) {
       if (frame.type === 'control_response') return waiting.get(frame.response.request_id)?.(frame.response.response)
@@ -186,12 +208,10 @@ function claudeStandIn() {
           say(whole)
           remember(whole)
         },
-        async ask() {
-          const id = `toolu_${randomUUID()}`
-          const input = { command }
-          say({ type: 'assistant', message: message([{ type: 'tool_use', id, name: 'Bash', input }]) })
-          const request = { subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: id }
-          return (await ask(id, { type: 'control_request', request_id: id, request })).behavior
+        ask: async () => (await use('Bash', { command })).behavior,
+        async choose() {
+          const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))
+          return (await use('AskUserQuestion', { questions: asked })).updatedInput.answers
         },
         end: () =>
           say({ type: 'result', subtype: 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
@@ -203,4 +223,4 @@ function claudeStandIn() {
 const { handle } = { grok: acp, opencode: acp, codex, claude: agent === 'claude' && claudeStandIn() }[agent]
 createInterface({ input: process.stdin })
   .on('line', (line) => handle(JSON.parse(line)))
-  .on('close', () => process.exit(0))
+  .on('close', () => (process.env.STAND_IN_STAYS ? setInterval(() => {}, 1000) : process.exit(0)))

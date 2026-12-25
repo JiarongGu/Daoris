@@ -1,5 +1,5 @@
-// A delete command whose folder variable is empty reaches far more than was meant. What becomes of one on its way here.
-// Nothing here runs a delete. The stand-in only asks to, in the words an agent would use.
+// What an agent may do without asking, tried on a delete command whose folder variable is empty, so that it reaches far
+// more than was meant. Nothing here runs a delete. The stand-in only asks to, in the words an agent would use.
 import assert from 'node:assert/strict'
 import { describe, test, type TestContext } from 'node:test'
 import { AGENTS, lines, openHost, place, until } from './host.ts'
@@ -46,4 +46,14 @@ describe('a delete with an empty folder variable', { concurrency: true, timeout:
     assert.equal(question(), undefined)
     await host.close()
   })
+})
+
+test('asking is the default, and an agent that never asks is not opened as if it did', async (t) => {
+  const at = place('never-asks')
+  const host = await openHost(t, at)
+  const create = (more: object) => host.call('agentSession.create', { agent: 'pi', workspace: at('workspace'), ...more })
+  await assert.rejects(create({}), /pi never asks before it acts/)
+  await assert.rejects(create({ permission: 'auto' }), /pi never asks before it acts/)
+  assert.ok((await create({ permission: 'full-access' })).sessionId)
+  await host.close()
 })

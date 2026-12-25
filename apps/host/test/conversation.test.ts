@@ -17,7 +17,7 @@ describe('a conversation answers as it writes, asks, stops, and goes on after a 
     const told = (run: string, what: string, check: (told: any) => unknown) => until(what, () => lines(at(`${run}.json`)).find(check))
 
     const first = await openHost(t, at, env('first'))
-    const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace'), permission: 'ask' })
+    const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace') })
     await first.call('agentSession.subscribe', { sessionId })
     await first.call('agentSession.send', { sessionId, text: 'hello' })
 

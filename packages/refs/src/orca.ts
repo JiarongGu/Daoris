@@ -19,9 +19,14 @@ export { structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/ag
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
 /** Finds the command, file or address in what an agent shows of a call, whichever way its maker wraps it. */
 export { describeToolInput } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
+/** Whether an agent acts without ever asking, whatever its permission mode says. */
+export { chatAsksNoApprovals } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
 /** The option that keeps a conversation's permission mode. */
 export { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 
+/** One host for a data folder, and nothing it starts outliving it. */
+export { acquireOrcadInstanceLock } from '../../../refs/orca/src/main/orcad/instance-lock/orcad-instance-lock'
+export { assignHostProcessToKillOnCloseJobWithNative } from '../../../refs/orca/src/main/windows/windows-host-job'
 /** Where its code finds the application's data folder. */
 export { setAppEnvironment } from '../../../refs/orca/src/shared/app-lifecycle/app-environment'
 export { createNodeServiceEnvironment } from '../../../refs/orca/src/main/backend/node-service-environment'

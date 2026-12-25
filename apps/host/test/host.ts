@@ -96,6 +96,11 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     log: () => log,
     find: (kind: string, which: (item: Item) => boolean = () => true) =>
       [...items.values()].findLast((item) => item.body.kind === kind && which(item)),
+    /** As ending it in the Task Manager does: nothing in it gets to run. */
+    async kill() {
+      child.kill('SIGKILL')
+      await exited
+    },
     /** As the window closing does. */
     async close() {
       child.stdin.end()
@@ -107,6 +112,14 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
 
 export const textOf = (item: Item): string =>
   (item.body.blocks ?? []).map((block: { text?: string }) => block.text ?? '').join('')
+
+export function alive(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
 
 /** What a stand-in or ./watch.mjs has written down so far: one value a line, the last perhaps half written. */
 export const lines = (file: string): any[] =>

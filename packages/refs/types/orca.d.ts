@@ -132,7 +132,16 @@ export declare function structuredAgentSessionSendBody(text: string, attachments
 
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
 export declare function describeToolInput(input: unknown): string
+export declare function chatAsksNoApprovals(agent: string): boolean
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string
+
+/** Throws an error whose `code` is `orcad_instance_lock_held` while another process holds the folder. */
+export declare function acquireOrcadInstanceLock(
+  folder: string,
+  hooks: { version(): string; enforcePrivateDataRoot: boolean; onExclusivityLost(): void }
+): { release(): void }
+/** Does nothing off Windows, and says so with false. */
+export declare function assignHostProcessToKillOnCloseJobWithNative(loadNative: () => null): boolean
 
 type AppEnvironment = {
   getPath(name: string): string

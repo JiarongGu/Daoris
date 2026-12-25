@@ -1,6 +1,7 @@
 // Conversations with any maker's agent, on Orca's session host running inside this process.
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
+  chatAsksNoApprovals,
   computeAgentSessionPayloadFingerprint,
   createNodeServiceEnvironment,
   createStructuredAgentSessionOperationId,
@@ -66,10 +67,14 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
   })
 
   return {
-    async create(input: { agent: string; workspace: string; permission: PermissionMode; account?: string }) {
-      const { agent, workspace, permission } = input
+    async create(input: { agent: string; workspace: string; permission?: PermissionMode; account?: string }) {
+      const { agent, workspace, permission = 'ask' } = input
       const metadata = structuredAgentRuntimeMetadata(agent)
       if (!metadata) throw new Error(`no agent is called ${agent}`)
+      // Orca would take the mode and it would change nothing.
+      if (permission !== 'full-access' && chatAsksNoApprovals(agent)) {
+        throw new Error(`${agent} never asks before it acts, so it can only be opened with full access`)
+      }
       // Unless one is named, an agent signs in under the host's own data, never in the person's own folders.
       const account = input.account ?? join(data, 'accounts', agent)
       mkdirSync(account, { recursive: true })
