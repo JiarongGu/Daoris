@@ -1,4 +1,4 @@
-// The one editor every box writes in, alone on a page of a real browser. `editor.test.ts` builds this file, opens each check and says what went wrong.
+// The one editor the message boxes write in, alone on a page of a real browser. `editor.test.ts` builds this file, opens each check and says what went wrong.
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@daoris/ui/style.css";
