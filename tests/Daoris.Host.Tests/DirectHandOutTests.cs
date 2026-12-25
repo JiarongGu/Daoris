@@ -127,18 +127,25 @@ public sealed class DirectHandOutTests : WorkFixture
         var talk = await Press(window, "home", "start", new { role = "host", workspace = "lake", text = "周日去山里，时间你去问。" });
         var row = "session/" + talk.Session;
         await Until(window, () => beta.Turns.Count == 1);
+        // The same choice lets it pass a change on to whoever is at work, and nobody is asked.
+        const string Change = "改到下周日，按那天的时间写。";
+        var given = await Observe(window, rows => rows.SingleOrDefault(r => r.Answers == row));
+        alpha.Tools = [("redirect", new { task = given.Id["task/".Length..], text = Change })];
+        Assert.Null((await Press(window, row, "send", new { text = "改到下周日，请他们一起改。" })).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == given.Id && r.Task!.Notes.Any(n => n.Text == Change)));
         alpha.Tools = [];
         away.SetResult();
-        await Until(window, () => alpha.Turns.Count > 1 && alpha.Turns.Last().Input.Text.Contains("五点四十前到北岸。"));
+        await Until(window, () => Said(beta).Contains(Change) && alpha.Turns.Last().Input.Text.Contains("五点四十前到北岸。"));
         var part = await Observe(window, rows => rows.SingleOrDefault(r => r.Answers == row && r.Detail?.Key == "views.now.done"));
         Assert.Equal(("mountain", "guide"), (part.Task!.Workspace, part.Task.Role));
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Detail?.Key == "views.state.Replied"));
 
         // The program at work still has the tool. What it sends is judged by the settings as they are now.
+        var turns = beta.Turns.Count;
         await Save("", ["roles", "host", "doors", "split"], false);
         alpha.Tools = [("split", Asks("回程几点？"))];
         Assert.Null((await Press(window, row, "send", new { text = "回程也问一下。" })).Refusal);
         await Until(window, () => alpha.Refusal is not null);
-        Assert.Single(beta.Turns);
+        Assert.Equal(turns, beta.Turns.Count);
     }
 }

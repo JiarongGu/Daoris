@@ -22,6 +22,9 @@ static class Starters
     /// A setting can allow or refuse it, as any other.</summary>
     public static ImmutableSortedDictionary<string, Door> Asking { get; } = Declaring(["reassign"]);
 
+    /// <summary>What reaches only the work its caller handed out, which Work sees to. A role has these as it has `split`, until a setting speaks of them (note 224).</summary>
+    public static ImmutableArray<string> WithSplit { get; } = ["redirect", "stop"];
+
     static ImmutableSortedDictionary<string, Door> Declaring(IEnumerable<string> doors) => SettingsFile.Read(new(), new JsonObject
     {
         ["version"] = 1,

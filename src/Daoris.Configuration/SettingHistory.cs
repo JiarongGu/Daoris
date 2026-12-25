@@ -181,7 +181,8 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
                 continue;
             }
             var parts = key.Split('.', 2);
-            var writable = !external && (!selected.Grants || role is not null && parts[0] == "doors");
+            // An outside file's own rule is read only. What merely follows one can still be set here.
+            var writable = !(external && origin == profile.Origins.GetValueOrDefault($"declared.{key}")) && (!selected.Grants || role is not null && parts[0] == "doors");
             var grant = selected.Grants && writable && profile.Doors.TryGetValue(parts[1], out var door)
                 ? JsonSerializer.Serialize(door.Permission, Given.Wire) : null;
             yield return Resolve(Cell(key), [.. prefix, .. parts], writable, value, origin, selected.Grants ? null : SettingsFile.Choices(parts[0]), grant);

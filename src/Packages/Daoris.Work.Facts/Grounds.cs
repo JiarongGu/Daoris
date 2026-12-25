@@ -147,7 +147,7 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
     // What its writer is still owed, for the writer alone: a reader and a check judge what has come back.
     internal static string StillOut(BoardItem task, Board board) => task.WaitingFor.IsEmpty ? "" : "\n\n[Still out]\n"
         + Out(task.WaitingFor.Select(id => board[id]))
-        + "\nEach comes back to you by itself. Where a change touches one you handed out, send it on with redirect; stop one that is no longer needed."
+        + "\nEach comes back to you by itself. Where a change touches one you handed out, send it on with redirect, and stop one that is no longer needed, if you have the tools."
         + " When you have done what you can without them, call hand_back with what you have so far and what is left: whoever goes on with this starts from those words.";
 
     internal static string Out(IEnumerable<BoardItem> tasks) =>

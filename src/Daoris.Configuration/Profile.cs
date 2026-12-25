@@ -142,7 +142,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every door a file declares `"allow"`, the starters' doors
-    /// that none declares refused (<see cref="Starters.Doors"/>) or asked for (<see cref="Starters.Asking"/>), no queue served and nothing in `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
+    /// that none declares refused (<see cref="Starters.Doors"/>) or asked for (<see cref="Starters.Asking"/>), no queue served and nothing in `env`. What
+    /// goes with `split` (<see cref="Starters.WithSplit"/>) has its cell and its origin where no file speaks of it. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.
     /// A variable's names are told apart as <paramref name="variables"/> says, the system's rule: where it takes two names for one variable, a
@@ -275,6 +276,14 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 cells[name] = addition.Door.Cell;
                 origins[$"doors.{name}"] = addition.Origin;
             }
+        // The strictest rule on `split` decides it at the gate, so that one is followed, an outside constraint too.
+        var (split, by) = declared.Where(d => Glob.Word(d.Value.Kind, RuntimeProtocol.Act("split")))
+            .Select(d => (Cell: cells.GetValueOrDefault(d.Key, Cell.Allow), d.Key)).MinBy(d => (d.Cell, d.Key != "split"));
+        foreach (var name in Starters.WithSplit.Where(n => !origins.ContainsKey($"declared.doors.{n}") && !origins.ContainsKey($"doors.{n}")))
+        {
+            cells[name] = split;
+            if ((origins.GetValueOrDefault($"doors.{by}") ?? origins.GetValueOrDefault($"declared.doors.{by}")) is { } said) origins[$"doors.{name}"] = said;
+        }
         var doors = declared.ToImmutableSortedDictionary(d => d.Key,
             d => d.Value with { Cell = cells.GetValueOrDefault(d.Key, Cell.Allow), Earlier = earlier.GetValueOrDefault(d.Key) },
             StringComparer.Ordinal);

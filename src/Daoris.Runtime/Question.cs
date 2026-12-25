@@ -144,7 +144,7 @@ public sealed partial class RuntimeService
         // One at work takes it when it is done, and one still to come where the asker said how long that is worth.
         if (serving.Length > 0 || who is null && past is null && question.Deadline is not null) return default;
         string[] others = [.. named.Select(RoleOf).Distinct().Order(StringComparer.Ordinal)];
-        return (null, others.Contains(role) ? $"{role} works elsewhere for you. Hand it a part there with split"
+        return (null, others.Contains(role) ? $"{role} works elsewhere for you. Hand it a part there with split, if you have the tool"
             : $"nobody here takes questions for {role}. " + (others.Length == 0 ? "" : $"You can ask {string.Join(", ", others)}. ")
                 + $"Ask a session by its id, or start a helper with {RuntimeProtocol.HelperDoor}");
     }

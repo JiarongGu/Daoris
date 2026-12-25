@@ -233,7 +233,7 @@ public sealed partial class Team
             .. SessionOf(part.From ?? "") == conversation ? [] : new[] { Grounds.Under($"Handed out here by {part.From}", part.Request, new("request", part.From ?? Author, part.Id)) },
             Grounds.Under(reply.Author, reply.Text, new(reply.Action!, reply.Session is { } run ? SessionPrefix + run : reply.Author, part.Id), reply.Files),
             .. reply.Action == Unanswered ? Grounds.Acts(part, Board.LeftBy(part)) : [],
-            new($"\n\nTo have it go on, with an answer it asked for or a correction, call redirect with task {part.Id}."
+            new($"\n\nTo have it go on, with an answer it asked for or a correction, call redirect with task {part.Id}, if you have the tool. Otherwise tell the person, who can change the task."
                 + (rest.Length == 0 ? "" : $"\n\n[Still out]\n{rest}\nEach comes back here by itself.")),
         ]), next: true);
     }

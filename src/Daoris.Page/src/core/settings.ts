@@ -404,7 +404,9 @@ export function settingsRows(view: SettingsView | undefined, query = "") {
     const { key, choices } = row, group = groupOf(key, view, row.path), leaf = group === "other" ? key : key.slice(group.length + 1);
     const describe = ({ file, path, value }: SettingValue) => {
       const scope = scopes.get(file), own = file === view.selected.file, part = groupOf(path, view);
-      const from = [scope && part !== group && groupTitle(part), !scope ? ui(file ? "settings.outside" : "settings.default") : !own && scopeName(scope)]
+      // An action nobody spoke of can go by another's choice, so the setting that decides it is named.
+      const action = leaf.startsWith("doors.") && !path.endsWith(leaf) ? path.split("doors.").at(-1) : undefined;
+      const from = [scope && action && ui("settings.follows", { action: actionName(action) }), scope && part !== group && groupTitle(part), !scope ? ui(file ? "settings.outside" : "settings.default") : !own && scopeName(scope)]
         .filter(Boolean).join(" · ") || ui("settings.here");
       return { value: group === "regulars" ? usually(regularOf(value)) : words(leaf, value, choices), from, origin: [from, !own && file, file && path !== key && path].filter(Boolean).join(" · ") };
     };

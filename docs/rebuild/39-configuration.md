@@ -170,6 +170,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   as no other default has one. A block's cell refuses or asks for one, and a file's declaration replaces it.
   Work's `reassign` is there too and asks the person each time, until a cell says otherwise ([226](226-taking-up-unfinished-work.md)).
   The doors a starter role holds, `split` among them, are there in the same way but refused, until a cell gives one to a role.
+  `redirect` and `stop` take the cell and the origin of `split`, as the strictest rule on it has it, while no file speaks of them.
   Their declarations are those of whoever serves them, and no checkout or outside file may declare one
   ([224](224-handing-work-on-from-settings.md)).
   An outside rule contributes an independent constraint after all settings and grants.

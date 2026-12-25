@@ -84,7 +84,7 @@ public sealed partial class Team
             if (same.Length == 1) return same[0];
             var task = OnBoard(lead, name, behind);
             return task.Status == "abandoned" && task.Settled
-                ? throw new Refusal($"Task {name} ({task.Title}) came back without an answer. Send it on with redirect first, or leave it out.") : name;
+                ? throw new Refusal($"Task {name} ({task.Title}) came back without an answer. Send it on with redirect first, if you have the tool, or leave it out.") : name;
         }
     }
 
@@ -201,7 +201,7 @@ public sealed partial class Team
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
             if (earlier.Answered && !Board.Outdated(earlier))
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your {(lead.Talks ? "conversation" : "brief")}; "
-                    + "nothing was handed out. Use that answer. For more from the same work, send that task on with redirect.";
+                    + "nothing was handed out. Use that answer. For more from the same work, send that task on with redirect, if you have the tool.";
         }
         return null;
     }
@@ -244,7 +244,7 @@ public sealed partial class Team
         var itself = self is not null && (companion is null ? self.Companion is not null || (role ?? self.Role) == self.Role : companion == self.Companion);
         var to = itself ? self! with { Role = role ?? self.Role } : new Hands(role ?? task.Role, companion);
         if (!task.CanReassign)
-            throw new Refusal(task.Settled || task.ReturnTo is not null ? $"Task {task.Id} is over ({task.ReturnTo ?? task.Status}). New words send it on: use redirect."
+            throw new Refusal(task.Settled || task.ReturnTo is not null ? $"Task {task.Id} is over ({task.ReturnTo ?? task.Status}). New words send it on, with redirect, if you have the tool."
                 : $"Task {task.Id} is {task.DisplayState}. Somebody else can go on with it once it has come back.");
         if (task.Holder is not null && task.Due != Reassigned && to == new Hands(task.Role, task.Companion)) throw new Refusal("They have it already.");
         // Taking work on is not lifting a pause. Whoever may do that has resume for it.

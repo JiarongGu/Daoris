@@ -1306,6 +1306,7 @@
   "settings.outside": "外部文件",
   "settings.default": "内置默认值",
   "settings.here": "在此设置",
+  "settings.follows": "跟随“{action}”",
   "settings.general": "常规",
   "settings.defaults": "所有角色",
   "settings.roles": "角色",

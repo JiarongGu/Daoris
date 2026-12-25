@@ -7,6 +7,14 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## A changed date never reached the one who was writing
+
+In a run the person moved a date and asked the coordinator to tell whoever was at work. The card for giving work out writes
+`split` alone, and `Profile.Resolve` refuses every starter action nobody gave, so the role had no `redirect`. `Team.Home` told it
+to call that all the same. It fell back on `reassign`, which waits for the person, and meanwhile the work came back with the old date.
+`redirect` and `stop` now go as `split` does until a setting speaks of them, with its origin
+([note 224](rebuild/224-handing-work-on-from-settings.md#changing-and-stopping-what-was-given-out)). The words that name such a tool also hold for a
+role without it. A host test goes from an empty home through the presses of the page to the change in the writer's hands.
 ## Words filled in by another program were shown and then lost
 
 The editor read its text back on an `input` event alone. Setting the value through the system's accessibility replaces the
