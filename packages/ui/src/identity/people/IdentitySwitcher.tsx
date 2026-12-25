@@ -45,7 +45,7 @@ export function IdentitySwitcher({ identities, current, onEvent, invitations = [
         {(["personal", "organization"] as const).map((kind) => {
           const list = identities.filter((one) => one.kind === kind);
           return list.length > 0 && (
-            <MenuRadioGroup key={kind} label={w[kind]} value={current} onValueChange={(identity) => {
+            <MenuRadioGroup key={kind} label={w[kind]} value={current} onChange={(identity) => {
               const target = identities.find((one) => one.id === identity);
               report.send(target?.blocked ? { type: "verify", identity } : { type: "switch", identity }, "switch");
             }}>

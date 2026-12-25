@@ -166,7 +166,7 @@ function BoardDemo() {
           }}
           columnMenu={(column) => (readOnly || column.locked ? [] : [
             { id: "sort", label: "按截止日期排", onSelect: () => setColumns((all) => all.map((item) => (item.id === column.id ? { ...item, cards: [...item.cards].sort((a, b) => Number(a.due ?? Infinity) - Number(b.due ?? Infinity)) } : item))) },
-            { id: "clear", label: "清空这一列", danger: true, divider: true, disabled: column.cards.length === 0, onSelect: () => setColumns((all) => all.map((item) => (item.id === column.id ? { ...item, cards: [] } : item))) },
+            { type: "separator" }, { id: "clear", label: "清空这一列", danger: true, disabled: column.cards.length === 0, onSelect: () => setColumns((all) => all.map((item) => (item.id === column.id ? { ...item, cards: [] } : item))) },
           ])}
           renderAssignee={readOnly ? undefined : (task) => (
             <AssigneePicker appearance="avatar" size="sm" multiple options={options} people={everyone} currentUserId="lin" value={task.assignees?.map((person) => person.id) ?? []} onChange={(ids) => assign(task.id, ids)} />

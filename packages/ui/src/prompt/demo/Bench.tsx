@@ -6,7 +6,6 @@ import { PromptComposer } from "../composer/PromptComposer.tsx";
 import type { PromptEditorHandle } from "../editor/PromptEditor.tsx";
 import { DraftView } from "../editor/DraftView.tsx";
 import { emptyDraft } from "../core/draft.ts";
-import { Segments } from "../parts/controls.tsx";
 import { RunReadout } from "../pickers/RunReadout.tsx";
 import { DeliveryReceipt } from "../queue/DeliveryReceipt.tsx";
 import { ComposerNotice, LimitNotice } from "../queue/Notice.tsx";
@@ -15,10 +14,11 @@ import { FollowUps } from "../suggest/Starters.tsx";
 import type { BudgetValue, ContextUse, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
 import * as sample from "./data.ts";
 import { useLocalAgent } from "./useLocalAgent.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { useLocalVoice } from "./useLocalVoice.ts";
 
-const scenes = [{ id: "plain", label: "平常" }, { id: "near", label: "接近限额" }, { id: "limit", label: "已达限额" }, { id: "offline", label: "断线" }, { id: "permission", label: "等你批准" }, { id: "question", label: "向你提问" }, { id: "refuse", label: "发送失败" }];
-const widths = [{ id: "100%", label: "自适应" }, { id: "560px", label: "560" }, { id: "390px", label: "390" }];
+const scenes = [{ value: "plain", label: "平常" }, { value: "near", label: "接近限额" }, { value: "limit", label: "已达限额" }, { value: "offline", label: "断线" }, { value: "permission", label: "等你批准" }, { value: "question", label: "向你提问" }, { value: "refuse", label: "发送失败" }];
+const widths = [{ value: "100%", label: "自适应" }, { value: "560px", label: "560" }, { value: "390px", label: "390" }];
 
 let made = 0;
 const fresh = () => `x${++made}`;
@@ -78,7 +78,7 @@ export function Bench() {
       <div className="du-prompt-demo-controls">
         <Segments size="sm" label="情景" options={scenes} value={scene} onChange={setScene} />
         <Segments size="sm" label="宽度" options={widths} value={width} onChange={setWidth} />
-        <Segments size="sm" label="发送键" options={[{ id: "enter", label: "回车发送" }, { id: "mod+enter", label: "Ctrl 回车发送" }]} value={sendKey} onChange={id => setSendKey(id as "enter")} />
+        <Segments size="sm" label="发送键" options={[{ value: "enter", label: "回车发送" }, { value: "mod+enter", label: "Ctrl 回车发送" }]} value={sendKey} onChange={id => setSendKey(id as "enter")} />
       </div>
       <div className="du-prompt-demo-window" style={{ width }}>
         <div ref={flow} className="du-prompt-demo-flow" tabIndex={0} aria-label="示例对话">

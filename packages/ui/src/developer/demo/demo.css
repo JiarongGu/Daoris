@@ -4,11 +4,6 @@
 .du-developer-demo :where(h1, h3, p) { margin: 0; }
 .du-developer-demo > main { flex: 1; min-height: 0; }
 
-.du-developer-demo-top { display: flex; flex: none; align-items: center; gap: var(--du-space-3); padding: var(--du-space-3h) var(--du-space-5) var(--du-space-1h); }
-.du-developer-demo-top > h1 { flex: 1; min-width: 0; overflow: hidden; font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
-.du-developer-demo-tabs { position: relative; display: flex; flex: none; gap: var(--du-space-half); padding: var(--du-space-half) var(--du-space-3h) var(--du-space-2); overflow-x: auto; border-bottom: 1px solid var(--du-line); scrollbar-width: none; }
-.du-developer-demo-tabs > button { flex: none; }
-
 .du-developer-demo-stage { display: flex; flex-direction: column; gap: var(--du-space-2); box-sizing: border-box; height: 100%; padding: var(--du-space-2h) var(--du-space-5) var(--du-space-3); }
 .du-developer-demo-stage:not([data-fill]) { overflow-y: auto; }
 .du-developer-demo-scenes { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--du-space-1h) var(--du-space-4); }
@@ -50,12 +45,7 @@
 .du-developer-demo-part > h3 + p { margin-top: calc(var(--du-space-1h) * -1); color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-developer-demo-remark { display: flex; align-items: center; justify-content: space-between; gap: var(--du-space-3); padding: var(--du-space-1h) var(--du-space-1h) var(--du-space-1h) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); font-family: var(--du-font); font-size: var(--du-text-sm); }
 
-.du-developer-demo-event { display: flex; flex: none; gap: var(--du-space-2h); min-height: var(--du-row-md); padding: var(--du-space-1) var(--du-space-5); overflow: hidden; border-top: 1px solid var(--du-line); background: var(--du-surface); color: var(--du-subtle); font-size: var(--du-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.du-developer-demo-event > b { color: var(--du-accent-ink); font-weight: var(--du-weight-medium); }
-
 @media (max-width: 720px) {
-  .du-developer-demo-top { padding-inline: var(--du-space-3); }
-  .du-developer-demo-tabs { padding-inline: var(--du-space-1h); }
   .du-developer-demo-stage { padding-inline: var(--du-space-2h); }
   .du-developer-demo-shelf { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .du-developer-demo-shelf > nav { flex-direction: row; }

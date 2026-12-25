@@ -1,7 +1,8 @@
+import { Segments } from "./segments.tsx";
+import type { SegmentsProps } from "./segments.tsx";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
-import { Hint } from "./hint.tsx";
-import { useLatest, useMedia, useRoving } from "./hooks.ts";
-import { Icon, type IconName } from "./icon.tsx";
+import { useLatest, useMedia } from "./hooks.ts";
+import { type IconName } from "./icon.tsx";
 import { cx } from "./utils.ts";
 import { useWords } from "./words.tsx";
 import "./theme.css";
@@ -140,7 +141,7 @@ export function themeScript(storageKey: string): string {
     + `if(a.density==="compact")r.dataset.density=a.density;if(a.textSize==="small"||a.textSize==="large")r.dataset.textSize=a.textSize})()`;
 }
 
-export interface ThemeSwitchProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface ThemeSwitchProps extends Pick<SegmentsProps, "size" | "className"> {
   /** 图标旁边写出名字。 */
   labels?: boolean;
   /** 不接 ThemeProvider 时自己给值。 */
@@ -155,7 +156,7 @@ const modes: { mode: ThemeMode; icon: IconName; word: "themeSystem" | "themeLigh
 ];
 
 /** 浅色、深色、跟随系统三选一。方向键直接切换。 */
-export function ThemeSwitch({ labels, value, onChange, className, ...rest }: ThemeSwitchProps) {
+export function ThemeSwitch({ labels, value, onChange, size = "sm", className }: ThemeSwitchProps) {
   const theme = useTheme();
   const words = useWords();
   const now = value ?? theme.mode;
@@ -163,19 +164,6 @@ export function ThemeSwitch({ labels, value, onChange, className, ...rest }: The
     if (value === undefined) theme.set({ mode });
     onChange?.(mode);
   };
-  const onKeyDown = useRoving({ selector: "[role=radio]", orientation: "both", onMove: (element) => element.click() });
-  return (
-    <div role="radiogroup" aria-label={words.theme} onKeyDown={onKeyDown} {...rest} className={cx("du-foundation-theme-switch", className)}>
-      {modes.map(({ mode, icon, word }) => {
-        const option = (
-          <button key={mode} type="button" role="radio" aria-checked={now === mode} aria-label={words[word]} tabIndex={now === mode ? 0 : -1}
-            className="du-foundation-theme-option" onClick={() => choose(mode)}>
-            <Icon name={icon} size="md" />
-            {labels && <span>{words[word]}</span>}
-          </button>
-        );
-        return labels ? option : <Hint key={mode} content={words[word]}>{option}</Hint>;
-      })}
-    </div>
-  );
+  return <Segments label={words.theme} value={now} onChange={choose} iconOnly={!labels} size={size} className={className}
+    options={modes.map(({ mode, icon, word }) => ({ value: mode, icon, label: words[word] }))} />;
 }

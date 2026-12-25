@@ -16,7 +16,7 @@ export function Kinds() {
   return (
     <DisplayProvider renderers={standard} onVisit={({ to, outside }) => { setWent(outside ? `在浏览器里打开 ${to}` : `去“${placeName(to)}”`); return true; }}>
       <div className="du-displays-demo-tools">
-        <TabStrip label="分类" variant="soft" value={group} onValueChange={setGroup} items={groups.map((name) => ({ id: name, label: name }))} />
+        <TabStrip label="分类" variant="soft" value={group} onChange={setGroup} items={groups.map((name) => ({ id: name, label: name }))} />
         <Text size="sm" tone="subtle" role="status">{went ? `收到事件：${went}` : `${shown.length} 种`}</Text>
       </div>
       <div className="du-displays-demo-kinds">

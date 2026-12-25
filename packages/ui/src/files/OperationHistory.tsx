@@ -7,13 +7,13 @@ import { formatDay, formatFullTime, formatTimeOfDay, toDate, daysApart } from ".
 import { FileLabel } from "./glyph.tsx";
 import { commandKey, composing, cx, useEvent, useNow } from "./hooks.ts";
 import { Icon, type FilesIconName } from "./icons.tsx";
-import { MenuButton } from "./menu.tsx";
 import { Bones } from "./parts.tsx";
 import type { FileEntry, FileTime } from "./types.ts";
 import { Actor } from "./VersionHistory.tsx";
 import type { FileActor } from "./VersionHistory.tsx";
 import "./base.css";
 import "./history.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./navigate.css";
 
 export type OperationType = "create" | "upload" | "rename" | "move" | "copy" | "delete" | "restore" | "edit" | "tag" | "reorder";
@@ -208,15 +208,15 @@ export function OperationHistory(props: OperationHistoryProps) {
             tone={narrowed ? "accent" : undefined}
             icon="filter"
             className="du-files-operations-filter"
-            items={[
-              ...[...nameCounts].map(([name, count]) => ({ id: `by:${name}`, label: name, hint: String(count), checked: people.includes(name), keepOpen: true, onSelect: () => setPeople(toggle(people, name)) })),
-              ...[...typeCounts].map(([type, count], index) => ({ id: type, label: marks[type].word, icon: <Icon name={marks[type].icon} />, hint: String(count), checked: types.includes(type), separated: index === 0, keepOpen: true, onSelect: () => setTypes(toggle(types, type)) })),
+            entries={[
+              ...[...nameCounts].map(([name, count]) => ({ id: `by:${name}`, label: name, description: String(count), checked: people.includes(name), keepOpen: true, onSelect: () => setPeople(toggle(people, name)) })),
+              { type: "separator" }, ...[...typeCounts].map(([type, count]) => ({ id: type, label: marks[type].word, icon: <Icon name={marks[type].icon} />, description: String(count), checked: types.includes(type), keepOpen: true, onSelect: () => setTypes(toggle(types, type)) })),
               ...(narrowed
                 ? [
-                    {
+                    { type: "separator" as const }, {
                       id: "all",
                       label: "全部都看",
-                      separated: true,
+                      
                       onSelect: () => {
                         setTypes([]);
                         setPeople([]);

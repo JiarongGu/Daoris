@@ -1,3 +1,4 @@
+import { CheckMark } from "../../foundation/check.tsx";
 import { useId, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
@@ -137,7 +138,7 @@ export function SelectableList<T>(props: SelectableListProps<T>) {
               className={cx("du-forms-selectable-item", selected && "is-picked", off && "is-disabled")}
               {...selection.item(key)}
             >
-              {checks ? <span aria-hidden="true" className={cx("du-forms-box is-drawn", selected && "is-on")} /> : null}
+              {checks ? <CheckMark checked={selected} /> : null}
               {renderItem(item, { selected, index })}
             </div>
           );
@@ -168,7 +169,7 @@ export function SelectionBar({ selection, children, className }: SelectionBarPro
         className="du-forms-selection-all"
         onClick={() => (selection.state === "all" ? selection.clear() : selection.all())}
       >
-        <span aria-hidden="true" className={cx("du-forms-box is-drawn", selection.state === "all" && "is-on", selection.state === "some" && "is-some")} />
+        <CheckMark checked={selection.state === "some" ? "mixed" : selection.state === "all"} />
         <span role="status">{count ? words.selectedCount(count) : words.selectAll}</span>
       </button>
       <span className="du-forms-grow" />
@@ -184,7 +185,7 @@ export interface TransferListProps extends ControlProps {
   options: readonly Option<string>[];
   value?: readonly string[];
   defaultValue?: readonly string[];
-  onValueChange?: ValueChange<string[]>;
+  onChange?: ValueChange<string[]>;
   searchable?: boolean;
   /** 右边按加入的先后排；默认按原来的次序 */
   keepOrder?: boolean;
@@ -194,7 +195,7 @@ export interface TransferListProps extends ControlProps {
 
 /** 左右两栏，把要的挪到右边。双击或回车直接挪一项，选几项一起挪。 */
 export function TransferList(props: TransferListProps) {
-  const { options, value, defaultValue, onValueChange, searchable = true, keepOrder, titles, className, ...rest } = props;
+  const { options, value, defaultValue, onChange: onValueChange, searchable = true, keepOrder, titles, className, ...rest } = props;
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled<readonly string[], [ChangeMeta]>(
@@ -244,7 +245,7 @@ function TransferSide({ title, options, searchable, still, act, onMove, back }: 
   const selection = useSelection({
     keys: shown.map(({ option }) => option.value),
     value: chosen,
-    onValueChange: setPicked,
+    onChange: setPicked,
     canSelect: (key) => !still && !table.get(key)?.disabled,
     onOpen: (key) => move(chosen.includes(key) ? chosen : [key]),
   });
@@ -254,7 +255,7 @@ function TransferSide({ title, options, searchable, still, act, onMove, back }: 
         <h4 id={heading}>{title}<small>{options.length}</small></h4>
         <Button size="sm" icon="arrowRight" disabled={still || !chosen.length} hint={act} aria-label={`${act}（${chosen.length}）`} onClick={() => move(chosen)}>{chosen.length || null}</Button>
       </header>
-      {searchable ? <SearchField aria-label={`${words.search} ${title}`} size="sm" value={query} onValueChange={setQuery} disabled={still} /> : null}
+      {searchable ? <SearchField aria-label={`${words.search} ${title}`} size="sm" value={query} onChange={setQuery} disabled={still} /> : null}
       <div role="listbox" aria-multiselectable aria-labelledby={heading} className="du-forms-list du-forms-scroll" {...selection.box}>
         {shown.length ? shown.map(({ option, ranges }) => (
           <div

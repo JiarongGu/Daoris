@@ -1,3 +1,5 @@
+import { listening, MenuAt } from "../navigation/overlay/Menu.tsx";
+import type { MenuAtProps } from "../navigation/overlay/Menu.tsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
@@ -10,9 +12,8 @@ import { beginFileDrag, isOutsideDrag, readFileDrag, readOutsideFiles, setFileDr
 import type { FileDrag } from "./drag.ts";
 import { FileGlyph } from "./glyph.tsx";
 import { composing, cx, findByPrefix, useAnnouncer, useControlled, useTypeahead } from "./hooks.ts";
-import { useMenu } from "./menu.tsx";
-import type { FileMenuItem } from "./menu.tsx";
 import { NameField } from "./NameField.tsx";
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import type { FileHue, FileMoveEvent, OutsideFiles } from "./types.ts";
 
 export interface FolderNode {
@@ -56,7 +57,7 @@ export interface FolderTreeProps {
   canDrop?: (drag: FileDrag, targetId: string) => boolean | string;
   onReceive?: (files: OutsideFiles, targetId: string) => void;
 
-  menu?: (node: FolderNode) => readonly FileMenuItem[];
+  menu?: (node: FolderNode) => MenuEntryList;
   onAction?: (action: string, node: FolderNode) => void;
   className?: string;
 }
@@ -95,7 +96,7 @@ export function FolderTree(props: FolderTreeProps) {
   const [drop, setDrop] = useState<{ id: string; refusal: string | null } | null>(null);
   const tree = useRef<HTMLDivElement>(null);
   const typed = useTypeahead();
-  const popup = useMenu();
+  const [popup, setPopup] = useState<Pick<MenuAtProps, "at" | "label" | "entries">>();
   const [spoken, say] = useAnnouncer();
   const origin = useId();
 
@@ -186,11 +187,10 @@ export function FolderTree(props: FolderTreeProps) {
     event.preventDefault();
     const element = elementOf(line.node.id);
     element?.focus({ preventScroll: true });
-    popup.open({
-      anchor: event.clientX === 0 && element ? element : { x: event.clientX, y: event.clientY },
-      items: menu(line.node),
+    setPopup({
+      at: event.clientX === 0 && element ? element : { x: event.clientX, y: event.clientY },
       label: `“${line.node.name}”的操作`,
-      onSelect: (item) => (item.id === "rename" && onRename ? startRename(line.node) : onAction?.(item.id, line.node)),
+      entries: listening(menu(line.node), (item) => (item.id === "rename" && onRename ? startRename(line.node) : onAction?.(item.id, line.node))),
     });
   };
 
@@ -369,7 +369,7 @@ export function FolderTree(props: FolderTreeProps) {
           );
         })}
       </div>
-      {popup.node}
+      <MenuAt at={popup?.at ?? null} label={popup?.label} entries={popup?.entries} onClose={() => setPopup(undefined)} />
       <VisuallyHidden role="status">{spoken}</VisuallyHidden>
     </div>
   );

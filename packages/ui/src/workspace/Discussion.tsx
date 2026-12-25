@@ -1,3 +1,4 @@
+import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { Fragment, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { Badge } from "../foundation/status.tsx";
@@ -12,11 +13,10 @@ import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { cx, isComposing } from "./internal/util.ts";
 import { fullTime, relativeTime } from "./internal/time.ts";
 import { Floating } from "./internal/Floating.tsx";
-import { MenuButton } from "./internal/Menu.tsx";
-import type { MenuEntry } from "./internal/Menu.tsx";
 import { Notice } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/people.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./styles/discussion.css";
 
 /** 把正文里的「@名字」标出来；名字长的先匹配，「林见」不会抢走「林见青」。 */
@@ -311,7 +311,7 @@ function CommentView({ comment, now, people, mine, onEdit, onDelete, onRetry }: 
           {comment.editedAt !== undefined && <span className="du-workspace-comment-edited" title={fullTime(comment.editedAt)}>改过</span>}
           {entries.length > 0 && !editing && !comment.state && (
             <span className="du-workspace-reveal du-workspace-push">
-              <MenuButton icon="more" label={`${comment.author.name}这条评论的操作`} title="更多" size="xs" entries={entries} />
+              <MenuButton icon="more" label={`${comment.author.name}这条评论的操作`} size="xs" entries={entries} />
             </span>
           )}
         </div>

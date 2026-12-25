@@ -8,10 +8,11 @@ import {
   commonRecurrences, describeRecurrence, nthName, nthOf, occurrences, recurrenceNote, recurrenceProblem, sameRecurrence, type NthPosition, type Recurrence,
 } from "./core/recurrence.ts";
 import { DateField } from "./DateField.tsx";
-import { Choices, Stepper } from "./parts/controls.tsx";
+import { Stepper } from "./parts/controls.tsx";
 import { useControlled } from "./parts/hooks.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import "./styles/base.css";
+import { Segments } from "../foundation/segments.tsx";
 import "./styles/month.css";
 
 /* ---------- 规则编辑 ---------- */
@@ -55,7 +56,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
       <div className="du-calendar-rule-row">
         <span className="du-calendar-rule-name">每隔</span>
         <Stepper label="间隔" value={value.interval ?? 1} max={99} disabled={disabled} onChange={(interval) => change({ interval })} />
-        <Choices label="周期单位" value={value.every} options={UNITS} disabled={disabled} onChange={switchUnit} />
+        <Segments size="sm" label="周期单位" value={value.every} options={UNITS} disabled={disabled} onChange={switchUnit} />
       </div>
       {value.every === "week" && (
         <div className="du-calendar-rule-row">
@@ -92,7 +93,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
         <div className="du-calendar-rule-row" data-top="">
           <span className="du-calendar-rule-name">在</span>
           <div className="du-calendar-rule-stack">
-            <Choices label="日期的定法" value={byWeekday ? "nth" : "day"} disabled={disabled}
+            <Segments size="sm" label="日期的定法" value={byWeekday ? "nth" : "day"} disabled={disabled}
               options={[{ value: "day", label: "按几号" }, { value: "nth", label: "按第几个星期几" }]}
               onChange={(kind) => change(kind === "nth" ? { nth: nthOf(start), monthDays: undefined } : { nth: undefined, monthDays: [day] })} />
             {value.nth ? (
@@ -125,7 +126,7 @@ export function RecurrenceEditor({ value, onChange, start, preview = 5, disabled
       )}
       <div className="du-calendar-rule-row">
         <span className="du-calendar-rule-name" id={`${id}-end`}>结束</span>
-        <Choices label="什么时候结束" value={endKind} disabled={disabled}
+        <Segments size="sm" label="什么时候结束" value={endKind} disabled={disabled}
           options={[{ value: "never", label: "一直重复" }, { value: "until", label: "到某天" }, { value: "count", label: "满几次" }]}
           onChange={(kind) => change({
             end: kind === "never" ? undefined : kind === "count" ? { kind, count: 10 } : { kind, date: addMonths(start, value.every === "year" ? 60 : 3) },

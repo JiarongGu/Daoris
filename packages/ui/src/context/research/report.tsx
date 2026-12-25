@@ -9,13 +9,13 @@ import { duration } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta, Moment, Notice } from "../parts/basics.tsx";
-import { Segments } from "../parts/fields.tsx";
 import { Floating } from "../parts/floating.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import { ClaimList, SourceList, SourceMark } from "./sources.tsx";
 import { numberSources, reportMarkdown, type Report, type ReportBlock, type ReportClaim, type ReportRun, type ResearchSource } from "./types.ts";
 import "../parts/parts.css";
 import "../projects/projects.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./research.css";
 
 export interface CitationProps {

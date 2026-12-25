@@ -1,5 +1,5 @@
+import { SearchField } from "../forms/inputs/Text.tsx";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
 import { Trouble } from "./controls.tsx";
 import { cueIndexAt, cuesAt } from "./core/captions.ts";
@@ -134,15 +134,8 @@ export function Transcript({
       {(searchable || actions) && cues.length > 0 && (
         <div className="du-media-transcript-top">
           {searchable && (
-            <label className="du-media-search">
-              <Icon name="search" size="md" />
-              <input type="search" value={query} placeholder={words.transcriptSearch} aria-label={words.transcriptSearch} onKeyDown={searchKeys}
-                onChange={(event) => {
-                  setQuery(event.currentTarget.value);
-                  setAt(0);
-                }} />
-              {term && <output>{found.length ? words.transcriptFound(Math.min(at, found.length - 1) + 1, found.length) : words.transcriptNone}</output>}
-            </label>
+            <SearchField size="sm" label={words.transcriptSearch} value={query} onKeyDown={searchKeys} onChange={(next) => { setQuery(next); setAt(0); }}
+              end={term && <output>{found.length ? words.transcriptFound(Math.min(at, found.length - 1) + 1, found.length) : words.transcriptNone}</output>} />
           )}
           {actions}
         </div>

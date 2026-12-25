@@ -88,7 +88,6 @@
 .du-operations-option-words { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .du-operations-option-words > :first-child { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-2); font-weight: var(--du-weight-medium); }
 .du-operations-option-words > :not(:first-child) { color: var(--du-subtle); font-size: var(--du-text-xs); overflow-wrap: anywhere; }
-.du-operations-option-side { flex: none; color: var(--du-subtle); font-size: var(--du-text-xs); text-align: end; }
 
 .du-operations :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
 

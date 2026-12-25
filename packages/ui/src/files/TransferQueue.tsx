@@ -1,3 +1,4 @@
+import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
@@ -11,10 +12,9 @@ import type { Tone } from "../foundation/utils.ts";
 import { formatBytes, formatFullTime, formatRemaining, formatSpeed, inferKind } from "./format.ts";
 import { FileGlyph, FileName } from "./glyph.tsx";
 import { cx, useAnnouncer, useControlled } from "./hooks.ts";
-import { MenuButton } from "./menu.tsx";
-import type { FileMenuItem } from "./menu.tsx";
-import { Segments } from "./parts.tsx";
 import { after, moveIds } from "./reorder.ts";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../foundation/segments.tsx";
 import type { FileKind, FileReorderEvent, FileTime } from "./types.ts";
 
 export type TransferState = "queued" | "running" | "paused" | "checking" | "conflict" | "failed" | "done" | "canceled";
@@ -158,10 +158,10 @@ export function TransferQueue(props: TransferQueueProps) {
   const unfinished = transfers.filter((one) => !ended(one)).map((one) => one.id);
   const queue = transfers.filter((one) => one.state === "queued").map((one) => one.id);
 
-  const more: FileMenuItem[] = [];
+  const more: MenuEntry[] = [];
   if (onRetry && failed.length > 0) more.push({ id: "retry", label: `重试没传成的 ${failed.length} 项`, icon: <Icon name="refresh" />, onSelect: () => onRetry(failed) });
   if (onDismiss && finished.length > 0) more.push({ id: "clear", label: "清掉已结束的", icon: <Icon name="check" />, onSelect: () => onDismiss(finished) });
-  if (onCancel && unfinished.length > 0) more.push({ id: "cancel", label: `取消剩下的 ${unfinished.length} 项`, icon: <Icon name="close" />, danger: true, separated: true, onSelect: () => onCancel(unfinished) });
+  if (onCancel && unfinished.length > 0) more.push({ type: "separator" }, { id: "cancel", label: `取消剩下的 ${unfinished.length} 项`, icon: <Icon name="close" />, danger: true, onSelect: () => onCancel(unfinished) });
 
   const reorder = (id: string, beforeId: string | null) => {
     const order = moveIds(queue, [id], beforeId);
@@ -202,7 +202,7 @@ export function TransferQueue(props: TransferQueueProps) {
         </button>
         {onPause && pausable.length > 0 && <IconButton icon="pause" label="全部停下" size="xs" onClick={() => onPause(pausable)} />}
         {onResume && pausable.length === 0 && resumable.length > 0 && <IconButton icon="play" label="全部继续" size="xs" onClick={() => onResume(resumable)} />}
-        {more.length > 0 && <MenuButton label="更多" items={more} align="end" size="xs" />}
+        {more.length > 0 && <MenuButton label="更多" entries={more} align="end" size="xs" />}
         <IconButton icon="chevronDown" label={collapsed ? "展开" : "收起"} size="xs" aria-expanded={!collapsed} aria-controls={body} className="du-files-queue-fold" onClick={() => setCollapsed(!collapsed)} />
         {onClose && <IconButton icon="close" label="关闭" size="xs" onClick={onClose} />}
       </header>
@@ -215,7 +215,7 @@ export function TransferQueue(props: TransferQueueProps) {
             </p>
           )}
           {transfers.length > 0 && (count.done > 0 || count.trouble > 0) && (
-            <Segments
+            <Segments size="sm"
               label="看哪些"
               className="du-files-queue-filter"
               value={filter}

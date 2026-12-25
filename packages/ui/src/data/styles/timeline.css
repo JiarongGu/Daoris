@@ -15,6 +15,7 @@
 .du-data-event-mark { position: relative; justify-self: center; width: 9px; height: 9px; margin-top: var(--du-space-3); border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 4px var(--du-data-ground, var(--du-bg)); color: var(--mark); }
 .du-data-event-mark[data-icon] { display: grid; place-items: center; width: 22px; height: 22px; margin-top: var(--du-space-1); border: 1px solid color-mix(in srgb, var(--mark) 45%, var(--du-line)); background: var(--du-data-ground, var(--du-bg)); box-shadow: 0 0 0 2px var(--du-data-ground, var(--du-bg)); color: color-mix(in srgb, var(--mark) 70%, var(--du-ink)); }
 .du-data-event[data-live] .du-data-event-mark { animation: du-data-ring 1.8s ease-out infinite; }
+@keyframes du-data-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 70%, to { box-shadow: 0 0 0 6px transparent; } }
 .du-data-event-fold .du-data-event-mark { width: 5px; height: 5px; margin-top: var(--du-space-3); background: var(--du-line-strong); }
 .du-data-event-fold > .du-foundation-button { justify-self: start; margin: var(--du-space-half) 0; }
 .du-data-event-head { display: flex; align-items: flex-start; gap: var(--du-space-2h); }

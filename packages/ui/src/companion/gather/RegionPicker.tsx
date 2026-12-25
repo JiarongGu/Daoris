@@ -201,7 +201,7 @@ export function RegionPicker({
       </div>
       {modes.length > 1 && !dragging && (
         <div className="du-companion-region-modes">
-          <Segmented size="sm" aria-label={words.region.mode} value={now} onValueChange={turn} options={modes.map((item) => ({ value: item, label: words.region.modes[item] }))} />
+          <Segmented size="sm" aria-label={words.region.mode} value={now} onChange={turn} options={modes.map((item) => ({ value: item, label: words.region.modes[item] }))} />
         </div>
       )}
       {!rect && !dragging && <p className="du-companion-region-tip">{words.region.tip[now]}</p>}

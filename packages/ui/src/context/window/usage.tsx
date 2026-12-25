@@ -6,9 +6,9 @@ import { compactNumber, percent } from "../core/text.ts";
 import type { RootProps } from "../core/types.ts";
 import { useContextWords, type ContextWords } from "../core/words.tsx";
 import { hueStyle, Notice, Section } from "../parts/basics.tsx";
-import { Segments } from "../parts/fields.tsx";
 import { fitOf, fullnessOf, isRead, REST, sharesOf, usedTokens, type ContextShare, type ContextUsage } from "./types.ts";
 import "../parts/parts.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "./window.css";
 
 /** 一段的颜色。没有分项的那一段是灰的，不占分类色。 */

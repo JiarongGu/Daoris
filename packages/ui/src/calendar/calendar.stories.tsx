@@ -1,16 +1,17 @@
 /* 日期和时间：每一段都能直接操作。需要演示的失败、加载和限制在各段的开关里。 */
+import { Checkbox } from "../forms/choice/Choice.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, TextButton } from "../foundation/button.tsx";
 import {
-  ActivityCalendar, addDays, applyScheduleChange, applyTimelineChange, Calendar, CalendarProvider, comingRanges, commonTimes, Countdown, DateField, DateRangeField, DateTimeField,
-  DurationField, findSlots, formatDate, formatRange, fromICS, HoursGrid, joinDateTime, localZone, MomentInput, monthOf, OFFICE_HOURS, pastRanges, RecurrenceEditor,
-  RelativeTime, Scheduler, settleMoment, SlotPicker, startOfWeek, TimeField, Timeline, TimeRangeField, toICS, toRRule, toWall, useNow, useSchedule, useToday,
-  WeeklyHours, weekdayOf, ZonePicker, ZonePlanner,
-  type CalendarEvent, type Clock, type DateRange, type DateText, type DateTimeText, type DayMark, type FieldSize, type Moment, type PlannerPlace, type Recurrence,
-  type ScheduleChange, type ScheduleView, type Slot, type Span, type TimelineItem, type TimelineRow, type TimeRange, type WeekHours,
+ActivityCalendar, addDays, applyScheduleChange, applyTimelineChange, Calendar, CalendarProvider, comingRanges, commonTimes, Countdown, DateField, DateRangeField, DateTimeField,
+DurationField, findSlots, formatDate, formatRange, fromICS, HoursGrid, joinDateTime, localZone, MomentInput, monthOf, OFFICE_HOURS, pastRanges, RecurrenceEditor,
+RelativeTime, Scheduler, settleMoment, SlotPicker, startOfWeek, TimeField, Timeline, TimeRangeField, toICS, toRRule, toWall, useNow, useSchedule, useToday,
+WeeklyHours, weekdayOf, ZonePicker, ZonePlanner,
+type CalendarEvent, type DateRange, type DateText, type DateTimeText, type DayMark, type FieldSize, type Moment, type PlannerPlace, type Recurrence,
+type ScheduleChange, type ScheduleView, type Slot, type Span, type TimelineItem, type TimelineRow, type TimeRange, type WeekHours
 } from "./index.ts";
-import { Choices } from "./parts/controls.tsx";
+import { Segments } from "../foundation/segments.tsx";
 import "./styles/demo.css";
 
 /** 放假与调休每年由国务院公布。这里是演示用的假数据，不是官方安排。 */
@@ -38,7 +39,7 @@ export const Times = { name: "时刻与时区", render: () => <TimesDemo /> };
 export const Rules = { name: "重复与可用时间", render: () => <RulesDemo /> };
 
 function Toggle({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
-  return <label className="du-calendar-check"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{children}</label>;
+  return <Checkbox size="sm" checked={checked} onChange={onChange} label={children} />;
 }
 
 function Section({ title, about, children }: { title: string; about: string; children: ReactNode }) {
@@ -101,8 +102,8 @@ function ScheduleDemo() {
     <>
       <Section title="日周月日程" about="在空处点一下或拖出一段来新建，拖动日程改时间，拖边缘改长短，按住 Alt 拖是复制。按住 Ctrl 滚动可以缩放时间格。拖重复的日程时，会问改哪几次。">
         <div className="du-calendar-demo-row">
-          <Choices label="保存方式" value={mode} onChange={setMode} options={[{ value: "now", label: "立即保存" }, { value: "slow", label: "慢一秒" }, { value: "fail", label: "总是失败" }]} />
-          <Choices label="状态" value={state} onChange={setState} options={[{ value: "ready", label: "正常" }, { value: "loading", label: "加载中" }, { value: "error", label: "取不到" }, { value: "readonly", label: "只读" }]} />
+          <Segments size="sm" label="保存方式" value={mode} onChange={setMode} options={[{ value: "now", label: "立即保存" }, { value: "slow", label: "慢一秒" }, { value: "fail", label: "总是失败" }]} />
+          <Segments size="sm" label="状态" value={state} onChange={setState} options={[{ value: "ready", label: "正常" }, { value: "loading", label: "加载中" }, { value: "error", label: "取不到" }, { value: "readonly", label: "只读" }]} />
           <ZonePicker value={zone} onChange={setZone} label="显示时区" hideLabel quiet />
         </div>
         <Scheduler {...schedule.props} onChange={change} view={view} onViewChange={setView} views={["day", "days", "workweek", "week", "month", "agenda", "year"]} timeZone={zone} hours={OFFICE_HOURS} weekNumbers
@@ -183,7 +184,7 @@ function DatesDemo() {
     <>
       <Section title="月历" about="方向键走格子，PageUp 和 PageDown 翻月，加 Shift 翻年，按 T 回到今天。点月份可以直接挑年月。">
         <div className="du-calendar-demo-row">
-          <Choices label="尺寸" value={size} onChange={setSize} options={[{ value: "sm", label: "小" }, { value: "md", label: "中" }, { value: "lg", label: "大" }]} />
+          <Segments size="sm" label="尺寸" value={size} onChange={setSize} options={[{ value: "sm", label: "小" }, { value: "md", label: "中" }, { value: "lg", label: "大" }]} />
           <Toggle checked={disabled} onChange={setDisabled}>停用</Toggle>
         </div>
         <div className="du-calendar-demo-row">
@@ -307,7 +308,7 @@ function RulesDemo() {
       </Section>
       <Section title="预约" about="空档由上面的可用时间算出，两个预约之间留十五分钟。换个时区看，日子也会跟着变。">
         <div className="du-calendar-demo-row">
-          <Choices label="状态" value={state} onChange={setState} options={[{ value: "ready", label: "正常" }, { value: "loading", label: "加载中" }, { value: "error", label: "取不到" }]} />
+          <Segments size="sm" label="状态" value={state} onChange={setState} options={[{ value: "ready", label: "正常" }, { value: "loading", label: "加载中" }, { value: "error", label: "取不到" }]} />
           <Toggle checked={fail} onChange={setFail}>预约总是失败</Toggle>
         </div>
         <SlotPicker slots={slots} zone="Asia/Shanghai" value={slot} onChange={setSlot} loading={state === "loading"} error={state === "error" ? "取不到空档。" : undefined} onRetry={() => setState("ready")}

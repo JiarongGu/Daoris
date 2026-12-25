@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Keyb
 import { useAct } from "../core/act.ts";
 import { moved } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useElementSize } from "../core/foundation.ts";
-import { Menu, useContextMenu, type MenuEntry } from "../core/overlay.tsx";
-import { EmptyState, Notice, Resizer, Segmented } from "../core/parts.tsx";
+import { EmptyState, Notice, Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { ArtifactStatus } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { SlideShow } from "./Show.tsx";
 import "../artifact/workbench.css";
 import "../revise/ask.css";
+import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./deck.css";
 
 export interface Slide {
@@ -80,20 +82,20 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
 
   const go = (to: number) => { const target = slides[Math.max(0, Math.min(slides.length - 1, to))]; if (target) setCurrent(target.id); };
   const place = (from: number, to: number) => { if (onReorder && from !== to && to >= 0 && to < slides.length) void act.run(() => onReorder(moved(slides, from, to))); };
-  const entriesFor = (item: Slide): MenuEntry[] => {
+  const entriesFor = (item: Slide): MenuEntryList => {
     const at = slides.indexOf(item);
     return [
       onAsk && { id: "ask", label: t.slides.ask, icon: "sparkle", onSelect: () => onAsk(item) },
       item.status === "failed" && onRetry && { id: "retry", label: t.common.retry, icon: "refresh", onSelect: () => act.run(() => onRetry(item)) },
-      "line",
+      { type: "separator" },
       onAdd && { id: "add", label: t.slides.addAfter, icon: "plus", onSelect: () => act.run(() => onAdd(item)) },
       onDuplicate && { id: "duplicate", label: t.slides.duplicate, icon: "copy", onSelect: () => act.run(() => onDuplicate(item)) },
       onHide && { id: "hide", label: item.hidden ? t.slides.unhide : t.slides.hide, icon: item.hidden ? "eye" : "eyeOff", onSelect: () => act.run(() => onHide(item, !item.hidden)) },
-      "line",
+      { type: "separator" },
       onReorder && at > 0 && { id: "up", label: t.slides.up, icon: "arrowUp", shortcut: "alt+up", onSelect: () => place(at, at - 1) },
       onReorder && at < slides.length - 1 && { id: "down", label: t.slides.down, icon: "arrowDown", shortcut: "alt+down", onSelect: () => place(at, at + 1) },
-      "line",
-      onDelete && { id: "delete", label: t.common.remove, icon: "trash", tone: "danger", disabledReason: slides.length === 1 ? t.slides.lastOne : undefined, onSelect: () => act.run(() => onDelete(item)) },
+      { type: "separator" },
+      onDelete && { id: "delete", label: t.common.remove, icon: "trash", danger: true, disabledReason: slides.length === 1 ? t.slides.lastOne : undefined, onSelect: () => act.run(() => onDelete(item)) },
     ];
   };
 
@@ -131,7 +133,7 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
         </div>
       )}
       <footer className="du-artifacts-deck-bar">
-        <Segmented iconOnly label={t.slides.layout} value={layout} onChange={setLayout} options={[{ value: "page", label: t.slides.page, icon: "panelLeft" }, { value: "overview", label: t.slides.overview, icon: "grid" }]} />
+        <Segments size="sm" iconOnly label={t.slides.layout} value={layout} onChange={setLayout} options={[{ value: "page", label: t.slides.page, icon: "panelLeft" }, { value: "overview", label: t.slides.overview, icon: "grid" }]} />
         <IconButton icon="text" label={t.slides.notes} size="sm" pressed={notes && layout === "page"} disabled={layout === "overview"} onClick={() => setNotes(!notes)} />
         <div className="du-artifacts-deck-pager">
           <IconButton icon="chevronLeft" label={t.slides.previous} size="sm" disabled={index === 0} onClick={() => go(index - 1)} />
@@ -142,7 +144,7 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
         <span className="du-artifacts-split">
           <Button size="sm" icon="play" onClick={() => setShowing("show")}>{t.slides.present}</Button>
           <Menu label={t.slides.presentHow} align="end" side="top" trigger={<IconButton icon="chevronUp" variant="outline" size="sm" label={t.slides.presentHow} />}
-            entries={presenter ? [{ id: "presenter", label: t.slides.presenter, detail: t.slides.presenterAbout, icon: "monitor", onSelect: () => setShowing("presenter") }, { id: "start", label: t.slides.fromStart, icon: "play", onSelect: () => { go(slides.findIndex((item) => !item.hidden)); setShowing("show"); } }] : []} />
+            entries={presenter ? [{ id: "presenter", label: t.slides.presenter, description: t.slides.presenterAbout, icon: "monitor", onSelect: () => setShowing("presenter") }, { id: "start", label: t.slides.fromStart, icon: "play", onSelect: () => { go(slides.findIndex((item) => !item.hidden)); setShowing("show"); } }] : []} />
         </span>
       </footer>
       {showing && <SlideShow title={title} slides={slides} startAt={slide.id} width={width} height={height} presenter={showing === "presenter"} renderSlide={(item, at) => renderSlide(item, context(at, "show"))} onClose={(at) => { setShowing(undefined); setCurrent(at); }} />}
@@ -188,7 +190,7 @@ interface ThumbnailsProps {
   height: number;
   overview: boolean;
   render: (slide: Slide, index: number) => ReactNode;
-  entriesFor: (slide: Slide) => MenuEntry[];
+  entriesFor: (slide: Slide) => MenuEntryList;
   onPick: (index: number) => void;
   onOpen: () => void;
   onMove: ((from: number, to: number) => void) | undefined;
@@ -255,7 +257,7 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
 }
 
 function Thumbnail({ slide, number, current, width, height, entries, draggable, mark, lifted, onPick, onOpen, onDragStart, onDragEnd, onDragOver, children }: {
-  slide: Slide; number: number; current: boolean; width: number; height: number; entries: () => MenuEntry[]; draggable: boolean; mark: "before" | "after" | undefined; lifted: boolean;
+  slide: Slide; number: number; current: boolean; width: number; height: number; entries: () => MenuEntryList; draggable: boolean; mark: "before" | "after" | undefined; lifted: boolean;
   onPick: () => void; onOpen: (() => void) | undefined; onDragStart: () => void; onDragEnd: () => void; onDragOver: (event: DragEvent<HTMLLIElement>) => void; children: ReactNode;
 }) {
   const t = useArtifactWords();

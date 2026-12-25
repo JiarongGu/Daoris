@@ -3,23 +3,9 @@ import { useArtifactWords } from "../words.tsx";
 import type { Actor, When } from "../types.ts";
 import { useAct } from "./act.ts";
 import { fullTime, relativeTime, toDate } from "./format.ts";
-import { cx, Hint, Icon, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar, type AvatarSize } from "./foundation.ts";
-import { Segments, type SegmentsProps } from "../../foundation/segments.tsx";
+import { cx, Hint, IconButton, isComposing, renderIcon, useNow, useSharedWords, type IconSource, Avatar, type AvatarSize } from "./foundation.ts";
 import "./parts.css";
 import "../browser/browser.css";
-
-/* ---------- 几选一 ---------- */
-
-export type { SegmentOption } from "../../foundation/segments.tsx";
-export interface SegmentedProps<T extends string> extends Pick<SegmentsProps<T>, "label" | "value" | "options" | "onChange" | "iconOnly" | "as" | "panelId"> {
-  size?: "sm" | "md" | undefined;
-  block?: boolean | undefined;
-  className?: string | undefined;
-}
-
-export function Segmented<T extends string>({ size = "sm", block, className, ...rest }: SegmentedProps<T>) {
-  return <Segments {...rest} iconSize="md" className={cx("du-artifacts-segmented", `du-artifacts-segmented-${size}`, block && "du-artifacts-segmented-block", className)} />;
-}
 
 /* ---------- 可以就地改的标题 ---------- */
 
@@ -175,19 +161,6 @@ export function Meter({ value, label, tone = "accent", className }: { value?: nu
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} {...(known ? { "aria-valuenow": Math.round(part * 100) } : {})}
       className={cx("du-artifacts-meter", className)} data-tone={tone} data-unknown={!known || undefined}>
       <span style={known ? { transform: `scaleX(${part})` } : undefined} />
-    </div>
-  );
-}
-
-export function SearchBox({ value, onChange, placeholder, label, className }: { value: string; onChange: (value: string) => void; placeholder?: string | undefined; label: string; className?: string | undefined }) {
-  const words = useArtifactWords();
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div className={cx("du-artifacts-search", className)}>
-      <Icon name="search" size="md" />
-      <input ref={input} type="search" value={value} aria-label={label} placeholder={placeholder ?? label} onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Escape" && value && !isComposing(event)) { event.preventDefault(); event.stopPropagation(); onChange(""); } }} />
-      {value && <IconButton icon="close" label={words.common.clear} size="xs" onClick={() => { onChange(""); input.current?.focus(); }} />}
     </div>
   );
 }

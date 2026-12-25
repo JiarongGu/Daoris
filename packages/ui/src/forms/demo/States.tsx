@@ -23,7 +23,7 @@ export function StatesDemo() {
   return (
     <div className="du-forms-demo-grid">
       <Block title="同一套控件的七种状态" wide>
-        <Segmented aria-label="尺寸" size="sm" value={size} onValueChange={setSize} options={[{ value: "sm", label: "小" }, { value: "md", label: "中" }, { value: "lg", label: "大" }]} />
+        <Segmented aria-label="尺寸" size="sm" value={size} onChange={setSize} options={[{ value: "sm", label: "小" }, { value: "md", label: "中" }, { value: "lg", label: "大" }]} />
         <FormsProvider size={size}>
           <div className="du-forms-demo-matrix">
             {cases.map(({ title, props }) => (
@@ -43,7 +43,7 @@ export function StatesDemo() {
         <Field label={long} description={long} error={long}><TextField defaultValue={long} /></Field>
         <Select aria-label="长选项" options={[{ value: "a", label: long, description: long }, { value: "b", label: "短的" }]} defaultValue="a" />
         <MultiSelect aria-label="长标签" options={[{ value: "a", label: long }, ...cities]} defaultValue={["a", "北京", "上海", "广州", "深圳", "杭州", "南京", "苏州", "成都"]} />
-        <RadioGroup aria-label="长说明" defaultValue="a" look="cards" options={[{ value: "a", label: long, description: long }, { value: "b", label: "短的" }]} />
+        <RadioGroup aria-label="长说明" defaultValue="a" layout="cards" options={[{ value: "a", label: long, description: long }, { value: "b", label: "短的" }]} />
       </Block>
       <Block title="没有、很多、取不到">
         <Field label="没有选项"><Select options={[]} searchable={false} empty="还没有项目，先建一个" /></Field>

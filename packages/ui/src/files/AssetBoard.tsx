@@ -12,9 +12,9 @@ import { isOutsideDrag, readOutsideFiles } from "./drag.ts";
 import { useDropRegion } from "./drop.ts";
 import { FileName, FileThumb } from "./glyph.tsx";
 import { commandKey, composing, cx, useAnnouncer, useEvent } from "./hooks.ts";
-import { CheckMark } from "./parts.tsx";
 import { after, moveIds, sameOrder } from "./reorder.ts";
 import { useFileSelection } from "./selection.ts";
+import { CheckMark } from "../foundation/check.tsx";
 import type { FileEntry, FileReorderEvent, OutsideFiles } from "./types.ts";
 
 export interface AssetBoardProps {
@@ -425,7 +425,7 @@ export function AssetBoard(props: AssetBoardProps) {
                 >
                   <FileThumb entry={entry} glyphSize={64} fit={fit} />
                   <span className="du-files-asset-number">{index === 0 && leadLabel ? leadLabel : index + 1}</span>
-                  {selected && <CheckMark state className="du-files-asset-check" />}
+                  {selected && <CheckMark checked className="du-files-asset-check" />}
                 </div>
                 {onRemove && !disabled && <IconButton icon="close" label={`移除“${entry.name}”`} size="xs" className="du-files-asset-remove" onClick={() => onRemove([entry])} />}
                 {captions && onCaptionChange ? (

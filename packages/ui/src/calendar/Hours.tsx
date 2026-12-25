@@ -1,4 +1,5 @@
 /* 每周可用时间。WeeklyHours 用写的，HoursGrid 用刷的，两者的值一样，可以放在一起互相换。 */
+import { Switch, Checkbox } from "../forms/choice/Choice.tsx";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
 import {
@@ -50,10 +51,7 @@ export function WeeklyHours(props: WeeklyHoursProps) {
         const overlapped = mergeTimeRanges(ranges).length < ranges.length;
         return (
           <div key={weekday} className="du-calendar-hours-day" data-off={ranges.length ? undefined : ""}>
-            <label className="du-calendar-switch">
-              <input type="checkbox" role="switch" checked={!!ranges.length} disabled={disabled} onChange={(event) => setDay(weekday, event.target.checked ? [fresh] : [])} />
-              <span aria-hidden="true" />{weekdayName(weekday)}
-            </label>
+            <Switch size="sm" checked={!!ranges.length} disabled={disabled} onChange={(on) => setDay(weekday, on ? [fresh] : [])} label={weekdayName(weekday)} />
             <div className="du-calendar-hours-ranges">
               {!ranges.length && <span className="du-calendar-hours-none">不可用</span>}
               {ranges.map((range, index) => (
@@ -95,10 +93,7 @@ function CopyDay({ weekday, open, disabled, onOpen, onClose, onCopy }: {
         <div className="du-calendar-copy">
           <span className="du-calendar-caption">把{weekdayName(weekday)}的时间复制到</span>
           {others.map((item) => (
-            <label key={item} className="du-calendar-check">
-              <input type="checkbox" checked={targets.includes(item)} onChange={(event) => setTargets(event.target.checked ? [...targets, item] : targets.filter((other) => other !== item))} />
-              {weekdayName(item, "long")}
-            </label>
+            <Checkbox key={item} size="sm" checked={targets.includes(item)} onChange={(on) => setTargets(on ? [...targets, item] : targets.filter((other) => other !== item))} label={weekdayName(item, "long")} />
           ))}
           <Button size="sm" variant="solid" disabled={!targets.length} onClick={() => onCopy(targets)}>复制</Button>
         </div>

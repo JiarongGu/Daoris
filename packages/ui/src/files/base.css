@@ -16,11 +16,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.du-files-checkbox:focus-visible,
-.du-files-segments > button:focus-visible {
-  outline: 2px solid var(--du-accent);
-}
-
 /* ---------- 输入 ---------- */
 
 .du-files-input {
@@ -91,92 +86,7 @@
 
 /* ---------- 勾选 ---------- */
 
-.du-files-check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--du-line-strong);
-  border-radius: var(--du-radius-xs);
-  background: var(--du-surface);
-  color: var(--du-on-accent);
-  transition: background-color var(--du-fast), border-color var(--du-fast);
-}
-
-.du-files-check[data-state="on"],
-.du-files-check[data-state="mixed"] {
-  border-color: var(--du-accent);
-  background: var(--du-accent);
-}
-
-.du-files-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding: var(--du-space-1);
-  border: 0;
-  border-radius: var(--du-radius-sm);
-  background: none;
-  cursor: default;
-}
-
-.du-files-checkbox:hover .du-files-check[data-state="off"] {
-  border-color: var(--du-subtle);
-}
-
-.du-files-checkbox:disabled {
-  opacity: 0.45;
-}
-
 /* ---------- 并排的选择 ---------- */
-
-.du-files-segments {
-  display: inline-flex;
-  flex: none;
-  gap: var(--du-space-half);
-  padding: var(--du-space-half);
-  border-radius: var(--du-radius-md);
-  background: var(--du-muted);
-}
-
-.du-files-segments > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--du-space-1h);
-  min-width: 28px;
-  height: calc(var(--du-control-md) - 6px);
-  padding: 0 var(--du-space-2);
-  border: 0;
-  border-radius: var(--du-radius-sm);
-  background: transparent;
-  color: var(--du-subtle);
-  font: inherit;
-  font-weight: var(--du-weight-medium);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: default;
-  transition: background-color var(--du-fast), color var(--du-fast);
-}
-
-.du-files-segments > button:hover {
-  color: var(--du-ink);
-}
-
-.du-files-segments > button[aria-checked="true"] {
-  background: var(--du-raised);
-  color: var(--du-ink);
-  box-shadow: 0 0 0 0.5px var(--du-line), var(--du-shadow-1);
-}
-
-.du-files-segments > button > small {
-  color: var(--du-faint);
-  font-size: var(--du-text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--du-weight-normal);
-}
 
 /* ---------- 图形与名字 ---------- */
 
@@ -348,125 +258,6 @@
 
 /* ---------- 菜单 ---------- */
 
-.du-files-menu {
-  position: fixed;
-  inset: auto;
-  z-index: var(--du-z-popover);
-  min-width: 188px;
-  max-width: 320px;
-  margin: 0;
-  padding: var(--du-space-1);
-  overflow: auto;
-  border: 0.5px solid var(--du-line-strong);
-  border-radius: var(--du-radius);
-  outline: none;
-  background: var(--du-raised);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-sm);
-  font-weight: var(--du-weight-normal);
-  text-align: left;
-  box-shadow: var(--du-shadow-3);
-  overscroll-behavior: contain;
-}
-
-.du-files-menu:popover-open {
-  animation: var(--du-motion-rise);
-}
-
-.du-files-menu-header {
-  padding: var(--du-space-1h) var(--du-space-2) var(--du-space-2);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-}
-
-.du-files-menu-none {
-  padding: var(--du-space-2) var(--du-space-2h);
-  color: var(--du-subtle);
-}
-
-.du-files-menu-slot[data-separated]:not(:first-child) {
-  margin-top: var(--du-space-1);
-  padding-top: var(--du-space-1);
-  border-top: 1px solid var(--du-line);
-}
-
-.du-files-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  width: 100%;
-  min-height: var(--du-row-md);
-  padding: var(--du-space-1) var(--du-space-2) var(--du-space-1) var(--du-space-2);
-  border: 0;
-  border-radius: var(--du-radius-sm);
-  outline: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: default;
-}
-
-.du-files-menu-item:focus,
-.du-files-menu-item[aria-expanded="true"] {
-  background: var(--du-hover);
-}
-
-.du-files-menu-item:focus-visible {
-  box-shadow: inset 0 0 0 1.5px var(--du-accent-line);
-}
-
-.du-files-menu-item[data-danger] {
-  color: var(--du-danger);
-}
-
-.du-files-menu-item[data-danger]:focus {
-  background: var(--du-danger-soft);
-}
-
-.du-files-menu-item[aria-disabled] {
-  color: var(--du-disabled);
-}
-
-.du-files-menu-lead {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  color: var(--du-subtle);
-}
-
-.du-files-menu-item[data-danger] .du-files-menu-lead,
-.du-files-menu-item[aria-disabled] .du-files-menu-lead {
-  color: inherit;
-}
-
-.du-files-menu-item[aria-checked="true"] .du-files-menu-lead {
-  color: var(--du-accent);
-}
-
-.du-files-menu-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.du-files-menu-hint {
-  flex: none;
-  padding-left: var(--du-space-3h);
-  color: var(--du-faint);
-  font-size: var(--du-text-xs);
-}
-
-.du-files-menu-more {
-  margin-right: calc(var(--du-space-1) * -1);
-  color: var(--du-faint);
-}
-
 /* ---------- 跟着鼠标的一小叠 ---------- */
 
 .du-files-dragcard {
@@ -607,14 +398,4 @@
 
 .du-files-avatar[data-agent] {
   border-radius: var(--du-radius-sm);
-}
-
-@media (forced-colors: active) {
-  .du-files-check[data-state="on"] {
-    background: Highlight;
-  }
-
-  .du-files-menu-item:focus {
-    outline: 2px solid Highlight;
-  }
 }

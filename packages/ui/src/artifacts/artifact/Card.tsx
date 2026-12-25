@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, IconButton } from "../core/foundation.ts";
-import { Menu, type MenuEntry } from "../core/overlay.tsx";
 import { Meter } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactStatus, GenerationProgress } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { KindMark, useKind } from "./kind.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "./card.css";
 
 export interface ArtifactCardProps {
@@ -32,7 +32,7 @@ export interface ArtifactCardProps {
   onStop?: (() => unknown) | undefined;
   onRetry?: (() => unknown) | undefined;
   onResume?: (() => unknown) | undefined;
-  menu?: readonly MenuEntry[] | undefined;
+  menu?: MenuEntryList | undefined;
   className?: string | undefined;
 }
 

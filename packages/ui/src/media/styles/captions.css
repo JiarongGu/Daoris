@@ -68,42 +68,6 @@
   border-bottom: 1px solid var(--du-line);
 }
 
-.du-media-search {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  min-width: 0;
-  height: var(--du-control-md);
-  padding-inline: var(--du-space-2);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-muted);
-  color: var(--du-subtle);
-}
-
-.du-media-search:focus-within {
-  box-shadow: var(--du-focus-field), inset 0 0 0 1px var(--du-accent);
-}
-
-.du-media-search input {
-  appearance: none;
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--du-ink);
-  font: inherit;
-  font-size: var(--du-text-sm);
-}
-
-.du-media-search output {
-  flex: none;
-  font-size: var(--du-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 .du-media-transcript > ol {
   flex: 1;
   min-height: 0;

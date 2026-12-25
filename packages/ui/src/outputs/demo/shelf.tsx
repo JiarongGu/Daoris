@@ -80,7 +80,7 @@ export function ShelfDemo({ onSay }: { onSay: (words: string) => void }) {
   const handedBack: ShelfItem = { id: "answer", icon: "chat", name: "交回的结果", at: ago(2), onOpen: () => setOpen({ path: "answer" }) };
   const steps = { id: "steps", title: "各步操作的返回", folded: true, items: [{ id: "steps", icon: "terminal" as const, name: "重新统计", detail: "核对了 12 个月，没有重复的记录", at: ago(27), onOpen: () => setOpen({ path: "steps" }) }] };
   const list = <>
-    <Segmented<Scene> size="sm" aria-label="交回了什么" value={scene} onValueChange={(next) => { setScene(next); setOpen(undefined); }} options={[{ value: "many", label: "交了很多" }, { value: "back", label: "几处交回" }, { value: "words", label: "只有一段话" }, { value: "long", label: "还在写" }]} />
+    <Segmented<Scene> size="sm" aria-label="交回了什么" value={scene} onChange={(next) => { setScene(next); setOpen(undefined); }} options={[{ value: "many", label: "交了很多" }, { value: "back", label: "几处交回" }, { value: "words", label: "只有一段话" }, { value: "long", label: "还在写" }]} />
     <Shelf key={scene} label="这次的结果" current={open?.path} waiting={scene === "long" && !ledger} groups={scene === "long" ? [
       { id: "files", title: "文件", items: ledger?.map(({ path, at }) => ({ id: path, name: nameOf(path), title: path, place: folderOf(path), at, acts: place(path), onOpen: () => setOpen({ path }) })) ?? [] },
     ] : scene === "back" ? [

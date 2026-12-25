@@ -2,10 +2,10 @@ import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type P
 import { Select } from "../core/controls.tsx";
 import { versionNumber } from "../core/format.ts";
 import { cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
-import { Segmented, type SegmentOption } from "../core/parts.tsx";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { ChangeCount } from "./Versions.tsx";
+import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
 import "./compare.css";
 
 /** changes 逐行改动   side 并排   swipe 叠在一起，拖中线揭开 */
@@ -51,7 +51,7 @@ export function CompareView({ versions, from, to, onChange, renderVersion, rende
         </div>
         {stats && <ChangeCount {...stats} />}
         <span className="du-artifacts-compare-gap" />
-        {layouts.length > 1 && current && <Segmented label={t.compare.layout} iconOnly value={current} options={layouts} onChange={setLayout} />}
+        {layouts.length > 1 && current && <Segments size="sm" label={t.compare.layout} iconOnly value={current} options={layouts} onChange={setLayout} />}
         {onClose && <IconButton icon="close" label={t.compare.close} size="sm" onClick={onClose} />}
       </header>
       {!older || !newer || from === to

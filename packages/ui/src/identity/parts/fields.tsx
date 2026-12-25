@@ -106,14 +106,14 @@ function Editor({ field, value, onChange, disabled, recognize, custom: Custom }:
   if (Custom) return <Custom field={field} value={value} onChange={onChange} disabled={disabled} />;
   switch (field.kind) {
     case "secret": return <SecretField value={value as string | undefined} onChange={onChange} saved={field.saved} store={field.store} placeholder={field.placeholder} disabled={disabled} recognize={recognize} />;
-    case "number": return <NumberField value={typeof value === "number" ? value : null} onValueChange={(next: number | null) => onChange(next ?? undefined)} min={field.min} max={field.max} />;
-    case "choice": return <Select options={field.options ?? []} value={text || null} onValueChange={(next: string | null) => onChange(next ?? undefined)} placeholder={field.placeholder} disabled={disabled} />;
-    case "switch": return <Switch label={field.label} description={field.detail} checked={value === true} onCheckedChange={onChange} disabled={disabled} trailing />;
-    case "area": return <TextArea value={text} onValueChange={onChange} placeholder={field.placeholder} />;
+    case "number": return <NumberField value={typeof value === "number" ? value : null} onChange={(next: number | null) => onChange(next ?? undefined)} min={field.min} max={field.max} />;
+    case "choice": return <Select options={field.options ?? []} value={text || null} onChange={(next: string | null) => onChange(next ?? undefined)} placeholder={field.placeholder} disabled={disabled} />;
+    case "switch": return <Switch label={field.label} description={field.detail} checked={value === true} onChange={onChange} disabled={disabled} trailing />;
+    case "area": return <TextArea value={text} onChange={onChange} placeholder={field.placeholder} />;
     case "lines": return <TextArea value={Array.isArray(value) ? value.join("\n") : ""} placeholder={field.placeholder} code
-      onValueChange={(next: string) => onChange(next === "" ? [] : next.split("\n"))} />;
+      onChange={(next: string) => onChange(next === "" ? [] : next.split("\n"))} />;
     case "pairs": return <PairsField value={isPairs(value) ? value : []} onChange={onChange} disabled={disabled} />;
-    default: return <TextField value={text} onValueChange={onChange} placeholder={field.placeholder} suffix={field.unit} inputMode={field.kind === "url" ? "url" : undefined} spellCheck={false} autoComplete="off" />;
+    default: return <TextField value={text} onChange={onChange} placeholder={field.placeholder} suffix={field.unit} inputMode={field.kind === "url" ? "url" : undefined} spellCheck={false} autoComplete="off" />;
   }
 }
 
@@ -140,7 +140,7 @@ export function PairsField({ value, onChange, disabled }: { value: readonly Pair
         const kept = pair.secret && pair.value === undefined;
         return (
           <div key={at} data-pair="">
-            <TextField aria-label={words.pairName(at + 1)} value={pair.name} placeholder={words.name} disabled={disabled} spellCheck={false} onValueChange={(name: string) => put(at, { name })}
+            <TextField aria-label={words.pairName(at + 1)} value={pair.name} placeholder={words.name} disabled={disabled} spellCheck={false} onChange={(name: string) => put(at, { name })}
               onPaste={(event) => {
                 const found = readPairs(event.clipboardData.getData("text"));
                 if (!found.length || pair.name) return;
@@ -148,7 +148,7 @@ export function PairsField({ value, onChange, disabled }: { value: readonly Pair
                 onChange([...value.slice(0, at), ...found, ...value.slice(at + 1)]);
               }} />
             <TextField aria-label={words.pairValue(pair.name || String(at + 1))} type={pair.secret ? "password" : "text"} value={pair.value ?? ""} placeholder={kept ? words.kept : words.value} disabled={disabled} spellCheck={false}
-              autoComplete="off" onValueChange={(next: string) => put(at, { value: next })} />
+              autoComplete="off" onChange={(next: string) => put(at, { value: next })} />
             <IconButton icon={pair.secret ? "lock" : "unlock"} size="sm" label={words.hide} pressed={!!pair.secret} disabled={disabled} disabledReason={kept ? words.hiddenStays : undefined}
               onClick={() => put(at, { secret: !pair.secret })} />
             <IconButton icon="close" size="sm" label={words.dropPair(pair.name || String(at + 1))} disabled={disabled} onClick={() => { onChange(value.filter((_, index) => index !== at)); focus(at); }} />

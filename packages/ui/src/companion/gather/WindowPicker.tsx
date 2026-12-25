@@ -139,7 +139,7 @@ export function WindowPicker({
     <section aria-label={words.windows.list} className={cx("du-companion-windows", className)}>
       {ready && (
         <div className="du-companion-windows-head">
-          <SearchField size="sm" value={query} onValueChange={setQuery} placeholder={words.windows.search} aria-label={words.windows.search} />
+          <SearchField size="sm" value={query} onChange={setQuery} label={words.windows.search} />
           {onRefresh && <IconButton size="sm" icon="refresh" label={words.windows.refresh} busy={state === "loading" || acting.busy === "refresh"} onClick={() => { void acting.run("refresh", onRefresh); }} />}
         </div>
       )}
@@ -147,10 +147,10 @@ export function WindowPicker({
       {ready && (
         <footer className="du-companion-windows-foot">
           {scopes.length > 1 && range && (
-            <Segmented size="sm" aria-label={words.windows.scope} value={range.id} onValueChange={(next) => setArea(next)}
+            <Segmented size="sm" aria-label={words.windows.scope} value={range.id} onChange={(next) => setArea(next)}
               options={scopes.map((item) => ({ value: item.id, label: item.label, disabled: Boolean(item.unavailable) }))} />
           )}
-          {followable && <Switch size="sm" checked={follow} onCheckedChange={(next) => setFollow(next)} label={words.windows.follow} description={words.windows.followDetail} />}
+          {followable && <Switch size="sm" checked={follow} onChange={(next) => setFollow(next)} label={words.windows.follow} description={words.windows.followDetail} />}
           {extra}
           <div className="du-companion-windows-acts">
             <span role="status">{acting.problem ? <InlineMessage tone="danger" live={false}>{acting.problem}</InlineMessage> : words.windows.chosen(picked.length)}</span>

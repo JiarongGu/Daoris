@@ -10,11 +10,11 @@ import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice, Progress, scopeIcon, Section } from "../parts/basics.tsx";
 import { Area } from "../parts/fields.tsx";
 import { TextDiff } from "../parts/history.tsx";
-import { Choice } from "../parts/menu.tsx";
 import { memoryIcon } from "./library.tsx";
 import type { Memory } from "./types.ts";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
 import "./memory.css";
 
 export interface MemorySuggestion {
@@ -119,7 +119,7 @@ export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, 
           </div>
           <footer className="du-context-review-foot">
             {options.length > 1
-              ? <Choice label={common.scope[scope.kind]} variant="ghost" value={keyOf(scope)} onChange={(next) => setDraft({ ...own, id: now.memory.id, scope: next })} options={options.map((each) => ({ value: keyOf(each), label: each.label ?? common.scope[each.kind], hint: each.label && common.scope[each.kind], icon: scopeIcon[each.kind] }))} />
+              ? <ChoiceMenu label={common.scope[scope.kind]} variant="ghost" value={keyOf(scope)} onChange={(next) => setDraft({ ...own, id: now.memory.id, scope: next })} options={options.map((each) => ({ value: keyOf(each), label: each.label ?? common.scope[each.kind], hint: each.label && common.scope[each.kind], icon: scopeIcon[each.kind] }))} />
               : <Badge icon={scopeIcon[scope.kind]}>{scope.label ?? common.scope[scope.kind]}</Badge>}
             <span className="du-context-grow" />
             {suggestions.length > 1 && !editing && <Button variant="ghost" onClick={() => setSkipped([...skipped.filter((each) => each !== now.memory.id), now.memory.id])}>{w.later}</Button>}

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { Segments } from "../parts/fields.tsx";
 import { ResearchProgress } from "../research/progress.tsx";
 import { ResearchReport } from "../research/report.tsx";
 import { ResearchPlanEditor, ResearchQuestions, ResearchSetup, type PlanStep } from "../research/setup.tsx";
 import { parseRuns, type Report, type ReportClaim, type ResearchPhase, type ResearchSource, type ResearchStep } from "../research/types.ts";
 import { ago, day } from "./data.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const question = "展柜灯光多亮、什么色温，才不会让鸟类标本和蝶翅明显褪色？";

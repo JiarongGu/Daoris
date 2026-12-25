@@ -1,3 +1,4 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState } from "react";
 import type { FieldSpec, Identity, IdentityEvent, Invitation, Report } from "../core/types.ts";
 import { toTime } from "../core/time.ts";
@@ -27,7 +28,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
   const [open, setOpen] = useState<"create" | "join">(), [ask, question] = useConfirm();
   const joinFields = useMemo<readonly FieldSpec[]>(() => [{ id: "code", label: w.joinCode, required: true, hint: w.joinHint }], [w]);
   const may = (one: Identity, type: IdentityEvent["type"]) => one.can?.includes(type) ?? true;
-  const menu = (one: Identity): MenuEntry[] => {
+  const menu = (one: Identity): MenuEntryList => {
     const { id } = one, send = (event: IdentityEvent) => () => report.send(event, id);
     const list: (MenuEntry | false)[] = [
       may(one, "manage") && { id: "manage", label: one.kind === "personal" ? w.manage : w.manageOrganization, icon: <Icon name="settings" />, onSelect: send({ type: "manage", identity: id }) },

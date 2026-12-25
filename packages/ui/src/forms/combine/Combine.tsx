@@ -52,7 +52,7 @@ function useUndo<T>(restore: (item: T, at: number) => void) {
 
 export interface ListEditorProps<T> extends ControlProps {
   value: readonly T[];
-  onValueChange: ValueChange<T[]>;
+  onChange: ValueChange<T[]>;
   /** 新的一项长什么样 */
   create: () => T;
   /** 画一项；change 交回改过的整项 */
@@ -71,7 +71,7 @@ export interface ListEditorProps<T> extends ControlProps {
 /** 可增减、可排序的一串。移除之后能撤销，新加的一项自动得到焦点。 */
 export function ListEditor<T>(props: ListEditorProps<T>) {
   const {
-    value, onValueChange, create, renderItem, nameOf = (_, at) => String(at + 1), keyOf, min = 0, max = Infinity, sortable = true, addLabel, empty,
+    value, onChange: onValueChange, create, renderItem, nameOf = (_, at) => String(at + 1), keyOf, min = 0, max = Infinity, sortable = true, addLabel, empty,
     className, ...rest
   } = props;
   const words = useWords();
@@ -170,7 +170,7 @@ export function readKeyValues(text: string): KeyValue[] {
 export interface KeyValueEditorProps extends ControlProps {
   value?: readonly KeyValue[];
   defaultValue?: readonly KeyValue[];
-  onValueChange?: ValueChange<KeyValue[]>;
+  onChange?: ValueChange<KeyValue[]>;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
   /** 名称的检查，返回说明就标红 */
@@ -182,7 +182,7 @@ export interface KeyValueEditorProps extends ControlProps {
 
 /** 名称与值，一行一对：环境变量、请求头、标签。粘贴多行自动拆开，同名的更新而不是重复。 */
 export function KeyValueEditor(props: KeyValueEditorProps) {
-  const { value, defaultValue, onValueChange, keyPlaceholder, valuePlaceholder, checkKey, secrets = true, className, ...rest } = props;
+  const { value, defaultValue, onChange: onValueChange, keyPlaceholder, valuePlaceholder, checkKey, secrets = true, className, ...rest } = props;
   const words = useWords();
   const [now, set] = useControlled<readonly KeyValue[], [ChangeMeta]>(
     value, defaultValue ?? [], onValueChange as ((next: readonly KeyValue[], meta: ChangeMeta) => void) | undefined,
@@ -210,7 +210,7 @@ export function KeyValueEditor(props: KeyValueEditorProps) {
       className={cx("du-forms-pairs", className)}
       value={now}
       sortable={false}
-      onValueChange={(next, meta) => set(next, meta)}
+      onChange={(next, meta) => set(next, meta)}
       create={() => ({ key: "", value: "" })}
       nameOf={(row, at) => row.key || String(at + 1)}
       empty={words.pasteRows}
@@ -235,7 +235,7 @@ export function KeyValueEditor(props: KeyValueEditorProps) {
               invalid={problem !== null}
               title={problem ?? undefined}
               onPaste={onPaste}
-              onValueChange={(key) => change({ ...row, key })}
+              onChange={(key) => change({ ...row, key })}
             />
             <TextField
               aria-label={`${words.value} ${row.key || index + 1}`}
@@ -246,7 +246,7 @@ export function KeyValueEditor(props: KeyValueEditorProps) {
               type={hidden ? "password" : "text"}
               value={row.value}
               onPaste={onPaste}
-              onValueChange={(next) => change({ ...row, value: next })}
+              onChange={(next) => change({ ...row, value: next })}
               end={secrets && !disabled ? (
                 <IconButton size="xs" icon={hidden ? "eye" : "eyeOff"} label={hidden ? words.reveal : words.secret} onClick={() => {
                     const next = new Set(open);
@@ -316,14 +316,14 @@ export function emptyConditions(): ConditionGroup {
 export interface ConditionEditorProps extends ControlProps {
   fields: readonly ConditionField[];
   value: ConditionGroup;
-  onValueChange: ValueChange<ConditionGroup>;
+  onChange: ValueChange<ConditionGroup>;
   /** 最多套几层 */
   depth?: number;
   className?: string;
 }
 
 /** 筛选条件：字段、关系、值，可以成组。换字段时关系和值跟着换成合适的。 */
-export function ConditionEditor({ fields, value, onValueChange, depth = 2, className, ...rest }: ConditionEditorProps) {
+export function ConditionEditor({ fields, value, onChange: onValueChange, depth = 2, className, ...rest }: ConditionEditorProps) {
   const control = useControl(rest);
   return (
     <div {...control.region} role="group" data-tone={control.tone} className={cx("du-forms-conditions", className)}>
@@ -360,7 +360,7 @@ function Group({ fields, group, still, level, depth, onChange, onRemove }: {
           readOnly={still}
           value={group.match}
           options={[{ value: "all", label: words.all }, { value: "any", label: words.any }]}
-          onValueChange={(match) => onChange({ ...group, match }, "pick")}
+          onChange={(match) => onChange({ ...group, match }, "pick")}
         />
         {onRemove && !still ? <IconButton size="xs" icon="close" label={words.removeGroup} onClick={onRemove} /> : null}
       </header>
@@ -409,7 +409,7 @@ function Line({ fields, item, at, still, onChange }: {
         readOnly={still}
         value={field.value}
         options={fields.map(({ value, label, icon }) => ({ value, label, icon }))}
-        onValueChange={(next) => {
+        onChange={(next) => {
           const target = fields.find((one) => one.value === next);
           if (!target || target.value === item.field) return;
           const made = fresh(target);
@@ -417,15 +417,15 @@ function Line({ fields, item, at, still, onChange }: {
           onChange(target.type === field.type && !target.options ? { ...item, field: target.value } : { ...made, id: item.id }, "pick");
         }}
       />
-      <Select size="sm" aria-label={`${name}：${words.operator}`} readOnly={still} value={operator.value} options={operators} onValueChange={(next) => next && onChange({ ...item, operator: next }, "pick")} />
+      <Select size="sm" aria-label={`${name}：${words.operator}`} readOnly={still} value={operator.value} options={operators} onChange={(next) => next && onChange({ ...item, operator: next }, "pick")} />
       {operator.bare ? <span /> : field.type === "number" ? (
-        <NumberField size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "number" ? item.value : null} onValueChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
+        <NumberField size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "number" ? item.value : null} onChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
       ) : field.type === "choice" ? (
-        <Select size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "string" && item.value ? item.value : null} options={field.options} onValueChange={(next) => onChange({ ...item, value: next }, "pick")} />
+        <Select size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "string" && item.value ? item.value : null} options={field.options} onChange={(next) => onChange({ ...item, value: next }, "pick")} />
       ) : field.type === "choices" ? (
-        <MultiSelect size="sm" aria-label={`${name}：${words.value}`} readOnly={still} visible={2} value={Array.isArray(item.value) ? (item.value as string[]) : []} options={field.options} onValueChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
+        <MultiSelect size="sm" aria-label={`${name}：${words.value}`} readOnly={still} visible={2} value={Array.isArray(item.value) ? (item.value as string[]) : []} options={field.options} onChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
       ) : (
-        <TextField size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "string" ? item.value : ""} placeholder={words.value} onValueChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
+        <TextField size="sm" aria-label={`${name}：${words.value}`} readOnly={still} value={typeof item.value === "string" ? item.value : ""} placeholder={words.value} onChange={(next, { reason }) => onChange({ ...item, value: next }, reason)} />
       )}
       {still ? null : <IconButton size="xs" icon="close" label={words.removeItem(name)} onClick={() => onChange(null, "remove")} />}
     </div>

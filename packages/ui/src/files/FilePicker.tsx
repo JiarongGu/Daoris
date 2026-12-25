@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
@@ -11,10 +11,10 @@ import { composing, cx, useControlled } from "./hooks.ts";
 import { FileToolbar } from "./FileToolbar.tsx";
 import { FileView } from "./FileView.tsx";
 import type { FileViewHandle } from "./FileView.tsx";
-import { MenuButton } from "./menu.tsx";
 import { NameField } from "./NameField.tsx";
 import { PathBar } from "./PathBar.tsx";
 import type { PathBarProps } from "./PathBar.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { FileEntry, FileKind, FileLayout, FileSort, FileTime, PathSegment } from "./types.ts";
 
 export type FilePickerMode = "open" | "open-many" | "folder" | "save";
@@ -346,7 +346,7 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
                   (stop && (trimmed !== "" || !save) ? stop : save ? (full !== trimmed ? `会存为“${full}”` : `存到“${label}”`) : mode === "folder" ? `“${folder?.name ?? label}”` : chosen.length > 0 ? `已选 ${describeSelection(chosen)}` : hidden > 0 ? `另有 ${hidden} 个别的类型，没有列出来` : `${listed.length} 项`)}
               </p>
               {filters.length > 1 && filter && mode !== "folder" && (
-                <MenuButton label={save ? "存成什么格式" : "只看哪种"} align="end" trailing="chevronDown" items={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId }))} onSelect={(item) => setFilterId(item.id)}>
+                <MenuButton label={save ? "存成什么格式" : "只看哪种"} align="end" trailing="chevronDown" entries={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId, onSelect: () => setFilterId(one.id) }))}>
                   {filter.label}
                 </MenuButton>
               )}

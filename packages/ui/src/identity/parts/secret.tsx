@@ -33,7 +33,7 @@ export function SecretField({ value, onChange, saved, store, recognize, placehol
   return (
     <div className="du-identity-secret">
       <PasswordField aria-label={label} value={value ?? ""} placeholder={placeholder ?? words.placeholder} disabled={disabled} autoFocus={autoFocus || saved !== undefined} autoComplete="off" name="secret"
-        onValueChange={onChange}
+        onChange={onChange}
         onPaste={(event) => {
           const text = event.clipboardData.getData("text"), node = event.currentTarget;
           // 只在整段替换时收拾；插到中间的是人在改，原样放进去。
@@ -68,7 +68,7 @@ export function SecretOnce({ secret, title, detail, onDone }: SecretOnceProps) {
       <p>{detail ?? words.onceDetail}</p>
       <div className="du-identity-once-value"><code>{secret}</code><CopyButton value={secret} variant="outline" onCopied={() => setSafe(true)}>{words.copy}</CopyButton></div>
       <div className="du-identity-acts">
-        <Checkbox label={words.saved} checked={safe} onCheckedChange={setSafe} />
+        <Checkbox label={words.saved} checked={safe} onChange={setSafe} />
         <Button size="sm" variant="solid" disabledReason={safe ? undefined : words.saveFirst} onClick={onDone}>{words.done}</Button>
       </div>
     </div>

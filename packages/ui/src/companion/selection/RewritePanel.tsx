@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import {
-  Button, Clamp, cx, ErrorState, Icon, InlineMessage, Menu, Segmented, Spinner, TextArea, renderIcon, useActing, useRoving, type MenuEntry,
+  Button, Clamp, cx, ErrorState, Icon, InlineMessage, Menu, Segmented, Spinner, TextArea, useActing, useRoving, type MenuEntry,
 } from "../base.ts";
 import { hunksOf, mergeRevision, revisionParts } from "../core/revise.ts";
 import { ReturnBar } from "../deliver/ReturnBar.tsx";
@@ -94,8 +94,8 @@ export function RewritePanel({
     <section aria-label={words.rewrite.title} className={cx("du-companion-rewrite", className)}>
       <div className="du-companion-rewrite-bar">
         {tasks.length > 1 && job && (
-          <Segmented size="sm" aria-label={words.rewrite.title} value={job.id} onValueChange={(next) => onTaskChange(next)}
-            options={tasks.map((item) => ({ value: item.id, label: item.label, icon: renderIcon(item.icon, "sm") }))} />
+          <Segmented size="sm" aria-label={words.rewrite.title} value={job.id} onChange={(next) => onTaskChange(next)}
+            options={tasks.map((item) => ({ value: item.id, label: item.label, icon: item.icon }))} />
         )}
         {job?.options?.map((option) => <OptionMenu key={option.id} option={option} disabled={running} onChange={(choice) => onOptionChange?.(option.id, choice)} />)}
       </div>
@@ -120,7 +120,7 @@ export function RewritePanel({
           : onMore && <Button size="sm" variant="ghost" icon="plus" busy={acting.busy === "more"} onClick={() => { setChosen(undefined); setEditing(undefined); void acting.run("more", onMore); }}>{words.rewrite.another}</Button>}
         <span className="du-companion-rewrite-spring" />
         {done && !isEditing && (
-          <Segmented size="sm" aria-label={words.rewrite.view} value={look} onValueChange={turn} options={views.map((item) => ({ value: item, label: words.rewrite.views[item] }))} />
+          <Segmented size="sm" aria-label={words.rewrite.view} value={look} onChange={turn} options={views.map((item) => ({ value: item, label: words.rewrite.views[item] }))} />
         )}
       </div>
 
@@ -128,7 +128,7 @@ export function RewritePanel({
         {!now && <p className="du-companion-compare du-companion-rewrite-label">{words.rewrite.empty}</p>}
         {now?.state === "failed" && <ErrorState size="line" title={now.problem ?? words.failed} onRetry={onRetry && (() => acting.run("retry", () => onRetry(now)))} />}
         {now && now.state !== "failed" && (isEditing
-          ? <TextArea autoFocus minRows={3} maxRows={14} aria-label={words.rewrite.editing} value={draft.text} onValueChange={(next) => write({ text: next, kept: nothing, typed: true })}
+          ? <TextArea autoFocus minRows={3} maxRows={14} aria-label={words.rewrite.editing} value={draft.text} onChange={(next) => write({ text: next, kept: nothing, typed: true })}
             onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); setEditing(undefined); } }} />
           : <VersionCompare original={original} text={draft.text} view={look} kept={draft.kept} running={running} onKeptChange={(kept) => write({ kept })} />)}
         {now && now.state !== "failed" && (

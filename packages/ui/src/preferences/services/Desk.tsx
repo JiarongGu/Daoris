@@ -102,8 +102,8 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings:
     <div className="du-preferences-services-body">
       <div ref={list} className="du-preferences-services-list">
         <div className="du-preferences-services-find">
-          {asked === undefined && <SearchField size="sm" aria-label={words.search} placeholder={words.search} value={query} onValueChange={setQuery} />}
-          <Segmented size="sm" fill aria-label={words.desk} value={view} onValueChange={setView} options={[{ value: "plugins", label: words.byPlugin }, { value: "kinds", label: words.byKind }]} />
+          {asked === undefined && <SearchField size="sm" label={words.search} value={query} onChange={setQuery} />}
+          <Segmented size="sm" block aria-label={words.desk} value={view} onChange={setView} options={[{ value: "plugins", label: words.byPlugin }, { value: "kinds", label: words.byKind }]} />
         </div>
         {!matched && <Empty size="line" title={query ? words.noMatch : words.unseenNote} actions={typed && <Button size="xs" onClick={() => setQuery("")}>{words.clear}</Button>} />}
         {view === "plugins" ? <nav aria-label={words.plugins} onKeyDown={roving}>{shownPlugins.map((item) => {

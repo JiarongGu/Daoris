@@ -4,11 +4,14 @@ import { useAct } from "../core/act.ts";
 import { Select } from "../core/controls.tsx";
 import { toDate } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
-import { Menu, useContextMenu, type MenuEntry } from "../core/overlay.tsx";
-import { EditableTitle, EmptyState, Marked, Notice, SearchBox, Segmented, Time } from "../core/parts.tsx";
+import { EditableTitle, EmptyState, Marked, Notice, Time } from "../core/parts.tsx";
 import type { ArtifactKind, ArtifactSummary } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./library.css";
+import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../revise/ask.css";
 
 export interface LibraryItem extends ArtifactSummary {
@@ -37,7 +40,7 @@ export interface ArtifactLibraryProps {
   onDelete?: ((items: readonly LibraryItem[]) => unknown) | undefined;
   /** 勾选几个之后能做的事。返回的动作排在删除前面。 */
   bulkActions?: ((items: readonly LibraryItem[], clear: () => void) => ReactNode) | undefined;
-  menuFor?: ((item: LibraryItem) => readonly MenuEntry[]) | undefined;
+  menuFor?: ((item: LibraryItem) => MenuEntryList) | undefined;
   layout?: "grid" | "list" | undefined;
   onLayoutChange?: ((layout: "grid" | "list") => void) | undefined;
   /** 由服务端搜索时给它，组件就不再自己筛。 */
@@ -103,9 +106,9 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
   return (
     <section aria-label={t.library.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-library", className)}>
       <div className="du-artifacts-library-bar">
-        <SearchBox label={t.library.search} value={text} onChange={setText} />
+        <SearchField size="sm" label={t.library.search} value={text} onChange={setText} />
         <Select label={t.library.sort} value={sort} onChange={(value) => setSort(value as LibrarySort)} options={[{ value: "recent", label: t.library.recent }, { value: "name", label: t.library.name }, { value: "kind", label: t.library.kind }]} />
-        <Segmented iconOnly size="md" label={t.library.layout} value={shape} onChange={setShape} options={[{ value: "grid", label: t.library.grid, icon: "grid" }, { value: "list", label: t.library.list, icon: "list" }]} />
+        <Segments iconOnly size="md" label={t.library.layout} value={shape} onChange={setShape} options={[{ value: "grid", label: t.library.grid, icon: "grid" }, { value: "list", label: t.library.list, icon: "list" }]} />
         {onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>}
       </div>
       {items.length > 0 && (
@@ -133,10 +136,10 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
                     { id: "open", label: t.common.open, icon: "eye", onSelect: () => onOpen(item) },
                     onRename && { id: "rename", label: t.common.rename, icon: "edit", onSelect: startRename },
                     onPin && { id: "pin", label: item.pinned ? t.library.unpin : t.library.pin, icon: "star", onSelect: () => act.run(() => onPin(item, !item.pinned)) },
-                    "line",
+                    { type: "separator" },
                     ...(menuFor?.(item) ?? []),
-                    "line",
-                    onDelete && { id: "delete", label: t.common.remove, icon: "trash", tone: "danger", onSelect: () => act.run(() => onDelete([item])) },
+                    { type: "separator" },
+                    onDelete && { id: "delete", label: t.common.remove, icon: "trash", danger: true, onSelect: () => act.run(() => onDelete([item])) },
                   ]} />
               ))}
             </ul>
@@ -169,7 +172,7 @@ interface TileProps {
   query: string;
   chosen: boolean;
   reachable: boolean;
-  entries: (startRename: () => void) => readonly MenuEntry[];
+  entries: (startRename: () => void) => MenuEntryList;
   onOpen: () => void;
   onFocus: () => void;
   onChoose: (() => void) | undefined;

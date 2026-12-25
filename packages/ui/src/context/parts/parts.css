@@ -92,7 +92,7 @@
 
 /* ---------- 标签、进度、头像 ---------- */
 
-.du-context-count, .du-context-segments small { color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-normal); }
+.du-context-count { color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; font-weight: var(--du-weight-normal); }
 
 .du-context-meter { height: 8px; overflow: hidden; border-radius: var(--du-radius-full); background-color: var(--du-muted); }
 .du-context-meter-thin { height: 4px; }
@@ -131,66 +131,20 @@
 .du-context-search { display: flex; align-items: center; gap: var(--du-space-2); height: var(--du-control-md); min-width: 0; padding: 0 var(--du-space-1h) 0 var(--du-space-2h); border: 1px solid var(--du-line-strong); border-radius: var(--du-radius); background-color: var(--du-surface); color: var(--du-faint); transition: border-color var(--du-fast), box-shadow var(--du-fast); }
 .du-context-search:focus-within { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-context-search input { flex: 1; width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--du-ink); font: inherit; }
-
-.du-context-segments { display: inline-flex; flex: none; justify-self: start; max-width: 100%; gap: var(--du-space-half); padding: var(--du-space-half); overflow-x: auto; scrollbar-width: none; border-radius: var(--du-radius); background-color: var(--du-muted); }
-.du-context-segments > button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--du-space-1); height: calc(var(--du-control-md) - 4px); padding: 0 var(--du-space-3); border-radius: var(--du-radius-md); color: var(--du-subtle); font-size: var(--du-text-sm); white-space: nowrap; transition: background-color var(--du-fast), color var(--du-fast); }
-.du-context-segments-icons > button { width: calc(var(--du-control-md) - 4px); padding: 0; }
-.du-context-segments > button:hover:not(:disabled) { color: var(--du-ink); }
-.du-context-segments > button[aria-checked="true"] { background-color: light-dark(var(--du-raised), color-mix(in srgb, var(--du-ink) 15%, var(--du-muted))); box-shadow: var(--du-shadow-1); color: var(--du-ink); font-weight: var(--du-weight-medium); }
-.du-context-segments > button:focus-visible { outline-offset: -2px; border-radius: var(--du-radius-md); }
-.du-context-segments > button:disabled { color: var(--du-disabled); }
-
-.du-context-switch { flex: none; width: 36px; height: 21px; padding: var(--du-space-half); border-radius: var(--du-radius-full); background-color: var(--du-line-strong); transition: background-color var(--du-normal); }
-.du-context-switch > span { display: block; width: 17px; height: 17px; border-radius: var(--du-radius-full); background-color: var(--du-paper); box-shadow: var(--du-shadow-1); transition: translate var(--du-normal) var(--du-ease); }
-.du-context-switch[aria-checked="true"] { background-color: var(--du-accent); }
-.du-context-switch[aria-checked="true"] > span { translate: 15px 0; }
-.du-context-switch:disabled { opacity: 0.45; }
-.du-context-switch[aria-busy="true"] { opacity: 0.65; }
-.du-context-switch-row { display: flex; align-items: flex-start; gap: var(--du-space-4); padding: var(--du-space-3) 0; }
-.du-context-switch-row + .du-context-switch-row { border-top: 1px solid var(--du-line); }
-
-.du-context-check { position: relative; display: inline-flex; align-items: center; gap: var(--du-space-2); min-width: 0; cursor: pointer; }
-.du-context-check input { position: absolute; inset: -6px auto auto -6px; width: 29px; height: 29px; margin: 0; opacity: 0; cursor: inherit; }
-.du-context-check > span:first-of-type { display: grid; flex: none; place-items: center; width: 17px; height: 17px; border: 1.5px solid var(--du-line-strong); border-radius: var(--du-radius-xs); background-color: var(--du-surface); color: transparent; transition: background-color var(--du-fast), border-color var(--du-fast); }
-.du-context-check:hover > span:first-of-type { border-color: var(--du-subtle); }
 .du-context-check input:is(:checked, :indeterminate) + span { border-color: var(--du-accent); background-color: var(--du-accent); color: var(--du-on-accent); }
-.du-context-check input:focus-visible + span { outline: 2px solid var(--du-accent); outline-offset: 2px; }
 .du-context-check:has(input:disabled) { opacity: 0.5; cursor: default; }
-
-.du-context-options { display: grid; gap: var(--du-space-2); }
 .du-context-option { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--du-space-half) var(--du-space-3); padding: var(--du-space-3) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background-color: var(--du-surface); transition: border-color var(--du-fast), background-color var(--du-fast); }
 .du-context-option:hover:not([aria-disabled="true"]) { border-color: var(--du-line-strong); }
 .du-context-option[aria-checked="true"] { border-color: var(--du-accent); background-color: color-mix(in srgb, var(--du-accent) 5%, var(--du-surface)); }
 .du-context-option[aria-disabled="true"] { opacity: 0.6; }
-.du-context-option-icon { display: grid; flex: none; margin-top: var(--du-space-half); color: var(--du-subtle); }
-.du-context-option[aria-checked="true"] .du-context-option-icon { color: var(--du-accent); }
 .du-context-option > .du-context-grow { flex-basis: 150px; }
 /* 放不下就落到说明下面，和文字对齐，不去挤标题 */
-.du-context-option-aside { flex: none; max-width: 100%; margin-inline-start: auto; color: var(--du-faint); font-size: var(--du-text-xs); }
 .du-context-radio { flex: none; width: 16px; height: 16px; margin-top: var(--du-space-1); border: 1.5px solid var(--du-line-strong); border-radius: var(--du-radius-full); }
 [aria-checked="true"] > .du-context-radio { border: 5px solid var(--du-accent); }
 
 /* ---------- 浮层与菜单 ---------- */
 .du-context-floating { position: fixed; inset: auto; width: max-content; max-width: calc(100vw - 16px); margin: 0; padding: var(--du-space-3); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); outline: none; background-color: var(--du-raised); box-shadow: var(--du-shadow-3); animation: var(--du-motion-rise); }
 .du-context-floating[data-side="top"] { --du-from: 0 4px; }
-
-.du-context-menu { min-width: 180px; max-width: min(340px, calc(100vw - 16px)); padding: var(--du-space-1); border-radius: var(--du-radius); }
-.du-context-menu-list { display: grid; }
-.du-context-menu-item { display: flex; align-items: flex-start; gap: var(--du-space-2); width: 100%; padding: var(--du-space-1h) var(--du-space-2); border-radius: var(--du-radius-sm); font-size: var(--du-text-sm); line-height: 20px; }
-.du-context-menu-item:focus { outline: none; background-color: var(--du-hover); }
-.du-context-menu-item:focus-visible { background-color: var(--du-active); }
-.du-context-menu-icon { display: grid; flex: none; height: var(--du-icon-lg); place-items: center; color: var(--du-subtle); }
-.du-context-menu-text { display: grid; flex: 1; min-width: 0; }
-.du-context-menu-text > span { overflow: hidden; text-overflow: ellipsis; }
-.du-context-menu-text small { color: var(--du-faint); font-size: var(--du-text-xs); line-height: var(--du-leading-dense); text-wrap: pretty; }
-.du-context-menu-keys { height: 20px; color: var(--du-faint); }
-.du-context-menu-check { flex: none; margin-top: var(--du-space-1); color: var(--du-accent); visibility: hidden; }
-[aria-checked="true"] > .du-context-menu-check { visibility: visible; }
-.du-context-menu-item[aria-disabled="true"] { color: var(--du-disabled); }
-.du-context-menu-danger { color: var(--du-danger-ink); }
-.du-context-menu-danger .du-context-menu-icon { color: inherit; }
-.du-context-menu-line { height: 1px; margin: var(--du-space-1) var(--du-space-1); background-color: var(--du-line); }
-.du-context-menu-heading { padding: var(--du-space-1h) var(--du-space-2) var(--du-space-1); color: var(--du-faint); font-size: var(--du-text-xs); }
 
 /* ---------- 对话框 ---------- */
 .du-context-dialog { width: min(560px, calc(100vw - 24px)); max-width: none; max-height: min(760px, calc(100dvh - 32px)); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--du-line); border-radius: var(--du-radius-xl); outline: none; background-color: var(--du-raised); box-shadow: var(--du-shadow-3); }
@@ -209,7 +163,13 @@
 
 /* ---------- 列表与折叠 ---------- */
 .du-context-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); }
-.du-context-toolbar > .du-context-search { flex: 1 1 200px; }
+
+/* 平时是图标，指到或已经在挑时换成勾选框 */
+.du-context-pick { display: grid; flex: none; place-items: center; width: var(--du-space-6); height: var(--du-space-6); color: var(--du-subtle); }
+.du-context-pick > * { grid-area: 1 / 1; }
+.du-context-pick > label { opacity: 0; }
+:is(.du-context-pickable:is(:hover, :focus-within, [data-picked]), .du-context-lines:has([data-picked]) .du-context-pickable) .du-context-pick:has(label) > svg { visibility: hidden; }
+:is(.du-context-pickable:is(:hover, :focus-within, [data-picked]), .du-context-lines:has([data-picked]) .du-context-pickable) .du-context-pick > label { opacity: 1; }
 
 .du-context-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-3); border-radius: var(--du-radius); background-color: var(--du-accent-soft); color: var(--du-accent-ink); font-size: var(--du-text-sm); animation: var(--du-motion-fade); }
 
@@ -233,17 +193,12 @@
 .du-context-fold[open] > summary > svg { rotate: 90deg; }
 .du-context-fold > div { padding-top: var(--du-space-2); }
 
-.du-context-options-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
-.du-context-options-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
-
 @media (prefers-reduced-motion: reduce) {
   .du-context-meter[data-moving] > span { width: 100%; opacity: 0.5; animation: var(--du-motion-breathe); }
 }
 
 @media (forced-colors: active) {
-  .du-context-segments > button[aria-checked="true"], .du-context-option[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
-  .du-context-switch { border: 1px solid ButtonText; }
-  .du-context-switch > span { background-color: ButtonText; }
+  .du-context-option[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .du-context-meter { border: 1px solid; }
   .du-context-meter > span { background-color: Highlight; }
 }

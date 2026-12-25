@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { BarChart, DataPanel, formatDuration, formatMoney, formatNumber, formatPercent, FunnelChart, ScatterChart, Sparkline, Treemap, TrendChart } from "../index.ts";
 import { formatBytes } from "../../foundation/format.ts";
 import { Button } from "../../foundation/button.tsx";
-import { Segments } from "../core/controls.tsx";
 import { Chapter, useReport } from "./parts.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import { daily, lastDays, models, random, sessions, storage } from "./sample.ts";
 
 const modes = [["group", "并排"], ["stack", "堆叠"], ["share", "占比"]] as const;
@@ -24,7 +24,7 @@ export function Charts() {
         <TrendChart label="响应时间" x={clock} height={240} format={(value) => formatDuration(value)} zero series={[{ key: "p50", name: "中位数", values: delay, color: "var(--du-accent)" }]} limits={[{ value: 1200, label: "提醒线 1.2 秒", tone: "warning" }]} marks={[{ at: 33, label: "切换了服务区域", tone: "danger" }]} onPointOpen={(index) => report("onPointOpen", `第 ${index + 1} 个点`)} />
       </DataPanel>
       <DataPanel title="和上期比" note="虚线是前三周" switchable><TrendChart label="运行时长" x={days} kind="area" height={240} format={(value) => `${formatNumber(value, { digits: 1 })} 小时`} formatAxis={(value) => formatNumber(value)} series={[{ key: "now", name: "近三周", values: now21.slice(21), color: 5 }, { key: "before", name: "前三周", values: now21.slice(0, 21), dashed: true, faint: true }]} /></DataPanel>
-      <DataPanel className="du-data-demo-wide" title="每周会话" switchable actions={<><Segments small label="排法" options={modes.map(([value, label]) => ({ value, label }))} value={mode} onChange={setMode} /><Button size="xs" variant="ghost" aria-pressed={flat} onClick={() => setFlat(!flat)}>横向</Button></>}>
+      <DataPanel className="du-data-demo-wide" title="每周会话" switchable actions={<><Segments size="xs" label="排法" options={modes.map(([value, label]) => ({ value, label }))} value={mode} onChange={setMode} /><Button size="xs" variant="ghost" aria-pressed={flat} onClick={() => setFlat(!flat)}>横向</Button></>}>
         <BarChart label="每周会话" categories={weeks} series={byWeek} mode={mode} direction={flat ? "horizontal" : "vertical"} height={250} onBarOpen={(week, model) => report("onBarOpen", `${week} · ${model ?? "整组"}`)} />
       </DataPanel>
       <DataPanel title="盈亏" note="有正有负时从零线分开"><BarChart label="月度结余" categories={["七月", "八月", "九月", "十月", "十一月", "十二月"]} series={[{ key: "net", name: "结余", values: [1200, -340, 860, 1540, -910, 420], color: 4 }]} format={(value) => formatMoney(value, "CNY", { digits: 0 })} formatAxis={(value) => formatNumber(value, { compact: true })} height={250} /></DataPanel>

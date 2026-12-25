@@ -93,7 +93,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
   const listed = entries.filter((entry): entry is MenuEntry => !!entry);
   return (
     <li className="du-operations-schedule" data-off={!on || undefined}>
-      <Switch aria-label={w.switch(schedule.title)} checked={on} disabled={!onToggle} onCheckedChange={(value: boolean) => {
+      <Switch aria-label={w.switch(schedule.title)} checked={on} disabled={!onToggle} onChange={(value: boolean) => {
         const answer = onToggle?.(id, value);
         // 开关自己拨回去，这里负责说为什么。
         if (answer instanceof Promise) act.run("toggle", () => answer);

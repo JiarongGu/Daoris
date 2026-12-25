@@ -30,9 +30,10 @@ export { List, type ListGroup, type ListHandle, type ListItem, type ListProps, t
 export type { SelectionMode } from "./collections/selection";
 
 export {
-  ContextMenu, Menu, MenuAt, Menubar, MenubarMenu, MenuCheckItem, MenuEntries, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSection, MenuSeparator, MenuSub, menuPlace,
-  type ContextMenuProps, type MenuAtProps, type MenubarMenuProps, type MenubarProps, type MenuCheckItemProps, type MenuEntry, type MenuEntryList, type MenuItemProps, type MenuProps, type MenuRadioGroupProps, type MenuRadioItemProps, type MenuSubProps,
+  ContextMenu, hasActions, listening, Menu, MenuAt, Menubar, MenubarMenu, MenuCheckItem, MenuEntries, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSection, MenuSeparator, MenuSub, menuPlace,
+  type ContextMenuProps, type MenuAction, type MenuAtProps, type MenuPlace, type MenubarMenuProps, type MenubarProps, type MenuCheckItemProps, type MenuEntry, type MenuEntryList, type MenuItemProps, type MenuOption, type MenuProps, type MenuRadioGroupProps, type MenuRadioItemProps, type MenuSubProps,
 } from "./overlay/Menu";
+export { ChoiceMenu, MenuButton, useContextMenu, type ChoiceMenuProps, type MenuButtonProps } from "./overlay/MenuButton";
 export { HoverCard, Popover, type HoverCardProps, type PopoverProps } from "./overlay/Popover";
 export {
   ConfirmDialog, Dialog, DialogClose, Drawer, useConfirm, useDialogClose,

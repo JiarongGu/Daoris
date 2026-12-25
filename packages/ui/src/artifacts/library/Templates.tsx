@@ -4,12 +4,14 @@ import { useAct } from "../core/act.ts";
 import { ControlList, controlDefault, missingControls, type Control, type ControlValues } from "../core/controls.tsx";
 import { Button, cx, Icon, isComposing, renderIcon, type IconSource } from "../core/foundation.ts";
 import { Dialog } from "../core/overlay.tsx";
-import { EmptyState, Marked, Notice, SearchBox, Segmented } from "../core/parts.tsx";
+import { EmptyState, Marked, Notice } from "../core/parts.tsx";
 import type { Actor, ArtifactKind } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { FilterChip } from "./Library.tsx";
 import "./library.css";
 import "./templates.css";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../revise/ask.css";
 
 export interface ArtifactTemplate {
@@ -62,7 +64,7 @@ export function TemplateGallery({ templates, onPreview, onUse, loading, problem,
   return (
     <section aria-label={t.template.title} aria-busy={Boolean(loading)} className={cx("du-artifacts-templates", className)}>
       <div className="du-artifacts-library-bar">
-        <SearchBox label={t.template.search} value={query} onChange={setQuery} />
+        <SearchField size="sm" label={t.template.search} value={query} onChange={setQuery} />
         {onBlank && <Button icon="compose" onClick={onBlank}>{t.template.blank}</Button>}
       </div>
       {categories.length > 0 && (
@@ -186,7 +188,7 @@ export function StartPanel({ ideas, onPick, onSubmit, kinds, tools }: StartPanel
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); void send(); } }} />
         {act.problem && <p role="alert">{act.problem}</p>}
         <div className="du-artifacts-composer-foot">
-          {kinds && <Segmented label={t.template.form} value={kind} options={kinds} onChange={setKind} />}
+          {kinds && <Segments size="sm" label={t.template.form} value={kind} options={kinds} onChange={setKind} />}
           {tools}
           <span className="du-artifacts-composer-end"><Button size="sm" variant="solid" trailing="arrowRight" busy={act.busy} disabled={!text.trim()} onClick={() => void send()}>{t.template.start}</Button></span>
         </div>

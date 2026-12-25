@@ -9,10 +9,11 @@ import type { Actor, Awaitable, LoadStatus, Origin, RootProps, Scope, TimeInput 
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, Moment, Notice, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
 import { Confirm, Dialog } from "../parts/dialog.tsx";
-import { Area, Check, Field, SwitchRow } from "../parts/fields.tsx";
-import { Choice } from "../parts/menu.tsx";
+import { Area, Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Checkbox, Switch } from "../../forms/choice/Choice.tsx";
 import "./memory.css";
 
 export interface MemorySummarySection { id: string; title: string; text: string; /** 由几条记忆整理而来。 */ sources?: number }
@@ -97,7 +98,7 @@ export function MemoryControls({ settings, onChange, onImport, onExport, onReset
   const [asking, setAsking] = useState(false);
   const task = useTask();
   const row = (key: keyof MemorySettings, label: string, hint: string) => settings[key] !== undefined && (
-    <SwitchRow key={key} label={label} description={locked[key] ?? hint} checked={Boolean(settings[key])} disabled={Boolean(locked[key]) || (key !== "enabled" && !settings.enabled)} onChange={(on) => void task.run(() => onChange({ [key]: on }))} />
+    <Switch key={key} trailing label={label} description={locked[key] ?? hint} checked={Boolean(settings[key])} disabled={Boolean(locked[key]) || (key !== "enabled" && !settings.enabled)} onChange={(on) => void task.run(() => onChange({ [key]: on }))} />
   );
   return (
     <Section id={id} className={className} title={w.title}>
@@ -168,10 +169,10 @@ export function MemoryImportDialog({ scopes, isKnown, onImport, onClose }: Memor
       ) : found.length === 0 ? <Empty art={<Icon name="search" size="xl" />} title={w.none} /> : (
         <div className="du-context-stack">
           <div className="du-context-row du-context-between du-context-wrap">
-            <Check label={common.selectAll} checked={picked.length === found.length} mixed={picked.length > 0} onChange={(on) => setFound(found.map((each) => ({ ...each, on })))}><span>{w.found(found.length)}</span></Check>
-            {scopes.length > 1 && <span className="du-context-row du-context-small"><span className="du-context-faint">{w.scope}</span><Choice label={w.scope} align="end" value={at} onChange={setAt} options={scopes.map((each, index) => ({ value: String(index), label: each.label ?? common.scope[each.kind], icon: scopeIcon[each.kind] }))} /></span>}
+            <Checkbox size="sm" aria-label={common.selectAll} label={w.found(found.length)} checked={picked.length === found.length} mixed={picked.length > 0} onChange={(on) => setFound(found.map((each) => ({ ...each, on })))} />
+            {scopes.length > 1 && <span className="du-context-row du-context-small"><span className="du-context-faint">{w.scope}</span><ChoiceMenu label={w.scope} align="end" value={at} onChange={setAt} options={scopes.map((each, index) => ({ value: String(index), label: each.label ?? common.scope[each.kind], icon: scopeIcon[each.kind] }))} /></span>}
           </div>
-          <ul className="du-context-lines du-context-import">{found.map((each, index) => <li key={each.text}><Check label={each.text} checked={each.on} onChange={(on) => setFound(found.map((other, i) => (i === index ? { ...other, on } : other)))}><span className="du-context-grow">{each.text}</span>{each.known && <Badge>{w.duplicate}</Badge>}</Check></li>)}</ul>
+          <ul className="du-context-lines du-context-import">{found.map((each, index) => <li key={each.text}><Checkbox size="sm" aria-label={each.text} checked={each.on} onChange={(on) => setFound(found.map((other, i) => (i === index ? { ...other, on } : other)))} label={<><span className="du-context-grow">{each.text}</span>{each.known && <Badge>{w.duplicate}</Badge>}</>} /></li>)}</ul>
         </div>
       )}
     </Dialog>

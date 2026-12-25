@@ -95,7 +95,7 @@ export function BrowserWait({ url, expiresAt, message, onCode, busy, onOpen }: B
       </div>
       {onCode && (
         <div className="du-identity-paste">
-          <TextField aria-label={words.pasteCode} placeholder={words.pasteCode} value={code} onValueChange={setCode} autoComplete="one-time-code" spellCheck={false}
+          <TextField aria-label={words.pasteCode} placeholder={words.pasteCode} value={code} onChange={setCode} autoComplete="one-time-code" spellCheck={false}
             onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); send(); } }} />
           <Button busy={busy} disabled={!code.trim()} onClick={send}>{words.submitCode}</Button>
         </div>

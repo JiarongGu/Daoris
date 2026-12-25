@@ -8,7 +8,7 @@ export interface SelectionOptions {
   keys: readonly string[];
   value?: readonly string[];
   defaultValue?: readonly string[];
-  onValueChange?: (value: string[], meta: ChangeMeta) => void;
+  onChange?: (value: string[], meta: ChangeMeta) => void;
   single?: boolean;
   /** replace 像文件管理器：点一下只选它；toggle 像勾选清单：点一下就是加减 */
   behavior?: "replace" | "toggle";
@@ -54,7 +54,7 @@ export interface Selection {
 export function useSelection(options: SelectionOptions): Selection {
   const { keys, single, behavior = "replace", columns, canSelect = always, onOpen, onDelete } = options;
   const [value, setValue] = useControlled<readonly string[], [ChangeMeta]>(
-    options.value, options.defaultValue ?? [], options.onValueChange as ((next: readonly string[], meta: ChangeMeta) => void) | undefined,
+    options.value, options.defaultValue ?? [], options.onChange as ((next: readonly string[], meta: ChangeMeta) => void) | undefined,
   );
   const [cursor, setCursor] = useState<string | null>(null);
   // Shift 连选从哪里算起，以及上一次连选盖住了哪些

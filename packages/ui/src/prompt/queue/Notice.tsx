@@ -4,9 +4,9 @@ import { useNow } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { MeterTrack } from "../../foundation/meter.tsx";
 import { untilText } from "../core/format.ts";
-import { SwitchRow } from "../parts/controls.tsx";
 import type { UsageWindow } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
+import { Switch } from "../../forms/choice/Choice.tsx";
 import "../styles/queue.css";
 
 export interface ComposerNoticeProps {
@@ -55,7 +55,7 @@ export function LimitNotice({ window, from = 0.8, acts, resumes, onResumesChange
       detail={<>
         {when && (reached && resumes ? words.limit.waiting(when) : words.resets(when))}
         {!reached && <MeterTrack label={window.label} share={window.used} tone="warning" />}
-        {reached && onResumesChange && window.resets !== undefined && <SwitchRow label={words.limit.wait} on={!!resumes} onChange={onResumesChange} />}
+        {reached && onResumesChange && window.resets !== undefined && <Switch size="sm" label={words.limit.wait} checked={!!resumes} onChange={onResumesChange} />}
       </>}>
       {reached ? words.limit.reached(window.label) : words.limit.near(window.label, window.value ?? words.percent(window.used))}
     </ComposerNotice>

@@ -13,12 +13,13 @@ import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts"
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { Confirm } from "../parts/dialog.tsx";
-import { SearchField, Segments } from "../parts/fields.tsx";
-import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
 import "../rail/rail.css";
+import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../window/window.css";
 
 const statusTone: Record<DecisionStatus, Tone> = { standing: "success", proposed: "accent", questioned: "warning", superseded: "neutral", withdrawn: "neutral" };
@@ -55,7 +56,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
           onOpenOrigin && decision.origin && !decision.origin.missing && { id: "origin", label: w.source, icon: originIcon[decision.origin.kind], onSelect: () => onOpenOrigin(decision.origin!, decision) },
           onChange && live && { id: "change", label: w.change, icon: "edit", onSelect: () => onChange(decision) },
           onQuestion && status === "standing" && { id: "question", label: w.question, icon: "help", onSelect: () => onQuestion(decision) },
-          onWithdraw && live && "line",
+          onWithdraw && live && { type: "separator" },
           onWithdraw && live && { id: "withdraw", label: w.withdraw, icon: "ban", danger: true, onSelect: () => setAsking(true) },
         ]} />
       </header>
@@ -118,7 +119,7 @@ export function DecisionLog({ decisions, status = "ready", error, onRetry, onAdd
         <div className="du-context-toolbar">
           <SearchField label={w.search} value={query} onChange={setQuery} />
           <Segments label={common.filter} value={filter} onChange={setFilter} options={[{ value: "standing", label: w.filter.standing }, { value: "open", label: w.filter.open, count: waiting || undefined }, { value: "all", label: w.filter.all }]} />
-          <Choice label={common.sort} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "time", label: w.byTime }, { value: "topic", label: w.byTopic }]} />
+          <ChoiceMenu label={common.sort} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "time", label: w.byTime }, { value: "topic", label: w.byTopic }]} />
         </div>
       )}
       <Load status={status} filled={decisions.length > 0} error={error} onRetry={onRetry} tall>

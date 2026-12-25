@@ -38,7 +38,7 @@ export function PlaceList({ places, value, onChange, label, disabled }: PlaceLis
   const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.detail, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
   return (
     <div className="du-operations du-operations-stack" style={{ gap: "var(--du-space-2)" }}>
-      {places.length > 6 && <SearchField size="sm" aria-label={words.place.find} placeholder={words.place.find} value={query} onValueChange={setQuery} />}
+      {places.length > 6 && <SearchField size="sm" label={words.place.find} value={query} onChange={setQuery} />}
       <div className="du-operations-options" role="radiogroup" aria-label={label ?? words.place.choose}>
         {shown.map((place) => (
           <label key={place.id} className="du-operations-option">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { ConflictResolver, TransferQueue, TransferSummary } from "../index.ts";
 import type { FileConflict, Transfer } from "../index.ts";
-import { Checkbox } from "../parts.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { ago, scene } from "./sample.ts";
 
 const MB = 1024 * 1024;
@@ -65,7 +65,7 @@ export function TransferDemo() {
     <>
       <div className="du-files-demo-bar">
         <TransferSummary transfers={transfers} expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />
-        <Checkbox visible checked={offline} onChange={setOffline} label="断网" />
+        <Checkbox checked={offline} onChange={setOffline} label="断网" />
         <Button size="sm" icon="plus" onClick={() => {
             const n = (serial.current += 1);
             setTransfers((before) => [...before, { id: `new-${n}`, name: `补拍 ${n}.jpg`, direction: "upload", state: "queued", size: (4 + (n % 5) * 3) * MB, to: "现场照片" }]);

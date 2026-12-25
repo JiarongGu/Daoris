@@ -12,11 +12,13 @@ import type { Awaitable, LoadStatus, Origin, Revision, RootProps, Scope } from "
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Marked, Meta, Moment, Notice, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { Confirm, Dialog } from "../parts/dialog.tsx";
-import { Area, Check, Field, SearchField } from "../parts/fields.tsx";
+import { Area, Field } from "../parts/fields.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
-import { Choice, MenuButton } from "../parts/menu.tsx";
 import { isLive, type Memory, type MemoryKind, type MemoryStatus } from "./types.ts";
 import "../parts/parts.css";
+import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./memory.css";
 
 export const memoryIcon: Record<MemoryKind, IconName> = { preference: "heart", fact: "info", lesson: "bulb", rule: "flag", method: "tool" };
@@ -77,11 +79,11 @@ export function MemoryCard({
   const trail = memory.trail ?? (memory.origin ? [memory.origin] : []);
   const others = scopes.filter((scope) => scope.kind !== memory.scope.kind || scope.id !== memory.scope.id);
   return (
-    <article id={id} className={cx("du-context", "du-context-memory", className)} data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
+    <article id={id} className={cx("du-context", "du-context-memory", "du-context-pickable", className)} data-live={live || undefined} data-status={status} data-picked={selected || undefined} aria-label={memory.text}>
       <div className="du-context-memory-row">
         {onSelect && editable && live
-          ? <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size="md" /><Check label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, range) => onSelect(range)} /></span>
-          : <span className="du-context-memory-mark"><Icon name={memoryIcon[memory.kind]} size="md" /></span>}
+          ? <span className="du-context-pick"><Icon name={memoryIcon[memory.kind]} size="md" /><Checkbox aria-label={common.select(memory.text)} checked={Boolean(selected)} onChange={(_, { shift }) => onSelect(shift)} /></span>
+          : <span className="du-context-pick"><Icon name={memoryIcon[memory.kind]} size="md" /></span>}
         <div className="du-context-grow">
           {editing ? (
             <form className="du-context-stack" noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); save(); }}
@@ -112,9 +114,9 @@ export function MemoryCard({
           <MenuButton label={`${memory.text}，${common.more}`} entries={[
             onPin && live && { id: "pin", label: memory.pinned ? w.unpin : w.pin, icon: "pin", onSelect: () => void task.run(() => onPin(memory, !memory.pinned)) },
             onRestore && editable && !live && { id: "restore", label: w.restore, icon: "undo", onSelect: () => void task.run(() => onRestore(memory)) },
-            onScopeChange && editable && live && others.length > 0 && { heading: w.moveScope },
+            onScopeChange && editable && live && others.length > 0 && { type: "label", label: w.moveScope },
             ...(onScopeChange && editable && live ? others.map((scope) => ({ id: `${scope.kind}-${scope.id ?? ""}`, label: scope.label ?? common.scope[scope.kind], hint: scope.label ? common.scope[scope.kind] : undefined, icon: scopeIcon[scope.kind], onSelect: () => void task.run(() => onScopeChange(memory, scope)) })) : []),
-            (onWithdraw || onForget) && editable && "line",
+            (onWithdraw || onForget) && editable && { type: "separator" },
             onWithdraw && editable && live && { id: "withdraw", label: w.withdraw, icon: "ban", onSelect: () => setAsking("withdraw") },
             onForget && editable && { id: "forget", label: w.forget, icon: "trash", danger: true, onSelect: () => setAsking("forget") },
           ]} />
@@ -205,8 +207,8 @@ export function MemoryLibrary({ memories, scopes, status = "ready", error, onRet
       {memories.length > 0 && (
         <div className="du-context-toolbar">
           <SearchField label={w.search} value={query} onChange={setQuery} />
-          <Choice label={common.filter} size="md" value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value], icon: memoryIcon[value] }))]} />
-          <Choice label={w.group} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "scope", label: w.byScope }, { value: "kind", label: w.byKind }, { value: "time", label: w.byTime }]} />
+          <ChoiceMenu label={common.filter} size="md" value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value], icon: memoryIcon[value] }))]} />
+          <ChoiceMenu label={w.group} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "scope", label: w.byScope }, { value: "kind", label: w.byKind }, { value: "time", label: w.byTime }]} />
         </div>
       )}
       {chosen.length > 0 && (

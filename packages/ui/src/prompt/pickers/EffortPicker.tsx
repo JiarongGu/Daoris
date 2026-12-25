@@ -9,12 +9,12 @@ import { Field, type ControlProps } from "../../forms/field/Field.tsx";
 import { TextField } from "../../forms/inputs/Text.tsx";
 import { Select } from "../../forms/select/Select.tsx";
 import { OptionList, type OptionItem } from "../core/options.tsx";
-import { Segments } from "../parts/controls.tsx";
 import { PickerChip, type PickerChipProps } from "../parts/chip.tsx";
 import type { EffortOption, ModelOption } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import { effortsOf, varies } from "./run.ts";
 import "../styles/catalogue.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/pickers.css";
 
 export interface EffortPickerProps {
@@ -50,7 +50,7 @@ function noteOf(words: PromptWords, { efforts, value, model }: Omit<EffortPicker
 
 const Written = ({ value, onChange, ...rest }: Pick<EffortPickerProps, "value" | "onChange"> & ControlProps) => {
   const words = usePromptWords();
-  return <TextField {...rest} value={value ?? ""} placeholder={words.effort.usual} spellCheck={false} autoComplete="off" onValueChange={text => onChange(text.trim() || undefined)} />;
+  return <TextField {...rest} value={value ?? ""} placeholder={words.effort.usual} spellCheck={false} autoComplete="off" onChange={text => onChange(text.trim() || undefined)} />;
 };
 
 /** 一排档位加一句说明，放在面板里。 */
@@ -59,7 +59,7 @@ export function EffortControl(props: EffortPickerProps) {
   return (
     <div className="du-prompt-effort">
       {!levels ? <Written size="sm" aria-label={words.effort.title} value={value} onChange={onChange} />
-        : levels.length > 0 && <Segments wrap label={words.effort.title} value={value ?? ""} options={[{ id: "", label: blank(words, model) }, ...itemsOf(words, levels)]} onChange={id => onChange(id || undefined)} />}
+        : levels.length > 0 && <Segments wrap label={words.effort.title} value={value ?? ""} options={[{ value: "", label: blank(words, model) }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, hint: detail }))]} onChange={id => onChange(id || undefined)} />}
       {note && <p className="du-prompt-panel-note" data-tone={note.wrong ? "warning" : undefined}>{note.text}</p>}
     </div>
   );
@@ -73,7 +73,7 @@ function EffortList({ efforts, value, model, onChange, busy, note: more, close }
     <div className="du-prompt-panel-section">
       <h3 className="du-prompt-panel-title">{words.effort.title}</h3>
       <div className="du-prompt-effort-own" onKeyDown={event => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); take(text.trim() || undefined); } }}>
-        <TextField size="sm" aria-label={words.effort.title} value={text} placeholder={words.effort.usual} spellCheck={false} autoComplete="off" onValueChange={setText} />
+        <TextField size="sm" aria-label={words.effort.title} value={text} placeholder={words.effort.usual} spellCheck={false} autoComplete="off" onChange={setText} />
         <Button size="sm" variant="solid" tone="accent" onClick={() => take(text.trim() || undefined)}>{words.model.use}</Button>
       </div>
       <p className="du-prompt-panel-note">{note?.text ?? words.effort.unknown}</p>
@@ -125,7 +125,7 @@ export function EffortField({ label, disabled, ...props }: EffortFieldProps) {
     ...(value === undefined || levels.some(({ id }) => id === value) ? [] : [{ value, label: value }])];
   return (
     <Field label={label ?? words.effort.title} disabled={disabled || options?.length === 1} hint={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>
-      {options ? <Select value={value ?? ""} options={options} onValueChange={id => onChange(id || undefined)} /> : <Written value={value} onChange={onChange} />}
+      {options ? <Select value={value ?? ""} options={options} onChange={id => onChange(id || undefined)} /> : <Written value={value} onChange={onChange} />}
     </Field>
   );
 }

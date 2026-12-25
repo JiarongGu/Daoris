@@ -1,0 +1,83 @@
+.du-foundation-check {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  width: var(--du-icon-md);
+  height: var(--du-icon-md);
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--du-line-strong);
+  border-radius: var(--du-radius-xs);
+  background: var(--du-surface);
+  color: var(--du-on-accent);
+  appearance: none;
+  cursor: inherit;
+  transition: background var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
+}
+
+.du-foundation-check[type="radio"] { border-radius: var(--du-radius-full); }
+:is(label, button, [role="option"], [role="treeitem"]):hover .du-foundation-check:not(:checked, :disabled, [data-state="on"], [data-state="mixed"]) { border-color: var(--du-subtle); }
+.du-foundation-check:is(:checked, :indeterminate, [data-state="on"], [data-state="mixed"]) { border-color: var(--du-accent); background: var(--du-accent); }
+.du-foundation-check[type="radio"]:indeterminate { border-color: var(--du-line-strong); background: var(--du-surface); }
+.du-foundation-check:active:not(:disabled) { box-shadow: 0 0 0 4px var(--du-hover); }
+.du-foundation-check:disabled { border-color: var(--du-line); background: var(--du-muted); }
+.du-foundation-check:disabled:is(:checked, :indeterminate) { border-color: transparent; background: var(--du-disabled); }
+
+.du-foundation-check::after {
+  width: 10px;
+  height: 10px;
+  background: currentcolor;
+  clip-path: polygon(14% 47%, 4% 58%, 39% 92%, 97% 23%, 85% 12%, 38% 68%);
+  content: "";
+  opacity: 0;
+  transform: scale(0.4);
+  transition: transform var(--du-fast) var(--du-ease-spring), opacity var(--du-fast);
+}
+
+.du-foundation-check:is(:checked, [data-state="on"])::after { opacity: 1; transform: none; }
+.du-foundation-check:is(:indeterminate, [data-state="mixed"])::after { clip-path: inset(4px 0.5px round 1px); opacity: 1; transform: none; }
+.du-foundation-check[type="radio"]::after { width: 6px; height: 6px; border-radius: var(--du-radius-full); clip-path: none; }
+.du-foundation-check[type="radio"]:indeterminate::after { opacity: 0; }
+
+/* ---- 开关 ---- */
+.du-foundation-switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: var(--du-radius);
+  background: color-mix(in srgb, var(--du-ink) 24%, var(--du-surface));
+  transition: background var(--du-normal) var(--du-ease);
+}
+
+.du-foundation-switch[data-on] { background: var(--du-accent); }
+.du-foundation-switch > input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+
+.du-foundation-switch > i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--du-radius-full);
+  background: var(--du-paper);
+  box-shadow: var(--du-shadow-1);
+  color: var(--du-accent);
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  transition: transform var(--du-normal) var(--du-ease), width var(--du-fast) var(--du-ease);
+}
+
+.du-foundation-switch[data-on] > i { transform: translateX(14px); }
+/* 按下时圆钮拉长一点，松开前就知道会动 */
+:is(label, button):active > .du-foundation-switch:not([data-busy]) > i { width: 19px; }
+:is(label, button):active > .du-foundation-switch[data-on]:not([data-busy]) > i { transform: translateX(11px); }
+.du-foundation-switch:has(input:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 1px; }
+.du-foundation-switch:has(input:disabled), [aria-disabled="true"] > .du-foundation-switch { background: var(--du-line-strong); }
+.du-foundation-switch:has(input:disabled) > i, [aria-disabled="true"] > .du-foundation-switch > i { background: var(--du-surface); box-shadow: none; }
+
+@media (forced-colors: active) {
+  .du-foundation-check:is(:checked, [data-state="on"]), .du-foundation-switch[data-on] { background: Highlight; forced-color-adjust: none; }
+}

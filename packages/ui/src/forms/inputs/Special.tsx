@@ -19,7 +19,7 @@ export interface PinFieldProps extends ControlProps {
   length?: number;
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   /** 填满时触发一次；改动后再填满会再触发 */
   onComplete?: (value: string) => void;
   /** 默认只收数字 */
@@ -34,7 +34,7 @@ export interface PinFieldProps extends ControlProps {
 
 /** 验证码。真正的输入框只有一个，所以粘贴、自动填充、输入法和读屏都照常工作，格子只是画出来的。 */
 export function PinField(props: PinFieldProps) {
-  const { length = 6, value, defaultValue = "", onValueChange, onComplete, alphabet = "digits", secret, group, autoFocus, className, ref, ...rest } = props;
+  const { length = 6, value, defaultValue = "", onChange: onValueChange, onComplete, alphabet = "digits", secret, group, autoFocus, className, ref, ...rest } = props;
   const control = useControl(rest);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
   const [caret, setCaret] = useState<number | null>(null);
@@ -99,14 +99,14 @@ export interface ShortcutFieldProps extends ControlProps {
   /** 例如 "Mod+Shift+K"；空字符串表示没有设置 */
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   /** 冲突检查：返回说明就不采用，继续等下一个组合 */
   check?: (combination: string) => string | null | undefined;
   className?: string;
 }
 
 /** 录快捷键：点一下，按组合键。Esc 放弃，退格清空。 */
-export function ShortcutField({ value, defaultValue = "", onValueChange, check, className, ...rest }: ShortcutFieldProps) {
+export function ShortcutField({ value, defaultValue = "", onChange: onValueChange, check, className, ...rest }: ShortcutFieldProps) {
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
@@ -205,7 +205,7 @@ export interface ColorFieldProps extends ControlProps {
   /** #rrggbb；空字符串表示没有选 */
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   onCommit?: (value: string) => void;
   /** 常用色，带名字才读得出来 */
   swatches?: readonly { value: string; label: string }[];
@@ -214,7 +214,7 @@ export interface ColorFieldProps extends ControlProps {
   className?: string;
 }
 
-export function ColorField({ value, defaultValue = "", onValueChange, onCommit, swatches = [], swatchesOnly, className, ...rest }: ColorFieldProps) {
+export function ColorField({ value, defaultValue = "", onChange: onValueChange, onCommit, swatches = [], swatchesOnly, className, ...rest }: ColorFieldProps) {
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
@@ -333,7 +333,7 @@ export function ColorField({ value, defaultValue = "", onValueChange, onCommit, 
               max={359}
               value={Math.round(hsv.h)}
               format={(degree) => `${degree}°`}
-              onValueChange={(h, { reason }) => paint({ ...hsv, h }, reason === "drag" ? "drag" : "step")}
+              onChange={(h, { reason }) => paint({ ...hsv, h }, reason === "drag" ? "drag" : "step")}
             />
             <TextField
               aria-label={words.hexColor}
@@ -341,7 +341,7 @@ export function ColorField({ value, defaultValue = "", onValueChange, onCommit, 
               value={text ?? now}
               invalid={text !== null && text !== "" && !readColor(text)}
               start={<i className="du-forms-chip" style={{ background: known ?? undefined }} />}
-              onValueChange={(next) => {
+              onChange={(next) => {
                 setText(next);
                 const read = readColor(next);
                 if (read || next === "") {

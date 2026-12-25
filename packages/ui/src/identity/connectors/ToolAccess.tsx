@@ -29,7 +29,7 @@ export function ToolAccess({ tools, value, onChange, fallback = usualRule, grant
   const options = rules.map((rule) => ({ value: rule, label: w[rule] }));
   return (
     <div className="du-identity-tools">
-      {tools.length > 8 && <SearchField aria-label={w.search} placeholder={w.search} value={query} onValueChange={setQuery} />}
+      {tools.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {shown.length === 0 && <Empty size="line" title={w.none} />}
       {(["read", "write"] as const).map((effect) => {
         const list = shown.filter((tool) => (tool.effect ?? "read") === effect), free = list.filter((tool) => !tool.managed), found = new Set(free.map(ruleOf));
@@ -39,7 +39,7 @@ export function ToolAccess({ tools, value, onChange, fallback = usualRule, grant
               <h4>{w[effect]}<small>{list.length}</small></h4>
               {/* 各不相同时哪一段都不亮，按一下就都改成它 */}
               {onChange && free.length > 1 && <Segmented size="sm" aria-label={w.allOf(w[effect])} value={(found.size === 1 ? [...found][0]! : "") as ToolRule} options={options}
-                onValueChange={(rule: ToolRule) => onChange({ ...value, ...Object.fromEntries(free.map((tool) => [tool.id, rule])) })} />}
+                onChange={(rule: ToolRule) => onChange({ ...value, ...Object.fromEntries(free.map((tool) => [tool.id, rule])) })} />}
             </header>
             <ul>
               {list.map((tool) => {
@@ -48,7 +48,7 @@ export function ToolAccess({ tools, value, onChange, fallback = usualRule, grant
                   <li key={tool.id}>
                     <div><span>{tool.name}</span>{tool.detail && <small>{tool.detail}</small>}{!!lack?.length && <small data-tone="warning">{w.lacks(lack.map((id) => scopes.find((scope) => scope.id === id)?.title ?? id))}</small>}</div>
                     {tool.managed && <ManagedMark managed={tool.managed} />}
-                    <Segmented size="sm" aria-label={w.ruleOf(tool.name)} value={ruleOf(tool)} options={options} disabled={!onChange || !!tool.managed} onValueChange={(rule: ToolRule) => onChange?.({ ...value, [tool.id]: rule })} />
+                    <Segmented size="sm" aria-label={w.ruleOf(tool.name)} value={ruleOf(tool)} options={options} disabled={!onChange || !!tool.managed} onChange={(rule: ToolRule) => onChange?.({ ...value, [tool.id]: rule })} />
                   </li>
                 );
               })}

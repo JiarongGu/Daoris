@@ -1,3 +1,4 @@
+import { CheckMark } from "../../foundation/check.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -231,7 +232,7 @@ export function OptionList<V extends OptionValue>({ walk, source, query, picked,
           if (!option.disabled) onPick(row);
         }}
       >
-        {multiple ? <span className={cx("du-forms-box is-drawn", on && "is-on")} aria-hidden="true" /> : null}
+        {multiple ? <CheckMark checked={on} /> : null}
         {option.icon ? <span className="du-forms-slot">{option.icon}</span> : null}
         <span className="du-forms-item-words">
           <span className="du-forms-item-label" title={option.label}><Marked text={option.label} ranges={ranges} /></span>

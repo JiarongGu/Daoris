@@ -6,6 +6,7 @@ export * from "./as.ts";
 export * from "./avatar.tsx";
 export * from "./button.tsx";
 export * from "./card.tsx";
+export * from "./check.tsx";
 export * from "./disclosure.tsx";
 export * from "./empty.tsx";
 export * from "./feedback.tsx";

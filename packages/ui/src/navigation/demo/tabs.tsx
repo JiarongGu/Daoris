@@ -17,14 +17,14 @@ export function TabsPage() {
       <p className="du-navigation-demo-small">上面这一排是手动切换：方向键只移动焦点，回车才切换。</p>
     </Piece>
     <Piece title="分段与竖排" note="二到五个同类选项用分段。设置类页面可以竖排。">
-      <Line><TabStrip variant="segment" label="视图" value={look} onValueChange={setLook} items={[{ id: "day", label: "日" }, { id: "week", label: "周" }, { id: "month", label: "月" }]} />
-        <TabStrip variant="segment" size="sm" label="小号视图" value={look} onValueChange={setLook} items={[{ id: "day", label: "日" }, { id: "week", label: "周" }, { id: "month", label: "月" }]} /></Line>
-      <TabStrip variant="segment" stretch label="撑满的视图" value={look} onValueChange={setLook} items={[{ id: "day", label: "日程", icon: "clock" }, { id: "week", label: "一周" }, { id: "month", label: "整月" }]} />
+      <Line><TabStrip variant="segment" label="视图" value={look} onChange={setLook} items={[{ id: "day", label: "日" }, { id: "week", label: "周" }, { id: "month", label: "月" }]} />
+        <TabStrip variant="segment" size="sm" label="小号视图" value={look} onChange={setLook} items={[{ id: "day", label: "日" }, { id: "week", label: "周" }, { id: "month", label: "月" }]} /></Line>
+      <TabStrip variant="segment" stretch label="撑满的视图" value={look} onChange={setLook} items={[{ id: "day", label: "日程", icon: "clock" }, { id: "week", label: "一周" }, { id: "month", label: "整月" }]} />
       <Tabs orientation="vertical" defaultValue="general"><TabList label="设置" items={[{ id: "general", label: "通用", icon: "settings" }, { id: "keys", label: "快捷键", icon: "keyboard" }, { id: "notice", label: "通知", icon: "bell", badge: 2 }]} />
         <TabPanel id="general"><div className="du-navigation-demo-pad">通用设置</div></TabPanel><TabPanel id="keys"><div className="du-navigation-demo-pad">快捷键设置</div></TabPanel><TabPanel id="notice"><div className="du-navigation-demo-pad">通知设置</div></TabPanel></Tabs>
     </Piece>
     <Piece wide title="文档标签" note="拖动排序，中键或 Delete 关闭，滚轮横向滚动，放不下时末尾列出全部。Ctrl Shift PageUp/PageDown 用键盘排序。圆点表示有未保存的修改。">
-      <TabStrip variant="document" label="打开的文档" items={open} value={on} onValueChange={setOn} onReorder={ids => setOpen(ids.map(id => open.find(item => item.id === id)!))}
+      <TabStrip variant="document" label="打开的文档" items={open} value={on} onChange={setOn} onReorder={ids => setOpen(ids.map(id => open.find(item => item.id === id)!))}
         onAdd={() => { const id = "n" + ++made.current; setOpen([...open, { id, label: "未命名 " + made.current, icon: "file" }]); setOn(id); }}
         onClose={id => { const at = open.findIndex(item => item.id === id), rest = open.filter(item => item.id !== id); setOpen(rest); if (on === id) setOn((rest[at] ?? rest[at - 1])?.id ?? null); say("已关闭"); }}
         menu={item => [{ id: "copy", label: "复制路径", icon: "copy", onSelect: () => say("已复制路径") }, { id: "dirty", label: "标为未保存", checked: !!item.dirty, onSelect: () => setOpen(open.map(other => other.id === item.id ? { ...other, dirty: !other.dirty } : other)) }]} />

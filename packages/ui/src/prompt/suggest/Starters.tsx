@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { TextButton } from "../../foundation/button.tsx";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
-import { Segments } from "../parts/controls.tsx";
 import type { PromptDraft, StarterPrompt } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/pickers.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/suggest.css";
 
 export interface StarterPromptsProps {
@@ -34,7 +34,7 @@ export function StarterPrompts({ items, onPick, look = "cards", count = 4, title
     <section className="du-prompt-starters" data-look={look} aria-label={head || words.starters.title}>
       {(head || categories.length > 1 || pages > 1) && (
         <header>
-          {categories.length > 1 ? <Segments size="sm" label={words.starters.title} value={category} options={[{ id: "", label: words.starters.all }, ...categories.map(id => ({ id, label: id }))]} onChange={id => { setCategory(id); setTurn(0); }} /> : <span>{head}</span>}
+          {categories.length > 1 ? <Segments size="sm" label={words.starters.title} value={category} options={[{ value: "", label: words.starters.all }, ...categories.map(id => ({ value: id, label: id }))]} onChange={id => { setCategory(id); setTurn(0); }} /> : <span>{head}</span>}
           {pages > 1 && <TextButton tone="neutral" icon="refresh" onClick={() => setTurn(turn + 1)} className="du-prompt-link">{words.starters.another}</TextButton>}
         </header>
       )}

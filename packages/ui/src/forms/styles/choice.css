@@ -8,95 +8,27 @@
 .du-forms-option-words { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .du-forms-choice-title { display: inline-flex; align-items: center; gap: var(--du-space-2); }
 
-.du-forms-box {
-  flex: none;
-  position: relative;
-  display: inline-grid;
-  place-content: center;
-  width: 17px;
-  height: 17px;
-  margin: calc((1.5em - var(--du-icon-md)) / 2) 0 0;
-  padding: 0;
-  border: 1.5px solid var(--du-line-strong);
-  border-radius: var(--du-radius-xs);
-  background: var(--du-surface);
-  color: var(--du-on-accent);
-  appearance: none;
-  cursor: inherit;
-  transition: background var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease);
-}
-
-.du-forms-box.is-round { border-radius: 50%; }
-.du-forms-box.is-drawn { margin-top: 0; pointer-events: none; }
-:is(.du-forms-option-line:hover .du-forms-box, .du-forms-item:hover .du-forms-box):not(:checked, .is-on, .is-some, :disabled) { border-color: var(--du-subtle); }
-.du-forms-box:is(:checked, :indeterminate, .is-on, .is-some) { border-color: var(--du-accent); background: var(--du-accent); }
-.du-forms-box:focus-visible { outline: 2px solid var(--du-accent); }
-.du-forms-box:active:not(:disabled) { box-shadow: 0 0 0 4px var(--du-hover); }
-.du-forms-option-line[data-tone="danger"] .du-forms-box:not(:checked),
-[data-tone="danger"] > .du-forms-choices-body .du-forms-box:not(:checked) { border-color: var(--du-danger); }
-.du-forms-box:disabled { border-color: var(--du-line); background: var(--du-muted); }
-.du-forms-box:disabled:is(:checked, :indeterminate) { border-color: transparent; background: var(--du-disabled); }
-
-.du-forms-box::after {
-  content: "";
-  width: 10px;
-  height: 10px;
-  background: currentcolor;
-  clip-path: polygon(14% 47%, 4% 58%, 39% 92%, 97% 23%, 85% 12%, 38% 68%);
-  transform: scale(0.4);
-  opacity: 0;
-  transition: transform var(--du-fast) var(--du-ease-spring), opacity var(--du-fast);
-}
-
-.du-forms-box:is(:checked, .is-on)::after { opacity: 1; transform: none; }
-.du-forms-box:is(:indeterminate, .is-some)::after { clip-path: inset(4px 0.5px round 1px); opacity: 1; transform: none; }
-.du-forms-box.is-round::after { width: 7px; height: 7px; border-radius: 50%; clip-path: none; }
+.du-forms-option-line > .du-foundation-check { margin-top: calc((1.5em - var(--du-icon-md)) / 2); }
+:is(.du-forms-option-line[data-tone="danger"], [data-tone="danger"] > .du-forms-choices-body) .du-foundation-check:not(:checked) { border-color: var(--du-danger); }
 
 .du-forms-choices { display: flex; flex-direction: column; gap: var(--du-space-2h); min-width: 0; }
 .du-forms-choices-body { display: flex; flex-direction: column; gap: var(--du-space-2h); min-width: 0; }
 .du-forms-choices > .is-all { padding-bottom: var(--du-space-2); border-bottom: 1px solid var(--du-line); align-self: stretch; }
-.du-forms-choices[data-look="inline"] > .du-forms-choices-body { flex-direction: row; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-5); }
-.du-forms-choices[data-look="cards"] > .du-forms-choices-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.du-forms-choices[data-layout="inline"] > .du-forms-choices-body { flex-direction: row; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-5); }
+.du-forms-choices[data-layout="cards"] > .du-forms-choices-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
 
 .du-forms-card { padding: var(--du-space-3) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); transition: border-color var(--du-fast) var(--du-ease), background var(--du-fast) var(--du-ease), box-shadow var(--du-fast) var(--du-ease); }
 .du-forms-card:hover:not(.is-disabled) { border-color: var(--du-line-strong); }
 .du-forms-card:has(input:checked) { border-color: var(--du-accent); background: color-mix(in srgb, var(--du-accent) 5%, var(--du-surface)); box-shadow: inset 0 0 0 1px var(--du-accent); }
 .du-forms-card:has(input:focus-visible) { outline: 2px solid var(--du-accent); }
-.du-forms-card .du-forms-box:focus-visible { box-shadow: none; }
+.du-forms-card .du-foundation-check:focus-visible { outline: none; }
 .du-forms-card.is-disabled { background: var(--du-sunken); }
 .du-forms-card .du-forms-choice-title { font-weight: var(--du-weight-medium); }
 
 /* ---------- 开关 ---------- */
 
-.du-forms-switch { flex: none; position: relative; width: 34px; height: 20px; margin-top: calc((1.5em - var(--du-space-5)) / 2); border-radius: var(--du-radius); background: color-mix(in srgb, var(--du-ink) 24%, var(--du-surface)); transition: background var(--du-normal) var(--du-ease); }
-.du-forms-switch.is-on { background: var(--du-accent); }
-.du-forms-switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.du-forms-switch i { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--du-radius-md); background: var(--du-paper); color: var(--du-accent); box-shadow: var(--du-shadow-1); transition: transform var(--du-normal) var(--du-ease), width var(--du-fast) var(--du-ease); }
-.du-forms-switch.is-on i { transform: translateX(14px); }
-/* 按下时圆钮拉长一点，松开前就知道会动 */
-.du-forms-option-line:active .du-forms-switch:not(.is-busy) i { width: 19px; }
-.du-forms-option-line:active .du-forms-switch.is-on:not(.is-busy) i { transform: translateX(11px); }
-.du-forms-switch:has(input:focus-visible) { outline: 2px solid var(--du-accent); }
-.is-disabled > .du-forms-switch { background: var(--du-line-strong); }
-.is-disabled > .du-forms-switch i { background: var(--du-surface); box-shadow: none; }
+.du-forms-option-line > .du-foundation-switch { margin-top: calc((1.5em - var(--du-space-5)) / 2); }
 .du-forms-option-line.is-trailing { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--du-space-6); }
-
-/* ---------- 分段 ---------- */
-
-.du-forms-segments { position: relative; isolation: isolate; display: inline-flex; max-width: 100%; height: var(--du-control-md); padding: var(--du-space-1); border-radius: var(--du-radius); background: var(--du-muted); overflow: auto hidden; scrollbar-width: none; }
-.du-forms-segments[data-size="sm"] { height: var(--du-control-sm); padding: var(--du-space-half); border-radius: var(--du-radius-md); font-size: var(--du-text-sm); }
-.du-forms-segments[data-size="lg"] { height: var(--du-control-lg); }
-.du-forms-segments.is-fill { display: flex; }
-.du-forms-field-body > .du-forms-segments:not(.is-fill) { align-self: flex-start; }
-.du-forms-segment { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--du-space-1h); padding: 0 var(--du-space-3); border-radius: var(--du-radius-md); color: var(--du-subtle); font-weight: var(--du-weight-medium); white-space: nowrap; cursor: pointer; transition: color var(--du-fast) var(--du-ease); }
-.is-fill > .du-forms-segment { flex: 1 1 0; min-width: 0; }
-.du-forms-segments[data-size="sm"] > .du-forms-segment { padding: 0 var(--du-space-2); }
-.du-forms-segment input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
-.du-forms-segment:hover, .du-forms-segment.is-on { color: var(--du-ink); }
-.du-forms-segment.is-disabled, .is-disabled > .du-forms-segment { color: var(--du-disabled); cursor: not-allowed; }
-.du-forms-segment:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--du-accent); }
-.du-forms-segment-thumb { position: absolute; z-index: -1; inset-block: 3px; left: 0; border-radius: var(--du-radius-md); background: light-dark(var(--du-raised), color-mix(in srgb, var(--du-ink) 14%, var(--du-muted))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--du-ink) 6%, transparent), var(--du-shadow-1); transition: transform var(--du-normal) var(--du-ease), width var(--du-normal) var(--du-ease); }
-.du-forms-segments[data-size="sm"] > .du-forms-segment-thumb { inset-block: 2px; }
 
 /* ---------- 点亮的小块 ---------- */
 

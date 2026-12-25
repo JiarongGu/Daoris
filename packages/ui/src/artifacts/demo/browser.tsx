@@ -217,7 +217,7 @@ export function BrowserScene() {
             menuFor={(item) => [
               { id: "pin", label: item.pinned ? "取消固定" : "固定", icon: "pin", onSelect: () => patch(item.id, { pinned: !item.pinned }) },
               { id: "copy", label: "再开一个", icon: "copy", onSelect: () => { const fresh = tabAt(newId("t"), item.address, item.title); setTabs((old) => [...old, fresh]); setCurrent(fresh.id); } },
-              "line", { id: "others", label: "关掉其他的", icon: "close", disabledReason: tabs.length < 2 ? "只有这一个" : undefined, onSelect: () => { setTabs((old) => old.filter((other) => other.id === item.id)); setCurrent(item.id); if (item.id !== "agent") setPhase("idle"); } },
+              { type: "separator" }, { id: "others", label: "关掉其他的", icon: "close", disabledReason: tabs.length < 2 ? "只有这一个" : undefined, onSelect: () => { setTabs((old) => old.filter((other) => other.id === item.id)); setCurrent(item.id); if (item.id !== "agent") setPhase("idle"); } },
             ]} />
         )}
         address={(

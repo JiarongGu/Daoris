@@ -126,14 +126,14 @@ export interface DisplayTabsProps {
   label?: string;
   value?: string | null;
   defaultValue?: string;
-  onValueChange?: (id: string) => void;
+  onChange?: (id: string) => void;
   extras?: DisplayListProps["extras"];
   empty?: ReactNode;
   className?: string;
 }
 
 /** 地方小时一次看一个。看过的留在页面里，切回来还是离开时的样子。 */
-export function DisplayTabs({ displays, label, value, defaultValue, onValueChange, extras, empty, className }: DisplayTabsProps) {
+export function DisplayTabs({ displays, label, value, defaultValue, onChange: onValueChange, extras, empty, className }: DisplayTabsProps) {
   const { words } = useHost();
   const { root, watch } = useNeighbour(displays, '[role="tab"][aria-selected="true"]');
   const [own, setOwn] = useState(defaultValue);
@@ -144,7 +144,7 @@ export function DisplayTabs({ displays, label, value, defaultValue, onValueChang
   if (!current) return empty ?? null;
   return (
     <div ref={root} className={cx("du-displays-tabs", className)}>
-      <Tabs value={current.id} onValueChange={(id) => { setOwn(id); onValueChange?.(id); }}>
+      <Tabs value={current.id} onChange={(id) => { setOwn(id); onValueChange?.(id); }}>
         <TabList variant="soft" label={label ?? words.panels} items={displays.map(({ id, title, icon, tone, trouble, state }) => {
           const ill = trouble !== undefined || state === "stopped";
           return {

@@ -11,7 +11,7 @@ import { convertWall, toWall, wallStatus, zoneCity } from "./core/zones.ts";
 import { Calendar, type DayDot } from "./Calendar.tsx";
 import { useControlled, useDraft } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
-import { Segments, type Segment } from "./parts/Segments.tsx";
+import { DigitSegments, type Segment } from "./parts/Segments.tsx";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import { changeTime, draftTime, isBlank, timeDraft, timeSegments, TimeColumns, useLeft, type TimeDraft } from "./TimeField.tsx";
@@ -112,7 +112,7 @@ export function DateField(props: DateFieldProps) {
             </div>
           </Popover>
         )}>
-        <Segments segments={dateSegments(draft, today)} label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)}
+        <DigitSegments segments={dateSegments(draft, today)} label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)}
           describedBy={ids.note} copyText={value ?? undefined} onOpen={() => setOpen(true)} onInput={(key, next) => change(changeDate(draft, key, next))}
           onPaste={(text) => {
             const date = readMoment(text, { now: toWall(settings.now(), settings.timeZone) })?.date;
@@ -227,7 +227,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
             </div>
           </Popover>
         )}>
-        <Segments segments={dateSegments(draft.start, today, "start-")} label="开始日期" disabled={disabled} readOnly={readOnly} required={props.required}
+        <DigitSegments segments={dateSegments(draft.start, today, "start-")} label="开始日期" disabled={disabled} readOnly={readOnly} required={props.required}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} copyText={value ? `${value.start} – ${value.end}` : undefined} onOpen={() => setOpen(true)}
           onInput={(key, next) => change({ ...draft, start: changeDate(draft.start, key.slice(6), next) })}
           onPaste={(text) => {
@@ -238,7 +238,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
             return !!(range ?? date);
           }} />
         <span className="du-calendar-dash" aria-hidden="true">–</span>
-        <Segments segments={dateSegments(draft.end, today, "end-")} label="结束日期" disabled={disabled} readOnly={readOnly} invalid={!!(props.error ?? problem)}
+        <DigitSegments segments={dateSegments(draft.end, today, "end-")} label="结束日期" disabled={disabled} readOnly={readOnly} invalid={!!(props.error ?? problem)}
           describedBy={ids.note} onOpen={() => setOpen(true)} onInput={(key, next) => change({ ...draft, end: changeDate(draft.end, key.slice(4), next) })}
           onPaste={(text) => {
             const date = readMoment(text, { now: `${start ?? today}T09:00` })?.date;
@@ -324,7 +324,7 @@ export function DateTimeField(props: DateTimeFieldProps) {
             </div>
           </Popover>
         )}>
-        <Segments label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)} describedBy={ids.note}
+        <DigitSegments label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)} describedBy={ids.note}
           segments={[...dateSegments(draft.date, today), { kind: "text", text: "  " }, ...timeSegments(draft.time, clock, step)]}
           copyText={value?.replace("T", " ")} onOpen={() => setOpen(true)}
           onInput={(key, next) => change(DATE_KEYS[key] ? { ...draft, date: changeDate(draft.date, key, next) } : { ...draft, time: changeTime(draft.time, key, next) })}

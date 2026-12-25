@@ -1,6 +1,5 @@
 .du-artifacts-library { position: relative; display: flex; flex-direction: column; gap: var(--du-space-4); min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); }
 .du-artifacts-library-bar { display: flex; flex-wrap: wrap; gap: var(--du-space-2); }
-.du-artifacts-library-bar > .du-artifacts-search { flex: 1 1 220px; }
 .du-artifacts-library > .du-foundation-button { align-self: center; }
 
 .du-artifacts-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); }

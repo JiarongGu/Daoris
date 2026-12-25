@@ -265,10 +265,6 @@
   flex: 1;
 }
 
-.du-files-tools-button.du-foundation-button {
-  padding-inline: var(--du-space-2);
-}
-
 .du-files-tools-size {
   display: inline-flex;
   align-items: center;
@@ -283,59 +279,8 @@
   accent-color: var(--du-accent);
 }
 
-.du-files-search {
-  display: flex;
-  flex: 0 1 260px;
-  align-items: center;
-  gap: var(--du-space-2);
-  min-width: 110px;
-  height: var(--du-control-md);
-  padding: 0 var(--du-space-1) 0 var(--du-space-2h);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius-sm);
-  background: var(--du-surface);
-  color: var(--du-subtle);
-  transition: border-color var(--du-fast), box-shadow var(--du-fast);
-}
-
-.du-files-search:hover {
-  border-color: var(--du-line-strong);
-}
-
-.du-files-search:focus-within {
-  border-color: var(--du-accent);
-  box-shadow: var(--du-focus-field);
-}
-
-.du-files-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--du-ink);
-}
-
-.du-files-search input::placeholder {
-  color: var(--du-faint);
-}
-
-.du-files-search-found {
-  flex: none;
-  font-size: var(--du-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 @container (max-width: 560px) {
   /* 只剩图标，字留给读屏 */
-  .du-files-tools-button > .du-foundation-button-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
 
   .du-files-tools-size {
     display: none;

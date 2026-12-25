@@ -47,7 +47,6 @@ button.du-prompt-grip:focus-visible { outline: 2px solid var(--du-accent); outli
 .du-prompt-notice-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .du-prompt-notice-text small { color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-prompt-notice-text .du-foundation-meter { max-width: 220px; margin-top: var(--du-space-1); }
-.du-prompt-notice-text .du-prompt-switch-row { width: auto; min-height: var(--du-row-md); margin-inline-start: calc(var(--du-space-2) * -1); }
 .du-prompt-notice-acts { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--du-space-1h); }
 .du-prompt-notice-close { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--du-radius-md); background: none; color: var(--du-subtle); cursor: pointer; }
 .du-prompt-notice-close:hover { background-color: var(--du-hover); color: var(--du-ink); }

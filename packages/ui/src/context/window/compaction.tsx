@@ -9,9 +9,10 @@ import { compactNumber, estimateTokens, percent } from "../core/text.ts";
 import type { Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
-import { Area, Field, SwitchRow } from "../parts/fields.tsx";
-import { Choice } from "../parts/menu.tsx";
+import { Area, Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Switch } from "../../forms/choice/Choice.tsx";
 import "./window.css";
 
 export type CompactionFate = "keep" | "summarize" | "drop";
@@ -101,7 +102,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
                 <div className="du-context-grow"><div className="du-context-clip">{item.label}</div>{(item.locked ?? item.description) && <p className="du-context-note">{item.locked ?? item.description}</p>}</div>
                 <span className="du-context-num du-context-small du-context-faint">{compactNumber(item.tokens)}{afterOf(item) !== item.tokens && <> → <b>{compactNumber(afterOf(item))}</b></>}</span>
                 {item.locked || !onFateChange ? <Badge icon={item.locked ? "lock" : undefined}>{w.fates[item.locked ? "keep" : item.fate]}</Badge>
-                  : <Choice variant="ghost" align="end" label={w.fateFor(item.label)} value={item.fate} onChange={(fate) => onFateChange(item, fate)} options={(["keep", "summarize", "drop"] as const).map((value) => ({ value, label: w.fates[value] }))} />}
+                  : <ChoiceMenu variant="ghost" align="end" label={w.fateFor(item.label)} value={item.fate} onChange={(fate) => onFateChange(item, fate)} options={(["keep", "summarize", "drop"] as const).map((value) => ({ value, label: w.fates[value] }))} />}
               </li>
             ))}
           </ul>
@@ -110,15 +111,16 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
         </>
       ))}
       {auto && (
-        <SwitchRow label={w.auto} description={w.autoHint(percent(auto.at, 1))} checked={auto.enabled} disabled={!onAutoChange} onChange={(enabled) => void task.run(() => onAutoChange?.({ ...auto, enabled }))}>
-          {auto.enabled && onAutoChange && (
-            <div className="du-context-row du-context-threshold">
-              <label htmlFor={range} className="du-context-note">{w.threshold}</label>
-              <input id={range} type="range" className="du-context-range" min={0.5} max={0.95} step={0.05} value={auto.at} aria-valuetext={percent(auto.at, 1)} style={{ "--_hue": "var(--du-accent)", "--_at": `${((auto.at - 0.5) / 0.45) * 100}%` } as CSSProperties} onChange={(event) => void onAutoChange({ ...auto, at: Number(event.target.value) })} />
-              <span className="du-context-num du-context-small">{percent(auto.at, 1)}</span>
-            </div>
-          )}
-        </SwitchRow>
+        <div className="du-context-stack">
+          <Switch trailing label={w.auto} description={w.autoHint(percent(auto.at, 1))} checked={auto.enabled} disabled={!onAutoChange} onChange={(enabled) => void task.run(() => onAutoChange?.({ ...auto, enabled }))} />
+        {auto.enabled && onAutoChange && (
+          <div className="du-context-row du-context-threshold">
+            <label htmlFor={range} className="du-context-note">{w.threshold}</label>
+            <input id={range} type="range" className="du-context-range" min={0.5} max={0.95} step={0.05} value={auto.at} aria-valuetext={percent(auto.at, 1)} style={{ "--_hue": "var(--du-accent)", "--_at": `${((auto.at - 0.5) / 0.45) * 100}%` } as CSSProperties} onChange={(event) => void onAutoChange({ ...auto, at: Number(event.target.value) })} />
+            <span className="du-context-num du-context-small">{percent(auto.at, 1)}</span>
+          </div>
+        )}
+        </div>
       )}
     </Section>
   );

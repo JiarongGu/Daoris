@@ -1,0 +1,51 @@
+.du-foundation-segments {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  gap: var(--du-space-half);
+  max-width: 100%;
+  padding: var(--du-space-half);
+  overflow: auto hidden;
+  border-radius: var(--du-radius-md);
+  background: var(--du-muted);
+  scrollbar-width: none;
+}
+
+.du-foundation-segments > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--du-space-1h);
+  height: calc(var(--du-control-md) - 4px);
+  padding: 0 var(--du-space-3);
+  border-radius: var(--du-radius-sm);
+  color: var(--du-subtle);
+  font-size: var(--du-text-sm);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--du-fast), color var(--du-fast);
+}
+
+.du-foundation-segments[data-size="sm"] > button { height: calc(var(--du-control-sm) - 4px); padding: 0 var(--du-space-2h); }
+.du-foundation-segments[data-size="xs"] > button { gap: var(--du-space-1); height: calc(var(--du-control-xs) - 4px); padding: 0 var(--du-space-2); font-size: var(--du-text-xs); }
+.du-foundation-segments[data-size="lg"] > button { height: calc(var(--du-control-lg) - 4px); padding: 0 var(--du-space-4); font-size: var(--du-text-md); }
+.du-foundation-segments > button:not(:has(> span, > small)) { aspect-ratio: 1; padding: 0; }
+.du-foundation-segments > button:hover { color: var(--du-ink); }
+.du-foundation-segments > button:is([aria-checked="true"], [aria-selected="true"]) { background: light-dark(var(--du-raised), color-mix(in srgb, var(--du-ink) 15%, var(--du-muted))); box-shadow: var(--du-shadow-1); color: var(--du-ink); }
+.du-foundation-segments > button:focus-visible { outline-offset: -1px; }
+.du-foundation-segments > button:is(:disabled, [aria-disabled="true"]) { color: var(--du-disabled); cursor: not-allowed; }
+.du-foundation-segments > button > small { color: var(--du-faint); font-size: var(--du-text-2xs); font-variant-numeric: tabular-nums; }
+
+/* 占满一行，各段等宽 */
+.du-foundation-segments[data-block] { display: flex; align-self: stretch; }
+.du-foundation-segments[data-block] > button { flex: 1 1 0; min-width: 0; }
+
+/* 几段多了排成对齐的几行 */
+.du-foundation-segments[data-columns] { display: grid; align-self: stretch; grid-template-columns: repeat(var(--_columns), minmax(0, 1fr)); overflow: visible; }
+.du-foundation-segments[data-columns] > button { min-width: 0; height: auto; min-height: var(--du-control-sm); padding: var(--du-space-1); white-space: normal; }
+.du-foundation-segments[data-columns] > button > span { overflow-wrap: anywhere; }
+
+@media (forced-colors: active) {
+  .du-foundation-segments > button:is([aria-checked="true"], [aria-selected="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

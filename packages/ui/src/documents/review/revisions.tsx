@@ -7,8 +7,8 @@ import type { RevisionView } from "../article/article.tsx";
 import type { ResolvedAnchor, TextAnchor } from "../core/anchor.ts";
 import type { Revision } from "../core/people.ts";
 import { compareText, kindOfRevision } from "../core/revise.ts";
-import { Segments } from "../parts/segments.tsx";
 import { useDocumentWords } from "../words.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./revisions.css";
 
 /** 一处改动前后的字，删的划掉，加的标出。 */
@@ -111,7 +111,7 @@ export function RevisionBar({ revisions, places, active, onSelect, view, onViewC
         <IconButton size="sm" icon="chevronDown" label={words.nextChange} shortcut="alt+down" disabled={total === 0} onClick={() => move(1)} />
       </span>
       {view && onViewChange && (
-        <Segments label={words.revisionView} value={view} onChange={onViewChange}
+        <Segments size="sm" label={words.revisionView} value={view} onChange={onViewChange}
           options={[{ value: "original", label: words.viewOriginal }, { value: "marks", label: words.viewMarks }, { value: "final", label: words.viewFinal }]} />
       )}
       <span className="du-documents-revision-all">

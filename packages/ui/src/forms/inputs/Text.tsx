@@ -22,7 +22,7 @@ type Native<T extends "input" | "textarea"> = Omit<
 export interface TextFieldProps extends ControlProps, Native<"input"> {
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   /** 回车或离开时，内容和上次交出去的不一样才触发 */
   onCommit?: (value: string) => void;
   start?: ReactNode;
@@ -66,7 +66,7 @@ function Counter({ id, now, limit }: { id: string; now: number; limit: number })
 
 function useTextControl<T extends TextFieldProps | TextAreaProps>(props: T) {
   const {
-    value, defaultValue = "", onValueChange, onCommit, limit,
+    value, defaultValue = "", onChange: onValueChange, onCommit, limit,
     id, size, disabled, readOnly, required, invalid, "aria-label": label, "aria-labelledby": labelledBy, "aria-describedby": describedBy,
     ...rest
   } = props;
@@ -151,7 +151,7 @@ export function TextField(props: TextFieldProps) {
 export interface TextAreaProps extends ControlProps, Native<"textarea"> {
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   onCommit?: (value: string) => void;
   /** 高度随内容长，从 minRows 到 maxRows，再多就在里面滚动 */
   minRows?: number;
@@ -277,7 +277,7 @@ export function PasswordField({ strength, end, onKeyDown, onKeyUp, onBlur, ...pr
   const meter = useId();
   const [shown, setShown] = useState(false);
   const [caps, setCaps] = useState(false);
-  const [now, set] = useControlled(props.value, props.defaultValue ?? "", props.onValueChange);
+  const [now, set] = useControlled(props.value, props.defaultValue ?? "", props.onChange);
   const level = strength && now ? (typeof strength === "function" ? strength(now) : passwordStrength(now)) : -1;
   const watch = (event: KeyboardEvent<HTMLInputElement>) => setCaps(event.getModifierState("CapsLock"));
   return (
@@ -287,7 +287,7 @@ export function PasswordField({ strength, end, onKeyDown, onKeyUp, onBlur, ...pr
         spellCheck={false}
         {...props}
         value={now}
-        onValueChange={set}
+        onChange={set}
         type={shown ? "text" : "password"}
         aria-describedby={[props["aria-describedby"], strength || caps ? meter : ""].filter(Boolean).join(" ") || undefined}
         onKeyDown={(event) => {
@@ -325,19 +325,28 @@ export function PasswordField({ strength, end, onKeyDown, onKeyUp, onBlur, ...pr
   );
 }
 
-export interface SearchFieldProps extends Omit<TextFieldProps, "type" | "onCommit" | "clearable"> {
+export interface SearchFieldProps extends Omit<TextFieldProps, "type" | "onCommit" | "clearable" | "prefix"> {
+  /** 找什么。写在框里，也给读屏 */
+  label?: string;
   /** 停笔后才发出的查询，适合拿去请求；清空和回车立刻发出 */
   onSearch?: (query: string) => void;
   delay?: number;
   /** 全局快捷键，例如 "k" 表示 Ctrl/⌘ + K */
   hotkey?: string;
+  /** 占满一行。平时宽到 320 为止 */
+  block?: boolean;
 }
 
-export function SearchField({ onSearch, delay = 250, hotkey, value, defaultValue = "", onValueChange, ref, onKeyDown, end, ...rest }: SearchFieldProps) {
+/** 搜索框。用拼音选字时先留在框里，选好了才往外报，免得按拼音把结果筛没了。 */
+export function SearchField({ label, onSearch, delay = 250, hotkey, block, value, defaultValue = "", onChange: onValueChange, ref, onKeyDown, end, className, ...rest }: SearchFieldProps) {
   const words = useWords();
   const box = useRef<HTMLInputElement>(null);
   const merged = useMergedRef(box, ref);
   const [now, set] = useControlled(value, defaultValue, onValueChange);
+  const [draft, setDraft] = useState(now), typing = useRef(false);
+  useEffect(() => {
+    if (!typing.current) setDraft(now);
+  }, [now]);
   const sent = useRef(now);
   const send = useEvent((query: string) => {
     if (sent.current === query) return;
@@ -361,14 +370,26 @@ export function SearchField({ onSearch, delay = 250, hotkey, value, defaultValue
   }, [hotkey]);
   return (
     <TextField
-      placeholder={words.search}
+      placeholder={label ?? words.search}
+      aria-label={label}
+      spellCheck={false}
+      autoComplete="off"
       {...rest}
+      className={cx("du-forms-search", block && "is-block", className)}
       type="search"
       role="searchbox"
       enterKeyHint="search"
       ref={merged}
-      value={now}
-      onValueChange={set}
+      value={draft}
+      onChange={(next, meta) => {
+        setDraft(next);
+        if (!typing.current) set(next, meta);
+      }}
+      onCompositionStart={() => { typing.current = true; }}
+      onCompositionEnd={(event) => {
+        typing.current = false;
+        set(event.currentTarget.value, { reason: "type" });
+      }}
       clearable
       start={rest.start ?? <Icon name="search" />}
       end={end ?? (hotkey && now === "" ? <Shortcut keys={`mod+${hotkey}`} /> : undefined)}

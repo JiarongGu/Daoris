@@ -43,8 +43,6 @@
 .du-preferences-entry-body > .du-preferences-block { padding: var(--du-space-5) var(--du-space-5) 0; }
 .du-preferences-entry-body > .du-preferences-block > .du-preferences-rows { margin-inline: calc(var(--du-space-5) * -1); }
 .du-preferences-entry-body > .du-preferences-block + .du-preferences-block { margin-block-start: var(--du-space-2); border-block-start: 1px solid var(--du-line); }
-.du-preferences-rows-foot { display: flex; align-items: end; flex-wrap: wrap; gap: var(--du-space-2); padding: var(--du-space-3) var(--du-space-5); }
-.du-preferences-rows-foot[data-apart] { justify-content: space-between; }
 
 .du-preferences-cards { border: 0; background: transparent; }
 .du-preferences-cards > :is(.du-preferences-entry, .du-preferences-item) {
@@ -80,5 +78,4 @@
   .du-preferences-entry-head { flex-wrap: wrap; padding-inline: var(--du-space-4); }
   .du-preferences-entry-body > .du-preferences-block { padding-inline: var(--du-space-4); }
   .du-preferences-entry-body > .du-preferences-block > .du-preferences-rows { margin-inline: calc(var(--du-space-4) * -1); }
-  .du-preferences-rows-foot { padding-inline: var(--du-space-4); }
 }

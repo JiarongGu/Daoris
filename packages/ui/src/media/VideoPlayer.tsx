@@ -1,8 +1,10 @@
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { IconButton } from "../foundation/button.tsx";
 import { CaptionLayer, type CaptionSize } from "./Captions.tsx";
-import { Menu, Trouble, type MenuGroup, Waiting } from "./controls.tsx";
+import { Trouble, Waiting } from "./controls.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
 import { cx, useControlled, useLatest, useSize } from "./core/hooks.ts";
 import type { CaptionTrack, Chapter, Marker, Size } from "./core/types.ts";
@@ -140,14 +142,19 @@ export function VideoPlayer({
     } else deck.toggle();
   };
 
-  const captionGroups: MenuGroup[] = [
+  const captionEntries: MenuEntryList = [
     {
+      type: "choice",
+      id: "track",
       label: words.captions,
       value: chosen ?? "",
       options: [{ value: "", label: words.off }, ...tracks.map((item) => ({ value: item.id, label: item.label }))],
       onChange: (id) => setChosen(id || null),
     },
+    { type: "separator" },
     {
+      type: "choice",
+      id: "size",
       label: words.captionSize,
       value: captionSize,
       options: (["small", "medium", "large"] as const).map((size) => ({ value: size, label: words.captionSizes[size] })),
@@ -185,7 +192,7 @@ export function VideoPlayer({
           <TimeReadout deck={deck} />
           <span className="du-media-gap" />
           {onMarkerAdd && <IconButton icon="flag" label={words.markerAdd} shortcut="N" disabled={disabled} onClick={() => onMarkerAdd(deck.time())} />}
-          {tracks.length > 0 && <Menu icon="captions" label={words.captions} pressed={chosen !== null} disabled={disabled} groups={captionGroups} onOpenChange={countMenu} />}
+          {tracks.length > 0 && <MenuButton icon={<Icon name="captions" size="lg" />} size="md" side="top" align="center" label={words.captions} tone={chosen === null ? undefined : "accent"} disabled={disabled} entries={captionEntries} onOpenChange={countMenu} />}
           <RateMenu deck={deck} disabled={disabled} />
           {floatable && <IconButton icon={<Icon name="floating" size="lg" />} label={words.floating} disabled={disabled} onClick={toggleFloat} />}
           <IconButton icon={mode === "inline" ? "expand" : "shrink"} label={mode === "inline" ? words.fullscreen : words.leaveFullscreen} shortcut="F" disabled={disabled} onClick={toggleFull} />

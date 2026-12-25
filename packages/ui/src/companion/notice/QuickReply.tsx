@@ -57,7 +57,7 @@ export function QuickReply({ label, placeholder, suggestions, suggest = "send", 
         </div>
       )}
       <div className="du-companion-reply-field">
-        <TextArea size="sm" minRows={1} maxRows={4} aria-label={label} placeholder={placeholder ?? words.notice.placeholder} value={text} onValueChange={(next) => { acting.clear(); setText(next); }}
+        <TextArea size="sm" minRows={1} maxRows={4} aria-label={label} placeholder={placeholder ?? words.notice.placeholder} value={text} onChange={(next) => { acting.clear(); setText(next); }}
           onKeyDown={keys} disabled={disabled} readOnly={busy} autoFocus={autoFocus} enterKeyHint="send" />
         <IconButton size="sm" variant="solid" icon="arrowUp" label={words.notice.send} shortcut="enter" busy={busy} disabled={disabled || !text.trim()} onClick={() => send(text)} />
       </div>

@@ -36,11 +36,11 @@ export function PlacePicker({ places, value, onChange, disabled }: PlacePickerPr
   const w = useAccessWords().connectors;
   return (
     <div className="du-identity-places">
-      <RadioGroup aria-label={w.places} look="inline" disabled={disabled} value={value === null ? "all" : "some"} options={[{ value: "all", label: w.everywhere }, { value: "some", label: w.onlyIn }]} onValueChange={(next: string) => onChange(next === "all" ? null : [])} />
+      <RadioGroup aria-label={w.places} layout="inline" disabled={disabled} value={value === null ? "all" : "some"} options={[{ value: "all", label: w.everywhere }, { value: "some", label: w.onlyIn }]} onChange={(next: string) => onChange(next === "all" ? null : [])} />
       {value !== null && (
         <ul>
           {places.map((place) => <li key={place.id}><Checkbox label={<span className="du-identity-scope-name">{renderIcon(place.icon ?? "folder", "md")}{place.name}</span>} description={place.unavailable ?? place.detail} disabled={disabled || !!place.unavailable} checked={value.includes(place.id)}
-            onCheckedChange={(on: boolean) => onChange(places.filter((one) => (one.id === place.id ? on : value.includes(one.id))).map((one) => one.id))} /></li>)}
+            onChange={(on: boolean) => onChange(places.filter((one) => (one.id === place.id ? on : value.includes(one.id))).map((one) => one.id))} /></li>)}
           {value.length === 0 && <li className="du-identity-note" data-tone="warning">{w.nowhere}</li>}
         </ul>
       )}

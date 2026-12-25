@@ -1,24 +1,4 @@
 .du-foundation-demo { min-height: 100vh; padding: clamp(var(--du-space-5), 4vw, 44px) max(clamp(var(--du-space-3h), 4vw, var(--du-space-10)), calc((100% - 1000px) / 2)) 80px; }
-.du-foundation-demo-hero { display: grid; gap: var(--du-space-2h); padding-bottom: var(--du-space-5); }
-.du-foundation-demo-hero > p { max-width: 44em; margin: 0 0 var(--du-space-1h); }
-
-.du-foundation-demo-nav {
-  position: sticky;
-  z-index: var(--du-z-sticky);
-  top: 0;
-  display: flex;
-  gap: var(--du-space-half);
-  margin-inline: calc(var(--du-space-2h) * -1);
-  padding: var(--du-space-2) 0;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--du-line);
-  background-color: var(--du-bg);
-  scrollbar-width: none;
-}
-
-.du-foundation-demo-nav > button { flex: none; padding: var(--du-space-1) var(--du-space-2h); border: 0; border-radius: var(--du-radius-sm); background: none; color: var(--du-subtle); cursor: pointer; font-size: var(--du-text-sm); }
-.du-foundation-demo-nav > button:hover { background-color: var(--du-hover); color: var(--du-ink); }
-.du-foundation-demo-nav > button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; }
 
 .du-foundation-demo-chapter { padding-top: var(--du-space-12); scroll-margin-top: var(--du-space-5); }
 .du-foundation-demo-chapter > header { margin-bottom: var(--du-space-2); }

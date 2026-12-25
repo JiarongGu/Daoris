@@ -2,10 +2,10 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useAct } from "../core/act.ts";
 import { findVersion, versionNumber } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, Badge } from "../core/foundation.ts";
-import { Menu, type MenuEntry } from "../core/overlay.tsx";
 import { Byline, EditableTitle, EmptyState, Notice, Time } from "../core/parts.tsx";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "./versions.css";
 
 export interface VersionStepperProps {
@@ -24,15 +24,15 @@ export function VersionStepper({ versions, value, onChange, onOpenHistory, size 
   const spot = findVersion(versions, value);
   if (versions.length < 2 || !spot.version) return null;
   const recent = [...versions].reverse().slice(0, 12);
-  const entries: MenuEntry[] = [
+  const entries: MenuEntryList = [
     ...recent.map((version) => ({
       id: version.id,
       label: [t.version.number(versionNumber(versions, version)), version.name].filter(Boolean).join(" · "),
-      detail: version.summary,
+      description: version.summary,
       checked: version === spot.version,
       onSelect: () => onChange(version.id),
     })),
-    onOpenHistory && "line",
+    onOpenHistory && { type: "separator" },
     onOpenHistory && { id: "history", label: t.version.all(versions.length), icon: "history", onSelect: onOpenHistory },
   ];
   return (
@@ -84,7 +84,7 @@ export interface VersionHistoryProps {
   onNameVersion?: ((version: ArtifactVersion, name: string) => unknown) | undefined;
   onDuplicate?: ((version: ArtifactVersion) => unknown) | undefined;
   /** 每一版菜单里另外的动作。 */
-  menuFor?: ((version: ArtifactVersion) => readonly MenuEntry[]) | undefined;
+  menuFor?: ((version: ArtifactVersion) => MenuEntryList) | undefined;
   /** 还有更早的没取来。 */
   onLoadMore?: (() => unknown) | undefined;
   className?: string | undefined;
@@ -120,14 +120,14 @@ export function VersionHistory({ versions, value, onChange, onRestore, onCompare
           const on = version === spot.version;
           const from = version.restoredFrom ? versions.find((other) => other.id === version.restoredFrom) : undefined;
           const older = versions[versions.indexOf(version) - 1];
-          const entries: MenuEntry[] = [
-            onRestore && !isLatest && { id: "restore", label: t.version.restore, detail: t.version.restoreHint, icon: "undo", onSelect: () => act.run(() => onRestore(version)) },
+          const entries: MenuEntryList = [
+            onRestore && !isLatest && { id: "restore", label: t.version.restore, description: t.version.restoreHint, icon: "undo", onSelect: () => act.run(() => onRestore(version)) },
             onCompare && latest && !isLatest && { id: "compare-latest", label: t.version.compareLatest, icon: "diff", onSelect: () => onCompare(version, latest) },
             onCompare && older && { id: "compare-previous", label: t.version.comparePrevious, icon: "diff", onSelect: () => onCompare(older, version) },
-            "line",
+            { type: "separator" },
             onNameVersion && { id: "name", label: version.name ? t.version.rename : t.version.name, icon: "flag", onSelect: () => setNaming(version.id) },
             onDuplicate && { id: "duplicate", label: t.version.duplicate, icon: "copy", onSelect: () => act.run(() => onDuplicate(version)) },
-            "line",
+            { type: "separator" },
             ...(menuFor?.(version) ?? []),
           ];
           return (

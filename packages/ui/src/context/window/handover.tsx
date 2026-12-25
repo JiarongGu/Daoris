@@ -9,9 +9,10 @@ import { clamp, compactNumber, percent } from "../core/text.ts";
 import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
-import { Area, Field, OptionCards } from "../parts/fields.tsx";
-import { Choice } from "../parts/menu.tsx";
+import { Area, Field } from "../parts/fields.tsx";
 import "../parts/parts.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import "./window.css";
 
 export type HandoverState = "same" | "latest" | "new" | "lost";
@@ -55,12 +56,12 @@ export function HandoverPreview({ ways, targets, defaultTarget, defaultNote = ""
     <Section id={id} className={className} title={w.title} description={w.hint}>
       {!targets.some((each) => !each.blocked) ? <Empty art={<Icon name="agent" size="xl" />} title={w.noTarget} /> : (
         <>
-          <OptionCards label={w.ways} columns={2} value={way} onChange={setWay} options={ways.map((each) => ({ value: each.id, label: each.label, description: each.description, icon: each.icon, blocked: each.blocked, aside: each.tokens !== undefined && w.weight(compactNumber(each.tokens)) }))} />
+          <RadioGroup layout="cards" size="sm" aria-label={w.ways} columns={2} value={way} onChange={setWay} options={ways.map((each) => ({ value: each.id, label: each.label, description: each.description, icon: each.icon, disabledReason: each.blocked, note: each.tokens !== undefined && w.weight(compactNumber(each.tokens)) }))} />
           <div className="du-context-handover" aria-live="polite">
             <div><h3 className="du-context-label">{w.gets}</h3><ul>{gets.map(row)}</ul></div>
             {misses.length > 0 && <div data-lost><h3 className="du-context-label">{w.misses}</h3><ul>{misses.map(row)}</ul></div>}
           </div>
-          <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><Choice label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size="xs" />, blocked: each.blocked }))} /></div>
+          <div className="du-context-row du-context-wrap"><span className="du-context-label">{w.to}</span><ChoiceMenu label={w.to} size="md" value={target} onChange={setTarget} options={targets.map((each) => ({ value: each.id, label: each.name, hint: each.role, icon: <ActorMark actor={each} size="xs" />, blocked: each.blocked }))} /></div>
           <Field label={w.note} hint={w.noteHint} optional>{(field) => <Area {...field} minRows={2} value={note} placeholder={w.notePlaceholder} onChange={(event) => setNote(event.target.value)} />}</Field>
           {task.error && <Notice tone="danger" live>{task.error}</Notice>}
           <div className="du-context-actions du-context-end">

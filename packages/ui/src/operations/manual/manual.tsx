@@ -79,11 +79,11 @@ export function GiveBackDialog({ open, onOpenChange, agent, done = [], onGiveBac
         {done.length > 0 && (
           <fieldset className="du-operations-fieldset">
             <legend>{w.changed}</legend>
-            {done.map((one) => <Checkbox key={one.id} checked={!left.includes(one.id)} label={one.label} description={one.detail} onCheckedChange={(on: boolean) => setLeft(on ? left.filter((id) => id !== one.id) : [...left, one.id])} />)}
+            {done.map((one) => <Checkbox key={one.id} checked={!left.includes(one.id)} label={one.label} description={one.detail} onChange={(on: boolean) => setLeft(on ? left.filter((id) => id !== one.id) : [...left, one.id])} />)}
           </fieldset>
         )}
-        <Field label={w.note} optional><TextArea value={note} onValueChange={setNote} minRows={2} maxRows={8} placeholder={w.noteHint} data-autofocus="" /></Field>
-        <Field label={w.next} group><RadioGroup<GiveBackNext> value={next} onValueChange={setNext} options={(["go-on", "check", "wait"] as const).map((value) => ({ value, label: w.nexts[value], description: w.nextDetails[value] }))} /></Field>
+        <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={8} placeholder={w.noteHint} data-autofocus="" /></Field>
+        <Field label={w.next} group><RadioGroup<GiveBackNext> value={next} onChange={setNext} options={(["go-on", "check", "wait"] as const).map((value) => ({ value, label: w.nexts[value], description: w.nextDetails[value] }))} /></Field>
         <Problem>{act.problem}</Problem>
       </div>
     </Dialog>

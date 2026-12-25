@@ -100,7 +100,7 @@ export function LibraryScene() {
           onDelete={async (gone) => { log("onDelete", gone.map((entry) => entry.title).join("、")); await wait(250); const ids = new Set(gone.map((entry) => entry.id)); setRemoved({ gone, before: items }); setItems(items.filter((entry) => !ids.has(entry.id))); }}
           bulkActions={(picked, clear) => <Button size="sm" variant="ghost" icon="download" onClick={() => { log("bulkActions", `导出 ${picked.length} 个`); clear(); }}>一起导出</Button>}
           menuFor={(entry) => [
-            { id: "chat", label: "回到那段对话", icon: "chat", detail: entry.from, onSelect: () => log("menuFor", `回到“${entry.from}”`) },
+            { id: "chat", label: "回到那段对话", icon: "chat", description: entry.from, onSelect: () => log("menuFor", `回到“${entry.from}”`) },
             { id: "template", label: "存成模板", icon: "copy", disabledReason: entry.status === "ready" || !entry.status ? undefined : "做好之后才能存成模板", onSelect: () => log("menuFor", `存成模板：${entry.title}`) },
           ]}
           onLoadMore={more && mood === "ready" ? async () => { log("onLoadMore"); await wait(700); setItems((old) => [...old, ...older]); setMore(false); } : undefined} />

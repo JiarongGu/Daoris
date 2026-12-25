@@ -1,4 +1,5 @@
 // Work that goes from one agent to another: its line in the flow, the form that sends it, and everyone who has had it.
+import { SearchField } from "../forms/inputs/Text.tsx";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { previewText } from "@daoris/documents";
 import { type IconName, Icon } from "../foundation/icon.tsx";
@@ -141,7 +142,7 @@ export function HandoffForm({ candidates, items = [], from, initial, onSubmit, o
   return <form className="du-conversation du-conversation-handoff-form" data-size={scale} onSubmit={event => { event.preventDefault(); void send(); }} onKeyDown={keyed}>
     <fieldset disabled={submit.busy}>
       <legend id={`${ids}-to`}>{say.title}</legend>
-      {candidates.length > seekable && <input type="search" className="du-conversation-input" value={query} placeholder={say.search} aria-label={say.search} onChange={event => setQuery(event.target.value)} />}
+      {candidates.length > seekable && <SearchField size="sm" label={say.search} value={query} onChange={setQuery} />}
       <div ref={list} role="radiogroup" aria-labelledby={`${ids}-to`} aria-invalid={need || undefined} className="du-conversation-candidates" onKeyDown={move}>
         {people.map(candidate => {
           const { participant, availability = "free", detail, suits } = candidate, able = can(candidate), on = participant.id === to;

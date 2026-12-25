@@ -48,7 +48,6 @@
 .du-conversation-menu > button { display: flex; align-items: center; gap: var(--du-space-2); width: 100%; min-height: var(--du-row-sm); padding: var(--du-space-1) var(--du-space-2); border-radius: var(--du-radius-sm); outline: none !important; }
 .du-conversation-menu > button > svg { color: var(--du-subtle); }
 .du-conversation-menu > button > span:nth-child(2) { flex: 1; }
-.du-conversation-menu-gap { width: 14px; }
 .du-conversation-menu .du-foundation-shortcut { color: var(--du-subtle); }
 .du-conversation-menu > button:focus { background: var(--du-active); }
 .du-conversation-menu > button[data-danger], .du-conversation-menu > button[data-danger] > svg { color: var(--du-danger-ink); }

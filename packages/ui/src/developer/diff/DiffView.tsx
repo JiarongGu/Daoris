@@ -27,12 +27,14 @@ import { DraftContext, draftAnchors, draftKey, useDraftStore } from "../hooks/dr
 import { strideOf, useRowDrag, useSelectionHold } from "../hooks/lines.ts";
 import { useVirtualRows } from "../hooks/virtual.ts";
 import { LineText, type Mark } from "../parts/line.tsx";
-import { Menu, MenuButton, type MenuAnchor, type MenuEntry } from "../parts/menu.tsx";
+import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
 import { PickedBar, type LineAction } from "../parts/picked.tsx";
 import { useWords } from "../words.ts";
 import { Composer } from "./Composer.tsx";
 import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { MenuAt, type MenuEntry, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "../styles/diff.css";
 
 export type Decisions = Readonly<Record<string, HunkDecision | undefined>>;
@@ -405,7 +407,7 @@ export function DiffView(props: DiffViewProps) {
 
   /* ---------- 菜单与键盘 ---------- */
 
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; index: number; side: DiffSide } | null>(null);
+  const [menu, setMenu] = useState<{ anchor: MenuPlace; index: number; side: DiffSide } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   /** 停在选区里就是整个选区，不在就只是这一行。 */
   const picksAt = (index: number, side: DiffSide): DiffPicks => {
@@ -414,7 +416,7 @@ export function DiffView(props: DiffViewProps) {
   };
   const plainText = (now: DiffPicks) => pickedLines(file, now).lines.map((line) => line.text);
   const act = (action: LineAction, now: DiffPicks) => action.onSelect(lineRanges(file, now), pickedLines(file, now).text);
-  const menuItems = (index: number, side: DiffSide): MenuEntry[] => {
+  const menuItems = (index: number, side: DiffSide): MenuEntryList => {
     const row = rows[index];
     const line = lineNumber(row, side);
     const lines = plainText(picksAt(index, side));
@@ -422,11 +424,11 @@ export function DiffView(props: DiffViewProps) {
     const numbered = !hunk?.unnumbered;
     return [
       ...actions.map(({ onSelect: _, ...action }): MenuEntry => ({ ...action, onSelect: () => act(actions.find(({ id }) => id === action.id)!, picksAt(index, side)) })),
-      ...(actions.length ? ["separator" as const] : []),
+      ...(actions.length ? [{ type: "separator" as const }] : []),
       ...(onComment && line !== undefined ? [{ id: "comment", label: lines.length > 1 ? words.commentLines(lines.length) : words.commentLine, icon: "chat" as const, shortcut: "c", onSelect: () => commentAt(index, side) }] : []),
       { id: "copy", label: lines.length > 1 ? words.copyLines(lines.length) : words.copyLine, icon: "copy", shortcut: "mod+c", onSelect: () => void copy(lines.join("\n")) },
       ...(numbered ? [{ id: "place", label: words.copyPlace, icon: "hash" as const, onSelect: () => void copy(`${side === "old" ? file.oldPath ?? file.path : file.path}:${line}`) }] : []),
-      ...(hunk ? ["separator" as const, { id: "patch", label: words.copyHunk, icon: "diff" as const, onSelect: () => void copy(`${formatHunk(hunk)}\n`) }] : []),
+      ...(hunk ? [{ type: "separator" as const }, { id: "patch", label: words.copyHunk, icon: "diff" as const, onSelect: () => void copy(`${formatHunk(hunk)}\n`) }] : []),
       ...(hunk && onDecide ? [
         { id: "accept", label: words.accept, icon: "check" as const, shortcut: "a", checked: decisions?.[hunk.id] === "accepted" ? true : undefined, onSelect: () => decide(hunk, "accepted") },
         { id: "reject", label: words.reject, icon: "undo" as const, shortcut: "x", checked: decisions?.[hunk.id] === "rejected" ? true : undefined, onSelect: () => decide(hunk, "rejected") },
@@ -610,7 +612,7 @@ export function DiffView(props: DiffViewProps) {
     <DraftContext value={store}>
       <div className={cx("du-developer-diff", className)} data-size={size} data-mode={mode} data-wrap={wrap || undefined} data-own={standalone || undefined} style={css}>
         {standalone ? <div ref={setOwn} className="du-developer-scroller">{body}</div> : body}
-        {menu && <Menu anchor={menu.anchor} items={menuItems(menu.index, menu.side)} label={words.lineActions} onClose={closeMenu} />}
+        {menu && <MenuAt at={menu.anchor} entries={menuItems(menu.index, menu.side)} label={words.lineActions} onClose={closeMenu} />}
       </div>
     </DraftContext>
   );
@@ -650,7 +652,7 @@ function HunkBar({ row, id, current, picked, onOpen, onRequestContext, decision,
               <Button size="xs" variant="ghost" icon="check" tabIndex={-1} aria-pressed={decision === "accepted"} onClick={() => onDecide(hunk, "accepted")}>{decision === "accepted" ? words.accepted : words.accept}</Button>
             </>
           )}
-          <MenuButton label={words.hunkActions} items={[{ id: "copy", label: words.copyHunk, icon: "copy", onSelect: () => void copy(`${formatHunk(hunk)}\n`) }]} />
+          <MenuButton label={words.hunkActions} entries={[{ id: "copy", label: words.copyHunk, icon: "copy", onSelect: () => void copy(`${formatHunk(hunk)}\n`) }]} />
         </span>
       )}
     </div>

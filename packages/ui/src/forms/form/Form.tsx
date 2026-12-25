@@ -100,9 +100,9 @@ export interface BoundField<V> {
   dirty: boolean;
   checking: boolean;
   /** 铺到收 value / onValueChange 的控件上 */
-  bind: { value: V; onValueChange: (value: V, meta?: ChangeMeta) => void };
+  bind: { value: V; onChange: (value: V, meta?: ChangeMeta) => void };
   /** 铺到 Checkbox、Switch 上 */
-  check: { checked: boolean; onCheckedChange: (checked: boolean) => void };
+  check: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
 export function useFormField<T extends object, P extends Path<T>>(form: FormStore<T>, path: P): BoundField<PathValue<T, P>> {
@@ -123,8 +123,8 @@ export function useFormField<T extends object, P extends Path<T>>(form: FormStor
     touched: state.touched,
     dirty: form.isDirty(path),
     checking: state.checking,
-    bind: { value: state.value, onValueChange: set },
-    check: { checked: Boolean(state.value), onCheckedChange: set as unknown as (checked: boolean) => void },
+    bind: { value: state.value, onChange: set },
+    check: { checked: Boolean(state.value), onChange: set as unknown as (checked: boolean) => void },
   };
 }
 

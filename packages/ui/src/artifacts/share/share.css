@@ -1,6 +1,5 @@
 .du-artifacts-share-stack { display: flex; flex-direction: column; gap: var(--du-space-4); }
 .du-artifacts-share-stack > section { display: flex; flex-direction: column; align-items: stretch; gap: var(--du-space-2h); }
-.du-artifacts-share-stack > section > .du-artifacts-segmented { align-self: flex-start; }
 .du-artifacts-share-link { display: flex; gap: var(--du-space-2); }
 .du-artifacts-share-link > input { flex: 1; text-overflow: ellipsis; }
 .du-artifacts-share-code { position: relative; }

@@ -8,7 +8,6 @@ import { PromptComposer } from "../composer/PromptComposer.tsx";
 import { SendButton, StopButton } from "../composer/SendControl.tsx";
 import { emptyDraft } from "../core/draft.ts";
 import { DraftView } from "../editor/DraftView.tsx";
-import { Segments } from "../parts/controls.tsx";
 import { AccountList, AccountPicker } from "../pickers/AccountPicker.tsx";
 import { BudgetPicker } from "../pickers/BudgetPicker.tsx";
 import { EffortPicker } from "../pickers/EffortPicker.tsx";
@@ -35,6 +34,7 @@ import { DictationPanel } from "../voice/Dictation.tsx";
 import { quietVoice } from "../voice/state.ts";
 import { VoiceCall } from "../voice/VoiceCall.tsx";
 import * as sample from "./data.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { useLocalVoice } from "./useLocalVoice.ts";
 
 export function Panel({ title, note, children, wide }: { title: string; note?: string; children: ReactNode; wide?: boolean }) {
@@ -58,7 +58,7 @@ export function Beginning() {
       <PromptComposer variant="hero" draft={draft} onDraftChange={setDraft} onFiles={files => setSent(`收到 ${files.length} 个文件（示例不保存）`)}
         placeholder={task ? "写清楚要做成什么样，做到什么算完成" : "问点什么，或者交代一件事"} sources={sample.sourcesWith({ onClear: () => setDraft(emptyDraft), onCompact: () => undefined })}
         onSubmit={({ text }) => { setSent(`${task ? begin === "now" ? "任务已开始" : "任务已登记" : "已发送"}：${text}`); }}
-        run={{ models: sample.models, value: run, onChange: setRun, efforts: sample.efforts }} start={<IntentSwitch label="用途" value={intent} onChange={setIntent} options={[{ id: "chat", label: "对话", icon: "chat" }, { id: "task", label: "任务", icon: "checklist" }]} />}
+        run={{ models: sample.models, value: run, onChange: setRun, efforts: sample.efforts }} start={<IntentSwitch label="用途" value={intent} onChange={setIntent} options={[{ value: "chat", label: "对话", icon: "chat" }, { value: "task", label: "任务", icon: "checklist" }]} />}
         head={task ? <TaskFields label="任务设置" fields={[
           { id: "role", label: "交给", icon: "agent", options: roles, value: role, onChange: setRole },
           { id: "begin", label: "何时开始", icon: "play", options: [{ id: "now", name: "马上开始" }, { id: "later", name: "只登记", detail: "放进任务列表，等人来领" }], value: begin, onChange: setBegin },
@@ -172,7 +172,7 @@ export function Speaking() {
   return (
     <div className="du-prompt-demo-grid">
       <Panel wide title="走一遍" note="声音和文字都由定时器送出，不使用麦克风。">
-        <div className="du-prompt-demo-controls"><Segments size="sm" label="种类" value={kind} onChange={id => { voice.reset(); setKind(id as "call"); }} options={[{ id: "call", label: "通话" }, { id: "dictation", label: "听写" }]} />
+        <div className="du-prompt-demo-controls"><Segments size="sm" label="种类" value={kind} onChange={id => { voice.reset(); setKind(id as "call"); }} options={[{ value: "call", label: "通话" }, { value: "dictation", label: "听写" }]} />
           <Button size="sm" onClick={kind === "call" ? voice.call : voice.dictate}>{idle ? "开始" : "从头再来"}</Button><Button size="sm" disabled={idle} onClick={() => voice.send({ type: "reconnect" })}>连接不稳</Button><Button size="sm" disabled={idle} onClick={() => voice.fail("network")}>断网</Button><Button size="sm" onClick={() => voice.fail("denied")}>没有权限</Button></div>
         {kind === "call" ? <VoiceCall state={voice.state} levels={voice.levels} name="墨言" onHangUp={voice.hangUp} onMutedChange={muted => voice.send({ type: "mute", muted })} onRestart={voice.call} onClose={voice.reset} onType={voice.hangUp} devices={[{ id: "m1", name: "内置麦克风" }, { id: "m2", name: "耳机" }]} device={device} onDevice={setDevice} voices={[{ id: "v1", name: "清朗" }, { id: "v2", name: "低缓" }]} voice={tone} onVoice={setTone} />
           : !idle && <div className="du-prompt-box"><DictationPanel state={voice.state} levels={voice.levels} autoFocus={false} onDiscard={voice.reset} onAccept={text => { setAccepted(text); voice.reset(); }} onPause={voice.pause} onResume={voice.resume} onRetry={voice.dictate} /></div>}

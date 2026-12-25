@@ -3,7 +3,7 @@ import { Button, IconButton } from "../../foundation/button.tsx";
 import { startOfDay } from "../../foundation/format.ts";
 import { Icon, renderIcon } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
-import { MiniField, SearchBox, Segments, Tick } from "../core/controls.tsx";
+import { MiniField } from "../core/controls.tsx";
 import { Float } from "../core/float.tsx";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
 import { colorOf } from "../core/palette.ts";
@@ -12,6 +12,9 @@ import { useDataWords } from "../core/words.tsx";
 import type { FacetValue } from "./model.ts";
 import { DayValue, NumberValue } from "./RuleEditor.tsx";
 import "../styles/base.css";
+import { CheckInput } from "../../foundation/check.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 
 export interface FacetListProps {
@@ -38,9 +41,9 @@ export function FacetList({ title, values, chosen, onChange, limit = 6, classNam
     <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size="xs" /><strong>{title}</strong>{chosen.length > 0 && <span className="du-data-count">{chosen.length}</span>}</button>
       {chosen.length > 0 && <Button size="xs" variant="ghost" onClick={() => onChange([])}>{w.clear}</Button>}</header>
     {open && <div id={id}>
-      {values.length > 10 && <SearchBox small value={query} onChange={setQuery} placeholder={w.searchValues} />}
+      {values.length > 10 && <SearchField size="sm" value={query} onChange={setQuery} label={w.searchValues} />}
       <ul>{shown.map((value) => <li key={value.value} data-chosen={chosen.includes(value.value) || undefined} data-none={value.count === 0 || undefined}>
-        <Tick checked={chosen.includes(value.value)} label={value.label} onChange={() => toggle(value.value)} />
+        <CheckInput checked={chosen.includes(value.value)} aria-label={value.label} onChange={() => toggle(value.value)} />
         <button type="button" onClick={() => onChange(chosen.length === 1 && chosen[0] === value.value ? [] : [value.value])}>
           <i className="du-data-facet-bar" style={{ width: `${(value.count / most) * 100}%`, background: value.color !== undefined ? colorOf(value.color) : undefined }} />
           {renderIcon(value.icon, "sm")}<span>{value.label}</span><small>{value.count.toLocaleString(w.locale)}</small>
@@ -167,7 +170,7 @@ export function PeriodPicker({ value, onChange, presets = [1, 7, 30, 90], allowA
   const today = dayKey(now);
   const ready = draft[0] && draft[1] && draft[0] <= draft[1];
   return <span className="du-data-period">
-    <Segments small label={label ?? w.period} value={value === null ? "all" : "days" in value ? String(value.days) : null} onChange={(next) => onChange(next === "all" ? null : { days: Number(next) })}
+    <Segments size="xs" label={label ?? w.period} value={value === null ? "all" : "days" in value ? String(value.days) : null} onChange={(next) => onChange(next === "all" ? null : { days: Number(next) })}
       options={[...presets.map((days) => ({ value: String(days), label: days === 1 ? w.today : w.lastDays(days) })), ...(allowAll ? [{ value: "all", label: w.allTime }] : [])]} />
     <Button size="xs" variant="ghost" icon="calendar" className={custom || anchor !== null ? "du-data-on" : undefined} aria-haspopup="dialog" aria-expanded={anchor !== null} onClick={(event) => {
       const range = periodRange(value, now);

@@ -66,7 +66,7 @@ function decimals(value: number): number {
 export interface NumberFieldProps extends ControlProps {
   value?: number | null;
   defaultValue?: number | null;
-  onValueChange?: ValueChange<number | null>;
+  onChange?: ValueChange<number | null>;
   onCommit?: (value: number | null) => void;
   min?: number;
   max?: number;
@@ -91,7 +91,7 @@ export interface NumberFieldProps extends ControlProps {
  */
 export function NumberField(props: NumberFieldProps) {
   const {
-    value, defaultValue = null, onValueChange, onCommit, min = -Infinity, max = Infinity, step = 1, precision,
+    value, defaultValue = null, onChange: onValueChange, onCommit, min = -Infinity, max = Infinity, step = 1, precision,
     prefix, suffix, start, format, placeholder, steppers = "stacked", className, ref, ...rest
   } = props;
   const { locale, words } = useFormsSettings();

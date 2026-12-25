@@ -51,7 +51,7 @@ function Playing({ onRestart }: { onRestart: () => void }) {
     <div className="du-preferences-demo-readings">
       <Badge tone="warning">写好的读数</Badge>
       <Button size="sm" icon={last ? "refresh" : "chevronRight"} onClick={() => (last ? onRestart() : go(at + 1))}>{last ? "从头来" : "下一份读数"}</Button>
-      <Segmented size="sm" aria-label="看法" value={look_} onValueChange={setLook} options={[{ value: "desk", label: "检查台" }, { value: "cards", label: "扩展卡" }]} />
+      <Segmented size="sm" aria-label="看法" value={look_} onChange={setLook} options={[{ value: "desk", label: "检查台" }, { value: "cards", label: "扩展卡" }]} />
       <Text size="sm" tone="subtle" role="status">{at + 1}/{readings.length} · {note}</Text>
     </div>
     {look_ === "desk" ? <ServiceDesk plugins={plugins} log={log} defaultTarget={{ plugin: "温室管家" }} />

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { renderIcon } from "../../foundation/icon.tsx";
 import { dayKey } from "../core/format.ts";
-import { MiniField, SearchBox, Tick } from "../core/controls.tsx";
+import { MiniField } from "../core/controls.tsx";
 import { colorOf } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
 import { opsOf, startValue, type FacetValue, type FilterField, type FilterOp, type FilterRule } from "./model.ts";
 import "../styles/base.css";
+import { CheckInput } from "../../foundation/check.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 
 /** 编辑一条条件。改了立刻生效，没有单独的“确定”。 */
@@ -34,7 +36,7 @@ export function RuleEditor<Row>({ field, rule, facet, onChange }: { field: Filte
 }
 
 function TextValue({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
-  return <SearchBox small value={value} label={label} placeholder={label} onChange={onChange} />;
+  return <SearchField size="sm" value={value} label={label} placeholder={label} onChange={onChange} />;
 }
 
 /** 输到一半的“-”“1.”先留在框里，成了数字才报出去。 */
@@ -58,10 +60,10 @@ export function ChoiceList({ options, chosen, onChange, search = options.length 
   const [query, setQuery] = useState("");
   const found = options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()));
   return <>
-    {search && <SearchBox small value={query} onChange={setQuery} placeholder={w.searchValues} />}
+    {search && <SearchField size="sm" value={query} onChange={setQuery} label={w.searchValues} />}
     <div className="du-data-choices" role="group" aria-label={w.values}>
       {found.map((option) => <label key={option.value} data-none={option.count === 0 || undefined}>
-        <Tick checked={chosen.includes(option.value)} onChange={() => onChange(chosen.includes(option.value) ? chosen.filter((item) => item !== option.value) : [...chosen, option.value])} />
+        <CheckInput checked={chosen.includes(option.value)} onChange={() => onChange(chosen.includes(option.value) ? chosen.filter((item) => item !== option.value) : [...chosen, option.value])} />
         {option.icon ? renderIcon(option.icon, "sm") : option.color !== undefined && <i className="du-data-dot" style={{ background: colorOf(option.color) }} />}
         <span>{option.label}</span><small>{option.count.toLocaleString(w.locale)}</small>
       </label>)}

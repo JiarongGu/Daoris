@@ -52,7 +52,7 @@ export function Pairing({ attempt, onEvent, sides = ["offer", "join"], abilities
   };
   return (
     <div {...box} className="du-identity du-identity-pairing" data-phase={phase}>
-      {sides.length > 1 && !attempt && <Segmented aria-label={w.side} value={side} options={sides.map((one) => ({ value: one, label: w.sides[one] }))} onValueChange={setPicked} />}
+      {sides.length > 1 && !attempt && <Segmented aria-label={w.side} value={side} options={sides.map((one) => ({ value: one, label: w.sides[one] }))} onChange={setPicked} />}
       {body()}
       {["start", "join", "match", "grant", "renew", "cancel", "finish"].map((key) => <Trouble key={key} of={report} at={key} />)}
       {attempt && phase !== "done" && phase !== "failed" && phase !== "matching" && <footer className="du-identity-acts"><Button size="sm" variant="ghost" busy={report.busy("cancel")} onClick={() => report.send({ type: "cancel", attempt: attempt.id }, "cancel")}>{w.cancel}</Button></footer>}
@@ -88,7 +88,7 @@ function Join({ report, nearby, length }: { report: Reporting<PairEvent>; nearby
   return (
     <div className="du-identity-pair-start">
       <p>{w.joinDetail}</p>
-      <Field label={w.code} disabled={report.busy("join")}><PinField length={length} group={Math.ceil(length / 2)} alphabet="letters" value={code} onValueChange={(next: string) => { setCode(next); report.clear("join"); }} onComplete={send} /></Field>
+      <Field label={w.code} disabled={report.busy("join")}><PinField length={length} group={Math.ceil(length / 2)} alphabet="letters" value={code} onChange={(next: string) => { setCode(next); report.clear("join"); }} onComplete={send} /></Field>
       <Button variant="solid" busy={report.busy("join")} disabled={code.length < length} onClick={() => send(code)}>{w.join}</Button>
       {nearby.length > 0 && (
         <section aria-label={w.nearby}>
@@ -121,7 +121,7 @@ function Grant({ attempt, report, abilities, usual }: StageProps & { abilities: 
   const send = () => { if (name.trim()) report.send({ type: "grant", attempt: attempt.id, name: name.trim(), abilities: picked }, "grant"); };
   return (
     <div className="du-identity-fields">
-      <Field label={w.nameIt} disabled={busy}><TextField value={name} onValueChange={setName} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); send(); } }} /></Field>
+      <Field label={w.nameIt} disabled={busy}><TextField value={name} onChange={setName} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); send(); } }} /></Field>
       {abilities.length > 0 && <div><h4>{w.may}</h4><ScopePicker scopes={abilities} value={picked} onChange={pick} disabled={busy} label={w.may} /></div>}
       <div className="du-identity-acts"><Button variant="solid" data-start="" busy={busy} disabled={!name.trim()} onClick={send}>{w.allow}</Button></div>
     </div>

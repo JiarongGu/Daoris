@@ -18,7 +18,6 @@
 }
 
 .du-documents-settings-line > span { flex: none; color: var(--du-subtle); }
-.du-documents-settings-line > .du-documents-segments { width: 184px; }
 
 .du-documents-settings-size {
   display: flex;

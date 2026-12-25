@@ -61,9 +61,9 @@ export function ConsentPanel({ requester, target, scopes, asked, granted, preset
       <Disclosure title={w.choose} defaultOpen={!!granted || offered.length <= 5} look="boxed"><ScopePicker scopes={offered} value={picked} onChange={pick} granted={granted} presets={presets} disabled={report.busy("answer")} /></Disclosure>
       {(accounts.length > 0 || places.length > 0 || durations.length > 0) && (
         <div className="du-identity-consent-terms">
-          {accounts.length > 0 && <Field label={w.account} size="sm"><Select value={account} onValueChange={setAccount} placeholder={w.pickAccount} options={accounts.map((one) => ({ value: one.id, label: one.name, disabled: one.unavailable ?? false }))} /></Field>}
-          {places.length > 0 && <Field label={w.place} size="sm"><Select value={place} onValueChange={(next: string | null) => setPlace(next ?? "")} options={[...places.map((one) => ({ value: one.id, label: one.name, description: one.detail, disabled: one.unavailable ?? false })), { value: "", label: words.connectors.everywhere }]} /></Field>}
-          {durations.length > 0 && <Field label={w.duration} size="sm"><Select value={duration} onValueChange={setDuration} options={durations.map((one) => ({ value: one.id, label: one.label, description: one.detail }))} /></Field>}
+          {accounts.length > 0 && <Field label={w.account} size="sm"><Select value={account} onChange={setAccount} placeholder={w.pickAccount} options={accounts.map((one) => ({ value: one.id, label: one.name, disabled: one.unavailable ?? false }))} /></Field>}
+          {places.length > 0 && <Field label={w.place} size="sm"><Select value={place} onChange={(next: string | null) => setPlace(next ?? "")} options={[...places.map((one) => ({ value: one.id, label: one.name, description: one.detail, disabled: one.unavailable ?? false })), { value: "", label: words.connectors.everywhere }]} /></Field>}
+          {durations.length > 0 && <Field label={w.duration} size="sm"><Select value={duration} onChange={setDuration} options={durations.map((one) => ({ value: one.id, label: one.label, description: one.detail }))} /></Field>}
         </div>
       )}
       {mine?.handle && <p className="du-identity-note">{w.as} <Handle>{mine.handle}</Handle></p>}

@@ -27,7 +27,7 @@ export function MemberList({ members, roles, onEvent, editable, seats, checkHand
   const text = query.trim().toLocaleLowerCase(), shown = members.filter((one) => !text || `${one.name} ${one.handle ?? ""}`.toLocaleLowerCase().includes(text));
   return (
     <Panel title={w.title} detail={[w.count(active.length), seats && w.seats(seats.used, seats.total)].filter(Boolean).join(" · ")} aside={editable && <Button size="sm" icon="plus" onClick={() => setInviting(true)}>{w.invite}</Button>}>
-      {members.length > 8 && <SearchField aria-label={w.search} placeholder={w.search} value={query} onValueChange={setQuery} />}
+      {members.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {shown.length === 0 && <Empty size="line" title={w.none} />}
       <ul className="du-identity-list">
         {shown.map((one) => {
@@ -49,7 +49,7 @@ export function MemberList({ members, roles, onEvent, editable, seats, checkHand
               side={<>
                 {fixed || last ? <span className="du-identity-role" title={last && !fixed ? w.lastOwner : undefined}>{role?.title ?? one.role}{last && !fixed && <Icon name="lock" size="xs" />}</span> : (
                   <Select look="quiet" size="sm" aria-label={w.roleOf(one.name)} value={one.role} disabled={report.busy(id)} listWidth={260} placement="bottom-end" options={roles.map((entry) => ({ value: entry.id, label: entry.title, description: entry.description }))}
-                    onValueChange={(next: string | null) => { if (next && next !== one.role) report.send({ type: "role", member: id, role: next }, id); }} />
+                    onChange={(next: string | null) => { if (next && next !== one.role) report.send({ type: "role", member: id, role: next }, id); }} />
                 )}
                 {entries.some((entry) => entry.type !== "separator") && <Menu label={w.more(one.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(one.name)} busy={report.busy(id)} />} />}
               </>} />
@@ -79,8 +79,8 @@ function InviteDialog({ roles, members, left, check, onClose, onSend }: {
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={w.inviteTitle} width="sm" busy={busy} onSubmit={send}
       footer={<><DialogClose><Button disabled={busy}>{words.common.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={busy} disabled={!handles.length}>{w.send(handles.length)}</Button></>}>
       <div className="du-identity-fields">
-        <Field label={w.handles} hint={w.handlesHint}><TokenField value={handles} onValueChange={setHandles} check={wrong} disabled={busy} /></Field>
-        <Field label={w.role}><Select value={role} onValueChange={setRole} disabled={busy} options={roles.map((entry) => ({ value: entry.id, label: entry.title, description: entry.description }))} /></Field>
+        <Field label={w.handles} hint={w.handlesHint}><TokenField value={handles} onChange={setHandles} check={wrong} disabled={busy} /></Field>
+        <Field label={w.role}><Select value={role} onChange={setRole} disabled={busy} options={roles.map((entry) => ({ value: entry.id, label: entry.title, description: entry.description }))} /></Field>
         {(problem || over) && <InlineMessage tone="danger">{problem ?? blocked}</InlineMessage>}
       </div>
     </Dialog>

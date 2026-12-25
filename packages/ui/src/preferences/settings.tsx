@@ -1,3 +1,5 @@
+import { Checkbox } from "../forms/choice/Choice.tsx";
+import { SearchField } from "../forms/inputs/Text.tsx";
 import { Button } from "../foundation/button.tsx";
 import { useId, useState, type ReactNode } from "react";
 import "./preferences.css";
@@ -93,8 +95,8 @@ export function SettingsDirectory({ groups, scopes, scope, onScopeChange, labels
       {scopes && <select aria-label={labels?.scope ?? "设置范围"} value={scope} onChange={e => onScopeChange?.(e.target.value)}>
         {scopes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>}
-      <input type="search" value={query} onChange={e => search(e.target.value)} aria-label={name} placeholder={name} />
-      <label><input type="checkbox" checked={changed} onChange={e => only(e.target.checked)} /> {labels?.changed ?? "仅看已修改"}</label>
+      <SearchField label={name} value={query} onChange={search} />
+      <Checkbox checked={changed} onChange={on => only(on)} label={labels?.changed ?? "仅看已修改"} />
     </div>
     {empty && <div className="du-preferences-blank" role="status">
       {labels?.empty ?? "没有符合条件的设置"}

@@ -1,12 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { ControlList, controlDefault, missingControls, OptionList, Select, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
+import { ControlList, controlDefault, missingControls, Select, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
 import { formatBytes, safeFileName } from "../core/format.ts";
 import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSource } from "../core/foundation.ts";
 import { Dialog } from "../core/overlay.tsx";
 import { Meter, Notice } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
+import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import "./export.css";
 
 export interface ExportFormat {
@@ -110,8 +111,8 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
       <div className="du-artifacts-export-grid" data-options={Boolean(format?.options?.length) || undefined}>
         <div>
           {problem && <Notice tone="danger">{problem}</Notice>}
-          <OptionList label={t.export.format} value={formatId} disabled={running} onChange={(id) => { setFormat(id); setChecked(false); }}
-            options={formats.map((item) => ({ value: item.id, label: item.label, detail: item.detail ?? `.${item.extension}`, icon: item.icon ?? "file", disabledReason: item.disabledReason }))} />
+          <RadioGroup layout="cards" size="sm" aria-label={t.export.format} value={formatId} disabled={running} onChange={(id) => { setFormat(id); setChecked(false); }}
+            options={formats.map((item) => ({ value: item.id, label: item.label, description: item.detail ?? `.${item.extension}`, icon: item.icon ?? "file", disabledReason: item.disabledReason }))} />
         </div>
         <div>
           <div className="du-artifacts-control">
@@ -240,8 +241,8 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
         {existing !== undefined && (
           <div role="group" aria-label={t.saveAs.conflict} className={cx("du-artifacts-conflict")}>
             <Notice tone="warning"><p>{t.saveAs.exists(full)}</p>{existing && <small>{existing}</small>}</Notice>
-            <OptionList label={t.saveAs.conflict} value={answer} onChange={(value) => setAnswer(value as "keep-both" | "replace")}
-              options={[{ value: "keep-both", label: t.saveAs.keepBoth, detail: t.saveAs.keepBothAbout }, { value: "replace", label: t.saveAs.replace, detail: t.saveAs.replaceAbout }]} />
+            <RadioGroup layout="cards" size="sm" aria-label={t.saveAs.conflict} value={answer} onChange={(value) => setAnswer(value as "keep-both" | "replace")}
+              options={[{ value: "keep-both", label: t.saveAs.keepBoth, description: t.saveAs.keepBothAbout }, { value: "replace", label: t.saveAs.replace, description: t.saveAs.replaceAbout }]} />
           </div>
         )}
       </div>

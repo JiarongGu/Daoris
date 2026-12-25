@@ -6,10 +6,10 @@ import { Icon } from "../../foundation/icon.tsx";
 import { useComposerKey } from "../composer/context.ts";
 import { OptionList } from "../core/options.tsx";
 import { PickerChip } from "../parts/chip.tsx";
-import { SwitchRow } from "../parts/controls.tsx";
 import type { PermissionMode, SwitchOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/options.css";
+import { Switch } from "../../forms/choice/Choice.tsx";
 import "../styles/pickers.css";
 
 export interface PermissionPickerProps {
@@ -52,7 +52,7 @@ export function PermissionPicker({ modes, value, onChange, switches = [], onSwit
             onPick={id => { const mode = modes.find(item => item.id === id)!; if (mode.confirm && id !== value) setAsking(mode); else { onChange(id); close(); } }} />
           {switches.length > 0 && onSwitch && (
             <div className="du-prompt-switches" role="group" aria-label={words.permission.also}><div className="du-prompt-options-group">{words.permission.also}</div>
-              {switches.map(item => <SwitchRow key={item.id} label={item.label} detail={item.detail} icon={item.icon} on={item.on} unavailable={item.unavailable} onChange={on => onSwitch(item.id, on)} />)}</div>
+              {switches.map(item => <Switch key={item.id} label={item.label} description={item.detail} icon={item.icon} checked={item.on} trailing disabledReason={item.unavailable} onChange={on => onSwitch(item.id, on)} />)}</div>
           )}
           {onManage && <div className="du-prompt-options-foot"><TextButton tone="neutral" trailing="arrowUpRight" onClick={() => { close(); onManage(); }} className="du-prompt-link">{words.permission.manage}</TextButton></div>}
         </>

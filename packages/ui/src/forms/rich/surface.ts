@@ -129,7 +129,7 @@ function build(block: Block): HTMLElement {
       node.append(made);
       return made;
     };
-    if (block.type === "todo") state.mark = button("du-forms-box is-drawn du-forms-todo");
+    if (block.type === "todo") state.mark = button("du-foundation-check du-forms-todo");
     if (block.type === "code") state.language = button("du-forms-language");
   }
   drawn.set(node, state);
@@ -173,7 +173,7 @@ export function paint(root: HTMLElement, doc: Doc, options: SurfaceOptions): voi
     if (state.mark) {
       const done = Boolean(block.done);
       node.classList.toggle("is-done", done);
-      state.mark.classList.toggle("is-on", done);
+      state.mark.dataset.state = done ? "on" : "off";
       state.mark.setAttribute("aria-label", done ? options.words.markUndone : options.words.markDone);
       state.mark.setAttribute("aria-pressed", String(done));
       state.mark.disabled = options.readOnly;

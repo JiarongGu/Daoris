@@ -1,3 +1,5 @@
+import { listening, MenuAt } from "../navigation/overlay/Menu.tsx";
+import type { MenuAtProps } from "../navigation/overlay/Menu.tsx";
 import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ClipboardEvent, DragEvent, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
@@ -15,13 +17,12 @@ import type { FileDrag } from "./drag.ts";
 import { describeKind, formatWhen, groupEntries, kindOf, sortEntries } from "./format.ts";
 import { FileGlyph, FileName, FileThumb } from "./glyph.tsx";
 import { commandKey, composing, cx, findByPrefix, useAnnouncer, useControlled, useEvent, useNow, useTypeahead, useWidth } from "./hooks.ts";
-import { useMenu } from "./menu.tsx";
-import type { FileMenuItem } from "./menu.tsx";
 import { NameField } from "./NameField.tsx";
-import { CheckMark } from "./parts.tsx";
 import { after, moveIds, sameOrder } from "./reorder.ts";
 import { useFileSelection } from "./selection.ts";
 import type { FileSelectionMode } from "./selection.ts";
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
+import { CheckMark } from "../foundation/check.tsx";
 import type { FileEntry, FileGrouping, FileLayout, FileMoveEvent, FileReorderEvent, FileSort, FileTileSize, FileTime, OutsideFiles } from "./types.ts";
 
 export interface FileViewHandle {
@@ -78,7 +79,7 @@ export interface FileViewProps {
   cutIds?: readonly string[];
 
   /** 右键菜单。targets 为空时是点在空白处。 */
-  menu?: (targets: readonly FileEntry[]) => readonly FileMenuItem[];
+  menu?: (targets: readonly FileEntry[]) => MenuEntryList;
   onAction?: (action: string, targets: readonly FileEntry[]) => void;
 
   /** 拖进文件夹。写了才能拖。 */
@@ -191,7 +192,7 @@ const Row = memo(function Row(props: RowProps) {
   );
   const check = props.checkable && (
     <span className="du-files-row-check" data-part="check">
-      <CheckMark state={selected} />
+      <CheckMark checked={selected} />
     </span>
   );
   const more = props.hasMenu && (
@@ -314,7 +315,7 @@ export function FileView(props: FileViewProps) {
   const band = useRef<HTMLDivElement>(null);
   const now = useNow(props.now);
   const drag = useFileDrag();
-  const popup = useMenu();
+  const [popup, setPopup] = useState<Pick<MenuAtProps, "at" | "label" | "entries">>();
   const typed = useTypeahead();
   const [spoken, say] = useAnnouncer();
   const width = useWidth(scroller);
@@ -430,16 +431,14 @@ export function FileView(props: FileViewProps) {
   const openMenu = (targets: readonly FileEntry[], anchor: { x: number; y: number } | HTMLElement) => {
     const list = menu?.(targets);
     if (!list) return;
-    popup.open({
-      anchor,
-      items: list,
+    setPopup({
+      at: anchor,
       label: targets.length === 0 ? `${label}的操作` : targets.length === 1 ? `“${targets[0]?.name}”的操作` : `${targets.length} 项的操作`,
-      header: targets.length > 1 ? `已选 ${targets.length} 项` : undefined,
-      onSelect: (item) => {
+      entries: [
+        targets.length > 1 && { type: "label", label: `已选 ${targets.length} 项` },
         /* 改名就在这里发生，外面不用再接一次。 */
-        if (item.id === "rename" && targets[0] && onRename) startRename(targets[0].id);
-        else onAction?.(item.id, targets);
-      },
+        ...listening(list, (item) => { if (item.id === "rename" && targets[0] && onRename) startRename(targets[0].id); else onAction?.(item.id, targets); }),
+      ],
     });
   };
 
@@ -617,16 +616,13 @@ export function FileView(props: FileViewProps) {
   const openColumnMenu = (anchor: { x: number; y: number } | HTMLElement) => {
     const on = new Set(allColumns.map((column) => column.id));
     const choices = resolveColumns(columnChoices ?? []);
-    popup.open({
-      anchor,
+    setPopup({
+      at: anchor,
       label: "显示哪些列",
-      header: "显示哪些列",
-      items: choices.map((column) => ({ id: column.id, label: column.label, checked: on.has(column.id), disabled: column.id === "name" })),
-      onSelect: (item) => {
-        if (on.has(item.id)) on.delete(item.id);
-        else on.add(item.id);
-        onColumnsChange?.(choices.filter((column) => on.has(column.id)).map((column) => column.id));
-      },
+      entries: [{ type: "label", label: "显示哪些列" }, ...choices.map(({ id, label }) => ({
+        id, label, checked: on.has(id), disabled: id === "name",
+        onSelect: () => onColumnsChange?.(choices.filter((column) => (column.id === id) !== on.has(column.id)).map((column) => column.id)),
+      }))],
     });
   };
 
@@ -1070,7 +1066,7 @@ export function FileView(props: FileViewProps) {
           {hint.text}
         </div>
       )}
-      {popup.node}
+      <MenuAt at={popup?.at ?? null} label={popup?.label} entries={popup?.entries} onClose={() => setPopup(undefined)} />
       <VisuallyHidden role="status">{spoken}</VisuallyHidden>
     </div>
   );
@@ -1105,7 +1101,7 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
           <div key={column.id} role="columnheader" aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : undefined} className="du-files-head-cell" data-align={column.align}>
             {index === 0 && all !== null && (
               <button type="button" role="checkbox" aria-checked={all} aria-label="全选" className="du-files-head-check" onClick={onAll}>
-                <CheckMark state={all} />
+                <CheckMark checked={all} />
               </button>
             )}
             {column.sortKey && onSortChange ? (

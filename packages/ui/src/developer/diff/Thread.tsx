@@ -1,4 +1,5 @@
 /** 一串审阅评论：回复、改、删、标为已解决，没发出去的能重发。 */
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { use, useState, type ReactNode } from "react";
 import { Icon } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -10,11 +11,11 @@ import { cx } from "../../foundation/utils.ts";
 import type { ReviewComment, ReviewHandlers, ReviewThread } from "../core/review.ts";
 import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
-import { MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
 import { Composer } from "./Composer.tsx";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "../styles/review.css";
 
 export interface ThreadCardProps extends ReviewHandlers {
@@ -58,10 +59,10 @@ export function ThreadCard(props: ThreadCardProps) {
     );
   }
 
-  const menu = (comment: ReviewComment): MenuEntry[] => [
+  const menu = (comment: ReviewComment): MenuEntryList => [
     { id: "copy", label: words.copyText, icon: "copy", onSelect: () => void copy(comment.body) },
     ...(comment.own && onEdit ? [{ id: "edit", label: words.edit, icon: "edit" as const, onSelect: () => setEditing(comment.id) }] : []),
-    ...(comment.own && onDelete ? ["separator" as const, { id: "delete", label: words.remove, icon: "trash" as const, danger: true, onSelect: () => void act.run(() => onDelete(thread, comment)) }] : []),
+    ...(comment.own && onDelete ? [{ type: "separator" as const }, { id: "delete", label: words.remove, icon: "trash" as const, danger: true, onSelect: () => void act.run(() => onDelete(thread, comment)) }] : []),
   ];
 
   return (
@@ -88,7 +89,7 @@ export function ThreadCard(props: ThreadCardProps) {
                 {comment.author.agent && <span className="du-developer-tag">AI</span>}
                 {comment.state === "sending" ? <span className="du-developer-writing"><Spinner size="xs" />{words.sending}</span> : <Timestamp at={comment.time} />}
                 {comment.edited && <span>{words.edited}</span>}
-                <MenuButton label={words.commentActions(comment.author.name)} items={menu(comment)} />
+                <MenuButton label={words.commentActions(comment.author.name)} entries={menu(comment)} />
               </div>
               {editing === comment.id ? (
                 <Composer

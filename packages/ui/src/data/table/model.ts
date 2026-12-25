@@ -4,7 +4,8 @@ import type { Tone } from "../../foundation/utils.ts";
 import { useDataWords } from "../core/words.tsx";
 import { buildItems, valueOf, type RowItem, type TableItem } from "./items.ts";
 import { emptyView } from "./layout.ts";
-import type { DataColumn, DataTableHandle, DataTableView, MoreRows, RowAction } from "./types.ts";
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import type { DataColumn, DataTableHandle, DataTableView, MoreRows } from "./types.ts";
 
 export interface DataTableProps<Row> {
   /** 这张表是什么，读给朗读软件，也作导出文件名。 */
@@ -33,7 +34,7 @@ export interface DataTableProps<Row> {
   openOn?: "click" | "double";
   /** 正在旁边打开着的那一行。 */
   currentRow?: string | null;
-  rowActions?: (row: Row) => readonly RowAction[];
+  rowActions?: (row: Row) => MenuEntryList;
   rowTone?: (row: Row) => Tone | undefined;
 
   /** 行下面展开的详情，高度不限。 */

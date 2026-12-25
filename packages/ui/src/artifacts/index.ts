@@ -1,3 +1,4 @@
+export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 /* 产物与应用工作台。用法见 README.md，能动手试的例子在 Demo.tsx。 */
 export * from "./types.ts";
 export { ArtifactsProvider, chineseArtifacts, useArtifactWords, type ArtifactSettings, type ArtifactsProviderProps, type ArtifactWordChanges, type ArtifactWords } from "./words.tsx";
@@ -51,4 +52,3 @@ export {
 
 /* 数据驱动的小控件与菜单，自己组装时可用 */
 export { ControlList, controlDefault, missingControls, type Control, type ControlListProps, type ControlValue, type ControlValues } from "./core/controls.tsx";
-export type { MenuAction, MenuEntry } from "./core/overlay.tsx";

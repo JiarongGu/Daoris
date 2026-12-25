@@ -1,13 +1,14 @@
+import { MenuAt } from "../../navigation/overlay/Menu.tsx";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { cx, isComposing } from "../../foundation/utils.ts";
-import { SearchBox } from "../core/controls.tsx";
-import { Float, MenuItems } from "../core/float.tsx";
+import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { describeRule, newRule, type FacetValue, type FilterField, type FilterKind, type FilterRule } from "./model.ts";
 import { RuleEditor } from "./RuleEditor.tsx";
 import "../styles/base.css";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 
 export interface FilterBarProps<Row> {
@@ -72,7 +73,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
   };
 
   return <div ref={bar} className={cx("du-data-filter", className)} role="search" aria-label={w.filters}>
-    {onQueryChange && <SearchBox value={query ?? ""} onChange={onQueryChange} placeholder={placeholder} onKeyDown={(event) => {
+    {onQueryChange && <SearchField size="sm" value={query ?? ""} onChange={onQueryChange} label={placeholder} onKeyDown={(event) => {
       if (event.key === "Backspace" && !event.currentTarget.value && rules.length && !isComposing(event)) { event.preventDefault(); bar.current?.querySelectorAll<HTMLElement>(".du-data-chip-main")[rules.length - 1]?.focus(); }
     }} />}
     {rules.map((rule) => {
@@ -91,9 +92,7 @@ export function FilterBar<Row>({ fields, rules, onRulesChange, query, onQueryCha
     })}
     <span ref={adder} className="du-data-filter-add">
       <Button size="sm" variant="ghost" icon="filter" aria-label={w.addFilter} aria-haspopup="menu" aria-expanded={adding !== null} onClick={(event) => setAdding(adding ? null : event.currentTarget)}>{rules.length ? undefined : w.addFilter}</Button>
-      {adding && <Float anchor={adding} onClose={() => setAdding(null)} role="menu" label={w.filterBy} className="du-data-float-menu">
-        <MenuItems onDone={() => setAdding(null)} entries={fields.map((field) => ({ key: field.key, label: field.label, icon: field.icon ?? kindIcons[field.kind], onSelect: () => add(field) }))} />
-      </Float>}
+      <MenuAt at={adding} onClose={() => setAdding(null)} label={w.filterBy} entries={fields.map((field) => ({ id: field.key, label: field.label, icon: field.icon ?? kindIcons[field.kind], onSelect: () => add(field) }))} />
     </span>
     {(rules.length > 0 || query) && <Button size="xs" variant="ghost" onClick={() => { onRulesChange([]); onQueryChange?.(""); }}>{w.clear}</Button>}
     <span className="du-data-filter-end">
@@ -134,11 +133,11 @@ export function ViewTabs<State>({ views, current, onSelect, changed, onSave, onU
     </button>)}</div>
     {onSave && changed && <Button size="xs" variant="ghost" icon="bookmark" onClick={(event) => ask(event.currentTarget)}>{w.saveView}</Button>}
     {now && !now.fixed && (onUpdate || onRename || onDelete) && <IconButton size="xs" icon="more" label={w.more} aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => setMenu(menu ? null : event.currentTarget)} />}
-    {menu && now && <Float anchor={menu} onClose={() => setMenu(null)} role="menu" label={w.views} className="du-data-float-menu"><MenuItems onDone={() => setMenu(null)} entries={[
-      ...(onUpdate ? [{ key: "update", label: w.updateView, icon: "check" as const, disabled: !changed, onSelect: () => onUpdate(now.id) }] : []),
-      ...(onRename ? [{ key: "rename", label: w.renameView, icon: "edit" as const, onSelect: () => ask(menu, now.id) }] : []),
-      ...(onDelete ? [{ key: "delete", label: w.deleteView, icon: "trash" as const, danger: true, apart: true, onSelect: () => onDelete(now.id) }] : []),
-    ]} /></Float>}
+    {now && <MenuAt at={menu} align="end" onClose={() => setMenu(null)} label={w.views} entries={[
+      ...(onUpdate ? [{ id: "update", label: w.updateView, icon: "check" as const, disabled: !changed, onSelect: () => onUpdate(now.id) }] : []),
+      ...(onRename ? [{ id: "rename", label: w.renameView, icon: "edit" as const, onSelect: () => menu && ask(menu, now.id) }] : []),
+      ...(onDelete ? [{ type: "separator" as const }, { id: "delete", label: w.deleteView, icon: "trash" as const, danger: true, onSelect: () => onDelete(now.id) }] : []),
+    ]} />}
     {naming && <Float anchor={naming.anchor} onClose={() => setNaming(null)} label={naming.id ? w.renameView : w.saveView} width={248}>
       <form className="du-data-naming" onSubmit={(event) => { event.preventDefault(); save(); }}>
         <input className="du-data-input" value={name} placeholder={w.viewName} aria-label={w.viewName} maxLength={40} onChange={(event) => setName(event.currentTarget.value)} />

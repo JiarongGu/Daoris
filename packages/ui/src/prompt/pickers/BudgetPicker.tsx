@@ -3,10 +3,10 @@ import { NumberField } from "../../forms/inputs/Number.tsx";
 import { MeterTrack, toneOfShare } from "../../foundation/meter.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { PickerChip } from "../parts/chip.tsx";
-import { Segments } from "../parts/controls.tsx";
 import type { BudgetUnit, BudgetValue } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import "../styles/catalogue.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/pickers.css";
 
 export const budgetText = (value: BudgetValue, units: readonly BudgetUnit[], words: PromptWords): string => {
@@ -33,7 +33,7 @@ export function BudgetControl({ units, value, onChange, used }: BudgetControlPro
   const own = value !== null && !unit.presets.includes(value.limit);
   return (
     <div className="du-prompt-budget">
-      {units.length > 1 && <Segments block size="sm" label={words.budget.title} value={unit.id} options={units.map(item => ({ id: item.id, label: item.name }))}
+      {units.length > 1 && <Segments block size="sm" label={words.budget.title} value={unit.id} options={units.map(item => ({ value: item.id, label: item.name }))}
         onChange={id => { setPicked(id); const next = units.find(item => item.id === id); if (value && next?.presets[0] !== undefined) onChange({ unit: id, limit: next.presets[0] }); }} />}
       <div className="du-prompt-budget-presets" role="group" aria-label={unit.name}>
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}>{words.budget.none}</button>

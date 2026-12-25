@@ -1,3 +1,4 @@
+export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 export type { Awaitable, Hue, Person, PersonKind, Presence, Size, TimeInput, Tone } from "./types.ts";
 
 export { Avatar, AvatarStack, PersonChip, PersonLine, describePerson } from "./People.tsx";
@@ -22,7 +23,6 @@ export { Board, TaskBoard } from "./Board.tsx";
 export type { BoardCardState, BoardProps, TaskBoardProps } from "./Board.tsx";
 export { findCard, moveCard, translateMove } from "./boardModel.ts";
 export type { BoardColumn, BoardMove } from "./boardModel.ts";
-export type { MenuEntry } from "./internal/Menu.tsx";
 
 export { Checklist } from "./Checklist.tsx";
 export type { ChecklistProps } from "./Checklist.tsx";

@@ -1,5 +1,5 @@
 import type { Meta } from "@storybook/react-vite";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import {
   addNodes, Canvas, CanvasFinder, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, emptyDocument, MindMap, MindMapBar, MiniMap,

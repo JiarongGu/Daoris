@@ -8,8 +8,8 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, Origin, Revision, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Meta, Moment, Notice, originIcon } from "./basics.tsx";
-import { Segments } from "./fields.tsx";
 import "./parts.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "./history.css";
 
 export interface TextDiffProps extends RootProps {

@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { hostOf } from "../core/format.ts";
 import { CopyButton, cx, Icon, IconButton, isComposing, renderIcon, Spinner, useControlled, useElementSize, type IconSource } from "../core/foundation.ts";
-import { Menu, useContextMenu, type MenuEntry } from "../core/overlay.tsx";
 import { Meter } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import { useArtifactWords } from "../words.tsx";
+import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "./browser.css";
 
 /* ---------- 标签 ---------- */
@@ -28,7 +29,7 @@ export interface BrowserTabsProps {
   onChange: (id: string) => void;
   onClose?: ((id: string) => void) | undefined;
   onAdd?: (() => void) | undefined;
-  menuFor?: ((tab: BrowserTab) => readonly MenuEntry[]) | undefined;
+  menuFor?: ((tab: BrowserTab) => MenuEntryList) | undefined;
 }
 
 /** 浏览器的标签条。助手在用的标签有一圈主色，等你确认的有一个点。 */
@@ -56,7 +57,7 @@ export function BrowserTabs({ tabs, value, onChange, onClose, onAdd, menuFor }: 
   );
 }
 
-function TabItem({ tab, on, entries, onPick, onClose, onKeyDown }: { tab: BrowserTab; on: boolean; entries: readonly MenuEntry[]; onPick: () => void; onClose: (() => void) | undefined; onKeyDown: (event: KeyboardEvent) => void }) {
+function TabItem({ tab, on, entries, onPick, onClose, onKeyDown }: { tab: BrowserTab; on: boolean; entries: MenuEntryList; onPick: () => void; onClose: (() => void) | undefined; onKeyDown: (event: KeyboardEvent) => void }) {
   const t = useArtifactWords();
   const context = useContextMenu(tab.title, () => entries);
   return (
@@ -210,7 +211,7 @@ export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fi
       <Menu label={t.browser.device} trigger={<button type="button" className="du-artifacts-device-name"><Icon name={value ? "monitor" : "expand"} size="sm" />{device ? nameOf(device) : value ? t.browser.custom : t.browser.fill}<Icon name="chevronDown" size="sm" /></button>}
         entries={[
           { id: "fill", label: t.browser.fill, icon: "expand", checked: value === undefined, onSelect: () => onChange(undefined) },
-          "line",
+          { type: "separator" },
           ...devices.map((item) => ({ id: item.id, label: nameOf(item), detail: `${item.width} × ${item.height}`, icon: item.icon ?? "monitor", checked: item.id === value?.device, onSelect: () => onChange({ width: item.width, height: item.height, device: item.id }) })),
         ]} />
       {value && (
@@ -223,7 +224,7 @@ export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fi
       )}
       {value && onZoomChange && (
         <Menu label={t.browser.zoom} align="end" trigger={<button type="button" className="du-artifacts-device-name">{zoom === "fit" ? t.browser.zoomFit : `${Math.round(zoom * 100)}%`}<Icon name="chevronDown" size="sm" /></button>}
-          entries={[{ id: "fit", label: t.browser.zoomFit, checked: zoom === "fit", onSelect: () => onZoomChange("fit") }, "line", ...[0.5, 0.75, 1, 1.25, 1.5].map((step) => ({ id: String(step), label: `${step * 100}%`, checked: zoom === step, onSelect: () => onZoomChange(step) }))]} />
+          entries={[{ id: "fit", label: t.browser.zoomFit, checked: zoom === "fit", onSelect: () => onZoomChange("fit") }, { type: "separator" }, ...[0.5, 0.75, 1, 1.25, 1.5].map((step) => ({ id: String(step), label: `${step * 100}%`, checked: zoom === step, onSelect: () => onZoomChange(step) }))]} />
       )}
       {tools && <span className="du-artifacts-device-tools">{tools}</span>}
     </div>

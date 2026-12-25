@@ -2,10 +2,11 @@ import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing } from "../core/foundation.ts";
 import { Floating } from "../core/overlay.tsx";
-import { Byline, EmptyState, Segmented, Time } from "../core/parts.tsx";
+import { Byline, EmptyState, Time } from "../core/parts.tsx";
 import type { Annotation, Area, ContentTarget } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./annotations.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../share/share.css";
 
 export interface AnnotationLayerProps {
@@ -157,7 +158,7 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
   if (annotations.length === 0) return <>{empty ?? <EmptyState icon="chat" title={t.note.none}><p>{t.note.noneText}</p></EmptyState>}</>;
   return (
     <div className={cx("du-artifacts-notelist", className)}>
-      {done.length > 0 && <Segmented block label={t.note.title} value={show} onChange={setShow} options={[{ value: "open", label: t.note.open, count: rest.length }, { value: "done", label: t.note.resolved, count: done.length }]} />}
+      {done.length > 0 && <Segments size="sm" block label={t.note.title} value={show} onChange={setShow} options={[{ value: "open", label: t.note.open, count: rest.length }, { value: "done", label: t.note.resolved, count: done.length }]} />}
       {list.length === 0 && <p className="du-artifacts-quiet">{show === "open" ? t.note.allDone : t.note.none}</p>}
       <ol>
         {list.map((annotation) => {

@@ -1,3 +1,5 @@
+import { Checkbox } from "../forms/choice/Choice.tsx";
+import { SearchField } from "../forms/inputs/Text.tsx";
 import { Field, Select, Switch } from "../forms/index.ts";
 import { Button } from "../foundation/button.tsx";
 import { useControlled } from "../foundation/hooks.ts";
@@ -123,7 +125,7 @@ export function ExtensionCard({ item, onAction, details, initialOpen, open: give
         <div className="du-preferences-sub">{[item.author, item.version].filter(Boolean).join(" · ")}</div>
       </div>
       {item.status && <span className="du-preferences-state" data-tone={item.status.tone} role="status">{item.status.label}</span>}
-      {toggle && <span title={toggle.hint}><Switch aria-label={toggle.label} checked={toggle.on} disabled={toggle.disabled} onCheckedChange={toggle.onChange} /></span>}
+      {toggle && <span title={toggle.hint}><Switch aria-label={toggle.label} checked={toggle.on} disabled={toggle.disabled} onChange={toggle.onChange} /></span>}
     </header>
     {item.description && <p>{item.description}</p>}
     {item.kinds.length > 0 && <div className="du-preferences-tags">{item.kinds.map(kind => <span key={kind}>{kind}</span>)}</div>}
@@ -180,15 +182,15 @@ export function ExtensionCatalog({ items, onAction, details, filters, query: ask
       ...item.contributions?.map(entry => entry.title) ?? []]));
   const name = labels?.search ?? "搜索插件、技能或连接器";
   const type = <Field label={labels?.kind ?? "类型"}>
-    <Select value={kind} onValueChange={value => select(value ?? "")} options={[{ value: "", label: labels?.all ?? "全部类型" },
+    <Select value={kind} onChange={value => select(value ?? "")} options={[{ value: "", label: labels?.all ?? "全部类型" },
       ...kinds.map(value => ({ value, label: value }))]} />
   </Field>;
   return <div className="du-preferences">
     {filters?.(type)}
     {(asked === undefined || !filters || mixed) && <div className="du-preferences-bar">
-      {asked === undefined && <input type="search" aria-label={name} placeholder={name} value={query} onChange={e => search(e.target.value)} />}
+      {asked === undefined && <SearchField label={name} value={query} onChange={search} />}
       {!filters && <div className="du-preferences-kind">{type}</div>}
-      {mixed && <label><input type="checkbox" checked={installed} onChange={e => only(e.target.checked)} /> {labels?.installed ?? "已安装"}</label>}
+      {mixed && <Checkbox checked={installed} onChange={on => only(on)} label={labels?.installed ?? "已安装"} />}
     </div>}
     {!shown.length && <p role="status" className="du-preferences-blank">{labels?.empty ?? "没有符合条件的扩展"}
       {(typed || kind || installed) && <Button size="sm" variant="ghost" onClick={() => { search(""); select(""); only(false); }}>{labels?.reset ?? "清除筛选"}</Button>}

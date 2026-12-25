@@ -9,10 +9,11 @@ import { compactNumber, matches } from "../core/text.ts";
 import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
-import { Check, SearchField } from "../parts/fields.tsx";
-import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { ContextEntry, ContextPart, EntryState } from "./types.ts";
 import "../parts/parts.css";
+import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./window.css";
 
 const stateIcon: Record<EntryState, IconName> = { in: "circleDot", summarized: "circleHalf", dropped: "circleDashed", queued: "clock" };
@@ -55,7 +56,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
       {entries.length > 0 && (
         <div className="du-context-toolbar">
           <SearchField label={w.search} value={query} onChange={setQuery} />
-          {states.length > 1 && <Choice label={w.filterState} size="md" align="end" value={state} onChange={setState} options={[{ value: "all", label: common.all }, ...states.map((value) => ({ value, label: w.states[value], hint: w.stateHints[value], icon: stateIcon[value] }))]} />}
+          {states.length > 1 && <ChoiceMenu label={w.filterState} size="md" align="end" value={state} onChange={setState} options={[{ value: "all", label: common.all }, ...states.map((value) => ({ value, label: w.states[value], hint: w.stateHints[value], icon: stateIcon[value] }))]} />}
         </div>
       )}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
@@ -82,7 +83,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
                     const now = entry.state ?? "in";
                     return (
                       <li key={entry.id} className="du-context-entry" data-state={now} data-picked={selection.has(entry.id) || undefined}>
-                        {canSelect && <Check label={common.select(entry.title)} disabled={Boolean(entry.locked)} checked={selection.has(entry.id)} onChange={(_, range) => selection.toggle(entry.id, range)} />}
+                        {canSelect && <Checkbox aria-label={common.select(entry.title)} disabled={Boolean(entry.locked)} checked={selection.has(entry.id)} onChange={(_, { shift }) => selection.toggle(entry.id, shift)} />}
                         <div className="du-context-grow du-context-stack du-context-stack-tight">
                           <div className="du-context-row du-context-wrap">
                             <span className="du-context-entry-title"><Marked text={entry.title} query={query} /></span>
@@ -103,8 +104,8 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
                           {entry.stale && onUpdate && <Button size="xs" action={() => task.run(() => onUpdate(entry))}>{w.update}</Button>}
                           {entry.locked ? <Icon name="lock" size="md" label={entry.locked} className="du-context-faint" /> : onPin && <IconButton size="xs" icon="pin" label={entry.pinned ? w.unpin : w.pin} pressed={Boolean(entry.pinned)} action={() => task.run(() => onPin([entry], !entry.pinned))} />}
                           <MenuButton size="xs" label={`${entry.title}，${common.more}`} entries={[
-                            onOpen && entry.origin && { id: "open", label: w.open, hint: entry.origin.title, icon: originIcon[entry.origin.kind], onSelect: () => onOpen(entry.origin!, entry) },
-                            onExclude && !entry.locked && { id: "exclude", label: now === "dropped" ? w.restore : w.exclude, icon: now === "dropped" ? "undo" : "logout", blocked: entry.pinned && now !== "dropped" ? w.pinned : undefined, onSelect: () => void task.run(() => onExclude([entry], now !== "dropped")) },
+                            onOpen && entry.origin && { id: "open", label: w.open, description: entry.origin.title, icon: originIcon[entry.origin.kind], onSelect: () => onOpen(entry.origin!, entry) },
+                            onExclude && !entry.locked && { id: "exclude", label: now === "dropped" ? w.restore : w.exclude, icon: now === "dropped" ? "undo" : "logout", disabledReason: entry.pinned && now !== "dropped" ? w.pinned : undefined, onSelect: () => void task.run(() => onExclude([entry], now !== "dropped")) },
                           ]} />
                         </div>
                       </li>

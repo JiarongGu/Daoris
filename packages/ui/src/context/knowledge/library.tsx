@@ -1,3 +1,4 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
@@ -14,11 +15,12 @@ import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Marked, Meta, Moment, Notice, Progress, Section } from "../parts/basics.tsx";
 import { Confirm } from "../parts/dialog.tsx";
-import { Check, SearchField } from "../parts/fields.tsx";
-import { Choice, MenuButton } from "../parts/menu.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
 import "./knowledge.css";
+import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../projects/projects.css";
 
 export const kindIcon: Record<KnowledgeKind, IconName> = { file: "fileText", note: "text", link: "globe", repository: "branch", folder: "folder", conversation: "chat" };
@@ -78,10 +80,10 @@ export function KnowledgeLibrary({
   const canSelect = Boolean(onUseChange || onRemove || onRefresh);
   if (problems && broken.length === 0) setProblems(false);
 
-  const addMenu = [
+  const addMenu: MenuEntryList = [
     onAddFiles && { id: "upload", label: w.upload, icon: "upload" as const, onSelect: upload },
     onAddNote && { id: "note", label: w.note, icon: "edit" as const, onSelect: onAddNote },
-    sources.length > 0 && (onAddFiles || onAddNote) && ("line" as const),
+    sources.length > 0 && (onAddFiles || onAddNote) && { type: "separator" },
     ...sources,
   ];
   return (
@@ -92,16 +94,16 @@ export function KnowledgeLibrary({
           <div className="du-context-toolbar">
             <SearchField label={w.search} value={query} onChange={setQuery} />
             {broken.length > 0 && <Button aria-pressed={problems} icon="warning" onClick={() => setProblems(!problems)}>{w.onlyProblems(broken.length)}</Button>}
-            {kinds.length > 1 && <Choice label={common.filter} size="md" value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value], icon: kindIcon[value] }))]} />}
-            <Choice label={common.sort} size="md" align="end" value={order} onChange={setOrder} options={(["recent", "name", "size", "used"] as const).map((value) => ({ value, label: w.sort[value] }))} />
+            {kinds.length > 1 && <ChoiceMenu label={common.filter} size="md" value={kind} onChange={setKind} options={[{ value: "all", label: common.all }, ...kinds.map((value) => ({ value, label: w.kinds[value], icon: kindIcon[value] }))]} />}
+            <ChoiceMenu label={common.sort} size="md" align="end" value={order} onChange={setOrder} options={(["recent", "name", "size", "used"] as const).map((value) => ({ value, label: w.sort[value] }))} />
           </div>
         )}
         {task.error && <Notice tone="danger" live>{task.error}</Notice>}
         {chosen.length > 0 && (
           <div className="du-context-bulk" role="toolbar" aria-label={common.selected(chosen.length)}>
-            <Check label={common.selectAll} checked={chosen.length === selection.ids.size && chosen.length === shown.filter((item) => !item.locked).length} mixed onChange={(on) => (on ? selection.all() : selection.clear())}><span>{common.selected(chosen.length)}</span></Check>
+            <Checkbox size="sm" aria-label={common.selectAll} checked={chosen.length === selection.ids.size && chosen.length === shown.filter((item) => !item.locked).length} mixed onChange={(on) => (on ? selection.all() : selection.clear())} label={common.selected(chosen.length)} />
             <span className="du-context-grow" />
-            {onUseChange && <MenuButton label={w.use} variant="ghost" entries={uses.map((use) => ({ id: use, label: w.uses[use], hint: w.useHints[use], icon: useIcon[use], onSelect: () => void task.run(() => onUseChange(chosen, use)) }))}>{w.use}</MenuButton>}
+            {onUseChange && <MenuButton label={w.use} variant="ghost" entries={uses.map((use) => ({ id: use, label: w.uses[use], description: w.useHints[use], icon: useIcon[use], onSelect: () => void task.run(() => onUseChange(chosen, use)) }))}>{w.use}</MenuButton>}
             {onRefresh && <Button size="sm" variant="ghost" icon="refresh" action={() => task.run(() => onRefresh(chosen))}>{w.refresh}</Button>}
             {onRemove && <Button size="sm" variant="ghost" tone="danger" icon="trash" onClick={() => setRemoving(chosen)}>{w.remove}</Button>}
             <Button size="sm" variant="ghost" onClick={selection.clear}>{common.selectNone}</Button>
@@ -118,10 +120,10 @@ export function KnowledgeLibrary({
                 const use = item.use ?? "search";
                 const moving = state === "reading" || state === "syncing" || state === "queued";
                 return (
-                  <li key={item.id} className="du-context-knowledge du-context-hit" data-picked={selection.has(item.id) || undefined} data-off={use === "off" || undefined}>
+                  <li key={item.id} className="du-context-knowledge du-context-pickable du-context-hit" data-picked={selection.has(item.id) || undefined} data-off={use === "off" || undefined}>
                     {canSelect && !item.locked
-                      ? <div className="du-context-over du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size="lg" /><Check label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, range) => selection.toggle(item.id, range)} /></div>
-                      : <div className="du-context-knowledge-mark"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
+                      ? <div className="du-context-over du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /><Checkbox aria-label={common.select(item.title)} checked={selection.has(item.id)} onChange={(_, { shift }) => selection.toggle(item.id, shift)} /></div>
+                      : <div className="du-context-pick"><Icon name={kindIcon[item.kind]} size="lg" /></div>}
                     <div className="du-context-grow">
                       {onOpen ? <button type="button" className="du-context-cover du-context-strong du-context-clip du-context-block" onClick={() => onOpen(item)}><Marked text={item.title} query={query} /></button> : <div className="du-context-strong du-context-clip"><Marked text={item.title} query={query} /></div>}
                       <Meta>
@@ -139,12 +141,12 @@ export function KnowledgeLibrary({
                     <div className="du-context-over du-context-row">
                       {(state === "failed" || state === "stale") && onRefresh && <Button size="xs" icon="refresh" action={() => task.run(() => onRefresh([item]))}>{state === "failed" ? common.retry : w.refresh}</Button>}
                       {onUseChange && !item.locked
-                        ? <Choice className="du-context-knowledge-use" label={`${item.title}，${w.use}`} variant="ghost" align="end" value={use} onChange={(next) => void task.run(() => onUseChange([item], next))} options={uses.map((value) => ({ value, label: w.uses[value], hint: w.useHints[value], icon: useIcon[value] }))} />
+                        ? <ChoiceMenu className="du-context-knowledge-use" label={`${item.title}，${w.use}`} variant="ghost" align="end" value={use} onChange={(next) => void task.run(() => onUseChange([item], next))} options={uses.map((value) => ({ value, label: w.uses[value], hint: w.useHints[value], icon: useIcon[value] }))} />
                         : <Badge icon={item.locked ? "lock" : useIcon[use]}>{w.uses[use]}</Badge>}
                       {!item.locked && <MenuButton label={`${item.title}，${common.more}`} entries={[
                         onOpen && { id: "open", label: common.details, icon: "eye", onSelect: () => onOpen(item) },
                         onRefresh && item.kind !== "note" && { id: "refresh", label: w.refresh, icon: "refresh", onSelect: () => void task.run(() => onRefresh([item])) },
-                        onRemove && "line",
+                        onRemove && { type: "separator" },
                         onRemove && { id: "remove", label: w.remove, icon: "trash", danger: true, onSelect: () => setRemoving([item]) },
                       ]} />}
                     </div>

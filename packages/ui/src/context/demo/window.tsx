@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../foundation/button.tsx";
-import { Segments } from "../parts/fields.tsx";
 import { ContextBudget, type BudgetPlan } from "../window/budget.tsx";
 import { CompactionMark, CompactionPanel, type CompactionItem, type CompactionPhase } from "../window/compaction.tsx";
 import { ContextFlow, HandoverPreview } from "../window/handover.tsx";
@@ -9,6 +8,7 @@ import { usedTokens, type ContextUsage } from "../window/types.ts";
 import { ContextMap } from "../window/usage.tsx";
 import { builder, checker, contextParts, entries, usage, writer } from "./data.ts";
 import { GaugeDemo } from "./gauge.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const scale = (factor: number): ContextUsage => ({ ...usage, shares: usage.shares.map((share) => (share.id === "messages" ? { ...share, tokens: Math.round(share.tokens * factor) } : share)) });

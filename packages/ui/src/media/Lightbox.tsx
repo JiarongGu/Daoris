@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { IconButton } from "../foundation/button.tsx";
 import { useModal } from "../foundation/modal.ts";
 import { Filmstrip } from "./Album.tsx";

@@ -96,7 +96,7 @@
 
 .du-calendar-hours { display: grid; color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); }
 .du-calendar-hours-day { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: start; gap: var(--du-space-3); padding-block: var(--du-space-2); border-block-end: 1px solid var(--du-line); }
-.du-calendar-hours-day[data-off] .du-calendar-switch { color: var(--du-subtle); }
+.du-calendar-hours-day[data-off] > label { color: var(--du-subtle); }
 .du-calendar-hours-ranges { display: flex; flex-wrap: wrap; gap: var(--du-space-2) var(--du-space-3); }
 .du-calendar-hours-range { display: flex; align-items: flex-start; }
 .du-calendar-hours-range .du-calendar-box { min-width: 176px; }

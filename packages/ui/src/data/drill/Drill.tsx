@@ -3,9 +3,9 @@ import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { useControlled, useElementSize } from "../../foundation/hooks.ts";
 import { cx, isComposing, scrollerOf } from "../../foundation/utils.ts";
-import { MenuAct } from "../core/controls.tsx";
 import { useDataWords } from "../core/words.tsx";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "../styles/panel.css";
 
 /** 钻到了哪里。整条路径是普通数据，可以放进网址或存起来。 */
@@ -52,7 +52,7 @@ export function DrillTrail<State>({ drill, limit = 4, children, className }: Dri
   return <nav className={cx("du-data-trail", className)} aria-label={w.trail}>
     {last > 0 && <IconButton size="xs" icon="chevronLeft" label={w.back} shortcut="alt+left" onClick={drill.back} />}
     <ol>{trail.map((step, index) => {
-      if (folded.includes(step)) return index === 1 ? <li key=":folded"><Icon name="chevronRight" size="xs" /><MenuAct bare small icon="more" label={w.others(folded.length)} entries={folded.map((one) => ({ key: one.key, label: one.label, onSelect: () => drill.to(trail.indexOf(one)) }))} /></li> : null;
+      if (folded.includes(step)) return index === 1 ? <li key=":folded"><Icon name="chevronRight" size="xs" /><MenuButton size="xs" label={w.others(folded.length)} entries={folded.map((one) => ({ id: one.key, label: one.label, onSelect: () => drill.to(trail.indexOf(one)) }))} /></li> : null;
       return <li key={`${index}-${step.key}`}>{index > 0 && <Icon name="chevronRight" size="xs" />}{index === last ? <strong aria-current="page">{step.label}</strong> : <button type="button" onClick={() => drill.to(index)}>{step.label}</button>}</li>;
     })}</ol>
     {children && <span className="du-data-trail-end">{children}</span>}

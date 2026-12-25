@@ -26,8 +26,8 @@
 
 :where(input[class^="du-navigation-"]) { cursor: text; }
 
-.du-navigation-host { position: relative; z-index: var(--du-z-popover); background: none; }
-.du-navigation-host[data-within] { position: absolute; inset: 0; z-index: var(--du-z-popover); pointer-events: none; }
+.du-navigation-host { position: fixed; inset: 0 auto auto 0; z-index: var(--du-z-popover); width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; }
+.du-navigation-host[data-within] { position: absolute; inset: 0; z-index: 9; width: auto; height: auto; pointer-events: none; }
 .du-navigation-host[inert] { pointer-events: none; }
 
 .du-navigation-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--du-ink) 20%, transparent) transparent; }

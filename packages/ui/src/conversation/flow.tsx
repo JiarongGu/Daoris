@@ -1,4 +1,5 @@
 // The flow of a conversation. It follows what is written while the reader is at the foot, and keeps the line being read still everywhere else.
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { previewText } from "@daoris/documents";
 import { type IconName, Icon } from "../foundation/icon.tsx";
@@ -18,7 +19,6 @@ import { listOf } from "./core/text";
 import { StepLine, TurnSummary } from "./activity";
 import { HandoffCard, handoffWords } from "./handoff";
 import { AnswerFoot, Message, SpeakerHead } from "./message";
-import type { MenuEntry } from "./parts/menu";
 import { PermissionCard } from "./permission";
 import { useConversationSettings, useWords } from "./provider";
 import { QuestionCard } from "./question";
@@ -98,7 +98,7 @@ export interface ConversationFlowProps extends ConversationHandlers {
   /** 把回复和表格里提到的文件名接到本次会话的产出。 */
   inlineFiles?: InlineFiles;
   /** 每条消息的三个点里另外的选项。 */
-  menu?: (message: MessageData) => MenuEntry[];
+  menu?: (message: MessageData) => MenuEntryList;
   /** 人到达底部或离开底部时通知。 */
   onFollowingChange?: (following: boolean) => void;
   /** 打开会话流里不显示的文字，例如附件和交付的内容，并停在那一处。附件不写它时用 `onOpenAttachment`。 */

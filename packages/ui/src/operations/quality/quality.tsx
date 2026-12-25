@@ -76,7 +76,7 @@ export function ReviewGate({ verdicts, version, title, onOpen, onAsk, onWaive, p
         <Dialog open={open} onOpenChange={setOpen} width="sm" busy={act.busy === "waive"} title={waiving && w.waiveTitle(waiving.who.name)} description={w.waiveDetail}
           onSubmit={() => { if (waiving && reason.trim()) act.run("waive", () => onWaive(waiving.id, reason.trim()), () => setOpen(false)); }}
           footer={<><DialogClose><Button disabled={!!act.busy}>{words.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={act.busy === "waive"} disabledReason={reason.trim() ? undefined : w.needReason}>{w.waive}</Button></>}>
-          <div className="du-operations du-operations-stack"><Field label={w.reason} required><TextArea value={reason} onValueChange={setReason} minRows={2} placeholder={w.reasonHint} /></Field><Problem>{act.problem}</Problem></div>
+          <div className="du-operations du-operations-stack"><Field label={w.reason} required><TextArea value={reason} onChange={setReason} minRows={2} placeholder={w.reasonHint} /></Field><Problem>{act.problem}</Problem></div>
         </Dialog>
       )}
     </Card>
@@ -163,7 +163,7 @@ export function LoopNotice({ finding, attempts, choices, onChoose, onDismiss, pa
           </label>
         ))}
       </div>
-      {choice?.asks && <TextArea aria-label={choice.asks} placeholder={choice.asks} value={text} onValueChange={setText} minRows={2} maxRows={6} disabled={!!act.busy} />}
+      {choice?.asks && <TextArea aria-label={choice.asks} placeholder={choice.asks} value={text} onChange={setText} minRows={2} maxRows={6} disabled={!!act.busy} />}
       <Problem onClose={act.clear}>{act.problem}</Problem>
       <footer>
         {onDismiss && <Button variant="ghost" busy={act.busy === "no"} disabled={act.busy === "go"} onClick={() => act.run("no", onDismiss)}>{w.dismiss}</Button>}

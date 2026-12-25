@@ -12,10 +12,10 @@ import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Marked, Moment, Notice, Section } from "../parts/basics.tsx";
 import { Confirm } from "../parts/dialog.tsx";
-import { SearchField } from "../parts/fields.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import type { ProjectConversation } from "./types.ts";
 import "../parts/parts.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./projects.css";
 
 export interface ProjectConversationsProps extends RootProps {
@@ -91,7 +91,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
                       onRename && { id: "rename", label: w.rename, icon: "edit", onSelect: () => setRenaming({ id: each.id, text: each.title }) },
                       onMove && { id: "move", label: w.move, icon: "folder", onSelect: () => onMove(each) },
                       onMoveOut && { id: "out", label: w.moveOut, icon: "logout", onSelect: () => void task.run(() => onMoveOut(each)) },
-                      onDelete && "line",
+                      onDelete && { type: "separator" },
                       onDelete && { id: "delete", label: w.remove, icon: "trash", danger: true, onSelect: () => setDeleting(each) },
                     ]} />
                   </div>

@@ -8,7 +8,7 @@ import { Spinner } from "../foundation/spinner.tsx";
 import { newId, prefersStill } from "../foundation/utils.ts";
 import { Ghost } from "../navigation/core/ghost.tsx";
 import type { Box } from "../navigation/core/position.ts";
-import { MenuAt, menuPlace, type MenuEntry as Entry } from "../navigation/overlay/Menu.tsx";
+import { MenuAt, menuPlace, type MenuEntry, type MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { daysBetween, moment, useNow } from "./core/clock";
 import { arrive, conversationProjectNames, glance, group, narrow, plainListView, seek, seekPlaces, type ConversationArrangement, type ConversationGroup, type ConversationGrouping, type ConversationListItem, type ConversationListView, type ConversationProject, type ConversationSection } from "./core/groups";
 import { composing, stride, useAction, useControlled, useLatest, useSize, useStable } from "./core/hooks";
@@ -23,8 +23,6 @@ import { filtered, glanced, GlanceBar, plainGroupings, ViewMenu, ViewStrip } fro
 import { useWhereabouts } from "./list/whereabouts";
 import { Problem } from "./parts/bar";
 import { Fold } from "./parts/fold";
-import { StateMark } from "./parts/mark";
-import type { MenuEntry } from "./parts/menu";
 import { useConversationSettings, useWords } from "./provider";
 import type { ConversationHit, ConversationSize, Handled } from "./types";
 import "./base.css";
@@ -96,7 +94,7 @@ export interface ConversationListProps {
   onArrange?: (change: ConversationArrangement) => Handled;
   /** 宿主记不记得人排的先后。记不得时关掉：仍能拖进分区和置顶，但不显示落在哪两行之间，也不提供上移和下移。 */
   ordered?: boolean;
-  menu?: (item: ConversationListItem) => MenuEntry[];
+  menu?: (item: ConversationListItem) => MenuEntryList;
   /** 加在一行末尾的内容，例如改动的行数。 */
   extra?: (item: ConversationListItem) => ReactNode;
   /** 按时间或项目分组。置顶和分区总在最前；按时间分组时，接着是等你的和进行中的。写了 `view` 就以它为准。 */
@@ -144,11 +142,6 @@ const placesFirst = 4, headed = 34;
 const handful = 8;
 const undoable = 7000, nowhere: ConversationSection[] = [], unlisted: ConversationProject[] = [];
 type Asked = { at: Box | Element; keyed: boolean } & ({ of: "row"; id: string } | { of: "group"; id: string } | { of: "picked" });
-
-/** The menus of a row and of a heading are written the way every conversation menu is; this puts them the way the shared menu reads them. */
-const shared = (entries: MenuEntry[]): Entry[] => entries.flatMap(({ id, label, icon, keys, danger, disabled, checked, apart, onSelect }): Entry[] => [
-  ...apart ? [{ type: "separator" as const }] : [], { id, label, icon, shortcut: keys, danger, disabled: !!disabled, description: disabled, checked, onSelect },
-]);
 
 export function ConversationList({
   items, current, onOpen, onCreate, showCreateButton = true, onRename, onPin, onUnread, onArchive, onDelete, sections = nowhere, projects = unlisted, onOpenProject, onCreateRoom, onRemoveRoom, onArrange, ordered = true, menu, extra, groupBy = "time", groupings = plainGroupings, view: givenView, defaultView, onViewChange, preview = false,
@@ -368,25 +361,21 @@ export function ConversationList({
 
   const topOf = (id: string) => groups.find(({ of, kind }) => kind === "section" && of === id)?.items[0]?.id;
   /** Where these can be put, as the entries of a menu. */
-  const places = (ids: string[], section?: string): Entry[] => !onArrange ? [] : [{ id: "place", label: own.moveTo, icon: "folder", entries: [
-    ...sections.map(({ id, title }): Entry => ({ id: `section/${id}`, label: title, checked: section === id, onSelect: () => { if (section !== id) void put(ids, { to: "section", section: id, before: topOf(id) }); } })),
+  const places = (ids: string[], section?: string): MenuEntryList => !onArrange ? [] : [{ id: "place", label: own.moveTo, icon: "folder", entries: [
+    ...sections.map(({ id, title }): MenuEntry => ({ id: `section/${id}`, label: title, checked: section === id, onSelect: () => { if (section !== id) void put(ids, { to: "section", section: id, before: topOf(id) }); } })),
     ...sections.length ? [{ type: "separator" as const }] : [], { id: "new", label: own.newSection, icon: "plus", onSelect: () => setTitling({ ids }) },
     ...section !== undefined ? [{ id: "leave", label: own.leaveSection, icon: "undo" as const, onSelect: () => void put(ids, { to: "rest" }) }] : [],
   ] }];
-  const entriesOf = (item: ConversationListItem): Entry[] => item.fixed ? [] : [
-    ...shared([
-      ...onPin && !item.archived ? [{ id: "pin", label: item.pinned ? say.unpin : say.pin, icon: "pin" as const, keys: "P", onSelect: () => void pin.run(item.id, !item.pinned) }] : [],
-      ...onUnread ? [{ id: "unread", label: item.unread ? own.markRead : own.markUnread, icon: item.unread ? "check" as const : "circleDot" as const, keys: "U", onSelect: () => void unread([item.id], !item.unread) }] : [],
-      ...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, keys: "F2", onSelect: () => setNaming(item.id) }] : [],
-    ]),
+  const entriesOf = (item: ConversationListItem): MenuEntryList => item.fixed ? [] : [
+    ...onPin && !item.archived ? [{ id: "pin", label: item.pinned ? say.unpin : say.pin, icon: "pin" as const, shortcut: "P", onSelect: () => void pin.run(item.id, !item.pinned) }] : [],
+    ...onUnread ? [{ id: "unread", label: item.unread ? own.markRead : own.markUnread, icon: item.unread ? "check" as const : "circleDot" as const, shortcut: "U", onSelect: () => void unread([item.id], !item.unread) }] : [],
+    ...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, shortcut: "F2", onSelect: () => setNaming(item.id) }] : [],
     ...item.archived ? [] : places([item.id], sections.some(({ id }) => id === item.section) ? item.section : undefined),
-    ...shared([
-      ...menu?.(item) ?? [],
-      ...onArchive ? [{ id: "archive", label: item.archived ? say.unarchive : say.archive, icon: item.archived ? "unarchive" as const : "archive" as const, keys: "E", apart: true, onSelect: () => void putAway([item.id], !item.archived) }] : [],
-      ...onDelete ? [{ id: "delete", label: say.remove, icon: "trash" as const, danger: true, keys: "Del", apart: !onArchive, onSelect: () => setRemoving(item.id) }] : [],
-    ]),
+    ...menu?.(item) ?? [],
+    ...onArchive ? [{ type: "separator" as const }, { id: "archive", label: item.archived ? say.unarchive : say.archive, icon: item.archived ? "unarchive" as const : "archive" as const, shortcut: "E", onSelect: () => void putAway([item.id], !item.archived) }] : [],
+    ...onDelete ? [!onArchive && { type: "separator" as const }, { id: "delete", label: say.remove, icon: "trash" as const, danger: true, shortcut: "Del", onSelect: () => setRemoving(item.id) }] : [],
   ];
-  const headingOf = (one: ConversationGroup): Entry[] => {
+  const headingOf = (one: ConversationGroup): MenuEntryList => {
     const { kind, of } = one, inside = holdsOf(one), project = kind === "project" ? projects.find(({ id }) => id === of) : undefined;
     const at = kind === "section" ? sections.findIndex(({ id }) => id === of) : -1, unseen = inside.filter(({ unread }) => unread).map(({ id }) => id), theirs = inside.filter(({ fixed }) => !fixed).map(({ id }) => id), mine = at >= 0 && !!onArrange;
     return [
@@ -468,7 +457,7 @@ export function ConversationList({
   const row = (item: ConversationListItem, apart?: boolean, dated?: boolean) => <Row key={item.id} item={item} project={titles.get(item.project ?? "") ?? item.project} apart={apart} dated={dated} now={now} say={own} acts={acts} current={item.id === current} picking={picking} picked={picked.has(item.id)} naming={naming === item.id} removing={removing === item.id} carried={!!carrying?.ids.includes(item.id)}
     landing={ordered && landing?.on === "place" && landing.row === item.id ? landing.after ? "after" : "before" : undefined} menuOpen={asked?.of === "row" && asked.id === item.id} query={asking ? wanted : ""} preview={preview} extra={extra?.(item)} hits={byTalk.get(item.id)} hitsOpen={spread.has(item.id)} />;
   const failure = archive.problem ?? pin.problem ?? read.problem ?? place.problem ?? more.problem, picks = items.filter(({ id }) => picked.has(id)), back = picks.length > 0 && picks.every(({ archived }) => archived), unseen = picks.some(({ unread }) => unread);
-  const wantedMenu = asked?.of === "row" ? items.find(({ id }) => id === asked.id) : undefined, wantedGroup = asked?.of === "group" ? groups.find(({ id }) => id === asked.id) : undefined, together: Entry[] = asked?.of !== "picked" ? [] : [
+  const wantedMenu = asked?.of === "row" ? items.find(({ id }) => id === asked.id) : undefined, wantedGroup = asked?.of === "group" ? groups.find(({ id }) => id === asked.id) : undefined, together: MenuEntryList = asked?.of !== "picked" ? [] : [
     ...onUnread ? [{ id: "unread", label: unseen ? own.markRead : own.markUnread, icon: unseen ? "check" as const : "circleDot" as const, onSelect: () => void unread([...picked], !unseen) }] : [], ...places([...picked]),
     ...onArchive ? [{ type: "separator" as const }, { id: "archive", label: back ? say.unarchive : say.archive, icon: back ? "unarchive" as const : "archive" as const, onSelect: () => void putAway([...picked], !back) }] : [],
     ...onDelete ? [{ id: "delete", label: say.remove, icon: "trash" as const, danger: true, onSelect: () => setSure(true) }] : [],

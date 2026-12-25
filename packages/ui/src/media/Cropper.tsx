@@ -1,13 +1,14 @@
 import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Range, Segments, Trouble, type Option, Waiting } from "./controls.tsx";
+import { Range, Trouble, Waiting } from "./controls.tsx";
 import { flipCrop, isWhole, renderCrop, turnCrop, type CropOutput, type CropValue } from "./core/crop.ts";
 import { clamp, coverScale, fitZoom, largestCrop, moveCrop, reshapeCrop, resizeCrop, turned, type CropHandle } from "./core/geometry.ts";
 import { cx, isComposing, useControlled, useDrag, useSize } from "./core/hooks.ts";
 import type { Rect, Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
+import { Segments, type SegmentOption } from "../foundation/segments.tsx";
 import "./styles/crop.css";
 
 export interface CropRatio {
@@ -203,8 +204,8 @@ export function Cropper({
 
       <div className="du-media-crop-tools">
         {choices.length > 1 && (
-          <Segments label={words.ratio} value={picked} disabled={!crop || busy} onChange={choose}
-            options={choices.map((item): Option => ({ value: item.id, label: item.label }))} />
+          <Segments size="sm" label={words.ratio} value={picked} disabled={!crop || busy} onChange={choose}
+            options={choices.map((item): SegmentOption => ({ value: item.id, label: item.label }))} />
         )}
         {adjust && (
           <div className="du-media-crop-adjust">

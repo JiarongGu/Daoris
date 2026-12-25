@@ -2,15 +2,13 @@
 import type { ReactNode } from "react";
 import type { IconName } from "../../foundation/icon.tsx";
 import { PickerChip } from "../parts/chip.tsx";
-import { Segments } from "../parts/controls.tsx";
 import { OptionPicker } from "../pickers/PlacePicker.tsx";
 import type { PlaceOption } from "../types.ts";
+import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
 import "../styles/suggest.css";
 
-export interface IntentOption { id: string; label: string; icon?: IconName; detail?: string; unavailable?: string }
-
 /** 这一句当什么用：对话、任务、计划。 */
-export function IntentSwitch({ label, options, value, onChange }: { label: string; options: readonly IntentOption[]; value: string; onChange: (id: string) => void }) {
+export function IntentSwitch({ label, options, value, onChange }: { label: string; options: readonly SegmentOption[]; value: string; onChange: (id: string) => void }) {
   return <Segments size="sm" label={label} options={options} value={value} onChange={onChange} />;
 }
 

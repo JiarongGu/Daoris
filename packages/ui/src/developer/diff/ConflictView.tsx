@@ -9,11 +9,12 @@ import { highlightLines, type Token } from "../core/highlight.ts";
 import { languageOf, normalLanguage } from "../core/language.ts";
 import { splitLines, splitPath, type DeveloperSize } from "../core/text.ts";
 import { typing, useControlled, useTask } from "../hooks/basics.ts";
-import { Blank, Segments } from "../parts/controls.tsx";
+import { Blank } from "../parts/controls.tsx";
 import { LineText } from "../parts/line.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/diff.css";
 
 export type ConflictChoices = Readonly<Record<string, ConflictChoice | undefined>>;
@@ -84,13 +85,13 @@ export function ConflictView({
           <span className="du-developer-meta" role="status">{result.remaining ? words.conflictsLeft(result.remaining, conflicts.length) : words.allChosen}</span>
         </div>
         <div className="du-developer-tools">
-          <Segments label={words.conflictView} value={view} onChange={setView} options={[{ value: "conflicts", label: words.conflicts }, { value: "result", label: words.result }]} />
+          <Segments size="sm" label={words.conflictView} value={view} onChange={setView} options={[{ value: "conflicts", label: words.conflicts }, { value: "result", label: words.result }]} />
           <MenuButton
             label={words.more}
-            items={[
+            entries={[
               { id: "ours", label: words.allOurs, onSelect: () => setChoices(Object.fromEntries(conflicts.map((part) => [part.id, "ours" as const]))) },
               { id: "theirs", label: words.allTheirs, onSelect: () => setChoices(Object.fromEntries(conflicts.map((part) => [part.id, "theirs" as const]))) },
-              "separator",
+              { type: "separator" },
               { id: "reset", label: words.startOver, icon: "undo", disabled: !chosen, onSelect: () => setChoices({}) },
             ]}
           />

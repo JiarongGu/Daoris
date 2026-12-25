@@ -65,15 +65,15 @@ export function RuleField({ value, onChange, zone, events, disabled }: RuleField
   };
   return (
     <div className="du-operations du-operations-rule">
-      <Segmented<Kind> fill aria-label={w.when} value={value.kind === "manual" ? "daily" : value.kind} disabled={disabled} onValueChange={swap} options={kinds.map((kind) => ({ value: kind, label: w.kinds[kind] }))} />
+      <Segmented<Kind> block aria-label={w.when} value={value.kind === "manual" ? "daily" : value.kind} disabled={disabled} onChange={swap} options={kinds.map((kind) => ({ value: kind, label: w.kinds[kind] }))} />
       {value.kind === "interval" && (
         <div className="du-operations-rule-line">
-          <span>{w.every}</span><NumberField aria-label={w.minutes} value={value.minutes} min={5} max={1440} step={5} disabled={disabled} onValueChange={(minutes: number | null) => onChange({ ...value, minutes: minutes ?? 0 })} /><span>{w.minutesUnit}</span>
+          <span>{w.every}</span><NumberField aria-label={w.minutes} value={value.minutes} min={5} max={1440} step={5} disabled={disabled} onChange={(minutes: number | null) => onChange({ ...value, minutes: minutes ?? 0 })} /><span>{w.minutesUnit}</span>
           <TimeRangeField hideLabel label={w.span} disabled={disabled} showLength={false} value={value.from === "" ? null : { start: value.from ?? "00:00", end: value.until ?? "24:00" }} onChange={setSpan} />
         </div>
       )}
       {value.kind === "monthly" && (
-        <Chips aria-label={w.monthDays} className="du-operations-days" value={value.days.map(String)} disabled={disabled} onValueChange={(next: string[]) => onChange({ ...value, days: next.map(Number) })}
+        <Chips aria-label={w.monthDays} className="du-operations-days" value={value.days.map(String)} disabled={disabled} onChange={(next: string[]) => onChange({ ...value, days: next.map(Number) })}
           options={[...Array.from({ length: 31 }, (_, at) => ({ value: String(at + 1), label: String(at + 1) })), { value: "-1", label: w.lastDay }]} />
       )}
       {(value.kind === "daily" || value.kind === "monthly") && (
@@ -94,7 +94,7 @@ export function RuleField({ value, onChange, zone, events, disabled }: RuleField
       )}
       {(value.kind === "daily" || value.kind === "interval") && (
         <div className="du-operations-rule-line">
-          <Chips aria-label={w.weekdays} value={days.map(String)} disabled={disabled} onValueChange={(next: string[]) => setDays(next.map((one) => Number(one) as Weekday))} options={([1, 2, 3, 4, 5, 6, 0] as const).map((day) => ({ value: String(day), label: words.weekday(day) }))} />
+          <Chips aria-label={w.weekdays} value={days.map(String)} disabled={disabled} onChange={(next: string[]) => setDays(next.map((one) => Number(one) as Weekday))} options={([1, 2, 3, 4, 5, 6, 0] as const).map((day) => ({ value: String(day), label: words.weekday(day) }))} />
           {!isWorkdays(days) && <Button size="xs" variant="ghost" disabled={disabled} onClick={() => setDays(workdays)}>{w.onlyWorkdays}</Button>}
           {!isEveryDay(days) && <Button size="xs" variant="ghost" disabled={disabled} onClick={() => setDays([1, 2, 3, 4, 5, 6, 0])}>{w.everyDay}</Button>}
         </div>
@@ -149,8 +149,8 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
   };
   return (
     <form ref={form} className="du-operations du-operations-editor" onSubmit={send} noValidate aria-busy={!!act.busy || undefined}>
-      <Field label={w.name} required error={tried && !draft.title.trim() ? w.needName : undefined}><TextField value={draft.title} onValueChange={(title: string) => set({ title })} placeholder={w.nameHint} /></Field>
-      <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} hint={w.promptDetail}><TextArea value={draft.prompt} onValueChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
+      <Field label={w.name} required error={tried && !draft.title.trim() ? w.needName : undefined}><TextField value={draft.title} onChange={(title: string) => set({ title })} placeholder={w.nameHint} /></Field>
+      <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} hint={w.promptDetail}><TextArea value={draft.prompt} onChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
       <div data-wrong={wrong || undefined}>
         <Field label={w.when} group error={wrong && (tried || dirty) ? w.problems[wrong] : undefined} warning={often > 24 ? w.often(often) : undefined}><RuleField value={rule} zone={zone} onChange={(next) => set({ rule: next })} {...(events ? { events } : {})} /></Field>
       </div>

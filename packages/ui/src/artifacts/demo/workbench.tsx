@@ -1,10 +1,11 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "../core/foundation.ts";
 import {
-  AnnotationLayer, AnnotationList, ArtifactCard, ArtifactStage, ArtifactWorkbench, CompareView, ExportDialog, LeaveDialog, PlainSource, PreviewFrame, RegionPicker, RevisionComposer, RevisionList, RuntimeProblems, SaveAsDialog,
-  SelectionAsk, ShareDialog, SourcePane, TweakPanel, useTextSelection,
-  type Area, type ArtifactStatus, type ContentTarget, type ControlValues, type ExportFormat, type ExportJob, type MenuEntry, type PreviewEvent, type PreviewHandle, type QuickAction, type Rect, type SavePlace, type ShareState,
-  type WorkbenchContext, type WorkbenchSide, type WorkbenchView,
+AnnotationLayer, AnnotationList, ArtifactCard, ArtifactStage, ArtifactWorkbench, CompareView, ExportDialog, LeaveDialog, PlainSource, PreviewFrame, RegionPicker, RevisionComposer, RevisionList, RuntimeProblems, SaveAsDialog,
+SelectionAsk, ShareDialog, SourcePane, TweakPanel, useTextSelection,
+type Area, type ArtifactStatus, type ContentTarget, type ControlValues, type ExportFormat, type ExportJob, type PreviewEvent, type PreviewHandle, type QuickAction, type Rect, type SavePlace, type ShareState,
+type WorkbenchContext, type WorkbenchSide, type WorkbenchView
 } from "../index.ts";
 import { DiffView } from "../../developer/index.ts";
 import { countChanges, compareText, sourceOf, tweakVars, withSource, type Block, type Content } from "./content.ts";
@@ -150,7 +151,7 @@ export function WorkbenchScene() {
   ];
 
   const startExport = () => { setJob(undefined); setExporting(true); };
-  const copyMenu: MenuEntry[] = [
+  const copyMenu: MenuEntryList = [
     { id: "save-as", label: "另存为…", icon: "archive", onSelect: () => setSaving(true) },
     { id: "export", label: "导出…", icon: "download", onSelect: startExport },
   ];
@@ -206,8 +207,8 @@ export function WorkbenchScene() {
           onShare={() => { log("onShare"); setSharing(true); }} shared={share.audience !== "private"}
           menu={[
             { id: "again", label: "重新生成", icon: "refresh", onSelect: host.regenerate },
-            "line",
-            { id: "delete", label: "删除", icon: "trash", tone: "danger", detail: "示例里不会真的删", onSelect: () => log("onSelect", "删除") },
+            { type: "separator" },
+            { id: "delete", label: "删除", icon: "trash", danger: true, description: "示例里不会真的删", onSelect: () => log("onSelect", "删除") },
           ]}
           onClose={() => { log("onClose"); leaveEverything(); setOpen(false); }}
           cover={compare && change && (

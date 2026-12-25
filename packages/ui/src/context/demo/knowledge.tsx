@@ -2,8 +2,8 @@ import { useState } from "react";
 import { KnowledgeLibrary } from "../knowledge/library.tsx";
 import { KnowledgeCapacity, KnowledgeDetail, KnowledgeNoteDialog, KnowledgeProbe } from "../knowledge/more.tsx";
 import type { KnowledgeItem, KnowledgePassage } from "../knowledge/types.ts";
-import { Segments } from "../parts/fields.tsx";
 import { ago, day, knowledge, me } from "./data.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const passages: KnowledgePassage[] = [

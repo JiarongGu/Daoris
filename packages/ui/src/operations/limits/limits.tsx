@@ -98,7 +98,7 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
         : account.windows.map((window) => <LimitMeter key={window.id} window={window} />)}
       {account.extra && !out && (
         <div className="du-operations-extra">
-          {onExtra ? <Switch size="sm" trailing label={w.extra} description={account.extra.figure ?? w.extraDetail} checked={account.extra.on} onCheckedChange={(on: boolean) => {
+          {onExtra ? <Switch size="sm" trailing label={w.extra} description={account.extra.figure ?? w.extraDetail} checked={account.extra.on} onChange={(on: boolean) => {
             const answer = onExtra(account.id, on);
             if (!(answer instanceof Promise)) return undefined;
             act.run("extra", () => answer);

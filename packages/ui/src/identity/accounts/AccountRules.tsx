@@ -45,7 +45,7 @@ export function AccountRules({ providers, accounts, places, rules, onEvent, refu
                           value: `only:${account.id}`, label: account.name, group: words.only, disabled: refuse?.(place, account) ?? false, end: account.owner && <Badge size="sm">{account.owner}</Badge>,
                         })),
                         { value: "none", label: words.none, group: words.block },
-                      ]} onValueChange={(next: string | null) => {
+                      ]} onChange={(next: string | null) => {
                         if (!next || next === own) return;
                         const [use, account] = next.startsWith("only:") ? ["only" as const, next.slice(5)] : [next as AccountRule["use"], undefined];
                         report.send({ type: "rule", rule: { place: place.id, provider: provider.id, use, ...(account ? { account } : {}) } }, key);

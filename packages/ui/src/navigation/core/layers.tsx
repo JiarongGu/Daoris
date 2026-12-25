@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { focusables, loopFocus } from "../../foundation/focus.ts";
 import { enterLayer, heldAbove, onTop, type FloatingLayer } from "../../foundation/layers.ts";
@@ -15,7 +15,8 @@ import "./tokens.css";
 
 export { focusables };
 
-export type DismissReason = "escape" | "outside" | "focus" | "select" | "trigger" | "close" | "tab";
+/** "gone": what it was asked for on went away — the window behind another, the row under a pointer's menu scrolled off. */
+export type DismissReason = "escape" | "outside" | "focus" | "select" | "trigger" | "close" | "tab" | "gone";
 
 interface Layer {
   above: Layer | null;
@@ -217,6 +218,10 @@ export function usePresence(open: boolean, node: RefObject<HTMLElement | null>):
   return open || kept;
 }
 
+// What is pressed in a layer is not pressed on the row the layer was written in, though React would carry it there.
+const halt = (event: SyntheticEvent) => event.stopPropagation();
+const sealed = { onPointerDown: halt, onClick: halt, onDoubleClick: halt, onContextMenu: halt };
+
 /**
  * Where a layer is put on the page. It takes the theme from where it was called, so a dark corner of a light page opens dark menus, and it
  * follows when the theme is changed while it is open.
@@ -241,11 +246,17 @@ export function Portal({ from, container, open, className, children }: {
     read();
     return () => watch.disconnect();
   }, [place]);
+  // In the browser's top layer, where the panels of foundation/float.ts and native dialogs are: what opened last lies on top.
+  const host = useRef<HTMLDivElement>(null), within = container ?? settings.container;
+  useLayoutEffect(() => {
+    const node = host.current;
+    if (!within && open && node && !node.matches(":popover-open")) node.showPopover?.();
+  }, [within, open]);
   if (!place) return null;
   return createPortal(
-    <div className={"du-navigation-scope du-navigation-host" + (className ? " " + className : "")} data-du-nav-host="" data-theme={theme} inert={!open}
+    <div {...sealed} ref={host} popover={within ? undefined : "manual"} className={"du-navigation-scope du-navigation-host" + (className ? " " + className : "")} data-du-nav-host="" data-theme={theme} inert={!open}
       data-within={container ? "" : undefined}
       // What is inside had the key first. The panel this one was written in comes after, and must not take the same key for its own.
-      onKeyDown={event => { if (escaped(event.nativeEvent)) event.stopPropagation(); }}>{children}</div>,
-    container ?? settings.container ?? place.into);
+      onKeyDown={event => { if (escaped(event.nativeEvent) || !event.ctrlKey && !event.metaKey) event.stopPropagation(); }}>{children}</div>,
+    within ?? place.into);
 }

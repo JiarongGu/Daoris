@@ -6,13 +6,6 @@
 .du-context-knowledge:hover { background-color: var(--du-hover); }
 .du-context-knowledge[data-picked] { background-color: color-mix(in srgb, var(--du-accent) 7%, transparent); }
 .du-context-knowledge[data-off] .du-context-cover { color: var(--du-faint); }
-.du-context-knowledge-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--du-subtle); }
-.du-context-knowledge-mark > * { grid-area: 1 / 1; }
-.du-context-knowledge-mark > .du-context-check { opacity: 0; }
-.du-context-knowledge:is(:hover, :focus-within, [data-picked]) .du-context-knowledge-mark > .du-context-check { opacity: 1; }
-.du-context-knowledge:is(:hover, :focus-within, [data-picked]) .du-context-knowledge-mark:has(.du-context-check) > svg { visibility: hidden; }
-.du-context-lines:has([data-picked]) .du-context-knowledge-mark > .du-context-check { opacity: 1; }
-.du-context-lines:has([data-picked]) .du-context-knowledge-mark:has(.du-context-check) > svg { visibility: hidden; }
 .du-context-knowledge-source { display: inline-block; max-width: 22em; }
 .du-context-knowledge .du-context-meter { max-width: 280px; margin-top: var(--du-space-1h); }
 .du-context-bad { color: var(--du-danger-ink); }

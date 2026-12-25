@@ -1,6 +1,7 @@
+import { Icon } from "./core/icons.tsx";
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Button } from "../foundation/button.tsx";
-import { Range, Segments, Trouble, type Option, Waiting } from "./controls.tsx";
+import { Range, Trouble, Waiting } from "./controls.tsx";
 import { clamp } from "./core/geometry.ts";
 import { cx, isTyping, pointIn, useControlled, useDrag } from "./core/hooks.ts";
 import type { Size } from "./core/types.ts";
@@ -9,6 +10,7 @@ import { useZoom } from "./core/zoom.ts";
 import { ZoomTools } from "./ZoomPane.tsx";
 import "./styles/base.css";
 import "./styles/compare.css";
+import { Segments, type SegmentOption } from "../foundation/segments.tsx";
 import "./styles/zoom.css";
 
 /** slide：拉开分界线；side：左右并排；fade：叠在一起调浓淡；difference：只亮出不同的地方。 */
@@ -170,8 +172,8 @@ export function Compare({
       </div>
       <div className="du-media-compare-tools">
         {modes.length > 1 && (
-          <Segments label={words.compare} value={way} onChange={setWay}
-            options={modes.map((item): Option<CompareMode> => ({ value: item, label: labels[item], icon: icons[item] }))} />
+          <Segments size="sm" label={words.compare} value={way} onChange={setWay}
+            options={modes.map((item): SegmentOption<CompareMode> => ({ value: item, label: labels[item], icon: <Icon name={icons[item]} /> }))} />
         )}
         {way === "fade" && (
           <span className="du-media-compare-blend">

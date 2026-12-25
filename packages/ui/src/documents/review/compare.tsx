@@ -11,9 +11,9 @@ import { contentOf, parseMarkdown, type Block, type DocumentContent } from "@dao
 import { referencesOf, type Source } from "../core/model.ts";
 import { blockLabel, compareDocuments } from "../core/revise.ts";
 import type { ComparedBlock, LeafChange } from "../core/revise.ts";
-import { Segments } from "../parts/segments.tsx";
 import { useDocumentWords } from "../words.tsx";
 import "../pages/paged-article.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "./compare.css";
 
 export type CompareLayout = "side" | "inline";
@@ -141,7 +141,7 @@ export function DocumentCompare({
         )}
         <span className="du-documents-compare-options">
           <IconButton size="sm" icon="filter" label={words.onlyChanges} pressed={only} disabled={total === 0} onClick={() => setOnly(!only)} />
-          {!narrow && <Segments label={words.layout} value={layout} onChange={setLayout} options={[{ value: "side", label: words.sideBySide }, { value: "inline", label: words.inline }]} />}
+          {!narrow && <Segments size="sm" label={words.layout} value={layout} onChange={setLayout} options={[{ value: "side", label: words.sideBySide }, { value: "inline", label: words.inline }]} />}
         </span>
       </header>
       {shown === "side" && <div className="du-documents-compare-heads"><span>{beforeLabel ?? words.before}</span><span>{afterLabel ?? words.after}</span></div>}

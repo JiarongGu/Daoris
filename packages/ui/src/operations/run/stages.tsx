@@ -85,7 +85,7 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
           onSubmit={() => { if (asked) act.run("rewind", () => onRewind(asked.id, scope), () => setOpen(false)); }}
           footer={<><DialogClose><Button disabled={!!act.busy}>{words.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={!!act.busy} data-du-nav-start="">{w.go}</Button></>}>
           <div className="du-operations du-operations-stack">
-            <RadioGroup<RewindScope> aria-label={w.scope} look="cards" value={scope} onValueChange={setScope} options={(["both", "files", "talk"] as const).map((value) => ({ value, label: w.scopes[value], description: w.scopeDetails[value] }))} />
+            <RadioGroup<RewindScope> aria-label={w.scope} layout="cards" value={scope} onChange={setScope} options={(["both", "files", "talk"] as const).map((value) => ({ value, label: w.scopes[value], description: w.scopeDetails[value] }))} />
             {asked?.changes && scope !== "talk" && <p className="du-operations-line du-operations-quiet">{w.undoes}<Delta {...asked.changes} /></p>}
             <Problem>{act.problem}</Problem>
           </div>

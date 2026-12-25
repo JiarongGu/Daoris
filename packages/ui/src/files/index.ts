@@ -1,3 +1,4 @@
+export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 export { FileView } from "./FileView.tsx";
 export type { FileViewHandle, FileViewProps } from "./FileView.tsx";
 export type { FileColumn, FileColumnId } from "./columns.tsx";
@@ -30,7 +31,6 @@ export { FileGlyph, FileLabel, FileName, FileThumb } from "./glyph.tsx";
 export type { FileGlyphProps, FileNameProps, FileThumbProps } from "./glyph.tsx";
 export { NameField } from "./NameField.tsx";
 export type { NameFieldProps } from "./NameField.tsx";
-export type { FileMenuItem } from "./menu.tsx";
 
 export { useFileSelection } from "./selection.ts";
 export type { FileSelection, FileSelectionMode, FileSelectionOptions } from "./selection.ts";

@@ -22,8 +22,8 @@ export function OverlaysPage() {
           <MenuSeparator /><MenuItem icon="trash" danger onSelect={() => say("删除")}>删除</MenuItem>
         </Menu>
         <Menu label="显示方式" align="end" trigger={<Button size="sm" icon="chevronUpDown">显示方式</Button>}>
-          <MenuRadioGroup label="排序" value={sort} onValueChange={setSort}><MenuRadioItem value="time">最近更新</MenuRadioItem><MenuRadioItem value="name">名称</MenuRadioItem><MenuRadioItem value="state">状态</MenuRadioItem></MenuRadioGroup><MenuSeparator />
-          <MenuSection label="选项"><MenuCheckItem keepOpen checked={wrap} onCheckedChange={setWrap}>标题自动换行</MenuCheckItem><MenuCheckItem keepOpen checked="mixed">显示时间</MenuCheckItem></MenuSection>
+          <MenuRadioGroup label="排序" value={sort} onChange={setSort}><MenuRadioItem value="time">最近更新</MenuRadioItem><MenuRadioItem value="name">名称</MenuRadioItem><MenuRadioItem value="state">状态</MenuRadioItem></MenuRadioGroup><MenuSeparator />
+          <MenuSection label="选项"><MenuCheckItem keepOpen checked={wrap} onChange={setWrap}>标题自动换行</MenuCheckItem><MenuCheckItem keepOpen checked="mixed">显示时间</MenuCheckItem></MenuSection>
         </Menu>
         <Menu label="长菜单" entries={Array.from({ length: 40 }, (_, at) => ({ id: "n" + at, label: `第 ${at + 1} 项`, onSelect: () => say(`第 ${at + 1} 项`) }))} trigger={<Button size="sm">四十项</Button>} />
       </Line>

@@ -1,3 +1,4 @@
+export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 // 读代码
 export {
   CodeView, type CodeDiagnostic, type CodeHighlight, type CodeNote, type CodeViewHandle, type CodeViewProps, type LineBlame,
@@ -34,7 +35,6 @@ export { TerminalSession, type TerminalSessionProps } from "./terminal/TerminalS
 export { FileLink, placeText, type OpenFile } from "./parts/links.tsx";
 export { LineText, type Mark } from "./parts/line.tsx";
 export type { LineAction } from "./parts/picked.tsx";
-export type { MenuAction, MenuEntry } from "./parts/menu.tsx";
 export { formatRanges, type LineRange } from "./core/ranges.ts";
 export type { ScrollAlign } from "./hooks/virtual.ts";
 

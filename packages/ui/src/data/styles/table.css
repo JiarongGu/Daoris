@@ -154,4 +154,3 @@
 .du-data-page:hover { background: var(--du-hover); color: var(--du-ink); }
 .du-data-page[aria-current] { background: var(--du-selected); color: var(--du-ink); font-weight: var(--du-weight-strong); }
 .du-data-pager-gap { width: 18px; text-align: center; }
-@keyframes du-data-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 70%, to { box-shadow: 0 0 0 6px transparent; } }

@@ -1,4 +1,5 @@
 /* 日程的详情和编辑。Scheduler 自带它们，也可以单独放进自己的页面。 */
+import { Checkbox } from "../forms/choice/Choice.tsx";
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
@@ -116,13 +117,11 @@ export function EventEditor(props: EventEditorProps) {
           </>
         )}
         <div className="du-calendar-editor-checks">
-          <label className="du-calendar-check"><input type="checkbox" checked={!!draft.allDay} onChange={(event) => setAllDay(event.target.checked)} />全天</label>
+          <Checkbox size="sm" checked={!!draft.allDay} onChange={setAllDay} label="全天" />
           {!draft.allDay && (
-            <label className="du-calendar-check" title="不固定时区的日程，走到哪里都按当地的钟点">
-              <input type="checkbox" checked={!!draft.zone} onChange={(event) => change({ zone: event.target.checked ? settings.timeZone : undefined })} />固定时区
-            </label>
+            <Checkbox size="sm" checked={!!draft.zone} onChange={(on) => change({ zone: on ? settings.timeZone : undefined })} label="固定时区" />
           )}
-          <label className="du-calendar-check"><input type="checkbox" checked={!!draft.free} onChange={(event) => change({ free: event.target.checked || undefined })} />不占用时间</label>
+          <Checkbox size="sm" checked={!!draft.free} onChange={(on) => change({ free: on || undefined })} label="不占用时间" />
         </div>
         {conflicts.length > 0 && (
           <p className="du-calendar-editor-conflict"><Icon name="warning" size="sm" />

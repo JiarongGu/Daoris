@@ -58,7 +58,7 @@ export function CarryList({ items, plan, onChange, room, disabled }: CarryListPr
               <span className="du-operations-carry-mark" data-hue={at % 8 + 1}><Icon name={itemIcon[item.kind]} size="sm" /></span>
               <span className="du-operations-carry-words"><span>{item.label}</span><small>{words.size(sizeOf(item, plan))}{item.detail && ` · ${item.detail}`}</small></span>
               {item.fixed ? <Badge icon="lock">{w.always}</Badge> : (
-                <Segmented<CarryWay> size="sm" aria-label={w.wayOf(item.label)} value={way} disabled={disabled} onValueChange={(next: CarryWay) => onChange({ ...plan, [item.id]: next })}
+                <Segmented<CarryWay> size="sm" aria-label={w.wayOf(item.label)} value={way} disabled={disabled} onChange={(next: CarryWay) => onChange({ ...plan, [item.id]: next })}
                   options={(["whole", "brief", "leave"] as const).filter((one) => one !== "brief" || item.brief !== undefined).map((one) => ({ value: one, label: w.ways[one] }))} />
               )}
             </li>
@@ -124,7 +124,7 @@ export function SwitchDialog({ open, onOpenChange, from, targets, items, onTarge
           ))}
         </div>
         {target && <CarryList items={items} plan={plan} room={room} disabled={!!act.busy} onChange={setPlan} />}
-        <Field label={w.note} optional><TextArea value={note} onValueChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
+        <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
         <Problem>{act.problem}</Problem>
       </div>
     </Dialog>

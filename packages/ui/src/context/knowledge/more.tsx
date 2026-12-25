@@ -3,18 +3,20 @@ import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { cx, type Tone } from "../../foundation/utils.ts";
+import { cx, type Tone, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber, estimateTokens, matches, percent } from "../core/text.ts";
 import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Marked, Meta, Moment, Notice, originIcon, Section } from "../parts/basics.tsx";
 import { Dialog } from "../parts/dialog.tsx";
-import { Area, Field, Input, SearchField, Segments } from "../parts/fields.tsx";
+import { Area, Field, Input } from "../parts/fields.tsx";
 import { kindIcon } from "./library.tsx";
 import type { KnowledgeDetails, KnowledgeItem, KnowledgePassage, KnowledgeUse } from "./types.ts";
 import "../parts/parts.css";
 import "./knowledge.css";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../projects/projects.css";
 
 export interface KnowledgeCapacityProps extends RootProps {
@@ -181,7 +183,7 @@ export function KnowledgeProbe({ onSearch, onOpen, onAlways, examples = [], clas
   const cut = found?.passages.findIndex((each) => each.taken === false) ?? -1;
   return (
     <Section id={id} className={className} level={3} title={w.title} description={w.hint}>
-      <div className="du-context-toolbar"><SearchField label={w.label} value={query} onChange={setQuery} onEnter={() => run(query)} busy={task.pending} /><Button busy={task.pending} disabled={!query.trim()} onClick={() => run(query)}>{w.run}</Button></div>
+      <div className="du-context-toolbar"><SearchField label={w.label} value={query} onChange={setQuery} onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); run(query); } }} loading={task.pending} /><Button busy={task.pending} disabled={!query.trim()} onClick={() => run(query)}>{w.run}</Button></div>
       {!found && examples.length > 0 && <div className="du-context-actions">{examples.map((each) => <Button key={each} size="xs" variant="soft" onClick={() => run(each)}>{each}</Button>)}</div>}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       <div aria-live="polite">

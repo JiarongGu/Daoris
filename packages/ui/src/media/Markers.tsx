@@ -1,7 +1,8 @@
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./core/icons.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Menu, Trouble } from "./controls.tsx";
+import { Trouble } from "./controls.tsx";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
@@ -117,7 +118,9 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
                     const now = deck ? deck.time() : time;
                     update(marker.id, { time: now, ...(marker.end === undefined ? {} : { end: now + marker.end - marker.time }) });
                   }} />
-                  <Menu icon="more" size="sm" label={words.markerTone} groups={[{
+                  <MenuButton icon="more" size="sm" label={words.markerTone} entries={[{
+                    type: "choice",
+                    id: "tone",
                     label: words.markerTone,
                     value: marker.tone ?? "accent",
                     options: tones.map((tone) => ({ value: tone, label: words.tones[tone] })),

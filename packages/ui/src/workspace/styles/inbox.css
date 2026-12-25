@@ -31,39 +31,6 @@
   min-block-size: var(--du-control-sm);
 }
 
-.du-workspace-search {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  padding-inline: var(--du-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--du-radius-sm);
-  background: var(--du-muted);
-  color: var(--du-subtle);
-}
-
-.du-workspace-search:focus-within {
-  border-color: var(--du-accent);
-  background: var(--du-surface);
-  box-shadow: var(--du-focus-field);
-}
-
-.du-workspace-search > input {
-  flex: 1;
-  min-inline-size: 0;
-  block-size: var(--du-control-sm);
-  border: 0;
-  background: none;
-  color: var(--du-ink);
-  font-size: var(--du-text-sm);
-  outline: none;
-  appearance: none;
-}
-
-.du-workspace-search > input::-webkit-search-cancel-button {
-  display: none;
-}
-
 .du-workspace-filters {
   display: flex;
   flex-wrap: wrap;

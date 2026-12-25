@@ -49,7 +49,7 @@ export interface ComposerProps {
   value?: Doc;
   defaultValue?: Doc;
   /** 草稿变了，拿去存 */
-  onValueChange?: (doc: Doc) => void;
+  onChange?: (doc: Doc) => void;
   /** 发送。先清空再调用；返回 false 或抛错，内容和附件都放回来 */
   onSend: (message: ComposerMessage) => void | boolean | Promise<void | boolean>;
   /** 对方正在工作：没写字时按钮是停止，写了字就是排队 */
@@ -101,7 +101,7 @@ export function trimDoc(doc: Doc): Doc {
 /** 撰写框：富文本、附件、引用、命令、排队与停止，都在一个框里。 */
 export function Composer(props: ComposerProps) {
   const {
-    value, defaultValue, onValueChange, onSend, busy, onStop, attachments, references = none, onRemoveReference, queue = none, onQueueRemove, onQueueEdit,
+    value, defaultValue, onChange: onValueChange, onSend, busy, onStop, attachments, references = none, onRemoveReference, queue = none, onQueueRemove, onQueueEdit,
     triggers, history = none, placeholder, sendOn = "enter", limit, longPaste = 6000, start, end, note, disabled, disabledReason, autoFocus,
     minRows = 1, maxRows = 12, "aria-label": label, className, ref,
   } = props;
@@ -234,7 +234,7 @@ export function Composer(props: ComposerProps) {
           aria-label={label ?? words.composer}
           aria-describedby={hint}
           value={doc}
-          onValueChange={(next) => {
+          onChange={(next) => {
             setDoc(next);
             setProblem(null);
           }}

@@ -49,7 +49,7 @@ export function CollectionsPage() {
     <Piece title="分组、排序与状态" note="分组名滚动时留在顶上。第二个列表可以拖动，或用 Alt 加上下键排序。">
       <Frame height={170}><List label="按时间分组" items={grouped} groups={[{ id: "today", label: "今天" }, { id: "week", label: "本周" }, { id: "old", label: "更早" }]} follow onSelectedChange={ids => say("选中 " + ids[0])} /></Frame>
       <Frame height={190}><List label="优先顺序" items={order} onReorder={ids => { setOrder(ids.map(id => order.find(item => item.id === id)!)); say("顺序已更新"); }} /></Frame>
-      <TabStrip variant="segment" size="sm" label="列表状态" value={state} onValueChange={setState} items={[{ id: "loading", label: "加载中" }, { id: "empty", label: "空" }, { id: "failed", label: "失败" }]} />
+      <TabStrip variant="segment" size="sm" label="列表状态" value={state} onChange={setState} items={[{ id: "loading", label: "加载中" }, { id: "empty", label: "空" }, { id: "failed", label: "失败" }]} />
       <Frame height={190}><List label="状态示例" items={[]} loading={state === "loading"} problem={state === "failed" ? "连接超时，内容没有取回来。" : undefined} onRetry={() => { setState("loading"); setTimeout(() => setState("empty"), 1200); }} empty="还没有任务，新建一个试试" /></Frame>
     </Piece>
   </Board>;

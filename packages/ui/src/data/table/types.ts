@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { type IconSource } from "../../foundation/icon.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 
 export type CellValue = string | number | boolean | Date | null | undefined;
@@ -67,17 +66,6 @@ export interface DataColumn<Row> {
   interactive?: boolean;
   /** 窄屏卡片里的位置。title 只有一列；hide 不显示。 */
   card?: "title" | "lead" | "detail" | "hide";
-}
-
-export interface RowAction {
-  key: string;
-  label: string;
-  icon?: IconSource;
-  hint?: ReactNode;
-  danger?: boolean;
-  disabled?: boolean;
-  apart?: boolean;
-  onSelect: () => void;
 }
 
 export interface MoreRows {

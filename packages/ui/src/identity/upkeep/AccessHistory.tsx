@@ -26,7 +26,7 @@ export function AccessHistory({ records, onEvent, onMore }: AccessHistoryProps) 
   };
   return (
     <Panel title={w.title} detail={w.detail}>
-      {kinds.length > 1 && <Chips size="sm" aria-label={w.filter} value={live} onValueChange={pick} options={kinds.map((kind) => ({ value: kind, label: kind }))} />}
+      {kinds.length > 1 && <Chips size="sm" aria-label={w.filter} value={live} onChange={pick} options={kinds.map((kind) => ({ value: kind, label: kind }))} />}
       {shown.length === 0 && <Empty size="line" title={w.empty} />}
       {groupBy(shown, (one) => day(toTime(one.at) ?? 0)).map(([name, list]) => (
         <section key={name} className="du-identity-group" aria-label={name}>

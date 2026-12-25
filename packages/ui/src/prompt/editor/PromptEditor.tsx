@@ -41,7 +41,7 @@ export interface PromptEditorHandle {
 export interface PromptEditorProps {
   value?: PromptDraft;
   defaultValue?: string | PromptDraft;
-  onValueChange?: (draft: PromptDraft, meta: DraftMeta) => void;
+  onChange?: (draft: PromptDraft, meta: DraftMeta) => void;
   /** 读屏用的名字。 */
   label?: string;
   placeholder?: string;
@@ -82,7 +82,7 @@ const noHistory: readonly PromptRecord[] = [];
 const same = (a: readonly TokenHost[], b: readonly TokenHost[]) => a.length === b.length && a.every((item, i) => item.key === b[i]!.key && item.token === b[i]!.token);
 
 export function PromptEditor({
-  value: given, defaultValue, onValueChange, label, placeholder, sources = noSources, ghost, onGhostAccept, history = noHistory,
+  value: given, defaultValue, onChange: onValueChange, label, placeholder, sources = noSources, ghost, onGhostAccept, history = noHistory,
   minLines = 1, maxLines = 10, code, readOnly, disabled, invalid, autoFocus, describedBy, enterHint, onKeyDown, onPasteText, onPasteFiles, onTokenPress, onFocusChange,
   panelAnchor, panelSide = "top", className, ref,
 }: PromptEditorProps) {

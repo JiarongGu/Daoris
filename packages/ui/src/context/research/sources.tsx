@@ -13,13 +13,14 @@ import { fullTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { useContextWords } from "../core/words.tsx";
-import { Fold, hueStyle, Marked, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
-import { SearchField, Segments } from "../parts/fields.tsx";
-import { MenuButton } from "../parts/menu.tsx";
+import { Fold, Marked, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
 import type { ReportClaim, ClaimStatus, ResearchSource, SourceKind, SourceTrust } from "./types.ts";
 import "../parts/parts.css";
 import "../knowledge/knowledge.css";
 import "../projects/projects.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./research.css";
 
 const kindIcon: Record<SourceKind, IconName> = { web: "globe", paper: "book", file: "fileText", conversation: "chat", data: "table" };
@@ -79,7 +80,7 @@ export function SourceCard({ source, number, cited, query, lit, onOpen, onExclud
         { id: "copy", label: w.copy, icon: "copy", onSelect: () => void copy([source.author, source.title, source.site, source.publishedAt !== undefined && fullTime(source.publishedAt, locale), source.url].filter(Boolean).join("，")).then((done) => { if (done) announce(common.copy); }) },
         onExclude && (state === "rejected"
           ? { id: "include", label: w.include, icon: "undo" as const, onSelect: () => void task.run(() => onExclude(source, false)) }
-          : { id: "exclude", label: w.exclude, hint: w.excludeHint, icon: "ban" as const, onSelect: () => void task.run(() => onExclude(source, true)) }),
+          : { id: "exclude", label: w.exclude, description: w.excludeHint, icon: "ban" as const, onSelect: () => void task.run(() => onExclude(source, true)) }),
       ]} />
     </article>
   );

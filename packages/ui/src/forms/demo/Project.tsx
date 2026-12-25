@@ -88,7 +88,7 @@ export function ProjectDemo() {
         {(field) => (
           <RadioGroup
             {...field.bind}
-            look="cards"
+            layout="cards"
             options={[
               { value: "talk", label: "一段对话", description: "说清楚要做什么，再决定要不要建仓库", note: "推荐" },
               { value: "repo", label: "已有仓库", description: "读取代码与文档，在分支上工作" },
@@ -108,7 +108,7 @@ export function ProjectDemo() {
 
       <FieldGroup title="投入" columns={3}>
         <FormField form={form} name="model" label="默认模型">
-          {(field) => <Select {...field.bind} onValueChange={(value) => value && field.set(value)} options={models} />}
+          {(field) => <Select {...field.bind} onChange={(value) => value && field.set(value)} options={models} />}
         </FormField>
         <FormField form={form} name="budget" label="预算上限" hint="可以直接写 80*12">
           {(field) => <NumberField {...field.bind} prefix="¥" suffix="/ 月" step={10} min={0} />}
@@ -154,7 +154,7 @@ export function ProjectDemo() {
       </FormField>
 
       <div className="du-forms-demo-line">
-        <Switch size="sm" checked={refuse} onCheckedChange={setRefuse} label="让服务器退回这一次提交" />
+        <Switch size="sm" checked={refuse} onChange={setRefuse} label="让服务器退回这一次提交" />
         <span role="status">{saved}</span>
       </div>
       <FormBar form={form} submitLabel="建立项目" discardLabel="全部重填" always sticky />

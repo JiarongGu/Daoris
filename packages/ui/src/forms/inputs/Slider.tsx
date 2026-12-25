@@ -27,7 +27,7 @@ interface Shared extends ControlProps {
 export interface SliderProps extends Shared {
   value?: number;
   defaultValue?: number;
-  onValueChange?: ValueChange<number>;
+  onChange?: ValueChange<number>;
   /** 松手或松键时，适合落盘和请求 */
   onCommit?: (value: number) => void;
 }
@@ -35,13 +35,13 @@ export interface SliderProps extends Shared {
 export interface RangeSliderProps extends Shared {
   value?: readonly [number, number];
   defaultValue?: readonly [number, number];
-  onValueChange?: ValueChange<readonly [number, number]>;
+  onChange?: ValueChange<readonly [number, number]>;
   onCommit?: (value: readonly [number, number]) => void;
   /** 两端至少隔多远 */
   gap?: number;
 }
 
-export function Slider({ value, defaultValue, onValueChange, onCommit, ...rest }: SliderProps) {
+export function Slider({ value, defaultValue, onChange: onValueChange, onCommit, ...rest }: SliderProps) {
   const [now, set] = useControlled<number, [ChangeMeta]>(value, defaultValue ?? rest.min ?? 0, onValueChange);
   return (
     <Track
@@ -53,7 +53,7 @@ export function Slider({ value, defaultValue, onValueChange, onCommit, ...rest }
   );
 }
 
-export function RangeSlider({ value, defaultValue, onValueChange, onCommit, gap = 0, ...rest }: RangeSliderProps) {
+export function RangeSlider({ value, defaultValue, onChange: onValueChange, onCommit, gap = 0, ...rest }: RangeSliderProps) {
   const [now, set] = useControlled<readonly [number, number], [ChangeMeta]>(
     value, defaultValue ?? [rest.min ?? 0, rest.max ?? 100], onValueChange,
   );

@@ -9,7 +9,7 @@ import "./navigate.css";
 import { isOutsideDrag, readFileDrag, wantsCopy } from "./drag.ts";
 import type { FileDrag } from "./drag.ts";
 import { commandKey, composing, cx, useWidth } from "./hooks.ts";
-import { MenuButton } from "./menu.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { FileMoveEvent, PathSegment } from "./types.ts";
 
 export interface PathSuggestion {
@@ -147,10 +147,10 @@ export function PathBar(props: PathBarProps) {
             <MenuButton
               label={`与“${segment.name}”同级的位置`}
               size="xs"
-              icon={<Icon name="chevronRight" size="xs" />}
+              icon="chevronRight"
               className="du-files-path-fork"
-              items={segment.siblings.map((other) => ({ id: other.id, label: other.name, icon: <Icon name="folder" />, checked: other.id === segment.id ? true : undefined }))}
-              onSelect={(item) => item.id !== segment.id && onNavigate(item.id)}
+              align="start"
+              entries={[{ type: "choice", id: "siblings", value: segment.id, options: segment.siblings.map((other) => ({ value: other.id, label: other.name, icon: "folder" })), onChange: onNavigate }]}
             />
           ) : (
             <span className="du-files-path-gap" aria-hidden="true">
@@ -232,8 +232,8 @@ export function PathBar(props: PathBarProps) {
                     <MenuButton
                       label={`收起的 ${hidden.length} 级`}
                       size="xs"
-                      items={hidden.map((segment) => ({ id: segment.id, label: segment.name, icon: <Icon name="folder" /> }))}
-                      onSelect={(item) => onNavigate(item.id)}
+                      align="start"
+                      entries={hidden.map((segment) => ({ id: segment.id, label: segment.name, icon: "folder", onSelect: () => onNavigate(segment.id) }))}
                     />
                   </li>
                 )}

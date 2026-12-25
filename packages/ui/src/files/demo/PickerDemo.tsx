@@ -3,8 +3,8 @@ import { Icon } from "../../foundation/icon.tsx";
 import { Button } from "../../foundation/button.tsx";
 import { FilePicker, kindOf } from "../index.ts";
 import type { FileFilter, FilePickerMode, FilePickerResult } from "../index.ts";
-import { Segments } from "../parts.tsx";
 import { root } from "./sample.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import type { Shelf } from "./store.ts";
 
 const openFilters: readonly FileFilter[] = [
@@ -86,7 +86,7 @@ export function PickerDemo({ shelf }: { shelf: Shelf }) {
             {label}
           </Button>
         ))}
-        <Segments
+        <Segments size="sm"
           label="位置的情形"
           value={state}
           onChange={setState}

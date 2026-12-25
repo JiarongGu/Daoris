@@ -24,7 +24,7 @@ export function ViewMenu({ items, view, groupings, say, called, above, onChange,
   const on = filtered(view), projects = [...new Set(items.filter(({ archived }) => !archived).flatMap(({ project = "" }) => [above(project) ?? [], project].flat()))].sort((a, b) => Number(!a) - Number(!b));
   const count = (show: ConversationShow) => items.filter(item => showsConversation(item, show)).length;
   return <Menu align="end" label={say.view} trigger={<IconButton size="xs" icon="sliders" label={on ? say.viewOn : say.view} badge={on} />}>
-    <MenuRadioGroup label={say.show} value={view.show} onValueChange={show => onChange({ ...view, show: show as ConversationShow })}>
+    <MenuRadioGroup label={say.show} value={view.show} onChange={show => onChange({ ...view, show: show as ConversationShow })}>
       {shows.map(show => {
         const n = show === "all" ? 0 : count(show);
         // What nothing fits is left out, unless it is the one in force.
@@ -32,9 +32,9 @@ export function ViewMenu({ items, view, groupings, say, called, above, onChange,
       })}
     </MenuRadioGroup>
     <MenuSeparator />
-    {projects.length > 1 && <MenuSub label={say.projects}>{projects.map(project => <MenuCheckItem key={project} keepOpen checked={view.projects.includes(project)} onCheckedChange={() => onChange({ ...view, projects: flip(view.projects, project) })}>{called(project)}</MenuCheckItem>)}</MenuSub>}
-    <MenuSub label={say.groupBy}><MenuRadioGroup value={view.groupBy} onValueChange={groupBy => onChange({ ...view, groupBy: groupBy as ConversationGrouping })}>{groupings.map(by => <MenuRadioItem key={by} value={by}>{say.groupings[by]}</MenuRadioItem>)}</MenuRadioGroup></MenuSub>
-    <MenuSub label={say.sort}><MenuRadioGroup value={view.sort} onValueChange={sort => onChange({ ...view, sort: sort as ConversationListView["sort"] })}><MenuRadioItem value="recent">{say.sorts.recent}</MenuRadioItem><MenuRadioItem value="title">{say.sorts.title}</MenuRadioItem></MenuRadioGroup></MenuSub>
+    {projects.length > 1 && <MenuSub label={say.projects}>{projects.map(project => <MenuCheckItem key={project} keepOpen checked={view.projects.includes(project)} onChange={() => onChange({ ...view, projects: flip(view.projects, project) })}>{called(project)}</MenuCheckItem>)}</MenuSub>}
+    <MenuSub label={say.groupBy}><MenuRadioGroup value={view.groupBy} onChange={groupBy => onChange({ ...view, groupBy: groupBy as ConversationGrouping })}>{groupings.map(by => <MenuRadioItem key={by} value={by}>{say.groupings[by]}</MenuRadioItem>)}</MenuRadioGroup></MenuSub>
+    <MenuSub label={say.sort}><MenuRadioGroup value={view.sort} onChange={sort => onChange({ ...view, sort: sort as ConversationListView["sort"] })}><MenuRadioItem value="recent">{say.sorts.recent}</MenuRadioItem><MenuRadioItem value="title">{say.sorts.title}</MenuRadioItem></MenuRadioGroup></MenuSub>
     {(onFold || onSection) && <MenuSeparator />}
     {onFold && <MenuItem icon={folded ? "unfold" : "fold"} onSelect={onFold}>{folded ? say.unfoldAll : say.foldAll}</MenuItem>}
     {onSection && <MenuItem icon="folderPlus" onSelect={onSection}>{say.newSection}</MenuItem>}

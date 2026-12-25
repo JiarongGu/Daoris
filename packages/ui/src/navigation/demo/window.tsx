@@ -1,7 +1,8 @@
+import type { MenuEntryList } from "../overlay/Menu.tsx";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { activeTab, activateTab, closeTabs, CommandPalette, CommandProvider, createDock, cycleTab, Dock, groupOfTab, HistoryButtons, Menubar, MenubarMenu, moveTab, openTab, ShortcutDialog, ShortcutList, Sidebar, SidebarAction, SidebarItem, SidebarSection, StatusBar, StatusItem, Steps, TabStrip, TitleBar, Tree, useCommandEntries, useCommands, useConfirm, useWorkspace, Workspace, Menu, Outline, type Command, type DockState, type MenuEntry, type PaletteSource } from "../index";
+import { activeTab, activateTab, closeTabs, CommandPalette, CommandProvider, createDock, cycleTab, Dock, groupOfTab, HistoryButtons, Menubar, MenubarMenu, moveTab, openTab, ShortcutDialog, ShortcutList, Sidebar, SidebarAction, SidebarItem, SidebarSection, StatusBar, StatusItem, Steps, TabStrip, TitleBar, Tree, useCommandEntries, useCommands, useConfirm, useWorkspace, Workspace, Menu, Outline, type Command, type DockState, type PaletteSource } from "../index";
 import { files, useSay, wait } from "./kit";
 
 interface Chat { id: string; title: string; when: string; pinned?: boolean; state?: "busy" | "attention" | "failed" | "unread"; told?: string }
@@ -95,7 +96,7 @@ function Window() {
     { id: "window", label: "窗口", letter: "N", entries: windowMenu },
     { id: "help", label: "帮助", letter: "H", entries: helpMenu },
   ];
-  const itemMenu = (chat: Chat): MenuEntry[] => [
+  const itemMenu = (chat: Chat): MenuEntryList => [
     { id: "pin", label: chat.pinned ? "取消固定" : "固定", icon: "pin", onSelect: () => setChats(all => all.map(other => other.id === chat.id ? { ...other, pinned: !other.pinned } : other)) },
     { id: "rename", label: "重命名", icon: "edit", shortcut: "F2", onSelect: () => setRenaming(chat.id) },
     { id: "move", label: "移到项目", icon: "folder", entries: ["客户访谈", "改版方案"].map(name => ({ id: name, label: name, onSelect: () => say(`已移到「${name}」`) })) },
@@ -123,7 +124,7 @@ function Window() {
       : <ChatPage chat={id.startsWith("new") ? undefined : first.find(chat => chat.id === id)} onDraft={dirty => setDrafts(all => dirty ? all.includes(id) ? all : [...all, id] : all.filter(other => other !== id))} />;
 
   return <>
-    <div className="du-navigation-demo-bar"><TabStrip variant="segment" size="sm" label="窗口宽度" value={room} onValueChange={setRoom} items={[{ id: "wide", label: "宽窗口" }, { id: "middle", label: "860" }, { id: "narrow", label: "420" }]} />
+    <div className="du-navigation-demo-bar"><TabStrip variant="segment" size="sm" label="窗口宽度" value={room} onChange={setRoom} items={[{ id: "wide", label: "宽窗口" }, { id: "middle", label: "860" }, { id: "narrow", label: "420" }]} />
       <span>窄到放不下时，侧栏与详情栏改为盖在上面。F6 在各区之间走，Ctrl K 打开命令面板。</span></div>
     <div className="du-navigation-demo-window" data-room={room} data-big={big ? "" : undefined}>
       <Workspace sidebarOpen={side} onSidebarOpenChange={setSide} inspectorOpen={info} onInspectorOpenChange={setInfo} rail={52} sidebarRoom={{ default: 252, min: 204, max: 380 }} inspectorRoom={{ default: 260, min: 220, max: 420 }}
@@ -138,7 +139,7 @@ function Window() {
           trailing={<InfoButton />} />}
         banner={offline && <div className="du-navigation-demo-offline" role="status"><Icon name="warning" />与服务的连接断开，正在重试。已写的内容留在本机。<button type="button" onClick={() => setOffline(false)}>知道了</button></div>}
         sidebar={sidebar}
-        inspector={<div className="du-navigation-demo-info"><TabStrip variant="soft" size="sm" label="详情" value={tab} onValueChange={setTab} items={[{ id: "steps", label: "进度" }, { id: "files", label: "文件", badge: 6 }]} />
+        inspector={<div className="du-navigation-demo-info"><TabStrip variant="soft" size="sm" label="详情" value={tab} onChange={setTab} items={[{ id: "steps", label: "进度" }, { id: "files", label: "文件", badge: 6 }]} />
           {tab === "steps" ? <Steps label="任务进度" orientation="vertical" size="sm" current="write" items={[{ id: "read", label: "读取材料", description: "3 份访谈" }, { id: "mark", label: "标出原话", description: "17 处" }, { id: "write", label: "撰写初稿", busy: true, description: "约剩两段" }, { id: "check", label: "核对引用", optional: "可跳过" }]} />
             : <div className="du-navigation-demo-fill"><Tree label="项目文件" size="sm" nodes={files} defaultExpanded={["interview", "remote"]} onActivate={node => go("file:" + node.id)} loadChildren={async (node, signal) => { await wait(800, signal); if (node.id === "broken") throw new Error("服务器没有回应"); return [{ id: node.id + "-1", label: "共享资料.pdf", icon: "file" }]; }} /></div>}</div>}
         statusBar={<StatusBar start={<><StatusItem icon="folder" title="当前项目">客户访谈</StatusItem><StatusItem icon={offline ? "cloudOff" : "cloud"} tone={offline ? "danger" : "plain"} onClick={() => setOffline(!offline)}>{offline ? "未连接" : "已连接"}</StatusItem></>}

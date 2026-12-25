@@ -41,7 +41,7 @@ export interface RichHandle {
 export interface RichEditorProps extends ControlProps {
   value?: Doc;
   defaultValue?: Doc;
-  onValueChange?: (doc: Doc) => void;
+  onChange?: (doc: Doc) => void;
   placeholder?: string;
   /** @、/ 之类的建议 */
   triggers?: readonly Trigger[];
@@ -83,7 +83,7 @@ const listKeys: Record<string, BlockType> = { Digit7: "number", Digit8: "bullet"
 
 export function RichEditor(props: RichEditorProps) {
   const {
-    value, defaultValue, onValueChange, placeholder = "", triggers = none, toolbar, bubble = true, onFiles, onPasteText, submitOn, onSubmit,
+    value, defaultValue, onChange: onValueChange, placeholder = "", triggers = none, toolbar, bubble = true, onFiles, onPasteText, submitOn, onSubmit,
     onKeyDown, onFocusChange, minRows = 4, maxRows = 24, spellCheck = false, autoFocus, bare, footer, className, ref, ...rest
   } = props;
   const words = useWords();
@@ -699,12 +699,12 @@ function LinkForm({ href, text, fresh, anchor, onClose, onApply }: {
           placeholder="https://"
           value={address}
           invalid={wrong}
-          onValueChange={(next) => {
+          onChange={(next) => {
             setAddress(next);
             setWrong(false);
           }}
         />
-        {text.includes("\n") ? null : <TextField aria-label={words.linkText} size="sm" placeholder={words.linkText} value={label} onValueChange={setLabel} />}
+        {text.includes("\n") ? null : <TextField aria-label={words.linkText} size="sm" placeholder={words.linkText} value={label} onChange={setLabel} />}
         {wrong ? <p id={note} role="alert" className="du-forms-note" data-tone="danger">{words.linkInvalid}</p> : null}
         <div className="du-forms-link-acts">
           {fresh ? null : <Button size="sm" onClick={() => onApply(null, label)}>{words.removeLink}</Button>}

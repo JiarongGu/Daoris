@@ -85,11 +85,6 @@
   scrollbar-width: none;
 }
 
-.du-files-queue-filter .du-files-segments > button {
-  height: var(--du-control-xs);
-  font-size: var(--du-text-xs);
-}
-
 :where(.du-files-root) .du-files-queue-rows {
   min-height: 0;
   padding: var(--du-space-1) var(--du-space-1h) var(--du-space-2);

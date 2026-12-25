@@ -94,7 +94,7 @@ export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, 
   const words = useWords(), w = words.remote, act = useAct();
   return (
     <Card title={w.title} note={on ? w.on(devices.filter((one) => !one.own && one.state !== "offline").length) : w.off} icon="link"
-      aside={onToggle && <Switch aria-label={w.title} checked={on} onCheckedChange={(next: boolean) => {
+      aside={onToggle && <Switch aria-label={w.title} checked={on} onChange={(next: boolean) => {
         const answer = onToggle(next);
         if (!(answer instanceof Promise)) return undefined;
         act.run("toggle", () => answer);

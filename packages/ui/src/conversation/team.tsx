@@ -1,4 +1,5 @@
 // Several agents on one piece of work: who is at it, what they said to each other, what one found in another's work, and several answers to one question.
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { use, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import { Badge, Counter } from "../foundation/status.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
@@ -12,7 +13,6 @@ import { Fold } from "./parts/fold";
 import { Icon } from "./parts/icon";
 import { StateMark } from "./parts/mark";
 import { WorkLine } from "./tool-card";
-import { MoreMenu, type MenuEntry } from "./parts/menu";
 import { ParticipantMark, ParticipantName, ParticipantStack } from "./parts/person";
 import { Prose } from "./prose";
 import { TimeOf } from "./message";
@@ -20,6 +20,7 @@ import { useWords } from "./provider";
 import type { CompareData, ConversationHandlers, ConversationSize, ExchangeData, Finding, FindingAct, Handled, ReviewData, RunState, TeamMember } from "./types";
 import "./base.css";
 import "./team.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./tool-card.css";
 
 type Standing = "needs" | "busy" | "held" | "idle" | "finished";
@@ -35,7 +36,7 @@ export interface TeamPanelProps {
   /** 让一个成员停下。 */
   onStop?: (member: string) => Handled;
   /** 每个成员的三个点里另外的选项。 */
-  menu?: (member: TeamMember) => MenuEntry[];
+  menu?: (member: TeamMember) => MenuEntryList;
   /** 是否显示「几个在做」的标题行。 */
   heading?: boolean;
   size?: ConversationSize;
@@ -63,7 +64,7 @@ function Member({ member, current, onOpen, onSay, onStop, menu }: { member: Team
   return <li className="du-conversation-member" data-state={state} aria-current={current || undefined}>
     <div className="du-conversation-member-line">{onOpen ? <button type="button" className="du-conversation-member-open" onClick={() => onOpen(member)}>{inner}</button> : <div className="du-conversation-member-open">{inner}</div>}
       <span className="du-conversation-member-acts">{onSay && <IconButton size="xs" icon="chat" label={words.team.say(who.name)} pressed={saying} ref={press} onClick={() => setSaying(!saying)} />}
-        {onStop && live && <IconButton size="xs" icon="stop" label={words.stop} busy={stop.busy} onClick={() => void stop.run(member.id)} />}<MoreMenu size="xs" entries={menu?.(member) ?? []} /></span></div>
+        {onStop && live && <IconButton size="xs" icon="stop" label={words.stop} busy={stop.busy} onClick={() => void stop.run(member.id)} />}<MenuButton size="xs" entries={menu?.(member) ?? []} /></span></div>
     <Problem>{stop.problem}</Problem>
     {saying && onSay && <SayLine member={member} onSay={onSay} onClose={() => { setSaying(false); press.current?.focus(); }} />}
   </li>;

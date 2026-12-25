@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { FootLine, PromptComposer, PromptProvider } from "../../prompt/index.ts";
 import { ContextWordsProvider, contextChinese } from "../core/words.tsx";
-import { Segments } from "../parts/fields.tsx";
 import { contextEnglish } from "../window/english.ts";
 import { ContextBreakdown } from "../window/breakdown.tsx";
 import { ContextGauge, type ContextAside, type ContextCompaction } from "../window/gauge.tsx";
 import type { ContextUsage } from "../window/types.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 type Known = "parts" | "partial" | "all" | "total" | "estimate" | "tight" | "full" | "size" | "none";

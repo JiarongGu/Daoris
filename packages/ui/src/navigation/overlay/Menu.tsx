@@ -34,7 +34,8 @@ const useLevel = () => {
   return level;
 };
 
-const itemsOf = (panel: HTMLElement | null) => panel ? [...panel.querySelectorAll<HTMLElement>('[data-du-nav-item]:not([aria-disabled="true"])')] : [];
+/** The items the keyboard walks. One that cannot be used but says why is walked too, so the reason is found. */
+const itemsOf = (panel: HTMLElement | null) => panel ? [...panel.querySelectorAll<HTMLElement>('[data-du-nav-item]:not([aria-disabled="true"]:not([data-reason]))')] : [];
 const words = (item: HTMLElement) => item.querySelector("[data-du-nav-words]")?.textContent ?? item.textContent;
 
 type Entering = "first" | "last" | "panel" | "none";
@@ -71,6 +72,14 @@ function MenuPanel({ open, close, entering, root, back, aside, panel, label, lab
   if (!open && sub) setSub(null);
   const leave = useEvent(root), across = useEvent((by: 1 | -1) => aside?.(by)), beside = !!aside;
   const level = useMemo<Level>(() => ({ close: leave, panel, sub, open: setSub, way, aside: beside ? across : undefined }), [leave, panel, sub, across, beside]);
+
+  // A menu left open behind another window would answer the first press on the way back.
+  useEffect(() => {
+    if (!open || back) return;
+    const gone = () => leave("gone");
+    window.addEventListener("blur", gone);
+    return () => window.removeEventListener("blur", gone);
+  }, [open, back, leave]);
 
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const own = panel.current;
@@ -166,28 +175,41 @@ export function Menu({ trigger, open: held, defaultOpen = false, onOpenChange, l
   </>;
 }
 
+/** Where a menu opens: beside an element or a box, or at a point. */
+export type MenuPlace = Box | Element | { x: number; y: number };
+
 export interface MenuAtProps {
-  /** A point, a box or an element. Null keeps it closed. */
-  at: Box | Element | null;
+  /** Null keeps it closed. */
+  at: MenuPlace | null;
   onClose: (reason: DismissReason) => void;
   label?: string;
   /** Whether the keyboard asked for it: then its first item is chosen at once. */
   keyed?: boolean;
   from?: () => Element | null | undefined;
+  align?: Align;
   size?: Size;
   children?: ReactNode;
   entries?: MenuEntryList;
 }
 
 /** A menu at a place, held by the caller. One of these serves a list of a thousand rows. */
-export function MenuAt({ at, onClose, label, keyed, from, size, children, entries }: MenuAtProps) {
+export function MenuAt({ at, onClose, label, keyed, from, align = "start", size, children, entries }: MenuAtProps) {
   const own = useSize(size), panel = useRef<HTMLDivElement>(null);
   const kept = useRef({ at, children, entries });
   // What it showed stays while it goes.
   if (at) kept.current = { at, children, entries };
-  const { current } = kept, point = current.at != null && !("getBoundingClientRect" in current.at);
-  return <MenuPanel open={!!at} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => kept.current.at} from={from} panel={panel} label={label}
-    side="bottom" align="start" gap={point ? 2 : 6} offset={point ? 2 : 0} size={own}>
+  const { current } = kept, point = current.at != null && !("getBoundingClientRect" in current.at), gone = useEvent(() => onClose("gone"));
+  // A pointer's menu belongs to what lies under that point. When that scrolls away, the menu would speak of something else.
+  useEffect(() => {
+    if (!at || "getBoundingClientRect" in at) return;
+    const under = document.elementsFromPoint(at.x, at.y).find(node => !node.closest("[data-du-nav-host]"));
+    const scrolled = ({ target }: Event) => { if (target instanceof Node && under && target.contains(under)) gone(); };
+    window.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    window.addEventListener("resize", gone);
+    return () => { window.removeEventListener("scroll", scrolled, { capture: true }); window.removeEventListener("resize", gone); };
+  }, [at, gone]);
+  return <MenuPanel open={!!at} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => { const to = kept.current.at; return to && !("getBoundingClientRect" in to) && !("width" in to) ? { ...to, width: 0, height: 0 } : to; }} from={from} panel={panel} label={label}
+    side="bottom" align={align} gap={point ? 2 : 6} offset={point ? 2 : 0} size={own}>
     {current.entries ? <MenuEntries entries={current.entries} /> : current.children}
   </MenuPanel>;
 }
@@ -237,6 +259,8 @@ export interface MenuItemProps {
   trailing?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  /** Why it cannot be used now. It is told in place of the description, and the keyboard still comes by. */
+  disabledReason?: string;
   href?: string;
   /** Keep the menu open after it is chosen. Preventing the default in `onSelect` does the same. */
   keepOpen?: boolean;
@@ -244,8 +268,8 @@ export interface MenuItemProps {
   className?: string;
 }
 
-function useItem(disabled: boolean | undefined) {
-  const level = useLevel(), wait = useRef<ReturnType<typeof setTimeout>>(undefined);
+function useItem(off: boolean | undefined, reason?: string) {
+  const level = useLevel(), wait = useRef<ReturnType<typeof setTimeout>>(undefined), disabled = off && !reason;
   useEffect(() => () => clearTimeout(wait.current), []);
   const take = (node: HTMLElement) => {
     level.way.current = null;
@@ -277,10 +301,10 @@ const Body = ({ mark, icon, children, description, trailing }: { mark?: ReactNod
   {trailing && <span className="du-navigation-menu-trailing">{trailing}</span>}
 </>;
 
-export function MenuItem({ children, icon, description, shortcut, trailing, danger, disabled, href, keepOpen, onSelect, className }: MenuItemProps) {
-  const { level, pointer } = useItem(disabled);
+export function MenuItem({ children, icon, description, shortcut, trailing, danger, disabledReason, disabled = !!disabledReason, href, keepOpen, onSelect, className }: MenuItemProps) {
+  const { level, pointer } = useItem(disabled, disabledReason);
   const shared = {
-    ...pointer, role: "menuitem", tabIndex: -1, "data-du-nav-item": "", "data-danger": danger ? "" : undefined, "aria-disabled": disabled || undefined,
+    ...pointer, role: "menuitem", tabIndex: -1, "data-du-nav-item": "", "data-danger": danger ? "" : undefined, "aria-disabled": disabled || undefined, "data-reason": disabledReason ? "" : undefined,
     "aria-keyshortcuts": ariaShortcut(shortcut), className: cx("du-navigation-menu-item", className),
     onClick: (event: MouseEvent) => {
       if (disabled) { event.preventDefault(); return; }
@@ -288,32 +312,32 @@ export function MenuItem({ children, icon, description, shortcut, trailing, dang
       if (!keepOpen && (href || !event.defaultPrevented)) level.close("select");
     },
   };
-  const body = <Body icon={icon} description={description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>;
+  const body = <Body icon={icon} description={disabledReason ?? description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>;
   return href ? <a {...shared} href={disabled ? undefined : href}>{body}</a> : <button type="button" {...shared}>{body}</button>;
 }
 
 export interface MenuCheckItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger"> {
   checked: boolean | "mixed";
-  onCheckedChange?: (checked: boolean) => void;
+  onChange?: (checked: boolean) => void;
 }
 
-export function MenuCheckItem({ checked, onCheckedChange, children, icon, description, shortcut, trailing, disabled, keepOpen, className }: MenuCheckItemProps) {
-  const { level, pointer } = useItem(disabled);
-  return <button type="button" {...pointer} role="menuitemcheckbox" tabIndex={-1} data-du-nav-item="" aria-checked={checked} aria-disabled={disabled || undefined}
+export function MenuCheckItem({ checked, onChange: onCheckedChange, children, icon, description, shortcut, trailing, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuCheckItemProps) {
+  const { level, pointer } = useItem(disabled, disabledReason);
+  return <button type="button" {...pointer} role="menuitemcheckbox" tabIndex={-1} data-du-nav-item="" aria-checked={checked} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)}
     onClick={() => { if (disabled) return; onCheckedChange?.(checked !== true); if (!keepOpen) level.close("select"); }}>
-    <Body mark={checked === "mixed" ? <Icon name="minus" /> : checked && <Icon name="check" />} icon={icon} description={description}
+    <Body mark={checked === "mixed" ? <Icon name="minus" /> : checked && <Icon name="check" />} icon={icon} description={disabledReason ?? description}
       trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
   </button>;
 }
 
 const Choice = createContext<{ value: string | undefined; choose: (value: string) => void }>({ value: undefined, choose: () => {} });
 
-export interface MenuRadioGroupProps { label?: string; value?: string; onValueChange?: (value: string) => void; children: ReactNode }
+export interface MenuRadioGroupProps { label?: string; value?: string; onChange?: (value: string) => void; children: ReactNode }
 
 /** One of several. The menu opens with the one in force chosen. */
-export function MenuRadioGroup({ label, value, onValueChange, children }: MenuRadioGroupProps) {
-  const choose = useEvent((next: string) => { if (next !== value) onValueChange?.(next); }), id = useId();
+export function MenuRadioGroup({ label, value, onChange, children }: MenuRadioGroupProps) {
+  const choose = useEvent((next: string) => { if (next !== value) onChange?.(next); }), id = useId();
   return <Choice value={useMemo(() => ({ value, choose }), [value, choose])}>
     <div role="group" aria-labelledby={label ? id : undefined}>{label && <div id={id} className="du-navigation-menu-label">{label}</div>}{children}</div>
   </Choice>;
@@ -321,11 +345,11 @@ export function MenuRadioGroup({ label, value, onValueChange, children }: MenuRa
 
 export interface MenuRadioItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger"> { value: string }
 
-export function MenuRadioItem({ value, children, icon, description, shortcut, trailing, disabled, keepOpen, className }: MenuRadioItemProps) {
-  const { level, pointer } = useItem(disabled), group = useContext(Choice), on = group.value === value;
-  return <button type="button" {...pointer} role="menuitemradio" tabIndex={-1} data-du-nav-item="" data-current={on ? "" : undefined} aria-checked={on} aria-disabled={disabled || undefined}
+export function MenuRadioItem({ value, children, icon, description, shortcut, trailing, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuRadioItemProps) {
+  const { level, pointer } = useItem(disabled, disabledReason), group = useContext(Choice), on = group.value === value;
+  return <button type="button" {...pointer} role="menuitemradio" tabIndex={-1} data-du-nav-item="" data-current={on ? "" : undefined} aria-checked={on} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)} onClick={() => { if (disabled) return; group.choose(value); if (!keepOpen) level.close("select"); }}>
-    <Body mark={on && <Icon name="check" />} icon={icon} description={description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
+    <Body mark={on && <Icon name="check" />} icon={icon} description={disabledReason ?? description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
   </button>;
 }
 
@@ -382,15 +406,43 @@ export function MenuSub({ label, icon, description, disabled, children, entries 
   </>;
 }
 
+/** One thing that can be done. */
+export interface MenuAction {
+  type?: "item";
+  id: string;
+  label: string;
+  icon?: IconLike;
+  description?: ReactNode;
+  shortcut?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+  /** Present, it is a box to tick. */
+  checked?: boolean;
+  keepOpen?: boolean;
+  onSelect?: () => void;
+  /** A menu inside this one. */
+  entries?: MenuEntryList;
+}
+
 export type MenuEntry =
-  | { type?: "item"; id: string; label: string; icon?: IconLike; description?: string; shortcut?: string; danger?: boolean; disabled?: boolean;
-      /** Present, it is a box to tick. */
-      checked?: boolean; keepOpen?: boolean; onSelect?: () => void; entries?: MenuEntryList }
+  | MenuAction
+  /** One of several, the one in force marked. */
+  | { type: "choice"; id: string; label?: string; value: string | undefined; options: readonly MenuOption[]; onChange: (value: string) => void }
   | { type: "separator" }
-  | { type: "label"; label: string };
+  | { type: "label"; label: ReactNode };
+
+export interface MenuOption<T extends string = string> { value: T; label: string; description?: ReactNode; icon?: IconLike; disabledReason?: string }
 
 /** An item can be left out in place: `canDelete && { … }`. */
 export type MenuEntryList = readonly (MenuEntry | false | null | undefined)[];
+
+/** Whether anything in it can be done. A list of lines and headings is not worth a button. */
+export const hasActions = (entries: MenuEntryList | undefined): boolean => !!entries?.some(entry => entry && entry.type !== "separator" && entry.type !== "label");
+
+/** Entries whose caller hears which was chosen, whatever each does itself. */
+export const listening = (entries: MenuEntryList, onPick: (action: MenuAction) => void): MenuEntryList => entries.map(entry => !entry || entry.type && entry.type !== "item" ? entry
+  : { ...entry, onSelect: () => { entry.onSelect?.(); onPick(entry); }, entries: entry.entries && listening(entry.entries, onPick) });
 
 /** Items given as data. Lines that would stand first, last or twice are left out, so a caller can leave items away freely. */
 export function MenuEntries({ entries }: { entries: MenuEntryList }) {
@@ -401,11 +453,14 @@ export function MenuEntries({ entries }: { entries: MenuEntryList }) {
       return at > 0 && more && all[at - 1]?.type !== "separator" ? <MenuSeparator key={at} /> : null;
     }
     if (entry.type === "label") return <div key={at} className="du-navigation-menu-label">{entry.label}</div>;
-    const { id, label, icon, description, shortcut, danger, disabled, checked, keepOpen, onSelect, entries: inner } = entry;
+    if (entry.type === "choice") return <MenuRadioGroup key={entry.id} label={entry.label} value={entry.value} onChange={entry.onChange}>
+      {entry.options.map(option => <MenuRadioItem key={option.value} value={option.value} icon={option.icon} description={option.description} disabledReason={option.disabledReason}>{option.label}</MenuRadioItem>)}
+    </MenuRadioGroup>;
+    const { id, label, icon, description, shortcut, danger, disabledReason, disabled = !!disabledReason, checked, keepOpen, onSelect, entries: inner } = entry;
     if (inner) return <MenuSub key={id} label={label} icon={icon} description={description} disabled={disabled} entries={inner} />;
     return checked === undefined
-      ? <MenuItem key={id} icon={icon} description={description} shortcut={shortcut} danger={danger} disabled={disabled} keepOpen={keepOpen} onSelect={() => onSelect?.()}>{label}</MenuItem>
-      : <MenuCheckItem key={id} icon={icon} description={description} shortcut={shortcut} disabled={disabled} keepOpen={keepOpen} checked={checked} onCheckedChange={() => onSelect?.()}>{label}</MenuCheckItem>;
+      ? <MenuItem key={id} icon={icon} description={description} shortcut={shortcut} danger={danger} disabled={disabled} disabledReason={disabledReason} keepOpen={keepOpen} onSelect={() => onSelect?.()}>{label}</MenuItem>
+      : <MenuCheckItem key={id} icon={icon} description={description} shortcut={shortcut} disabled={disabled} disabledReason={disabledReason} keepOpen={keepOpen} checked={checked} onChange={() => onSelect?.()}>{label}</MenuCheckItem>;
   })}</>;
 }
 

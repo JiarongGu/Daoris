@@ -48,12 +48,6 @@ textarea.du-artifacts-input { min-height: 68px; resize: vertical; }
 .du-artifacts-range:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---- 开关 ---- */
-.du-artifacts-switch { position: relative; flex: none; width: 34px; height: 20px; padding: 0; border: 0; border-radius: var(--du-radius); background-color: var(--du-line-strong); cursor: pointer; transition: background-color var(--du-normal) var(--du-ease); }
-.du-artifacts-switch > span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background-color: var(--du-paper); box-shadow: var(--du-shadow-1); transition: transform var(--du-normal) var(--du-ease); }
-.du-artifacts-switch[aria-checked="true"] { background-color: var(--du-accent); }
-.du-artifacts-switch[aria-checked="true"] > span { transform: translateX(14px); }
-.du-artifacts-switch:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 2px; }
-.du-artifacts-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---- 下拉 ---- */
 .du-artifacts-select { position: relative; display: flex; align-items: center; min-width: 0; }
@@ -78,21 +72,4 @@ textarea.du-artifacts-input { min-height: 68px; resize: vertical; }
 .du-artifacts-colors-own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ---- 带说明的选项 ---- */
-.du-artifacts-options { display: flex; flex-direction: column; gap: var(--du-space-1h); }
-.du-artifacts-option { display: flex; align-items: center; gap: var(--du-space-3); width: 100%; padding: var(--du-space-2h) var(--du-space-3h) var(--du-space-2h) var(--du-space-3); border: 1px solid var(--du-line); border-radius: var(--du-radius); background-color: transparent; color: var(--du-ink); cursor: pointer; font: inherit; font-size: var(--du-text-sm); line-height: var(--du-leading-normal); text-align: start; transition: border-color var(--du-fast), background-color var(--du-fast); }
-.du-artifacts-option:hover:not([aria-disabled], :disabled) { background-color: var(--du-hover); }
-.du-artifacts-option[aria-checked="true"] { border-color: var(--du-accent); background-color: color-mix(in srgb, var(--du-accent) 5%, transparent); }
-.du-artifacts-option:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
 .du-artifacts-option:is([aria-disabled], :disabled) { color: var(--du-disabled); cursor: not-allowed; }
-.du-artifacts-option-icon { display: inline-flex; flex: none; color: var(--du-subtle); }
-.du-artifacts-option[aria-checked="true"] .du-artifacts-option-icon { color: var(--du-accent); }
-.du-artifacts-option-text { flex: 1; min-width: 0; }
-.du-artifacts-option-text small { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); }
-.du-artifacts-option-dot { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--du-line-strong); border-radius: 50%; }
-.du-artifacts-option[aria-checked="true"] .du-artifacts-option-dot { border: 5px solid var(--du-accent); }
-
-@media (forced-colors: active) {
-  .du-artifacts-switch { border: 1px solid ButtonText; }
-  .du-artifacts-switch > span { background-color: ButtonText; }
-  .du-artifacts-option[aria-checked="true"] { outline: 2px solid Highlight; }
-}

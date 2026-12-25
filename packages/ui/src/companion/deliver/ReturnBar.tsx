@@ -1,5 +1,6 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Button, Callout, Clamp, ConfirmButton, CopyButton, cx, Icon, IconButton, InlineMessage, Menu, Spinner, useActing, type MenuEntry } from "../base.ts";
+import { Button, Callout, Clamp, ConfirmButton, CopyButton, cx, Icon, IconButton, InlineMessage, Menu, Spinner, useActing } from "../base.ts";
 import type { Handled, ReturnDelivery, ReturnWay, SourceApp } from "../types.ts";
 import { useCompanionWords } from "../words.tsx";
 import { SourceChip } from "../window/AppMark.tsx";
@@ -46,7 +47,7 @@ export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLo
   const name = target?.name ?? words.deliver.noSource;
   const [main, ...others] = ways;
   const run = (way: string, force = false) => { void acting.run(way, () => (force ? onReturn(way, { force }) : onReturn(way))); };
-  const entries = (list: readonly ReturnWay[]): MenuEntry[] => list.map((way) => ({
+  const entries = (list: readonly ReturnWay[]): MenuEntryList => list.map((way) => ({
     id: way.id, label: way.label, icon: way.icon, description: way.unavailable ?? way.detail, shortcut: way.shortcut, disabled: way.unavailable !== undefined, onSelect: () => run(way.id),
   }));
   const copy = <CopyButton value={text} variant="outline">{words.copy}</CopyButton>;

@@ -1,3 +1,4 @@
+import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Empty, ErrorState } from "../foundation/empty.tsx";
@@ -9,9 +10,8 @@ import "./history.css";
 import { hueVars } from "./columns.tsx";
 import { daysApart, formatBytes, formatDay, formatFullTime, formatTimeOfDay, formatWhen, toDate } from "./format.ts";
 import { composing, cx, useControlled, useNow } from "./hooks.ts";
-import { MenuButton } from "./menu.tsx";
-import type { FileMenuItem } from "./menu.tsx";
 import { Bones } from "./parts.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { FileHue, FileTime } from "./types.ts";
 
 export interface FileActor {
@@ -171,14 +171,15 @@ export function VersionHistory(props: VersionHistoryProps) {
     const isCurrent = index === 0;
     const picked = comparing.includes(version.id);
     const source = version.restoredFrom === undefined ? undefined : versions.find((other) => other.id === version.restoredFrom);
-    const items: FileMenuItem[] = [];
+    const items: MenuEntry[] = [];
     if (onOpen && !version.gone) items.push({ id: "open", label: "打开看看", icon: <Icon name="external" />, onSelect: () => onOpen(version) });
     if (onRestore && !isCurrent && !version.gone) items.push({ id: "restore", label: "恢复成这一版", icon: <Icon name="undo" />, onSelect: () => setAsking(version.id) });
     if (onCompare && !isCurrent && !version.gone && versions[0]) {
       const latest = versions[0];
       items.push({ id: "compare", label: "和现在的比", icon: <Icon name="columns" />, onSelect: () => onCompare(version, latest) });
     }
-    if (onName) items.push({ id: "name", label: version.name ? "改名字" : "给这一版起名", icon: <Icon name="edit" />, separated: items.length > 0, onSelect: () => setNaming(version.id) });
+    items.push({ type: "separator" });
+    if (onName) items.push({ id: "name", label: version.name ? "改名字" : "给这一版起名", icon: <Icon name="edit" />, onSelect: () => setNaming(version.id) });
     if (onPin) items.push({ id: "pin", label: version.pinned ? "不再一直留着" : "一直留着", icon: <Icon name="pin" />, onSelect: () => onPin(version, !version.pinned) });
     if (onDownload && !version.gone) items.push({ id: "download", label: "下载这一版", icon: <Icon name="download" />, onSelect: () => onDownload(version) });
 
@@ -256,7 +257,7 @@ export function VersionHistory(props: VersionHistoryProps) {
             </div>
           )}
         </div>
-        {restoringId === version.id ? <Spinner size="sm" label="正在恢复" /> : !choosing && items.length > 0 && <MenuButton label={`${version.name ?? formatFullTime(version.at)} 的操作`} items={items} align="end" size="sm" className="du-files-version-more" />}
+        {restoringId === version.id ? <Spinner size="sm" label="正在恢复" /> : !choosing && items.length > 0 && <MenuButton label={`${version.name ?? formatFullTime(version.at)} 的操作`} entries={items} align="end" size="sm" className="du-files-version-more" />}
       </div>
     );
   };

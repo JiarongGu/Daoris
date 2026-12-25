@@ -44,7 +44,7 @@ export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onD
             </div>
             {problem && <InlineMessage tone="danger">{problem}</InlineMessage>}
             {writable !== undefined && onWritableChange && state !== "ended" && (
-              <Switch size="sm" trailing checked={writable} onCheckedChange={(next) => onWritableChange(link, next)} label={words.links.write} description={words.links.writeDetail} />
+              <Switch size="sm" trailing checked={writable} onChange={(next) => onWritableChange(link, next)} label={words.links.write} description={words.links.writeDetail} />
             )}
           </li>
         );

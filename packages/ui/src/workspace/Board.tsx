@@ -11,9 +11,9 @@ import { useAction, useAnnouncer, useControlled, useLatest, useShift } from "./i
 import type { Landing } from "./internal/hooks.ts";
 import { clamp, hasModifier, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
 import { LiveRegion, Notice, Skeleton } from "./internal/Feedback.tsx";
-import { MenuButton } from "./internal/Menu.tsx";
-import type { MenuEntry } from "./internal/Menu.tsx";
 import "./styles/base.css";
+import type { MenuEntry, MenuEntryList } from "../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./styles/board.css";
 
 export interface BoardCardState {
@@ -44,7 +44,7 @@ export interface BoardProps<T extends { id: string }> {
   collapsed?: readonly string[];
   defaultCollapsed?: readonly string[];
   onCollapsedChange?: (ids: string[]) => void;
-  columnMenu?: (column: BoardColumn<T>) => readonly MenuEntry[];
+  columnMenu?: (column: BoardColumn<T>) => MenuEntryList;
   renderEmpty?: (column: BoardColumn<T>) => ReactNode;
   columnWidth?: number;
   /** 父级没有固定高度时，列最高多少，超过则列内滚动。 */
@@ -422,17 +422,18 @@ export function Board<T extends { id: string }>({
     const entries: MenuEntry[] = settled.filter((item) => item.id !== column.id).map((item) => {
       const move = { ...base, toColumn: item.id, toIndex: item.cards.length };
       const reason = whyNot(move);
-      return { id: `to-${item.id}`, label: `移到「${item.title}」`, hint: reason ?? undefined, disabled: reason !== null, onSelect: () => go(move) };
+      return { id: `to-${item.id}`, label: `移到「${item.title}」`, disabledReason: reason ?? undefined, onSelect: () => go(move) };
     });
     const last = column.cards.length - 1;
     const order: Array<[string, string, number]> = [["first", "移到最上", 0], ["up", "上移一位", index - 1], ["down", "下移一位", index + 1], ["last", "移到最下", last]];
     order.forEach(([id, text, toIndex], position) => {
       const move = { ...base, toColumn: column.id, toIndex };
       const off = toIndex < 0 || toIndex > last || toIndex === index || whyNot(move) !== null;
-      entries.push({ id, label: text, disabled: off, divider: position === 0, onSelect: () => go(move) });
+      if (position === 0) entries.push({ type: "separator" });
+      entries.push({ id, label: text, disabled: off, onSelect: () => go(move) });
     });
     return (
-      <MenuButton icon="more" label={`移动「${getCardLabel(card)}」`} title="移动" size="xs" entries={entries} disabled={isPending(card.id)} />
+      <MenuButton icon="more" label={`移动「${getCardLabel(card)}」`} hint="移动" size="xs" entries={entries} disabled={isPending(card.id)} />
     );
   };
 
@@ -538,7 +539,7 @@ export function Board<T extends { id: string }>({
                 <span className="du-workspace-column-tally" data-over={over || undefined} title={tallyText}>{tally}</span>
                 {column.locked && <LockedMark reason={column.locked} />}
                 <span className="du-workspace-column-tools">
-                  {menu.length > 0 && <MenuButton icon="more" label={`「${column.title}」的更多操作`} title="更多" size="xs" entries={menu} />}
+                  {menu.length > 0 && <MenuButton icon="more" label={`「${column.title}」的更多操作`} size="xs" entries={menu} />}
                   <IconButton size="xs" icon="chevronFirst" label={`收起「${column.title}」`} aria-expanded="true" onClick={() => setFolded([...folded, column.id])} />
                 </span>
               </header>

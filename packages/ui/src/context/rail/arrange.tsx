@@ -6,8 +6,8 @@ import { useControlled, useLatest } from "../../foundation/hooks.ts";
 import { enterLayer } from "../../foundation/layers.ts";
 import { isComposing } from "../../foundation/utils.ts";
 import { useContextWords } from "../core/words.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import "../parts/parts.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "./rail.css";
 
 /** 人自己排的样子，都按组的编号记。 */
@@ -167,9 +167,9 @@ export function useArranging(root: RefObject<HTMLElement | null>, children: Reac
   const foot = told && (
     <div className="du-context-rail-foot">
       <MenuButton size="xs" variant="ghost" align="start" label={told} entries={[
-        gone.length > 0 && { heading: words.show },
+        gone.length > 0 && { type: "label", label: words.show },
         ...gone.map(id => ({ id, label: title(id), icon: "eye" as const, onSelect: () => show(id) })),
-        gone.length > 0 && "line",
+        gone.length > 0 && { type: "separator" },
         { id: "", label: words.reset, icon: "undo", onSelect: reset },
       ]}>{told}</MenuButton>
     </div>
@@ -186,7 +186,7 @@ export function RailMenu({ id, title, needed, by }: { id: string; title: string;
         at > 0 && { id: "up", label: words.up, icon: "arrowUp", shortcut: "alt+up", onSelect: () => by.move(id, at - 1) },
         at >= 0 && at < by.shown.length - 1 && { id: "down", label: words.down, icon: "arrowDown", shortcut: "alt+down", onSelect: () => by.move(id, at + 1) },
         by.hidden.includes(id) ? { id: "show", label: words.show, icon: "eye", onSelect: () => by.show(id) }
-          : { id: "hide", label: words.hide, icon: "eyeOff", blocked: needed ? words.needed : undefined, onSelect: () => by.hide(id) },
+          : { id: "hide", label: words.hide, icon: "eyeOff", disabledReason: needed ? words.needed : undefined, onSelect: () => by.hide(id) },
       ]} />
     </span>
   );

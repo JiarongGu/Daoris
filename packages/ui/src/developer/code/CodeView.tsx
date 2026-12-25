@@ -20,11 +20,13 @@ import { useVirtualRows, type ScrollAlign } from "../hooks/virtual.ts";
 import { Blank, CodeSkeleton } from "../parts/controls.tsx";
 import { FindBar, GotoBar, selectedText, useFindState } from "../parts/find.tsx";
 import { LineText, type Mark } from "../parts/line.tsx";
-import { Menu, MenuButton, type MenuAnchor, type MenuEntry } from "../parts/menu.tsx";
+import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
 import { PickedBar, type LineAction } from "../parts/picked.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { MenuAt, type MenuEntry, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "../styles/code.css";
 
 export interface CodeDiagnostic {
@@ -132,7 +134,7 @@ export function CodeView(props: CodeViewProps) {
   const { copy } = useCopy();
   const find = useFindState();
   const [bar, setBar] = useState<"find" | "goto" | null>(null);
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; ranges: readonly LineRange[] } | null>(null);
+  const [menu, setMenu] = useState<{ anchor: MenuPlace; ranges: readonly LineRange[] } | null>(null);
 
   const lines = useMemo(() => value === "" ? [] : splitLines(value), [value]);
   const tokensAt = useHighlighter(lines, language);
@@ -407,19 +409,19 @@ export function CodeView(props: CodeViewProps) {
     const now = latest.current.chosen;
     return holdsLine(now, at) ? now : [{ start: at, end: at }];
   }, [latest]);
-  const openMenu = useCallback((anchor: MenuAnchor, line: number) => {
+  const openMenu = useCallback((anchor: MenuPlace, line: number) => {
     const ranges = rangesFor(line);
     setCursor((before) => before && before.head === line ? before : { anchor: line, head: line });
     setMenu({ anchor, ranges });
   }, [rangesFor]);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const menuItems = (ranges: readonly LineRange[]): MenuEntry[] => {
+  const menuItems = (ranges: readonly LineRange[]): MenuEntryList => {
     const own: MenuEntry[] = actions.map(({ onSelect, ...action }) => ({ ...action, onSelect: () => onSelect(ranges, textOf(ranges)) }));
     const place = `${path}:${formatRanges(ranges)}`;
     const count = countRanges(ranges);
     const fold = count === 1 && foldable ? folds.byStart.get(ranges[0].start - firstLine) : undefined;
     return [
-      ...own, ...(own.length ? ["separator" as const] : []),
+      ...own, ...(own.length ? [{ type: "separator" as const }] : []),
       { id: "copy", label: count === 1 ? words.copyLine : words.copyLines(count), icon: "copy", shortcut: "mod+c", onSelect: () => void copy(textOf(ranges)) },
       ...(path ? [{ id: "place", label: words.copyPlace, icon: "hash" as const, onSelect: () => void copy(place) }] : []),
       ...(fold ? [{
@@ -558,13 +560,13 @@ export function CodeView(props: CodeViewProps) {
             <CopyButton value={() => chosenCount ? textOf(chosen) : value} label={chosenCount ? words.copySelected : words.copyAll} />
             <MenuButton
               label={words.more}
-              items={[
+              entries={[
                 { id: "goto", label: words.gotoLine, icon: "hash", shortcut: "mod+g", disabled: empty, onSelect: () => setBar("goto") },
                 ...(foldable ? [
                   { id: "fold", label: words.foldAll, icon: "fold" as const, disabled: !folds.ranges.length, onSelect: foldAll },
                   { id: "unfold", label: words.unfoldAll, icon: "unfold" as const, disabled: !folded.size, onSelect: unfoldAll },
                 ] : []),
-                ...(path ? ["separator" as const, { id: "path", label: words.copyPath, icon: "copy" as const, onSelect: () => void copy(path) }] : []),
+                ...(path ? [{ type: "separator" as const }, { id: "path", label: words.copyPath, icon: "copy" as const, onSelect: () => void copy(path) }] : []),
               ]}
             />
           </div>
@@ -624,7 +626,8 @@ export function CodeView(props: CodeViewProps) {
           {partial.onMore && !partial.ahead && <Button size="sm" variant="ghost" busy={partial.busy} onClick={partial.onMore}>{words.loadMore}</Button>}
         </footer>
       )}
-      {menu && <Menu anchor={menu.anchor} items={menuItems(menu.ranges)} label={words.lineActions} onClose={closeMenu} header={menu.ranges.length > 1 ? words.pickedCount(countRanges(menu.ranges)) : words.lineRange(menu.ranges[0].start, menu.ranges[0].end)} />}
+      {menu && <MenuAt at={menu.anchor} label={words.lineActions} onClose={closeMenu}
+        entries={[{ type: "label", label: menu.ranges.length > 1 ? words.pickedCount(countRanges(menu.ranges)) : words.lineRange(menu.ranges[0].start, menu.ranges[0].end) }, ...menuItems(menu.ranges)]} />}
     </section>
   );
 }
@@ -652,7 +655,7 @@ interface CodeRowProps {
   blameFirst: boolean;
   onBlame?: (blame: LineBlame) => void;
   onFold: (line: number) => void;
-  onMenu: (anchor: MenuAnchor, line: number) => void;
+  onMenu: (anchor: MenuPlace, line: number) => void;
   onDrag: (event: PointerEvent) => void;
   measure?: (node: HTMLElement | null) => (() => void) | undefined;
 }

@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { SearchField } from "../forms/inputs/Text.tsx";
+import { listening } from "../navigation/overlay/Menu.tsx";
+import type { MenuAction } from "../navigation/overlay/Menu.tsx";
+import { useRef } from "react";
 import type { ReactNode, Ref } from "react";
-import { Spinner } from "../foundation/spinner.tsx";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
 import "./base.css";
 import "./navigate.css";
 import { describeSelection, kindLabel } from "./format.ts";
 import { FileGlyph } from "./glyph.tsx";
-import { composing, cx, useWidth } from "./hooks.ts";
-import { MenuButton } from "./menu.tsx";
-import type { FileMenuItem } from "./menu.tsx";
-import { Segments } from "./parts.tsx";
+import { cx, useWidth } from "./hooks.ts";
+import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../foundation/segments.tsx";
 import type { FileEntry, FileGrouping, FileKind, FileLayout, FileSort, FileSortKey, FileTileSize } from "./types.ts";
 
 const sortNames: Record<FileSortKey, string> = {
@@ -68,53 +70,49 @@ export function FileToolbar(props: FileToolbarProps) {
   const { layout = "grid", size = "md", sort, groupBy = "none", kinds = [], kindCounts, sortChoices = ["name", "modified", "size", "kind"] } = props;
   const { onLayoutChange, onSizeChange, onSortChange, onGroupChange, onKindsChange, onQueryChange } = props;
 
-  const sortItems: FileMenuItem[] = [];
+  const sortItems: MenuEntry[] = [];
   if (sort && onSortChange) {
     for (const key of sortChoices) sortItems.push({ id: `sort:${key}`, label: sortNames[key], checked: sort.key === key, keepOpen: true, onSelect: () => onSortChange({ key, direction: key === "modified" || key === "created" || key === "size" ? "desc" : "asc" }) });
     if (sort.key !== "manual") {
       const [up, down] = directions(sort.key);
-      sortItems.push({ id: "asc", label: up, checked: sort.direction === "asc", separated: true, keepOpen: true, onSelect: () => onSortChange({ ...sort, direction: "asc" }) });
+      sortItems.push({ type: "separator" });
+      sortItems.push({ id: "asc", label: up, checked: sort.direction === "asc", keepOpen: true, onSelect: () => onSortChange({ ...sort, direction: "asc" }) });
       sortItems.push({ id: "desc", label: down, checked: sort.direction === "desc", keepOpen: true, onSelect: () => onSortChange({ ...sort, direction: "desc" }) });
     }
   }
   if (onGroupChange) {
-    (Object.keys(groupNames) as FileGrouping[]).forEach((key, index) =>
-      sortItems.push({ id: `group:${key}`, label: groupNames[key], checked: groupBy === key, separated: index === 0, keepOpen: true, onSelect: () => onGroupChange(key) }),
+    sortItems.push({ type: "separator" });
+    (Object.keys(groupNames) as FileGrouping[]).forEach((key) =>
+      sortItems.push({ id: `group:${key}`, label: groupNames[key], checked: groupBy === key, keepOpen: true, onSelect: () => onGroupChange(key) }),
     );
   }
 
-  const kindItems: FileMenuItem[] = (Object.entries(kindCounts ?? {}) as [FileKind, number][]).map(([kind, count]) => ({
+  const kindItems: MenuEntry[] = (Object.entries(kindCounts ?? {}) as [FileKind, number][]).map(([kind, count]) => ({
     id: kind,
     label: kindLabel(kind),
     icon: <FileGlyph kind={kind} size={16} />,
-    hint: String(count),
+    description: String(count),
     checked: kinds.includes(kind),
     keepOpen: true,
     onSelect: () => onKindsChange?.(kinds.includes(kind) ? kinds.filter((other) => other !== kind) : [...kinds, kind]),
   }));
-  if (kinds.length > 0) kindItems.push({ id: "all", label: "全部类型", separated: true, icon: <Icon name="close" />, onSelect: () => onKindsChange?.([]) });
+  if (kinds.length > 0) kindItems.push({ type: "separator" }, { id: "all", label: "全部类型", icon: <Icon name="close" />, onSelect: () => onKindsChange?.([]) });
 
   return (
     <div role="toolbar" aria-label="查看方式" className={cx("du-files-root du-files-tools", props.className)}>
       {props.leading}
       {onQueryChange && (
-        <Search
-          query={props.query ?? ""}
-          onChange={onQueryChange}
-          busy={props.searching}
-          placeholder={props.searchPlaceholder ?? "在这里找"}
-          found={props.found}
-          inputRef={props.searchRef}
-        />
+        <SearchField size="sm" label={props.searchPlaceholder ?? "在这里找"} value={props.query ?? ""} onChange={onQueryChange} loading={props.searching} ref={props.searchRef}
+          end={props.query && props.found !== undefined ? <span role="status">{props.found} 项</span> : undefined} />
       )}
       <span className="du-files-tools-space" />
       {onKindsChange && kindItems.length > 0 && (
-        <MenuButton label="只看哪些类型" align="end" items={kindItems} icon="filter" variant={kinds.length > 0 ? "soft" : "ghost"} tone={kinds.length > 0 ? "accent" : undefined} className="du-files-tools-button" title="只看哪些类型">
+        <MenuButton label="只看哪些类型" align="end" entries={kindItems} icon="filter" variant={kinds.length > 0 ? "soft" : "ghost"} tone={kinds.length > 0 ? "accent" : undefined} hint="只看哪些类型">
           {kinds.length === 0 ? "类型" : kinds.length === 1 && kinds[0] ? kindLabel(kinds[0]) : `${kinds.length} 种类型`}
         </MenuButton>
       )}
       {sortItems.length > 0 && (
-        <MenuButton label="排序和分组" align="end" items={sortItems} icon="sort" className="du-files-tools-button" title="排序和分组">
+        <MenuButton label="排序和分组" align="end" entries={sortItems} icon="sort" variant="ghost" hint="排序和分组">
           {sort ? sortNames[sort.key] : groupNames[groupBy]}
         </MenuButton>
       )}
@@ -134,7 +132,7 @@ export function FileToolbar(props: FileToolbarProps) {
         </label>
       )}
       {onLayoutChange && (
-        <Segments
+        <Segments size="sm"
           label="布局"
           iconOnly
           value={layout}
@@ -151,66 +149,12 @@ export function FileToolbar(props: FileToolbarProps) {
   );
 }
 
-function Search({ query, onChange, busy, placeholder, found, inputRef }: { query: string; onChange: (query: string) => void; busy?: boolean; placeholder: string; found?: number; inputRef?: Ref<HTMLInputElement> }) {
-  /* 用输入法组字时先留在框里，组好了才发出去，免得按拼音搜一遍。 */
-  const [draft, setDraft] = useState(query);
-  const typing = useRef(false);
-  useEffect(() => {
-    if (!typing.current) setDraft(query);
-  }, [query]);
-  return (
-    <div className="du-files-search" role="search">
-      {busy ? <Spinner size="sm" /> : <Icon name="search" />}
-      <input
-        ref={inputRef}
-        type="text"
-        role="searchbox"
-        aria-label={placeholder}
-        placeholder={placeholder}
-        value={draft}
-        spellCheck={false}
-        onCompositionStart={() => {
-          typing.current = true;
-        }}
-        onCompositionEnd={(event) => {
-          typing.current = false;
-          setDraft(event.currentTarget.value);
-          onChange(event.currentTarget.value);
-        }}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          if (!typing.current) onChange(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (composing(event) || event.key !== "Escape" || draft === "") return;
-          event.preventDefault();
-          event.stopPropagation();
-          setDraft("");
-          onChange("");
-        }}
-      />
-      {query !== "" && found !== undefined && (
-        <span className="du-files-search-found" role="status">
-          {found} 项
-        </span>
-      )}
-      {draft !== "" && (
-        <IconButton icon="close" label="清除" size="xs" onClick={(event) => {
-            event.currentTarget.parentElement?.querySelector("input")?.focus();
-            setDraft("");
-            onChange("");
-          }} />
-      )}
-    </div>
-  );
-}
-
 export interface SelectionBarProps {
   /** 选中的项目。空的时候整条不画。 */
   entries: readonly FileEntry[];
   /** 一共有几项，用于“全选”。 */
   total?: number;
-  actions: readonly FileMenuItem[];
+  actions: readonly MenuAction[];
   onAction: (action: string, entries: readonly FileEntry[]) => void;
   onSelectAll?: () => void;
   onClear: () => void;
@@ -231,11 +175,11 @@ function Picked({ entries, total, actions, onAction, onSelectAll, onClear, class
 
   const all = actions.reduce((sum, action) => sum + span(action.label), 0);
   let room = all <= width ? width : width - 40;
-  const shown: FileMenuItem[] = [];
-  const rest: FileMenuItem[] = [];
+  const shown: MenuAction[] = [];
+  const rest: MenuAction[] = [];
   for (const action of actions) {
     room -= span(action.label);
-    if (rest.length === 0 && room >= 0 && !action.children) shown.push(action);
+    if (rest.length === 0 && room >= 0 && !action.entries) shown.push(action);
     else rest.push(action);
   }
 
@@ -252,14 +196,14 @@ function Picked({ entries, total, actions, onAction, onSelectAll, onClear, class
       )}
       <div ref={row} className="du-files-picked-actions">
         {shown.map((action) => (
-          <Button key={action.id} size="sm" variant="ghost" tone={action.danger ? "danger" : undefined} icon={action.icon} disabledReason={action.disabled ? action.hint : undefined} disabled={action.disabled} hint={action.hint} onClick={() => {
+          <Button key={action.id} size="sm" variant="ghost" tone={action.danger ? "danger" : undefined} icon={action.icon || undefined} disabledReason={action.disabledReason} disabled={action.disabled} hint={action.description} onClick={() => {
               action.onSelect?.();
               onAction(action.id, entries);
             }}>
             {action.label}
           </Button>
         ))}
-        {rest.length > 0 && <MenuButton size="sm" label="更多操作" align="end" items={rest} onSelect={(item) => onAction(item.id, entries)} />}
+        {rest.length > 0 && <MenuButton size="sm" label="更多操作" align="end" entries={listening(rest, (item) => onAction(item.id, entries))} />}
       </div>
     </div>
   );

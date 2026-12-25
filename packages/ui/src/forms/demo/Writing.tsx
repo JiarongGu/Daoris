@@ -40,7 +40,7 @@ export function RichDemo() {
           <RichEditor
             toolbar
             value={doc}
-            onValueChange={(next) => {
+            onChange={(next) => {
               setDoc(next);
               say("项目说明", `${next.length} 段`);
             }}
@@ -53,7 +53,7 @@ export function RichDemo() {
         </Field>
       </Block>
       <Block title="读出来的样子" wide>
-        <Segmented aria-label="显示方式" size="sm" value={view} onValueChange={setView} options={[{ value: "look", label: "显示" }, { value: "source", label: "Markdown" }]} />
+        <Segmented aria-label="显示方式" size="sm" value={view} onChange={setView} options={[{ value: "look", label: "显示" }, { value: "source", label: "Markdown" }]} />
         {view === "look"
           ? <RichText value={doc} onMention={(mention) => say("点了提及", mention.label)} onToggle={(block, at) => setDoc(doc.map((one, index) => (index === at ? { ...block, done: !block.done } : one)))} />
           : <pre className="du-forms-demo-source">{toMarkdown(doc)}</pre>}
@@ -108,7 +108,7 @@ export function AttachDemo() {
     <div className="du-forms-demo-grid">
       <Block title="附件编辑" about="改名、写说明、排序、裁图、改文本、暂停与重试。移除之后八秒内可以撤销。" wide>
         <div className="du-forms-demo-line">
-          <Segmented aria-label="排列" size="sm" value={layout} onValueChange={setLayout} options={[{ value: "list", label: "列表" }, { value: "grid", label: "网格" }]} />
+          <Segmented aria-label="排列" size="sm" value={layout} onChange={setLayout} options={[{ value: "list", label: "列表" }, { value: "grid", label: "网格" }]} />
           <Button size="sm" onClick={() => attachments.add([new File([new Uint8Array(0)], "空的.txt"), new File([new Uint8Array(21 * 1024 * 1024)], "太大的.zip")])}>放进两个不合格的</Button>
         </div>
         <AttachmentEditor attachments={attachments} layout={layout} captions={layout === "list"} aria-label="项目附件" />
@@ -152,9 +152,9 @@ export function ComposeDemo() {
   return (
     <div className="du-forms-demo-compose">
       <div className="du-forms-demo-line">
-        <Switch size="sm" checked={busy} onCheckedChange={setBusy} label="对方正在工作" />
-        <Switch size="sm" checked={fail} onCheckedChange={setFail} label="这次发不出去" />
-        <Switch size="sm" checked={byEnter} onCheckedChange={setByEnter} label="回车发送" />
+        <Switch size="sm" checked={busy} onChange={setBusy} label="对方正在工作" />
+        <Switch size="sm" checked={fail} onChange={setFail} label="这次发不出去" />
+        <Switch size="sm" checked={byEnter} onChange={setByEnter} label="回车发送" />
       </div>
       <div className="du-forms-demo-thread" role="log" aria-label="已发送">
         {sent.length ? sent.map((message, at) => (
@@ -166,7 +166,7 @@ export function ComposeDemo() {
       </div>
       <Composer
         value={doc}
-        onValueChange={setDoc}
+        onChange={setDoc}
         onSend={send}
         busy={busy}
         onStop={() => {
@@ -225,7 +225,7 @@ export function SelectionDemo() {
           nameOf={(item) => item.name}
           disabledOf={(item) => item.name === "旧版迁移"}
           value={picked}
-          onValueChange={(value, meta) => {
+          onChange={(value, meta) => {
             setPicked(value);
             say("选中的任务", value.length, meta);
           }}
@@ -246,7 +246,7 @@ export function SelectionDemo() {
           keyOf={idOf}
           nameOf={(item) => item.name}
           actions={() => null}
-          onValueChange={(value, meta) => say("框选", value.length, meta)}
+          onChange={(value, meta) => say("框选", value.length, meta)}
           renderItem={(item) => <><i className="du-forms-demo-swatch" style={{ background: `var(--du-hue-${(Number(item.id.slice(1)) % 8) + 1}-soft)` }} /><small>{item.name}</small></>}
         />
       </Block>

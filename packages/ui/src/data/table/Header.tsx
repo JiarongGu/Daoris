@@ -1,13 +1,13 @@
 import { useRef, type PointerEvent } from "react";
 import { Hint } from "../../foundation/hint.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { Tick } from "../core/controls.tsx";
 import { followPointer } from "../core/drag.ts";
 import type { DataWords } from "../core/words.tsx";
 import type { PlacedColumn } from "./layout.ts";
 import { cellStyle } from "./Row.tsx";
 import type { DataColumn, SortRule } from "./types.ts";
 import "../styles/base.css";
+import { CheckInput } from "../../foundation/check.tsx";
 import "../styles/table.css";
 
 export interface HeaderCellProps<Row> {
@@ -37,7 +37,7 @@ export function HeaderCell<Row>({ place, id, index, active, sort, chosen, draggi
     "data-pin": place.region === "center" ? undefined : place.region, "data-edge": place.edge || undefined, "data-active": active || undefined, style: cellStyle(place),
   };
   if (!column) return <div {...shared} aria-label={place.special === "select" ? w.selectAll : place.special === "actions" ? w.rowActions : w.rowDetail} onClick={place.special === "select" ? onSelectAll : undefined}>
-    {place.special === "select" && <Tick checked={chosen === "all"} mixed={chosen === "some"} readOnly tabIndex={-1} label={w.selectAll} />}
+    {place.special === "select" && <CheckInput checked={chosen === "all"} mixed={chosen === "some"} readOnly tabIndex={-1} aria-label={w.selectAll} />}
   </div>;
 
   const rule = sort.find((item) => item.key === column.key);

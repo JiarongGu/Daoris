@@ -4,9 +4,9 @@ import { GuidanceComposer, type GuidanceReach } from "../instructions/guidance.t
 import { InstructionEditor } from "../instructions/editor.tsx";
 import { InstructionStack } from "../instructions/stack.tsx";
 import { RevisionHistory } from "../parts/history.tsx";
-import { Segments } from "../parts/fields.tsx";
 import type { Revision } from "../core/types.ts";
 import { ago, day, instructionText, layers, me, su, writer } from "./data.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import { Piece, useStand } from "./kit.tsx";
 
 const reaches: GuidanceReach[] = [

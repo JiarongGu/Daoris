@@ -134,7 +134,7 @@ export function Shelf({ label, groups: given, current, findAt = 14, empty, waiti
   return (
     <div ref={root} role="group" aria-label={label} className="du-outputs-list du-outputs-shelf" aria-busy={waiting || undefined} data-finds={all.length > 0 || undefined}
       onPointerEnter={(event) => point(event.pointerType === "mouse")} onPointerLeave={() => point(false)} onFocus={stops.onFocus} onKeyDown={onKeyDown}>
-      {findable && <div ref={finder} className="du-outputs-shelf-find" onBlur={() => { if (query === "") ask(false); }}><SearchField size="sm" value={query} onValueChange={(next) => find(next)} placeholder={finding} aria-label={finding} /></div>}
+      {findable && <div ref={finder} className="du-outputs-shelf-find" onBlur={() => { if (query === "") ask(false); }}><SearchField size="sm" value={query} onChange={(next) => find(next)} label={finding} /></div>}
       {found ? <>
         <p className="du-outputs-shelf-note" role="status">{hits ? words.found(hits) : words.notFound(query.trim())}</p>
         {found.map(({ id, title, items }) => <section key={id} className="du-outputs-section" aria-label={title}>

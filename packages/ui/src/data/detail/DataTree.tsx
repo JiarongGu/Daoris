@@ -2,11 +2,11 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "r
 import { IconButton, CopyButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { cx, isComposing, writeClipboard } from "../../foundation/utils.ts";
-import { SearchBox } from "../core/controls.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { useDataWords } from "../core/words.tsx";
 import "../styles/base.css";
 import "../styles/table.css";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/panel.css";
 
 export interface DataTreeProps {
@@ -99,7 +99,7 @@ export function DataTree({ label, value, depth = 1, height = 320, search = true,
   };
   const current = lines[at];
   return <div className={cx("du-data-json", className)}>
-    <div className="du-data-json-head">{search ? <SearchBox small value={query} onChange={(next) => { setQuery(next); setTurned(new Map()); }} /> : <strong>{label}</strong>}{found && <span className="du-data-quiet" role="status">{w.items(found.hits.size)}</span>}
+    <div className="du-data-json-head">{search ? <SearchField size="sm" value={query} onChange={(next) => { setQuery(next); setTurned(new Map()); }} /> : <strong>{label}</strong>}{found && <span className="du-data-quiet" role="status">{w.items(found.hits.size)}</span>}
       <IconButton size="xs" icon="plus" label={w.expandAll} onClick={() => all(true)} /><IconButton size="xs" icon="minus" label={w.collapseAll} onClick={() => all(false)} /><CopyButton size="xs" value={() => JSON.stringify(value, null, 2)} label={w.copyValue} /></div>
     <div ref={scroller} className="du-data-json-scroll" style={{ maxHeight: height }} role="tree" tabIndex={0} aria-label={label} aria-activedescendant={at >= 0 ? `${label}-${at}` : undefined} onScroll={virtual.onScroll} onKeyDown={keyed}>
       <div style={{ height: virtual.total, position: "relative" }}>{virtual.indexes.map((index) => {

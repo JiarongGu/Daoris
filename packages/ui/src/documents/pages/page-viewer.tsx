@@ -6,9 +6,9 @@ import { Button, IconButton } from "../../foundation/button.tsx";
 import { useControlled, useElementSize, useLatest } from "../../foundation/hooks.ts";
 import { clamp, commandKey, cx, prefersStill } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
-import { Segments } from "../parts/segments.tsx";
 import { useDocumentWords } from "../words.tsx";
 import { PageJump, stepZoom, ZoomControl, zoomSteps, type ZoomLevel } from "./zoom.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./page-viewer.css";
 
 export interface PageSize {
@@ -288,7 +288,7 @@ export function PageViewer({
           <span className="du-documents-viewer-space" />
           <ZoomControl value={zoom} scale={scale} onChange={(next) => zoomTo(next)} />
           <span className="du-documents-viewer-space" />
-          <Segments label={words.layout} value={layout} onChange={setLayout} options={[
+          <Segments size="sm" label={words.layout} value={layout} onChange={setLayout} options={[
             { value: "continuous", label: words.layoutContinuous }, { value: "spread", label: words.layoutSpread }, { value: "single", label: words.layoutSingle },
           ]} />
           <IconButton size="sm" icon="redo" label={words.rotate} onClick={() => setRotation(((rotation + 90) % 360) as Rotation)} />

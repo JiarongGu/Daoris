@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useMemo, useRef, useState, type ReactN
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
 import type { LoadStatus } from "../core/types.ts";
-import { Segments } from "../parts/fields.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 
 /* 示例自己的小工具：假装有一个宿主，会花一点时间，也会按要求失败一次。 */
 export type Stage = "ready" | "loading" | "error" | "empty";

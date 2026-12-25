@@ -193,7 +193,7 @@ export function ComposerBox({ className, children, onDrop, ref, ...rest }: Compo
   );
 }
 
-export interface ComposerEditorProps extends Omit<PromptEditorProps, "value" | "defaultValue" | "onValueChange" | "onPasteFiles" | "onPasteText" | "ref" | "readOnly" | "disabled" | "panelAnchor"> {
+export interface ComposerEditorProps extends Omit<PromptEditorProps, "value" | "defaultValue" | "onChange" | "onPasteFiles" | "onPasteText" | "ref" | "readOnly" | "disabled" | "panelAnchor"> {
   /** 收下一段长文字，通常变成一张附件卡片。给了它，长文字才会问。返回 false 就照常插入。 */
   onLongText?: (text: string) => void | false;
   /** 多长算长，默认 2000 字或 40 行。 */
@@ -210,7 +210,7 @@ export function ComposerEditor({ onLongText, longText, onKeyDown, placeholder, c
   const running = activity === "running" || activity === "stopping";
   const over = composer.limit !== undefined && composer.length > composer.limit;
   return (
-    <PromptEditor {...rest} ref={refs} value={composer.draft} onValueChange={(draft, meta) => composer.setDraft(draft, meta.reason, meta.from)}
+    <PromptEditor {...rest} ref={refs} value={composer.draft} onChange={(draft, meta) => composer.setDraft(draft, meta.reason, meta.from)}
       disabled={composer.disabled} readOnly={composer.sending} invalid={over} panelAnchor={composer.box} panelSide={rest.panelSide ?? (variant === "hero" ? "bottom" : "top")}
       placeholder={mode?.placeholder ?? placeholder ?? words.editor.placeholder} code={mode?.code ?? code ?? false} sources={mode ? nothing : rest.sources ?? nothing}
       minLines={minLines ?? (variant === "hero" ? 2 : 1)} maxLines={maxLines ?? (variant === "compact" ? 5 : 10)} enterHint={sendKey === "enter" && !touch ? "send" : "enter"}

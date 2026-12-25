@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { Select, Switch } from "../core/controls.tsx";
+import { Select } from "../core/controls.tsx";
 import { formatBytes, hostOf } from "../core/format.ts";
 import { Button, ConfirmButton, CopyButton, cx, Icon, IconButton, renderIcon, useSharedWords, type IconName, type IconSource, Badge } from "../core/foundation.ts";
-import { Dialog, Menu, Popover } from "../core/overlay.tsx";
-import { EmptyState, Meter, Notice, Segmented, Time } from "../core/parts.tsx";
+import { Dialog, Popover } from "../core/overlay.tsx";
+import { EmptyState, Meter, Notice, Time } from "../core/parts.tsx";
 import type { When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/parts.css";
 import "./app.css";
+import { Menu } from "../../navigation/overlay/Menu.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { Switch } from "../../forms/choice/Choice.tsx";
 import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";
@@ -142,7 +145,7 @@ export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExpo
           <Meter label={t.app.space} value={used / quota} tone={used / quota > 0.9 ? "danger" : "accent"} />
         </div>
       )}
-      <Segmented block label={t.app.whose} value={scope} onChange={setScope} options={[{ value: "mine", label: t.app.mine }, { value: "shared", label: t.app.shared }]} />
+      <Segments size="sm" block label={t.app.whose} value={scope} onChange={setScope} options={[{ value: "mine", label: t.app.mine }, { value: "shared", label: t.app.shared }]} />
       {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
       {shown.length === 0 ? <p className="du-artifacts-quiet">{t.app.noData}</p> : (
         <ul>
@@ -264,6 +267,6 @@ export function QuickExport({ label, formats, onExport, onMore }: QuickExportPro
   const act = useAct(onExport);
   return (
     <Menu label={label ?? t.export.title} align="end" trigger={<Button size="sm" icon="download" trailing="chevronDown" busy={act.busy} hint={act.problem}>{label ?? t.export.title}</Button>}
-      entries={[...formats.map((format) => ({ ...format, onSelect: () => act.run(format.id) })), "line", onMore && { id: "more-options", label: t.export.more, icon: "sliders" as const, onSelect: onMore }]} />
+      entries={[...formats.map((format) => ({ ...format, onSelect: () => act.run(format.id) })), { type: "separator" }, onMore && { id: "more-options", label: t.export.more, icon: "sliders" as const, onSelect: onMore }]} />
   );
 }

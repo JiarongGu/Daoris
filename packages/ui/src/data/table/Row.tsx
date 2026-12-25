@@ -1,12 +1,12 @@
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { Tick } from "../core/controls.tsx";
 import type { DataWords } from "../core/words.tsx";
 import { CellEdit, type EditState } from "./CellEdit.tsx";
 import { textOf, type TableItem } from "./items.ts";
 import type { PlacedColumn, TableLayout } from "./layout.ts";
 import "../styles/base.css";
+import { CheckInput } from "../../foundation/check.tsx";
 import "../styles/table.css";
 
 export function cellStyle<Row>(place: PlacedColumn<Row>): CSSProperties {
@@ -65,7 +65,7 @@ function RowView<Row>(props: RowProps<Row>) {
   const group = item.kind === "group";
 
   const content = (place: PlacedColumn<Row>): ReactNode => {
-    if (place.special === "select") return group ? null : <Tick checked={selected} disabled={!selectable} readOnly tabIndex={-1} label={w.selectRow} />;
+    if (place.special === "select") return group ? null : <CheckInput checked={selected} disabled={!selectable} readOnly tabIndex={-1} aria-label={w.selectRow} />;
     if (place.special === "expand") return group ? null : <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={expanded} aria-label={w.rowDetail}><Icon name="chevronRight" size="sm" /></button>;
     if (place.special === "actions") return group ? null : <button type="button" className="du-data-row-more" tabIndex={-1} aria-haspopup="menu" aria-label={w.rowActions}><Icon name="more" /></button>;
     const column = place.column!;

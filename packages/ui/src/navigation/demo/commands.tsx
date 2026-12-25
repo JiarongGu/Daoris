@@ -37,7 +37,7 @@ function Inside() {
       <CommandPalette open={open} onOpenChange={setOpen} sources={sources} fallback={query => ({ id: "ask", title: `向助手提问「${query}」`, icon: "sparkle", run: () => say(`提问：${query}`) })} />
     </Piece>
     <Piece title="同一条命令的不同入口" note="名称、快捷键、可用状态和进行中都会一起变。">
-      <Toolbar label="文件" items={bar.map(entry => entry.type === "separator" || entry.type === "label" ? { type: "separator" } : { id: entry.id, label: entry.label, icon: entry.icon, words: !entry.icon, shortcut: entry.shortcut, pressed: entry.checked, disabled: entry.disabled, onSelect: entry.onSelect })} />
+      <Toolbar label="文件" items={bar.map(entry => entry.type && entry.type !== "item" ? { type: "separator" } : { id: entry.id, label: entry.label, icon: entry.icon, words: !entry.icon, shortcut: entry.shortcut, pressed: entry.checked, disabled: entry.disabled, onSelect: entry.onSelect })} />
       <Line><Menu label="文件" trigger={<Button size="sm">文件菜单</Button>}><MenuCommand id="file.save" /><MenuCommand id="file.all" /><MenuSeparator /><MenuCommand id="view.quiet" /><MenuCommand id="danger.clear" /></Menu></Line>
       <CommandScope><Local /></CommandScope>
     </Piece>

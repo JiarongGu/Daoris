@@ -1,3 +1,5 @@
+export { Switch } from "../forms/choice/Choice.tsx";
+export { Segments } from "../foundation/segments.tsx";
 /* 输入这一侧的全部公开内容。用法见 README.md。 */
 
 export * from "./types.ts";
@@ -37,7 +39,6 @@ export { OptionPicker, PlacePicker, type OptionPickerProps, type PlacePickerProp
 export { RecipientLine, RecipientParts, RecipientPicker, RecipientSeats, type Recipient, type RecipientLineProps, type RecipientMore, type RecipientPartsProps, type RecipientPickerProps, type RecipientSeatsProps } from "./pickers/RecipientPicker.tsx";
 export { ToolMenu, type ToolMenuProps } from "./pickers/ToolMenu.tsx";
 export { PickerChip, PromptChip, type ChipTone, type PickerChipProps, type PromptChipProps } from "./parts/chip.tsx";
-export { Segments, SwitchRow, type SegmentsProps, type SwitchRowProps } from "./parts/controls.tsx";
 export { EntryMenu, type EntryMenuProps } from "./parts/menu.tsx";
 
 export { PromptQueue, type PromptQueueProps } from "./queue/PromptQueue.tsx";
@@ -48,7 +49,7 @@ export { FollowUps, StarterPrompts, type FollowUpsProps, type StarterPromptsProp
 export { PromptHistory, type PromptHistoryProps } from "./suggest/History.tsx";
 export { PromptLibrary, TemplateForm, type PromptLibraryProps, type TemplateFormProps } from "./suggest/Library.tsx";
 export { fillTemplate, parseTemplate, type ParsedTemplate, type TemplateBlank, type TemplatePart } from "./suggest/template.ts";
-export { IntentSwitch, TaskFields, type IntentOption, type TaskField } from "./suggest/TaskFields.tsx";
+export { IntentSwitch, TaskFields, type TaskField } from "./suggest/TaskFields.tsx";
 export { ShortcutSheet, type ShortcutSheetProps } from "./suggest/ShortcutSheet.tsx";
 
 export { DictateButton, DictationPanel, type DictateButtonProps, type DictationPanelProps } from "./voice/Dictation.tsx";

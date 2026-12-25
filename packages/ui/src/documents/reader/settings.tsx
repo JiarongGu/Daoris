@@ -1,9 +1,12 @@
+import type { Leading } from "../article/article.tsx";
+import type { Measure } from "../article/article.tsx";
+import type { Typeface } from "../article/article.tsx";
 import type { HTMLAttributes, ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { clamp, cx } from "../../foundation/utils.ts";
-import type { ArticleLook, Leading, Measure, Typeface } from "../article/article.tsx";
-import { Segments } from "../parts/segments.tsx";
+import type { ArticleLook } from "../article/article.tsx";
 import { useDocumentWords } from "../words.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./settings.css";
 
 /** 读者自己的习惯。应用存下来，下次原样给回。 */
@@ -47,13 +50,13 @@ export function ReadingSettings({ value, onChange, paged = true, className, ...r
           <IconButton size="sm" icon="plus" label={words.larger} hint={false} disabled={value.scale >= textScales[textScales.length - 1]} onClick={() => set("scale", stepText(value.scale, 1))} />
         </div>
       ))}
-      {line(words.typeface, <Segments<Typeface> label={words.typeface} value={value.typeface} onChange={(next) => set("typeface", next)}
+      {line(words.typeface, <Segments<Typeface> size="sm" label={words.typeface} value={value.typeface} onChange={(next) => set("typeface", next)}
         options={[{ value: "sans", label: words.sans }, { value: "serif", label: words.serif, content: <span className="du-documents-settings-serif">{words.serif}</span> }]} />)}
-      {line(words.measure, <Segments<Measure> label={words.measure} value={value.measure} onChange={(next) => set("measure", next)}
+      {line(words.measure, <Segments<Measure> size="sm" label={words.measure} value={value.measure} onChange={(next) => set("measure", next)}
         options={[{ value: "narrow", label: words.narrow }, { value: "normal", label: words.normal }, { value: "wide", label: words.wide }]} />)}
-      {line(words.leading, <Segments<Leading> label={words.leading} value={value.leading} onChange={(next) => set("leading", next)}
+      {line(words.leading, <Segments<Leading> size="sm" label={words.leading} value={value.leading} onChange={(next) => set("leading", next)}
         options={[{ value: "tight", label: words.tight }, { value: "normal", label: words.normal }, { value: "loose", label: words.loose }]} />)}
-      {paged && line(words.mode, <Segments<ReadingPreferences["mode"]> label={words.mode} value={value.mode} onChange={(next) => set("mode", next)}
+      {paged && line(words.mode, <Segments<ReadingPreferences["mode"]> size="sm" label={words.mode} value={value.mode} onChange={(next) => set("mode", next)}
         options={[{ value: "scroll", label: words.modeScroll }, { value: "paged", label: words.modePaged }]} />)}
       <div className="du-documents-settings-checks">
         <label><input type="checkbox" checked={value.indent} onChange={(event) => set("indent", event.target.checked)} />{words.indent}</label>

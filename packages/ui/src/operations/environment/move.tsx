@@ -100,7 +100,7 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
               {!!stays?.length && <div><dt>{w.stays}</dt>{stays.map((one) => <dd key={one}>{one}</dd>)}</div>}
             </dl>
           ) : null}
-          <Checkbox checked={goOn} onCheckedChange={setGoOn} label={w.goOn} description={w.goOnDetail} />
+          <Checkbox checked={goOn} onChange={setGoOn} label={w.goOn} description={w.goOnDetail} />
         </>}
         <Problem>{act.problem && (act.from === "move" ? w.still(act.problem) : act.problem)}</Problem>
       </div>

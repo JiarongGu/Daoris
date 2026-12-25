@@ -76,8 +76,8 @@ export function Desk() {
     <DisplayProvider renderers={standard} displays={displays} place={place} onAction={(event) => { tell("onAction", `${event.display.title} · ${event.action}`); return act(event); }}
       onVisit={({ to, outside }) => { tell("onVisit", outside ? `在浏览器里打开 ${to}` : `去“${placeName(to)}”`); if (!outside && places.some((one) => one.id === to)) setPlace(to); return true; }}>
       <div className="du-displays-demo-tools">
-        <TabStrip label="会话" variant="soft" value={place} onValueChange={setPlace} items={places.map(({ id, name }) => ({ id, label: name }))} />
-        <TabStrip label="右边怎么排" variant="segment" size="sm" value={layout} onValueChange={(id) => setLayout(id as "list" | "tabs")} items={[{ id: "list", label: "一列" }, { id: "tabs", label: "一次一个" }]} />
+        <TabStrip label="会话" variant="soft" value={place} onChange={setPlace} items={places.map(({ id, name }) => ({ id, label: name }))} />
+        <TabStrip label="右边怎么排" variant="segment" size="sm" value={layout} onChange={(id) => setLayout(id as "list" | "tabs")} items={[{ id: "list", label: "一列" }, { id: "tabs", label: "一次一个" }]} />
         <ToggleButton size="sm" icon={running ? "pause" : "play"} pressed={!running} onPressedChange={(on) => setRunning(!on)}>暂停来源</ToggleButton>
       </div>
       <div className="du-displays-demo-desk">
@@ -93,7 +93,7 @@ export function Desk() {
         <aside className="du-displays-demo-side" aria-label="右侧">
           {layout === "list"
             ? <DisplaySlot name="side" onOpenChange={(_, { id, open, reason }) => tell("onOpenChange", `${open ? "打开" : "收起"} ${id}${reason === "escape" ? " · Esc" : ""}`)} />
-            : <DisplaySlot name="side">{(shown) => <DisplayTabs displays={shown} onValueChange={(id) => tell("onValueChange", id)} />}</DisplaySlot>}
+            : <DisplaySlot name="side">{(shown) => <DisplayTabs displays={shown} onChange={(id) => tell("onChange", id)} />}</DisplaySlot>}
         </aside>
       </div>
       <div className="du-displays-demo-rig">

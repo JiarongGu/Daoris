@@ -1,8 +1,9 @@
-import { useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { Switch } from "../../forms/choice/Choice.tsx";
+import { useId, useRef, type CSSProperties } from "react";
 import { useArtifactWords } from "../words.tsx";
-import { cx, Icon, IconButton, isComposing, renderIcon, useRoving, type IconSource } from "./foundation.ts";
-import { Segmented } from "./parts.tsx";
+import { cx, Icon, IconButton, isComposing, useRoving, type IconSource } from "./foundation.ts";
 import "../browser/browser.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "./controls.css";
 
 export type ControlValue = string | number | boolean;
@@ -114,7 +115,7 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
     return (
       <div className="du-artifacts-control">
         <div className="du-artifacts-control-head"><span>{control.label}</span>{reset}</div>
-        <Segmented label={control.label} value={String(value)} options={control.options.map((option) => ({ ...option, disabled }))} onChange={both} block />
+        <Segments size="sm" label={control.label} value={String(value)} options={control.options.map((option) => ({ ...option, disabled }))} onChange={both} block />
         {help}
       </div>
     );
@@ -164,22 +165,6 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
 
 /* ---------- 单个控件 ---------- */
 
-export interface SwitchProps {
-  id?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean | undefined;
-  label?: string;
-  "aria-describedby"?: string;
-}
-
-export function Switch({ id, checked, onChange, disabled, label, ...rest }: SwitchProps) {
-  return (
-    <button {...rest} {...(id ? { id } : {})} type="button" role="switch" aria-checked={checked} {...(label ? { "aria-label": label } : {})} disabled={disabled}
-      className="du-artifacts-switch" onClick={() => onChange(!checked)}><span /></button>
-  );
-}
-
 export function Select({ id, label, value, options, onChange, disabled, className, ...rest }: {
   id?: string; label?: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean | undefined; className?: string; "aria-describedby"?: string;
 }) {
@@ -193,31 +178,6 @@ export function Select({ id, label, value, options, onChange, disabled, classNam
   );
 }
 
-export interface OptionCard {
-  value: string;
-  label: string;
-  detail?: ReactNode;
-  icon?: IconSource;
-  disabledReason?: string | undefined;
-}
-
-/** 带说明的几选一，用在分享范围、导出格式这类要先看清楚再选的地方。 */
-export function OptionList({ label, value, options, onChange, disabled, className }: { label: string; value: string | undefined; options: readonly OptionCard[]; onChange: (value: string) => void; disabled?: boolean | undefined; className?: string }) {
-  const onKeyDown = useRoving({ selector: "[role=radio]", orientation: "both", onMove: (element) => element.click() });
-  const first = options.some((option) => option.value === value) ? value : options.find((option) => !option.disabledReason)?.value;
-  return (
-    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cx("du-artifacts-options", className)}>
-      {options.map((option) => (
-        <button key={option.value} type="button" role="radio" aria-checked={option.value === value} aria-disabled={Boolean(option.disabledReason) || undefined} disabled={disabled}
-          tabIndex={option.value === first ? 0 : -1} className="du-artifacts-option" onClick={() => { if (!option.disabledReason && option.value !== value) onChange(option.value); }}>
-          {option.icon && <span className="du-artifacts-option-icon">{renderIcon(option.icon, "lg")}</span>}
-          <span className="du-artifacts-option-text"><span>{option.label}</span>{(option.disabledReason || option.detail) && <small>{option.disabledReason ?? option.detail}</small>}</span>
-          <span aria-hidden="true" className="du-artifacts-option-dot" />
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function NumberBox({ id, label, value, min, max, step = 1, unit, disabled, onChange }: { id: string; label: string; value: number; min?: number | undefined; max?: number | undefined; step?: number | undefined; unit?: string | undefined; disabled?: boolean | undefined; onChange: (value: number) => void }) {
   const words = useArtifactWords();

@@ -814,9 +814,6 @@
   .du-canvas-handle::before { inset: calc(9px / var(--du-canvas-zoom)); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-}
-
 @media (forced-colors: active) {
   .du-canvas-card, .du-canvas-note, .du-canvas-topic, .du-canvas-toolbar, .du-canvas-edge-label { border: 1px solid CanvasText; }
   .du-canvas-node[data-selected] { outline-color: Highlight; }

@@ -1,4 +1,5 @@
 /** 终端长输出：跟着新行走，能找、能只看匹配行、能在错误之间跳，几十万行也只画眼前的。 */
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { announce } from "../../foundation/announce.ts";
 import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
@@ -12,11 +13,12 @@ import type { DeveloperSize } from "../core/text.ts";
 import { typing, useControlled } from "../hooks/basics.ts";
 import { Blank } from "../parts/controls.tsx";
 import { FindBar } from "../parts/find.tsx";
-import { MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import { Ruler, type RulerMark } from "../parts/ruler.tsx";
 import { useWords } from "../words.ts";
 import { TerminalText } from "./TerminalText.tsx";
 import "../styles/base.css";
+import type { MenuEntry } from "../../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "../styles/terminal.css";
 
 export type TerminalState = "idle" | "running" | "done" | "failed" | "stopped";
@@ -158,13 +160,13 @@ export function TerminalView(props: TerminalViewProps) {
     && <IconButton size={toolbar === "over" ? "xs" : "sm"} icon={expanded ? "shrink" : "expand"} label={expanded ? words.collapse : words.expandOutput} onClick={() => reading.expand(!expanded)} />;
   const only = (id: string, name: string, one: TerminalFilter): MenuEntry => ({ id, label: name, checked: filter === one, onSelect: () => reading.show(filter === one ? "all" : one) });
   const clear = props.onClear ?? (props.buffer ? () => buffer.clear() : undefined);
-  const options = (): MenuEntry[] => [
+  const options = (): MenuEntryList => [
     { id: "wrap", label: words.wrap, shortcut: "alt+z", checked: wrap, onSelect: () => reading.setWrap(!wrap) },
     ...(buffer.timed ? [{ id: "times", label: words.timestamps, checked: times, onSelect: () => setTimes(!timesOn) }] : []),
-    "separator",
+    { type: "separator" },
     only("problems", words.onlyProblems, "problems"),
     ...(buffer.split ? [only("stream", words.onlyErrorStream, "error-stream")] : []),
-    ...(onExport || clear ? ["separator" as const] : []),
+    ...(onExport || clear ? [{ type: "separator" as const }] : []),
     ...(onExport ? [{ id: "export", label: words.exportOutput, icon: "download" as const, onSelect: () => onExport(reading.text()) }] : []),
     ...(clear ? [{ id: "clear", label: words.clearOutput, icon: "trash" as const, onSelect: () => { clear(); reading.follow(true); } }] : []),
   ];
@@ -194,7 +196,7 @@ export function TerminalView(props: TerminalViewProps) {
                 <IconButton size="sm" icon="chevronDown" label={words.nextProblem} shortcut="e" onClick={() => step(1)} />
               </span>
             )}
-            {!empty && <>{long && searching}{copying}{growing}{long && <MenuButton label={words.viewOptions} items={options()} />}</>}
+            {!empty && <>{long && searching}{copying}{growing}{long && <MenuButton label={words.viewOptions} entries={options()} />}</>}
             {extras}
             {onStop && running && <Button size="sm" tone="danger" icon="stop" action={onStop}>{words.stop}</Button>}
           </div>

@@ -141,7 +141,7 @@ export function RichToolbar({ store, onLink, compact, className, children }: Ric
             placeholder={words.blockType}
             value={type}
             options={blocks.map(([value, label, icon, keys]) => ({ value, label: words[label], icon: <Icon name={icon} />, end: <Shortcut keys={keys} /> }))}
-            onValueChange={(next) => {
+            onChange={(next) => {
               if (next && next !== store.blockType()) store.setType(next);
               requestAnimationFrame(() => store.takeFocus?.());
             }}

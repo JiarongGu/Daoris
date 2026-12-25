@@ -10,8 +10,8 @@ import { PersonLine } from "./People.tsx";
 import { useAction } from "./internal/hooks.ts";
 import { Notice, Skeleton } from "./internal/Feedback.tsx";
 import { Floating } from "./internal/Floating.tsx";
-import { MenuButton } from "./internal/Menu.tsx";
 import "./styles/base.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./styles/people.css";
 
 export interface Duty {
@@ -104,17 +104,16 @@ export function Participants({
               <li key={person.id} className="du-workspace-participant" aria-busy={busy || undefined}>
                 <PersonLine person={person} tag={person.id === currentUserId ? "你" : undefined} note={person.activity} />
                 {!readOnly && onDutyChange && duties.length > 0 ? (
-                  <MenuButton label={`${person.name}的分工：${duty?.label ?? "未定"}`} className="du-workspace-status" disabled={busy} entries={duties.map((item) => ({
+                  <MenuButton label={`${person.name}的分工：${duty?.label ?? "未定"}`} variant="ghost" disabled={busy} entries={duties.map((item) => ({
                       id: item.value,
                       label: item.label,
-                      hint: item.hint,
+                      description: item.hint,
                       checked: item.value === person.duty,
                       onSelect: () => {
                         if (item.value !== person.duty) void action.run(person.id, () => onDutyChange(person.id, item.value));
                       },
                     }))}>
                     {duty?.label ?? "未定"}
-                    <Icon name="chevronDown" size="xs" />
                   </MenuButton>
                 ) : duty && <span className="du-workspace-duty">{duty.label}</span>}
                 {!readOnly && onRemove && (

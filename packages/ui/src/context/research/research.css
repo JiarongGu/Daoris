@@ -1,8 +1,5 @@
 .du-context-places { display: grid; gap: var(--du-space-3); margin: 0; padding: 0; border: 0; }
 .du-context-places > legend { margin-bottom: var(--du-space-2); padding: 0; font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); }
-.du-context-places > .du-context-check { align-items: flex-start; }
-.du-context-places > .du-context-check > span:first-of-type { margin-top: var(--du-space-1); }
-.du-context-places > .du-context-check > .du-context-faint { margin-top: 1px; }
 @container (min-width: 560px) { .du-context-places { grid-template-columns: 1fr 1fr; } .du-context-places > .du-context-field-error { grid-column: 1 / -1; } }
 
 .du-context-questions { display: grid; gap: var(--du-space-5); counter-reset: du-question; }

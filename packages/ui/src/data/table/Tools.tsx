@@ -2,12 +2,14 @@ import { useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
-import { MenuAct, SearchBox, Tick } from "../core/controls.tsx";
 import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { emptyView, orderedColumns, pinOf } from "./layout.ts";
 import type { DataColumn, DataTableView, Density } from "./types.ts";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { CheckInput } from "../../foundation/check.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/table.css";
 
 export interface DataTableToolsProps<Row> {
@@ -35,20 +37,20 @@ export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, 
   const first = view.sort[0], sorted = columns.find((column) => column.key === first?.key);
   return <div className={cx("du-data-tools", className)} role="toolbar" aria-label={w.table}>
     <div className="du-data-tools-lead">{children}</div>
-    {show.includes("sort") && <MenuAct label={w.sort} icon="sort" on={Boolean(first)} align="end" entries={[
+    {show.includes("sort") && <MenuButton label={w.sort} icon="sort" variant="ghost" trailing={false} tone={first ? "accent" : undefined} align="end" entries={[
       ...columns.filter((column) => column.sortable !== false).map((column) => {
         const rule = view.sort.find((item) => item.key === column.key);
-        return { key: column.key, label: column.title, checked: Boolean(rule), stay: true, hint: rule && <Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="sm" />,
+        return { id: column.key, label: column.title, checked: Boolean(rule), keepOpen: true, description: rule && <Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="sm" />,
           onSelect: () => change({ sort: !rule ? [{ key: column.key, direction: column.firstSort ?? "asc" }] : rule.direction === (column.firstSort ?? "asc") ? [{ key: column.key, direction: rule.direction === "asc" ? "desc" : "asc" }] : [] }) };
       }),
-      ...(first ? [{ key: ":clear", label: w.sortClear, checked: false, apart: true, onSelect: () => change({ sort: [] }) }] : []),
-    ]}>{sorted ? sorted.title : w.sort}</MenuAct>}
-    {show.includes("group") && groupable.length > 0 && <MenuAct label={w.groupBy} icon="layers" on={Boolean(grouped)} align="end" entries={[
-      { key: ":none", label: w.noGroup, checked: !grouped, onSelect: () => change({ groupBy: null }) },
-      ...groupable.map((column) => ({ key: column.key, label: column.title, checked: column === grouped, onSelect: () => change({ groupBy: column.key }) })),
-    ]}>{grouped ? grouped.title : w.groupBy}</MenuAct>}
+      ...(first ? [{ type: "separator" as const }, { id: ":clear", label: w.sortClear, checked: false, onSelect: () => change({ sort: [] }) }] : []),
+    ]}>{sorted ? sorted.title : w.sort}</MenuButton>}
+    {show.includes("group") && groupable.length > 0 && <MenuButton label={w.groupBy} icon="layers" variant="ghost" trailing={false} tone={grouped ? "accent" : undefined} align="end" entries={[
+      { id: ":none", label: w.noGroup, checked: !grouped, onSelect: () => change({ groupBy: null }) },
+      ...groupable.map((column) => ({ id: column.key, label: column.title, checked: column === grouped, onSelect: () => change({ groupBy: column.key }) })),
+    ]}>{grouped ? grouped.title : w.groupBy}</MenuButton>}
     {show.includes("columns") && <ColumnPicker columns={columns} view={view} onChange={change} onReset={() => onViewChange({ ...emptyView, ...defaultView })} />}
-    {show.includes("density") && <MenuAct bare label={w.density} icon={densityIcons[view.density]} align="end" entries={(["compact", "cozy", "roomy"] as const).map((density) => ({ key: density, label: w.densities[density], checked: view.density === density, onSelect: () => change({ density }) }))} />}
+    {show.includes("density") && <MenuButton label={w.density} icon={densityIcons[view.density]} align="end" entries={(["compact", "cozy", "roomy"] as const).map((density) => ({ id: density, label: w.densities[density], checked: view.density === density, onSelect: () => change({ density }) }))} />}
     {show.includes("export") && onExport && <IconButton size="sm" icon="download" label={w.exportCsv} onClick={onExport} />}
   </div>;
 }
@@ -69,11 +71,11 @@ function ColumnPicker<Row>({ columns, view, onChange, onReset }: { columns: read
   return <>
     <Button size="sm" variant="ghost" icon="columns" aria-haspopup="dialog" aria-expanded={anchor !== null} onClick={(event) => { setAnchor(anchor ? null : event.currentTarget); setQuery(""); }}>{w.columns}{shown.length < columns.length && <span className="du-data-count">{shown.length}/{columns.length}</span>}</Button>
     {anchor && <Float anchor={anchor} onClose={() => setAnchor(null)} label={w.columns} align="end" width={272} className="du-data-picker">
-      {columns.length > 8 && <SearchBox small value={query} onChange={setQuery} />}
+      {columns.length > 8 && <SearchField size="sm" value={query} onChange={setQuery} />}
       <ul>{found.map((column) => {
         const at = ordered.indexOf(column), visible = !view.hidden.includes(column.key), pin = pinOf(column, view);
         return <li key={column.key}>
-          <label><Tick checked={visible} disabled={column.hideable === false || (visible && shown.length === 1)} onChange={() => onChange({ hidden: visible ? [...view.hidden, column.key] : view.hidden.filter((key) => key !== column.key) })} /><span>{column.title}</span></label>
+          <label><CheckInput checked={visible} disabled={column.hideable === false || (visible && shown.length === 1)} onChange={() => onChange({ hidden: visible ? [...view.hidden, column.key] : view.hidden.filter((key) => key !== column.key) })} /><span>{column.title}</span></label>
           {!query && column.movable !== false && <span className="du-data-picker-acts" data-pinned={pin ? "" : undefined}>
             <IconButton size="xs" icon="chevronUp" label={w.moveUp} disabled={at === 0} onClick={() => shift(column.key, -1)} />
             <IconButton size="xs" icon="chevronDown" label={w.moveDown} disabled={at === ordered.length - 1} onClick={() => shift(column.key, 1)} />

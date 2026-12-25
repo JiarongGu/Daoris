@@ -12,10 +12,10 @@ import { daysApart, monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Marked, Meta, Moment, Notice, Section, Skeleton } from "../parts/basics.tsx";
-import { Segments } from "../parts/fields.tsx";
 import type { BriefItem, Milestone, MilestoneKind, RecallHit, RecallKind } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../rail/rail.css";
 
 export interface ContinuityBriefProps extends RootProps {

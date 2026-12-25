@@ -84,7 +84,7 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, aside, ...on }: Aler
   return (
     <div className="du-operations du-operations-alerts">
       <header>
-        <Segmented<AlertView> size="sm" aria-label={w.title} value={own} onValueChange={setOwn} options={[{ value: "all", label: w.all }, { value: "needs-you", label: asks.length ? `${w.asks} ${asks.length}` : w.asks }, { value: "unread", label: unread.length ? `${w.unread} ${unread.length}` : w.unread }]} />
+        <Segmented<AlertView> size="sm" aria-label={w.title} value={own} onChange={setOwn} options={[{ value: "all", label: w.all }, { value: "needs-you", label: asks.length ? `${w.asks} ${asks.length}` : w.asks }, { value: "unread", label: unread.length ? `${w.unread} ${unread.length}` : w.unread }]} />
         <span />
         {onQuiet && <IconButton size="sm" icon={quiet ? "bellOff" : "bell"} label={quiet ? w.quietOff : w.quietOn} pressed={!!quiet} busy={act.busy === "quiet"} onClick={() => act.run("quiet", () => onQuiet(!quiet))} />}
         {on.onRead && unread.length > 0 && <IconButton size="sm" icon="checkAll" label={w.readAll} busy={act.busy === "all"} onClick={() => act.run("all", () => on.onRead!(unread.map((one) => one.id), true))} />}

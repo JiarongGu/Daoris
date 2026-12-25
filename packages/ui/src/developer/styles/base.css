@@ -108,8 +108,6 @@
   margin-inline-start: auto;
 }
 
-.du-developer-tools > .du-developer-segments { margin-inline: var(--du-space-1); }
-
 .du-developer-glyph {
   font-family: var(--du-font-mono);
   font-size: var(--du-text-2xs);
@@ -133,67 +131,7 @@
 .du-developer-notice > .du-foundation-button { margin-inline-start: auto; }
 
 /* ---------- 小控件 ---------- */
-
-.du-developer-segments {
-  display: inline-flex;
-  flex: none;
-  gap: var(--du-space-half);
-  padding: var(--du-space-half);
-  border-radius: var(--du-radius-md);
-  background: var(--du-muted);
-}
-
-.du-developer-segments > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--du-space-1);
-  min-width: 26px;
-  height: 22px;
-  padding: 0 var(--du-space-2);
-  border-radius: var(--du-radius-sm);
-  color: var(--du-subtle);
-  font-size: var(--du-text-xs);
-  white-space: nowrap;
-  transition: background-color var(--du-fast) var(--du-ease), color var(--du-fast) var(--du-ease);
-}
-
-.du-developer-segments > button:hover:not(:disabled) { color: var(--du-ink); }
-.du-developer-segments > button:disabled { color: var(--du-disabled); cursor: not-allowed; }
-.du-developer-segments > button[aria-checked="true"] { background: var(--du-raised); box-shadow: var(--du-shadow-1); color: var(--du-ink); }
 .du-developer-segments > button:not(:has(> span)) { padding: 0 var(--du-space-1); }
-
-.du-developer-check {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--du-space-1h);
-  height: var(--du-control-xs);
-  padding: 0 var(--du-space-1h);
-  border-radius: var(--du-radius-sm);
-  color: var(--du-subtle);
-  cursor: pointer;
-  font-size: var(--du-text-xs);
-  white-space: nowrap;
-}
-
-.du-developer-check:hover { background: var(--du-hover); color: var(--du-ink); }
-.du-developer-check > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
-
-.du-developer-check-box {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--du-line-strong);
-  border-radius: var(--du-radius-xs);
-  color: transparent;
-  transition: background-color var(--du-fast), border-color var(--du-fast);
-}
-
-.du-developer-check > input:checked + .du-developer-check-box { border-color: var(--du-accent); background: var(--du-accent); color: var(--du-on-accent); }
-.du-developer-check > input:focus-visible + .du-developer-check-box { outline: 2px solid var(--du-accent); outline-offset: 2px; }
 
 .du-developer-chip {
   display: inline-flex;
@@ -368,7 +306,6 @@
 
 /* ---------- 菜单与面板 ---------- */
 
-.du-developer-menu,
 .du-developer-panel {
   position: fixed;
   inset: auto;
@@ -381,30 +318,6 @@
   font-size: var(--du-text-sm);
   animation: var(--du-motion-rise);
 }
-
-.du-developer-menu { min-width: 184px; max-width: 320px; max-height: min(420px, 80vh); padding: var(--du-space-1); overflow: auto; border-radius: var(--du-radius); }
-.du-developer-menu-header { padding: var(--du-space-1) var(--du-space-2) var(--du-space-1); color: var(--du-faint); font-size: var(--du-text-xs); }
-.du-developer-menu > hr { height: 1px; margin: var(--du-space-1) var(--du-space-2); border: 0; background: var(--du-line); }
-
-.du-developer-menu > button {
-  display: flex;
-  align-items: center;
-  gap: var(--du-space-2);
-  width: 100%;
-  min-height: var(--du-row-md);
-  padding: var(--du-space-1) var(--du-space-2);
-  border-radius: var(--du-radius-md);
-}
-
-.du-developer-menu > button:focus { outline: none; background: var(--du-hover); }
-.du-developer-menu > button:focus-visible { background: var(--du-active); }
-.du-developer-menu > button:disabled { color: var(--du-disabled); cursor: default; }
-.du-developer-menu > button[data-danger]:not(:disabled) { color: var(--du-danger); }
-.du-developer-menu-icon { display: grid; flex: none; place-items: center; width: var(--du-icon-md); color: var(--du-subtle); }
-.du-developer-menu > button[data-danger] .du-developer-menu-icon,
-.du-developer-menu > button:disabled .du-developer-menu-icon { color: inherit; }
-.du-developer-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-developer-menu .du-foundation-shortcut { color: var(--du-faint); font-size: var(--du-text-xs); }
 
 .du-developer-panel { width: max-content; max-width: min(400px, calc(100vw - 16px)); max-height: 84vh; padding: var(--du-space-3h); overflow: auto; border-radius: var(--du-radius-lg); }
 .du-developer-panel:focus { outline: none; }

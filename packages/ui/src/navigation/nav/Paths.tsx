@@ -138,7 +138,7 @@ export interface OutlineProps {
   /** What scrolls. Each item's `id` is the id of an element in it. */
   scroll?: RefObject<HTMLElement | null>;
   value?: string | null;
-  onValueChange?: (id: string) => void;
+  onChange?: (id: string) => void;
   /** `ticks` keeps to a few short lines at the edge and shows the words when it is looked at: for a long conversation. */
   variant?: "list" | "ticks";
   label?: string;
@@ -149,7 +149,7 @@ export interface OutlineProps {
 }
 
 /** The parts of a long page. It follows the reading, and a press goes there. */
-export function Outline({ items, scroll, value: held, onValueChange, variant = "list", label, inset = 12, size, className }: OutlineProps) {
+export function Outline({ items, scroll, value: held, onChange: onValueChange, variant = "list", label, inset = 12, size, className }: OutlineProps) {
   const labels = useLabels(), own = useSize(size), root = useRef<HTMLElement>(null), [value, setValue] = useControlled<string | null>(held, items[0]?.id ?? null, next => { if (next) onValueChange?.(next); });
   const going = useRef(0), ids = items.map(item => item.id).join("\n");
   const find = (id: string) => (scroll?.current ?? document).querySelector<HTMLElement>("#" + CSS.escape(id));

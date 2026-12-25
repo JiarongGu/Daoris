@@ -5,7 +5,6 @@ import { composing, cx, stride, useAction, useLatest, useSize } from "./core/hoo
 import { previewText } from "@daoris/documents";
 import { Problem } from "./parts/bar";
 import { StateMark } from "./parts/mark";
-import { MoreMenu, type MenuEntry } from "./parts/menu";
 import { ParticipantMark, ParticipantStack } from "./parts/person";
 import { readingLine } from "./core/follow";
 import { headingsIn, sectionsOf } from "./core/sections";
@@ -16,6 +15,8 @@ import { askedRoom } from "./reading";
 import { useReadingWords } from "./reading-words";
 import type { ConversationEntry, ConversationSize, Handled, Participant, RunState } from "./types";
 import "./base.css";
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./conversation.css";
 
 export interface ConversationHeaderProps {
@@ -29,7 +30,7 @@ export interface ConversationHeaderProps {
   onRename?: (title: string) => Handled;
   /** 给了就显示返回按钮，适合窄屏。 */
   onBack?: () => void;
-  menu?: MenuEntry[];
+  menu?: MenuEntryList;
   /** 放在菜单前面的内容。 */
   children?: ReactNode;
   size?: ConversationSize;
@@ -58,7 +59,7 @@ export function NameField({ name, label, onSave, onClose }: { name: string; labe
 export function ConversationHeader({ title, detail, people = [], state, onRename, onBack, menu = [], children, size }: ConversationHeaderProps) {
   const words = useWords(), scale = useSize(size), say = words.header, [naming, setNaming] = useState(false), name = useRef<HTMLButtonElement>(null), back = useRef(false), shown = title || say.untitled, mark = state === "idle" || state === "done" ? undefined : state;
   useEffect(() => { if (!naming && back.current) { back.current = false; name.current?.focus(); } }, [naming]);
-  const entries: MenuEntry[] = [...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, keys: "F2", onSelect: () => setNaming(true) }] : [], ...menu];
+  const entries: MenuEntryList = [...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, shortcut: "F2", onSelect: () => setNaming(true) }] : [], ...menu];
   return <header className="du-conversation du-conversation-header" data-size={scale} onKeyDown={event => { if (event.key === "F2" && onRename && !naming) { event.preventDefault(); setNaming(true); } }}>
     {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
     {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size="sm" /> : <ParticipantMark who={people[0]!} size="md" label />}</span>}
@@ -67,7 +68,7 @@ export function ConversationHeader({ title, detail, people = [], state, onRename
         : <h2>{mark && <StateMark state={mark} label />}{onRename ? <button ref={name} type="button" title={say.rename} onClick={() => setNaming(true)}>{shown}</button> : <span title={shown}>{shown}</span>}</h2>}
       {detail && <div className="du-conversation-header-detail">{detail}</div>}
     </div>
-    <div className="du-conversation-header-acts">{children}<MoreMenu entries={entries} /></div>
+    <div className="du-conversation-header-acts">{children}<MenuButton entries={entries} /></div>
   </header>;
 }
 

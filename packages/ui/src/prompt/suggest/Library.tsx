@@ -3,11 +3,11 @@ import { TextField } from "../../forms/inputs/Text.tsx";
 import { Button, TextButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { OptionList } from "../core/options.tsx";
-import { Segments } from "../parts/controls.tsx";
 import type { PromptTemplate } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { fillTemplate, parseTemplate } from "./template.ts";
 import "../styles/pickers.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/suggest.css";
 
 export interface TemplateFormProps {
@@ -30,8 +30,8 @@ export function TemplateForm({ template, onUse, onBack }: TemplateFormProps) {
       <div className="du-prompt-template-body">
         {parsed.blanks.map((blank, i) => (
           <div key={blank.name} className="du-prompt-template-blank"><span>{blank.name}</span>
-            {blank.options.length > 0 && blank.options.length <= 5 ? <Segments size="sm" label={blank.name} value={values[blank.name]} options={blank.options.map(option => ({ id: option, label: option }))} onChange={value => set(blank.name, value)} />
-              : <TextField size="sm" aria-label={blank.name} placeholder={blank.options.length ? words.list(blank.options) : words.library.blank} value={values[blank.name] ?? ""} onValueChange={value => set(blank.name, value)} {...(i === 0 ? { "data-autofocus": "" } : {})} />}
+            {blank.options.length > 0 && blank.options.length <= 5 ? <Segments size="sm" label={blank.name} value={values[blank.name]} options={blank.options.map(option => ({ value: option, label: option }))} onChange={value => set(blank.name, value)} />
+              : <TextField size="sm" aria-label={blank.name} placeholder={blank.options.length ? words.list(blank.options) : words.library.blank} value={values[blank.name] ?? ""} onChange={value => set(blank.name, value)} {...(i === 0 ? { "data-autofocus": "" } : {})} />}
           </div>
         ))}
         <p className="du-prompt-template-result" aria-label={words.library.result}>

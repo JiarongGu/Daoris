@@ -1,14 +1,13 @@
 import type { Meta } from "@storybook/react-vite";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../foundation/button.tsx";
-import { Segments } from "./controls.tsx";
 import { brokenPicture, manyPictures, pictures, uncoloured } from "./demo/pictures.ts";
 import { brokenSound, chapters, cues as firstCues, englishTrack, length, notes, sample, seaDay, type Sample } from "./demo/sound.ts";
 import {
-  Album, AssetCard, AssetPreview, AudioPlayer, Compare, Cropper, describeFile, formatBytes, formatCaptions, formatTime, Lightbox, MarkerList,
-  mediaEnglish, MediaWordsProvider, parseCaptions, Picture, releaseAsset, Transcript, useMediaDeck, useMediaWords, VideoPlayer, ZoomPane,
-  type AlbumLayout, type CropValue, type Cue, type Marker, type MediaAsset, type Span,
+Album, AssetCard, AssetPreview, AudioPlayer, Compare, Cropper, describeFile, formatBytes, formatCaptions, formatTime, Lightbox, MarkerList, parseCaptions, Picture, releaseAsset, Transcript, useMediaDeck, useMediaWords, VideoPlayer, ZoomPane,
+type AlbumLayout, type CropValue, type Cue, type Marker, type MediaAsset, type Span
 } from "./index.ts";
+import { Segments } from "../foundation/segments.tsx";
 import "./demo/demo.css";
 
 export default {
@@ -95,9 +94,9 @@ function Pictures() {
       </Part>
       <Part title="相册" note="勾选一张后，单击就是继续勾选；Shift 连选，Ctrl A 全选，方向键走动，空格勾选，回车打开。"
         tools={<>
-          <Segments label="排法" value={layout} onChange={setLayout}
+          <Segments size="sm" label="排法" value={layout} onChange={setLayout}
             options={[{ value: "justified", label: "等高" }, { value: "masonry", label: "等宽" }, { value: "grid", label: "方格" }]} />
-          <Segments label="状态" value={state} onChange={setState}
+          <Segments size="sm" label="状态" value={state} onChange={setState}
             options={[{ value: "ready", label: "九张" }, { value: "coming", label: "还在来" }, { value: "many", label: "四百张" }, { value: "empty", label: "空" }]} />
         </>}>
         <Album key={state} label="沿海采风" items={items} layout={layout} size={layout === "justified" ? 176 : 190} pending={state === "coming" ? 5 : 0}
@@ -159,9 +158,9 @@ function Details() {
       </Part>
       <Part title="裁剪" note="拖框或拖把手，也可以直接写宽高。选中把手后方向键一次一个像素，Shift 一次十个。"
         tools={<>
-          <Segments label="用途" value={avatar ? "avatar" : "photo"} onChange={(value) => { setAvatar(value === "avatar"); setCrop(undefined); }}
+          <Segments size="sm" label="用途" value={avatar ? "avatar" : "photo"} onChange={(value) => { setAvatar(value === "avatar"); setCrop(undefined); }}
             options={[{ value: "photo", label: "照片" }, { value: "avatar", label: "头像" }]} />
-          <Segments label="图片" value={which} onChange={(id) => { setWhich(id); setCrop(undefined); }}
+          <Segments size="sm" label="图片" value={which} onChange={(id) => { setWhich(id); setCrop(undefined); }}
             options={[{ value: "bay", label: "横图" }, { value: "peak", label: "竖图" }, { value: "town", label: "方图" }]} />
           <Button size="sm" aria-pressed={refuse} tone={refuse ? "accent" : undefined} onClick={() => setRefuse(!refuse)}>让保存失败</Button>
         </>}>
@@ -216,7 +215,7 @@ function Audio() {
   return (
     <>
       <Part title="完整播放器" note="在波形上点一下跳转，拖一段来循环；Ctrl 滚动放大波形；标记可以直接拖。空格播放，J、L 跳十秒，N 加标记。"
-        tools={<Segments label="状态" value={state} onChange={setState}
+        tools={<Segments size="sm" label="状态" value={state} onChange={setState}
           options={[{ value: "ready", label: "正常" }, { value: "pending", label: "没准备好" }, { value: "broken", label: "打不开" }]} />}>
         <div className="du-media-demo-pair">
           <div className="du-media-demo-stack">
@@ -270,7 +269,7 @@ function Video() {
 
   return (
     <Part title="视频、章节与字幕稿" note="画面由代码按时间画出，声音在本机合成，两者同步。空格播放，F 全屏，C 字幕，N 加标记，逗号句号调速。"
-      tools={<Segments label="状态" value={state} onChange={setState}
+      tools={<Segments size="sm" label="状态" value={state} onChange={setState}
         options={[{ value: "ready", label: "正常" }, { value: "pending", label: "没准备好" }, { value: "broken", label: "打不开" }]} />}>
       <div className="du-media-demo-pair">
         <VideoPlayer deck={deck} title="海的一天" src={state === "pending" ? undefined : state === "broken" ? brokenSound : sound?.url} paint={state === "broken" ? undefined : seaDay}
@@ -348,7 +347,7 @@ function Assets() {
   return (
     <Part title="素材与预览" note="可以打开自己的图片、音频和视频，文件只在本机读取。"
       tools={<>
-        <Segments label="样式" value={layout} onChange={setLayout} options={[{ value: "tile", label: "卡片" }, { value: "row", label: "列表" }]} />
+        <Segments size="sm" label="样式" value={layout} onChange={setLayout} options={[{ value: "tile", label: "卡片" }, { value: "row", label: "列表" }]} />
         <Button size="sm" variant="solid" onClick={() => file.current?.click()}>打开文件</Button>
         {gone.length > 0 && <Button size="sm" onClick={() => setGone([])}>恢复示例</Button>}
         <input ref={file} type="file" multiple hidden accept="image/*,audio/*,video/*" onChange={(event) => {

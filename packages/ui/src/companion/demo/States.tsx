@@ -52,11 +52,11 @@ export function GatherStates() {
           onRefresh={async (item) => { await wait(600); setList((old) => old.map(({ problem: _, ...one }) => (one.id === item.id ? { ...one, state: "ready" as const, takenAt: Date.now() } : one))); }} />
       </Piece>
       <Piece title="窗口与范围" note="选一个或几个，再定取多大。受保护和最小化的照样列出来。">
-        <Segmented size="sm" aria-label="窗口列表的情形" value={state} onValueChange={setState} options={[{ value: "ready", label: "列好了" }, { value: "loading", label: "正在找" }, { value: "failed", label: "没列出来" }, { value: "permission", label: "还没许可" }]} />
+        <Segmented size="sm" aria-label="窗口列表的情形" value={state} onChange={setState} options={[{ value: "ready", label: "列好了" }, { value: "loading", label: "正在找" }, { value: "failed", label: "没列出来" }, { value: "permission", label: "还没许可" }]} />
         <WindowPicker targets={targets} state={state} followable onShare={() => wait(500)} onRefresh={async () => { await wait(500); setState("ready"); }} onGrant={() => setState("ready")} />
       </Piece>
       <Piece title="拖进来" note="从任务栏、窗口标题拖来的东西由宿主报告；文件、文字和网址网页自己收。">
-        <Segmented size="sm" aria-label="拖动的情形" value={drag} onValueChange={setDrag} options={Object.entries(drags).map(([value, [label]]) => ({ value, label }))} />
+        <Segmented size="sm" aria-label="拖动的情形" value={drag} onChange={setDrag} options={Object.entries(drags).map(([value, [label]]) => ({ value, label }))} />
         <DropIntake variant="panel" incoming={drags[drag]![1]} onDropped={() => wait(400)} />
       </Piece>
       <Piece title="连着的应用" note="一直看着的应用摆在明处，随时可以暂停、断开或不许写回。">
@@ -83,7 +83,7 @@ export function RewriteStates() {
         {said && <p role="status" className="du-companion-demo-said">{said}</p>}
       </Piece>
       <Piece wide title="放回来源" note="每一步都由宿主报告。放不回去时，结果总能复制走。">
-        <Segmented size="sm" aria-label="回送的情形" value={at} onValueChange={setAt} options={Object.entries(deliveries).map(([value, [label]]) => ({ value: value as ReturnDelivery["state"], label }))} />
+        <Segmented size="sm" aria-label="回送的情形" value={at} onChange={setAt} options={Object.entries(deliveries).map(([value, [label]]) => ({ value: value as ReturnDelivery["state"], label }))} />
         <ReturnBar target={apps.writer} ways={ways} delivery={deliveries[at][1]} text={results.p2!.short![0]!} onLocate={() => {}} onUndo={async () => { await wait(400); setAt("undone"); }}
           onReturn={async (_, options) => { setAt("sending"); await wait(700); setAt(options?.force || at !== "failed" ? "sent" : "ready"); }} />
       </Piece>
@@ -102,7 +102,7 @@ export function ReturnStates() {
     <CompanionWordsProvider words={english ? companionEnglish : companionChinese}>
       <div className="du-companion-demo-grid">
         <Piece title="收到外来的链接" note="链接谁都能写，所以先问一声。带来的文字全部摆出来，只进输入框。">
-          <Segmented size="sm" aria-label="链接的情形" value={gate} onValueChange={setGate} options={Object.entries(gates).map(([value, [label]]) => ({ value, label }))} />
+          <Segmented size="sm" aria-label="链接的情形" value={gate} onChange={setGate} options={Object.entries(gates).map(([value, [label]]) => ({ value, label }))} />
           <LinkGate key={gate} reading={readSessionLink(address, { schemes: ["demo"] })} {...props} onOpen={() => wait(900)} onNew={() => wait(500)} onFind={() => {}} onCancel={() => setGate("ask")} />
         </Piece>
         <Piece title="回到会话" note="停在哪里一眼看得到，地址可以贴到别处。">
@@ -118,7 +118,7 @@ export function ReturnStates() {
           <TrayPanel items={trayItems} shortcuts={trayKeys} onPausedChange={() => wait(400)} onOpen={() => {}} onAct={() => wait(400)} />
         </Piece>
       </div>
-      <Switch checked={english} onCheckedChange={setEnglish} label="换成英文" />
+      <Switch checked={english} onChange={setEnglish} label="换成英文" />
     </CompanionWordsProvider>
   );
 }

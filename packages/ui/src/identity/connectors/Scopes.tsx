@@ -34,7 +34,7 @@ export function ScopePicker({ scopes, value, onChange, granted, presets, disable
   return (
     <div className="du-identity-scopes" role="group" aria-label={label ?? w.title}>
       {presets && !fixed && <Segmented size="sm" aria-label={w.presets} value={preset?.id ?? "own"} options={[...presets.map((one) => ({ value: one.id, label: one.title })), { value: "own", label: w.own, disabled: !!preset }]}
-        onValueChange={(id: string) => { const next = presets.find((one) => one.id === id); if (next) onChange(settleScopes(scopes, addScopes(scopes, [], next.scopes))); }} />}
+        onChange={(id: string) => { const next = presets.find((one) => one.id === id); if (next) onChange(settleScopes(scopes, addScopes(scopes, [], next.scopes))); }} />}
       {groups.map(([group, list]) => {
         const open = list.filter((scope) => !scope.required && !scope.unavailable), on = open.filter((scope) => now.includes(scope.id)).length;
         return (
@@ -42,8 +42,8 @@ export function ScopePicker({ scopes, value, onChange, granted, presets, disable
             {group && (
               <header>
                 <h4 id={`${base}-${group}`}>{group}</h4>
-                {!fixed && open.length > 1 && <Checkbox size="sm" aria-label={w.allOf(group)} label={w.all} checked={on === open.length} indeterminate={on > 0 && on < open.length}
-                  onCheckedChange={() => onChange((on === open.length ? dropScopes : addScopes)(scopes, now, open.map((scope) => scope.id)))} />}
+                {!fixed && open.length > 1 && <Checkbox size="sm" aria-label={w.allOf(group)} label={w.all} checked={on === open.length} mixed={on > 0 && on < open.length}
+                  onChange={() => onChange((on === open.length ? dropScopes : addScopes)(scopes, now, open.map((scope) => scope.id)))} />}
               </header>
             )}
             <ul>
@@ -52,7 +52,7 @@ export function ScopePicker({ scopes, value, onChange, granted, presets, disable
                 const marks = change?.added.includes(id) ? "added" : change?.removed.includes(id) ? "removed" : undefined;
                 return (
                   <li key={id} data-picked={picked || undefined} data-change={marks}>
-                    <Checkbox checked={picked} disabled={fixed || scope.required || !!scope.unavailable} onCheckedChange={(next: boolean) => onChange?.((next ? addScopes : dropScopes)(scopes, now, [id]))}
+                    <Checkbox checked={picked} disabled={fixed || scope.required || !!scope.unavailable} onChange={(next: boolean) => onChange?.((next ? addScopes : dropScopes)(scopes, now, [id]))}
                       label={<span className="du-identity-scope-name">{scope.title}
                         {risk !== "read" && <Badge size="sm" tone={look.tone} icon={look.icon}>{w.risks[risk]}</Badge>}
                         {scope.required && <Badge size="sm" icon="lock">{w.required}</Badge>}

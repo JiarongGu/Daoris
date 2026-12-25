@@ -11,10 +11,12 @@ import { toTime } from "../core/time.ts";
 import type { Actor, Awaitable, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Marked, Meta, Moment, Notice, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
-import { Area, Check, Field, Input, SearchField } from "../parts/fields.tsx";
+import { Area, Field, Input } from "../parts/fields.tsx";
 import type { Claim, ConflictAnswer, PastAnswer, StandingAnswer } from "./types.ts";
 import "../parts/parts.css";
 import "./continuity.css";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../projects/projects.css";
 
 export interface ConflictResolverProps extends RootProps {
@@ -139,7 +141,7 @@ export function RepeatQuestion({ question, by, answers, why, onReuse, onAnswer, 
       {writing ? (
         <form className="du-context-stack" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); answer(); }} onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); answer(); } if (event.key === "Escape") { event.stopPropagation(); setWriting(false); } }}>
           <Field label={w.answer}>{(field) => <Area {...field} autoFocus value={text} onChange={(event) => setText(event.target.value)} />}</Field>
-          <div className="du-context-row du-context-wrap"><Check label={w.rememberNew} checked={always} onChange={setAlways}><span className="du-context-small">{w.rememberNew}</span></Check><span className="du-context-grow" /><Button size="sm" variant="ghost" onClick={() => setWriting(false)}>{common.cancel}</Button><Button size="sm" type="submit" variant="solid" disabled={!text.trim()} busy={task.pending}>{w.send}</Button></div>
+          <div className="du-context-row du-context-wrap"><Checkbox size="sm" label={w.rememberNew} checked={always} onChange={setAlways} /><span className="du-context-grow" /><Button size="sm" variant="ghost" onClick={() => setWriting(false)}>{common.cancel}</Button><Button size="sm" type="submit" variant="solid" disabled={!text.trim()} busy={task.pending}>{w.send}</Button></div>
         </form>
       ) : (
         <div className="du-context-actions du-context-end">

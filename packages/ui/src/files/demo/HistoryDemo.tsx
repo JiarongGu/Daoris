@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
 import { describeOperation, OperationHistory, UndoNotice, VersionHistory } from "../index.ts";
 import type { FileOperation, FileVersion } from "../index.ts";
-import { Segments } from "../parts.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import { ago, people, versions } from "./sample.ts";
 
 const operations: readonly FileOperation[] = [
@@ -34,7 +34,7 @@ export function HistoryDemo() {
   return (
     <>
       <div className="du-files-demo-bar">
-        <Segments
+        <Segments size="sm"
           label="历史的情形"
           value={state}
           onChange={setState}

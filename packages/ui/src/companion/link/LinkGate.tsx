@@ -80,7 +80,7 @@ export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew
         <div className="du-companion-link-draft">
           <span id={`${id}-draft`}>{words.link.draft}</span>
           <blockquote tabIndex={0} aria-labelledby={`${id}-draft`}>{draft}</blockquote>
-          {(state === "ask" || state === "opening") && <Checkbox checked={bring} disabled={opening} onCheckedChange={(on) => setWithout(on ? undefined : reading)} label={words.link.withDraft} description={words.link.draftNote} />}
+          {(state === "ask" || state === "opening") && <Checkbox checked={bring} disabled={opening} onChange={(on) => setWithout(on ? undefined : reading)} label={words.link.withDraft} description={words.link.draftNote} />}
         </div>
       )}
       <div className="du-companion-link-acts">{acts}</div>

@@ -18,7 +18,7 @@ import "../styles/select.css";
 export interface TokenFieldProps extends ControlProps {
   value?: readonly string[];
   defaultValue?: readonly string[];
-  onValueChange?: ValueChange<string[]>;
+  onChange?: ValueChange<string[]>;
   placeholder?: string;
   /** 建议；写建议以外的也可以 */
   options?: readonly Option<string>[];
@@ -38,7 +38,7 @@ export interface TokenFieldProps extends ControlProps {
 /** 一段一段地填：标签、邮箱、文件规则。中文逗号、顿号、分号也认；双击或回车可以改已有的一段。 */
 export function TokenField(props: TokenFieldProps) {
   const {
-    value, defaultValue, onValueChange, placeholder, options, load, tidy = (text) => text.trim(), check, max = Infinity,
+    value, defaultValue, onChange: onValueChange, placeholder, options, load, tidy = (text) => text.trim(), check, max = Infinity,
     splitOn = /[\n\t,，、;；]+/, className, start, ref, ...rest
   } = props;
   const words = useWords();

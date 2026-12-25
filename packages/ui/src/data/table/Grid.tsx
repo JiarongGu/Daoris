@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { GlyphDrawing } from "../../foundation/icon.tsx";
 import { useElementSize, useLatest } from "../../foundation/hooks.ts";
 import { isComposing, reasonOf, writeClipboard } from "../../foundation/utils.ts";
-import { MenuFloat, type Anchor, type MenuEntry } from "../core/float.tsx";
+import { type Anchor } from "../core/float.tsx";
 import { Say } from "../core/controls.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { toCsv, toTsv } from "./csv.ts";
@@ -15,6 +15,7 @@ import { MoreLine, TableNotice, TableSkeleton, useLoadMore } from "./Notice.tsx"
 import { cellStyle, lineUp, TableRow } from "./Row.tsx";
 import type { DataColumn, DataTableHandle } from "./types.ts";
 import "../styles/base.css";
+import { MenuAt, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "../styles/table.css";
 
 const summaryHeight = 38, moreHeight = 48;
@@ -295,20 +296,20 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
     hold(over && box && over.dataset.col !== key ? { key, target: over.dataset.col!, after: event.clientX > box.left + box.width / 2 } : { key });
   });
 
-  const columnEntries = (column: DataColumn<Row>): MenuEntry[] => {
+  const columnEntries = (column: DataColumn<Row>): MenuEntryList => {
     const rule = view.sort.find((one) => one.key === column.key), pin = pinOf(column, view);
     const setSort = (direction: "asc" | "desc") => model.change({ sort: rule?.direction === direction ? view.sort.filter((one) => one !== rule) : [{ key: column.key, direction }, ...view.sort.filter((one) => one !== rule)].slice(0, 3) });
     const setPin = (side: "left" | "right" | "none") => model.change({ pins: { ...view.pins, [column.key]: side } });
     const shown = columns.filter((one) => !view.hidden.includes(one.key)).length;
     return [
       ...(column.sortable !== false ? [
-        { key: "asc", label: w.sortAsc, icon: "arrowUp" as const, checked: rule?.direction === "asc", onSelect: () => setSort("asc") },
-        { key: "desc", label: w.sortDesc, icon: "arrowDown" as const, checked: rule?.direction === "desc", onSelect: () => setSort("desc") }] : []),
-      ...(column.groupable ? [{ key: "group", label: view.groupBy === column.key ? w.ungroup : w.groupByThis, icon: "layers" as const, checked: view.groupBy === column.key, apart: true, onSelect: () => model.change({ groupBy: view.groupBy === column.key ? null : column.key }) }] : []),
-      { key: "left", label: pin === "left" ? w.unpin : w.pinLeft, icon: "pin" as const, checked: pin === "left", apart: true, onSelect: () => setPin(pin === "left" ? "none" : "left") },
-      { key: "right", label: pin === "right" ? w.unpin : w.pinRight, icon: "pin" as const, checked: pin === "right", onSelect: () => setPin(pin === "right" ? "none" : "right") },
-      ...(column.resizable !== false ? [{ key: "fit", label: w.fitColumn, icon: <GlyphDrawing glyph={widthGlyph} size="md" />, checked: false, apart: true, onSelect: () => fit(column) }] : []),
-      ...(column.hideable !== false ? [{ key: "hide", label: w.hideColumn, icon: "eyeOff" as const, checked: false, disabled: shown < 2, onSelect: () => model.change({ hidden: [...view.hidden, column.key] }) }] : []),
+        { id: "asc", label: w.sortAsc, icon: "arrowUp" as const, checked: rule?.direction === "asc", onSelect: () => setSort("asc") },
+        { id: "desc", label: w.sortDesc, icon: "arrowDown" as const, checked: rule?.direction === "desc", onSelect: () => setSort("desc") }] : []),
+      ...(column.groupable ? [{ type: "separator" as const }, { id: "group", label: view.groupBy === column.key ? w.ungroup : w.groupByThis, icon: "layers" as const, checked: view.groupBy === column.key, onSelect: () => model.change({ groupBy: view.groupBy === column.key ? null : column.key }) }] : []),
+      { type: "separator" }, { id: "left", label: pin === "left" ? w.unpin : w.pinLeft, icon: "pin" as const, checked: pin === "left", onSelect: () => setPin(pin === "left" ? "none" : "left") },
+      { id: "right", label: pin === "right" ? w.unpin : w.pinRight, icon: "pin" as const, checked: pin === "right", onSelect: () => setPin(pin === "right" ? "none" : "right") },
+      ...(column.resizable !== false ? [{ type: "separator" as const }, { id: "fit", label: w.fitColumn, icon: <GlyphDrawing glyph={widthGlyph} size="md" />, checked: false, onSelect: () => fit(column) }] : []),
+      ...(column.hideable !== false ? [{ id: "hide", label: w.hideColumn, icon: "eyeOff" as const, checked: false, disabled: shown < 2, onSelect: () => model.change({ hidden: [...view.hidden, column.key] }) }] : []),
     ];
   };
 
@@ -374,8 +375,8 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
       </div>
       {blank && status !== "loading" && <TableNotice model={model} width={room} />}
     </div>
-    {columnMenu && <MenuFloat anchor={columnMenu.anchor} onClose={() => setColumnMenu(null)} label={w.columnMenu(columnMenu.column.title)} entries={columnEntries(columnMenu.column)} />}
-    {rowMenu && <MenuFloat anchor={rowMenu.anchor} onClose={() => setRowMenu(null)} label={w.rowActions} entries={rowActions?.(rowMenu.row) ?? []} align={rowMenu.anchor instanceof Element ? "end" : "start"} />}
+    {columnMenu && <MenuAt at={columnMenu.anchor} onClose={() => setColumnMenu(null)} label={w.columnMenu(columnMenu.column.title)} entries={columnEntries(columnMenu.column)} />}
+    {rowMenu && <MenuAt at={rowMenu.anchor} onClose={() => setRowMenu(null)} label={w.rowActions} entries={rowActions?.(rowMenu.row) ?? []} align={rowMenu.anchor instanceof Element ? "end" : "start"} />}
     <Say>{model.said}</Say>
   </>;
 }

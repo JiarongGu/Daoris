@@ -8,7 +8,7 @@ import { readDuration, readMoment, readTimeRange } from "./core/moments.ts";
 import { toWall } from "./core/zones.ts";
 import { isComposing, useControlled, useDraft } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
-import { Segments, type Segment } from "./parts/Segments.tsx";
+import { DigitSegments, type Segment } from "./parts/Segments.tsx";
 import { useCalendarSettings } from "./parts/settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import "./styles/base.css";
@@ -223,7 +223,7 @@ export function TimeField(props: TimeFieldProps) {
             <TimeColumns value={draftTime(draft)} onChange={(time) => change(timeDraft(time))} step={step} min={min} max={max} clock={clock} autoFocus />
           </Popover>
         )}>
-        <Segments segments={timeSegments(draft, clock, step)} label={label} disabled={disabled} readOnly={readOnly} required={props.required}
+        <DigitSegments segments={timeSegments(draft, clock, step)} label={label} disabled={disabled} readOnly={readOnly} required={props.required}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} copyText={value ? formatTime(value, clock) : undefined} onOpen={() => setOpen(true)}
           onInput={(key, next) => change(changeTime(draft, key, next))}
           onPaste={(text) => {
@@ -304,7 +304,7 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
             </div>
           </Popover>
         )}>
-        <Segments segments={timeSegments(draft.start, clock, step, "start-")} label="开始" disabled={disabled} readOnly={readOnly} required={props.required}
+        <DigitSegments segments={timeSegments(draft.start, clock, step, "start-")} label="开始" disabled={disabled} readOnly={readOnly} required={props.required}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} onOpen={() => setOpen(true)} copyText={value ? `${value.start} – ${value.end}` : undefined}
           onInput={(key, next) => change({ ...draft, start: changeTime(draft.start, key.slice(6), next) })}
           onPaste={(text) => {
@@ -315,7 +315,7 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
             return !!(range ?? one);
           }} />
         <span className="du-calendar-dash" aria-hidden="true">–</span>
-        <Segments segments={timeSegments(draft.end, clock, step, "end-")} label="结束" disabled={disabled} readOnly={readOnly}
+        <DigitSegments segments={timeSegments(draft.end, clock, step, "end-")} label="结束" disabled={disabled} readOnly={readOnly}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} onOpen={() => setOpen(true)}
           onInput={(key, next) => change({ ...draft, end: changeTime(draft.end, key.slice(4), next) })} />
         {showLength && value && (

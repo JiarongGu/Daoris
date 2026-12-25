@@ -1,7 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { renderIcon } from "../../foundation/icon.tsx";
+import type { IconSource } from "../../foundation/icon.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import type { SegmentOption } from "../../foundation/segments.tsx";
+import { CheckInput, SwitchMark } from "../../foundation/check.tsx";
+import { useId, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { clamp, cx, useControlled, useEvent, useMergedRef } from "../core/base.ts";
+import { clamp, cx, useControlled, useEvent } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { FieldInside, useControl } from "../field/Field.tsx";
@@ -12,9 +16,12 @@ import "../styles/choice.css";
 export interface CheckboxProps extends ControlProps {
   checked?: boolean;
   defaultChecked?: boolean;
-  onCheckedChange?: (checked: boolean) => void;
+  /** shift 是按住 Shift 点的，列表据此连选一段 */
+  onChange?: (checked: boolean, how: { shift: boolean }) => void;
   /** 只选中了下级的一部分 */
-  indeterminate?: boolean;
+  mixed?: boolean;
+  /** 现在不能勾的原因，写在说明的位置 */
+  disabledReason?: ReactNode;
   label?: ReactNode;
   description?: ReactNode;
   name?: string;
@@ -24,32 +31,28 @@ export interface CheckboxProps extends ControlProps {
 }
 
 export function Checkbox(props: CheckboxProps) {
-  const { checked, defaultChecked = false, onCheckedChange, indeterminate = false, label, description, name, value, className, ref, ...rest } = props;
-  const about = useId();
+  const { checked, defaultChecked = false, onChange, mixed = false, label, disabledReason, description = disabledReason, name, value, className, ref, ...rest } = props;
+  const about = useId(), shift = useRef(false);
   const control = useControl({
-    ...rest, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
+    ...rest, disabled: disabledReason ? true : rest.disabled, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
   });
-  const [now, set] = useControlled(checked, defaultChecked, onCheckedChange);
-  const box = useRef<HTMLInputElement>(null);
-  const merged = useMergedRef(box, ref);
-  useLayoutEffect(() => {
-    if (box.current) box.current.indeterminate = indeterminate;
-  }, [indeterminate]);
+  const [now, set] = useControlled<boolean, [{ shift: boolean }]>(checked, defaultChecked, onChange);
   return (
     <label className={cx("du-forms-option-line", control.disabled && "is-disabled", className)} data-size={control.size} data-tone={control.tone}>
-      <input
+      <CheckInput
         {...control.native}
-        ref={merged}
-        type="checkbox"
+        ref={ref}
+        mixed={mixed && !now}
         name={name}
         value={value}
-        className="du-forms-box"
         checked={now}
         disabled={control.disabled}
         aria-readonly={control.readOnly || undefined}
         aria-required={control.required || undefined}
+        onClick={(event) => { shift.current = event.shiftKey; }}
         onChange={(event) => {
-          if (!control.readOnly) set(event.target.checked);
+          if (!control.readOnly) set(event.target.checked, { shift: shift.current });
+          shift.current = false;
         }}
       />
       {label || description ? (
@@ -66,19 +69,23 @@ export interface SwitchProps extends ControlProps {
   checked?: boolean;
   defaultChecked?: boolean;
   /** 返回 Promise 时开关先拨过去并显示进行中；失败自己拨回来 */
-  onCheckedChange?: (checked: boolean) => void | Promise<unknown>;
+  onChange?: (checked: boolean) => void | Promise<unknown>;
   label?: ReactNode;
   description?: ReactNode;
+  icon?: IconSource;
+  /** 现在不能拨的原因，写在说明的位置 */
+  disabledReason?: ReactNode;
   /** 开关放在文字右边（设置页的一行） */
   trailing?: boolean;
   className?: string;
 }
 
+/** 拨一下就生效的开关。要一起提交的用 Checkbox。 */
 export function Switch(props: SwitchProps) {
-  const { checked, defaultChecked = false, onCheckedChange, label, description, trailing, className, ...rest } = props;
+  const { checked, defaultChecked = false, onChange: onCheckedChange, label, icon, disabledReason, description = disabledReason, trailing, className, ...rest } = props;
   const about = useId();
   const control = useControl({
-    ...rest, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
+    ...rest, disabled: disabledReason ? true : rest.disabled, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
   });
   const [own, setOwn] = useState(defaultChecked);
   const [ahead, setAhead] = useState<boolean | null>(null);
@@ -102,7 +109,7 @@ export function Switch(props: SwitchProps) {
       className={cx("du-forms-option-line is-switch", trailing && "is-trailing", control.disabled && "is-disabled", className)}
       data-size={control.size}
     >
-      <span className={cx("du-forms-switch", now && "is-on", ahead !== null && "is-busy")}>
+      <SwitchMark on={now} busy={ahead !== null}>
         <input
           {...control.native}
           type="checkbox"
@@ -113,8 +120,7 @@ export function Switch(props: SwitchProps) {
           aria-busy={ahead !== null || undefined}
           onChange={(event) => void flip(event.target.checked)}
         />
-        <i>{ahead === null ? null : <Spinner size="xs" />}</i>
-      </span>
+      </SwitchMark>
       {label || description ? (
         <span className="du-forms-option-words">
           {label ? <span>{label}</span> : null}
@@ -129,15 +135,17 @@ export interface Choice<V extends string = string> {
   value: V;
   label: ReactNode;
   description?: ReactNode;
-  icon?: ReactNode;
+  icon?: IconSource;
   /** 卡片右上角的一小句，例如“推荐” */
   note?: ReactNode;
   disabled?: boolean;
+  /** 现在不能选的原因，写在说明的位置 */
+  disabledReason?: ReactNode;
 }
 
 interface GroupLook {
   /** lines 一行一个；inline 并排；cards 带边框的卡片 */
-  look?: "lines" | "inline" | "cards";
+  layout?: "lines" | "inline" | "cards";
   /** 卡片一行几张 */
   columns?: number;
   className?: string;
@@ -147,14 +155,14 @@ export interface CheckboxGroupProps<V extends string> extends ControlProps, Grou
   options: readonly Choice<V>[];
   value?: readonly V[];
   defaultValue?: readonly V[];
-  onValueChange?: ValueChange<V[]>;
+  onChange?: ValueChange<V[]>;
   /** 最前面加一个全选；半选时显示横线 */
   selectAll?: boolean | string;
   max?: number;
 }
 
 export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
-  const { options, value, defaultValue, onValueChange, selectAll, max = Infinity, look = "lines", columns, className, ...rest } = props;
+  const { options, value, defaultValue, onChange: onValueChange, selectAll, max = Infinity, layout = "lines", columns, className, ...rest } = props;
   const words = useWords();
   const control = useControl(rest);
   const [now, set] = useControlled<readonly V[], [ChangeMeta]>(
@@ -174,7 +182,7 @@ export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
     set(order(picked), { reason: "pick" });
   };
   return (
-    <div {...control.region} role="group" data-look={look} data-tone={control.tone} className={cx("du-forms-choices", className)}>
+    <div {...control.region} role="group" data-layout={layout} data-tone={control.tone} className={cx("du-forms-choices", className)}>
       <FieldInside>
         {selectAll ? (
           <Checkbox
@@ -184,8 +192,8 @@ export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
             className="is-all"
             label={typeof selectAll === "string" ? selectAll : words.selectAll}
             checked={live.length > 0 && count === live.length}
-            indeterminate={count > 0 && count < live.length}
-            onCheckedChange={() => {
+            mixed={count > 0 && count < live.length}
+            onChange={() => {
               const picked = new Set(now);
               const all = count === live.length;
               for (const option of live) {
@@ -207,9 +215,10 @@ export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
                 readOnly={control.readOnly}
                 disabled={control.disabled || option.disabled || full}
                 checked={on}
-                onCheckedChange={(next) => toggle(option.value, next)}
-                className={look === "cards" ? "du-forms-card" : undefined}
+                onChange={(next) => toggle(option.value, next)}
+                className={layout === "cards" ? "du-forms-card" : undefined}
                 label={<ChoiceWords option={option} />}
+                disabledReason={option.disabledReason}
                 description={option.description}
               />
             );
@@ -223,7 +232,7 @@ export function CheckboxGroup<V extends string>(props: CheckboxGroupProps<V>) {
 function ChoiceWords({ option }: { option: Choice }) {
   return (
     <span className="du-forms-choice-title">
-      {option.icon ? <span className="du-forms-slot">{option.icon}</span> : null}
+      {option.icon ? <span className="du-forms-slot">{renderIcon(option.icon)}</span> : null}
       {option.label}
       {option.note ? <em className="du-forms-tag">{option.note}</em> : null}
     </span>
@@ -234,13 +243,13 @@ export interface RadioGroupProps<V extends string> extends ControlProps, GroupLo
   options: readonly Choice<V>[];
   value?: V | null;
   defaultValue?: V | null;
-  onValueChange?: ValueChange<V>;
+  onChange?: ValueChange<V>;
   name?: string;
 }
 
 /** 单选。方向键在可选的几项之间走并选中，与系统习惯一致。 */
 export function RadioGroup<V extends string>(props: RadioGroupProps<V>) {
-  const { options, value, defaultValue = null, onValueChange, name, look = "lines", columns, className, ...rest } = props;
+  const { options, value, defaultValue = null, onChange: onValueChange, name, layout = "lines", columns, className, ...rest } = props;
   const own = useId();
   const control = useControl(rest);
   const [now, set] = useControlled<V | null, [ChangeMeta]>(
@@ -252,34 +261,34 @@ export function RadioGroup<V extends string>(props: RadioGroupProps<V>) {
       role="radiogroup"
       aria-required={control.required || undefined}
       aria-readonly={control.readOnly || undefined}
-      data-look={look}
+      data-layout={layout}
       data-tone={control.tone}
       className={cx("du-forms-choices", className)}
     >
       <div className="du-forms-choices-body" style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
         {options.map((option) => {
-          const off = control.disabled || option.disabled;
+          const off = control.disabled || option.disabled || !!option.disabledReason, words = option.disabledReason ?? option.description;
           return (
             <label
               key={option.value}
-              className={cx("du-forms-option-line", look === "cards" && "du-forms-card", off && "is-disabled")}
+              className={cx("du-forms-option-line", layout === "cards" && "du-forms-card", off && "is-disabled")}
               data-size={control.size}
             >
               <input
                 type="radio"
-                className="du-forms-box is-round"
+                className="du-foundation-check"
                 name={name ?? own}
                 value={option.value}
                 checked={now === option.value}
                 disabled={off}
-                aria-describedby={option.description ? `${own}-${option.value}` : undefined}
+                aria-describedby={words ? `${own}-${option.value}` : undefined}
                 onChange={() => {
                   if (!control.readOnly) set(option.value, { reason: "pick" });
                 }}
               />
               <span className="du-forms-option-words">
                 <ChoiceWords option={option} />
-                {option.description ? <span id={`${own}-${option.value}`} className="du-forms-about">{option.description}</span> : null}
+                {words ? <span id={`${own}-${option.value}`} className="du-forms-about">{words}</span> : null}
               </span>
             </label>
           );
@@ -290,75 +299,30 @@ export function RadioGroup<V extends string>(props: RadioGroupProps<V>) {
 }
 
 export interface SegmentedProps<V extends string> extends ControlProps {
-  options: readonly Choice<V>[];
+  options: readonly SegmentOption<V>[];
   value?: V;
   defaultValue?: V;
-  onValueChange?: ValueChange<V>;
+  onChange?: ValueChange<V>;
   /** 撑满一行，每段一样宽 */
-  fill?: boolean;
+  block?: boolean;
   /** 只显示图标，名字留给读屏和悬停提示 */
-  iconsOnly?: boolean;
+  iconOnly?: boolean;
   className?: string;
 }
 
-/** 三五个互斥的选择并排放。选中的底块会滑过去。 */
-export function Segmented<V extends string>(props: SegmentedProps<V>) {
-  const { options, value, defaultValue, onValueChange, fill, iconsOnly, className, ...rest } = props;
-  const own = useId();
+/** 三五个互斥的选择并排放，用在表单里。别处直接用 Segments。 */
+export function Segmented<V extends string>({ options, value, defaultValue, onChange, block, iconOnly, className, ...rest }: SegmentedProps<V>) {
   const control = useControl(rest);
-  const [now, set] = useControlled<V, [ChangeMeta]>(value, defaultValue ?? (options[0]?.value as V), onValueChange);
-  const box = useRef<HTMLDivElement>(null);
-  const [spot, setSpot] = useState<{ left: number; width: number } | null>(null);
-  const settle = useEvent(() => {
-    const node = box.current?.querySelector<HTMLElement>(".du-forms-segment.is-on");
-    const next = node ? { left: node.offsetLeft, width: node.offsetWidth } : null;
-    setSpot((last) => (last?.left === next?.left && last?.width === next?.width ? last : next));
-  });
-  useLayoutEffect(settle, [now, options, fill, iconsOnly, control.size, settle]);
-  useLayoutEffect(() => {
-    if (!box.current) return;
-    const watch = new ResizeObserver(settle);
-    watch.observe(box.current);
-    return () => watch.disconnect();
-  }, [settle]);
-  return (
-    <div
-      {...control.region}
-      ref={box}
-      role="radiogroup"
-      data-size={control.size}
-      className={cx("du-forms-segments", fill && "is-fill", control.disabled && "is-disabled", className)}
-    >
-      {spot ? <i className="du-forms-segment-thumb" style={{ width: spot.width, transform: `translateX(${spot.left}px)` }} /> : null}
-      {options.map((option) => (
-        <label
-          key={option.value}
-          className={cx("du-forms-segment", now === option.value && "is-on", option.disabled && "is-disabled")}
-          title={iconsOnly && typeof option.label === "string" ? option.label : undefined}
-        >
-          <input
-            type="radio"
-            name={own}
-            value={option.value}
-            checked={now === option.value}
-            disabled={control.disabled || option.disabled}
-            onChange={() => {
-              if (!control.readOnly) set(option.value, { reason: "pick" });
-            }}
-          />
-          {option.icon}
-          <span className={iconsOnly ? "du-foundation-hidden" : undefined}>{option.label}</span>
-        </label>
-      ))}
-    </div>
-  );
+  const [now, set] = useControlled<V, [ChangeMeta]>(value, defaultValue ?? (options[0]?.value as V), onChange);
+  return <Segments {...control.region} value={now} options={options} size={control.size} block={block} iconOnly={iconOnly} disabled={control.disabled} className={className}
+    onChange={(next) => { if (!control.readOnly) set(next, { reason: "pick" }); }} />;
 }
 
 export interface ChipsProps<V extends string> extends ControlProps {
   options: readonly Choice<V>[];
   value?: readonly V[];
   defaultValue?: readonly V[];
-  onValueChange?: ValueChange<V[]>;
+  onChange?: ValueChange<V[]>;
   /** 只能选一个；再点一次取消 */
   single?: boolean;
   max?: number;
@@ -367,7 +331,7 @@ export interface ChipsProps<V extends string> extends ControlProps {
 
 /** 一排可以点亮的小块，用来筛选和打标签。整排只占一个 Tab 位，方向键在里面走。 */
 export function Chips<V extends string>(props: ChipsProps<V>) {
-  const { options, value, defaultValue, onValueChange, single, max = Infinity, className, ...rest } = props;
+  const { options, value, defaultValue, onChange: onValueChange, single, max = Infinity, className, ...rest } = props;
   const control = useControl(rest);
   const [now, set] = useControlled<readonly V[], [ChangeMeta]>(
     value, defaultValue ?? [], onValueChange as ((next: readonly V[], meta: ChangeMeta) => void) | undefined,
@@ -409,7 +373,7 @@ export function Chips<V extends string>(props: ChipsProps<V>) {
               set(next, { reason: on ? "remove" : "pick" });
             }}
           >
-            {option.icon}
+            {renderIcon(option.icon, "sm")}
             {option.label}
           </button>
         );

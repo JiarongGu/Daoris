@@ -1,3 +1,4 @@
+import { isComposing } from "../../foundation/utils.ts";
 import { useRef, useState } from "react";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useTask } from "../core/hooks.ts";
@@ -5,11 +6,12 @@ import { matches } from "../core/text.ts";
 import type { Actor, Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Notice, Section } from "../parts/basics.tsx";
-import { OptionCards, SearchField } from "../parts/fields.tsx";
 import { Floating } from "../parts/floating.tsx";
-import { Choice } from "../parts/menu.tsx";
 import type { ProjectRole } from "./types.ts";
 import "../parts/parts.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { RadioGroup } from "../../forms/choice/Choice.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./projects.css";
 
 export interface ProjectMember { actor: Actor; role: ProjectRole }
@@ -38,7 +40,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
   const found = candidates.filter((actor) => !members.some((member) => member.actor.id === actor.id) && matches(query, actor.name, actor.role));
   return (
     <Section id={id} className={className} title={w.access} description={w.accessHint} actions={onAdd && <Button ref={anchor} size="sm" icon="plus" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>{w.invite}</Button>}>
-      {onVisibilityChange && <OptionCards label={w.access} columns={2} value={visibility} onChange={(next) => void task.run(() => onVisibilityChange(next))} options={[{ value: "private", label: w.private, description: w.privateHint, icon: "lock" }, { value: "team", label: w.team, description: w.teamHint, icon: "people" }]} />}
+      {onVisibilityChange && <RadioGroup layout="cards" size="sm" aria-label={w.access} columns={2} value={visibility} onChange={(next) => void task.run(() => onVisibilityChange(next))} options={[{ value: "private", label: w.private, description: w.privateHint, icon: "lock" }, { value: "team", label: w.team, description: w.teamHint, icon: "people" }]} />}
       {task.error && <Notice tone="danger" live>{task.error}</Notice>}
       <ul className="du-context-lines">
         {members.map((member) => {
@@ -51,7 +53,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
                 {member.actor.role && <div className="du-context-note du-context-clip">{member.actor.role}</div>}
               </div>
               {onRoleChange
-                ? <Choice label={member.actor.name} variant="ghost" align="end" value={member.role} onChange={(role) => void task.run(() => onRoleChange(member, role))} options={(["owner", "editor", "viewer"] as const).map((value) => ({ value, label: w.roles[value], hint: w.roleHints[value], blocked: last && value !== "owner" ? w.lastOwner : undefined }))} />
+                ? <ChoiceMenu label={member.actor.name} variant="ghost" align="end" value={member.role} onChange={(role) => void task.run(() => onRoleChange(member, role))} options={(["owner", "editor", "viewer"] as const).map((value) => ({ value, label: w.roles[value], hint: w.roleHints[value], blocked: last && value !== "owner" ? w.lastOwner : undefined }))} />
                 : <span className="du-context-note">{w.roles[member.role]}</span>}
               {onRemove && <IconButton size="sm" icon="close" label={`${w.removeMember}：${member.actor.name}`} disabledReason={last ? w.lastOwner : undefined} action={() => task.run(() => onRemove(member))} />}
             </li>
@@ -60,7 +62,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
       </ul>
       {open && onAdd && (
         <Floating anchor={anchor} align="end" label={w.invite} onClose={() => { setOpen(false); setQuery(""); }} className="du-context-picker">
-          <SearchField first label={w.invitePlaceholder} value={query} onChange={setQuery} onEnter={() => { const only = found[0]; if (only && query) void task.run(() => onAdd(only, "viewer")); }} />
+          <SearchField autoFocus label={w.invitePlaceholder} value={query} onChange={setQuery} onKeyDown={(event) => { const only = found[0]; if (event.key !== "Enter" || isComposing(event)) return; event.preventDefault(); if (only && query) void task.run(() => onAdd(only, "viewer")); }} />
           <ul className="du-context-picker-list">
             {found.map((actor) => <li key={actor.id}><button type="button" className="du-context-picker-row" onClick={() => void task.run(() => onAdd(actor, "viewer"))}><ActorMark actor={actor} size="sm" /><span className="du-context-grow">{actor.name}</span>{actor.role && <small className="du-context-faint">{actor.role}</small>}</button></li>)}
             {found.length === 0 && <li className="du-context-note du-context-pad">{w.inviteEmpty}</li>}

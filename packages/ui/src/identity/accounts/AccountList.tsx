@@ -1,4 +1,5 @@
 // 各家的账号放在一起管。谁能用、谁要人处理、先用哪个，都在一屏里看清。
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import type { ReactNode } from "react";
 import { nextStep, needsPerson, usable, type NextStep } from "../core/state.ts";
 import type { Account, AccountEvent, Provider, Report } from "../core/types.ts";
@@ -28,7 +29,7 @@ function useAccountActs(report: Reporting<AccountEvent>, onOpen?: (account: stri
     title: (kind === "remove" ? w.removeAsk : w.signOutAsk)(account.name), description: [kind === "remove" ? w.removeDetail : w.signOutDetail, account.using ? w.usingNow(account.using) : ""].join(""),
     confirmLabel: kind === "remove" ? w.remove : w.signOut, tone: kind === "remove" ? "danger" : "primary", onConfirm: () => report.send({ type: kind, account: account.id }, account.id),
   });
-  const menu = (account: Account, at: number, count: number): MenuEntry[] => {
+  const menu = (account: Account, at: number, count: number): MenuEntryList => {
     const { id } = account, send = (event: AccountEvent) => () => report.send(event, id);
     const list: (MenuEntry | false)[] = [
       !!onOpen && { id: "open", label: w.open, icon: <Icon name="info" />, onSelect: () => onOpen(id) },
@@ -78,7 +79,7 @@ export function AccountList({ providers, accounts, onEvent, onOpen, children, ti
 }
 
 function ProviderAccounts({ provider, accounts, report, menu, children }: {
-  provider: Provider; accounts: readonly Account[]; report: Reporting<AccountEvent>; menu: (account: Account, at: number, count: number) => MenuEntry[]; children?: (account: Account) => ReactNode;
+  provider: Provider; accounts: readonly Account[]; report: Reporting<AccountEvent>; menu: (account: Account, at: number, count: number) => MenuEntryList; children?: (account: Account) => ReactNode;
 }) {
   const words = useAccessWords(), w = words.accounts, name = (id: string) => accounts.find((one) => one.id === id)?.name ?? "";
   const order = useReorder({ ids: accounts.map((one) => one.id), onMove: (account, to) => report.send({ type: "move", account, to }, account), say: (id, at, count) => w.moved(name(id), at, count) });
@@ -102,7 +103,7 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
               side={<>
                 <LinkStatus state={state} size="sm" />
                 {event && step !== "enable" && may(account, event.type) && <Button size="sm" variant={needsPerson(state) ? "solid" : "outline"} busy={report.busy(id)} onClick={() => report.send(event, id)}>{words.next[step]}</Button>}
-                {may(account, "enable") && <Switch aria-label={w.enable(account.name)} size="sm" checked={account.enabled !== false} disabled={report.busy(id)} onCheckedChange={(on: boolean) => report.send({ type: "enable", account: id, on }, id)} />}
+                {may(account, "enable") && <Switch aria-label={w.enable(account.name)} size="sm" checked={account.enabled !== false} disabled={report.busy(id)} onChange={(on: boolean) => report.send({ type: "enable", account: id, on }, id)} />}
                 {entries.length > 0 && <Menu label={w.more(account.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(account.name)} />} />}
               </>} />
           );

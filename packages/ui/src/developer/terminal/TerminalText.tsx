@@ -6,10 +6,11 @@ import { useWords as useSharedWords } from "../../foundation/words.tsx";
 import type { FilePlace } from "../core/paths.ts";
 import type { TerminalReading } from "../core/terminal-reading.ts";
 import { before, type TerminalPlace, type TerminalSpan } from "../core/terminal-rows.ts";
-import { Menu, type MenuAnchor, type MenuEntry } from "../parts/menu.tsx";
+import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
 import { useWords } from "../words.ts";
 import { TerminalLineRow } from "./row.tsx";
 import "../styles/base.css";
+import { MenuAt, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "../styles/terminal.css";
 
 /** 一行里前 `count` 个字在画面上到哪里为止。 */
@@ -57,7 +58,7 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
   const probe = useRef<HTMLDivElement>(null);
   const release = useRef<() => void>(undefined);
   const widest = useRef(0);
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; place: TerminalPlace } | null>(null);
+  const [menu, setMenu] = useState<{ anchor: MenuPlace; place: TerminalPlace } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const turn = useCallback((line: number) => reading.turn(line), [reading]);
   const { room, rows, buffer, wrap, expanded } = reading;
@@ -207,14 +208,14 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
 
   /* ---------- 菜单 ---------- */
 
-  const items = ({ line }: TerminalPlace): MenuEntry[] => {
+  const items = ({ line }: TerminalPlace): MenuEntryList => {
     const { span } = reading;
     const text = buffer.line(line)?.text ?? "";
     const seed = span && span.from.line === span.to.line ? reading.text(span) : text.trim().slice(0, 120);
     return [
       { id: "copy", label: span ? words.copySelected : words.copyLine, icon: "copy", shortcut: "mod+c", onSelect: () => void copy(span ? reading.text(span) : text) },
       { id: "all", label: words.copyAll, onSelect: () => void copy(reading.text()) },
-      "separator",
+      { type: "separator" },
       { id: "find", label: words.findSame, icon: "search", disabled: !seed, onSelect: () => reading.find(true, seed) },
       ...(reading.filtering ? [{ id: "context", label: words.showInContext, icon: "unfold" as const, onSelect: () => { if (reading.onlyMatches) reading.showMatches(false); reading.show("all"); reading.go(line); } }] : []),
     ];
@@ -274,7 +275,7 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
           <div ref={probe} className="du-developer-row du-developer-term-row du-developer-term-probe" aria-hidden="true">{gutter}<span className="du-developer-text"><span /><span /></span></div>
         </div>
       </pre>
-      {menu && <Menu anchor={menu.anchor} items={items(menu.place)} label={words.lineActions} onClose={closeMenu} />}
+      {menu && <MenuAt at={menu.anchor} entries={items(menu.place)} label={words.lineActions} onClose={closeMenu} />}
     </>
   );
 }

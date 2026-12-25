@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { AssetBoard, DropZone, FileGlyph, FileName, kindLabel } from "../index.ts";
 import type { FileEntry, FileKind } from "../index.ts";
-import { Checkbox, Segments } from "../parts.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { scene } from "./sample.ts";
 
 const names = ["入口灯串", "热红酒摊", "合唱排练", "孩子们的雪灯", "手工蜡烛", "旧书摊", "收摊之后"];
@@ -25,8 +26,8 @@ export function AssetDemo() {
   return (
     <>
       <div className="du-files-demo-bar">
-        <Checkbox visible checked={captioned} onChange={setCaptioned} label="写说明" />
-        <Checkbox visible checked={locked} onChange={setLocked} label="只能看" />
+        <Checkbox checked={captioned} onChange={setCaptioned} label="写说明" />
+        <Checkbox checked={locked} onChange={setLocked} label="只能看" />
         <span role="status">{said}</span>
       </div>
       <div className="du-files-demo-panel">
@@ -71,7 +72,7 @@ export function DropDemo() {
   return (
     <>
       <div className="du-files-demo-bar">
-        <Segments
+        <Segments size="sm"
           label="拖放区的情形"
           value={state}
           onChange={setState}

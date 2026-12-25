@@ -37,7 +37,7 @@ export interface TabItem {
 export interface TabStripProps {
   items: readonly TabItem[];
   value: string | null;
-  onValueChange: (id: string) => void;
+  onChange: (id: string) => void;
   label: string;
   /** `line` for the parts of a page, `soft` for a filter or a small panel, `segment` for two to five of a kind, `document` for open things. */
   variant?: "line" | "soft" | "segment" | "document";
@@ -74,7 +74,7 @@ export function tabIndexAt(strip: Element, x: number, y: number, upright = false
 
 /** A row of tabs and nothing below it. `Tabs` ties one to its panels, `Dock` to its groups. */
 export function TabStrip({
-  items, value, onValueChange, label, variant = "line", orientation = "horizontal", activation = "auto", size, stretch, onClose, onReorder, onAdd, menu, trailing, tabId, panelId, onGrab, marker: heldMarker,
+  items, value, onChange: onValueChange, label, variant = "line", orientation = "horizontal", activation = "auto", size, stretch, onClose, onReorder, onAdd, menu, trailing, tabId, panelId, onGrab, marker: heldMarker,
   className, style, ref,
 }: TabStripProps) {
   const labels = useLabels(), own = useSize(size), id = useId(), upright = orientation === "vertical";
@@ -245,7 +245,7 @@ const useTie = (name: string) => { const tie = useContext(Tie); if (!tie) throw 
 export interface TabsProps {
   value?: string | null;
   defaultValue?: string | null;
-  onValueChange?: (id: string) => void;
+  onChange?: (id: string) => void;
   orientation?: "horizontal" | "vertical";
   activation?: "auto" | "manual";
   size?: Size;
@@ -254,17 +254,17 @@ export interface TabsProps {
   children: ReactNode;
 }
 
-export function Tabs({ value: held, defaultValue = null, onValueChange, orientation = "horizontal", activation = "auto", size, className, style, children }: TabsProps) {
+export function Tabs({ value: held, defaultValue = null, onChange: onValueChange, orientation = "horizontal", activation = "auto", size, className, style, children }: TabsProps) {
   const own = useSize(size), base = useId(), [value, setValue] = useControlled<string | null>(held, defaultValue, next => { if (next !== null) onValueChange?.(next); });
   const tie = useMemo<Tied>(() => ({ value, choose: setValue, base, orientation, activation, size: own }), [value, setValue, base, orientation, activation, own]);
   return <Tie value={tie}><div className={cx("du-navigation-scope du-navigation-tabbed", className)} data-orientation={orientation} style={style}>{children}</div></Tie>;
 }
 
-export type TabListProps = Omit<TabStripProps, "value" | "onValueChange" | "orientation" | "activation" | "tabId" | "panelId" | "onGrab" | "marker">;
+export type TabListProps = Omit<TabStripProps, "value" | "onChange" | "orientation" | "activation" | "tabId" | "panelId" | "onGrab" | "marker">;
 
 export function TabList(props: TabListProps) {
   const { value, choose, base, orientation, activation, size } = useTie("TabList");
-  return <TabStrip size={size} {...props} value={value} onValueChange={choose} orientation={orientation} activation={activation} tabId={id => `${base}-tab-${id}`} panelId={id => `${base}-panel-${id}`} />;
+  return <TabStrip size={size} {...props} value={value} onChange={choose} orientation={orientation} activation={activation} tabId={id => `${base}-tab-${id}`} panelId={id => `${base}-panel-${id}`} />;
 }
 
 export interface TabPanelProps {

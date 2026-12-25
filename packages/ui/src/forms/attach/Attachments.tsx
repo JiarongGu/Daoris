@@ -114,7 +114,7 @@ function TextEditor({ item, onClose, onSave }: { item: Attachment; onClose: () =
         </>
       )}
     >
-      <TextArea aria-label={item.name} code minRows={14} maxRows={24} value={text} onValueChange={setText} />
+      <TextArea aria-label={item.name} code minRows={14} maxRows={24} value={text} onChange={setText} />
     </Dialog>
   );
 }

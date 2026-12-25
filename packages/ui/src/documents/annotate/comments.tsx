@@ -8,10 +8,10 @@ import { InlineMarkdown } from "../article/inline-markdown.tsx";
 import type { ResolvedAnchor } from "../core/anchor.ts";
 import { fullTime, whenText } from "../core/people.ts";
 import type { Annotation, Comment, HighlightTone, Moment, Person } from "../core/people.ts";
-import { Segments } from "../parts/segments.tsx";
 import { useDocumentWords } from "../words.tsx";
 import { CommentComposer } from "./composer.tsx";
 import { HighlightSwatches } from "./selection.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./comments.css";
 
 /* ---------- 小件 ---------- */
@@ -284,7 +284,7 @@ export function CommentPanel({ annotations, places, me, active, onActivate, high
   return (
     <section aria-label={words.comments} {...rest} className={cx("du-documents-comments", className)}>
       {total > 0 && (
-        <Segments label={words.comments} value={filter} onChange={setFilter}
+        <Segments size="sm" label={words.comments} value={filter} onChange={setFilter}
           options={[{ value: "open", label: words.open, count: open }, { value: "resolved", label: words.resolved, count: resolved }, { value: "all", label: words.all }]} />
       )}
       {shown.length === 0 ? (

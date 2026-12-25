@@ -92,7 +92,7 @@ export function OutputDesk({ tight = false, splitAt = 780, extras, arrange = [],
           {more.some((entry) => entry && entry.type !== "separator") && <Menu label={words.arrange} align="end" entries={more} trigger={<IconButton size="sm" icon="more" label={words.arrange} />} />}
           {!split && extras}
         </header>
-        {finding && <div className="du-outputs-sift"><SearchField size="sm" value={view.query} onValueChange={(query) => change({ query })} placeholder={words.searchHint} aria-label={words.search} autoFocus /></div>}
+        {finding && <div className="du-outputs-sift"><SearchField size="sm" value={view.query} onChange={(query) => change({ query })} placeholder={words.searchHint} aria-label={words.search} autoFocus /></div>}
         <div className="du-outputs-lists-room"><Reading value={reading === undefined ? undefined : split ? "beside" : "over"}><OutputList empty={empty} /></Reading></div>
       </div>
       <div className="du-outputs-panes" inert={side === "list" && !split} data-away={side === "list" && !split || undefined}>

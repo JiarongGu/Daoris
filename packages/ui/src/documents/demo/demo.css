@@ -7,18 +7,6 @@
   font-size: var(--du-text-md);
 }
 
-.du-documents-demo-tabs {
-  position: relative;
-  display: flex;
-  gap: var(--du-space-1);
-  min-width: 0;
-  padding: var(--du-space-half);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.du-documents-demo-tabs > * { flex: none; }
-
 .du-documents-demo-body {
   display: grid;
   gap: var(--du-space-3);
@@ -167,27 +155,4 @@
   display: block;
   font-family: var(--du-font);
   user-select: text;
-}
-
-.du-documents-demo-said {
-  position: fixed;
-  z-index: 600;
-  bottom: var(--du-space-5);
-  left: 50%;
-  max-width: calc(100% - 32px);
-  margin: 0;
-  padding: var(--du-space-2) var(--du-space-3h);
-  border-radius: var(--du-radius-full);
-  background-color: var(--du-ink);
-  color: var(--du-bg);
-  font-size: var(--du-text-sm);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--du-normal) var(--du-ease), translate var(--du-normal) var(--du-ease);
-  translate: -50% 8px;
-}
-
-.du-documents-demo-said[data-shown] {
-  opacity: 1;
-  translate: -50% 0;
 }

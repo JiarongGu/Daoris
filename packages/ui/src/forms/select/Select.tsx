@@ -33,7 +33,7 @@ interface SourceProps<V extends OptionValue> {
 export interface SelectProps<V extends OptionValue> extends ControlProps, SourceProps<V> {
   value?: V | null;
   defaultValue?: V | null;
-  onValueChange?: ValueChange<V | null>;
+  onChange?: ValueChange<V | null>;
   /** 需要整个选项而不只是值时 */
   onPick?: (option: Option<V>) => void;
   placeholder?: string;
@@ -61,7 +61,7 @@ export interface SelectProps<V extends OptionValue> extends ControlProps, Source
 
 export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
   const {
-    options, load, minQuery, filter, empty, value, defaultValue = null, onValueChange, onPick, placeholder, searchable, clearable,
+    options, load, minQuery, filter, empty, value, defaultValue = null, onChange: onValueChange, onPick, placeholder, searchable, clearable,
     selected, renderValue, onCreate, look = "field", placement, listWidth, start, footer, onOpenChange, className, ref, ...rest
   } = props;
   const words = useWords();
@@ -244,7 +244,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
 export interface MultiSelectProps<V extends OptionValue> extends ControlProps, SourceProps<V> {
   value?: readonly V[];
   defaultValue?: readonly V[];
-  onValueChange?: ValueChange<V[]>;
+  onChange?: ValueChange<V[]>;
   selected?: readonly Option<V>[];
   placeholder?: string;
   /** 最多选几项；到了上限其余自动停用，并说明原因 */
@@ -261,7 +261,7 @@ export interface MultiSelectProps<V extends OptionValue> extends ControlProps, S
 /** 多选。选中的摆成小块，打字就筛；空着按退格先点中最后一个，再按一次移除。 */
 export function MultiSelect<V extends OptionValue = string>(props: MultiSelectProps<V>) {
   const {
-    options, load, minQuery, filter, empty, value, defaultValue, onValueChange, selected, placeholder, max = Infinity, visible = 6,
+    options, load, minQuery, filter, empty, value, defaultValue, onChange: onValueChange, selected, placeholder, max = Infinity, visible = 6,
     bulk = true, onCreate, className, ref, ...rest
   } = props;
   const words = useWords();
@@ -461,7 +461,7 @@ export interface ComboboxProps extends ControlProps, SourceProps<string> {
   /** 框里的字。选项只是建议，写什么都可以 */
   value?: string;
   defaultValue?: string;
-  onValueChange?: ValueChange<string>;
+  onChange?: ValueChange<string>;
   onPick?: (option: Option<string>) => void;
   onCommit?: (value: string) => void;
   placeholder?: string;
@@ -474,7 +474,7 @@ export interface ComboboxProps extends ControlProps, SourceProps<string> {
 /** 可以随便写，也可以从建议里挑。只能从选项里挑的，用 Select。 */
 export function Combobox(props: ComboboxProps) {
   const {
-    options, load, minQuery, filter, empty, value, defaultValue = "", onValueChange, onPick, onCommit, placeholder, start, clearable,
+    options, load, minQuery, filter, empty, value, defaultValue = "", onChange: onValueChange, onPick, onCommit, placeholder, start, clearable,
     className, ref, ...rest
   } = props;
   const words = useWords();

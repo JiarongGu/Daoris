@@ -1,6 +1,7 @@
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { KeyboardEvent } from "react";
 import { Button, IconButton, type ButtonSize, type ButtonVariant } from "../foundation/button.tsx";
-import { Menu, Range } from "./controls.tsx";
+import { Range } from "./controls.tsx";
 import { useDeckPick, useDeckState, type MediaDeck } from "./core/deck.ts";
 import { cx, isPressable, isTyping } from "./core/hooks.ts";
 import { SkipIcon } from "./core/icons.tsx";
@@ -59,14 +60,16 @@ export function RateMenu({ deck, size = "md", disabled, rates = defaultRates }: 
   const words = useMediaWords();
   const { rate } = useDeckState(deck);
   return (
-    <Menu label={`${words.rate} ${rate}×`} size={size} disabled={disabled} pressed={rate === 1 ? undefined : true} groups={[{
+    <MenuButton label={words.rate} size={size} variant="ghost" trailing={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
+      type: "choice",
+      id: "rate",
       label: words.rate,
       value: String(rate),
       options: rates.map((value) => ({ value: String(value), label: value === 1 ? `1×　${words.rateNormal}` : `${value}×` })),
       onChange: (value) => deck.setRate(Number(value)),
     }]}>
-      {rate}×
-    </Menu>
+      {`${rate}×`}
+    </MenuButton>
   );
 }
 

@@ -8,8 +8,6 @@
 .du-conversation-demo > header button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; }
 .du-conversation-demo > header > div { display: flex; }
 .du-conversation-demo > main { flex: 1; min-height: 0; display: flex; flex-direction: column; container: du-conversation / inline-size; }
-.du-conversation-demo-said { position: fixed; left: 50%; bottom: 17.5px; z-index: 20; margin: 0; max-width: calc(100% - 28px); padding: var(--du-space-1h) var(--du-space-3); border-radius: var(--du-radius-full); background: var(--du-ink); color: var(--du-bg); font-size: var(--du-text-sm); pointer-events: none; opacity: 0; transform: translate(-50%, 7px); transition: opacity var(--du-normal), transform var(--du-normal); }
-.du-conversation-demo-said[data-shown] { opacity: 1; transform: translate(-50%, 0); }
 
 .du-conversation-demo-live { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .du-conversation-demo-live[data-listed] { grid-template-columns: 245px minmax(0, 1fr); }

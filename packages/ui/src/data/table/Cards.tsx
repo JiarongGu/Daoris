@@ -3,8 +3,8 @@ import { IconButton } from "../../foundation/button.tsx";
 import { Skeleton } from "../../foundation/loading.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { isComposing } from "../../foundation/utils.ts";
-import { Say, Tick } from "../core/controls.tsx";
-import { MenuFloat, type Anchor } from "../core/float.tsx";
+import { Say } from "../core/controls.tsx";
+import { type Anchor } from "../core/float.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { toCsv } from "./csv.ts";
 import { textOf } from "./items.ts";
@@ -13,6 +13,8 @@ import type { TableModel } from "./model.ts";
 import { MoreLine, TableNotice, useLoadMore } from "./Notice.tsx";
 import type { DataColumn, DataTableHandle } from "./types.ts";
 import "../styles/base.css";
+import { MenuAt } from "../../navigation/overlay/Menu.tsx";
+import { CheckInput } from "../../foundation/check.tsx";
 import "../styles/table.css";
 
 /**
@@ -76,7 +78,7 @@ export function TableCards<Row>({ model, handle }: { model: TableModel<Row>; han
               props.onRowOpen?.(item.row);
             }}>
             <div className="du-data-card-head" style={{ paddingInlineStart: item.depth * 16 }}>
-              {selection !== "none" && <Tick checked={selected.has(item.key)} disabled={!(props.canSelect?.(item.row) ?? true)} label={w.selectRow} onChange={() => model.toggleSelected(item.key)} />}
+              {selection !== "none" && <CheckInput checked={selected.has(item.key)} disabled={!(props.canSelect?.(item.row) ?? true)} aria-label={w.selectRow} onChange={() => model.toggleSelected(item.key)} />}
               {item.branch && <button type="button" className="du-data-fold" aria-expanded={item.branch === "open"} aria-label={item.branch === "open" ? w.collapse : w.expand} onClick={() => model.toggleBranch(item.key)}><Icon name="chevronRight" size="sm" /></button>}
               <div className="du-data-card-title">{title && draw(title, item.row)}</div>
               {lead.map((column) => <span key={column.key}>{draw(column, item.row)}</span>)}
@@ -93,7 +95,7 @@ export function TableCards<Row>({ model, handle }: { model: TableModel<Row>; han
         <Skeleton width={"58%"} height={14} /><Skeleton width={"86%"} /><Skeleton width={"40%"} />
       </div>)}</div> : <TableNotice model={model} width={0} />)}
     </div>
-    {menu && <MenuFloat anchor={menu.anchor} onClose={() => setMenu(null)} label={w.rowActions} entries={rowActions?.(menu.row) ?? []} align="end" />}
+    {menu && <MenuAt at={menu.anchor} onClose={() => setMenu(null)} label={w.rowActions} entries={rowActions?.(menu.row) ?? []} align="end" />}
     <Say>{model.said}</Say>
   </>;
 }

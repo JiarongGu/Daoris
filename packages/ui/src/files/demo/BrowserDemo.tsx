@@ -1,12 +1,13 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import {
   describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, SelectionBar, StorageMeter, UndoNotice, VersionHistory,
 } from "../index.ts";
-import type { FileColumnId, FileDrag, FileEntry, FileGrouping, FileKind, FileLayout, FileMenuItem, FileMoveEvent, FileOperation, FileSort, FileTag, FileTileSize, FileViewHandle, FolderNode, OutsideFiles } from "../index.ts";
+import type { FileColumnId, FileDrag, FileEntry, FileGrouping, FileKind, FileLayout, FileMoveEvent, FileOperation, FileSort, FileTag, FileTileSize, FileViewHandle, FolderNode, OutsideFiles } from "../index.ts";
 import { Icon } from "../icons.tsx";
-import { Segments } from "../parts.tsx";
 import { root, tagChoices, versions } from "./sample.ts";
+import { Segments } from "../../foundation/segments.tsx";
 import type { Shelf } from "./store.ts";
 
 type Scene = "normal" | "loading" | "empty" | "failed" | "many";
@@ -118,26 +119,26 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
     else say(targets.length === 1 ? `应用会打开“${first?.name}”` : `应用会打开 ${targets.length} 项`);
   };
 
-  const menu = (targets: readonly FileEntry[]): FileMenuItem[] => {
+  const menu = (targets: readonly FileEntry[]): MenuEntryList => {
     if (targets.length === 0)
       return [
         { id: "new", label: "新建文件夹", icon: <Icon name="folderPlus" /> },
-        { id: "paste", label: "粘贴", hint: "Ctrl V", icon: <Icon name="clipboard" />, disabled: !clipboard },
-        { id: "all", label: "全选", hint: "Ctrl A", separated: true },
+        { id: "paste", label: "粘贴", shortcut: "mod+V", icon: <Icon name="clipboard" />, disabled: !clipboard },
+        { type: "separator" }, { id: "all", label: "全选", shortcut: "mod+A" },
       ];
     const locked = targets.some((entry) => entry.locked);
     const one = targets.length === 1;
     const places = shelf.items.filter((item) => kindOf(item) === "folder" && !item.locked && item.id !== here && !targets.some((entry) => entry.id === item.id)).slice(0, 8);
     return [
-      { id: "open", label: "打开", hint: "回车", icon: <Icon name="external" /> },
+      { id: "open", label: "打开", shortcut: "Enter", icon: <Icon name="external" /> },
       ...(one ? [{ id: "favorite", label: targets[0]?.favorite ? "取消收藏" : "收藏", icon: <Icon name="star" /> }] : []),
-      { id: "copy", label: "复制", hint: "Ctrl C", icon: <Icon name="copy" />, separated: true },
-      { id: "cut", label: "剪切", hint: "Ctrl X", icon: <Icon name="cut" />, disabled: locked },
+      { type: "separator" }, { id: "copy", label: "复制", shortcut: "mod+C", icon: <Icon name="copy" /> },
+      { id: "cut", label: "剪切", shortcut: "mod+X", icon: <Icon name="cut" />, disabled: locked },
       { id: "duplicate", label: "再做一份", icon: <Icon name="plus" /> },
-      { id: "move", label: "移到", icon: <Icon name="move" />, disabled: locked, children: places.map((place) => ({ id: `move:${place.id}`, label: place.name, icon: <Icon name="folder" /> })) },
-      ...(one ? [{ id: "rename", label: "改名", hint: "F2", icon: <Icon name="edit" />, disabled: locked }] : []),
-      { id: "details", label: "看明细", icon: <Icon name="info" />, separated: true },
-      { id: "delete", label: "删除", hint: "Delete", icon: <Icon name="trash" />, danger: true, separated: true, disabled: locked },
+      { id: "move", label: "移到", icon: <Icon name="move" />, disabled: locked, entries: places.map((place) => ({ id: `move:${place.id}`, label: place.name, icon: <Icon name="folder" /> })) },
+      ...(one ? [{ id: "rename", label: "改名", shortcut: "F2", icon: <Icon name="edit" />, disabled: locked }] : []),
+      { type: "separator" }, { id: "details", label: "看明细", icon: <Icon name="info" /> },
+      { type: "separator" }, { id: "delete", label: "删除", shortcut: "Delete", icon: <Icon name="trash" />, danger: true, disabled: locked },
     ];
   };
 
@@ -159,7 +160,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
   return (
     <>
       <div className="du-files-demo-bar">
-        <Segments
+        <Segments size="sm"
           label="看哪种情形"
           value={scene}
           onChange={setScene}
@@ -202,7 +203,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                 onCreateCancel={() => setCreatingIn(undefined)}
                 menu={(node) => [
                   { id: "new", label: "在里面新建", icon: <Icon name="folderPlus" />, disabled: node.locked },
-                  { id: "rename", label: "改名", hint: "F2", icon: <Icon name="edit" />, disabled: node.locked || node.id === root.id },
+                  { id: "rename", label: "改名", description: "F2", icon: <Icon name="edit" />, disabled: node.locked || node.id === root.id },
                 ]}
                 onAction={(action, node) => {
                   if (action !== "new") return;
@@ -291,7 +292,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
           inspector={
             <>
               <div className="du-files-demo-tabs">
-                <Segments
+                <Segments size="sm"
                   label="右侧看什么"
                   value={tab}
                   onChange={setTab}

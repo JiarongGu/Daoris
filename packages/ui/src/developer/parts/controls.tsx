@@ -1,27 +1,10 @@
 /** 本目录内部用的几个紧凑控件，不对外导出。按钮直接用 foundation 的。 */
-import { useId, type ReactNode } from "react";
-import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { Segments as Choices, type SegmentsProps } from "../../foundation/segments.tsx";
+import { type ReactNode } from "react";
+import { renderIcon, type IconSource } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
-
-/** 几个里选一个，紧凑到能放进工具栏。 */
-export const Segments = <T extends string>(props: Pick<SegmentsProps<T>, "value" | "options" | "onChange" | "label" | "iconOnly">) => <Choices {...props} iconSize="sm" className="du-developer-segments" />;
-
-export function Check({ checked, onChange, children, disabled, title }: {
-  checked: boolean; onChange: (checked: boolean) => void; children: ReactNode; disabled?: boolean; title?: string;
-}) {
-  const id = useId();
-  return (
-    <label className="du-developer-check" htmlFor={id} title={title}>
-      <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      <span className="du-developer-check-box" aria-hidden="true"><Icon name="check" size="xs" /></span>
-      <span>{children}</span>
-    </label>
-  );
-}
 
 /** 占满一块的状态：在等、空着、没成。 */
 export function Blank({ icon, title, children, busy, tone, action }: {

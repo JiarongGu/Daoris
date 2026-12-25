@@ -12,13 +12,13 @@ import {
 import type { EventHue } from "./core/events.ts";
 import { laneCount, layoutLanes } from "./core/layout.ts";
 import type { DayMark } from "./core/lunar.ts";
-import { Choices } from "./parts/controls.tsx";
 import { isComposing, trackPointer, useControlled } from "./parts/hooks.ts";
 import { dismissedJustNow, Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
 import type { Resource } from "./scheduler/shared.tsx";
 import "./styles/base.css";
 import "./styles/schedule.css";
+import { Segments } from "../foundation/segments.tsx";
 import "./styles/planning.css";
 
 export type TimelineItem = {
@@ -284,7 +284,7 @@ export function Timeline(props: TimelineProps) {
         <Button size="sm" onClick={() => showDay(today, true)}>今天</Button>
         <strong className="du-calendar-timeline-range">{formatRange(range)}</strong>
         <span className="du-calendar-toolbar-end">
-          <Choices label="疏密" value={zoom} onChange={setZoom} size="md" options={[{ value: "day", label: "日" }, { value: "week", label: "周" }, { value: "month", label: "月" }]} />
+          <Segments label="疏密" value={zoom} onChange={setZoom} size="md" options={[{ value: "day", label: "日" }, { value: "week", label: "周" }, { value: "month", label: "月" }]} />
           {actions}
         </span>
       </div>

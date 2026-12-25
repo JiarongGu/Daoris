@@ -9,10 +9,10 @@ import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Meta, Notice, Section } from "../parts/basics.tsx";
 import { Confirm } from "../parts/dialog.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import { layerRepositories, reach, route } from "./graph.ts";
 import type { Repository } from "./types.ts";
 import "../parts/parts.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import "./projects.css";
 
 const stateTone: Record<NonNullable<Repository["state"]>, Tone> = { clean: "neutral", changed: "warning", ahead: "info", behind: "warning", missing: "danger", syncing: "info" };
@@ -92,12 +92,12 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
                       <div className="du-context-over du-context-row">
                         {onIncludedChange && <IconButton size="xs" icon={each.included === false ? "eyeOff" : "eye"} label={`${each.name}，${each.included === false ? w.excluded : w.included}`} hint={each.included === false ? w.excluded : w.included} pressed={each.included !== false} action={() => task.run(() => onIncludedChange(each, each.included === false))} />}
                         <MenuButton size="xs" label={`${each.name}，${common.more}`} entries={[
-                          onUsesChange && repositories.length > 1 && { heading: w.usesHeading },
+                          onUsesChange && repositories.length > 1 && { type: "label", label: w.usesHeading },
                           ...(onUsesChange ? repositories.filter((other) => other.id !== each.id).map((other) => {
                             const on = each.uses?.includes(other.id) ?? false;
                             return { id: other.id, label: other.name, checked: on, stay: true, blocked: !on && blocked.has(other.id) ? w.cycleBlocked : undefined, onSelect: () => void task.run(() => onUsesChange(each, on ? each.uses!.filter((use) => use !== other.id) : [...(each.uses ?? []), other.id])) };
                           }) : []),
-                          onRemove && "line",
+                          onRemove && { type: "separator" },
                           onRemove && { id: "remove", label: w.remove, icon: "close", danger: true, onSelect: () => setRemoving(each) },
                         ]} />
                       </div>

@@ -14,7 +14,6 @@ import { Shortcut } from "../../foundation/shortcut.tsx";
 import { isComposing } from "../../foundation/utils.ts";
 import { Dialog, DialogClose } from "../../navigation/overlay/Dialog.tsx";
 import { Marked, useVisibleRow } from "../core/options.tsx";
-import { Segments } from "../parts/controls.tsx";
 import type { AccountOption, EffortOption, Handled, ModelMaker, ModelOption, RunChoice, TierOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { AccountList, accountSummary } from "./AccountPicker.tsx";
@@ -23,6 +22,7 @@ import { EffortControl, effortName } from "./EffortPicker.tsx";
 import { accountsOf, effortsOf, fitRun, modelOn, varies } from "./run.ts";
 import "../styles/menu.css";
 import "../styles/pickers.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/catalogue.css";
 
 /** 下沿的一句。`warning` 是选了可能不成。 */
@@ -256,7 +256,7 @@ function Catalogue({
     </div>}
     {draft && tiers.length > 0 && <div className="du-prompt-panel-section">
       <h3 className="du-prompt-panel-title">{words.tier.title}</h3>
-      <Segments block label={words.tier.title} value={tier?.id} options={tiers.map(item => ({ id: item.id, label: item.name, icon: item.icon, unavailable: item.unavailable, detail: item.detail }))} onChange={setPace} />
+      <Segments block label={words.tier.title} value={tier?.id} options={tiers.map(item => ({ value: item.id, label: item.name, icon: item.icon, disabledReason: item.unavailable, hint: item.detail }))} onChange={setPace} />
       {tier?.detail && <p className="du-prompt-panel-note">{tier.detail}</p>}
     </div>}
     {draft && theirs.length > 0 && <button type="button" data-accounts="" className="du-prompt-panel-row" onClick={() => setPage("accounts")}>
@@ -280,7 +280,7 @@ function Catalogue({
         </>}>
         <div className="du-prompt-model-page" data-page={page} data-beside={beside || undefined}>
           <div className="du-prompt-model-search">
-            <SearchField ref={search} value={query} onValueChange={setQuery} placeholder={words.model.search} aria-label={words.model.search} aria-controls={id} aria-autocomplete="list" spellCheck={false} autoComplete="off"
+            <SearchField ref={search} value={query} onChange={setQuery} label={words.model.search} aria-controls={id} aria-autocomplete="list" spellCheck={false} autoComplete="off"
               aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined} onKeyDown={keys} />
             <span role="status" className="du-foundation-hidden">{typed ? words.model.found(found) : ""}</span>
             <span role="status" className="du-foundation-hidden">{stepped ? words.effort.current(effortName(words, efforts, draft?.effort)) : ""}</span>

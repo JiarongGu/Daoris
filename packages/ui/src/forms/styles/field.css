@@ -69,6 +69,8 @@
 .du-forms-frame[data-size="sm"] { --du-forms-pad: var(--du-space-2); min-height: var(--du-control-sm); border-radius: var(--du-radius-md); font-size: var(--du-text-sm); }
 .du-forms-frame[data-size="lg"] { --du-forms-pad: var(--du-space-3h); min-height: var(--du-control-lg); border-radius: var(--du-radius); font-size: var(--du-text-md); }
 
+.du-forms-search:not(.is-block) { max-width: 320px; }
+
 .du-forms-frame:hover { border-color: var(--du-forms-edge-hover); }
 .du-forms-frame:is(:focus-within, .is-active) { border-color: var(--du-accent); box-shadow: var(--du-focus-field); }
 .du-forms-frame[data-tone="danger"] { border-color: var(--du-danger); }

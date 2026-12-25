@@ -7,7 +7,7 @@ import { Emblem, Handle, ProblemText, Trouble } from "../parts/bits.tsx";
 import { ConfigFields, useConfigForm, type FieldEditorProps } from "../parts/fields.tsx";
 import { usePhase } from "../parts/phase.ts";
 import type { SecretFieldProps } from "../parts/secret.tsx";
-import { Badge, Button, CopyButton, Dialog, Icon, RadioGroup, Spinner, cx, renderIcon, type IconName } from "../parts/shared.ts";
+import { Badge, Button, CopyButton, Dialog, Icon, RadioGroup, Spinner, cx, type IconName } from "../parts/shared.ts";
 import { BrowserWait, DeviceCode } from "./DeviceCode.tsx";
 import "../styles/base.css";
 import "../styles/signin.css";
@@ -26,9 +26,9 @@ export interface MethodPickerProps {
 /** 挑一种登录方法。不能用的也列出来，写明为什么。 */
 export function MethodPicker({ methods, value, onChange, disabled, label }: MethodPickerProps) {
   const words = useAccessWords().signIn;
-  return <RadioGroup look="cards" aria-label={label ?? words.chooseMethod} value={value} onValueChange={onChange} disabled={disabled} options={methods.map((method) => ({
-    value: method.id, label: method.title, icon: renderIcon(method.icon ?? kindIcon[method.kind] ?? "key", "md"),
-    description: method.unavailable ?? method.detail, note: method.note, disabled: !!method.unavailable,
+  return <RadioGroup layout="cards" aria-label={label ?? words.chooseMethod} value={value} onChange={onChange} disabled={disabled} options={methods.map((method) => ({
+    value: method.id, label: method.title, icon: method.icon ?? kindIcon[method.kind] ?? "key",
+    description: method.detail, note: method.note, disabledReason: method.unavailable,
   }))} />;
 }
 
@@ -133,8 +133,8 @@ function Start({ method, busy, start, fieldRenderers, recognize }: { method: Sig
 }
 
 function Choices({ items, value, onChange, label }: { items: readonly SignInChoice[]; value: string | null; onChange: (id: string) => void; label: string }) {
-  return <RadioGroup look="cards" aria-label={label} value={value} onValueChange={onChange} options={items.map((item) => ({
-    value: item.id, label: item.title, description: item.unavailable ?? item.detail, icon: item.icon && renderIcon(item.icon, "md"), disabled: !!item.unavailable,
+  return <RadioGroup layout="cards" aria-label={label} value={value} onChange={onChange} options={items.map((item) => ({
+    value: item.id, label: item.title, description: item.detail, icon: item.icon, disabledReason: item.unavailable,
   }))} />;
 }
 

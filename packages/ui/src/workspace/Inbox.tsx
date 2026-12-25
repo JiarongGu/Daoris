@@ -1,3 +1,4 @@
+import { SearchField } from "../forms/inputs/Text.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { Empty } from "../foundation/empty.tsx";
@@ -12,8 +13,8 @@ import { useAnnouncer, useControlled, useNow } from "./internal/hooks.ts";
 import { hasModifier, isComposing, messageOf } from "./internal/util.ts";
 import { clock, dayHeading, fullTime, relativeTime, toTime } from "./internal/time.ts";
 import { LiveRegion, Notice, Skeleton, UndoBar } from "./internal/Feedback.tsx";
-import { MenuButton } from "./internal/Menu.tsx";
 import "./styles/base.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./styles/inbox.css";
 
 export interface InboxProps {
@@ -146,7 +147,7 @@ export function Inbox({
   const snoozeEntries = (targets: readonly string[]) => snoozeChoices(at).map((choice) => ({
     id: choice.id,
     label: choice.label,
-    hint: `${choice.until.getMonth() + 1}月${choice.until.getDate()}日 ${clock(choice.until.getTime())}`,
+    description: `${choice.until.getMonth() + 1}月${choice.until.getDate()}日 ${clock(choice.until.getTime())}`,
     onSelect: () => void snooze(targets, choice.until, choice.label),
   }));
 
@@ -274,27 +275,11 @@ export function Inbox({
             </div>
           )}
           {searchable && (
-            <label className="du-workspace-search">
-              <Icon name="search" size="sm" />
-              <input
-                type="search"
-                value={query}
-                placeholder="搜索"
-                aria-label={`搜索${title}`}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (isComposing(event)) return;
-                  if (event.key === "Escape" && query) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setQuery("");
-                  } else if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    focusRow(ids[0]);
-                  }
-                }}
-              />
-            </label>
+            <SearchField size="sm" label={`搜索${title}`} value={query} onChange={setQuery} onKeyDown={(event) => {
+              if (event.key !== "ArrowDown" || isComposing(event)) return;
+              event.preventDefault();
+              focusRow(ids[0]);
+            }} />
           )}
           {filters.length > 1 && (
             <div className="du-workspace-filters" role="group" aria-label="筛选">

@@ -1,13 +1,7 @@
 /* 只给示例用的版面。组件自己的样式不在这里。 */
 .du-artifacts-demo { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--du-bg); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-sm); line-height: var(--du-leading); }
 .du-artifacts-demo[data-full] { height: 100vh; min-height: 560px; }
-.du-artifacts-demo-head { position: sticky; z-index: 8; top: 0; display: flex; flex: none; align-items: center; gap: var(--du-space-3h); padding: var(--du-space-2) var(--du-space-4); border-bottom: 1px solid var(--du-line); background-color: var(--du-bg); }
-.du-artifacts-demo-head > [role="tablist"] { display: flex; min-width: 0; gap: var(--du-space-half); overflow-x: auto; scrollbar-width: none; }
-.du-artifacts-demo-head button { flex: none; height: var(--du-row-md); padding: 0 var(--du-space-3); border: 0; border-radius: var(--du-radius-md); background: none; color: var(--du-subtle); cursor: pointer; font: inherit; }
-.du-artifacts-demo-head button:hover { background-color: var(--du-hover); color: var(--du-ink); }
 .du-artifacts-demo-head button:is([aria-selected="true"], [aria-pressed="true"]) { background-color: var(--du-active); color: var(--du-ink); font-weight: var(--du-weight-medium); }
-.du-artifacts-demo-head button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -2px; }
-.du-artifacts-demo-head > p { flex: none; margin: 0 0 0 auto; color: var(--du-faint); font-size: var(--du-text-xs); }
 .du-artifacts-demo-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: var(--du-space-3h) var(--du-space-4); }
 .du-artifacts-demo:not([data-full]) .du-artifacts-demo-body { padding: var(--du-space-6) var(--du-space-8) var(--du-space-10); }
 
@@ -113,8 +107,6 @@
   .du-artifacts-demo-app { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  .du-artifacts-demo-head { flex-wrap: wrap; gap: var(--du-space-1) var(--du-space-2h); padding: var(--du-space-1h) var(--du-space-2h); }
-  .du-artifacts-demo-head > p { margin: 0; padding-inline-start: var(--du-space-3); }
   .du-artifacts-demo-body, .du-artifacts-demo:not([data-full]) .du-artifacts-demo-body { padding: var(--du-space-3) var(--du-space-2h); }
   .du-artifacts-demo-pair { display: flex; }
   .du-artifacts-demo-pair > * { flex: 1; }

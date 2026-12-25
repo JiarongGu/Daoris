@@ -1,3 +1,4 @@
+import { CheckMark } from "../../foundation/check.tsx";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from "react";
 import { Spinner } from "../../foundation/spinner.tsx";
@@ -62,7 +63,7 @@ export interface TreeListProps {
   nodes: readonly TreeNode[];
   /** 选中的末级值。单选时最多一个，也可以是有下级的那一层 */
   value: readonly string[];
-  onValueChange: (value: string[], meta: ChangeMeta) => void;
+  onChange: (value: string[], meta: ChangeMeta) => void;
   multiple?: boolean;
   /** 单选时只能选末级，点上级是展开 */
   leavesOnly?: boolean;
@@ -82,7 +83,7 @@ export interface TreeListProps {
 /** 可展开的多级列表。多选时勾上级等于勾齐下级；搜索时只留下命中的枝。 */
 export function TreeList(props: TreeListProps) {
   const {
-    nodes, value, onValueChange, multiple, leavesOnly, query = "", loadChildren, defaultExpanded, disabled, id, keys, onActive, className, ...names
+    nodes, value, onChange: onValueChange, multiple, leavesOnly, query = "", loadChildren, defaultExpanded, disabled, id, keys, onActive, className, ...names
   } = props;
   const words = useWords();
   const own = useId();
@@ -276,7 +277,7 @@ export function TreeList(props: TreeListProps) {
                 {state === "loading" ? <Spinner size="xs" /> : <Icon name="chevronRight" size="sm" />}
               </button>
             ) : <span className="du-forms-twist" />}
-            {multiple ? <span aria-hidden="true" className={cx("du-forms-box is-drawn", tick === "all" && "is-on", tick === "some" && "is-some")} /> : null}
+            {multiple ? <CheckMark checked={tick === "some" ? "mixed" : tick === "all"} /> : null}
             {node.icon ? <span className="du-forms-slot">{node.icon}</span> : null}
             <span className="du-forms-item-words">
               <span className="du-forms-item-label" title={node.label}><Marked text={node.label} ranges={line.ranges} /></span>
@@ -310,7 +311,7 @@ export interface TreeSelectProps extends ControlProps {
   nodes: readonly TreeNode[];
   value?: readonly string[];
   defaultValue?: readonly string[];
-  onValueChange?: ValueChange<string[]>;
+  onChange?: ValueChange<string[]>;
   multiple?: boolean;
   leavesOnly?: boolean;
   searchable?: boolean;
@@ -374,7 +375,7 @@ function TreeButton({ ref, control, open, popup, title, show, close, clear, chil
 
 export function TreeSelect(props: TreeSelectProps) {
   const {
-    nodes, value, defaultValue, onValueChange, multiple, leavesOnly, searchable = true, clearable, placeholder, showPath, loadChildren,
+    nodes, value, defaultValue, onChange: onValueChange, multiple, leavesOnly, searchable = true, clearable, placeholder, showPath, loadChildren,
     defaultExpanded, className, ...rest
   } = props;
   const words = useWords();
@@ -446,7 +447,7 @@ export function TreeSelect(props: TreeSelectProps) {
           keys={searchable ? keys : undefined}
           onActive={setActive}
           aria-label={rest["aria-label"] ?? words.choose}
-          onValueChange={(next, meta) => {
+          onChange={(next, meta) => {
             set(next, meta);
             if (!multiple) close();
           }}
@@ -467,7 +468,7 @@ export interface CascaderProps extends ControlProps {
   /** 从最上级到选中一级的值 */
   value?: readonly string[];
   defaultValue?: readonly string[];
-  onValueChange?: ValueChange<string[]>;
+  onChange?: ValueChange<string[]>;
   placeholder?: string;
   clearable?: boolean;
   className?: string;
@@ -475,7 +476,7 @@ export interface CascaderProps extends ControlProps {
 
 /** 级联：一级一列，左右键换列，上下键换行。打字就在整条路径里搜。 */
 export function Cascader(props: CascaderProps) {
-  const { nodes, value, defaultValue, onValueChange, placeholder, clearable, className, ...rest } = props;
+  const { nodes, value, defaultValue, onChange: onValueChange, placeholder, clearable, className, ...rest } = props;
   const words = useWords();
   const control = useControl(rest);
   const base = useId();

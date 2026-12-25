@@ -6,9 +6,9 @@ import { clamp, compactNumber } from "../core/text.ts";
 import type { Awaitable, Hue, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Notice, Section } from "../parts/basics.tsx";
-import { Switch } from "../parts/fields.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import "../parts/parts.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Switch } from "../../forms/choice/Choice.tsx";
 import "./window.css";
 
 export interface BudgetShare {
@@ -90,7 +90,7 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
     setPlan(next);
   };
   return (
-    <Section id={id} className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, hint: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), "line", { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
+    <Section id={id} className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, hint: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), { type: "separator" }, { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
       <div className="du-context-usage-bar du-context-budget-bar" aria-hidden="true">
         {shares.map((share, at) => <span key={share.id} style={{ ...hueStyle(share.hue ?? (at % 8) + 1), width: `${((given.get(share.id) ?? 0) / Math.max(total, sum)) * 100}%` }} data-auto={plan[share.id] === undefined || undefined}>{(given.get(share.id) ?? 0) / total > 0.09 && share.label}</span>)}
       </div>

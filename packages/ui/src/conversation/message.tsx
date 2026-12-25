@@ -14,7 +14,6 @@ import { previewText } from "@daoris/documents";
 import { Problem, Toolbar } from "./parts/bar";
 import { FileRows, inFile, usePreview, weightOf } from "./parts/files";
 import { Fold, FoldEnd } from "./parts/fold";
-import { MoreMenu, type MenuEntry } from "./parts/menu";
 import { ParticipantMark, ParticipantName } from "./parts/person";
 import { Prose } from "./prose";
 import { useReadingWords } from "./reading-words";
@@ -24,6 +23,8 @@ import type { Attachment, ConversationHandlers, ConversationSize, Handled, Messa
 import "./base.css";
 import "./message.css";
 import "./reading.css";
+import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./tool-card.css";
 
 export function TimeOf({ at, className }: { at?: Moment; className?: string }) {
@@ -115,19 +116,19 @@ interface MessageActsProps extends Pick<MessageProps, "message" | "menu" | "onQu
 function MessageActs({ message, menu, onQuote, onRetry, onBranch, onToStart, onEdit, edit }: MessageActsProps) {
   const words = useWords(), reading = useReadingWords(), retry = useAction(onRetry), { id, from, text, state = "done" } = message, person = from.kind === "person", quotable = !!onQuote && !!text;
   const quote = () => onQuote?.({ text, from: from.name, message: id });
-  const entries: MenuEntry[] = [
+  const entries: MenuEntryList = [
     ...quotable && person ? [{ id: "quote", label: words.message.quote, icon: "quote" as const, onSelect: quote }] : [],
     ...onBranch && state !== "failed" ? [{ id: "branch", label: words.message.branch, icon: "branch" as const, onSelect: () => void onBranch(id) }] : [],
     ...menu?.(message) ?? [],
   ];
   // A menu of one is a press that takes two.
-  const lone = entries.length === 1 && entries[0]!.icon && !entries[0]!.disabled ? entries[0] : undefined;
+  const first = entries[0], lone = entries.length === 1 && first && (!first.type || first.type === "item") && first.icon && !first.disabled && !first.disabledReason ? first : undefined;
   return <><Toolbar label={words.message.actions} className="du-conversation-message-acts">
     {text && <CopyButton size="sm" value={text} />}
     {onEdit && <IconButton size="sm" icon="edit" label={words.message.edit} ref={edit} onClick={onEdit} />}
     {!person && quotable && <IconButton size="sm" icon="quote" label={words.message.quote} onClick={quote} />}
     {!person && onRetry && state !== "failed" && <IconButton size="sm" icon="refresh" label={words.message.again} busy={retry.busy} onClick={() => void retry.run(id)} />}
-    {lone ? <IconButton size="sm" icon={lone.icon!} label={lone.label} onClick={lone.onSelect} /> : <MoreMenu entries={entries} placing={{ align: person ? "end" : "start" }} />}
+    {lone ? <IconButton size="sm" icon={lone.icon || "more"} label={lone.label} onClick={lone.onSelect} /> : <MenuButton entries={entries} align={person ? "end" : "start"} />}
     {!person && onToStart && rowsOf(text) > tall && <IconButton size="sm" icon="chevronFirst" className="du-conversation-message-start" label={reading.toStart} onClick={() => onToStart(id)} />}
   </Toolbar><Problem>{retry.problem}</Problem></>;
 }
@@ -155,7 +156,7 @@ export interface MessageProps extends Pick<ConversationHandlers, "onQuote" | "on
   /** 自己画正文，代替内置的 Markdown。 */
   content?: (message: MessageData) => ReactNode;
   /** 三个点里另外的选项。 */
-  menu?: (message: MessageData) => MenuEntry[];
+  menu?: (message: MessageData) => MenuEntryList;
   onOpenQuote?: (message: string, quote: Quote) => void;
   /** 这是一条回信时，去看它回的那一处。 */
   onToOrigin?: () => void;

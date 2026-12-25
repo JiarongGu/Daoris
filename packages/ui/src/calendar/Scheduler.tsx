@@ -20,7 +20,6 @@ import { sameRecurrence } from "./core/recurrence.ts";
 import { toWall } from "./core/zones.ts";
 import { Calendar } from "./Calendar.tsx";
 import { EventDetails, EventEditor } from "./EventEditor.tsx";
-import { Choices } from "./parts/controls.tsx";
 import { isComposing, useControlled, useLatest } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { useCalendarSettings, useNow } from "./parts/settings.tsx";
@@ -29,6 +28,7 @@ import { MonthGrid } from "./scheduler/MonthGrid.tsx";
 import { ScheduleContext, spanText, type Draft, type Resource, type ScheduleContextValue } from "./scheduler/shared.tsx";
 import { TimeGrid, type GridColumn } from "./scheduler/TimeGrid.tsx";
 import "./styles/base.css";
+import { Segments } from "../foundation/segments.tsx";
 import "./styles/schedule.css";
 
 export type ScheduleView = "day" | "days" | "workweek" | "week" | "month" | "agenda" | "year";
@@ -301,7 +301,7 @@ export function Scheduler(props: SchedulerProps) {
                 <IconButton size="sm" icon="redo" label="重做" shortcut="Mod+Y" disabled={!canRedo} onClick={onRedo} />
               </span>
             )}
-            {views.length > 1 && <Choices label="视图" value={view} onChange={setView} size="md" options={views.map((item) => ({ value: item, label: VIEWS[item].label, title: `快捷键 ${VIEWS[item].key.toUpperCase()}` }))} />}
+            {views.length > 1 && <Segments label="视图" value={view} onChange={setView} size="md" options={views.map((item) => ({ value: item, label: VIEWS[item].label, hint: `快捷键 ${VIEWS[item].key.toUpperCase()}` }))} />}
             {actions}
           </span>
         </header>

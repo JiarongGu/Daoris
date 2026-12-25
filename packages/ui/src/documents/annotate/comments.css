@@ -263,8 +263,6 @@
   font-family: var(--du-font);
 }
 
-.du-documents-comments > .du-documents-segments { align-self: stretch; }
-
 .du-documents-comments-list {
   display: grid;
   gap: var(--du-space-2);

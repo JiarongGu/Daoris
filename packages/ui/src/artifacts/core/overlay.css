@@ -25,45 +25,6 @@
 .du-artifacts-popover { width: min(340px, calc(100vw - 16px)); padding: var(--du-space-4); }
 
 /* ---- 菜单 ---- */
-.du-artifacts-menu {
-  min-width: 188px;
-  max-width: min(320px, calc(100vw - 16px));
-  padding: var(--du-space-1);
-}
-
-.du-artifacts-menu-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--du-space-2);
-  width: 100%;
-  padding: var(--du-space-1h) var(--du-space-2);
-  border: 0;
-  border-radius: var(--du-radius-md);
-  outline: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  line-height: 20px;
-  text-align: start;
-}
-
-.du-artifacts-menu-item:focus { background-color: var(--du-hover); }
-.du-artifacts-menu-item:focus-visible { box-shadow: inset 0 0 0 1.5px var(--du-accent-line); }
-.du-artifacts-menu-item:active { background-color: var(--du-active); }
-.du-artifacts-menu-item[data-tone="danger"] { color: var(--du-danger); }
-.du-artifacts-menu-item[data-tone="danger"]:focus { background-color: var(--du-danger-soft); }
-.du-artifacts-menu-item[aria-disabled] { color: var(--du-disabled); cursor: default; }
-
-.du-artifacts-menu-icon { display: grid; flex: none; width: var(--du-icon-md); height: var(--du-icon-lg); place-items: center; color: var(--du-subtle); }
-.du-artifacts-menu-item[data-tone="danger"] .du-artifacts-menu-icon,
-.du-artifacts-menu-item[aria-disabled] .du-artifacts-menu-icon { color: inherit; }
-.du-artifacts-menu-item[aria-checked="true"] .du-artifacts-menu-icon { color: var(--du-accent); }
-.du-artifacts-menu-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.du-artifacts-menu-text small { display: block; color: var(--du-subtle); font-size: var(--du-text-xs); line-height: var(--du-leading-normal); }
-.du-artifacts-menu-keys { flex: none; color: var(--du-faint); font-size: var(--du-text-xs); }
-.du-artifacts-menu-line { height: 1px; margin: var(--du-space-1) var(--du-space-2); background-color: var(--du-line); }
-.du-artifacts-menu-heading { padding: var(--du-space-2) var(--du-space-2) var(--du-space-1); color: var(--du-faint); font-size: var(--du-text-xs); }
 
 /* ---- 对话框 ---- */
 .du-artifacts-dialog {

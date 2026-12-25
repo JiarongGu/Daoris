@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { OptionList, Select, Switch, type OptionCard } from "../core/controls.tsx";
+import { Select } from "../core/controls.tsx";
 import { hostOf } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, type IconSource, Badge } from "../core/foundation.ts";
 import { Dialog } from "../core/overlay.tsx";
-import { Byline, Notice, Segmented, Time } from "../core/parts.tsx";
+import { Byline, Notice, Time } from "../core/parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
+import { Segments } from "../../foundation/segments.tsx";
+import { Switch, RadioGroup, type Choice } from "../../forms/choice/Choice.tsx";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */
@@ -77,7 +79,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
     await change({ audience: audience as ShareAudience });
     setPending(undefined);
   };
-  const options: OptionCard[] = audiences.map((entry) => {
+  const options: Choice[] = audiences.map((entry) => {
     const own = typeof entry === "string" ? { value: entry } : entry;
     return { icon: audienceIcons[own.value], label: t.share.audience[own.value], detail: t.share.about[own.value], ...own };
   });
@@ -88,7 +90,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
       footer={<Button variant={live ? "outline" : "ghost"} disabled={act.busy} onClick={onClose}>{t.common.done}</Button>}>
       <div className="du-artifacts-share-stack" aria-busy={act.busy}>
         {act.problem && <Notice tone="danger" onDismiss={act.clear}>{act.problem}</Notice>}
-        <OptionList label={t.share.who} value={pending ?? value.audience} options={options} disabled={act.busy} onChange={(audience) => void setAudience(audience)} />
+        <RadioGroup layout="cards" size="sm" aria-label={t.share.who} value={pending ?? value.audience} options={options} disabled={act.busy} onChange={(audience) => void setAudience(audience)} />
         {warning && live && <Notice tone="warning">{warning}</Notice>}
         {behind && (
           <Notice tone="info" icon="history" actions={onUpdate && <Button size="xs" busy={act.busy} onClick={() => void act.run(onUpdate)}>{t.share.update(latest)}</Button>}>
@@ -98,7 +100,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
 
         {live && value.url && (
           <section>
-            {embedCode && <Segmented as="tabs" label={t.share.how} value={tab} onChange={setTab} options={[{ value: "link", label: t.share.link, icon: "link" }, { value: "embed", label: t.share.embed, icon: "code" }]} />}
+            {embedCode && <Segments size="sm" as="tabs" label={t.share.how} value={tab} onChange={setTab} options={[{ value: "link", label: t.share.link, icon: "link" }, { value: "embed", label: t.share.embed, icon: "code" }]} />}
             {tab === "link" || !embedCode ? (
               <div className="du-artifacts-share-link">
                 <input readOnly value={value.url} aria-label={t.share.link} className="du-artifacts-input" onFocus={(event) => event.currentTarget.select()} />

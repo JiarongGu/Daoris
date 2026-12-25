@@ -1,9 +1,5 @@
 .du-identity-demo { padding: clamp(var(--du-space-3h), 2.4vw, 28px); background: var(--du-bg); color: var(--du-ink); font-family: var(--du-font); font-size: var(--du-text-md); line-height: var(--du-leading); }
 .du-identity-demo :is(h1, p, figure) { margin: 0; }
-.du-identity-demo-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--du-space-3) var(--du-space-6); }
-.du-identity-demo-head h1 { font-size: var(--du-text-2xl); font-weight: var(--du-weight-strong); line-height: var(--du-leading-tight); }
-.du-identity-demo-head p { margin-top: var(--du-space-1h); color: var(--du-subtle); font-size: var(--du-text-sm); }
-.du-identity-demo-nav { display: flex; align-items: center; gap: var(--du-space-3); margin-block: var(--du-space-5); overflow-x: auto; }
 .du-identity-demo-window { display: grid; grid-template-columns: 210px minmax(0, 1fr); max-width: 1020px; min-height: 560px; border: 1px solid var(--du-line); border-radius: var(--du-radius-xl); background: var(--du-bg); }
 .du-identity-demo-window > nav { display: flex; flex-direction: column; gap: var(--du-space-half); padding: var(--du-space-3) var(--du-space-2) var(--du-space-2); border-inline-end: 1px solid var(--du-line); background: var(--du-sunken); border-radius: var(--du-radius-xl) 0 0 var(--du-radius-xl); }
 .du-identity-demo-window > nav > :last-child { margin-top: auto; }

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import type { Tone } from "./types.ts";
-import { MenuButton } from "./internal/Menu.tsx";
 import "./styles/base.css";
+import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import "./styles/people.css";
 
 export interface StatusOption {
@@ -46,17 +46,16 @@ export function StatusPicker({ options, value, onChange, label = "状态", disab
   );
   if (readOnly || !onChange) return <span className="du-workspace-status" data-tone={current?.tone ?? "neutral"}>{body}</span>;
   return (
-    <MenuButton label={`${label}：${current?.label ?? "未知状态"}`} className="du-workspace-status" align="start" disabled={disabled} entries={options.map((option) => ({
+    <MenuButton label={label} variant="soft" disabled={disabled} entries={options.map((option) => ({
         id: option.value,
         label: option.label,
-        hint: option.hint,
+        description: option.hint,
         icon: <StatusDot tone={option.tone} progress={option.progress} />,
         checked: option.value === value,
         disabled: option.disabled,
         onSelect: () => option.value !== value && onChange(option.value),
       }))}>
       {body}
-      <Icon name="chevronDown" size="xs" />
     </MenuButton>
   );
 }
@@ -85,7 +84,7 @@ export interface PriorityPickerProps {
 
 export function PriorityPicker({ value, onChange, disabled }: PriorityPickerProps) {
   return (
-    <MenuButton label={`优先级：${PRIORITY_LABEL[value]}`} className="du-workspace-status" align="start" disabled={disabled} entries={PRIORITIES.map((item) => ({
+    <MenuButton label="优先级" variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
         id: item,
         label: PRIORITY_LABEL[item],
         icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size="sm" /></span>,
@@ -93,7 +92,6 @@ export function PriorityPicker({ value, onChange, disabled }: PriorityPickerProp
         onSelect: () => item !== value && onChange(item),
       }))}>
       <PriorityMark priority={value} />
-      <Icon name="chevronDown" size="xs" />
     </MenuButton>
   );
 }

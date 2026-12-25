@@ -224,7 +224,7 @@
   padding: var(--du-space-half);
 }
 
-.du-files-tile-top .du-files-check {
+.du-files-tile-top .du-foundation-check {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--du-surface) 75%, transparent);
 }
 

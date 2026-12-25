@@ -34,7 +34,7 @@ export function RunRow({ run, current, tab = true, picked = false, selectable, o
   };
   return (
     <li className="du-operations-run" data-group={groupOf(run.phase)} data-current={current || undefined} data-picked={picked || undefined}>
-      {selectable && <span className="du-operations-run-pick"><Checkbox aria-label={words.pick(run.title)} checked={picked} onCheckedChange={() => onPick?.("one")} /></span>}
+      {selectable && <span className="du-operations-run-pick"><Checkbox aria-label={words.pick(run.title)} checked={picked} onChange={() => onPick?.("one")} /></span>}
       <button type="button" className="du-operations-run-open" tabIndex={tab ? 0 : -1} aria-current={current || undefined} onClick={press} onKeyDown={key} onFocus={onFocus}>
         <PhaseMark phase={run.phase} label />
         <span className="du-operations-run-words">
@@ -127,7 +127,7 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
   return (
     <div className="du-operations du-operations-runs" data-picking={live.length > 0 || undefined} role="group" aria-label={label ?? words.runs}
       onKeyDown={(event) => { if (event.key === "Escape" && live.length) { event.stopPropagation(); setChosen([]); } }}>
-      {searchable && <div className="du-operations-runs-find"><SearchField size="sm" aria-label={words.findRun} placeholder={words.findRun} value={query} onValueChange={setQuery} /></div>}
+      {searchable && <div className="du-operations-runs-find"><SearchField size="sm" label={words.findRun} value={query} onChange={setQuery} /></div>}
       {loading && !runs.length ? (
         <div className="du-operations-skeleton" role="status" aria-label={words.loading}>{[72, 54, 63, 48].map((width) => <span key={width}><i /><i style={{ inlineSize: `${width}%` }} /></span>)}</div>
       ) : !runs.length ? (empty ?? <Empty art={<Icon name="play" size="xl" />} title={words.noRuns} description={words.noRunsDetail} />)

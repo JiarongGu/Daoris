@@ -7,14 +7,17 @@ import { splitHunk, type FileChange } from "../core/diff.ts";
 import { formatPatch } from "../core/patch.ts";
 import { splitPath } from "../core/text.ts";
 import { useControlled } from "../hooks/basics.ts";
-import { Blank, Check, CodeSkeleton, Segments } from "../parts/controls.tsx";
+import { Blank, CodeSkeleton } from "../parts/controls.tsx";
 import { Icon } from "../parts/icons.tsx";
-import { MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import { DiffView, type DiffViewProps } from "./DiffView.tsx";
 import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { Checkbox } from "../../forms/choice/Choice.tsx";
 import "../styles/diff.css";
 
 export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"> {
@@ -34,7 +37,7 @@ export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"
   onOpenHeavy?: () => void;
   /** 在编辑器或旁边打开。 */
   onOpenFile?: () => void;
-  menu?: readonly MenuEntry[];
+  menu?: MenuEntryList;
   /** 页眉右侧自己的内容，例如是谁改的。 */
   extras?: ReactNode;
   /** 外面已经写了是哪份文件，不再画自己的页眉和边框。 */
@@ -75,11 +78,11 @@ export function DiffFile(props: DiffFileProps) {
 
   const moved = file.oldPath && file.oldPath !== file.path;
   const { folder, name } = splitPath(file.path);
-  const items: MenuEntry[] = [
+  const items: MenuEntryList = [
     ...(onOpenFile ? [{ id: "open", label: words.openFile, icon: "external" as const, onSelect: onOpenFile }] : []),
     { id: "path", label: words.copyPath, icon: "copy", onSelect: () => void copy(file.path) },
     { id: "patch", label: words.copyPatch, icon: "diff", disabled: !file.hunks.length, onSelect: () => void copy(formatPatch(file)) },
-    ...(menu?.length ? ["separator" as const, ...menu] : []),
+    ...(menu?.length ? [{ type: "separator" as const }, ...menu] : []),
   ];
 
   const body = () => {
@@ -116,13 +119,13 @@ export function DiffFile(props: DiffFileProps) {
         <span className="du-developer-tools">
           {extras}
           {onModeChange && (
-            <Segments
+            <Segments size="sm"
               iconOnly label={words.diffMode} value={mode} onChange={onModeChange}
               options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size="sm" /> }, { value: "split", label: words.split, icon: "columns" }]}
             />
           )}
-          {onViewedChange && <Check checked={!!viewed} onChange={onViewedChange}>{words.viewed}</Check>}
-          <MenuButton label={words.fileActions(name)} items={items} />
+          {onViewedChange && <Checkbox size="sm" checked={!!viewed} onChange={onViewedChange} label={words.viewed} />}
+          <MenuButton label={words.fileActions(name)} entries={items} />
         </span>
       </header>}
       {(bare || !collapsed) && (

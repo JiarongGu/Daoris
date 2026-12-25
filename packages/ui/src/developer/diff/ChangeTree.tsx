@@ -6,10 +6,11 @@ import { cx } from "../../foundation/utils.ts";
 import type { FileChange } from "../core/diff.ts";
 import { clamp } from "../core/text.ts";
 import { changeTree, type ChangeNode } from "../core/tree.ts";
-import { Blank, Segments } from "../parts/controls.tsx";
+import { Blank } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import "../styles/base.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
 
 export interface ChangeTreeProps {
@@ -104,7 +105,7 @@ export function ChangeTree({
               }}
             />
           </label>
-          <Segments
+          <Segments size="sm"
             iconOnly label={words.listLayout} value={layout} onChange={(next) => { setOwnLayout(next); onLayoutChange?.(next); }}
             options={[{ value: "tree", label: words.asTree, icon: "tree" }, { value: "list", label: words.asList, icon: "list" }]}
           />

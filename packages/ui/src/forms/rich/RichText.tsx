@@ -78,7 +78,7 @@ export function RichText({ value, onMention, onToggle, className }: RichTextProp
             {block.type === "todo" ? (
               <button
                 type="button"
-                className={cx("du-forms-box is-drawn du-forms-todo", block.done && "is-on")}
+                className="du-foundation-check du-forms-todo" data-state={block.done ? "on" : "off"}
                 aria-pressed={Boolean(block.done)}
                 aria-label={block.done ? words.markUndone : words.markDone}
                 disabled={!onToggle}

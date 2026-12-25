@@ -32,7 +32,7 @@ export function ProviderPicker({ providers, connected = {}, onPick, searchFrom =
   }, [providers, query]);
   return (
     <div className="du-identity du-identity-providers">
-      {providers.length > searchFrom && <SearchField aria-label={words.searchProvider} placeholder={words.searchProvider} value={query} onValueChange={setQuery} />}
+      {providers.length > searchFrom && <SearchField label={words.searchProvider} value={query} onChange={setQuery} />}
       {groups.length === 0 && <Empty size="line" title={words.noProvider} actions={<Button size="sm" variant="ghost" onClick={() => setQuery("")}>{words.clearSearch}</Button>} />}
       {groups.map(([group, list]) => (
         <section key={group} aria-label={group || undefined}>

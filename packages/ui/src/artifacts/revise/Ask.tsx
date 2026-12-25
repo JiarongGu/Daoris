@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, type IconSource } from "../core/foundation.ts";
-import { Floating, Menu } from "../core/overlay.tsx";
+import { Floating } from "../core/overlay.tsx";
 import type { Area, ContentTarget, Rect, Revision, RevisionRequest } from "../types.ts";
 import { Time } from "../core/parts.tsx";
 import { useArtifactWords } from "../words.tsx";
 import { areaBetween, nudgeArea } from "./selection.ts";
+import { Menu } from "../../navigation/overlay/Menu.tsx";
 import "./ask.css";
 
 const targetIcons = { text: "text", element: "target", area: "expand", slide: "monitor", lines: "code" } as const;

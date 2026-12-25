@@ -1,4 +1,5 @@
 // 不同厂家的帮手各担什么、谁来顶替、活现在在谁手上。
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useState } from "react";
 import { acting, checkCrew, standIn, type CrewAgent, type CrewIssue, type CrewRole } from "../core/crew.ts";
 import { useWords } from "../settings.tsx";
@@ -52,7 +53,7 @@ export function CrewBoard({ title, note, roles, agents, work = [], onChange, onO
   const tone: Record<CrewAgent["state"], Tone> = { free: "success", busy: "accent", off: "neutral" };
 
   // 选人的菜单：适合这个职责的在前，用不了的也列出来并说明。
-  const choose = (role: CrewRole, taken: readonly string[], pick: (id: string) => void): MenuEntry[] => {
+  const choose = (role: CrewRole, taken: readonly string[], pick: (id: string) => void): MenuEntryList => {
     const line = (agent: CrewAgent): MenuEntry => ({
       id: agent.who.id, label: agent.who.name, disabled: taken.includes(agent.who.id), icon: <ParticipantMark who={agent.who} size="xs" />,
       description: [agent.who.maker, agent.who.model, agent.limit === "spent" ? words.limits.spent : agent.state === "off" ? w.states.off : agent.detail].filter(Boolean).join(" · "), onSelect: () => pick(agent.who.id),

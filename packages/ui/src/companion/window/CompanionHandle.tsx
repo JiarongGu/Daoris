@@ -1,5 +1,6 @@
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useId, type KeyboardEvent } from "react";
-import { clamp, ContextMenu, cx, isComposing, Spinner, useDrag, type MenuEntry } from "../base.ts";
+import { clamp, ContextMenu, cx, isComposing, Spinner, useDrag } from "../base.ts";
 import type { CompanionStatus, Point, Size } from "../types.ts";
 import { TrayIcon } from "../tray/TrayIcon.tsx";
 import { useCompanionWords } from "../words.tsx";
@@ -38,7 +39,7 @@ export interface CompanionHandleProps {
   /** 移动窗口由宿主做，这里只报告移动了多少。松手时用 dockSpot 算停在哪里。 */
   onMove?: (move: HandleMove) => void;
   /** 右键或 Shift+F10 打开的菜单。 */
-  entries?: readonly MenuEntry[];
+  entries?: MenuEntryList;
   className?: string;
 }
 

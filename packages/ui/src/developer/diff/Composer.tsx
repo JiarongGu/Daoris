@@ -5,10 +5,10 @@ import { Button, IconButton } from "../../foundation/button.tsx";
 import { isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../hooks/basics.ts";
 import { DraftContext } from "../hooks/drafts.ts";
-import { Segments } from "../parts/controls.tsx";
 import { useWords } from "../words.ts";
 import { CommentBody } from "./CommentBody.tsx";
 import "../styles/base.css";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
 
 export interface ComposerProps {
@@ -111,7 +111,7 @@ export function Composer({
         {place && <span className="du-developer-composer-place" id={`${id}-place`}>{place}</span>}
         <span className="du-developer-tools">
           {view === "write" && original && <IconButton size="xs" icon={<Icon name="suggest" size="sm" />} label={words.insertSuggestion} onClick={suggest} />}
-          <Segments
+          <Segments size="sm"
             label={words.composerView} value={view} onChange={setView}
             options={[{ value: "write", label: words.write }, { value: "preview", label: words.preview, disabled: !text.trim() }]}
           />

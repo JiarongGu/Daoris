@@ -9,9 +9,10 @@ import { compactNumber, estimateTokens } from "../core/text.ts";
 import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Moment, Notice, Section } from "../parts/basics.tsx";
-import { Segments, Switch } from "../parts/fields.tsx";
 import type { LayerKind } from "./words.ts";
 import "../parts/parts.css";
+import { Switch } from "../../forms/choice/Choice.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "./instructions.css";
 
 export interface InstructionLayer {

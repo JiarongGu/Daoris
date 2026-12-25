@@ -108,7 +108,7 @@ export function MenuCommand({ id, children }: { id: string; children?: ReactNode
   if (!command) return null;
   const shared = { icon: command.icon, shortcut, disabled: disabled || busy, description: typeof command.disabled === "string" ? command.disabled : undefined, children: children ?? command.title };
   const act = () => { registry.run(id, { from: "menu" }); };
-  return command.checked === undefined ? <MenuItem {...shared} danger={command.danger} onSelect={act} /> : <MenuCheckItem {...shared} checked={command.checked} onCheckedChange={act} />;
+  return command.checked === undefined ? <MenuItem {...shared} danger={command.danger} onSelect={act} /> : <MenuCheckItem {...shared} checked={command.checked} onChange={act} />;
 }
 
 /** The same as data, for `entries` and `Toolbar`. "-" draws a line. */

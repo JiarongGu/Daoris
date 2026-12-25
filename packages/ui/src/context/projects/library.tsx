@@ -13,12 +13,14 @@ import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
 import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
-import { ActorMark, hueStyle, Load, Marked, Meta, Moment, Notice } from "../parts/basics.tsx";
+import { ActorMark, Load, Marked, Meta, Moment, Notice } from "../parts/basics.tsx";
 import { Confirm } from "../parts/dialog.tsx";
-import { SearchField, Segments } from "../parts/fields.tsx";
-import { Choice, MenuButton, type MenuEntry } from "../parts/menu.tsx";
 import type { Project } from "./types.ts";
 import "../parts/parts.css";
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { ChoiceMenu, MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
+import { SearchField } from "../../forms/inputs/Text.tsx";
 import "./projects.css";
 
 export type ProjectTab = "active" | "pinned" | "shared" | "archived";
@@ -36,7 +38,7 @@ export interface ProjectActions {
 }
 
 /* 菜单只列宿主接了的操作，只能使用的人看不到修改。 */
-function useProjectMenu(project: Project, actions: ProjectActions, run: (action: () => Awaitable<unknown>) => void, askDelete: () => void): MenuEntry[] {
+function useProjectMenu(project: Project, actions: ProjectActions, run: (action: () => Awaitable<unknown>) => void, askDelete: () => void): MenuEntryList {
   const { project: w } = useContextWords();
   const owner = (project.role ?? "owner") === "owner";
   const editor = project.role !== "viewer";
@@ -45,7 +47,7 @@ function useProjectMenu(project: Project, actions: ProjectActions, run: (action:
     editor && actions.onEdit && { id: "edit", label: w.edit, icon: "edit", onSelect: () => actions.onEdit!(project) },
     actions.onDuplicate && { id: "copy", label: w.duplicate, icon: "copy", onSelect: () => run(() => actions.onDuplicate!(project)) },
     owner && actions.onArchive && { id: "archive", label: project.archived ? w.unarchive : w.archive, icon: "archive", onSelect: () => run(() => actions.onArchive!(project, !project.archived)) },
-    owner && actions.onDelete && "line",
+    owner && actions.onDelete && { type: "separator" },
     owner && actions.onDelete && { id: "delete", label: w.remove, icon: "trash", danger: true, onSelect: askDelete },
   ];
 }
@@ -151,9 +153,9 @@ export function ProjectLibrary({
         <div className="du-context-actions">{actions}{onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{w.create}</Button>}</div>
       </header>
       <div className="du-context-toolbar">
-        <SearchField label={w.search} value={query} onChange={setQuery} onDown={() => list.current?.querySelector<HTMLElement>(".du-context-cover")?.focus()} />
+        <SearchField label={w.search} value={query} onChange={setQuery} onKeyDown={(event) => { if (event.key !== "ArrowDown") return; event.preventDefault(); list.current?.querySelector<HTMLElement>(".du-context-cover")?.focus(); }} />
         <Segments label={w.tabs} value={tab} onChange={setTab} options={([["active", common.all], ["pinned", w.pinnedTab], ["shared", w.shared], ["archived", w.archived]] as const).map(([value, label]) => ({ value, label, count: projects.filter((project) => inTab(project, value)).length || undefined }))} />
-        <Choice label={common.sort} value={order} onChange={setOrder} size="md" options={(["recent", "name", "created"] as const).map((value) => ({ value, label: w.sort[value] }))} align="end" />
+        <ChoiceMenu label={common.sort} value={order} onChange={setOrder} size="md" options={(["recent", "name", "created"] as const).map((value) => ({ value, label: w.sort[value] }))} align="end" />
         <Segments label={common.view} value={look} onChange={setLook} iconOnly options={[{ value: "grid", label: common.grid, icon: "grid" }, { value: "list", label: common.list, icon: "list" }]} />
       </div>
       <Load status={status} filled={projects.length > 0} error={error} onRetry={onRetry} tall>

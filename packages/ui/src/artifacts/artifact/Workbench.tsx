@@ -2,13 +2,14 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { useAct } from "../core/act.ts";
 import { findVersion } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useCopy, useElementSize, announce, type IconSource } from "../core/foundation.ts";
-import { Menu, tidyMenu, type MenuEntry } from "../core/overlay.tsx";
-import { EditableTitle, Notice, Resizer, Segmented, Time, type SegmentOption } from "../core/parts.tsx";
+import { EditableTitle, Notice, Resizer, Time } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { Artifact, ArtifactSummary, ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { KindMark, useKind } from "./kind.tsx";
 import { VersionHistory, VersionNotice, VersionStepper } from "./Versions.tsx";
+import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
 import "./workbench.css";
 
 /** 交给每个渲染函数的现场。 */
@@ -73,13 +74,13 @@ export interface ArtifactWorkbenchProps {
   /** 复制按钮要复制的内容。 */
   copyText?: string | ((context: WorkbenchContext) => string | Promise<string>) | undefined;
   /** 复制旁边的下拉：另存、导出各种格式。 */
-  copyMenu?: readonly MenuEntry[] | undefined;
+  copyMenu?: MenuEntryList | undefined;
   onRefresh?: (() => unknown) | undefined;
   onShare?: (() => unknown) | undefined;
   /** 已经在对外分享，按钮上有一个小点。 */
   shared?: boolean | undefined;
   /** “更多”里的动作。窄的时候，放不下的按钮也会收进这里。 */
-  menu?: readonly MenuEntry[] | undefined;
+  menu?: MenuEntryList | undefined;
   /** 头部里另外的工具，例如设备尺寸。 */
   tools?: ReactNode;
 
@@ -164,22 +165,22 @@ export function ArtifactWorkbench({
   const share = () => { if (onShare) void act.run(onShare); };
 
   const options: SegmentOption[] = views.map((item, index) => ({ value: item.id, label: item.label, icon: item.icon, disabled: item.disabled, count: item.count, shortcut: `alt+${index + 1}` }));
-  const switcher: MenuEntry[] = (artifacts ?? []).map((item) => ({
+  const switcher: MenuEntryList = (artifacts ?? []).map((item) => ({
     id: item.id, label: item.title, checked: item.id === artifact.id, onSelect: () => { if (item.id !== artifact.id) onSelectArtifact?.(item.id); },
   }));
-  const more = tidyMenu([
+  const more: MenuEntryList = [
     ...(narrow ? [
       copyText !== undefined && { id: "copy", label: t.workbench.copy, icon: "copy" as const, onSelect: takeCopy },
       ...copyMenu,
-      "line" as const,
+      { type: "separator" as const },
     ] : []),
     !wide && { id: "refresh", label: t.workbench.refresh, icon: "refresh", onSelect: refresh },
     !wide && { id: "expand", label: full ? t.workbench.shrink : t.workbench.expand, icon: full ? "shrink" : "expand", onSelect: () => setFull(!full) },
     ...(wide ? [] : allSides.map((item) => ({ id: `side-${item.id}`, label: item.label, icon: item.icon, checked: item.id === sideId, onSelect: () => showSide(item.id === sideId ? null : item.id) }))),
-    "line",
+    { type: "separator" },
     onRename && { id: "rename", label: t.common.rename, icon: "edit", onSelect: () => setRenaming(true) },
     ...menu,
-  ]);
+  ];
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event)) return;
@@ -195,7 +196,7 @@ export function ArtifactWorkbench({
     event.preventDefault();
   };
 
-  const segments = views.length > 1 && !cover && current && <Segmented as="tabs" label={t.workbench.views} iconOnly={!wide} value={current.id} options={options} onChange={setView} panelId={`${id}-body`} />;
+  const segments = views.length > 1 && !cover && current && <Segments size="sm" as="tabs" label={t.workbench.views} iconOnly={!wide} value={current.id} options={options} onChange={setView} panelId={`${id}-body`} />;
   const stepper = !cover && <VersionStepper versions={artifact.versions} value={spot.version?.id} onChange={showVersion} onOpenHistory={() => showSide("history")} />;
 
   return (

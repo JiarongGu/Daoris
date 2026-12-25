@@ -8,11 +8,12 @@ import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Fold, Notice, Section } from "../parts/basics.tsx";
-import { Area, Check, Field, Input, OptionCards } from "../parts/fields.tsx";
-import { Choice } from "../parts/menu.tsx";
+import { Area, Field, Input } from "../parts/fields.tsx";
 import type { ResearchDepth } from "./types.ts";
 import "../parts/parts.css";
 import "../projects/projects.css";
+import { ChoiceMenu } from "../../navigation/overlay/MenuButton.tsx";
+import { Checkbox, RadioGroup } from "../../forms/choice/Choice.tsx";
 import "./research.css";
 
 export interface ResearchPlace { id: string; label: string; description?: string; icon?: IconSource; /** 用不了的原因，例如没连接。 */ blocked?: string }
@@ -59,20 +60,18 @@ export function ResearchSetup({ places, value, defaultValue, onChange, onStart, 
       onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isComposing(event)) { event.preventDefault(); start(); } }}>
       <Field label={w.ask} error={tried && !request.question.trim() && common.required}>{(field) => <Area {...field} minRows={3} maxRows={10} value={request.question} placeholder={w.askPlaceholder} onChange={(event) => set({ question: event.target.value })} />}</Field>
       <div className="du-context-field"><div className="du-context-field-top"><span>{w.depth}</span></div>
-        <OptionCards label={w.depth} columns={3} value={request.depth} onChange={(depth) => set({ depth })} options={(["quick", "standard", "deep"] as const).map((each) => ({ value: each, label: w.depths[each], description: <>{w.depthHints[each]}{estimates[each] && <span className="du-context-block du-context-faint">{estimates[each]}</span>}</> }))} />
+        <RadioGroup layout="cards" size="sm" aria-label={w.depth} columns={3} value={request.depth} onChange={(depth) => set({ depth })} options={(["quick", "standard", "deep"] as const).map((each) => ({ value: each, label: w.depths[each], description: <>{w.depthHints[each]}{estimates[each] && <span className="du-context-block du-context-faint">{estimates[each]}</span>}</> }))} />
       </div>
       <fieldset className="du-context-places">
         <legend>{w.sources}</legend>
         {places.map((place) => (
-          <Check key={place.id} label={place.label} disabled={Boolean(place.blocked)} checked={!place.blocked && request.places.includes(place.id)} onChange={(on) => set({ places: on ? [...request.places, place.id] : request.places.filter((each) => each !== place.id) })}>
-            {place.icon && <span className="du-context-faint">{renderIcon(place.icon, "md")}</span>}<span>{place.label}{(place.blocked ?? place.description) && <span className="du-context-note">{place.blocked ?? place.description}</span>}</span>
-          </Check>
+          <Checkbox key={place.id} size="sm" disabledReason={place.blocked} description={place.description} label={<>{place.icon && <span className="du-context-faint">{renderIcon(place.icon, "md")}</span>} {place.label}</>} checked={!place.blocked && request.places.includes(place.id)} onChange={(on) => set({ places: on ? [...request.places, place.id] : request.places.filter((each) => each !== place.id) })} />
         ))}
         {tried && request.places.length === 0 && <p role="alert" className="du-context-field-error"><Icon name="alert" size="sm" />{w.noSource}</p>}
       </fieldset>
       <Fold summary={w.more} open={request.since !== "any" || request.only.length + request.avoid.length > 0 || undefined}>
         <div className="du-context-stack">
-          <div className="du-context-row du-context-wrap"><span className="du-context-small">{w.since}</span><Choice label={w.since} value={request.since} onChange={(since) => set({ since })} options={(["any", "year", "month", "week"] as const).map((each) => ({ value: each, label: w.sinceOptions[each] }))} /></div>
+          <div className="du-context-row du-context-wrap"><span className="du-context-small">{w.since}</span><ChoiceMenu label={w.since} value={request.since} onChange={(since) => set({ since })} options={(["any", "year", "month", "week"] as const).map((each) => ({ value: each, label: w.sinceOptions[each] }))} /></div>
           {(["only", "avoid"] as const).map((key) => <Field key={key} label={w[key]} optional error={badSite(request[key]) && w.badSite(badSite(request[key])!)}>{(field) => <Input {...field} value={text[key]} placeholder={w.sitesPlaceholder} spellCheck={false} onChange={(event) => setText({ ...text, [key]: event.target.value })} onBlur={() => set({ [key]: sites(text[key]) })} />}</Field>)}
         </div>
       </Fold>

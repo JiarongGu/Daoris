@@ -45,8 +45,8 @@ export function FirstRun({ host, onEnter }: { host: Host; onEnter: (page: "accou
         { id: "account", title: "连一个账号", detail: "回答问题的是它。以后可以再加别的。", optional: !linked, ownNext: !linked || !!world.attempts.account, state: linked ? "done" : undefined, content: linked && !world.attempts.account
           ? <InlineMessage tone="success">已经连上“{world.accounts.at(-1)?.name}”。</InlineMessage>
           : <ConnectAccount providers={providers} provider={provider} onProviderChange={setProvider} attempt={world.attempts.account} renderers={renderers} recognize={recognize} finishLabel="下一步" onEvent={(event) => { host.signIn("account")(event); if (event.type === "finish") setStep("identity"); }} /> },
-        { id: "identity", title: "用哪个身份", detail: "每个身份的对话和项目互相分开。", content: <RadioGroup look="cards" aria-label="身份" value={who} onValueChange={setWho} options={world.identities.map((one) => ({ value: one.id, label: one.name, description: one.blocked ?? (one.kind === "personal" ? "只有你自己" : `${one.members} 位成员`), disabled: !!one.blocked }))} /> },
-        { id: "device", title: "这台电脑", detail: "别的设备上会看到这个名字。", content: <div className="du-identity-demo-stack"><TextField aria-label="这台电脑的名字" value={name} onValueChange={setName} /><Switch label="下次不用再确认" description="公用的电脑请关掉。" checked={trusted} onCheckedChange={setTrusted} trailing /></div>, blocked: name.trim() ? undefined : "先起个名字" },
+        { id: "identity", title: "用哪个身份", detail: "每个身份的对话和项目互相分开。", content: <RadioGroup layout="cards" aria-label="身份" value={who} onChange={setWho} options={world.identities.map((one) => ({ value: one.id, label: one.name, description: one.blocked ?? (one.kind === "personal" ? "只有你自己" : `${one.members} 位成员`), disabled: !!one.blocked }))} /> },
+        { id: "device", title: "这台电脑", detail: "别的设备上会看到这个名字。", content: <div className="du-identity-demo-stack"><TextField aria-label="这台电脑的名字" value={name} onChange={setName} /><Switch label="下次不用再确认" description="公用的电脑请关掉。" checked={trusted} onChange={setTrusted} trailing /></div>, blocked: name.trim() ? undefined : "先起个名字" },
       ]} />
   );
   return (
@@ -99,7 +99,7 @@ export function Connectors({ host }: { host: Host }) {
   const { world } = host, { library, tickets, attempts } = world, [view, setView] = useState<"have" | "new" | "ask">("have"), [question, setQuestion] = useState(0), [answer, setAnswer] = useState<string>();
   return (
     <div className="du-identity-demo-stack">
-      <Segmented aria-label="看哪一种" value={view} onValueChange={setView} options={[{ value: "have", label: "已经接好的" }, { value: "new", label: "接一个新的" }, { value: "ask", label: "来要权限的" }]} />
+      <Segmented aria-label="看哪一种" value={view} onChange={setView} options={[{ value: "have", label: "已经接好的" }, { value: "new", label: "接一个新的" }, { value: "ask", label: "来要权限的" }]} />
       {view === "have" && (library ? <>
         <ConnectorSettings connector={library} saved={world.libraryDraft} check={world.libraryCheck} onEvent={host.connector("library")} />
         <Dialog open={!!attempts.library} onOpenChange={(open) => { if (!open) host.signIn("library")({ type: "cancel", attempt: attempts.library?.id ?? "" }); }} title={`登录${library.name}`} width="sm">

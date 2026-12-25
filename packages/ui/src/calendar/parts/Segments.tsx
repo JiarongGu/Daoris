@@ -63,7 +63,7 @@ function moveFocus(node: HTMLElement, step: number): boolean {
   return !!next;
 }
 
-export function Segments(props: SegmentsProps) {
+export function DigitSegments(props: SegmentsProps) {
   const { segments, label, onInput, onPaste, copyText, onOpen, disabled, readOnly, invalid, required, describedBy } = props;
   // 正在敲的那一格已经敲了哪些数字。换一格就重新数。
   const typed = useRef({ key: "", digits: "" });

@@ -20,9 +20,8 @@ import { treeOrder } from "../core/tree.ts";
 import { typing, useControlled, useLatest, useWidth } from "../hooks/basics.ts";
 import { DraftContext, useDraftStore } from "../hooks/drafts.ts";
 import { useNearEnd } from "../hooks/follow.ts";
-import { Blank, CodeSkeleton, Segments } from "../parts/controls.tsx";
+import { Blank, CodeSkeleton } from "../parts/controls.tsx";
 import { FindBar, selectedText, useFindState } from "../parts/find.tsx";
-import { MenuButton } from "../parts/menu.tsx";
 import { Panel, usePanel } from "../parts/panel.tsx";
 import type { LineAction } from "../parts/picked.tsx";
 import { Ruler } from "../parts/ruler.tsx";
@@ -33,6 +32,8 @@ import { DiffStat, StatusMark } from "./DiffStat.tsx";
 import type { Decisions, DiffFound, DiffViewHandle } from "./DiffView.tsx";
 import { ReviewSubmit, type ReviewSubmission } from "./ReviewSubmit.tsx";
 import "../styles/base.css";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import { Segments } from "../../foundation/segments.tsx";
 import "../styles/review.css";
 
 export interface ChangeReviewProps extends ReviewHandlersOfFiles {
@@ -403,17 +404,17 @@ export function ChangeReview(props: ChangeReviewProps) {
                 <IconButton size="sm" icon="chevronDown" label={words.nextComment} shortcut="." onClick={() => stepThread(1)} />
               </span>
             )}
-            {!tight && <Segments
+            {!tight && <Segments size="sm"
               iconOnly label={words.diffMode} value={mode} onChange={setMode}
               options={[{ value: "unified", label: words.unified, icon: <Icon name="unified" size="sm" /> }, { value: "split", label: words.split, icon: "columns" }]}
             />}
             <IconButton size="sm" icon="search" label={words.findInChanges} shortcut="mod+f" pressed={find.open} disabled={!ready} onClick={() => find.open ? closeFind() : find.show()} />
             <MenuButton
               label={words.viewOptions}
-              items={[
+              entries={[
                 { id: "wrap", label: words.wrap, shortcut: "w", checked: wrap, onSelect: () => setWrap(!wrap) },
                 { id: "focus", label: words.oneAtATime, checked: layout === "focus", onSelect: () => setLayout(layout === "focus" ? "stream" : "focus") },
-                "separator",
+                { type: "separator" },
                 { id: "expand", label: words.expandAll, icon: "unfold", disabled: layout === "focus", onSelect: () => setFolds(Object.fromEntries(files.map((file) => [file.id, false]))) },
                 { id: "collapse", label: words.collapseAll, icon: "fold", disabled: layout === "focus", onSelect: () => setFolds(Object.fromEntries(files.map((file) => [file.id, true]))) },
               ]}
