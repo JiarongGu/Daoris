@@ -20,8 +20,6 @@ const recipe: OrcaRecipe = await import(
   pathToFileURL(join(orca.dir, 'config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs')).href
 )
 
-/** The workers Orca's code starts on the way we use it, by the names its recipe gives them. */
-const WORKERS = ['journalSql', 'journalSqlReader', 'agentIdentityWorker', 'workerThreadChildProcess']
 /** Native addons: loaded from node_modules when something asks for them, never bundled. */
 const NATIVE = new Set(['node-pty', '@parcel/watcher', 'koffi', '@vscode/windows-process-tree'])
 /** Packages that only send data out. The build has none of them; loading one says so. */
@@ -74,14 +72,13 @@ const jsoncParser: Plugin = {
 
 export type Built = { files: number; bytes: number; packages: string[] }
 
-/** Bundles `entry` and the workers it needs into `outdir`, with both licences beside them. */
+/** Bundles `entry` into `outdir`, with every worker Orca's recipe names, where its code looks for them, and both licences. */
 export async function buildWithRefs({ entry, outdir }: { entry: string; outdir: string }): Promise<Built> {
   mkdirSync(join(outdir, 'licenses'), { recursive: true })
-  const workers = WORKERS.map((name) => {
-    const file = recipe.ORCAD_CHILD_ENTRY_POINTS[name]
-    if (!file) throw new Error(`Orca's build no longer has the worker "${name}"`)
-    return { in: join(orca.dir, file), out: recipe.orcadChildOutputFilename(file).replace(/\.js$/, '') }
-  })
+  const workers = Object.values(recipe.ORCAD_CHILD_ENTRY_POINTS).map((file) => ({
+    in: join(orca.dir, file),
+    out: recipe.orcadChildOutputFilename(file).replace(/\.js$/, '')
+  }))
   const missing = new Set<string>()
   const { metafile } = await build({
     ...recipe.ORCAD_COMMONJS_MODULE_OPTIONS,
