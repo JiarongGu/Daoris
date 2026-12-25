@@ -14,7 +14,7 @@ const shapes: [string, RegExp][] = [
   ["a home folder", /\/(?:home|Users)\/[a-z][\w.-]+/i],
   ["a GitHub token", /\b(?:gh[opsu]_\w{20,}|github_pat_\w{20,})/],
   ["a GitLab token", /\bglpat-[\w-]{20,}/],
-  ["an API key", /\bsk-[A-Za-z0-9]{20,}/],
+  ["an API key", /\bsk-(?:[A-Za-z0-9]{20,}|(?:proj|ant)-[\w-]{20,})/],
   ["an AWS key", /\bAKIA[0-9A-Z]{16}\b/],
   ["a private key", /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
 ];
@@ -45,9 +45,11 @@ export function look(root: string) {
   }
   for (const file of names("diff", "--name-only", "--ignore-submodules")) read(`${file} (staged)`, textOf(git("show", `:${file}`)));
   // A later commit can take a name out again, and the earlier one still publishes it. What a commit removes was public before.
-  const commits = git("log", "-p", "-U0", "--no-renames", "--format=%x00%h%n%B", "HEAD", "--not", "--remotes").toString().split("\0").slice(1);
-  for (const commit of commits) read(`commit ${commit.slice(0, commit.indexOf("\n"))}`, commit.split("\n").filter(line => !line.startsWith("-")).join("\n"));
-  return { listed, found, looked: `${patterns.length} patterns, ${files.length} files, ${commits.length} commits not pushed` };
+  const log = (...args: string[]) => git("log", ...args, "HEAD", "--not", "--remotes").toString().split("\0").slice(1);
+  const messages = log("--format=%x00%h%n%B"), commit = (text: string) => `commit ${text.split("\n", 1)[0]}`;
+  for (const message of messages) read(`${commit(message)} (message)`, message);
+  for (const patch of log("-p", "-U0", "--no-renames", "--format=%x00%h")) read(commit(patch), patch.split("\n").filter(line => !line.startsWith("-")).join("\n"));
+  return { listed, found, looked: `${patterns.length} patterns, ${files.length} files, ${messages.length} commits not pushed` };
 }
 
 if (import.meta.main) {

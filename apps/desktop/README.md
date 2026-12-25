@@ -22,7 +22,7 @@ Electron 第一次用时会下载一份，默认放在 `%LOCALAPPDATA%\electron`
 
 做法取自两个 MIT 项目：Orca 和 DeepSeek harness 的桌面版。两家不同的地方取简单的一家。
 
-- **目录用 DeepSeek 的 `apps/` 加 `packages/`。** Orca 把应用放在根目录的 `src/`，这里的 `src/` 已经是 C# 的。
+- **目录用 DeepSeek 的 `apps/` 加 `packages/`。** Orca 把应用放在根目录的 `src/`。这里窗口和后台是两个程序，几个包也各自单独放。
 - **构建用 Orca 的 electron-vite。** 一份配置管三块，DeepSeek 为此写了自己的开发和打包脚本。
 - **打包两家都用 electron-builder。** 目前只出能直接运行的文件夹，不做安装包、签名和更新。
 - **依赖用 npm 工作区。** 两家用 pnpm 的工作区，这个仓库一直用 npm，不为此多装一个程序。

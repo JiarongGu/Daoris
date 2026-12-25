@@ -34,6 +34,18 @@ test("a commit not pushed yet is read too: its message, and what a later commit 
   assert.deepEqual(look(repo).found, []);
 });
 
+test("a commit's message is read whole, the points of its lists too", () => {
+  const repo = start();
+  commit(repo, "tidy\n\n- take quillfeather out");
+  assert.equal(look(repo).found.length, 1);
+});
+
+test("an API key is found whatever its maker writes after the first letters", () => {
+  const repo = start(), body = "Ab1_".repeat(8);
+  write(repo, { "one.txt": ["sk", "proj", body].join("-"), "two.txt": ["sk", "ant", "api03", body].join("-") });
+  assert.deepEqual(look(repo).found.map((line: string) => line.split(":")[0]), ["one.txt", "two.txt"]);
+});
+
 test("without the list, what looks like a home folder or a key is still found, and the list is said to be missing", () => {
   const repo = start();
   rmSync(join(repo, LIST));

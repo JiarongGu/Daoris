@@ -56,4 +56,4 @@ agents assisting agents: to cut down how much a person has to step in).
 11. **The whole holds together over months.** Across many agents and many days of work, what was decided stays
     consistent.
 
-Confirmed word for word by the person on 2026-12-19 ([D38](decisions/D38.md)).
+These eleven goals were confirmed word for word by the person on 2026-12-19 ([decisions](decisions.md)).

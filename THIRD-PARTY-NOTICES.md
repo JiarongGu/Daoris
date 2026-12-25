@@ -1,17 +1,11 @@
 # Third-party notices
 
-## Orca
+Daoris builds on two projects. It refers to them at a pinned version and does not copy their files into its own.
 
-The Windows WSL launcher and its argument tests adapt the argument builder, login shell selection and examples from
-[Orca's WSL shell helpers](https://github.com/stablyai/orca/tree/3e8ba6e3bf3f1a7e43734eca3e33da6464ec231f/src/shared/shell/wsl)
-(`wsl-login-shell-command.ts` and `wsl-login-shell-command.test.ts`). The handling of registration IDs adapts
-[Orca's distribution lookup](https://github.com/stablyai/orca/blob/3e8ba6e3bf3f1a7e43734eca3e33da6464ec231f/src/main/wsl/discovery/wsl-distro-registry-id.ts).
-The WSL package also adapts [mount table interpretation](https://github.com/stablyai/orca/blob/3e8ba6e3bf3f1a7e43734eca3e33da6464ec231f/src/main/wsl/filesystem/wsl-guest-drive-mountinfo.ts)
-and the checkout link convention follows [Orca's worktree links](https://github.com/stablyai/orca/blob/3e8ba6e3bf3f1a7e43734eca3e33da6464ec231f/src/main/wsl/filesystem/wsl-drive-unc-worktree-links.ts).
+- [Orca](https://github.com/stablyai/orca), Copyright (c) 2026 Lovecast Inc.
+- [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness), Copyright (c) 2026 DeepSeek
 
-MIT License
-
-Copyright (c) 2026 Lovecast Inc.
+Both are under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -30,3 +24,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The notices of the archived C# version are at the tag `archive/dotnet`, in `docs/desktop-notices.md` and this file.

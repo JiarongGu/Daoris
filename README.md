@@ -1,87 +1,39 @@
-# ![logo](docs/assets/daoris-logo.svg) Daoris (道衍)
+# ![logo](docs/assets/daoris-logo.svg) 道衍（Daoris）
 
-**Daoris is where AI agents from many makers work for one person, and work together, on any of that person's
-projects** ([what it is for](docs/purpose.md)). Daoris is an Agent OS on the person's desktop.
-The person can bring a question, some material to work with or an outcome they want. Each agent's role
-and the person's settings govern what it may do (D39).
+道衍是一个桌面程序：很多家的 AI agent 在这里替一个人干活，也互相协作，做这个人的任何项目。人用平常话说要什么，agent 自己分工、互相检查，只有人才能定的事才来问他。完整的目的在 [docs/purpose.md](docs/purpose.md)。
 
-> 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
+> **In English.** Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects
+> ([purpose](docs/purpose.md)). It is being rebuilt on Electron and Node and is not usable yet. The earlier C# version is at the tag `archive/dotnet`.
 
-[The current plan](ROADMAP.md) says what comes next. [The archive](docs/task-archive.md) links each delivery to its evidence.
-See [the project map and package commands](docs/rebuild/140-packages.md) to work on Git, WSL or command lines independently.
-The first redesign follows [one request across agents](docs/rebuild/57-renewal.md).
-It uses a draft announcement to test how agents handle a change of mind, independent checking and a restart.
-[The earlier runs](docs/rebuild/55-own-work.md) used software development as their example. Repository
-registration, checks and landing belong to that use of Daoris.
+## 现在做到哪
 
-## Open the desktop on Windows
+**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录，还不能跟 agent 说话。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
 
-If you have the Windows x64 zip, extract the entire folder and open `Daoris.exe`. It includes .NET and uses
-the WebView2 Runtime. [Start](docs/Start.md) covers first use, upgrades and a window that does not open, in Chinese and English.
+## 构建
 
-To build a local preview from source, use Node 26 and the .NET 10 SDK. Run these in the checkout.
-
-```powershell
-npm ci --prefix src/Daoris.Page
-dotnet run --project src/Daoris.Desktop
-```
-
-To make a zip instead, follow the dependency install with `node tools/desktop.ts 0.0.1-preview.1` on Windows.
-It publishes a self-contained desktop, checks an extracted copy, then writes the archive and its SHA-256 checksum
-to `publish/` or the folder you pass after the version. [The release rehearsal](docs/rebuild/232-desktop-distribution.md)
-explains what is checked.
-
-In **New chat**, pick a companion or a team, then write a message. Files and projects are optional.
-Settings holds the accounts and roles. With Claude Code installed and signed in, [adding an account by name](docs/rebuild/197-independent-desktop.md)
-is all it takes to begin. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
-`DAORIS_HOME` to keep another project's desktop data separately. This build uses record version 47.
-For records from versions 42 through 46, close the earlier desktop and open the new one. Choose **Import** to
-copy the work to a separate folder. Keep the original for the earlier build. [What comes along](docs/rebuild/227-bringing-an-earlier-home.md)
-also explains how to choose a destination yourself.
-
-### The Electron desktop
-
-[apps/desktop](apps/desktop/README.md) is the beginning of an Electron desktop. Its window shows the catalog of the
-[component library](packages/ui/README.md) and nothing of the work yet.
-
-## Use Daoris from a terminal
-
-Close the desktop. In the folder you extracted, with the same `DAORIS_HOME`, run
-
-```powershell
-.\daoris-host.exe serve --seat console
-```
-
-Type `help`, `open workspace` or `watch home`. Use `quit` before opening the desktop again. Other pages write its commands
-as `daoris-host`. In a checkout, write `dotnet run --project src/Daoris.Drivers --` in place of that name.
-The [console guide](docs/rebuild/51-surface.md#3-console) covers commands, JSON lines and retries.
-
-## Add to it
-
-*Settings → Extensions → Add from a folder* takes a plugin with tools and skills, or native code that brings a model
-provider, a service, a window panel, a plugin format or the system layer itself. [The examples](examples/README.md)
-show how to write each, outside this repository too.
-
-## The doctrine command
-
-`daoris` is one C# executable (`src/Daoris.Doctrine`) with two commands, both offline, with no service and no runtime
-dependency:
+需要 Node 26。目前只在 Windows 上打包。
 
 ```sh
-daoris apply    # write the help block into the brief, the entries into .claude/skills/, and daoris.lock
-daoris check    # managed parts match the lock; no private names; links resolve; the brief is within budget
+npm ci
+npm run dev -w @daoris/desktop         # 打开窗口
+npm run package -w @daoris/desktop     # 打包成 apps/desktop/dist/win-unpacked/Daoris.exe
+npm run typecheck
+npm test
 ```
 
-A repository declares itself in `daoris.json` (its paths, the brief's budget, the private-name scan's
-inputs, its own entries). The block sits between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, which is
-otherwise the repository's own text. Details: [the doctrine area](docs/areas/doctrine.md).
+维护者提交前运行 `npm run check`。它比上面两条多查一遍私有名字，要用一份不公开的名单，没有名单就过不了。
 
-## This repository
+## 用了谁的代码
 
-Node 26 and the .NET 10 SDK. Work on Daoris itself happens in a Git worktree beside the main checkout, made with `git worktree add`.
-From inside it `node tools/worktree-setup.mjs` installs the page, copies the files Git does not carry and restores the solution. It refuses the
-main checkout, where the two commands above do. `dotnet build Daoris.Rebuild.slnx` builds everything;
-`node tools/rebuild-checks.ts` is the check set for a landing. [The brief](AGENTS.md) is what a session started in the checkout reads, and
-[the docs router](docs/README.md) says where the rest is.
+底子引用 [Orca](https://github.com/stablyai/orca) 和 [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness)，都是 MIT，按锁定的版本带进来，正在接，还没合入。现有的桌面照着这两家的做法搭，见[桌面的说明](apps/desktop/README.md)。声明在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
-MIT licensed.
+## 文档
+
+- [目的](docs/purpose.md)：道衍为什么做，十一条目标
+- [路线](ROADMAP.md)：手上几块，怎么算做完
+- [决定](docs/decisions.md)：现在成立的
+- [Orca 索引](docs/orca.md)：要做的事，Orca 在哪儿做过
+- [归档](docs/archive.md)：旧的 C# 版在标签 `archive/dotnet`，怎么查
+- [AGENTS.md](AGENTS.md)：在这个仓库里干活要知道的
+
+道衍用 [MIT 许可](LICENSE)。
