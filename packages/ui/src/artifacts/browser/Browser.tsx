@@ -214,7 +214,7 @@ export function DeviceBar({ value, onChange, devices = commonDevices, zoom = "fi
         entries={[
           { id: "fill", label: t.browser.fill, icon: "expand", checked: value === undefined, onSelect: () => onChange(undefined) },
           { type: "separator" },
-          ...devices.map((item) => ({ id: item.id, label: nameOf(item), detail: `${item.width} × ${item.height}`, icon: item.icon ?? "monitor", checked: item.id === value?.device, onSelect: () => onChange({ width: item.width, height: item.height, device: item.id }) })),
+          ...devices.map((item) => ({ id: item.id, label: nameOf(item), description: `${item.width} × ${item.height}`, icon: item.icon ?? "monitor", checked: item.id === value?.device, onSelect: () => onChange({ width: item.width, height: item.height, device: item.id }) })),
         ]} />
       {value && (
         <>

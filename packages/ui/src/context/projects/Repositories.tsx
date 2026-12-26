@@ -98,7 +98,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
                           onUsesChange && repositories.length > 1 && { type: "label", label: w.usesHeading },
                           ...(onUsesChange ? repositories.filter((other) => other.id !== each.id).map((other) => {
                             const on = each.uses?.includes(other.id) ?? false;
-                            return { id: other.id, label: other.name, checked: on, stay: true, blocked: !on && blocked.has(other.id) ? w.cycleBlocked : undefined, onSelect: () => void task.run(() => onUsesChange(each, on ? each.uses!.filter((use) => use !== other.id) : [...(each.uses ?? []), other.id])) };
+                            return { id: other.id, label: other.name, checked: on, keepOpen: true, disabledReason: !on && blocked.has(other.id) ? w.cycleBlocked : undefined, onSelect: () => void task.run(() => onUsesChange(each, on ? each.uses!.filter((use) => use !== other.id) : [...(each.uses ?? []), other.id])) };
                           }) : []),
                           onRemove && { type: "separator" },
                           onRemove && { id: "remove", label: w.remove, icon: "close", danger: true, onSelect: () => setRemoving(each) },

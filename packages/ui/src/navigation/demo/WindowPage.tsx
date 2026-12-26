@@ -134,7 +134,7 @@ function Window() {
             <span className="du-navigation-demo-menus"><Menubar label="窗口菜单" size="sm">
               {menus.map(menu => <MenubarMenu key={menu.id} label={menu.label} letter={menu.letter} entries={menu.entries} />)}
             </Menubar></span>
-            <span className="du-navigation-demo-compact"><Menu label="窗口菜单" entries={menus} trigger={<IconButton size="sm" icon="menu" label="窗口菜单" />} /></span>
+            <span className="du-navigation-demo-compact"><Menu label="窗口菜单" entries={menus.map(({ id, label, entries }) => ({ id, label, entries }))} trigger={<IconButton size="sm" icon="menu" label="窗口菜单" />} /></span>
           </>}
           center={<button type="button" className="du-navigation-demo-search" aria-label="搜索或执行" onClick={() => setOpen(true)}><Icon name="search" /><span>搜索或执行</span><kbd>Ctrl K</kbd></button>}
           end={<InfoButton />} />}

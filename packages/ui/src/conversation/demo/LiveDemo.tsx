@@ -27,7 +27,7 @@ export function LiveDemo({ onSay }: { onSay: (words: string) => void }) {
   const item = list.find(({ id }) => id === current), change = (id: string, next: Partial<ConversationSummary>) => setList(all => all.map(one => one.id === id ? { ...one, ...next } : one)), here = current === "market";
   const messageOf = (id: string) => { const found = story.entries.find(entry => entry.id === id); return found?.kind === "message" ? found.message : undefined; };
   const create = () => { const id = `new-${Date.now()}`; setList(all => [{ id, title: "", at: Date.now() }, ...all]); setCurrent(id); };
-  const people = [lead, site, money, critic, writer].map(who => ({ who, state: team.find(({ id }) => id === who.id)!.state }));
+  const people = [lead, site, money, critic, writer].map(who => ({ state: team.find(({ id }) => id === who.id)!.state }));
 
   return <div className="du-conversation-demo-live" data-listed={listed || undefined} onKeyDown={here ? finding.onKeyDown : undefined}>
     {listed && <div className="du-conversation-demo-side"><ConversationList items={list} current={current} onCreate={create} onOpen={(id, { aside }) => { setCurrent(id); change(id, { unread: 0 }); onSay(aside ? "在旁边打开" : `打开「${list.find(one => one.id === id)?.title || "新对话"}」`); }}

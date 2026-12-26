@@ -119,7 +119,7 @@ export function MemoryCard({
             onPin && live && { id: "pin", label: memory.pinned ? w.unpin : w.pin, icon: "pin", onSelect: () => void task.run(() => onPin(memory, !memory.pinned)) },
             onRestore && editable && !live && { id: "restore", label: w.restore, icon: "undo", onSelect: () => void task.run(() => onRestore(memory)) },
             onScopeChange && editable && live && others.length > 0 && { type: "label", label: w.moveScope },
-            ...(onScopeChange && editable && live ? others.map((scope) => ({ id: `${scope.kind}-${scope.id ?? ""}`, label: scope.label ?? common.scope[scope.kind], hint: scope.label ? common.scope[scope.kind] : undefined, icon: scopeIcon[scope.kind], onSelect: () => void task.run(() => onScopeChange(memory, scope)) })) : []),
+            ...(onScopeChange && editable && live ? others.map((scope) => ({ id: `${scope.kind}-${scope.id ?? ""}`, label: scope.label ?? common.scope[scope.kind], description: scope.label ? common.scope[scope.kind] : undefined, icon: scopeIcon[scope.kind], onSelect: () => void task.run(() => onScopeChange(memory, scope)) })) : []),
             (onWithdraw || onForget) && editable && { type: "separator" },
             onWithdraw && editable && live && { id: "withdraw", label: w.withdraw, icon: "ban", onSelect: () => setAsking("withdraw") },
             onForget && editable && { id: "forget", label: w.forget, icon: "trash", danger: true, onSelect: () => setAsking("forget") },

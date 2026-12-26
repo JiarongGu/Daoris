@@ -32,7 +32,7 @@ export const effortName = (words: PromptWords, efforts: readonly EffortOption[],
 
 const blank = (words: PromptWords, model?: ModelOption) => model?.efforts?.includes("default") ? words.effort.unspecified : words.effort.usual;
 const itemsOf = (words: PromptWords, levels: readonly EffortOption[]) =>
-  levels.map(({ id, name, description }) => ({ id, label: id === "default" ? words.effort.reset : name, detail: description }));
+  levels.map(({ id, name, description }) => ({ id, label: id === "default" ? words.effort.reset : name, description }));
 
 interface Note { text: string; wrong?: boolean }
 
@@ -59,7 +59,7 @@ export function EffortControl(props: EffortPickerProps & RootProps) {
   return (
     <div style={props.style} ref={props.ref} className={cx("du-prompt-effort", props.className)}>
       {!levels ? <Written size="sm" aria-label={words.effort.title} value={value} onChange={onChange} />
-        : levels.length > 0 && <Segments wrap label={words.effort.title} value={value ?? ""} options={[{ value: "", label: blank(words, model) }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, hint: detail }))]} onChange={id => onChange(id || undefined)} />}
+        : levels.length > 0 && <Segments wrap label={words.effort.title} value={value ?? ""} options={[{ value: "", label: blank(words, model) }, ...itemsOf(words, levels).map(({ id, label, description }) => ({ value: id, label, hint: description }))]} onChange={id => onChange(id || undefined)} />}
       {note && <p className="du-prompt-panel-note" data-tone={note.wrong ? "warning" : undefined}>{note.text}</p>}
     </div>
   );
@@ -121,7 +121,7 @@ export interface EffortFieldProps extends EffortPickerProps, RootProps {
 export function EffortField({ label, disabled, className, style, ref, ...props }: EffortFieldProps) {
   const words = usePromptWords(), { efforts, value, onChange, model } = props, levels = effortsOf(model, efforts), note = noteOf(words, props);
   const usual = !levels?.length ? words.effort.none : model?.defaultEffort === undefined || model.efforts?.includes("default") ? blank(words, model) : words.effort.usualWith(effortName(words, efforts, model.defaultEffort));
-  const options = levels && [{ value: "", label: usual }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, ...(detail ? { description: detail } : {}) })),
+  const options = levels && [{ value: "", label: usual }, ...itemsOf(words, levels).map(({ id, label, description }) => ({ value: id, label, ...(description ? { description } : {}) })),
     ...(value === undefined || levels.some(({ id }) => id === value) ? [] : [{ value, label: value }])];
   return (
     <Field style={style} ref={ref} className={className} label={label ?? words.effort.title} disabled={disabled || options?.length === 1} help={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>

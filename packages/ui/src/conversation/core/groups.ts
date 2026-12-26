@@ -109,8 +109,8 @@ export function seekPlaces(projects: readonly ConversationProject[], items: read
     const own = place.title.toLowerCase(), whole = names.get(place.id)!.toLowerCase();
     if (place.archived || !words.some(word => own.includes(word)) || !words.every(word => whole.includes(word))) return [];
     const inside = new Set([place.id, ...projects.filter(({ within }) => within === place.id).map(({ id }) => id)]), holds = items.filter(({ project = "", archived }) => !archived && inside.has(project));
-    return [{ place, exact: [own, whole].some(name => plain(name) === typed), near: Number(plain(own).startsWith(typed)), moved: Math.max(0, ...holds.map(({ at }) => moment(at) ?? 0)), holds }];
-  }).sort((a, b) => Number(b.exact) - Number(a.exact) || b.near - a.near || b.moved - a.moved);
+    return [{ found: { place, exact: [own, whole].some(name => plain(name) === typed), holds }, near: Number(plain(own).startsWith(typed)), moved: Math.max(0, ...holds.map(({ at }) => moment(at) ?? 0)) }];
+  }).sort((a, b) => Number(b.found.exact) - Number(a.found.exact) || b.near - a.near || b.moved - a.moved).map(({ found }) => found);
 }
 
 /** 一个对话属不属于「只看」的这一类。归档的只在看归档和看全部时出现。 */

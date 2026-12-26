@@ -60,7 +60,7 @@ export function ContextInventory({ parts, entries, loading, error, onRetry, onPi
       {entries.length > 0 && (
         <div className="du-context-toolbar">
           <SearchField label={w.search} value={query} onChange={setQuery} />
-          {states.length > 1 && <ChoiceMenu label={w.filterState} size="md" align="end" value={state} onChange={setState} options={[{ value: "all", label: common.all }, ...states.map((value) => ({ value, label: w.states[value], hint: w.stateHints[value], icon: stateIcon[value] }))]} />}
+          {states.length > 1 && <ChoiceMenu label={w.filterState} size="md" align="end" value={state} onChange={setState} options={[{ value: "all", label: common.all }, ...states.map((value) => ({ value, label: w.states[value], description: w.stateHints[value], icon: stateIcon[value] }))]} />}
         </div>
       )}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}

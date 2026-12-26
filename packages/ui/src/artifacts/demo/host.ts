@@ -153,7 +153,7 @@ export function useLocalHost(log: (name: string, detail?: string) => void) {
       await wait(250);
       patch(currentId, (old) => ({
         ...old,
-        artifact: { ...old.artifact, versions: old.artifact.versions.map((item) => { if (item.id !== target.id) return item; const { name: _, ...rest } = item; return name ? { ...rest, name } : rest; }) },
+        artifact: { ...old.artifact, versions: old.artifact.versions.map((item) => (item.id === target.id ? { ...item, name: name || undefined } : item)) },
       }));
     },
     async saveSource(next: Content) {

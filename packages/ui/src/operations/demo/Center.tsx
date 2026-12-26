@@ -31,7 +31,7 @@ export function LiveCenter({ host }: { host: Host }) {
   // 对话框关上时还要演完收起的动画，所以记着上一次是谁。
   const [dialog, setDialog] = useState<{ kind: "move" | "switch" | "give-back"; run: string }>(), [shown, setShown] = useState(false), [place, setPlace] = useState("cloud");
   const [editing, setEditing] = useState<ScheduleData>(), [editor, setEditor] = useState(false), [dirty, setDirty] = useState(false), [leaving, setLeaving] = useState(false);
-  const { background } = world, runs = world.runs.map((one) => ({ ...one, acts: phaseActs[one.phase] })), run = runs.find((one) => one.id === open), subject = runs.find((one) => one.id === dialog?.run);
+  const { background } = world, runs: RunData[] = world.runs.map((one) => ({ ...one, actions: phaseActs[one.phase] })), run = runs.find((one) => one.id === open), subject = runs.find((one) => one.id === dialog?.run);
   const [check] = useState(() => checkRule(Date.now()));
   const ask = (kind: "move" | "switch" | "give-back") => (id: string) => { setDialog({ kind, run: id }); setShown(true); };
   const show = (id: string) => { setOpen(id); host.change((was) => ({ runs: was.runs.map((one) => (one.id === id ? { ...one, unread: false } : one)) })); };

@@ -49,8 +49,8 @@ export function OptionPicker({ label, icon, options, value, onChange, empty, sea
   const current = options.find(option => option.id === value);
   const name = query.trim();
   const making = "\u0000create";
-  const items: OptionItem[] = filterOptions(options.map(option => ({ id: option.id, label: option.name, detail: option.description, icon: option.icon, unavailable: option.unavailable, group: option.group,
-    ...(option.path ? { trailing: <PathNote name={option.name} path={option.path} />, keywords: [option.path] } : {}) })), query);
+  const items: OptionItem[] = filterOptions(options.map(option => ({ id: option.id, label: option.name, description: option.description, icon: option.icon, unavailable: option.unavailable, group: option.group,
+    ...(option.path ? { end: <PathNote name={option.name} path={option.path} />, keywords: [option.path] } : {}) })), query);
   if (onCreate && name && (creates?.(name) ?? true) && (repeats || !options.some(option => option.name === name))) items.push({ id: making, label: createLabel?.(name) ?? name, icon: createIcon });
   const now = current?.name ?? value ?? empty ?? label;
   return (

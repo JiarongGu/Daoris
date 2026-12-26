@@ -114,7 +114,7 @@ export function InstructionEditor({
           {!readOnly && (
             <div className="du-context-actions">
               {templates && templates.length > 0 && (
-                <MenuButton label={w.templates} variant="ghost" entries={[{ type: "label", label: w.templateNote }, ...templates.map((each) => ({ id: each.id, label: each.label, hint: each.hint, onSelect: () => { setText(text.trim() ? `${text.trimEnd()}\n\n${each.text}` : each.text); input.current?.focus(); } }))]}>{w.templates}</MenuButton>
+                <MenuButton label={w.templates} variant="ghost" entries={[{ type: "label", label: w.templateNote }, ...templates.map((each) => ({ id: each.id, label: each.label, description: each.hint, onSelect: () => { setText(text.trim() ? `${text.trimEnd()}\n\n${each.text}` : each.text); input.current?.focus(); } }))]}>{w.templates}</MenuButton>
               )}
               {dirty && <Button size="sm" variant="ghost" disabled={task.pending} onClick={() => { setText(value); task.clear(); }}>{w.revert}</Button>}
               <Button size="sm" variant={dirty ? "solid" : "outline"} disabled={!dirty} disabledReason={over ? w.over : undefined} shortcut={dirty ? w.shortcut : undefined} busy={task.pending} onClick={() => (clash ? compare() : save())}>{common.save}</Button>

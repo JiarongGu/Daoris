@@ -17,7 +17,7 @@
   },
   "scripts": {
     "dev": "storybook dev --port 6006",
-    "typecheck": "tsc",
+    "typecheck": "node check-types.ts",
     "test": "vitest run",
     "build": "vite build --mode library && node emit-types.ts && node pack.mjs",
     "test:package": "tsc --noEmit --strict --module nodenext --target es2022 --types react,react-dom --noUncheckedSideEffectImports dist/index.d.ts",

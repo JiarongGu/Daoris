@@ -1,3 +1,5 @@
+import type { Tone } from "../../foundation/utils.ts";
+import type { DataColor } from "../core/palette.ts";
 import { addDays, dayKey, type SortRule, type Span, type TimelineEvent, type TreeNode } from "../index.ts";
 import { startOfDay } from "../../foundation/format.ts";
 
@@ -12,12 +14,14 @@ export const now = Date.now();
 export const today = startOfDay(now);
 
 export type State = "running" | "waiting" | "done" | "failed" | "paused";
-export const states = [
-  { value: "running", label: "运行中", color: 1 as const, tone: "accent" as const },
-  { value: "waiting", label: "等你回复", color: 2 as const, tone: "warning" as const },
-  { value: "done", label: "已完成", color: 4 as const, tone: "success" as const },
-  { value: "failed", label: "没跑通", color: 8 as const, tone: "danger" as const },
-  { value: "paused", label: "已暂停", color: 6 as const, tone: "neutral" as const },
+/** 一种结果怎么写、用哪种颜色。筛选只要前三样，表格里的状态要语气。 */
+interface StateLook { value: State; label: string; color: DataColor; tone: Tone }
+export const states: readonly StateLook[] = [
+  { value: "running", label: "运行中", color: 1, tone: "accent" },
+  { value: "waiting", label: "等你回复", color: 2, tone: "warning" },
+  { value: "done", label: "已完成", color: 4, tone: "success" },
+  { value: "failed", label: "没跑通", color: 8, tone: "danger" },
+  { value: "paused", label: "已暂停", color: 6, tone: "neutral" },
 ];
 export const stateOf = (value: string) => states.find((state) => state.value === value)!;
 

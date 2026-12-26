@@ -63,7 +63,7 @@ export function ContextBudget({ total, shares, value, draft, onDraftChange, onSa
     setPlan(next);
   };
   return (
-    <Section className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, hint: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), { type: "separator" }, { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
+    <Section className={className} title={w.title} description={w.hint} actions={presets.length > 0 && <MenuButton label={w.presets} variant="ghost" entries={[...presets.map((each) => ({ id: each.id, label: each.label, description: each.hint, checked: same(each.plan, plan), onSelect: () => setPlan(each.plan) })), { type: "separator" }, { id: "auto", label: w.reset, onSelect: () => setPlan({}) }]}>{w.presets}</MenuButton>}>
       <div className="du-context-usage-bar du-context-budget-bar" aria-hidden="true">
         {shares.map((share, at) => <span key={share.id} style={{ ...hueStyle(share.hue ?? (at % 8) + 1), width: `${((given.get(share.id) ?? 0) / Math.max(total, sum)) * 100}%` }} data-auto={plan[share.id] === undefined || undefined}>{(given.get(share.id) ?? 0) / total > 0.09 && share.label}</span>)}
       </div>

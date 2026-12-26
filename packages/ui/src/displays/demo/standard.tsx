@@ -124,7 +124,7 @@ interface Entry { title: string; text?: string; tone: Tone; aside?: DisplayCell;
 function Items({ value, visit, leads }: DisplayDrawing<Entry[]>) {
   const items = value.map((entry, at) => ({
     id: String(at), label: entry.title, description: entry.text, data: entry, disabled: false,
-    leading: entry.tone === "neutral" ? undefined : <Badge size="sm" dot tone={entry.tone}>{entry.tone === "success" ? "好" : entry.tone === "danger" ? "急" : "留意"}</Badge>,
+    start: entry.tone === "neutral" ? undefined : <Badge size="sm" dot tone={entry.tone}>{entry.tone === "success" ? "好" : entry.tone === "danger" ? "急" : "留意"}</Badge>,
     meta: entry.aside === undefined ? undefined : <DisplayValue value={entry.aside} />,
   }));
   return <List label="清单" items={items} selectionMode="none" activateOnPress onOpen={(item) => { if (leads(item.data?.to)) visit(item.data.to); }} />;

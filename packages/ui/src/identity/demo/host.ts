@@ -33,7 +33,7 @@ const letters = "BCDFGHJKMNPQRTVWXY346789";
 const code = (length: number) => Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
 const edit = <T extends { id: string }>(list: readonly T[], id: string, change: Partial<T>): T[] => list.map((one) => (one.id === id ? { ...one, ...change } : one));
 const drop = <T extends { id: string }>(list: readonly T[], id: string): T[] => list.filter((one) => one.id !== id);
-const healed = { state: "ready", error: undefined, waiting: undefined, expiresAt: undefined } as const;
+const healed = { state: "ready", error: undefined, expiresAt: undefined } as const;
 
 export function useHost(failing: boolean) {
   const [world, setWorld] = useState<World>(() => seed(Date.now())), [round, setRound] = useState(0);
