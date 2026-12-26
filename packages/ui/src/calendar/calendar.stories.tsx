@@ -58,7 +58,7 @@ function sampleEvents(today: DateText): CalendarEvent[] {
   const zone = localZone();
   return [
     { id: "standup", title: "站会", start: at(-7, "09:30"), end: at(-7, "09:45"), repeat: { every: "week", weekdays: [1, 2, 3, 4, 5] }, hue: 5, place: "三楼茶水间" },
-    { id: "review", title: "组件库评审", start: at(1, "10:00"), end: at(1, "11:30"), hue: 1, place: "听雨", people: ["露露", "阿澄", "小满"], note: "先看月视图的拖动，再看窄窗口。", reminders: [15] },
+    { id: "review", title: "组件库评审", start: at(1, "10:00"), end: at(1, "11:30"), hue: 1, place: "听雨", people: ["林溪", "阿澄", "小满"], note: "先看月视图的拖动，再看窄窗口。", reminders: [15] },
     { id: "clash", title: "和设计对稿", start: at(1, "11:00"), end: at(1, "12:00"), hue: 7, status: "tentative" },
     { id: "lunch", title: "午休", start: at(0, "12:15"), end: at(0, "13:15"), repeat: { every: "day" }, hue: 3, free: true },
     { id: "deep", title: "写排期算法", start: at(2, "14:00"), end: at(2, "17:30"), hue: 4, note: "关掉消息，专心写。" },
@@ -132,20 +132,20 @@ function ScheduleDemo() {
 /* ---------- 排期 ---------- */
 
 const PEOPLE: TimelineRow[] = [
-  { id: "lulu", name: "露露", note: "包入口与画廊" }, { id: "cheng", name: "阿澄", note: "日期和时间" }, { id: "man", name: "小满", note: "画布", capacity: 2 }, { id: "qiu", name: "秋白" },
+  { id: "linxi", name: "林溪", note: "包入口与画廊" }, { id: "cheng", name: "阿澄", note: "日期和时间" }, { id: "man", name: "小满", note: "画布", capacity: 2 }, { id: "qiu", name: "秋白" },
 ];
 
 function TimelineDemo() {
   const today = useToday();
   const [readOnly, setReadOnly] = useState(false);
   const [items, setItems] = useState<TimelineItem[]>(() => [
-    { id: "a", title: "定共享变量", resource: "lulu", start: addDays(today, -9), end: addDays(today, -4), hue: 1, progress: 1 },
+    { id: "a", title: "定共享变量", resource: "linxi", start: addDays(today, -9), end: addDays(today, -4), hue: 1, progress: 1 },
     { id: "b", title: "日期内核", resource: "cheng", start: addDays(today, -3), end: addDays(today, 3), hue: 4, progress: 0.6, after: ["a"] },
     { id: "c", title: "日程视图", resource: "cheng", start: addDays(today, 4), end: addDays(today, 13), hue: 5, progress: 0, after: ["b"] },
     { id: "d", title: "节点画布", resource: "man", start: addDays(today, -5), end: addDays(today, 8), hue: 7, progress: 0.35, after: ["a"] },
     { id: "e", title: "思维导图", resource: "man", start: addDays(today, 2), end: addDays(today, 9), hue: 6, tentative: true },
-    { id: "f", title: "画廊", resource: "lulu", start: addDays(today, 10), end: addDays(today, 18), hue: 2, after: ["c", "d"], note: "等日程和画布都能用了再收尾。" },
-    { id: "g", title: "发布", resource: "lulu", start: addDays(today, 20), end: addDays(today, 20), hue: 8, locked: true, after: ["f"] },
+    { id: "f", title: "画廊", resource: "linxi", start: addDays(today, 10), end: addDays(today, 18), hue: 2, after: ["c", "d"], note: "等日程和画布都能用了再收尾。" },
+    { id: "g", title: "发布", resource: "linxi", start: addDays(today, 20), end: addDays(today, 20), hue: 8, locked: true, after: ["f"] },
     { id: "h", title: "键盘走查", days: 4, hue: 3 }, { id: "i", title: "写说明", days: 2, hue: 5 },
   ]);
   return (
@@ -229,7 +229,7 @@ function TimesDemo() {
   const [length, setLength] = useState<number | null>(45);
   const [when, setWhen] = useState<DateTimeText | null>(`${today}T10:00`);
   const [zone, setZone] = useState("America/New_York");
-  const [places, setPlaces] = useState<PlannerPlace[]>([{ zone: "Asia/Shanghai", note: "露露、阿澄" }, { zone: "Europe/London", note: "Mara" }, { zone: "America/New_York", note: "Sam、Noor" }]);
+  const [places, setPlaces] = useState<PlannerPlace[]>([{ zone: "Asia/Shanghai", note: "林溪、阿澄" }, { zone: "Europe/London", note: "Mara" }, { zone: "America/New_York", note: "Sam、Noor" }]);
   const [pick, setPick] = useState<Span | null>(null);
   const [day, setDay] = useState<DateText>(today);
   const [adding, setAdding] = useState("Asia/Tokyo");

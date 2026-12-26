@@ -7,7 +7,8 @@
   "type": "module",
   "sideEffects": [
     "**/*.css",
-    "./src/foundation/index.ts"
+    "./src/foundation/index.ts",
+    "./browser.ts"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -19,6 +20,7 @@
     "dev": "storybook dev --port 6006",
     "typecheck": "node check-types.ts",
     "test": "vitest run",
+    "browser": "node browser.ts",
     "build": "vite build --mode library && node emit-types.ts && node pack.mjs",
     "test:package": "tsc --noEmit --strict --module nodenext --target es2022 --types react,react-dom --noUncheckedSideEffectImports dist/index.d.ts",
     "storybook": "storybook build --output-dir site"
