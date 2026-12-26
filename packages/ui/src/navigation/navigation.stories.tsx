@@ -1,13 +1,13 @@
 import type { Meta } from "@storybook/react-vite";
 import { action } from "storybook/actions";
 import { NavigationProvider } from "./index.ts";
-import { CollectionsPage } from "./demo/collections.tsx";
-import { CommandsPage } from "./demo/commands.tsx";
-import { Said } from "./demo/kit.tsx";
-import { OverlaysPage } from "./demo/overlays.tsx";
-import { PathsPage } from "./demo/paths.tsx";
-import { TabsPage } from "./demo/tabs.tsx";
-import { WindowPage } from "./demo/window.tsx";
+import { CollectionsPage } from "./demo/CollectionsPage.tsx";
+import { CommandsPage } from "./demo/CommandsPage.tsx";
+import { Said } from "./demo/Kit.tsx";
+import { OverlaysPage } from "./demo/OverlaysPage.tsx";
+import { PathsPage } from "./demo/PathsPage.tsx";
+import { TabsPage } from "./demo/TabsPage.tsx";
+import { WindowPage } from "./demo/WindowPage.tsx";
 import "./demo/demo.css";
 
 const say = action("宿主收到");

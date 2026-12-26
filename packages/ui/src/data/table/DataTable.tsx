@@ -1,9 +1,9 @@
 import { cx } from "../../foundation/utils.ts";
 import { useRef } from "react";
-import { Button } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { useDelayed, useElementSize } from "../../foundation/hooks.ts";
-import { Say } from "../core/controls.tsx";
+import { Say } from "../core/Controls.tsx";
 import { TableCards } from "./Cards.tsx";
 import { TableGrid } from "./Grid.tsx";
 import { useTableModel, type DataTableProps } from "./model.ts";

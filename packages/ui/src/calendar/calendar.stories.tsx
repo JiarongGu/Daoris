@@ -3,7 +3,7 @@ import { calendarWords } from "./words.ts";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useMemo, useState, type ReactNode } from "react";
-import { Button, TextButton } from "../foundation/button.tsx";
+import { Button, TextButton } from "../foundation/Button.tsx";
 import {
 ActivityCalendar, addDays, applyScheduleChange, applyTimelineChange, Calendar, CalendarProvider, comingRanges, commonTimes, Countdown, DateField, DateRangeField, DateTimeField,
 DurationField, findSlots, formatDate, formatRange, fromICS, HoursGrid, joinDateTime, localZone, MomentInput, monthOf, OFFICE_HOURS, pastRanges, RecurrenceEditor,
@@ -12,7 +12,7 @@ WeeklyHours, weekdayOf, ZonePicker, ZonePlanner,
 type CalendarEvent, type DateRange, type DateText, type DateTimeText, type DayMark, type FieldSize, type Moment, type PlannerPlace, type Recurrence,
 type ScheduleChange, type ScheduleView, type Slot, type Span, type TimelineItem, type TimelineRow, type TimeRange, type WeekHours
 } from "./index.ts";
-import { Segments } from "../foundation/segments.tsx";
+import { Segments } from "../foundation/Segments.tsx";
 import "./styles/demo.css";
 
 /** 放假与调休每年由国务院公布。这里是演示用的假数据，不是官方安排。 */

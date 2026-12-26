@@ -1,7 +1,7 @@
 // One clock for every timer on screen, and how a moment and a length of time are said.
 import { clockTime, dateFormat, daysBetween, HOUR, MINUTE, momentOf, shortDate } from "../../foundation/format.ts";
 import { useNow as useClock } from "../../foundation/hooks.ts";
-import { useConversationSettings } from "../provider";
+import { useConversationSettings } from "../ConversationProvider";
 import type { Moment } from "../types";
 import type { ConversationWords } from "../words";
 

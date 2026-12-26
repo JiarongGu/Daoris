@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { relativeTime } from "../../foundation/time.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { relativeTime } from "../../foundation/Time.tsx";
 import { dayTitle, toTime, type Moment } from "../../foundation/format.ts";
-import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
+import { Icon, renderIcon, type IconSource } from "../../foundation/Icon.tsx";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { dayKey, formatDate } from "../core/format.ts";
 import { useDataWords } from "../core/words.tsx";

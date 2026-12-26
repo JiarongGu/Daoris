@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect } from "storybook/test";
 import { dragBy } from "../../tests/pointer.ts";
-import { Grip } from "../foundation/grip.tsx";
+import { Grip } from "../foundation/Grip.tsx";
 import { useReorder } from "../foundation/reorder.ts";
 import { moveItem } from "../foundation/utils.ts";
 import { ResizeEdge } from "./layout/ResizeEdge.tsx";

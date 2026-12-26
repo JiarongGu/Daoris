@@ -1,5 +1,5 @@
 import type { Actor, Origin, Scope } from "../core/types.ts";
-import type { InstructionLayer } from "../instructions/stack.tsx";
+import type { InstructionLayer } from "../instructions/InstructionStack.tsx";
 import type { KnowledgeItem } from "../knowledge/types.ts";
 import type { Memory } from "../memory/types.ts";
 import type { Project, ProjectConversation, Repository } from "../projects/types.ts";

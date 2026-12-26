@@ -1,13 +1,13 @@
 import type { Meta } from "@storybook/react-vite";
 import { action } from "storybook/actions";
-import { Compare as CompareChapter } from "./demo/compare.tsx";
-import { Edges as EdgesChapter } from "./demo/edges.tsx";
-import { Report } from "./demo/kit.tsx";
-import { Pages as PagesChapter } from "./demo/pages.tsx";
-import { Pieces as PiecesChapter } from "./demo/pieces.tsx";
-import { Reading as ReadingChapter } from "./demo/reading.tsx";
-import { Review as ReviewChapter } from "./demo/review.tsx";
-import { Writing as WritingChapter } from "./demo/writing.tsx";
+import { Compare as CompareChapter } from "./demo/Compare.tsx";
+import { Edges as EdgesChapter } from "./demo/Edges.tsx";
+import { Report } from "./demo/Kit.tsx";
+import { Pages as PagesChapter } from "./demo/Pages.tsx";
+import { Pieces as PiecesChapter } from "./demo/Pieces.tsx";
+import { Reading as ReadingChapter } from "./demo/Reading.tsx";
+import { Review as ReviewChapter } from "./demo/Review.tsx";
+import { Writing as WritingChapter } from "./demo/Writing.tsx";
 import "./demo/demo.css";
 
 export default {

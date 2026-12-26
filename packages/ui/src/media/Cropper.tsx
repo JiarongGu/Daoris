@@ -1,16 +1,16 @@
 import type { RootProps } from "../foundation/utils.ts";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
-import { Range, Waiting } from "./controls.tsx";
+import { Icon } from "./core/Icons.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
+import { Range, Waiting } from "./Controls.tsx";
 import { flipCrop, isWhole, renderCrop, turnCrop, type CropOutput, type CropValue } from "./core/crop.ts";
 import { clamp, coverScale, fitZoom, largestCrop, moveCrop, reshapeCrop, resizeCrop, turned, type CropHandle } from "./core/geometry.ts";
 import { cx, isComposing, useControlled, useDrag, useSize } from "./core/hooks.ts";
 import type { Rect, Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
-import { Segments, type SegmentOption } from "../foundation/segments.tsx";
-import { Empty } from "../foundation/empty.tsx";
+import { Segments, type SegmentOption } from "../foundation/Segments.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/crop.css";
 
 export interface CropRatio {

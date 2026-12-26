@@ -1,13 +1,13 @@
 /* 这一次要带上的内容。图片看得见图，粘贴的看得见开头，其余看得见类型与来处。 */
 import { useRef, useState, type ReactNode } from "react";
-import { FileRows, usePreview, weightOf } from "../../conversation/parts/files.tsx";
+import { FileRows, usePreview, weightOf } from "../../conversation/parts/Files.tsx";
 import { formatBytes, inferKind, splitName } from "../../files/format.ts";
-import { FileGlyph } from "../../files/glyph.tsx";
-import { IconButton } from "../../foundation/button.tsx";
+import { FileGlyph } from "../../files/Glyph.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { ProgressRing } from "../../foundation/loading.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { ProgressRing } from "../../foundation/Loading.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { Attachment, AttachmentForm, PromptAttachment } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";

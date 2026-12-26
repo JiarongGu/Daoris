@@ -2,8 +2,8 @@
 import { useId, useRef, useState } from "react";
 import { useWords } from "../../forms/core/words.tsx";
 import { useControl, type ControlProps } from "../../forms/field/Field.tsx";
-import { IconButton } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import type { ModelOption, RunChoice } from "../types.ts";
 import { usePromptWords } from "../words.tsx";

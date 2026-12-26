@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
-import { Button } from "../foundation/button.tsx";
+import { Button } from "../foundation/Button.tsx";
 import { TextField } from "../forms/index.ts";
 import { ConfirmDialog, ContextMenu, Dialog, List, Menu, MenuButton, NavigationProvider, Popover, TabStrip, Tree, type MenuEntryList, type TreeNode } from "./index.ts";
 

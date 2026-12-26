@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import {
   Checkbox, email, Form, FormBar, FormField, FormIssues, FormList, FieldGroup, KeyValueEditor, maxLength, minItems, NumberField, pattern, RadioGroup, required,
   RichEditor, Select, Slider, Switch, TextField, TokenField, useForm, useFormState, webAddress, when, advise, between, emptyDoc, mentionTrigger, minLength,

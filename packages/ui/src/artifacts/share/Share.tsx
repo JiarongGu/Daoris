@@ -1,19 +1,19 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { Tag } from "../../foundation/status.tsx";
+import { Tag } from "../../foundation/Status.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { hostOf } from "../core/format.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, type IconSource, Badge } from "../core/foundation.ts";
-import { Byline } from "../core/parts.tsx";
+import { Byline } from "../core/Parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { Switch, RadioGroup, type Choice } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
-import { NativeSelect, Input } from "../../foundation/input.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
+import { NativeSelect, Input } from "../../foundation/Input.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
 import "./share.css";
 
 /** private 只有自己   people 指定的人   team 同一团队   link 有链接的人   public 任何人都能找到 */

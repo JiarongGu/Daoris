@@ -3,18 +3,18 @@
   没有报告有哪几档，是一格文字，照着写；明确不能调，只说明一句。
 */
 import { useState, type ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { Field, type ControlProps } from "../../forms/field/Field.tsx";
 import { TextField } from "../../forms/inputs/Text.tsx";
 import { Select } from "../../forms/select/Select.tsx";
-import { OptionList, type OptionItem } from "../core/options.tsx";
-import { PickerChip, type PickerChipProps } from "../parts/chip.tsx";
+import { OptionList, type OptionItem } from "../core/Options.tsx";
+import { PickerChip, type PickerChipProps } from "../parts/Chip.tsx";
 import type { EffortOption, ModelOption } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import { effortsOf, varies } from "./run.ts";
 import "../styles/catalogue.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/pickers.css";
 
 export interface EffortPickerProps {

@@ -1,15 +1,15 @@
 import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
-import { Badge } from "../foundation/status.tsx";
-import { LoadBar } from "../operations/crew/line.tsx";
-import { Empty } from "../foundation/empty.tsx";
-import { Icon } from "../foundation/icon.tsx";
+import { Badge } from "../foundation/Status.tsx";
+import { LoadBar } from "../operations/crew/Line.tsx";
+import { Empty } from "../foundation/Empty.tsx";
+import { Icon } from "../foundation/Icon.tsx";
 import type { Person } from "./types.ts";
 import { PersonLine } from "./People.tsx";
 import { useControlled } from "./internal/hooks.ts";
 import "./styles/base.css";
-import { SkeletonRows } from "../foundation/loading.tsx";
+import { SkeletonRows } from "../foundation/Loading.tsx";
 import "./styles/people.css";
 
 export interface WorkloadEntry {

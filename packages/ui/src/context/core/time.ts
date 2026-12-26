@@ -3,7 +3,7 @@ import type { TimeInput } from "./types.ts";
 
 /** 近的说相对时间，远的说日期。 */
 export { agoTime as relativeTime, daysBetween as daysApart, fullTime } from "../../foundation/format.ts";
-export { spokenDuration as duration } from "../../foundation/time.tsx";
+export { spokenDuration as duration } from "../../foundation/Time.tsx";
 
 export const toDate = (value: TimeInput): Date => new Date(timeOf(value));
 /** 排序用：没写和读不懂的都排在最早。 */

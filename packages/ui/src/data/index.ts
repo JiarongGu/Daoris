@@ -1,7 +1,7 @@
 // 表格
 export { DataTable, type DataTableProps } from "./table/DataTable.tsx";
 export { BulkBar, DataPager, DataTableTools, type BulkBarProps, type DataPagerProps, type DataTableToolsProps } from "./table/Tools.tsx";
-export { BarCell, StatusCell, TagsCell, TitleCell, type BarCellProps, type StatusCellProps, type TagsCellProps, type TitleCellProps } from "./table/cells.tsx";
+export { BarCell, StatusCell, TagsCell, TitleCell, type BarCellProps, type StatusCellProps, type TagsCellProps, type TitleCellProps } from "./table/Cells.tsx";
 export { emptyView as emptyTableView } from "./table/layout.ts";
 export { toCsv } from "./table/csv.ts";
 export type { CellContext, CellEditor, CellValue, DataColumn, DataTableHandle, DataTableView, RowHeight, MoreRows, PinSide, SortDirection, SortRule } from "./table/types.ts";
@@ -20,7 +20,7 @@ export { Treemap, type TreemapProps, type TreeNode } from "./chart/Treemap.tsx";
 export { CalendarHeat, HeatGrid, type CalendarHeatProps, type HeatGridProps, type HeatValue } from "./chart/HeatGrid.tsx";
 export { Sparkline, type SparklineProps } from "./chart/Sparkline.tsx";
 export { FunnelChart, Meter, RankBars, SplitMeter, type FunnelChartProps, type FunnelStep, type MeterProps, type RankBarsProps, type RankItem, type SplitMeterProps, type SplitPart } from "./chart/Bars.tsx";
-export { ChartLegend, ChartTable, ChartViewContext, type ChartLegendProps, type ChartTableData, type ChartTableProps, type LegendItem } from "./chart/frame.tsx";
+export { ChartLegend, ChartTable, ChartViewContext, type ChartLegendProps, type ChartTableData, type ChartTableProps, type LegendItem } from "./chart/Frame.tsx";
 
 // 指标
 export { Delta, Metric, MetricGroup, RollingNumber, type DeltaProps, type MetricGroupProps, type MetricProps, type RollingNumberProps } from "./metric/Metric.tsx";

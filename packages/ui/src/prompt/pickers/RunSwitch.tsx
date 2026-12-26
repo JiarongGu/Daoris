@@ -7,8 +7,8 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { PromptChip } from "../parts/chip.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { PromptChip } from "../parts/Chip.tsx";
 import { usePromptWords } from "../words.tsx";
 import { EffortPicker, effortName, type EffortChipProps, type EffortPickerProps } from "./EffortPicker.tsx";
 import "../styles/pickers.css";

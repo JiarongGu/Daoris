@@ -2,10 +2,10 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
-import { TextButton } from "../../foundation/button.tsx";
-import type { IconName } from "../../foundation/icon.tsx";
-import { OptionList, filterOptions, type OptionItem } from "../core/options.tsx";
-import { PickerChip } from "../parts/chip.tsx";
+import { TextButton } from "../../foundation/Button.tsx";
+import type { IconName } from "../../foundation/Icon.tsx";
+import { OptionList, filterOptions, type OptionItem } from "../core/Options.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { PlaceOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/options.css";

@@ -1,6 +1,6 @@
 import { useState,type MouseEvent,type ReactNode } from "react";
-import { Button,IconButton,type ButtonLook } from "../../foundation/button.tsx";
-import type { IconSource } from "../../foundation/icon.tsx";
+import { Button,IconButton,type ButtonLook } from "../../foundation/Button.tsx";
+import type { IconSource } from "../../foundation/Icon.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useLabels } from "../core/labels";
 import { hasActions,Menu,MenuAt,menuPlace,type MenuAtProps,type MenuEntryList,type MenuOption,type MenuProps } from "./Menu";

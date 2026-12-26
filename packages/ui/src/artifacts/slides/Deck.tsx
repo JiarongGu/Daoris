@@ -14,9 +14,9 @@ import "../artifact/workbench.css";
 import "../revise/ask.css";
 import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { Segments } from "../../foundation/segments.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "./deck.css";
 
 export interface Slide {

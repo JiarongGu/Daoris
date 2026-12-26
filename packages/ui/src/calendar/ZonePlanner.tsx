@@ -3,7 +3,7 @@ import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { IconButton } from "../foundation/button.tsx";
+import { IconButton } from "../foundation/Button.tsx";
 import {
   addDays, DAY_MINUTES, dateOf, formatDate, formatDuration, formatTime, minutesOf, relativeDay, timeOf, wallFrom, wallMinutes, weekdayOf,
   type Clock, type DateText,
@@ -11,7 +11,7 @@ import {
 import { isWithinHours, OFFICE_HOURS, type Span, type WeekHours } from "./core/hours.ts";
 import { offsetAt, offsetLabel, toInstant, toWall, zoneCity } from "./core/zones.ts";
 import { isComposing, trackPointer, useControlled } from "./parts/hooks.ts";
-import { useCalendarSettings, useNow } from "./parts/settings.tsx";
+import { useCalendarSettings, useNow } from "./parts/Settings.tsx";
 import "./styles/base.css";
 import "./styles/planning.css";
 

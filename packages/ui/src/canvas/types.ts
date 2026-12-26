@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { CanvasLabel } from "./words.ts";
-import { type IconSource } from "../foundation/icon.tsx";
+import { type IconSource } from "../foundation/Icon.tsx";
 
 export interface Point {
   x: number;

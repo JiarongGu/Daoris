@@ -1,9 +1,9 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
-import { toneIcon } from "../../foundation/feedback.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { toneIcon } from "../../foundation/Feedback.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 import { titleOfKey } from "./Standing.tsx";
 import type { ServiceFinding, ServiceTarget } from "./types.ts";

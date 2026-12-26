@@ -23,7 +23,7 @@ export { AppLinks, SharingBar, type AppLinksProps, type SharingBarProps } from "
 export { APP_DRAG_TYPE, beginAppDrag, glanceDrop, readDrop } from "./core/drop.ts";
 export { materialAttachment, sourceName } from "./core/material.ts";
 
-export { SelectionPopup, SelectionActionBar, type SelectionPopupProps, type SelectionActionBarProps } from "./selection/SelectionToolbar.tsx";
+export { SelectionPopup, SelectionActionBar, type SelectionPopupProps, type SelectionActionBarProps } from "./selection/SelectionActionBar.tsx";
 export { RewritePanel, type RewritePanelProps } from "./selection/RewritePanel.tsx";
 export { VersionCompare, type VersionCompareProps } from "./selection/VersionCompare.tsx";
 export { hunksOf, mergeRevision, revisionParts, type ChangeHunk, type RevisionPart } from "./core/revise.ts";

@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { ControlList, controlDefault, missingControls, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
+import { ControlList, controlDefault, missingControls, type Control, type ControlValue, type ControlValues } from "../core/Controls.tsx";
 import { formatBytes, safeFileName } from "../core/format.ts";
 import { Button, cx, Icon, isComposing, renderIcon, useSharedWords, type IconSource } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import "../core/controls.css";
 import { RadioGroup } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
-import { NativeSelect, Input } from "../../foundation/input.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
-import { ProgressBar } from "../../foundation/loading.tsx";
+import { NativeSelect, Input } from "../../foundation/Input.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
+import { ProgressBar } from "../../foundation/Loading.tsx";
 import "./export.css";
 
 export interface ExportFormat {

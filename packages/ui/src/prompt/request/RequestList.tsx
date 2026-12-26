@@ -3,9 +3,9 @@
   答完的由应用从 items 里拿掉，展开的位置轮到它后面的一件，键盘也跟过去。新来的只多出一行，不抢走正在答的那一件。
 */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { ParticipantMark } from "../../conversation/parts/person.tsx";
+import { ParticipantMark } from "../../conversation/parts/Person.tsx";
 import { useControlled, useNow, useMergedRef } from "../../foundation/hooks.ts";
-import { Counter } from "../../foundation/status.tsx";
+import { Counter } from "../../foundation/Status.tsx";
 import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import { agoText, clockText, timeOf } from "../core/format.ts";
 import type { Moment, Participant } from "../types.ts";

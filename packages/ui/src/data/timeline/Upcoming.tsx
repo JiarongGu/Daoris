@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { startOfDay, toTime, type Moment } from "../../foundation/format.ts";
 import { useNow } from "../../foundation/hooks.ts";
 import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
-import { useChartWidth } from "../chart/frame.tsx";
+import { useChartWidth } from "../chart/Frame.tsx";
 import { formatDate, formatDuration } from "../core/format.ts";
 import { toneColor } from "../core/palette.ts";
 import { linear, textWidth, timeTicks } from "../core/scale.ts";

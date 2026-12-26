@@ -1,13 +1,13 @@
-import { NativeSelect, Input } from "../../foundation/input.tsx";
+import { NativeSelect, Input } from "../../foundation/Input.tsx";
 import { useEffect, useState } from "react";
-import { renderIcon } from "../../foundation/icon.tsx";
+import { renderIcon } from "../../foundation/Icon.tsx";
 import { dayKey } from "../core/format.ts";
-import { MiniField } from "../core/controls.tsx";
+import { MiniField } from "../core/Controls.tsx";
 import { colorOf } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
 import { opsOf, startValue, type FacetValue, type FilterField, type FilterOp, type FilterRule } from "./model.ts";
 import "../styles/base.css";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 

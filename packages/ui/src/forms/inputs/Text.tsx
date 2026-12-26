@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ChangeEvent, ComponentProps, KeyboardEvent, ReactNode, Ref } from "react";
-import { Shortcut } from "../../foundation/shortcut.tsx";
-import { Icon } from "../../foundation/icon.tsx";
-import { IconButton, CopyButton } from "../../foundation/button.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { IconButton, CopyButton } from "../../foundation/Button.tsx";
 import { composing, countText, cx, mod, useControlled, useEvent, useMergedRef } from "../core/base.ts";
 import type { ValueChange } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";

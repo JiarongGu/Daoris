@@ -5,7 +5,7 @@ import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./source.css";
-import { Empty } from "../../foundation/empty.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../browser/browser.css";
 
 export interface SourceFile {

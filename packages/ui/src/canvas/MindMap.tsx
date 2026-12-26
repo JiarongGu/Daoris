@@ -4,13 +4,13 @@ import { Canvas, type CanvasProps } from "./Canvas.tsx";
 import { useCanvas, type CanvasActions, type CanvasHandle } from "./context.ts";
 import type { Direction } from "./geometry.ts";
 import type { HistoryControls } from "./history.ts";
-import { InlineText } from "./inline.tsx";
+import { InlineText } from "./InlineText.tsx";
 import {
   copyTopic, countTopics, findTopic, insertTopic, isWithin, layoutMind, moveTopic, newTopic, outlineToTopics, removeTopics, shiftTopic,
   topicToOutline, updateTopic, type MindDirection, type MindSide, type MindTopic,
 } from "./mind.ts";
-import { CanvasFloat, canvasTones, ToneButtons, useKeepFocus } from "./panels.tsx";
-import { StripRule, ToolButton, ToolStrip } from "./strip.tsx";
+import { CanvasFloat, canvasTones, ToneButtons, useKeepFocus } from "./Panels.tsx";
+import { StripRule, ToolButton, ToolStrip } from "./Strip.tsx";
 import { useCanvasWords, type CanvasWords } from "./words.ts";
 import { viewTools } from "./tools.tsx";
 import type { CanvasChange, CanvasDocument, CanvasDropRule, CanvasNodeKinds, CanvasNodeProps, CanvasTone, Point, Size } from "./types.ts";

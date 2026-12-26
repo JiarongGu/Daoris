@@ -3,16 +3,16 @@
   哪一条到了哪一步都由应用说，这里不自己往前推。
 */
 import { useReorder } from "../../foundation/reorder.ts";
-import { Grip } from "../../foundation/grip.tsx";
+import { Grip } from "../../foundation/Grip.tsx";
 import { useRef, useState, type ComponentPropsWithRef } from "react";
-import { IconButton, TextButton } from "../../foundation/button.tsx";
+import { IconButton, TextButton } from "../../foundation/Button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
-import { Icon } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, moveItem, type RootProps } from "../../foundation/utils.ts";
 import { untilText } from "../core/format.ts";
-import { Layer } from "../core/layer.tsx";
-import { EntryMenu } from "../parts/menu.tsx";
+import { Layer } from "../core/Layer.tsx";
+import { EntryMenu } from "../parts/EntryMenu.tsx";
 import type { Handled, QueuedPrompt, ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/queue.css";

@@ -2,12 +2,12 @@ import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { fullTime, toTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
-import { relativeTime } from "../foundation/time.tsx";
+import { relativeTime } from "../foundation/Time.tsx";
 import { useWorkspaceWords } from "./words.ts";
-import { Input } from "../foundation/input.tsx";
+import { Input } from "../foundation/Input.tsx";
 import { useEffect, useId, useRef, useState } from "react";
-import { Icon } from "../foundation/icon.tsx";
-import { Button } from "../foundation/button.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { Button } from "../foundation/Button.tsx";
 import type { Awaitable, Person, TimeInput } from "./types.ts";
 import type { PollOption } from "./pollModel.ts";
 import { tallyPoll } from "./pollModel.ts";
@@ -15,8 +15,8 @@ import { AvatarStack } from "./People.tsx";
 import { useAction, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
 import "./styles/base.css";
-import { SkeletonRows } from "../foundation/loading.tsx";
-import { Callout } from "../foundation/feedback.tsx";
+import { SkeletonRows } from "../foundation/Loading.tsx";
+import { Callout } from "../foundation/Feedback.tsx";
 import "./styles/lists.css";
 
 export interface PollProps extends Pick<RootProps<HTMLElement>, "className" | "style"> {

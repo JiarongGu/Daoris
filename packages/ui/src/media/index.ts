@@ -14,7 +14,7 @@ export { AssetCard, AssetPreview, type AssetCardProps, type AssetPreviewProps } 
 export {
   PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl,
   type DeckPartProps, type SkipButtonProps, type TimeReadoutProps,
-} from "./transport.tsx";
+} from "./Transport.tsx";
 
 export {
   createDeck, useDeckPick, useDeckState, useDeckTime, useMediaDeck,

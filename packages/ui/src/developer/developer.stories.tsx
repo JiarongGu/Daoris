@@ -3,7 +3,7 @@ import { action } from "storybook/actions";
 import { Blocks as BlocksChapter } from "./demo/Blocks.tsx";
 import { Commands as CommandsChapter } from "./demo/Commands.tsx";
 import { Comparing } from "./demo/Comparing.tsx";
-import { ReportContext } from "./demo/kit.tsx";
+import { ReportContext } from "./demo/Kit.tsx";
 import { Merging } from "./demo/Merging.tsx";
 import { Problems as ProblemsChapter } from "./demo/Problems.tsx";
 import { Reading as ReadingChapter } from "./demo/Reading.tsx";

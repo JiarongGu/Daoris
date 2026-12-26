@@ -1,7 +1,7 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Badge } from "../../foundation/status.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Badge } from "../../foundation/Status.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import type { KindPlace, KindRoute } from "./model.ts";
 import { layerTitle, stanceIcon } from "./Standing.tsx";
 import type { ServiceStance, ServiceTarget } from "./types.ts";

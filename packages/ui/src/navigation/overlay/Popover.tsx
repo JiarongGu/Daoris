@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from "react";
 import { useLabels } from "../core/labels";
-import { focusables, type DismissReason } from "../core/layers";
-import { IconButton } from "../../foundation/button.tsx";
+import { focusables, type DismissReason } from "../core/Layers";
+import { IconButton } from "../../foundation/Button.tsx";
 import type { Align, Side } from "../core/position";
 import { cx, useControlled, useEvent, useSlot } from "../core/react";
 import { Floating } from "./Floating";

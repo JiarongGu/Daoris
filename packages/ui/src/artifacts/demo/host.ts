@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Annotation, ArtifactStatus, ArtifactVersion, ContentTarget, ControlValues, Revision, RevisionRequest, RuntimeProblem } from "../index.ts";
 import { countChanges, firstArtifacts, helper, compareText, me, readTweaks, repair, revise, sourceOf, writeTweaks, type Content, type Outcome, type Stored } from "./content.ts";
-import { newId, wait } from "./shell.tsx";
+import { newId, wait } from "./Shell.tsx";
 
 /* 本地宿主：把产物、版本、修改和批注放在内存里。真正的应用在这里接自己的存储和助手。 */
 

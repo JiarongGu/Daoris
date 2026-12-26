@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { NameConflicts, TransferQueue, TransferSummary } from "../index.ts";
 import type { FileConflict, Transfer } from "../index.ts";
 import { Checkbox } from "../../forms/choice/Choice.tsx";

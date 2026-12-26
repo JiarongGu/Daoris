@@ -4,35 +4,35 @@
 */
 export { useActing, type Acting } from "../foundation/act.ts";
 export { announce } from "../foundation/announce.ts";
-export { Button, buttonClass, ConfirmButton, CopyButton, IconButton } from "../foundation/button.tsx";
-export { Collapse } from "../foundation/disclosure.tsx";
-export { Empty, ErrorState } from "../foundation/empty.tsx";
-export { Callout, InlineMessage } from "../foundation/feedback.tsx";
+export { Button, buttonClass, ConfirmButton, CopyButton, IconButton } from "../foundation/Button.tsx";
+export { Collapse } from "../foundation/Disclosure.tsx";
+export { Empty, ErrorState } from "../foundation/Empty.tsx";
+export { Callout, InlineMessage } from "../foundation/Feedback.tsx";
 export { firstFocusable, isTyping } from "../foundation/focus.ts";
 export { formatBytes, momentOf } from "../foundation/format.ts";
-export { Hint } from "../foundation/hint.tsx";
+export { Hint } from "../foundation/Hint.tsx";
 export { useControlled, useLatest, useNow, useRoving } from "../foundation/hooks.ts";
-export { Icon, renderIcon, type IconName, type IconSource } from "../foundation/icon.tsx";
-export { ProgressBar, Skeleton } from "../foundation/loading.tsx";
+export { Icon, renderIcon, type IconName, type IconSource } from "../foundation/Icon.tsx";
+export { ProgressBar, Skeleton } from "../foundation/Loading.tsx";
 export { place, type Box } from "../foundation/place.ts";
-export { Pressable } from "../foundation/pressable.tsx";
+export { Pressable } from "../foundation/Pressable.tsx";
 export { fold, pinyinInitials } from "../foundation/search.ts";
-export { Shortcut } from "../foundation/shortcut.tsx";
-export { Spinner } from "../foundation/spinner.tsx";
-export { Badge, Counter, StateMark, stateLook } from "../foundation/status.tsx";
-export { Clamp, Truncate } from "../foundation/text.tsx";
-export { Timestamp } from "../foundation/time.tsx";
+export { Shortcut } from "../foundation/Shortcut.tsx";
+export { Spinner } from "../foundation/Spinner.tsx";
+export { Badge, Counter, StateMark, stateLook } from "../foundation/Status.tsx";
+export { Clamp, Truncate } from "../foundation/Text.tsx";
+export { Timestamp } from "../foundation/Time.tsx";
 export { cx, hueOf, isComposing, mergeRefs, type Tone } from "../foundation/utils.ts";
 export type { WorkState } from "../foundation/words.tsx";
 
 export { Floating } from "../navigation/overlay/Floating";
 export { ContextMenu, Menu, type MenuEntry } from "../navigation/overlay/Menu";
-export type { DismissReason } from "../navigation/core/layers";
+export type { DismissReason } from "../navigation/core/Layers";
 
 export { Checkbox, Segmented, Switch } from "../forms/choice/Choice.tsx";
 export { SearchField, TextArea } from "../forms/inputs/Text.tsx";
 
-export { FileGlyph } from "../files/glyph.tsx";
+export { FileGlyph } from "../files/Glyph.tsx";
 export { inferKind } from "../files/format.ts";
 export { fileItems, isOutsideDrag, readOutsideFiles } from "../files/drag.ts";
 export { useDropRegion } from "../files/drop.ts";

@@ -1,8 +1,8 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { CheckMark } from "../../foundation/check.tsx";
+import { CheckMark } from "../../foundation/Check.tsx";
 import { useId, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { cx, mod, useControlled } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { matchText } from "../core/match.ts";

@@ -4,14 +4,14 @@
 */
 import type { RootProps } from "../../foundation/utils.ts";
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
-import { IconButton } from "../../foundation/button.tsx";
-import { GlyphDrawing } from "../../foundation/icon.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { GlyphDrawing } from "../../foundation/Icon.tsx";
 import { AttachmentTray, type AttachmentTrayProps } from "../attach/AttachmentTray.tsx";
-import { ContextGauge, type ContextGaugeProps } from "../../context/window/gauge.tsx";
+import { ContextGauge, type ContextGaugeProps } from "../../context/window/ContextGauge.tsx";
 import { QuoteStrip, type QuoteStripProps } from "../attach/QuoteStrip.tsx";
-import { Layer } from "../core/layer.tsx";
+import { Layer } from "../core/Layer.tsx";
 import type { PromptEditorProps } from "../editor/PromptEditor.tsx";
-import { PromptChip, type PromptChipProps } from "../parts/chip.tsx";
+import { PromptChip, type PromptChipProps } from "../parts/Chip.tsx";
 import { BudgetPicker, type BudgetControlProps } from "../pickers/BudgetPicker.tsx";
 import { RunPicker, type RunPickerProps } from "../pickers/ModelPicker.tsx";
 import { PermissionPicker, type PermissionPickerProps } from "../pickers/PermissionPicker.tsx";

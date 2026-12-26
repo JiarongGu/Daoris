@@ -1,9 +1,9 @@
 import type { Meta } from "@storybook/react-vite";
 import { ToastProvider } from "./index.ts";
-import { ControlsChapter } from "./demo/controls.tsx";
-import { DesignChapter } from "./demo/design.tsx";
-import { DisplayChapter } from "./demo/display.tsx";
-import { FeedbackChapter } from "./demo/feedback.tsx";
+import { ControlsChapter } from "./demo/ControlsChapter.tsx";
+import { DesignChapter } from "./demo/DesignChapter.tsx";
+import { DisplayChapter } from "./demo/DisplayChapter.tsx";
+import { FeedbackChapter } from "./demo/FeedbackChapter.tsx";
 import "./demo/demo.css";
 
 export default {

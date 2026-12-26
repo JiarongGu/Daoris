@@ -1,13 +1,13 @@
 import type { RootProps } from "../foundation/utils.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords, type WorkspaceWords } from "./words.ts";
-import { Person as NameLine } from "../foundation/person.tsx";
+import { Person as NameLine } from "../foundation/Person.tsx";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Badge, Tag } from "../foundation/status.tsx";
+import { Badge, Tag } from "../foundation/Status.tsx";
 import type { Person } from "./types.ts";
 import { cx } from "./internal/util.ts";
-import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/avatar.tsx";
+import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/Avatar.tsx";
 import { Floating } from "./internal/Floating.tsx";
 import "./styles/base.css";
 import "./styles/people.css";

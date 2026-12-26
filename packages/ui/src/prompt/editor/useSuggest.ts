@@ -1,6 +1,6 @@
 /* 一次 @ 或 / 的查询：各来源各自取，各自出错，旧结果留到新结果来。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { filterOptions } from "../core/options.tsx";
+import { filterOptions } from "../core/Options.tsx";
 import type { TriggerMatch } from "../core/trigger.ts";
 import type { PromptSource, SuggestItem } from "../types.ts";
 

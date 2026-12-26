@@ -4,12 +4,12 @@ import {
   type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject,
 } from "react";
 import { useTypeahead } from "../../foundation/hooks.ts";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, isMac, stride } from "../core/keys";
 import { useSize } from "../core/labels";
-import type { DismissReason } from "../core/layers";
-import { ariaShortcut, Shortcut } from "../../foundation/shortcut.tsx";
+import type { DismissReason } from "../core/Layers";
+import { ariaShortcut, Shortcut } from "../../foundation/Shortcut.tsx";
 import { heading, type Align, type Anchor, type Box, type Side } from "../core/position";
 import { cx, useControlled, useEvent, useSlot, type Size } from "../core/react";
 import { startsWith } from "../core/search";

@@ -1,10 +1,10 @@
-import { Area } from "../../foundation/input.tsx";
+import { Area } from "../../foundation/Input.tsx";
 import { useEffect, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { CodeBlock, CodeGroup, CodeText } from "../code/CodeBlock.tsx";
 import { InlineDiff } from "../diff/InlineDiff.tsx";
 import { files, longFile, progressAfter, syncAfter } from "./samples.ts";
-import { Part, Stage, useReport, useSize } from "./kit.tsx";
+import { Part, Stage, useReport, useSize } from "./Kit.tsx";
 
 const written = syncAfter.slice(0, syncAfter.indexOf("async def push"));
 

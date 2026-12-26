@@ -1,8 +1,8 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useId, useMemo } from "react";
 import type { ReactNode } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
 import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useFormsSettings, useWords } from "../core/words.tsx";

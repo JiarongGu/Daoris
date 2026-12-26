@@ -3,7 +3,7 @@ import type { ConversationEntry } from "../../conversation/types";
 import { isAhead, startsTurn } from "../../conversation/core/story";
 import { byTurn, isShownInReply, outputText } from "../core/gather.ts";
 import type { OutputItem } from "../types.ts";
-import { ReplyOutputs, type ReplyOutputsProps } from "./reply.tsx";
+import { ReplyOutputs, type ReplyOutputsProps } from "./ReplyOutputs.tsx";
 
 const kept = new WeakMap<ConversationEntry, { most: number | undefined; text?: string; entry: ConversationEntry }>();
 

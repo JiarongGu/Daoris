@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { IconButton } from "../../foundation/button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { cx } from "../core/base.ts";
 import type { Size } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";

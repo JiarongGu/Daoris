@@ -1,12 +1,12 @@
 import { useMergedRef } from "../../foundation/hooks.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { prefersStill, type RootProps } from "../../foundation/utils.ts";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, stride } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { IconButton } from "../../foundation/button.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { clamp, cx, useControlled, useEvent, type Size } from "../core/react";
 import { Menu, type MenuEntryList } from "../overlay/Menu";
 import { pageRange } from "./pages";

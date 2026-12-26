@@ -5,7 +5,7 @@ import {
   ProgressBar, ProgressRing, RangeInput, Row, Segments, Shortcut, Skeleton, SkipLink, Spacer, Spinner, Stack, StateMark, StatusDot, Surface, SwitchMark, Tag, Text, TextButton, ThemeProvider, ThemeScope, ThemeSwitch, TypingDots,
   type ButtonLook, type IconName, type Tone, type WorkState,
 } from "../../src/foundation/index.ts";
-import { Lines, resting, Table } from "./table.tsx";
+import { Lines, resting, Table } from "./Table.tsx";
 
 export default { title: "原子/总页", id: "atoms" } satisfies Meta;
 

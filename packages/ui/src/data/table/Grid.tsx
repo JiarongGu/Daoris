@@ -1,9 +1,9 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type Ref } from "react";
-import { GlyphDrawing } from "../../foundation/icon.tsx";
+import { GlyphDrawing } from "../../foundation/Icon.tsx";
 import { useElementSize, useLatest } from "../../foundation/hooks.ts";
 import { isComposing, reasonOf, writeClipboard } from "../../foundation/utils.ts";
-import { type Anchor } from "../core/float.tsx";
-import { Say } from "../core/controls.tsx";
+import { type Anchor } from "../core/Float.tsx";
+import { Say } from "../core/Controls.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { toCsv, toTsv } from "./csv.ts";
 import type { EditState } from "./CellEdit.tsx";

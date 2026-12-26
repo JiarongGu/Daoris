@@ -1,13 +1,13 @@
 import type { Meta } from "@storybook/react-vite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
 import { brokenPicture, manyPictures, pictures, uncoloured } from "./demo/pictures.ts";
 import { brokenSound, chapters, cues as firstCues, englishTrack, length, notes, sample, seaDay, type Sample } from "./demo/sound.ts";
 import {
 Album, AssetCard, AssetPreview, AudioPlayer, Compare, Cropper, describeFile, formatBytes, formatCaptions, formatTime, Lightbox, MarkerList, parseCaptions, Picture, releaseAsset, Transcript, useMediaDeck, useMediaWords, VideoPlayer, ZoomPane,
 type AlbumLayout, type CropValue, type Cue, type Marker, type MediaAsset, type Span
 } from "./index.ts";
-import { Segments } from "../foundation/segments.tsx";
+import { Segments } from "../foundation/Segments.tsx";
 import "./demo/demo.css";
 
 export default {

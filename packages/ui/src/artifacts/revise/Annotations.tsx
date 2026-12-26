@@ -1,17 +1,17 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { Area as TextBox } from "../../foundation/input.tsx";
-import { CheckInput } from "../../foundation/check.tsx";
+import { Area as TextBox } from "../../foundation/Input.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing } from "../core/foundation.ts";
-import { Floating } from "../core/overlay.tsx";
-import { Byline } from "../core/parts.tsx";
+import { Floating } from "../core/Overlay.tsx";
+import { Byline } from "../core/Parts.tsx";
 import type { Annotation, Area, ContentTarget } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./annotations.css";
-import { Segments } from "../../foundation/segments.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../share/share.css";
 
 export interface AnnotationLayerProps extends RootProps {

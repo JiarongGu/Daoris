@@ -10,13 +10,13 @@ import { Button, cx, Icon, IconButton, isComposing, useControlled, useCopy, useE
 import { revealWithin } from "../core/reveal.ts";
 import type { Artifact, ArtifactSummary, ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
-import { KindMark, useKind } from "./kind.tsx";
+import { KindMark, useKind } from "./KindMark.tsx";
 import { VersionHistory } from "../../files/VersionHistory.tsx";
 import { VersionNotice, VersionStepper } from "./Versions.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
+import { Segments, type SegmentOption } from "../../foundation/Segments.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
 import "./workbench.css";
 
 /** 交给每个渲染函数的现场。 */

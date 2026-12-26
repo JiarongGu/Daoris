@@ -3,7 +3,7 @@ import { action } from "storybook/actions";
 import { Charts } from "./demo/Charts.tsx";
 import { Drills, States as StatesChapter, Timelines } from "./demo/More.tsx";
 import { Overview as OverviewChapter } from "./demo/Overview.tsx";
-import { Report } from "./demo/parts.tsx";
+import { Report } from "./demo/Parts.tsx";
 import { Tables as TablesChapter } from "./demo/Tables.tsx";
 import "./demo/demo.css";
 

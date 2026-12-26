@@ -2,15 +2,15 @@
  * 审阅一批变更：左边文件清单，右边连着看或一份一份看，评论、取舍、已看过、结论都在一处。
  * 单键快捷键只在本部件里、且不在打字时生效；按 `?` 看全部。
  */
-import { ChangeCount } from "../../foundation/changes.tsx";
+import { ChangeCount } from "../../foundation/Changes.tsx";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode,
 } from "react";
 import { Icon } from "../parts/icons.tsx";
-import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
+import { Button, CopyButton, IconButton } from "../../foundation/Button.tsx";
 import { announce } from "../../foundation/announce.ts";
-import { Shortcut } from "../../foundation/shortcut.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
 import { cx, isComposing } from "../../foundation/utils.ts";
 import { countChanges, type DiffSide, type FileChange, type Hunk, type HunkDecision } from "../core/diff.ts";
 import { formatPatch } from "../core/patch.ts";
@@ -22,11 +22,11 @@ import { treeOrder } from "../core/tree.ts";
 import { typing, useControlled, useLatest, useWidth } from "../hooks/basics.ts";
 import { DraftContext, useDraftStore } from "../hooks/drafts.ts";
 import { useNearEnd } from "../hooks/follow.ts";
-import { CodeSkeleton } from "../parts/controls.tsx";
-import { FindBar, selectedText, useFindState } from "../parts/find.tsx";
-import { Panel, usePanel } from "../parts/panel.tsx";
-import type { LineAction } from "../parts/picked.tsx";
-import { Ruler } from "../parts/ruler.tsx";
+import { CodeSkeleton } from "../parts/Controls.tsx";
+import { FindBar, selectedText, useFindState } from "../parts/Find.tsx";
+import { Panel, usePanel } from "../parts/Panel.tsx";
+import type { LineAction } from "../parts/PickedLines.tsx";
+import { Ruler } from "../parts/Ruler.tsx";
 import { useWords } from "../words.ts";
 import { ChangeTree } from "./ChangeTree.tsx";
 import { DiffFile, FILE_HEADER, type DiffFileProps } from "./DiffFile.tsx";
@@ -35,8 +35,8 @@ import type { Decisions, DiffFound, DiffViewHandle } from "./DiffView.tsx";
 import { ReviewSubmit, type ReviewSubmission } from "./ReviewSubmit.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
-import { Segments } from "../../foundation/segments.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/review.css";
 
 export interface ChangeReviewProps extends ReviewHandlersOfFiles {

@@ -1,21 +1,21 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { useMemo, useState, type ReactNode } from "react";
-import { useKind, KindMark } from "../artifact/kind.tsx";
+import { useKind, KindMark } from "../artifact/KindMark.tsx";
 import { useAct } from "../core/act.ts";
-import { ControlList, controlDefault, missingControls, type Control, type ControlValues } from "../core/controls.tsx";
+import { ControlList, controlDefault, missingControls, type Control, type ControlValues } from "../core/Controls.tsx";
 import { Button, cx, Icon, isComposing, renderIcon, type IconSource } from "../core/foundation.ts";
 import type { Actor, ArtifactKind } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { FilterChip } from "./Library.tsx";
 import "./library.css";
 import "./templates.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
-import { Highlight } from "../../foundation/text.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../revise/ask.css";
 
 export interface ArtifactTemplate {

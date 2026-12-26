@@ -3,7 +3,7 @@ import { fullTime } from "../foundation/format.ts";
 import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords } from "./words.ts";
 import type { ReactNode } from "react";
-import { Icon } from "../foundation/icon.tsx";
+import { Icon } from "../foundation/Icon.tsx";
 import type { Hue, Person, TimeInput } from "./types.ts";
 import { AvatarStack } from "./People.tsx";
 import { PriorityMark } from "./StatusPicker.tsx";

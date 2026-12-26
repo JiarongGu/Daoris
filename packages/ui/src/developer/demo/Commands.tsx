@@ -3,9 +3,9 @@ import { TerminalBuffer } from "../core/terminal.ts";
 import { CommandCard, type CommandRun, type CommandState } from "../terminal/CommandCard.tsx";
 import { TerminalSession } from "../terminal/TerminalSession.tsx";
 import { TerminalView } from "../terminal/TerminalView.tsx";
-import { placeText } from "../parts/links.tsx";
+import { placeText } from "../parts/Links.tsx";
 import { buildLog, installSteps, lineSteps, testLog, testSteps, typeLog, type Step } from "./logs.ts";
-import { later, Part, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { later, Part, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [["session", "能敲命令"], ["readonly", "只能看"], ["empty", "刚打开"], ["cards", "对话里的卡片"]] as const;
 type Scene = (typeof scenes)[number][0];

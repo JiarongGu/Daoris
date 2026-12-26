@@ -1,7 +1,7 @@
 export type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 export { FileView } from "./FileView.tsx";
 export type { FileViewHandle, FileViewProps } from "./FileView.tsx";
-export type { FileColumn, FileColumnId } from "./columns.tsx";
+export type { FileColumn, FileColumnId } from "./Columns.tsx";
 export { FileToolbar, FileSelectionBar } from "./FileToolbar.tsx";
 export type { FileToolbarProps, FileSelectionBarProps } from "./FileToolbar.tsx";
 export { PathBar } from "./PathBar.tsx";
@@ -20,15 +20,15 @@ export { FilePicker } from "./FilePicker.tsx";
 export type { FileFilter, FilePickerMode, FilePickerProps, FilePickerResult, FilePlace } from "./FilePicker.tsx";
 export { describeTransfers, totalTransfers, TransferQueue, TransferSummary } from "./TransferQueue.tsx";
 export type { Transfer, TransferDirection, TransferFilter, TransferQueueProps, TransferState, TransferSummaryProps, TransferTotals } from "./TransferQueue.tsx";
-export { NameConflicts } from "./ConflictResolver.tsx";
-export type { ConflictAction, ConflictDecision, ConflictDecisions, NameConflictsProps, ConflictSide, FileConflict } from "./ConflictResolver.tsx";
+export { NameConflicts } from "./NameConflicts.tsx";
+export type { ConflictAction, ConflictDecision, ConflictDecisions, NameConflictsProps, ConflictSide, FileConflict } from "./NameConflicts.tsx";
 export { VersionHistory } from "./VersionHistory.tsx";
 export type { Version, VersionAuthor, VersionHistoryProps } from "./VersionHistory.tsx";
 export { describeOperation, OperationHistory } from "./OperationHistory.tsx";
 export type { FileOperation, OperationHistoryProps, OperationState, OperationType } from "./OperationHistory.tsx";
 
-export { FileGlyph, FileLabel, FileName, FileThumb } from "./glyph.tsx";
-export type { FileGlyphProps, FileNameProps, FileThumbProps } from "./glyph.tsx";
+export { FileGlyph, FileLabel, FileName, FileThumb } from "./Glyph.tsx";
+export type { FileGlyphProps, FileNameProps, FileThumbProps } from "./Glyph.tsx";
 export { NameField } from "./NameField.tsx";
 export type { NameFieldProps } from "./NameField.tsx";
 

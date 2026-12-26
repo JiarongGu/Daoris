@@ -1,11 +1,11 @@
 import type { Meta } from "@storybook/react-vite";
-import { AppsScene } from "./demo/apps.tsx";
-import { BrowserScene } from "./demo/browser.tsx";
-import { LibraryScene } from "./demo/library.tsx";
-import { CallRecorder } from "./demo/shell.tsx";
-import { SlidesScene } from "./demo/slides.tsx";
-import { StatesScene } from "./demo/states.tsx";
-import { WorkbenchScene } from "./demo/workbench.tsx";
+import { AppsScene } from "./demo/AppsScene.tsx";
+import { BrowserScene } from "./demo/BrowserScene.tsx";
+import { LibraryScene } from "./demo/LibraryScene.tsx";
+import { CallRecorder } from "./demo/Shell.tsx";
+import { SlidesScene } from "./demo/SlidesScene.tsx";
+import { StatesScene } from "./demo/StatesScene.tsx";
+import { WorkbenchScene } from "./demo/WorkbenchScene.tsx";
 import "./demo/demo.css";
 
 const full = { parameters: { full: true } };

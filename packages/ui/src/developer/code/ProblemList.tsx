@@ -1,15 +1,15 @@
 /** 问题列表：按文件归拢，能筛、能用键盘走，回车打开所在的行。 */
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Button } from "../../foundation/button.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { clamp } from "../core/text.ts";
 import { useWords } from "../words.ts";
 import { PathLabel } from "./CodeBlock.tsx";
 import type { CodeDiagnostic } from "./CodeView.tsx";
 import "../styles/base.css";
-import { Empty } from "../../foundation/empty.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/code.css";
 
 export interface Problem extends CodeDiagnostic { path: string }

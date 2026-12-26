@@ -2,11 +2,11 @@ import { useMergedRef } from "../../foundation/hooks.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { memo, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Ghost } from "../core/ghost";
+import { Ghost } from "../core/Ghost";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { IconButton } from "../../foundation/button.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { TabStrip, tabIndexAt, type TabItem } from "../nav/Tabs";
 import type { MenuEntryList } from "../overlay/Menu";
@@ -14,7 +14,7 @@ import {
   activateTab, arrangeTabs, closeTabs, createDock, cycleTab, dockGroup, dockGroups, focusGroup, groupOfTab, groupToward, moveTab, resizeDock, zoomGroup,
   type DockEdge, type DockGroup, type DockNode, type DockState, type DockTarget,
 } from "./dock-model";
-import { Keeper, Outlet } from "./keeper";
+import { Keeper, Outlet } from "./Keeper";
 import { Split, SplitPanel } from "./Split";
 import "../core/tokens.css";
 import { beginDrag } from "../../foundation/drag.ts";

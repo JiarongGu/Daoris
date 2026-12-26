@@ -1,17 +1,17 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { clock, hostOf } from "../core/format.ts";
 import { announce, Button, cx, Icon, IconButton, isComposing, renderIcon, useNow, type IconName, type IconSource } from "../core/foundation.ts";
-import { Byline } from "../core/parts.tsx";
+import { Byline } from "../core/Parts.tsx";
 import type { Actor, When } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./agent.css";
 import "../core/controls.css";
-import { NativeSelect, Input } from "../../foundation/input.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { NativeSelect, Input } from "../../foundation/Input.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../revise/ask.css";
 
 /* ---------- 谁在操作 ---------- */

@@ -1,13 +1,13 @@
 import { type PointerEvent } from "react";
-import { Hint } from "../../foundation/hint.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { beginDrag } from "../../foundation/drag.ts";
 import type { DataWords } from "../core/words.tsx";
 import type { PlacedColumn } from "./layout.ts";
 import { cellStyle } from "./Row.tsx";
 import type { DataColumn, SortRule } from "./types.ts";
 import "../styles/base.css";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import "../styles/table.css";
 
 export interface HeaderCellProps<Row> {

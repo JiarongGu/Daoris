@@ -1,23 +1,23 @@
 import { useFileWords } from "./words.ts";
 import { beginDrag } from "../foundation/drag.ts";
-import { Badge, Counter } from "../foundation/status.tsx";
+import { Badge, Counter } from "../foundation/Status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { VisuallyHidden } from "../foundation/text.tsx";
-import { Empty } from "../foundation/empty.tsx";
-import { Icon } from "../foundation/icon.tsx";
-import { IconButton } from "../foundation/button.tsx";
+import { VisuallyHidden } from "../foundation/Text.tsx";
+import { Empty } from "../foundation/Empty.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { IconButton } from "../foundation/Button.tsx";
 import "./base.css";
 import "./assets.css";
 import { prefersStill, scrollerOf, type RootProps } from "../foundation/utils.ts";
-import { extent } from "./columns.tsx";
+import { extent } from "./Columns.tsx";
 import { isOutsideDrag, readOutsideFiles } from "./drag.ts";
 import { useDropRegion } from "./drop.ts";
-import { FileName, FileThumb } from "./glyph.tsx";
+import { FileName, FileThumb } from "./Glyph.tsx";
 import { commandKey, composing, cx, useAnnouncer, useEvent } from "./hooks.ts";
 import { after, moveIds, sameOrder } from "./reorder.ts";
 import { useFileSelection } from "./selection.ts";
-import { CheckMark } from "../foundation/check.tsx";
+import { CheckMark } from "../foundation/Check.tsx";
 import type { FileEntry, FileReorderEvent, OutsideFiles } from "./types.ts";
 
 export interface AssetBoardProps extends RootProps {

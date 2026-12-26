@@ -1,9 +1,9 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type ReactNode } from "react";
-import { Button, ToggleButton } from "../../foundation/button.tsx";
+import { Button, ToggleButton } from "../../foundation/Button.tsx";
 import { dateFormat, toTime, type Moment } from "../../foundation/format.ts";
-import { Badge } from "../../foundation/status.tsx";
+import { Badge } from "../../foundation/Status.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
 import { arrangeChanges } from "./changes.ts";

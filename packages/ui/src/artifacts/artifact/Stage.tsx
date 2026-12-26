@@ -1,5 +1,5 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { Input } from "../../foundation/input.tsx";
+import { Input } from "../../foundation/Input.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { Button, CopyButton, cx, Icon, IconButton, isComposing, useDelayed } from "../core/foundation.ts";
@@ -7,8 +7,8 @@ import type { ArtifactKind, ArtifactStatus, GenerationProgress, RuntimeProblem }
 import { useArtifactWords } from "../words.tsx";
 import "./stage.css";
 import "../core/controls.css";
-import { ProgressBar } from "../../foundation/loading.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { ProgressBar } from "../../foundation/Loading.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../revise/ask.css";
 
 export interface StageProblem {

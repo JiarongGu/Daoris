@@ -1,4 +1,4 @@
-export { CalendarProvider, useCalendarSettings, useNow, useToday, type CalendarSettings } from "./parts/settings.tsx";
+export { CalendarProvider, useCalendarSettings, useNow, useToday, type CalendarSettings } from "./parts/Settings.tsx";
 export type { FieldProps, FieldSize } from "./parts/Shell.tsx";
 
 export { Calendar, type CalendarProps, type DayDot } from "./Calendar.tsx";
@@ -18,11 +18,11 @@ export { HoursGrid, WeeklyHours, type HoursGridProps, type WeeklyHoursProps } fr
 export { SlotPicker, type Slot, type SlotPickerProps } from "./SlotPicker.tsx";
 export { Scheduler, ScopeDialog, useSchedule, type SchedulerProps, type ScheduleView, type ScopeDialogProps } from "./Scheduler.tsx";
 export { EventDetails, EventEditor, type EventDetailsProps, type EventEditorProps } from "./EventEditor.tsx";
-export type { Resource } from "./scheduler/shared.tsx";
+export type { Resource } from "./scheduler/Shared.tsx";
 export {
   applyTimelineChange, brokenLinks, overloadedDays, ScheduleTimeline,
   type TimelineChange, type TimelineItem, type ScheduleTimelineProps, type TimelineRow, type TimelineZoom,
-} from "./Timeline.tsx";
+} from "./ScheduleTimeline.tsx";
 export { ActivityCalendar, type ActivityCalendarProps } from "./Activity.tsx";
 export { Countdown, RelativeTime, type CountdownProps, type RelativeTimeProps } from "./Relative.tsx";
 

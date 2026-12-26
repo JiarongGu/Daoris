@@ -1,15 +1,15 @@
 import { fileWords } from "../words.ts";
-import { UndoNotice } from "../../foundation/toast.tsx";
+import { UndoNotice } from "../../foundation/Toast.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
-import { IconButton } from "../../foundation/button.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import {
   describeOperation, FileDetails, FileShell, FileToolbar, FileView, FolderTree, kindLabel, kindOf, matchesQuery, OperationHistory, PathBar, FileSelectionBar, StorageMeter, VersionHistory,
 } from "../index.ts";
 import type { FileColumnId, FileDrag, FileEntry, FileGrouping, FileKind, FileLayout, FileMoveEvent, FileOperation, FileSort, FileTag, FileTileSize, FileViewHandle, FolderNode, OutsideFiles } from "../index.ts";
 import { Icon } from "../icons.tsx";
 import { root, tagChoices, versions } from "./sample.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import type { Shelf } from "./store.ts";
 
 type Scene = "normal" | "loading" | "empty" | "failed" | "many";

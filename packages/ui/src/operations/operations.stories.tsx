@@ -1,9 +1,9 @@
 import type { Meta } from "@storybook/react-vite";
-import { ToastProvider } from "../foundation/toast.tsx";
+import { ToastProvider } from "../foundation/Toast.tsx";
 import { OperationsProvider } from "./index.ts";
-import { LiveCenter } from "./demo/center.tsx";
+import { LiveCenter } from "./demo/Center.tsx";
 import { useHost } from "./demo/host.ts";
-import { StateGallery } from "./demo/states.tsx";
+import { StateGallery } from "./demo/States.tsx";
 import "./demo/demo.css";
 
 export default {

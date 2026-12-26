@@ -2,11 +2,11 @@ import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import { beginDrag } from "../foundation/drag.ts";
-import { Input } from "../foundation/input.tsx";
+import { Input } from "../foundation/Input.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
-import { Icon } from "../foundation/icon.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
 import type { Awaitable, TimeInput } from "./types.ts";
 import type { BoardColumn, BoardMove } from "./boardModel.ts";
 import { findCard, moveCard } from "./boardModel.ts";
@@ -19,8 +19,8 @@ import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import type { MenuEntry, MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
-import { SkeletonRows } from "../foundation/loading.tsx";
-import { Callout } from "../foundation/feedback.tsx";
+import { SkeletonRows } from "../foundation/Loading.tsx";
+import { Callout } from "../foundation/Feedback.tsx";
 import "./styles/board.css";
 
 export interface BoardCardState {

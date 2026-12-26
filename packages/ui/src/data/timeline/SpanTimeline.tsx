@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { IconButton } from "../../foundation/button.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { toTime, type Moment } from "../../foundation/format.ts";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { useControlled, useLatest } from "../../foundation/hooks.ts";
 import { cx, isComposing, type Tone, type RootProps } from "../../foundation/utils.ts";
-import { useChartWidth, ChartTip } from "../chart/frame.tsx";
-import { Say } from "../core/controls.tsx";
+import { useChartWidth, ChartTip } from "../chart/Frame.tsx";
+import { Say } from "../core/Controls.tsx";
 import { beginDrag } from "../../foundation/drag.ts";
 import { formatDate, formatDuration } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";

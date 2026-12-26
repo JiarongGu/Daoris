@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toWall } from "../core/dates.ts";
 import { isLive } from "../core/lifecycle.ts";
 import type { CrewRole } from "../core/crew.ts";
-import type { GiveBackDraft } from "../manual/manual.tsx";
-import type { ScheduleDraft } from "../schedule/editor.tsx";
-import type { SwitchRequest } from "../switching/switch.tsx";
-import type { MoveRequest } from "../environment/move.tsx";
+import type { GiveBackDraft } from "../manual/Manual.tsx";
+import type { ScheduleDraft } from "../schedule/Editor.tsx";
+import type { SwitchRequest } from "../switching/Switch.tsx";
+import type { MoveRequest } from "../environment/MoveDialog.tsx";
 import type { AlertData, BackgroundItem, FailureData, LinkState, Pairing, Phase, RemoteDevice, RewindScope, RunAct, RunData, SetupStep } from "../types.ts";
 import {
   handoff, loopAttempts, placeOf, review, seedAccounts, seedAlerts, seedBackground, seedCheckpoints, seedDevices, seedFailure, seedLegs, seedRoles, seedRounds, seedRuns, seedSchedules, seedStages, seedVerdicts, setupSteps, team,

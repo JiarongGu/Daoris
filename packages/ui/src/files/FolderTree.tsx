@@ -2,14 +2,14 @@ import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords } from "./words.ts";
 import { useMemo, useState, type DragEvent } from "react";
 import { announce } from "../foundation/announce.ts";
-import { Icon, type IconSource } from "../foundation/icon.tsx";
+import { Icon, type IconSource } from "../foundation/Icon.tsx";
 import { useControlled } from "../foundation/hooks.ts";
 import { Tree, type TreeDrops, type TreeHandle } from "../navigation/collections/Tree.tsx";
 import type { TreeNode } from "../navigation/collections/tree-model.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { beginFileDrag, isOutsideDrag, readFileDrag, readOutsideFiles, setFileDragImage, wantsCopy, type FileDrag } from "./drag.ts";
 import { checkName } from "./format.ts";
-import { FileGlyph } from "./glyph.tsx";
+import { FileGlyph } from "./Glyph.tsx";
 import type { FileHue, FileMoveEvent, OutsideFiles } from "./types.ts";
 
 export interface FolderNode {

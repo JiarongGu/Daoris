@@ -1,13 +1,13 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
-import { TextButton } from "../../foundation/button.tsx";
-import { Icon, renderIcon } from "../../foundation/icon.tsx";
+import { TextButton } from "../../foundation/Button.tsx";
+import { Icon, renderIcon } from "../../foundation/Icon.tsx";
 import { useRoving } from "../../foundation/hooks.ts";
 import type { PromptDraft, StarterPrompt } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/pickers.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/suggest.css";
 
 export interface StarterPromptsProps extends RootProps<HTMLElement> {

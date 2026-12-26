@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { TerminalBuffer } from "../core/terminal.ts";
 import { TerminalView, type TerminalViewHandle } from "../terminal/TerminalView.tsx";
-import { placeText } from "../parts/links.tsx";
+import { placeText } from "../parts/Links.tsx";
 import { fill, groupedLog, serverLine, testLog } from "./logs.ts";
-import { later, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { later, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [
   ["live", "正在跑"], ["long", "六万行"], ["failed", "跑完，有错"], ["groups", "带分组"], ["earlier", "前面还有"],

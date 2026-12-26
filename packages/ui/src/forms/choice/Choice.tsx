@@ -1,11 +1,11 @@
 import { useMergedRef } from "../../foundation/hooks.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Badge } from "../../foundation/status.tsx";
-import { renderIcon } from "../../foundation/icon.tsx";
-import type { IconSource } from "../../foundation/icon.tsx";
-import { Segments } from "../../foundation/segments.tsx";
-import type { SegmentOption } from "../../foundation/segments.tsx";
-import { CheckInput, SwitchMark } from "../../foundation/check.tsx";
+import { Badge } from "../../foundation/Status.tsx";
+import { renderIcon } from "../../foundation/Icon.tsx";
+import type { IconSource } from "../../foundation/Icon.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
+import type { SegmentOption } from "../../foundation/Segments.tsx";
+import { CheckInput, SwitchMark } from "../../foundation/Check.tsx";
 import { useId, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { clamp, cx, useControlled, useEvent } from "../core/base.ts";

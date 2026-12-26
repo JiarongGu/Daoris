@@ -7,7 +7,7 @@ import type { TerminalBuffer } from "../developer/core/terminal.ts";
 import type { FileChange } from "../developer/core/diff.ts";
 import type { Moment } from "../foundation/format.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu";
-import type { ShelfPeekSource } from "./shelf/peek.tsx";
+import type { ShelfPeekSource } from "./shelf/PeekView.tsx";
 
 export type { Moment } from "../foundation/format.ts";
 

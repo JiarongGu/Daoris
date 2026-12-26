@@ -1,5 +1,5 @@
 import { useRef, type AriaRole, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
-import { Portal, useLayer, usePresence, type LayerOptions } from "../core/layers";
+import { Portal, useLayer, usePresence, type LayerOptions } from "../core/Layers";
 import { usePosition, type Anchor, type PlaceOptions } from "../core/position";
 import { cx, useMergedRef, type Size } from "../core/react";
 import "../../foundation/float.css";

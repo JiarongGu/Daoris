@@ -1,8 +1,8 @@
 import { useMergedRef } from "../../foundation/hooks.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { Hint } from "../../foundation/hint.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, isMac, stride } from "../core/keys";
 import { controlSize, useLabels, useSize } from "../core/labels";

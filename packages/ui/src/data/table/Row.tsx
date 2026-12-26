@@ -1,12 +1,12 @@
 import { memo, type CSSProperties, type ReactNode } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import type { DataWords } from "../core/words.tsx";
 import { CellEdit, type EditState } from "./CellEdit.tsx";
 import { textOf, type TableItem } from "./items.ts";
 import type { PlacedColumn, TableLayout } from "./layout.ts";
 import "../styles/base.css";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import "../styles/table.css";
 
 export function cellStyle<Row>(place: PlacedColumn<Row>): CSSProperties {

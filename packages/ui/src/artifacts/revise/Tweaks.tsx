@@ -1,7 +1,7 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
 import { useAct } from "../core/act.ts";
-import { ControlList, type Control, type ControlValue, type ControlValues } from "../core/controls.tsx";
+import { ControlList, type Control, type ControlValue, type ControlValues } from "../core/Controls.tsx";
 import { Button, cx } from "../core/foundation.ts";
 import { useArtifactWords } from "../words.tsx";
 import "./tweaks.css";

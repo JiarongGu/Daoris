@@ -1,15 +1,15 @@
 /** 评论正文：按 Markdown 的基本写法读，代码块，以及能直接采用的建议。 */
 import { memo, useMemo } from "react";
 import { spoken } from "@daoris/documents";
-import { Markdown } from "../../documents/article/article.tsx";
+import { Markdown } from "../../documents/article/Article.tsx";
 import type { ArticleParts } from "../../documents/article/context.ts";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { diffWords, pairLines, type DiffLine } from "../core/diff.ts";
 import { highlightLines } from "../core/highlight.ts";
 import { bodyParts } from "../core/review.ts";
 import { CodeBlock } from "../code/CodeBlock.tsx";
 import { Icon } from "../parts/icons.tsx";
-import { LineText, type Mark } from "../parts/line.tsx";
+import { LineText, type Mark } from "../parts/LineText.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import "../styles/review.css";

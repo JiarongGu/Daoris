@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { CodeView, type CodeViewHandle } from "../code/CodeView.tsx";
 import { ProblemList, type Problem } from "../code/ProblemList.tsx";
 import { StackTrace } from "../code/StackTrace.tsx";
 import type { FilePlace } from "../core/paths.ts";
-import { placeText } from "../parts/links.tsx";
+import { placeText } from "../parts/Links.tsx";
 import { files, stacks } from "./samples.ts";
-import { later, Stage, useReport, useSize } from "./kit.tsx";
+import { later, Stage, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [["list", "问题列表"], ["clean", "没有问题"], ["stack", "调用栈"]] as const;
 const kinds = Object.keys(stacks) as (keyof typeof stacks)[];

@@ -1,9 +1,9 @@
 import { fileWords } from "../words.ts";
-import { RangeInput } from "../../foundation/input.tsx";
+import { RangeInput } from "../../foundation/Input.tsx";
 import { useRef, useState } from "react";
 import { AssetBoard, DropZone, FileGlyph, FileName, kindLabel } from "../index.ts";
 import type { FileEntry, FileKind } from "../index.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
 import { scene } from "./sample.ts";
 

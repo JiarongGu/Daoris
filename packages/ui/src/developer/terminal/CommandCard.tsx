@@ -1,9 +1,9 @@
 /** 跑过的一条命令：命令、在哪里跑、结果如何、用了多久，以及输出的末尾。 */
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Button, IconButton, CopyButton } from "../../foundation/button.tsx";
-import { Duration } from "../../foundation/time.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Button, IconButton, CopyButton } from "../../foundation/Button.tsx";
+import { Duration } from "../../foundation/Time.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { CodeText } from "../code/CodeBlock.tsx";
 import type { FilePlace } from "../core/paths.ts";

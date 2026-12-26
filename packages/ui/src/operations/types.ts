@@ -1,5 +1,5 @@
 // 运行与调度中心收什么、交出什么。全是普通数据和回调：不认识任何厂家、账号或宿主。
-import type { IconSource } from "../foundation/icon.tsx";
+import type { IconSource } from "../foundation/Icon.tsx";
 import type { HandoffData, Moment, Participant } from "../conversation/types.ts";
 
 export type { HandoffData, Moment, Participant } from "../conversation/types.ts";

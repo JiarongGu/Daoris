@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { formatShare } from "../../foundation/format.ts";
-import { MeterTrack, toneOfShare } from "../../foundation/meter.tsx";
+import { MeterTrack, toneOfShare } from "../../foundation/MeterTrack.tsx";
 import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";

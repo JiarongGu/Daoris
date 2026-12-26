@@ -1,4 +1,4 @@
-import { extendIcons } from "../../foundation/icon.tsx";
+import { extendIcons } from "../../foundation/Icon.tsx";
 
 /* 正文编辑才用得上的几个，其余名字与共用图标相同。 */
 export const Icon = extendIcons({

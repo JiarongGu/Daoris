@@ -4,13 +4,13 @@ export { addScopes, compareScopes, dropScopes, heaviest, neededBy, presetOf, set
 export { checkFields, forgetSecrets, givenValues, isWebAddress, shownFields, startingValues, type FieldMessages } from "./core/fields.ts";
 export { cleanSecret, concealHandle, groupCode, looksBroken } from "./core/secret.ts";
 export { qrMatrix } from "./core/qr.ts";
-export { AccessProvider, accessWords, useAccessSettings, useAccessWords, type AccessProviderProps, type AccessSettings } from "./settings.tsx";
+export { AccessProvider, accessWords, useAccessSettings, useAccessWords, type AccessProviderProps, type AccessSettings } from "./Settings.tsx";
 export type { AccessWords } from "./words.ts";
 export { useReport, type HandlerArgs, type Reporting } from "./parts/act.ts";
-export { Handle, LinkStatus, ManagedMark, ProblemText, TimeLeft, type LinkStatusProps, type TimeLeftProps } from "./parts/bits.tsx";
-export { ConfigFields, FormDialog, PairsField, readPairs, useConfigForm, type ConfigFieldsProps, type ConfigForm, type ConfigFormOptions, type FieldEditorProps, type FormDialogProps } from "./parts/fields.tsx";
-export { QrCode, type QrCodeProps } from "./parts/qr.tsx";
-export { SecretField, SecretOnce, type SecretFieldProps, type SecretOnceProps } from "./parts/secret.tsx";
+export { Handle, LinkStatus, ManagedMark, ProblemText, TimeLeft, type LinkStatusProps, type TimeLeftProps } from "./parts/Bits.tsx";
+export { ConfigFields, FormDialog, PairsField, readPairs, useConfigForm, type ConfigFieldsProps, type ConfigForm, type ConfigFormOptions, type FieldEditorProps, type FormDialogProps } from "./parts/Fields.tsx";
+export { QrCode, type QrCodeProps } from "./parts/QrCode.tsx";
+export { SecretField, SecretOnce, type SecretFieldProps, type SecretOnceProps } from "./parts/Secret.tsx";
 export * from "./signin/DeviceCode.tsx";
 export * from "./signin/SignIn.tsx";
 export * from "./signin/Connect.tsx";

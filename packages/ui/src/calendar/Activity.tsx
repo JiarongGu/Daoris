@@ -4,7 +4,7 @@ import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, dayNumber, diffDays, formatDate, monthOf, startOfWeek, weekdayName, weekdayOrder, type DateText } from "./core/dates.ts";
-import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import { useCalendarSettings, useToday } from "./parts/Settings.tsx";
 import "./styles/base.css";
 import "./styles/planning.css";
 

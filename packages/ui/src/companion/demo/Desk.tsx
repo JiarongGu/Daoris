@@ -7,7 +7,7 @@ import {
   type Adoption, type AppLink, type DesktopNotice, type DockSpot, type DroppedStuff, type GatherSource, type HandleMove, type LinkReading, type Material, type RegionPick, type ReturnDelivery, type SelectionAction, type SourceApp, type WindowShare,
 } from "../index.ts";
 import { apps, desktop, notices as firstNotices, paragraphs, sessions, shots, sources, targets, tasks, trayItems, trayKeys, wait, ways } from "./data.ts";
-import { useTimers } from "./kit.tsx";
+import { useTimers } from "./Kit.tsx";
 import { useRewrite } from "./useRewrite.ts";
 
 const actions: SelectionAction[] = [

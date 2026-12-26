@@ -1,12 +1,12 @@
 import { RichText } from "../rich/RichText.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, TextButton } from "../../foundation/button.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
 import { AttachmentEditor, blockCommands, commandTrigger, emptyDoc, Field, formsWords, mentionTrigger, RichEditor, Segmented, SelectableList, toMarkdown } from "../index.ts";
 import type { Attachment, Doc, Trigger } from "../index.ts";
 import { inferKind } from "../../files/format.ts";
 import { moveItem, newId } from "../core/base.ts";
 import { files, makePicture, pause, people, sample } from "./data.ts";
-import { Block, useSay } from "./parts.tsx";
+import { Block, useSay } from "./Parts.tsx";
 
 function useTriggers(): Trigger[] {
   const say = useSay();

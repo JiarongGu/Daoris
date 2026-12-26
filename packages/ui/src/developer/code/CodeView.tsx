@@ -3,8 +3,8 @@ import {
   memo, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button, IconButton, CopyButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button, IconButton, CopyButton } from "../../foundation/Button.tsx";
 import { enclosing, foldRanges, visibleLines } from "../core/folding.ts";
 import type { Token } from "../core/highlight.ts";
 import { languageOf, normalLanguage } from "../core/language.ts";
@@ -17,17 +17,17 @@ import { typing, useControlled, useHighlighter, useLanguageName, useLatest, useW
 import { rangeOf, strideOf, useRowDrag, useSelectionHold, type RowCursor } from "../hooks/lines.ts";
 import { useNearEnd } from "../hooks/follow.ts";
 import { useVirtualRows, type ScrollAlign } from "../../foundation/virtual.ts";
-import { CodeSkeleton } from "../parts/controls.tsx";
-import { FindBar, GotoBar, selectedText, useFindState } from "../parts/find.tsx";
-import { LineText, type Mark } from "../parts/line.tsx";
+import { CodeSkeleton } from "../parts/Controls.tsx";
+import { FindBar, GotoBar, selectedText, useFindState } from "../parts/Find.tsx";
+import { LineText, type Mark } from "../parts/LineText.tsx";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
-import { PickedLines, type LineAction } from "../parts/picked.tsx";
-import { Ruler, type RulerMark } from "../parts/ruler.tsx";
+import { PickedLines, type LineAction } from "../parts/PickedLines.tsx";
+import { Ruler, type RulerMark } from "../parts/Ruler.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { MenuAt, type MenuEntry, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/code.css";
 
 export interface CodeDiagnostic {

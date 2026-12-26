@@ -1,9 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { Avatar } from "../../foundation/avatar.tsx";
-import { Person as PersonName } from "../../foundation/person.tsx";
+import { Avatar } from "../../foundation/Avatar.tsx";
+import { Person as PersonName } from "../../foundation/Person.tsx";
 import { fold, pinyinInitials } from "../../foundation/search.ts";
 import type { Person } from "../core/people.ts";
-import { Popup } from "../parts/popup.tsx";
+import { Popup } from "../parts/Popup.tsx";
 import { useDocumentWords } from "../words.tsx";
 import "./comments.css";
 

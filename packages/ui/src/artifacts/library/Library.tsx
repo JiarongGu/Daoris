@@ -1,9 +1,9 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { InlineField } from "../../forms/inputs/Inline.tsx";
-import { Chip } from "../../foundation/chip.tsx";
-import { CheckInput } from "../../foundation/check.tsx";
+import { Chip } from "../../foundation/Chip.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useKind, KindMark } from "../artifact/kind.tsx";
+import { useKind, KindMark } from "../artifact/KindMark.tsx";
 import { useAct } from "../core/act.ts";
 import { toDate } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, useControlled, useDelayed, type IconSource } from "../core/foundation.ts";
@@ -12,13 +12,13 @@ import { useArtifactWords } from "../words.tsx";
 import "./library.css";
 import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
-import { NativeSelect } from "../../foundation/input.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
-import { Highlight } from "../../foundation/text.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { NativeSelect } from "../../foundation/Input.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../revise/ask.css";
 
 export interface LibraryItem extends ArtifactSummary {

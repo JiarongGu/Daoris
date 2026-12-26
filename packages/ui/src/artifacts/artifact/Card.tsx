@@ -5,9 +5,9 @@ import { useAct } from "../core/act.ts";
 import { Button, cx, IconButton } from "../core/foundation.ts";
 import type { ArtifactKind, ArtifactStatus, GenerationProgress } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
-import { KindMark, useKind } from "./kind.tsx";
+import { KindMark, useKind } from "./KindMark.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { ProgressBar } from "../../foundation/loading.tsx";
+import { ProgressBar } from "../../foundation/Loading.tsx";
 import "./card.css";
 
 export interface ArtifactCardProps extends RootProps<HTMLElement> {

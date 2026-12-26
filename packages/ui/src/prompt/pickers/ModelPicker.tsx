@@ -1,7 +1,7 @@
 /* 输入栏上的一枚：现在是哪个模型。按下去打开模型目录，几个还是几百个都一样。 */
 import { useRef, useState, type ReactNode } from "react";
-import type { IconSource } from "../../foundation/icon.tsx";
-import { PromptChip } from "../parts/chip.tsx";
+import type { IconSource } from "../../foundation/Icon.tsx";
+import { PromptChip } from "../parts/Chip.tsx";
 import type { ModelOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { ModelCatalogue, type ModelCatalogueProps } from "./ModelCatalogue.tsx";

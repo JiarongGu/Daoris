@@ -7,7 +7,7 @@ import {
   type CompanionStatus, type IncomingDrag, type LinkGateProps, type LinkReading, type Material, type ReturnDelivery,
 } from "../index.ts";
 import { apps, links, notices, paragraphs, results, sessions, shots, targets, tasks, trayItems, trayKeys, wait, ways } from "./data.ts";
-import { Piece } from "./kit.tsx";
+import { Piece } from "./Kit.tsx";
 
 const statuses: CompanionStatus[] = ["idle", "listening", "working", "needs-you", "paused", "offline", "trouble"];
 

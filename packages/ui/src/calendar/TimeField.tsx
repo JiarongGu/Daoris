@@ -2,9 +2,9 @@
 import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
-import { Chip } from "../foundation/chip.tsx";
+import { Chip } from "../foundation/Chip.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
-import { TextButton } from "../foundation/button.tsx";
+import { TextButton } from "../foundation/Button.tsx";
 import {
   DAY_MINUTES, formatDuration, formatTime, isTime, minutesOf, timeFrom, type Clock, type TimeRange, type TimeText,
 } from "./core/dates.ts";
@@ -13,7 +13,7 @@ import { toWall } from "./core/zones.ts";
 import { isComposing, useControlled, useDraft } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { DigitSegments, type Segment } from "./parts/Segments.tsx";
-import { useCalendarSettings } from "./parts/settings.tsx";
+import { useCalendarSettings } from "./parts/Settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import "./styles/base.css";
 

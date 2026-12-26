@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { IconButton, CopyButton } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { IconButton, CopyButton } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { cx, isComposing, writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { useVirtual } from "../core/virtual.ts";
 import { useDataWords } from "../core/words.tsx";

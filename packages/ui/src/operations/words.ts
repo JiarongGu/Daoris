@@ -6,7 +6,7 @@ import type { Weekday } from "./core/dates.ts";
 import type { AlertData, BackgroundItem, BatonLeg, GateVerdict, LinkState, MoveCheck, Phase, PhaseGroup, PlaceData, RecoveryAttempt, RemoteDevice, RewindScope, RunAct, ScheduleOutcome, SetupStep, Stage } from "./types.ts";
 import type { Attempt } from "./core/loops.ts";
 import type { CarryWay } from "./core/carry.ts";
-import type { RelayNext, RelayStep } from "./switching/relay.tsx";
+import type { RelayNext, RelayStep } from "./switching/Relay.tsx";
 
 interface Span { d: number; h: number; m: number; s: number }
 const week = ["日", "一", "二", "三", "四", "五", "六"];

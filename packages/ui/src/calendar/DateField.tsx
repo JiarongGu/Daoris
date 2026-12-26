@@ -2,7 +2,7 @@
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { useRef, useState, type ReactNode } from "react";
-import { TextButton } from "../foundation/button.tsx";
+import { TextButton } from "../foundation/Button.tsx";
 import {
   addDays, addMonths, datePart, diffDays, formatDate, formatRange, joinDateTime, lastOfMonth, makeDate, monthOf, startOfWeek, timeOf, dateOf,
   weekdayName, weekdayOf, type Clock, type DateRange, type DateText, type DateTimeText, type TimeText, type Weekday,
@@ -14,7 +14,7 @@ import { Calendar, type DayDot } from "./Calendar.tsx";
 import { useControlled, useDraft } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
 import { DigitSegments, type Segment } from "./parts/Segments.tsx";
-import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import { useCalendarSettings, useToday } from "./parts/Settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import { changeTime, draftTime, isBlank, timeDraft, timeSegments, TimeColumns, useLeft, type TimeDraft } from "./TimeField.tsx";
 import { ZonePicker } from "./ZonePicker.tsx";

@@ -7,7 +7,7 @@ import { revealWithin } from "../core/reveal.ts";
 import { useArtifactWords } from "../words.tsx";
 import { useContextMenu } from "../../navigation/overlay/MenuButton.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { ProgressBar } from "../../foundation/loading.tsx";
+import { ProgressBar } from "../../foundation/Loading.tsx";
 import "./browser.css";
 
 /* ---------- 标签 ---------- */

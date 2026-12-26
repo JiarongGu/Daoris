@@ -3,11 +3,11 @@ import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { useEffect, useRef } from "react";
-import { ProgressRing } from "../foundation/loading.tsx";
+import { ProgressRing } from "../foundation/Loading.tsx";
 import { formatDate, formatDateTime, formatTime, dateOf, relativeDay, relativeTime, timeOf, type Clock } from "./core/dates.ts";
 import { toWall } from "./core/zones.ts";
 import { useLatest } from "./parts/hooks.ts";
-import { useCalendarSettings, useNow } from "./parts/settings.tsx";
+import { useCalendarSettings, useNow } from "./parts/Settings.tsx";
 import "./styles/base.css";
 import "./styles/planning.css";
 

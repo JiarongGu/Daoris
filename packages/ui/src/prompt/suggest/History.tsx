@@ -1,11 +1,11 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
-import { IconButton } from "../../foundation/button.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { draftOf, draftText } from "../core/draft.ts";
 import { momentText } from "../core/format.ts";
-import { OptionList } from "../core/options.tsx";
+import { OptionList } from "../core/Options.tsx";
 import type { PromptDraft, PromptRecord } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/suggest.css";

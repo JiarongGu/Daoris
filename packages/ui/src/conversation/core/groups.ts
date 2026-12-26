@@ -1,5 +1,5 @@
 // How a list of conversations is put in order: what is pinned, the person's own sections, what waits for them, what is under way, then the rest by the days it last moved in.
-import type { IconName } from "../../foundation/icon.tsx";
+import type { IconName } from "../../foundation/Icon.tsx";
 import type { ConversationSummary, RunState } from "../types";
 import type { ConversationWords } from "../words";
 import { daysBetween, moment } from "./clock";

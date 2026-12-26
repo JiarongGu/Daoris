@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Moment } from "../foundation/format.ts";
-import type { IconSource } from "../foundation/icon.tsx";
+import type { IconSource } from "../foundation/Icon.tsx";
 import type { Tone } from "../foundation/utils.ts";
 
 /* ---------- 内容 ---------- */

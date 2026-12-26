@@ -1,6 +1,6 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
 import type { PromptToken } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/editor.css";

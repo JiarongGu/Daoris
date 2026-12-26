@@ -1,9 +1,9 @@
 import type { RootProps } from "../foundation/utils.ts";
-import { Icon } from "./core/icons.tsx";
-import { Area, Input } from "../foundation/input.tsx";
+import { Icon } from "./core/Icons.tsx";
+import { Area, Input } from "../foundation/Input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, memo, type KeyboardEvent, type ReactNode } from "react";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
 import { cueIndexAt, cuesAt } from "./core/captions.ts";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing, revealIn, useLatest } from "./core/hooks.ts";
@@ -11,7 +11,7 @@ import { formatTime, parseTime } from "./core/time.ts";
 import type { Cue } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/captions.css";
 
 export type CaptionSize = "sm" | "md" | "lg";

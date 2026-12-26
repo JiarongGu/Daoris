@@ -4,8 +4,8 @@
 */
 import { useCalendarWords } from "./words.ts";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Icon } from "../foundation/icon.tsx";
-import { IconButton, TextButton } from "../foundation/button.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { IconButton, TextButton } from "../foundation/Button.tsx";
 import { prefersStill, type RootProps } from "../foundation/utils.ts";
 import {
   addDays, addMonths, clampDate, datePart, diffDays, diffMonths, eachDate, FIRST_DATE, formatDate, formatMonth, formatRange, isDate,
@@ -14,7 +14,7 @@ import {
 } from "./core/dates.ts";
 import { dayNote, festivalsOf, lunarOf, type DayMark } from "./core/lunar.ts";
 import { isComposing, useControlled } from "./parts/hooks.ts";
-import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import { useCalendarSettings, useToday } from "./parts/Settings.tsx";
 import type { EventHue } from "./core/events.ts";
 import "./styles/base.css";
 import "./styles/month.css";

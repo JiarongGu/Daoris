@@ -1,6 +1,6 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { AttachmentTray } from "../attach/AttachmentTray.tsx";
 import { draftOf, sameDraft } from "../core/draft.ts";
 import type { Handled, PromptAttachment, PromptDraft, PromptSource, PromptSubmission } from "../types.ts";

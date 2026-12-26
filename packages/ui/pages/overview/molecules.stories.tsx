@@ -1,17 +1,17 @@
 import type { Meta } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { DateField, TimeField } from "../../src/calendar/index.ts";
-import { ActorName } from "../../src/context/parts/basics.tsx";
+import { ActorName } from "../../src/context/parts/Basics.tsx";
 import { ParticipantMark, ParticipantName } from "../../src/conversation/index.ts";
-import { StateMark as RunStateMark } from "../../src/conversation/parts/mark.tsx";
-import { Byline } from "../../src/documents/annotate/comments.tsx";
+import { StateMark as RunStateMark } from "../../src/conversation/parts/StateMark.tsx";
+import { Byline } from "../../src/documents/annotate/Comments.tsx";
 import { Checkbox, Combobox, Field, InlineEdit, MultiSelect, NumberField, PasswordField, RadioGroup, SearchField, Segmented, Select, Switch, TextArea, TextField, TokenField } from "../../src/forms/index.ts";
 import { Banner, Button, Callout, Card, Disclosure, Empty, ErrorState, Facts, InlineMessage, Person, SectionHead, SkeletonRows, Stat, StateMark, Surface, type Tone, type WorkState } from "../../src/foundation/index.ts";
 import { LinkStatus } from "../../src/identity/index.ts";
 import { Breadcrumbs, Menu, MenuButton, Pagination, Steps, TabStrip, type MenuEntryList } from "../../src/navigation/index.ts";
 import { PhaseMark, PhaseTag } from "../../src/operations/index.ts";
 import { PersonLine } from "../../src/workspace/index.ts";
-import { Lines, resting, Table } from "./table.tsx";
+import { Lines, resting, Table } from "./Table.tsx";
 
 export default { title: "分子/总页", id: "molecules" } satisfies Meta;
 

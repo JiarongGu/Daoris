@@ -1,5 +1,5 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { formatBytes } from "../core/format.ts";
@@ -9,7 +9,7 @@ import { useArtifactWords } from "../words.tsx";
 import type { ConsoleLevel, ElementFacts } from "./PreviewFrame.tsx";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
-import { NativeSelect } from "../../foundation/input.tsx";
+import { NativeSelect } from "../../foundation/Input.tsx";
 import "./inspect.css";
 
 export interface ConsoleEntry {

@@ -1,9 +1,9 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useRef, type ReactNode } from "react";
 import type { LinkedMethod, LinkedMethodHandlers, Profile, ProfileHandlers } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { useReport } from "../parts/act.ts";
-import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
+import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/Bits.tsx";
 import { Avatar, Button, Icon, InlineEdit, Menu, Timestamp, renderIcon, useConfirm, type IconName, type MenuEntry } from "../parts/shared.ts";
 import "../styles/base.css";
 import "../styles/people.css";

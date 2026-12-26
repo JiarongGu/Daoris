@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 import { useActing, type Acting } from "../../foundation/act.ts";
 import { stride as strideOf, type Stride } from "../../foundation/focus.ts";
 import { useLatestRef } from "../../foundation/hooks.ts";
-import { useConversationSettings, useWords } from "../provider";
+import { useConversationSettings, useWords } from "../ConversationProvider";
 import type { ConversationSize, Handled } from "../types";
 
 export { useControlled, useCopy, useLatestRef as useLatest, useStable } from "../../foundation/hooks.ts";

@@ -2,7 +2,7 @@
   身份、接入与配置要用到的数据。全是平常的数据：不认识任何厂家、协议、钥匙串或宿主。
   组件画出此刻的处境，把人做的事作为事件交出去。登录、存密钥、授权、撤销都由宿主去做，做完再给新的数据。
 */
-import type { IconSource } from "../../foundation/icon.tsx";
+import type { IconSource } from "../../foundation/Icon.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 
 export type { IconSource, Tone };

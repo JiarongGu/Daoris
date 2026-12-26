@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLatest } from "./hooks";
 import { nearEnd, readingRow, topOf as top } from "./follow";
-import type { Folds } from "./seek";
+import type { Folds } from "./Seek";
 
 export interface ConversationDrafts<T> {
   /** 某个对话的草稿。没写过时是 undefined。 */

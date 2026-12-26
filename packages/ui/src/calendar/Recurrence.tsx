@@ -3,10 +3,10 @@ import { cx } from "../foundation/utils.ts";
 import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { NumberField } from "../forms/inputs/Number.tsx";
-import { Chip } from "../foundation/chip.tsx";
-import { NativeSelect } from "../foundation/input.tsx";
+import { Chip } from "../foundation/Chip.tsx";
+import { NativeSelect } from "../foundation/Input.tsx";
 import { useId, useMemo, useState } from "react";
-import { Icon } from "../foundation/icon.tsx";
+import { Icon } from "../foundation/Icon.tsx";
 import {
   addMonths, datePart, formatDate, relativeDay, weekdayName, weekdayOf, weekdayOrder, type DateText, type Weekday,
 } from "./core/dates.ts";
@@ -15,9 +15,9 @@ import {
 } from "./core/recurrence.ts";
 import { DateField } from "./DateField.tsx";
 import { useControlled } from "./parts/hooks.ts";
-import { useCalendarSettings, useToday } from "./parts/settings.tsx";
+import { useCalendarSettings, useToday } from "./parts/Settings.tsx";
 import "./styles/base.css";
-import { Segments } from "../foundation/segments.tsx";
+import { Segments } from "../foundation/Segments.tsx";
 import "./styles/month.css";
 
 /* ---------- 规则编辑 ---------- */

@@ -5,8 +5,8 @@ import type { CrewAgent, CrewRole } from "../core/crew.ts";
 import type { Attempt } from "../core/loops.ts";
 import type { RuleCheck, ScheduleRule } from "../core/schedule.ts";
 import { addDays, joinDateTime, timeFrom, todayIn, toInstant } from "../core/dates.ts";
-import type { ScheduleData } from "../schedule/schedule.tsx";
-import type { SwitchTarget } from "../switching/switch.tsx";
+import type { ScheduleData } from "../schedule/Schedule.tsx";
+import type { SwitchTarget } from "../switching/Switch.tsx";
 import type {
   AlertData, BackgroundItem, BatonLeg, Checkpoint, FailureData, GateVerdict, HandoffData, MoveCheck, Participant, PlaceData, RemoteDevice, RepairRound, RunData, ScheduleOutcome, SetupStep, Stage,
 } from "../types.ts";

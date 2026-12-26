@@ -1,16 +1,16 @@
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DataTree } from "../data/index.ts";
-import { Button } from "../foundation/button.tsx";
-import { InlineMessage } from "../foundation/feedback.tsx";
+import { Button } from "../foundation/Button.tsx";
+import { InlineMessage } from "../foundation/Feedback.tsx";
 import { numberFormat } from "../foundation/format.ts";
 import { useLatest } from "../foundation/hooks.ts";
-import { Loading } from "../foundation/loading.tsx";
-import { InlineCode } from "../foundation/text.tsx";
+import { Loading } from "../foundation/Loading.tsx";
+import { InlineCode } from "../foundation/Text.tsx";
 import { cx, type RootProps } from "../foundation/utils.ts";
 import { useWords } from "../foundation/words.tsx";
 import { DisplayBoundary } from "./Boundary.tsx";
 import { blockKeys, isDisplayBlock, useKept } from "./core.ts";
-import { SpotContext, useHost, useSpot } from "./host.tsx";
+import { SpotContext, useHost, useSpot } from "./Host.tsx";
 import type { DisplayBlock, DisplayCell, DisplayDrawing, DisplayRenderer, DisplaySpot } from "./types.ts";
 import "./displays.css";
 

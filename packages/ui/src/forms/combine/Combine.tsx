@@ -1,10 +1,10 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ClipboardEvent, ReactNode } from "react";
-import { Button, IconButton, TextButton } from "../../foundation/button.tsx";
+import { Button, IconButton, TextButton } from "../../foundation/Button.tsx";
 import { cx, moveItem, newId, useControlled } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
-import { Grip } from "../../foundation/grip.tsx";
+import { Grip } from "../../foundation/Grip.tsx";
 import { useReorder } from "../../foundation/reorder.ts";
 import { useWords } from "../core/words.tsx";
 import type { Words } from "../core/words.tsx";

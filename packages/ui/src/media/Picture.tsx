@@ -1,13 +1,13 @@
 import type { RootProps } from "../foundation/utils.ts";
-import { Badge } from "../foundation/status.tsx";
-import { Icon } from "./core/icons.tsx";
+import { Badge } from "../foundation/Status.tsx";
+import { Icon } from "./core/Icons.tsx";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Button } from "../foundation/button.tsx";
-import { ProgressBar } from "../foundation/loading.tsx";
+import { Button } from "../foundation/Button.tsx";
+import { ProgressBar } from "../foundation/Loading.tsx";
 import { cx } from "./core/hooks.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/picture.css";
 
 export interface PictureProps extends RootProps<HTMLElement> {

@@ -1,7 +1,7 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { clamp, composing, cx, halfWidth, useControlled, useEvent, useHold, useMergedRef } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
 import { useFormsSettings } from "../core/words.tsx";

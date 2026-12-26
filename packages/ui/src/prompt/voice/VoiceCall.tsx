@@ -1,15 +1,15 @@
 /* 语音通话。bar 接在输入栏上，stage 占一整块。画面只反映应用报来的状态。 */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { useNow, useMergedRef } from "../../foundation/hooks.ts";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { clockText } from "../core/format.ts";
 import { OptionPicker } from "../pickers/PlacePicker.tsx";
 import type { LevelSource, VoiceDevice, VoiceState } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { voiceSpent } from "./state.ts";
-import { RecordingWaveform } from "./Waveform.tsx";
+import { RecordingWaveform } from "./RecordingWaveform.tsx";
 import "../styles/voice.css";
 
 export interface VoiceCallProps extends RootProps<HTMLElement> {

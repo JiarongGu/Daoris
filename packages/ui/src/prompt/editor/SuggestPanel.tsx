@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { announce } from "../../foundation/announce.ts";
-import { Icon } from "../../foundation/icon.tsx";
-import { Kbd } from "../../foundation/shortcut.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { OptionRow, useCount, useVisibleRow, type OptionCursor } from "../core/options.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Kbd } from "../../foundation/Shortcut.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { OptionRow, useCount, useVisibleRow, type OptionCursor } from "../core/Options.tsx";
 import type { SuggestItem } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import type { SuggestState } from "./useSuggest.ts";

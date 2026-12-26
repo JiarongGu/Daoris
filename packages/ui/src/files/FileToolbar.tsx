@@ -1,22 +1,22 @@
-import { PickedBar } from "../foundation/picked.tsx";
+import { PickedBar } from "../foundation/PickedBar.tsx";
 import type { RootProps } from "../foundation/utils.ts";
 import { useFileWords, type FileWords } from "./words.ts";
-import { RangeInput } from "../foundation/input.tsx";
+import { RangeInput } from "../foundation/Input.tsx";
 import { SearchField } from "../forms/inputs/Text.tsx";
 import { listening } from "../navigation/overlay/Menu.tsx";
 import type { MenuAction } from "../navigation/overlay/Menu.tsx";
 import { useRef } from "react";
 import type { ReactNode, Ref } from "react";
-import { Icon } from "../foundation/icon.tsx";
-import { Button, TextButton } from "../foundation/button.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { Button, TextButton } from "../foundation/Button.tsx";
 import "./base.css";
 import "./navigate.css";
 import { describeSelection, kindLabel } from "./format.ts";
-import { FileGlyph } from "./glyph.tsx";
+import { FileGlyph } from "./Glyph.tsx";
 import { cx, useWidth } from "./hooks.ts";
 import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
-import { Segments } from "../foundation/segments.tsx";
+import { Segments } from "../foundation/Segments.tsx";
 import type { FileEntry, FileGrouping, FileKind, FileLayout, FileSort, FileSortKey, FileTileSize } from "./types.ts";
 
 const sortNames = (w: FileWords): Record<FileSortKey, string> => ({

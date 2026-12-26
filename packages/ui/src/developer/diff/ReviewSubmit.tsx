@@ -1,9 +1,9 @@
 /** 交出审阅：结论、总评，以及一起发出去的那些攒着的评论。 */
-import { Area } from "../../foundation/input.tsx";
-import { CheckInput } from "../../foundation/check.tsx";
+import { Area } from "../../foundation/Input.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useId, useState, type KeyboardEvent } from "react";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Button } from "../../foundation/button.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import type { ReviewVerdict } from "../core/review.ts";
 import { useTask } from "../hooks/basics.ts";

@@ -1,6 +1,6 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { IconButton } from "../../foundation/button.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { startOfDay, toTime } from "../../foundation/format.ts";
 import { useControlled } from "../../foundation/hooks.ts";
 import type { Tone } from "../../foundation/utils.ts";
@@ -9,7 +9,7 @@ import { formatDate, formatNumber } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { areaPath, clipText, linear, linePath, niceAxis, runs, textWidth, timeTicks, type Curve, type Point } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
-import { ChartFrame, ChartLegend, ChartTip, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./frame.tsx";
+import { ChartFrame, ChartLegend, ChartTip, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./Frame.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";
 

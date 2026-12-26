@@ -1,9 +1,9 @@
 /** 变更文件清单：目录树或平铺，能筛，标出已看过与评论数。 */
-import { ChangeCount } from "../../foundation/changes.tsx";
+import { ChangeCount } from "../../foundation/Changes.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import type { FileChange } from "../core/diff.ts";
 import { clamp } from "../core/text.ts";
@@ -11,8 +11,8 @@ import { changeTree, type ChangeNode } from "../core/tree.ts";
 import { useWords } from "../words.ts";
 import { StatusMark } from "./StatusMark.tsx";
 import "../styles/base.css";
-import { Segments } from "../../foundation/segments.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/review.css";
 
 export interface ChangeTreeProps extends RootProps {

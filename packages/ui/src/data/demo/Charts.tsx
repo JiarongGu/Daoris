@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { BarChart, DataPanel, formatDuration, formatMoney, formatNumber, formatPercent, FunnelChart, ScatterChart, Sparkline, Treemap, TrendChart } from "../index.ts";
 import { formatBytes } from "../../foundation/format.ts";
-import { Button } from "../../foundation/button.tsx";
-import { Chapter, useReport } from "./parts.tsx";
-import { Segments } from "../../foundation/segments.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Chapter, useReport } from "./Parts.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { daily, lastDays, models, random, sessions, storage } from "./sample.ts";
 
 const modes = [["group", "并排"], ["stack", "堆叠"], ["share", "占比"]] as const;

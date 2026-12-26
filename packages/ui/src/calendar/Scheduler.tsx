@@ -3,11 +3,11 @@
   数据由使用者保管。每次操作给出一条变更，返回 Promise 时先照改过的样子画出来，失败了退回并说明。
 */
 import { useCalendarWords, type CalendarWords } from "./words.ts";
-import { Chip } from "../foundation/chip.tsx";
-import { CheckInput } from "../foundation/check.tsx";
+import { Chip } from "../foundation/Chip.tsx";
+import { CheckInput } from "../foundation/Check.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "../foundation/icon.tsx";
-import { Button, IconButton, TextButton } from "../foundation/button.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { Button, IconButton, TextButton } from "../foundation/Button.tsx";
 import { useModal } from "../foundation/modal.ts";
 import { reasonOf, type RootProps, cx } from "../foundation/utils.ts";
 import {
@@ -25,13 +25,13 @@ import { Calendar } from "./Calendar.tsx";
 import { EventDetails, EventEditor } from "./EventEditor.tsx";
 import { isComposing, useControlled, useLatest } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
-import { useCalendarSettings, useNow } from "./parts/settings.tsx";
-import { Agenda, YearGrid } from "./scheduler/lists.tsx";
+import { useCalendarSettings, useNow } from "./parts/Settings.tsx";
+import { Agenda, YearGrid } from "./scheduler/Lists.tsx";
 import { MonthGrid } from "./scheduler/MonthGrid.tsx";
-import { ScheduleContext, spanText, type Draft, type Resource, type ScheduleContextValue } from "./scheduler/shared.tsx";
+import { ScheduleContext, spanText, type Draft, type Resource, type ScheduleContextValue } from "./scheduler/Shared.tsx";
 import { TimeGrid, type GridColumn } from "./scheduler/TimeGrid.tsx";
 import "./styles/base.css";
-import { Segments } from "../foundation/segments.tsx";
+import { Segments } from "../foundation/Segments.tsx";
 import "./styles/schedule.css";
 
 export type ScheduleView = "day" | "days" | "workweek" | "week" | "month" | "agenda" | "year";

@@ -1,8 +1,8 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import type { Account, AccountRule, Place, Provider } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { useReport } from "../parts/act.ts";
-import { ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
+import { ManagedMark, Panel, Trouble } from "../parts/Bits.tsx";
 import { Badge, Field, Select, renderIcon } from "../parts/shared.ts";
 import "../styles/base.css";
 import "../styles/accounts.css";

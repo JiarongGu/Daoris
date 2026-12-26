@@ -1,8 +1,8 @@
 import { Component, type ReactNode } from "react";
-import { Button } from "../foundation/button.tsx";
-import { Callout, InlineMessage } from "../foundation/feedback.tsx";
+import { Button } from "../foundation/Button.tsx";
+import { Callout, InlineMessage } from "../foundation/Feedback.tsx";
 import { useWords } from "../foundation/words.tsx";
-import { useHost, useSpot } from "./host.tsx";
+import { useHost, useSpot } from "./Host.tsx";
 import type { DisplayBlock } from "./types.ts";
 import "./displays.css";
 

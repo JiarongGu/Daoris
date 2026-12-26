@@ -7,7 +7,7 @@ import { useFileDrop } from "../../files/drop.ts";
 import { useFilePick } from "../../files/pick.tsx";
 import { announce } from "../../foundation/announce.ts";
 import { useLatest, useMedia } from "../../foundation/hooks.ts";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { chain, cx, isApple, mergeRefs, type RootProps } from "../../foundation/utils.ts";
 import { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, sliceDraft, trimDraft } from "../core/draft.ts";
 import { PromptEditor, type PromptEditorHandle, type PromptEditorProps } from "../editor/PromptEditor.tsx";

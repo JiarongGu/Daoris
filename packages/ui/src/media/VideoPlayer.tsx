@@ -1,18 +1,18 @@
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
-import { IconButton } from "../foundation/button.tsx";
+import { Icon } from "./core/Icons.tsx";
+import { IconButton } from "../foundation/Button.tsx";
 import { CaptionLayer, type CaptionSize } from "./Captions.tsx";
-import { Waiting } from "./controls.tsx";
+import { Waiting } from "./Controls.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
 import { cx, useControlled, useLatest, useSize } from "./core/hooks.ts";
 import type { CaptionTrack, Chapter, Marker, Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { SeekBar } from "./SeekBar.tsx";
-import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./transport.tsx";
+import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./Transport.tsx";
 import "./styles/base.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/video.css";
 
 /** 按时间画一帧。画布已按屏幕密度缩放，坐标就是 size 里的像素。 */

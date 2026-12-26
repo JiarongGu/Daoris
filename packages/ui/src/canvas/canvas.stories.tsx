@@ -1,6 +1,6 @@
 import type { Meta } from "@storybook/react-vite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../foundation/button.tsx";
+import { Button } from "../foundation/Button.tsx";
 import {
   addNodes, Canvas, CanvasFinder, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, emptyDocument, MindMap, MindMapBar, MiniMap,
   CanvasSelectionBar, standardKinds, topicToOutline, updateNodeData, useCanvasHistory, useHistory, viewTools, withId, ZoomControls,

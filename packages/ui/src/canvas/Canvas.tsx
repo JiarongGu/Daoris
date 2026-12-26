@@ -3,9 +3,9 @@ import {
   type ClipboardEvent as ReactClipboardEvent, type CSSProperties, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Button } from "../foundation/button.tsx";
+import { Button } from "../foundation/Button.tsx";
 import { cx, Icon, isComposing, useControlled, useLatest, useStable } from "./base.ts";
-import { WorldChrome } from "./chrome.tsx";
+import { WorldChrome } from "./WorldChrome.tsx";
 import { CanvasContext, nameOf, type CanvasActions, type CanvasHandle, type CanvasState } from "./context.ts";
 import {
   addEdges, addNodes, adoptNodes, alignNodes, copyElements, createId, distributeNodes, extractElements, indexNodes, insertElements,
@@ -19,8 +19,8 @@ import {
 import { cullArea, isEditable, linkPreview, partAt, useGestures } from "./gestures.ts";
 import type { HistoryControls } from "./history.ts";
 import { layoutLayers } from "./layout.ts";
-import { EdgeLabel, EdgeView, NodeView } from "./layers.tsx";
-import { inkFromPoints, standardKinds } from "./nodes.tsx";
+import { EdgeLabel, EdgeView, NodeView } from "./Layers.tsx";
+import { inkFromPoints, standardKinds } from "./Nodes.tsx";
 import { labelIn, useCanvasWords } from "./words.ts";
 import { selectTool, standardTools } from "./tools.tsx";
 import type {

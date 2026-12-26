@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { BarChart, CalendarHeat, choiceOf, DataPanel, dayKey, DonutChart, formatDuration, formatMoney, formatNumber, formatPercent, Freshness, HeatGrid, Meter, Metric, MetricGroup, PeriodPicker, periodRange, RankBars, RollingNumber, SplitMeter, toggleChoice, TrendChart, useFilters, type FilterField, type FilterRule, type IndexRange, type Period } from "../index.ts";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { DAY } from "../../foundation/format.ts";
-import { Chapter, useReport } from "./parts.tsx";
+import { Chapter, useReport } from "./Parts.tsx";
 import { activity, daily, modelOf, models, now, projects, sessions, states, sum, type Session } from "./sample.ts";
 
 const fields: FilterField<Session>[] = [

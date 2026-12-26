@@ -1,13 +1,13 @@
-import { Icon } from "./core/icons.tsx";
+import { Icon } from "./core/Icons.tsx";
 import { useImperativeHandle, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { Button, IconButton } from "../foundation/button.tsx";
-import { Waiting } from "./controls.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
+import { Waiting } from "./Controls.tsx";
 import { cx, isTyping, pointIn, useDrag } from "./core/hooks.ts";
 import type { Size } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { useZoom, type ZoomControl } from "./core/zoom.ts";
 import "./styles/base.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/zoom.css";
 
 export interface ZoomPaneHandle {

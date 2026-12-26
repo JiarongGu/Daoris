@@ -1,4 +1,4 @@
-import { Counter } from "../../foundation/status.tsx";
+import { Counter } from "../../foundation/Status.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useId, type KeyboardEvent } from "react";
 import { clamp, ContextMenu, cx, isComposing, Spinner, useDrag } from "../base.ts";

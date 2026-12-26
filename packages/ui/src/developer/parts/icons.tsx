@@ -1,5 +1,5 @@
 /** 变更特有的两个图标；其余都用 foundation 的。 */
-import { extendIcons } from "../../foundation/icon.tsx";
+import { extendIcons } from "../../foundation/Icon.tsx";
 
 export const Icon = extendIcons({
   unified: "M3.5 4h13v12h-13ZM6.5 8h7M6.5 12h7",

@@ -1,11 +1,11 @@
 import type { RootProps } from "../foundation/utils.ts";
-import { Badge } from "../foundation/status.tsx";
+import { Badge } from "../foundation/Status.tsx";
 import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Icon, kindIcons } from "./core/icons.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
-import { ProgressBar } from "../foundation/loading.tsx";
+import { Icon, kindIcons } from "./core/Icons.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
+import { ProgressBar } from "../foundation/Loading.tsx";
 import { AudioPlayer } from "./AudioPlayer.tsx";
-import { Waiting } from "./controls.tsx";
+import { Waiting } from "./Controls.tsx";
 import type { MediaAsset } from "./core/asset.ts";
 import type { MediaDeck } from "./core/deck.ts";
 import { cx } from "./core/hooks.ts";
@@ -15,7 +15,7 @@ import { useMediaWords } from "./core/words.tsx";
 import { VideoPlayer, type PaintFrame } from "./VideoPlayer.tsx";
 import { ZoomPane } from "./ZoomPane.tsx";
 import "./styles/base.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/asset.css";
 
 export interface AssetCardProps extends RootProps {

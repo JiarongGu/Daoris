@@ -1,10 +1,10 @@
 import { useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { IconButton } from "../../foundation/button.tsx";
-import { Skeleton } from "../../foundation/loading.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Skeleton } from "../../foundation/Loading.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { isComposing } from "../../foundation/utils.ts";
-import { Say } from "../core/controls.tsx";
-import { type Anchor } from "../core/float.tsx";
+import { Say } from "../core/Controls.tsx";
+import { type Anchor } from "../core/Float.tsx";
 import { useVirtual } from "../core/virtual.ts";
 import { toCsv } from "./csv.ts";
 import { textOf } from "./items.ts";
@@ -14,7 +14,7 @@ import { MoreLine, TableNotice, useLoadMore } from "./Notice.tsx";
 import type { DataColumn, DataTableHandle } from "./types.ts";
 import "../styles/base.css";
 import { MenuAt } from "../../navigation/overlay/Menu.tsx";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import "../styles/table.css";
 
 /**

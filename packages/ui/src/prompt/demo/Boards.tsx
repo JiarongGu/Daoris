@@ -1,6 +1,6 @@
 /* 其余几页：开始、选择、附件、排队与送达、语音、建议。每个状态都摆出来看。 */
 import { useState, type ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { AttachmentTray } from "../attach/AttachmentTray.tsx";
 import { QuoteStrip } from "../attach/QuoteStrip.tsx";
 import { PromptComposer } from "../composer/PromptComposer.tsx";
@@ -33,7 +33,7 @@ import { DictationPanel } from "../voice/Dictation.tsx";
 import { quietVoice } from "../voice/state.ts";
 import { VoiceCall } from "../voice/VoiceCall.tsx";
 import * as sample from "./data.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { useLocalVoice } from "./useLocalVoice.ts";
 
 export function Panel({ title, note, children, wide }: { title: string; note?: string; children: ReactNode; wide?: boolean }) {

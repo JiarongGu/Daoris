@@ -1,11 +1,11 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode, Ref } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { unfoldFiles } from "../../files/drag.ts";
 import { writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { composing as isComposing, cx, mod, useEvent } from "../core/base.ts";
 import type { Box } from "../../foundation/place.ts";
-import { Popup } from "../core/popup.tsx";
+import { Popup } from "../core/Popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";

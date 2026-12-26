@@ -1,4 +1,4 @@
-import { ChangeCount } from "../../foundation/changes.tsx";
+import { ChangeCount } from "../../foundation/Changes.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { versionNumber } from "../../files/VersionHistory.tsx";
@@ -6,8 +6,8 @@ import { useFileWords } from "../../files/words.ts";
 import { cx, Icon, IconButton, useControlled } from "../core/foundation.ts";
 import type { ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
-import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
-import { NativeSelect } from "../../foundation/input.tsx";
+import { Segments, type SegmentOption } from "../../foundation/Segments.tsx";
+import { NativeSelect } from "../../foundation/Input.tsx";
 import "./compare.css";
 
 /** changes 逐行改动   side 并排   swipe 叠在一起，拖中线揭开 */

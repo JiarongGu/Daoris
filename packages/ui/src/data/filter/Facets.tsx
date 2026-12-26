@@ -1,10 +1,10 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { startOfDay } from "../../foundation/format.ts";
-import { Icon, renderIcon } from "../../foundation/icon.tsx";
+import { Icon, renderIcon } from "../../foundation/Icon.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
-import { MiniField } from "../core/controls.tsx";
-import { Float } from "../core/float.tsx";
+import { MiniField } from "../core/Controls.tsx";
+import { Float } from "../core/Float.tsx";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
 import { colorOf } from "../core/palette.ts";
 import { niceAxis } from "../core/scale.ts";
@@ -12,8 +12,8 @@ import { useDataWords } from "../core/words.tsx";
 import type { FacetValue } from "./model.ts";
 import { DayValue, NumberValue } from "./RuleEditor.tsx";
 import "../styles/base.css";
-import { CheckInput } from "../../foundation/check.tsx";
-import { Segments } from "../../foundation/segments.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/filter.css";
 

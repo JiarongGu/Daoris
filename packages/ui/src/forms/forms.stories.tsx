@@ -1,7 +1,7 @@
 import type { Meta } from "@storybook/react-vite";
 import { action } from "storybook/actions";
 import { ChoicesDemo, CombinedDemo, InputsDemo } from "./demo/Controls.tsx";
-import { LogProvider } from "./demo/parts.tsx";
+import { LogProvider } from "./demo/Parts.tsx";
 import { ProjectDemo } from "./demo/Project.tsx";
 import { StatesDemo } from "./demo/States.tsx";
 import { AttachDemo, RichDemo, SelectionDemo } from "./demo/Writing.tsx";

@@ -2,11 +2,11 @@ import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { needsPerson } from "../core/state.ts";
 import type { Credential, CredentialAct, CredentialHandlers, FieldSpec, Provider } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { handlerOf, useReport } from "../parts/act.ts";
-import { Emblem, Item, LinkStatus, ManagedMark, Panel, ProblemText, Trouble } from "../parts/bits.tsx";
-import { FormDialog } from "../parts/fields.tsx";
-import { SecretField, type SecretFieldProps } from "../parts/secret.tsx";
+import { Emblem, Item, LinkStatus, ManagedMark, Panel, ProblemText, Trouble } from "../parts/Bits.tsx";
+import { FormDialog } from "../parts/Fields.tsx";
+import { SecretField, type SecretFieldProps } from "../parts/Secret.tsx";
 import { Button, Empty, Icon, IconButton, InlineEdit, Menu, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
 import "../styles/base.css";
 

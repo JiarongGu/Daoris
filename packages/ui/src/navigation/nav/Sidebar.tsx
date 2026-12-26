@@ -4,13 +4,13 @@ import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
 } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, stride } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { IconButton } from "../../foundation/button.tsx";
-import { Hint } from "../../foundation/hint.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useWorkspace } from "../layout/Workspace";
 import { Menu, MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";

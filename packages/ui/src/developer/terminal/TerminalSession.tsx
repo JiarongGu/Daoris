@@ -1,7 +1,7 @@
 /** 一段终端会话：命令一条条排下来，底下是输入行，有历史、有补全、能打断。 */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { cx } from "../../foundation/utils.ts";
 import type { FilePlace } from "../core/paths.ts";
 import type { DeveloperSize } from "../core/text.ts";
@@ -10,7 +10,7 @@ import { useWords } from "../words.ts";
 import { CommandCard, type CommandRun } from "./CommandCard.tsx";
 import { CommandInput, useRecall, type CommandInputHandle } from "./CommandInput.tsx";
 import "../styles/base.css";
-import { Empty } from "../../foundation/empty.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/terminal.css";
 
 export interface TerminalSessionProps {

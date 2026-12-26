@@ -1,10 +1,10 @@
 import { fileWords } from "../words.ts";
-import { UndoNotice } from "../../foundation/toast.tsx";
+import { UndoNotice } from "../../foundation/Toast.tsx";
 import { useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { describeOperation, OperationHistory, VersionHistory } from "../index.ts";
 import type { FileOperation, Version } from "../index.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { ago, people, versions } from "./sample.ts";
 
 const operations: readonly FileOperation[] = [

@@ -1,8 +1,8 @@
 /* 实际用了什么。与所选不同要看得出，没有报告的照实写未报告。 */
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Icon } from "../../foundation/icon.tsx";
-import { PickerChip } from "../parts/chip.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { AccountOption, EffortOption, ModelOption, RunChoice, RunReport, TierOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { compareRun, type RunField } from "./run.ts";

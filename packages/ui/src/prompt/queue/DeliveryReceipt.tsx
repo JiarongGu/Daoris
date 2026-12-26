@@ -4,12 +4,12 @@
 */
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { ParticipantMark } from "../../conversation/parts/person.tsx";
-import { Button } from "../../foundation/button.tsx";
+import { ParticipantMark } from "../../conversation/parts/Person.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { momentText } from "../core/format.ts";
-import { PickerChip } from "../parts/chip.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { Delivery, DeliveryStage, Handled } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/layer.css";

@@ -31,44 +31,44 @@ export { documentWords, useDocumentWords, type DocumentWords } from "./words.tsx
 export {
   Article, contentInView, headingNumbers, Markdown, placeMarks, Prose, revealAnchor, revealMark, useMarkdown,
   type ArticleLook, type ArticleProps, type Leading, type MarkdownProps, type Measure, type ProseProps, type RevisionView, type Typeface,
-} from "./article/article.tsx";
+} from "./article/Article.tsx";
 export type { ArticleParts, CitationStyle } from "./article/context.ts";
-export { Blocks, DocumentCode, Figure, useOpenOnSeek, type DocumentCodeProps, type FigureProps } from "./article/blocks.tsx";
-export { Leaf, type LeafProps } from "./article/inline.tsx";
-export { InlineMarkdown, type InlineMarkdownProps } from "./article/inline-markdown.tsx";
-export { Citation, SourceCard, SourceList, type CitationProps, type SourceCardProps, type SourceListProps } from "./article/notes.tsx";
+export { Blocks, DocumentCode, Figure, useOpenOnSeek, type DocumentCodeProps, type FigureProps } from "./article/Blocks.tsx";
+export { Leaf, type LeafProps } from "./article/Inline.tsx";
+export { InlineMarkdown, type InlineMarkdownProps } from "./article/InlineMarkdown.tsx";
+export { Citation, SourceCard, SourceList, type CitationProps, type SourceCardProps, type SourceListProps } from "./article/Notes.tsx";
 
 /* 目录、进度与查找 */
 export { useActiveHeading, useReadingPlace, type ReadingPlace } from "./locate/follow.ts";
-export { BackToTop, DocumentOutline, OutlineRail, ReadingProgress, type DocumentOutlineProps, type OutlineRailProps, type ReadingProgressProps } from "./locate/outline.tsx";
-export { FindBar, FindResults, useFind, type FindBarProps, type FindResultsProps, type FindState, type FoundMatch, type UseFindOptions } from "./locate/find.tsx";
+export { BackToTop, DocumentOutline, OutlineRail, ReadingProgress, type DocumentOutlineProps, type OutlineRailProps, type ReadingProgressProps } from "./locate/Outline.tsx";
+export { FindBar, FindResults, useFind, type FindBarProps, type FindResultsProps, type FindState, type FoundMatch, type UseFindOptions } from "./locate/Find.tsx";
 
 /* 选区与批注 */
 export {
   HighlightSwatches, SelectionToolbar, useDraftHighlight, useTextSelection,
   type HighlightSwatchesProps, type SelectionAction, type SelectionToolbarProps, type TextSelection,
-} from "./annotate/selection.tsx";
-export { CommentComposer, type CommentComposerProps } from "./annotate/composer.tsx";
+} from "./annotate/Selection.tsx";
+export { CommentComposer, type CommentComposerProps } from "./annotate/CommentComposer.tsx";
 export {
   CommentPanel, CommentThread, MarginNotes, stackNotes,
   type CommentHandlers, type CommentPanelProps, type CommentThreadProps, type MarginNote, type MarginNotesProps, type StackedNote,
-} from "./annotate/comments.tsx";
+} from "./annotate/Comments.tsx";
 
 /* 校阅与对比 */
 export {
   pendingRevisions, RevisionBar, RevisionCard, SuggestionComposer,
   type RevisionBarProps, type RevisionCardProps, type RevisionHandlers, type SuggestionComposerProps,
-} from "./review/revisions.tsx";
-export { DocumentCompare, type CompareLayout, type DocumentCompareProps } from "./review/compare.tsx";
+} from "./review/Revisions.tsx";
+export { DocumentCompare, type CompareLayout, type DocumentCompareProps } from "./review/DocumentCompare.tsx";
 
 /* 翻页与缩放 */
-export { PagedArticle, type PagedArticleProps } from "./pages/paged-article.tsx";
-export { PageThumbnails, PageViewer, type PageLayout, type PageRender, type PageSize, type PageThumbnailsProps, type PageViewerProps, type Rotation } from "./pages/page-viewer.tsx";
-export { PageJump, stepZoom, ZoomControl, zoomSteps, type PageJumpProps, type ZoomControlProps, type ZoomLevel } from "./pages/zoom.tsx";
+export { PagedArticle, type PagedArticleProps } from "./pages/PagedArticle.tsx";
+export { PageThumbnails, PageViewer, type PageLayout, type PageRender, type PageSize, type PageThumbnailsProps, type PageViewerProps, type Rotation } from "./pages/PageViewer.tsx";
+export { PageJump, stepZoom, ZoomControl, zoomSteps, type PageJumpProps, type ZoomControlProps, type ZoomLevel } from "./pages/Zoom.tsx";
 
 /* 阅读器 */
-export { DocumentReader, type AnnotationDraft, type DocumentReaderProps, type SuggestionDraft } from "./reader/reader.tsx";
-export { DocumentHeader, type DocumentHeaderProps } from "./reader/header.tsx";
-export { defaultReading, ReadingSettings, stepText, textScales, type ReadingPreferences, type ReadingSettingsProps } from "./reader/settings.tsx";
-export { DocumentNotice, DocumentSkeleton, DocumentState, type DocumentNoticeProps, type DocumentStateKind, type DocumentStateProps } from "./reader/states.tsx";
+export { DocumentReader, type AnnotationDraft, type DocumentReaderProps, type SuggestionDraft } from "./reader/DocumentReader.tsx";
+export { DocumentHeader, type DocumentHeaderProps } from "./reader/DocumentHeader.tsx";
+export { defaultReading, ReadingSettings, stepText, textScales, type ReadingPreferences, type ReadingSettingsProps } from "./reader/ReadingSettings.tsx";
+export { DocumentNotice, DocumentSkeleton, DocumentState, type DocumentNoticeProps, type DocumentStateKind, type DocumentStateProps } from "./reader/States.tsx";
 export { TextDiff, type TextDiffProps } from "./review/TextDiff.tsx";

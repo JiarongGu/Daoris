@@ -5,7 +5,7 @@ import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, type DataColor } from "../core/palette.ts";
 import { band, barPath, clipText, linear, niceAxis, textWidth } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
-import { ChartFrame, ChartLegend, ChartTip, HatchPattern, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./frame.tsx";
+import { ChartFrame, ChartLegend, ChartTip, HatchPattern, LimitLine, stepIndex, sumKnown, toggleHidden, useChartWidth } from "./Frame.tsx";
 import type { TrendLimit } from "./TrendChart.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";

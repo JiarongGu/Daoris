@@ -1,4 +1,4 @@
-import { Area } from "../../foundation/input.tsx";
+import { Area } from "../../foundation/Input.tsx";
 import { useMemo, useState } from "react";
 import { applyDecisions, diffText, type FileChange } from "../core/diff.ts";
 import type { DiffMode } from "../core/rows.ts";
@@ -6,7 +6,7 @@ import { CodeBlock } from "../code/CodeBlock.tsx";
 import { DiffFile, splitChange } from "../diff/DiffFile.tsx";
 import type { Decisions } from "../diff/DiffView.tsx";
 import { hugeChange, progressChange, special, syncChange } from "./changes.ts";
-import { later, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { later, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [
   ["keep", "挑着采用"], ["own", "自己改改看"], ["patch", "只有补丁"], ["created", "新文件"], ["deleted", "删掉的"], ["moved", "只改了位置"],

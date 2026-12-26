@@ -3,9 +3,9 @@ import { useState } from "react";
 import { groupBy } from "../core/group.ts";
 import { toTime } from "../core/time.ts";
 import type { AccessRecord } from "../core/types.ts";
-import { useAccessClock, useAccessWords } from "../settings.tsx";
+import { useAccessClock, useAccessWords } from "../Settings.tsx";
 import { useReport } from "../parts/act.ts";
-import { Item, Panel, Trouble } from "../parts/bits.tsx";
+import { Item, Panel, Trouble } from "../parts/Bits.tsx";
 import { Button, Chips, Empty, Timestamp, renderIcon } from "../parts/shared.ts";
 import "../styles/base.css";
 

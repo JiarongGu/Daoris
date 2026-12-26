@@ -8,7 +8,7 @@ export {
 // 内容：按种类分派，以及画法里会用到的零件
 export { DisplayBlocks, DisplayValue, type DisplayBlocksProps, type DisplayValueProps } from "./Blocks.tsx";
 export { DisplayBoundary, type DisplayBoundaryProps } from "./Boundary.tsx";
-export { DisplayLink, displayPlace, DisplayProvider, type DisplayLinkProps, type DisplayPlace, type DisplayProviderProps } from "./host.tsx";
+export { DisplayLink, displayPlace, DisplayProvider, type DisplayLinkProps, type DisplayPlace, type DisplayProviderProps } from "./Host.tsx";
 export { displayRenderer, displaysIn, isDisplayBlock } from "./core.ts";
 
 export { displayWords, type DisplayWords } from "./words.tsx";

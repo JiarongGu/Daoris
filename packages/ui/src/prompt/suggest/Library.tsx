@@ -2,14 +2,14 @@ import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type FormEvent } from "react";
 import { TextField } from "../../forms/inputs/Text.tsx";
-import { Button, TextButton } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
-import { OptionList } from "../core/options.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { OptionList } from "../core/Options.tsx";
 import type { PromptTemplate } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { fillTemplate, parseTemplate } from "./template.ts";
 import "../styles/pickers.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/suggest.css";
 
 export interface TemplateFormProps extends RootProps<HTMLFormElement> {

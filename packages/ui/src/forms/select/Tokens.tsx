@@ -1,10 +1,10 @@
 import { useId, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { writeClipboard, type RootProps } from "../../foundation/utils.ts";
 import { composing, cx, mod, useControlled, useMergedRef } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
-import { Popup } from "../core/popup.tsx";
+import { Popup } from "../core/Popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";

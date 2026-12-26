@@ -1,9 +1,9 @@
-import { CheckMark } from "../../foundation/check.tsx";
+import { CheckMark } from "../../foundation/Check.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Icon } from "../../foundation/icon.tsx";
-import { TextButton } from "../../foundation/button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { TextButton } from "../../foundation/Button.tsx";
 import { cx, useEvent } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";
 import { canPick } from "./options.ts";

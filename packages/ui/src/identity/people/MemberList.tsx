@@ -1,9 +1,9 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState } from "react";
 import type { Member, MemberHandlers, Role } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { useReport } from "../parts/act.ts";
-import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/bits.tsx";
+import { Handle, Item, ManagedMark, Panel, Trouble } from "../parts/Bits.tsx";
 import { Avatar, Badge, Button, Dialog, DialogClose, Empty, Field, Icon, IconButton, InlineMessage, Menu, SearchField, Select, Timestamp, TokenField, useConfirm, type MenuEntry } from "../parts/shared.ts";
 import "../styles/base.css";
 import "../styles/people.css";

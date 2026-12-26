@@ -1,10 +1,10 @@
 /* 日程的详情和编辑。Scheduler 自带它们，也可以单独放进自己的页面。 */
 import { useCalendarWords, type CalendarWords } from "./words.ts";
-import { Input, NativeSelect, Area } from "../foundation/input.tsx";
+import { Input, NativeSelect, Area } from "../foundation/Input.tsx";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon, type IconName } from "../foundation/icon.tsx";
-import { Button, IconButton, TextButton } from "../foundation/button.tsx";
+import { Icon, type IconName } from "../foundation/Icon.tsx";
+import { Button, IconButton, TextButton } from "../foundation/Button.tsx";
 import { reasonOf, type RootProps, cx } from "../foundation/utils.ts";
 import { addDays, addMinutes, dateOf, diffDays, joinDateTime, timeOf, wallMinutes, type Clock } from "./core/dates.ts";
 import { conflictsWith, eventTitle, expandEvents, type CalendarEvent, type EventHue, type EventStatus, type Occurrence } from "./core/events.ts";
@@ -12,9 +12,9 @@ import { describeRecurrence, recurrenceProblem } from "./core/recurrence.ts";
 import { convertWall, zoneCity } from "./core/zones.ts";
 import { DateField, DateTimeField } from "./DateField.tsx";
 import { isComposing } from "./parts/hooks.ts";
-import { useCalendarSettings } from "./parts/settings.tsx";
+import { useCalendarSettings } from "./parts/Settings.tsx";
 import { RecurrenceField } from "./Recurrence.tsx";
-import { dayAt, spanText, type Resource } from "./scheduler/shared.tsx";
+import { dayAt, spanText, type Resource } from "./scheduler/Shared.tsx";
 import "./styles/base.css";
 import "./styles/schedule.css";
 

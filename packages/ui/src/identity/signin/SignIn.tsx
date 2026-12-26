@@ -2,12 +2,12 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
 import type { FieldSpec, FieldValues, Provider, SignInAttempt, SignInChoice, SignInHandlers, SignInMethod } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { useReport, type Reporting } from "../parts/act.ts";
-import { Emblem, Handle, ProblemText, Trouble } from "../parts/bits.tsx";
-import { ConfigFields, useConfigForm, type FieldEditorProps } from "../parts/fields.tsx";
+import { Emblem, Handle, ProblemText, Trouble } from "../parts/Bits.tsx";
+import { ConfigFields, useConfigForm, type FieldEditorProps } from "../parts/Fields.tsx";
 import { usePhase } from "../parts/phase.ts";
-import type { SecretFieldProps } from "../parts/secret.tsx";
+import type { SecretFieldProps } from "../parts/Secret.tsx";
 import { Badge, Button, CopyButton, Dialog, Icon, RadioGroup, Spinner, cx, type IconName } from "../parts/shared.ts";
 import { BrowserWait, DeviceCode } from "./DeviceCode.tsx";
 import "../styles/base.css";

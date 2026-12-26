@@ -1,7 +1,7 @@
 import { useCalendarWords } from "../words.ts";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { useId, type PointerEvent, type ReactNode, type Ref } from "react";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
 import { FieldNote } from "../../forms/field/Field.tsx";
 import { segmentNodes } from "./Segments.tsx";
 import "../../foundation/input.css";

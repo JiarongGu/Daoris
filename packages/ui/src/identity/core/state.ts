@@ -1,5 +1,5 @@
 // 连接处境的记号、轻重和下一步。别处要画同样的处境时从这里取，说法就不会各写各的。
-import type { IconName } from "../../foundation/icon.tsx";
+import type { IconName } from "../../foundation/Icon.tsx";
 import type { LinkState, Tone } from "./types.ts";
 
 export const linkLook: Record<LinkState, { icon: IconName; tone: Tone; moving?: boolean }> = {

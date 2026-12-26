@@ -1,15 +1,15 @@
 /** 行文里的一小段代码。短的直接画全，长的先收起；展开后仍很长就换成能滚动的阅读器。 */
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Button, IconButton, CopyButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Button, IconButton, CopyButton } from "../../foundation/Button.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { highlightLines } from "../core/highlight.ts";
 import { languageOf, normalLanguage } from "../core/language.ts";
 import type { LineRange } from "../core/ranges.ts";
 import { splitLines, splitPath, type DeveloperSize } from "../core/text.ts";
 import { useHighlighter, useLanguageName } from "../hooks/basics.ts";
-import { LineText } from "../parts/line.tsx";
+import { LineText } from "../parts/LineText.tsx";
 import { useWords } from "../words.ts";
 import { CodeView } from "./CodeView.tsx";
 import "../styles/base.css";

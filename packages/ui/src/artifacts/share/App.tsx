@@ -1,5 +1,5 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { useState, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { formatBytes, hostOf } from "../core/format.ts";
@@ -10,14 +10,14 @@ import { useArtifactWords } from "../words.tsx";
 import "../core/parts.css";
 import "./app.css";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { Switch } from "../../forms/choice/Choice.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
-import { NativeSelect } from "../../foundation/input.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
-import { ProgressBar } from "../../foundation/loading.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { NativeSelect } from "../../foundation/Input.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
+import { ProgressBar } from "../../foundation/Loading.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "./share.css";
 
 export type CapabilityKind = "model" | "storage" | "connector" | "network" | "files" | "clipboard" | "camera" | "microphone" | "location";

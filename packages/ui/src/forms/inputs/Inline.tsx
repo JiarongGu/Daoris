@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Hint } from "../../foundation/hint.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { isComposing, type RootProps } from "../../foundation/utils.ts";
 import { cx, useControlled } from "../core/base.ts";
 import { useWords } from "../core/words.tsx";

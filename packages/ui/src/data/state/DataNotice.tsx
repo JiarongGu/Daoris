@@ -1,8 +1,8 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactElement, ReactNode } from "react";
-import { Button } from "../../foundation/button.tsx";
-import { Empty, type EmptyProps } from "../../foundation/empty.tsx";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Empty, type EmptyProps } from "../../foundation/Empty.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
 import { useDataWords } from "../core/words.tsx";
 import "../styles/base.css";
 

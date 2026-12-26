@@ -1,12 +1,12 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
-import { Shortcut } from "../../foundation/shortcut.tsx";
-import { Icon } from "../../foundation/icon.tsx";
-import { IconButton } from "../../foundation/button.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { clamp, cx, halfWidth, isMac, useControlled, useEvent } from "../core/base.ts";
 import type { ValueChange } from "../core/base.ts";
-import { Popup } from "../core/popup.tsx";
+import { Popup } from "../core/Popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";

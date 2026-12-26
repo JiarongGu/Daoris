@@ -3,9 +3,9 @@ import { startOfDay } from "../../foundation/format.ts";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
 import { shade } from "../core/palette.ts";
-import { Say } from "../core/controls.tsx";
+import { Say } from "../core/Controls.tsx";
 import { useDataWords } from "../core/words.tsx";
-import { ChartTable, ChartTip, ChartViewContext, useChartWidth } from "./frame.tsx";
+import { ChartTable, ChartTip, ChartViewContext, useChartWidth } from "./Frame.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";
 

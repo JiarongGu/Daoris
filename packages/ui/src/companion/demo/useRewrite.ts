@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { RewriteVersion } from "../index.ts";
 import { results } from "./data.ts";
-import { useTimers } from "./kit.tsx";
+import { useTimers } from "./Kit.tsx";
 
 /** 假的改写服务：一小段一小段地写出来，第三版故意失败一次，好看到重试。 */
 export function useRewrite() {

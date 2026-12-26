@@ -1,10 +1,10 @@
 import type { Meta } from "@storybook/react-vite";
 import { action } from "storybook/actions";
 import { ConversationProvider } from "./index.ts";
-import { DetailsPage } from "./demo/details.tsx";
-import { LiveDemo } from "./demo/live.tsx";
-import { EdgesPage, MessagesPage, TeamworkPage, ToolsPage } from "./demo/pieces.tsx";
-import { ReadingPage } from "./demo/reading.tsx";
+import { DetailsPage } from "./demo/DetailsPage.tsx";
+import { LiveDemo } from "./demo/LiveDemo.tsx";
+import { EdgesPage, MessagesPage, TeamworkPage, ToolsPage } from "./demo/Pieces.tsx";
+import { ReadingPage } from "./demo/ReadingPage.tsx";
 import "./demo/demo.css";
 
 const say = action("宿主收到");

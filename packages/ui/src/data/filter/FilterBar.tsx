@@ -1,11 +1,11 @@
 import { useMergedRef } from "../../foundation/hooks.ts";
-import { Input } from "../../foundation/input.tsx";
+import { Input } from "../../foundation/Input.tsx";
 import { MenuAt } from "../../navigation/overlay/Menu.tsx";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { Icon, renderIcon, type IconSource } from "../../foundation/Icon.tsx";
 import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
-import { Float } from "../core/float.tsx";
+import { Float } from "../core/Float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { describeRule, newRule, type FacetValue, type FilterField, type FilterKind, type FilterRule } from "./model.ts";
 import { RuleEditor } from "./RuleEditor.tsx";

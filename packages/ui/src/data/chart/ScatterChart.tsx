@@ -4,7 +4,7 @@ import { formatNumber } from "../core/format.ts";
 import { colorOf, type DataColor } from "../core/palette.ts";
 import { clipText, linear, niceAxis, textWidth } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
-import { ChartFrame, ChartLegend, ChartTip, stepIndex, toggleHidden, useChartWidth } from "./frame.tsx";
+import { ChartFrame, ChartLegend, ChartTip, stepIndex, toggleHidden, useChartWidth } from "./Frame.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";
 

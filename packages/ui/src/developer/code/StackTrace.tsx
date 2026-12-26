@@ -1,11 +1,11 @@
 /** 调用栈：自己的代码摆在明处，依赖与运行时的帧收成一行。 */
 import { useMemo, useState } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { IconButton, CopyButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { IconButton, CopyButton } from "../../foundation/Button.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { splitPath } from "../core/text.ts";
 import { parseStack, type StackFrame } from "../core/trace.ts";
-import { FileLink, placeText, type OpenFile } from "../parts/links.tsx";
+import { FileLink, placeText, type OpenFile } from "../parts/Links.tsx";
 import { useWords } from "../words.ts";
 import "../styles/base.css";
 import "../styles/code.css";

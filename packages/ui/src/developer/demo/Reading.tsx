@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { CodeView, type CodeDiagnostic, type LineBlame } from "../code/CodeView.tsx";
 import { formatRanges, type LineRange } from "../core/ranges.ts";
-import type { LineAction } from "../parts/picked.tsx";
-import { placeText } from "../parts/links.tsx";
+import type { LineAction } from "../parts/PickedLines.tsx";
+import { placeText } from "../parts/Links.tsx";
 import { files, longFile, wideFile } from "./samples.ts";
-import { later, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { later, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [
   ["plain", "平常"], ["long", "两万多行"], ["partial", "只载入一段"], ["wide", "超长的行"], ["excerpt", "从中间开始"],

@@ -5,7 +5,7 @@ import { ChangeReview } from "../diff/ChangeReview.tsx";
 import type { ReviewSubmission } from "../diff/ReviewSubmit.tsx";
 import type { Decisions } from "../diff/DiffView.tsx";
 import { manyFiles, me, reviewFiles, reviewThreads, syncChange } from "./changes.ts";
-import { later, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { later, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [["review", "一次审阅"], ["many", "一百二十份文件"], ["partly", "有的还没到"], ["none", "没有改动"], ["loading", "载入中"], ["failed", "读不出来"]] as const;
 type Scene = (typeof scenes)[number][0];

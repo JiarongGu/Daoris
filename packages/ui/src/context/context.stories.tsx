@@ -1,13 +1,13 @@
 import type { Meta } from "@storybook/react-vite";
-import { ContinuityDemo } from "./demo/continuity.tsx";
-import { InstructionsDemo } from "./demo/instructions.tsx";
-import { DemoStand } from "./demo/kit.tsx";
-import { KnowledgeDemo } from "./demo/knowledge.tsx";
-import { MemoryDemo } from "./demo/memory.tsx";
-import { ProjectsDemo } from "./demo/projects.tsx";
-import { RailDemo } from "./demo/rail.tsx";
-import { ResearchDemo } from "./demo/research.tsx";
-import { WindowDemo } from "./demo/window.tsx";
+import { ContinuityDemo } from "./demo/ContinuityDemo.tsx";
+import { InstructionsDemo } from "./demo/InstructionsDemo.tsx";
+import { DemoStand } from "./demo/Kit.tsx";
+import { KnowledgeDemo } from "./demo/KnowledgeDemo.tsx";
+import { MemoryDemo } from "./demo/MemoryDemo.tsx";
+import { ProjectsDemo } from "./demo/ProjectsDemo.tsx";
+import { RailDemo } from "./demo/RailDemo.tsx";
+import { ResearchDemo } from "./demo/ResearchDemo.tsx";
+import { WindowDemo } from "./demo/WindowDemo.tsx";
 import "./demo/demo.css";
 
 export default {

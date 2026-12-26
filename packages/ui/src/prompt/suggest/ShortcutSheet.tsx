@@ -1,6 +1,6 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Shortcut } from "../../foundation/shortcut.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
 import type { SendKey } from "../composer/context.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/layer.css";

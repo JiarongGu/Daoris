@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "../../foundation/loading.tsx";
-import { Hint } from "../../foundation/hint.tsx";
-import { MeterTrack } from "../../foundation/meter.tsx";
-import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
+import { Skeleton } from "../../foundation/Loading.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
+import { MeterTrack } from "../../foundation/MeterTrack.tsx";
+import { Icon, renderIcon, type IconSource } from "../../foundation/Icon.tsx";
 import { useReducedMotion } from "../../foundation/hooks.ts";
 import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
 import { Sparkline, type SparklineProps } from "../chart/Sparkline.tsx";

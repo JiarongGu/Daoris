@@ -2,13 +2,13 @@ import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject,
 } from "react";
-import { InlineMessage } from "../../foundation/feedback.tsx";
+import { InlineMessage } from "../../foundation/Feedback.tsx";
 import { TextField } from "../../forms/inputs/Text.tsx";
 import { isComposing, prefersStill, reasonOf } from "../../foundation/utils.ts";
 import { fold } from "../core/search";
 import { useLabels, useSize } from "../core/labels";
-import { focusables, loopTab, Portal, useLayer, usePresence, type DismissReason } from "../core/layers";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { focusables, loopTab, Portal, useLayer, usePresence, type DismissReason } from "../core/Layers";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { cx, useControlled, useEvent, useSlot, type Size } from "../core/react";
 import { ResizeEdge } from "../layout/ResizeEdge";
 import "../core/tokens.css";

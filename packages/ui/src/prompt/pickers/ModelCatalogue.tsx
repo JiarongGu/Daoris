@@ -3,18 +3,18 @@
   点一行和上下键是同一件事，都是“看中它”；回车、双击或下面的按钮才算定下来。返回、取消都不改原来的选择。
   窄的时候厂商横着排，能调的另起一页，那一页有返回。
 */
-import { Badge } from "../../foundation/status.tsx";
+import { Badge } from "../../foundation/Status.tsx";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SearchField } from "../../forms/inputs/Text.tsx";
-import { Avatar } from "../../foundation/avatar.tsx";
-import { Button, TextButton } from "../../foundation/button.tsx";
+import { Avatar } from "../../foundation/Avatar.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
 import { isTyping, stride } from "../../foundation/focus.ts";
 import { useLatest, useRoving } from "../../foundation/hooks.ts";
-import { Icon, renderIcon } from "../../foundation/icon.tsx";
-import { Shortcut } from "../../foundation/shortcut.tsx";
+import { Icon, renderIcon } from "../../foundation/Icon.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
 import { isComposing } from "../../foundation/utils.ts";
 import { Dialog, DialogClose } from "../../navigation/overlay/Dialog.tsx";
-import { Marked, useVisibleRow } from "../core/options.tsx";
+import { Marked, useVisibleRow } from "../core/Options.tsx";
 import type { AccountOption, EffortOption, Handled, ModelMaker, ModelOption, RunChoice, TierOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { AccountOptions, accountSummary } from "./AccountPicker.tsx";
@@ -23,7 +23,7 @@ import { EffortControl, effortName } from "./EffortPicker.tsx";
 import { accountsOf, effortsOf, fitRun, modelOn, varies } from "./run.ts";
 import "../styles/menu.css";
 import "../styles/pickers.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/catalogue.css";
 
 /** 下沿的一句。`warning` 是选了可能不成。 */

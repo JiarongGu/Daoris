@@ -2,19 +2,19 @@ import { useMergedRef } from "../../foundation/hooks.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { drawIcon } from "../core/icon";
 import { strokeOf, strokeText, type Stroke } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { describeShortcut, Shortcut } from "../../foundation/shortcut.tsx";
-import { State } from "../core/parts";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { describeShortcut, Shortcut } from "../../foundation/Shortcut.tsx";
+import { State } from "../core/Parts";
 import { cx, useEvent, type Size } from "../core/react";
 import { find } from "../core/search";
 import { Dialog } from "../overlay/Dialog";
 import { useCommandRegistry, useCommandSnapshot } from "./Commands";
 import "../core/tokens.css";
-import { Highlight } from "../../foundation/text.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
 import "./command.css";
 
 export interface ShortcutRecorderProps extends RootProps {

@@ -1,5 +1,5 @@
 export { Switch } from "../forms/choice/Choice.tsx";
-export { Segments } from "../foundation/segments.tsx";
+export { Segments } from "../foundation/Segments.tsx";
 /* 输入这一侧的全部公开内容。用法见 README.md。 */
 
 export * from "./types.ts";
@@ -7,7 +7,7 @@ export { promptWords, usePromptWords, type PromptWords } from "./words.tsx";
 
 export { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, tidyDraft, tokensIn, trimDraft } from "./core/draft.ts";
 export { findTrigger, type TriggerMatch, type TriggerRule } from "./core/trigger.ts";
-export { OptionList, type OptionItem, type OptionListProps } from "./core/options.tsx";
+export { OptionList, type OptionItem, type OptionListProps } from "./core/Options.tsx";
 
 export { PromptComposer, type DictationCapability, type PromptComposerProps } from "./composer/PromptComposer.tsx";
 export { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerMode, ComposerShelf, FootLine, mentionsOf, type ComposerBarProps, type ComposerEditorProps, type ComposerFootProps, type ComposerProps } from "./composer/Composer.tsx";
@@ -37,8 +37,8 @@ export { PermissionPicker, nextPermission, type PermissionPickerProps } from "./
 export { OptionPicker, PlacePicker, type OptionPickerProps, type PlacePickerProps } from "./pickers/PlacePicker.tsx";
 export { RecipientLine, RecipientParts, RecipientPicker, RecipientSeats, type Recipient, type RecipientLineProps, type RecipientMore, type RecipientPartsProps, type RecipientPickerProps, type RecipientSeatsProps } from "./pickers/RecipientPicker.tsx";
 export { ToolMenu, type ToolMenuProps } from "./pickers/ToolMenu.tsx";
-export { PickerChip, PromptChip, type ChipTone, type PickerChipProps, type PromptChipProps } from "./parts/chip.tsx";
-export { EntryMenu, type EntryMenuProps } from "./parts/menu.tsx";
+export { PickerChip, PromptChip, type ChipTone, type PickerChipProps, type PromptChipProps } from "./parts/Chip.tsx";
+export { EntryMenu, type EntryMenuProps } from "./parts/EntryMenu.tsx";
 
 export { PromptQueue, type PromptQueueProps } from "./queue/PromptQueue.tsx";
 export { DeliveryReceipt, DeliveryTrail, deliveryStages, slowestStage, type DeliveryReceiptProps, type DeliveryTrailProps } from "./queue/DeliveryReceipt.tsx";
@@ -53,7 +53,7 @@ export { ShortcutSheet, type ShortcutSheetProps } from "./suggest/ShortcutSheet.
 
 export { DictateButton, DictationPanel, type DictateButtonProps, type DictationPanelProps } from "./voice/Dictation.tsx";
 export { VoiceCall, VoiceOrb, type VoiceCallProps } from "./voice/VoiceCall.tsx";
-export { RecordingWaveform, type RecordingWaveformProps } from "./voice/Waveform.tsx";
+export { RecordingWaveform, type RecordingWaveformProps } from "./voice/RecordingWaveform.tsx";
 export { createLevelFeed, joinSpeech, quietVoice, reduceVoice, useVoice, voiceSpent, type LevelFeed } from "./voice/state.ts";
 
 export { ComposerSwitch, PermissionRequest, QuestionRequest, RequestCard, RequestChoices, useChoiceKeys, type ComposerSwitchProps, type PermissionRequestProps, type QuestionRequestProps, type RequestCardProps, type RequestChoicesProps } from "./request/RequestDock.tsx";

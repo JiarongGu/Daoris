@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
 import type { PromptQuote } from "../types.ts";
 import { usePromptWords } from "../words.tsx";

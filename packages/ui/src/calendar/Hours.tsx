@@ -4,14 +4,14 @@ import type { RootProps } from "../foundation/utils.ts";
 import { useCalendarWords } from "./words.ts";
 import { Switch, Checkbox } from "../forms/choice/Choice.tsx";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Button, IconButton, TextButton } from "../foundation/button.tsx";
+import { Button, IconButton, TextButton } from "../foundation/Button.tsx";
 import {
   DAY_MINUTES, formatTime, minutesOf, timeFrom, weekdayName, weekdayOrder, type Clock, type TimeRange, type Weekday,
 } from "./core/dates.ts";
 import { describeHours, describeWeekTotal, isWithinHours, mergeTimeRanges, paintTimeRange, type WeekHours } from "./core/hours.ts";
 import { trackPointer, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
-import { useCalendarSettings } from "./parts/settings.tsx";
+import { useCalendarSettings } from "./parts/Settings.tsx";
 import { TimeRangeField } from "./TimeField.tsx";
 import "./styles/base.css";
 import "./styles/month.css";

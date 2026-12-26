@@ -1,4 +1,4 @@
-import { extendIcons } from "../foundation/icon.tsx";
+import { extendIcons } from "../foundation/Icon.tsx";
 
 // The marks only a canvas needs. Every shared icon name works here too, drawn with the same pen.
 export const CanvasIcon = extendIcons({

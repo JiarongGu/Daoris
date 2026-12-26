@@ -1,10 +1,10 @@
-import { Facts } from "../../foundation/card.tsx";
+import { Facts } from "../../foundation/Card.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarCell, BulkBar, DataPager, DataPanel, DataTable, DataTableTools, emptyTableView, FacetList, choiceOf, FilterBar, formatDate, formatDuration, formatMoney, formatNumber, RangeHistogram, setRule, StatusCell, TagsCell, TitleCell, useFilters, ViewTabs, type DataColumn, type DataTableHandle, type DataTableView, type FilterField, type FilterRule, type MoreRows, type NumberRange, type SavedView } from "../index.ts";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { formatBytes } from "../../foundation/format.ts";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Chapter, useReport } from "./parts.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Chapter, useReport } from "./Parts.tsx";
 import { files, hueOfTag, makeSessions, modelOf, models, newestFirst, now, people, projects, sessions, stateOf, states, sum, type FileRow, type Session } from "./sample.ts";
 
 const money = (value: number) => formatMoney(value);

@@ -4,15 +4,15 @@ import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Ghost } from "../core/ghost";
-import { Icon } from "../../foundation/icon.tsx";
+import { Ghost } from "../core/Ghost";
+import { Icon } from "../../foundation/Icon.tsx";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Announce, State } from "../core/parts";
+import { Announce, State } from "../core/Parts";
 import type { Box } from "../core/position";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useVirtualRows } from "../../foundation/virtual.ts";
 import { MenuAt, menuPlace, type MenuEntryList } from "../overlay/Menu";
@@ -20,7 +20,7 @@ import { useRows, type SelectionMode } from "./selection";
 import { canPlace, filterTree, findNode, flatten, isBranch, outermost, pathTo, tick, tickOf, type Lazy, type TreeNode, type TreeRow, type TreeTarget } from "./tree-model";
 import "../core/tokens.css";
 import "./collections.css";
-import { Highlight } from "../../foundation/text.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
 import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import "../core/ghost.css";
 

@@ -3,9 +3,9 @@ import type { RootProps } from "../foundation/utils.ts";
 import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Empty } from "../foundation/empty.tsx";
-import { Icon } from "../foundation/icon.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { Empty } from "../foundation/Empty.tsx";
+import { Icon } from "../foundation/Icon.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
 import type { Awaitable, Person } from "./types.ts";
 import type { AssigneeOption } from "./AssigneePicker.tsx";
 import { PeoplePalette } from "./AssigneePicker.tsx";
@@ -14,8 +14,8 @@ import { useAction } from "./internal/hooks.ts";
 import { Floating } from "./internal/Floating.tsx";
 import "./styles/base.css";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
-import { SkeletonRows } from "../foundation/loading.tsx";
-import { Callout } from "../foundation/feedback.tsx";
+import { SkeletonRows } from "../foundation/Loading.tsx";
+import { Callout } from "../foundation/Feedback.tsx";
 import "./styles/people.css";
 
 export interface Duty {

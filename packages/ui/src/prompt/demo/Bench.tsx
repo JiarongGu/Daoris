@@ -1,6 +1,6 @@
 /* 整条输入栏放在一小段对话下面，能写、能发、能打断。 */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "../../foundation/button.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { EditComposer } from "../composer/EditComposer.tsx";
 import { PromptComposer } from "../composer/PromptComposer.tsx";
 import type { PromptEditorHandle } from "../editor/PromptEditor.tsx";
@@ -14,7 +14,7 @@ import { FollowUps } from "../suggest/Starters.tsx";
 import type { BudgetValue, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
 import * as sample from "./data.ts";
 import { useLocalAgent } from "./useLocalAgent.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { useLocalVoice } from "./useLocalVoice.ts";
 
 const scenes = [{ value: "plain", label: "平常" }, { value: "near", label: "接近限额" }, { value: "limit", label: "已达限额" }, { value: "offline", label: "断线" }, { value: "permission", label: "等你批准" }, { value: "question", label: "向你提问" }, { value: "refuse", label: "发送失败" }];

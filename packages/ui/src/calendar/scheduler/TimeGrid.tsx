@@ -1,7 +1,7 @@
 /* 日、三日、工作周、周视图，以及按人或会议室并排的一天。 */
 import { useCalendarWords } from "../words.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { TextButton } from "../../foundation/button.tsx";
+import { TextButton } from "../../foundation/Button.tsx";
 import {
   DAY_MINUTES, datePart, dayNumber, formatDate, formatTime, isWeekend, minutesOf, timeFrom, timeOf, weekdayName, weekdayOf, type DateText,
 } from "../core/dates.ts";
@@ -12,7 +12,7 @@ import { dayNote } from "../core/lunar.ts";
 import { offsetAt, offsetLabel, toInstant, toWall, zoneCity } from "../core/zones.ts";
 import { isComposing, trackPointer, useLatest } from "../parts/hooks.ts";
 import { dismissedJustNow } from "../parts/Popover.tsx";
-import { canMove, columnsOf, EventButton, spanText, useScheduleContext, type Draft, type Resource } from "./shared.tsx";
+import { canMove, columnsOf, EventButton, spanText, useScheduleContext, type Draft, type Resource } from "./Shared.tsx";
 import "../styles/base.css";
 import "../styles/schedule.css";
 

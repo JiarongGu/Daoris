@@ -7,7 +7,7 @@ import { versionNumber } from "../../files/VersionHistory.tsx";
 import { Button, IconButton } from "../core/foundation.ts";
 import type { ArtifactVersion } from "../types.ts";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
-import { Callout } from "../../foundation/feedback.tsx";
+import { Callout } from "../../foundation/Feedback.tsx";
 import "./versions.css";
 
 export interface VersionStepperProps extends RootProps {

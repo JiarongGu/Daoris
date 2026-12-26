@@ -1,8 +1,8 @@
 import type { Meta } from "@storybook/react-vite";
 import { AccessProvider, IdentitySwitcher } from "./index.ts";
 import { useHost, type Host } from "./demo/host.ts";
-import { Accounts as AccountsPage, Connectors as ConnectorsPage, Devices as DevicesPage, FirstRun, Login, PairDialog, People as PeoplePage, Upkeep as UpkeepPage } from "./demo/pages.tsx";
-import { StateGallery } from "./demo/states.tsx";
+import { Accounts as AccountsPage, Connectors as ConnectorsPage, Devices as DevicesPage, FirstRun, Login, PairDialog, People as PeoplePage, Upkeep as UpkeepPage } from "./demo/Pages.tsx";
+import { StateGallery } from "./demo/States.tsx";
 import type { ReactNode } from "react";
 import "./demo/demo.css";
 

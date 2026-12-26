@@ -10,12 +10,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useLatest } from "../../foundation/hooks.ts";
-import type { IconName } from "../../foundation/icon.tsx";
+import type { IconName } from "../../foundation/Icon.tsx";
 import { cx, isApple, isComposing } from "../../foundation/utils.ts";
 import { atEdge, inToken, isPlain, paint, positionOf, rangeOf, read, readSelection, showCaret, tokenHosts, writeSelection, type Range2, type TokenHost } from "../core/dom.ts";
 import { MARK, draftLength, draftOf, draftText, emptyDraft, flatText, isBlank, isToken, movePosition, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, stepLength, tokensIn } from "../core/draft.ts";
-import { Layer } from "../core/layer.tsx";
-import { useOptionCursor } from "../core/options.tsx";
+import { Layer } from "../core/Layer.tsx";
+import { useOptionCursor } from "../core/Options.tsx";
 import { findTrigger } from "../core/trigger.ts";
 import { UndoStack } from "../core/undo.ts";
 import type { DraftMeta, DraftPoint, DraftReason, PromptDraft, PromptRecord, PromptSource, PromptToken } from "../types.ts";

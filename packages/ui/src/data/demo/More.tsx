@@ -1,9 +1,9 @@
-import { Facts } from "../../foundation/card.tsx";
+import { Facts } from "../../foundation/Card.tsx";
 import { useMemo, useState } from "react";
 import { DataNotice, DataPanel, DataSkeleton, DataTable, DataTree, DetailPane, DonutChart, DrillStage, DrillTrail, formatDate, formatDuration, formatMoney, formatNumber, Metric, MetricGroup, RankBars, SpanTimeline, StatusCell, Timeline, TrendChart, UpcomingTimeline, useDrill, useDrillStage, type DataColumn, type DataStatus, type TimelineEvent } from "../index.ts";
-import { Button } from "../../foundation/button.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
-import { Chapter, useReport } from "./parts.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
+import { Chapter, useReport } from "./Parts.tsx";
 import { daily, lastDays, makeEvents, modelOf, models, now, projects, sessions, settings, spans, stateOf, sum, type Session } from "./sample.ts";
 
 const money = (value: number) => formatMoney(value);

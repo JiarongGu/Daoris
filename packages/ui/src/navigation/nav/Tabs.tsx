@@ -3,13 +3,13 @@ import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Ghost } from "../core/ghost";
-import { Icon } from "../../foundation/icon.tsx";
+import { Ghost } from "../core/Ghost";
+import { Icon } from "../../foundation/Icon.tsx";
 import { drawIcon, type IconLike } from "../core/icon";
 import { composing, stride } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { IconButton } from "../../foundation/button.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, useControlled, useEvent, useMergedRef, type Size } from "../core/react";
 import { Menu, MenuAt, menuPlace, MenuItem, type MenuEntryList } from "../overlay/Menu";
 import type { Box } from "../core/position";

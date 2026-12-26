@@ -3,14 +3,14 @@
   不会有人想补一句话却按掉了正在做的事。
 */
 import { useRef, useState, type ReactNode } from "react";
-import { Hint } from "../../foundation/hint.tsx";
+import { Hint } from "../../foundation/Hint.tsx";
 import { useNow } from "../../foundation/hooks.ts";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
 import { momentText } from "../core/format.ts";
-import { Layer } from "../core/layer.tsx";
-import { EntryMenu } from "../parts/menu.tsx";
+import { Layer } from "../core/Layer.tsx";
+import { EntryMenu } from "../parts/EntryMenu.tsx";
 import type { ComposerActivity, SendHow, SendLater, ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { useComposer } from "./context.ts";

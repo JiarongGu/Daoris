@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Badge } from "../../foundation/status.tsx";
+import { Badge } from "../../foundation/Status.tsx";
 import { toTime, type Moment } from "../../foundation/format.ts";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
 import { cx, type Tone, type RootProps } from "../../foundation/utils.ts";
-import type { ExtensionItem } from "../extensions.tsx";
+import type { ExtensionItem } from "../Extensions.tsx";
 import { gained } from "./changes.ts";
 import { isListed, layerKey, layersOf, phaseOf, pluginWork, shownEntry, standsOf, startsNext, workOf } from "./model.ts";
 import type { LayerWork, PluginEntry, PluginLayer, PluginPair, PluginPhase, ServiceStance, ServiceTarget } from "./types.ts";

@@ -2,11 +2,11 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import type { ReactNode } from "react";
-import type { IconName } from "../../foundation/icon.tsx";
-import { PickerChip } from "../parts/chip.tsx";
+import type { IconName } from "../../foundation/Icon.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import { OptionPicker } from "../pickers/PlacePicker.tsx";
 import type { PlaceOption } from "../types.ts";
-import { Segments, type SegmentOption } from "../../foundation/segments.tsx";
+import { Segments, type SegmentOption } from "../../foundation/Segments.tsx";
 import "../styles/suggest.css";
 
 /** 这一句当什么用：对话、任务、计划。 */

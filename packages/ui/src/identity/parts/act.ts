@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isThenable, reasonOf } from "../../foundation/utils.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 
 /** 一个回调收哪些值。 */
 export type HandlerArgs<F> = NonNullable<F> extends (...args: infer A) => unknown ? A : never;

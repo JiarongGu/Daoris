@@ -1,17 +1,17 @@
-import { PickedBar } from "../../foundation/picked.tsx";
+import { PickedBar } from "../../foundation/PickedBar.tsx";
 import { useMergedRef } from "../../foundation/hooks.ts";
 import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Ghost } from "../core/ghost";
-import { Icon } from "../../foundation/icon.tsx";
+import { Ghost } from "../core/Ghost";
+import { Icon } from "../../foundation/Icon.tsx";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { Announce, State } from "../core/parts";
+import { Announce, State } from "../core/Parts";
 import type { Box } from "../core/position";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { find } from "../core/search";
 import { useVirtualRows } from "../../foundation/virtual.ts";
@@ -20,7 +20,7 @@ import { useRows, type SelectionMode } from "./selection";
 import { rowHeights, Tick } from "./Tree";
 import "../core/tokens.css";
 import "./collections.css";
-import { Highlight } from "../../foundation/text.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
 import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import "../core/ghost.css";
 

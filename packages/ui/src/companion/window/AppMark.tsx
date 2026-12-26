@@ -1,5 +1,5 @@
 import type { RootProps } from "../../foundation/utils.ts";
-import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
+import { Avatar, type AvatarSize } from "../../foundation/Avatar.tsx";
 import { cx } from "../base.ts";
 import { sourceName } from "../core/material.ts";
 import type { SourceApp } from "../types.ts";

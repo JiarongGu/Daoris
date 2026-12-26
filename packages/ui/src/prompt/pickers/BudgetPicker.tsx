@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { NumberField } from "../../forms/inputs/Number.tsx";
-import { MeterTrack } from "../../foundation/meter.tsx";
+import { MeterTrack } from "../../foundation/MeterTrack.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
-import { PickerChip } from "../parts/chip.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { BudgetUnit, BudgetValue } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import "../styles/catalogue.css";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/pickers.css";
 
 export const budgetText = (value: BudgetValue, units: readonly BudgetUnit[], words: PromptWords): string => {

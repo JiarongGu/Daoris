@@ -2,11 +2,11 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useState } from "react";
 import { announce } from "../../foundation/announce.ts";
-import { Button, TextButton } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { useComposerKey } from "../composer/context.ts";
-import { OptionList } from "../core/options.tsx";
-import { PickerChip } from "../parts/chip.tsx";
+import { OptionList } from "../core/Options.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { PermissionMode, SwitchOption } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/options.css";

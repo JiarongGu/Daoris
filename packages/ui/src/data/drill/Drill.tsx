@@ -1,7 +1,7 @@
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { IconButton } from "../../foundation/button.tsx";
-import { Icon } from "../../foundation/icon.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { useControlled, useElementSize, useMergedRef } from "../../foundation/hooks.ts";
 import { cx, isComposing, scrollerOf, type RootProps } from "../../foundation/utils.ts";
 import { useDataWords } from "../core/words.tsx";

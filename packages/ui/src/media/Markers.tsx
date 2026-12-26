@@ -1,10 +1,10 @@
 import type { RootProps } from "../foundation/utils.ts";
-import { UndoNotice } from "../foundation/toast.tsx";
+import { UndoNotice } from "../foundation/Toast.tsx";
 import { InlineField } from "../forms/inputs/Inline.tsx";
 import { MenuButton } from "../navigation/overlay/MenuButton.tsx";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
-import { IconButton } from "../foundation/button.tsx";
+import { Icon } from "./core/Icons.tsx";
+import { IconButton } from "../foundation/Button.tsx";
 import { idleDeck, useDeckPick, type MediaDeck } from "./core/deck.ts";
 import { cx, isComposing } from "./core/hooks.ts";
 import { formatTime } from "./core/time.ts";
@@ -12,7 +12,7 @@ import type { Marker, MarkerTone } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
 import "./styles/markers.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/wave.css";
 
 export interface MarkerListProps extends RootProps<HTMLElement> {

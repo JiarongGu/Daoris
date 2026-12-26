@@ -3,10 +3,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useLabels, useSize } from "../core/labels";
-import { behindModal, focusables } from "../core/layers";
+import { behindModal, focusables } from "../core/Layers";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { Drawer } from "../overlay/Dialog";
-import { Keeper, Outlet } from "./keeper";
+import { Keeper, Outlet } from "./Keeper";
 import { Split, SplitPanel, type SplitLayout } from "./Split";
 import "../core/tokens.css";
 import "./workspace.css";

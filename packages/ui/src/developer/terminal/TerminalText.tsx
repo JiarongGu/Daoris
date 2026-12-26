@@ -8,7 +8,7 @@ import type { TerminalReading } from "../core/terminal-reading.ts";
 import { before, type TerminalPlace, type TerminalSpan } from "../core/terminal-rows.ts";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
 import { useWords } from "../words.ts";
-import { TerminalLineRow } from "./row.tsx";
+import { TerminalLineRow } from "./TerminalLineRow.tsx";
 import "../styles/base.css";
 import { MenuAt, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import "../styles/terminal.css";

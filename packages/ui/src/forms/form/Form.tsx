@@ -1,9 +1,9 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, useContext, useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button, TextButton } from "../../foundation/button.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
 import { cx, mod, sameValue, useEvent } from "../core/base.ts";
 import type { ChangeMeta, Size } from "../core/base.ts";
 import { FormsProvider, useWords } from "../core/words.tsx";

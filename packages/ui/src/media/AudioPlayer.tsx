@@ -1,7 +1,7 @@
 import type { RootProps } from "../foundation/utils.ts";
 import { useEffect, useState, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
-import { Button, IconButton } from "../foundation/button.tsx";
+import { Icon } from "./core/Icons.tsx";
+import { Button, IconButton } from "../foundation/Button.tsx";
 import { useDeckSource, useDeckState, useMediaDeck, type MediaDeck } from "./core/deck.ts";
 import { cx } from "./core/hooks.ts";
 import type { Peaks } from "./core/peaks.ts";
@@ -9,7 +9,7 @@ import { formatTime } from "./core/time.ts";
 import type { Chapter, Marker, Span } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import { SeekBar } from "./SeekBar.tsx";
-import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./transport.tsx";
+import { DeckTrouble, handleDeckKey, PlayButton, RateMenu, SkipButton, TimeReadout, VolumeControl } from "./Transport.tsx";
 import { Waveform } from "./Waveform.tsx";
 import "./styles/base.css";
 import "./styles/audio.css";

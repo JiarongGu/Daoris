@@ -1,10 +1,10 @@
 import { Switch } from "../forms/choice/Choice.tsx";
-import { NativeSelect, RangeInput } from "../foundation/input.tsx";
+import { NativeSelect, RangeInput } from "../foundation/Input.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
-import { Button } from "../foundation/button.tsx";
-import { SettingsPageExample } from "./demo/page.tsx";
-import { ServicesExample } from "./demo/services.tsx";
+import { Button } from "../foundation/Button.tsx";
+import { SettingsPageExample } from "./demo/SettingsPageExample.tsx";
+import { ServicesExample } from "./demo/ServicesExample.tsx";
 import { ExtensionReview, ExtensionVersions, CapabilityRules, ChangeBar, ExtensionCatalog, Preference, SettingsDirectory, type ExtensionItem, type Scope } from "./index.ts";
 
 const scopes: Scope[] = [{ id: "user", name: "个人" }, { id: "studio", name: "北窗工作室" }, { id: "book", name: "海岸图鉴" }];

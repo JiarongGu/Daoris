@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { MergeConflict } from "../diff/ConflictView.tsx";
+import { MergeConflict } from "../diff/MergeConflict.tsx";
 import { CodeView } from "../code/CodeView.tsx";
 import { mergeText } from "./samples.ts";
-import { Button } from "../../foundation/button.tsx";
-import { later, Stage, Toggle, useReport, useSize } from "./kit.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { later, Stage, Toggle, useReport, useSize } from "./Kit.tsx";
 
 const scenes = [["conflicts", "三处冲突"], ["clean", "没有冲突"]] as const;
 

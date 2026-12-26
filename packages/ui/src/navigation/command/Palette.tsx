@@ -1,21 +1,21 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { reasonOf } from "../../foundation/utils.ts";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
 import { useLabels, useSize } from "../core/labels";
-import { IconButton } from "../../foundation/button.tsx";
-import { Shortcut } from "../../foundation/shortcut.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
-import { Announce, State } from "../core/parts";
-import { loopTab, Portal, useLayer, usePresence } from "../core/layers";
+import { IconButton } from "../../foundation/Button.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
+import { Announce, State } from "../core/Parts";
+import { loopTab, Portal, useLayer, usePresence } from "../core/Layers";
 import { cx, useControlled, useEvent, type Size } from "../core/react";
 import { useCommandRegistry, useCommands, useCommandSnapshot } from "./Commands";
 import { ranked, type Hit } from "./rank";
 import type { Command } from "./registry";
 import "../core/tokens.css";
 import "./command.css";
-import { Highlight } from "../../foundation/text.tsx";
+import { Highlight } from "../../foundation/Text.tsx";
 import "../overlay/dialog.css";
 
 /** Something else the palette looks through: conversations, files, people. */

@@ -5,7 +5,7 @@ import { colorOf, type DataColor } from "../core/palette.ts";
 import { arcPath } from "../core/scale.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
-import { ChartTable, ChartViewContext } from "./frame.tsx";
+import { ChartTable, ChartViewContext } from "./Frame.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";
 

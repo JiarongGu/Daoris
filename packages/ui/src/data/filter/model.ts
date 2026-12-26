@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { startOfDay } from "../../foundation/format.ts";
-import { type IconSource } from "../../foundation/icon.tsx";
+import { type IconSource } from "../../foundation/Icon.tsx";
 import { newId } from "../../foundation/utils.ts";
 import { addDays, dayKey, formatDate, formatNumber } from "../core/format.ts";
 import type { DataColor } from "../core/palette.ts";

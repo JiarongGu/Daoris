@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { Kbd } from "../../foundation/shortcut.tsx";
+import { Kbd } from "../../foundation/Shortcut.tsx";
 import type { Box } from "../../foundation/place.ts";
-import { Popup } from "../core/popup.tsx";
+import { Popup } from "../core/Popup.tsx";
 import { Icon, type FormIconName } from "../core/icons.tsx";
 import { useWords } from "../core/words.tsx";
 import type { Words } from "../core/words.tsx";

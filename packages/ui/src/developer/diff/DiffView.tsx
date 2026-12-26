@@ -2,13 +2,13 @@
  * 一份文件的变更：统一与左右两种排法，块间折叠，词级标出，行上评论，逐块取舍。
  * 可以自己滚动，也可以交给外层一起滚（`scroller`），多份文件连着看时用后一种。
  */
-import { Badge } from "../../foundation/status.tsx";
+import { Badge } from "../../foundation/Status.tsx";
 import {
   memo, useCallback, useImperativeHandle, useId, useMemo, useRef, useState,
   type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { announce } from "../../foundation/announce.ts";
 import { useCopy } from "../../foundation/hooks.ts";
 import { cx, isComposing } from "../../foundation/utils.ts";
@@ -27,11 +27,11 @@ import { typing, useHighlighter, useLatest, useWidth } from "../hooks/basics.ts"
 import { DraftContext, draftAnchors, draftKey, useDraftStore } from "../hooks/drafts.ts";
 import { strideOf, useRowDrag, useSelectionHold } from "../hooks/lines.ts";
 import { useVirtualRows } from "../../foundation/virtual.ts";
-import { LineText, type Mark } from "../parts/line.tsx";
+import { LineText, type Mark } from "../parts/LineText.tsx";
 import type { MenuPlace } from "../../navigation/overlay/Menu.tsx";
-import { PickedLines, type LineAction } from "../parts/picked.tsx";
+import { PickedLines, type LineAction } from "../parts/PickedLines.tsx";
 import { useWords } from "../words.ts";
-import { CodeCommentComposer } from "./Composer.tsx";
+import { CodeCommentComposer } from "./CodeCommentComposer.tsx";
 import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";

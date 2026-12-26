@@ -2,7 +2,7 @@
   桌面伴随操作要用到的数据。全是平常的数据和回调：组件只显示宿主报告的情形，再把人的决定交回去。
   截屏、读选区、放回原处、注册快捷键、打开链接都由宿主去做，这里不认识任何系统接口或厂家。
 */
-import type { IconSource } from "../foundation/icon.tsx";
+import type { IconSource } from "../foundation/Icon.tsx";
 import type { Tone } from "../foundation/utils.ts";
 import type { WorkState } from "../foundation/words.tsx";
 import type { Moment } from "../foundation/format.ts";

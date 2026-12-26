@@ -1,7 +1,7 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import type { CheckStep, Moment } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { Button, Icon, Spinner, Timestamp, type IconName } from "../parts/shared.ts";
 import "../styles/base.css";
 import "../styles/connectors.css";

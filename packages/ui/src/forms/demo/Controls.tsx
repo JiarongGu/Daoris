@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, TextButton } from "../../foundation/button.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
 import {
   Cascader, Checkbox, CheckboxGroup, Chips, ColorField, Combobox, ConditionEditor, emptyConditions, Field, InlineEdit, InputGroup, KeyValueEditor, ListEditor,
   MultiSelect, NumberField, PasswordField, PinField, RadioGroup, RangeSlider, SearchField, Segmented, Select, ShortcutField, Slider, Switch, TextArea, TextField,
@@ -7,7 +7,7 @@ import {
 } from "../index.ts";
 import type { ConditionGroup, KeyValue, Option } from "../index.ts";
 import { branches, cities, conditionFields, folders, models, pause, people, regions } from "./data.ts";
-import { Block, useSay } from "./parts.tsx";
+import { Block, useSay } from "./Parts.tsx";
 
 export function InputsDemo() {
   const say = useSay();

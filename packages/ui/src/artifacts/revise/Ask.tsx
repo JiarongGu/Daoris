@@ -1,19 +1,19 @@
 import { useMergedRef } from "../../foundation/hooks.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Area as TextBox } from "../../foundation/input.tsx";
+import { Area as TextBox } from "../../foundation/Input.tsx";
 import { Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerFoot, ComposerShelf } from "../../prompt/composer/Composer.tsx";
 import { SendControl } from "../../prompt/composer/SendControl.tsx";
 import { draftOf, draftText } from "../../prompt/core/draft.ts";
 import type { Handled } from "../../prompt/types.ts";
 import { useAct } from "../core/act.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, type IconSource } from "../core/foundation.ts";
-import { Floating } from "../core/overlay.tsx";
+import { Floating } from "../core/Overlay.tsx";
 import type { Area, ContentTarget, Rect, Revision, RevisionRequest } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
 import { areaBetween, nudgeArea } from "./selection.ts";
 import { Menu } from "../../navigation/overlay/Menu.tsx";
-import { Timestamp } from "../../foundation/time.tsx";
+import { Timestamp } from "../../foundation/Time.tsx";
 import "./ask.css";
 
 const targetIcons = { text: "text", element: "target", area: "expand", slide: "monitor", lines: "code" } as const;

@@ -1,5 +1,5 @@
 import { clockTime, daysBetween as daysApart, formatBytes, formatClock as clockOf, fullTime, toTime } from "../foundation/format.ts";
-import { relativeTime } from "../foundation/time.tsx";
+import { relativeTime } from "../foundation/Time.tsx";
 import type { FileWords } from "./words.ts";
 import type { FileEntry, FileGrouping, FileKind, FileSort, FileTime } from "./types.ts";
 

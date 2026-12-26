@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useWords } from "../settings.tsx";
+import { useWords } from "../Settings.tsx";
 import type { Handled } from "../types.ts";
 import { useActing } from "./shared.ts";
 

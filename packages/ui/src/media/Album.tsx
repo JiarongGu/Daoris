@@ -1,15 +1,15 @@
 import { useMergedRef } from "../foundation/hooks.ts";
 import type { RootProps } from "../foundation/utils.ts";
-import { Badge } from "../foundation/status.tsx";
+import { Badge } from "../foundation/Status.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Icon } from "./core/icons.tsx";
+import { Icon } from "./core/Icons.tsx";
 import { arrange, neighbour, type AlbumLayout } from "./core/geometry.ts";
 import { cx, revealIn, useControlled, useSize } from "./core/hooks.ts";
 import type { PictureItem } from "./core/types.ts";
 import { useMediaWords } from "./core/words.tsx";
 import "./styles/base.css";
 import "./styles/album.css";
-import { Empty } from "../foundation/empty.tsx";
+import { Empty } from "../foundation/Empty.tsx";
 import "./styles/picture.css";
 
 export interface AlbumProps {

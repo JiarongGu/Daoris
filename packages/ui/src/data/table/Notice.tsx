@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { Button } from "../../foundation/button.tsx";
-import { Skeleton } from "../../foundation/loading.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Button } from "../../foundation/Button.tsx";
+import { Skeleton } from "../../foundation/Loading.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { useLatest } from "../../foundation/hooks.ts";
 import type { Virtual } from "../core/virtual.ts";
 import { useDataWords } from "../core/words.tsx";

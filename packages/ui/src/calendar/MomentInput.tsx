@@ -6,7 +6,7 @@ import { describeMoment, readMoment, suggestMoments, type Moment } from "./core/
 import { toWall } from "./core/zones.ts";
 import { isComposing, useControlled } from "./parts/hooks.ts";
 import { Popover } from "./parts/Popover.tsx";
-import { useCalendarSettings } from "./parts/settings.tsx";
+import { useCalendarSettings } from "./parts/Settings.tsx";
 import { Shell, useShellIds, type FieldProps } from "./parts/Shell.tsx";
 import "./styles/base.css";
 

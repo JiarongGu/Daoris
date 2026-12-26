@@ -2,16 +2,16 @@
   要人决定的时候，它占住输入栏的位置。输入栏没有拆掉，草稿、附件、光标都在，决定完接着写。
   输入框切到整张卡片时，给正在打字的人留出反应时间。已经选中具体选项，就直接响应。
 */
-import { Badge } from "../../foundation/status.tsx";
+import { Badge } from "../../foundation/Status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { announce } from "../../foundation/announce.ts";
-import { Button, TextButton } from "../../foundation/button.tsx";
-import { Markdown } from "../../documents/article/article.tsx";
+import { Button, TextButton } from "../../foundation/Button.tsx";
+import { Markdown } from "../../documents/article/Article.tsx";
 import { useControlled, useNow, useMergedRef } from "../../foundation/hooks.ts";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import { isComposing, type RootProps, cx } from "../../foundation/utils.ts";
-import { ParticipantMark } from "../../conversation/parts/person.tsx";
+import { ParticipantMark } from "../../conversation/parts/Person.tsx";
 import { clockText, timeOf } from "../core/format.ts";
 import type { Handled, Moment, Participant, PermissionAnswer, PermissionChoice, PermissionData, QuestionAnswer, QuestionData } from "../types.ts";
 import { usePromptWords } from "../words.tsx";

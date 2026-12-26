@@ -5,7 +5,7 @@ import {
 } from "../index.ts";
 import type { FieldProps, Size } from "../index.ts";
 import { cities, thousands } from "./data.ts";
-import { Block } from "./parts.tsx";
+import { Block } from "./Parts.tsx";
 
 const long = "一个特别特别长的名字，长到任何一格都放不下，用来看它会不会把旁边的东西挤走 with-an-unbroken-word-that-never-ends-0123456789";
 

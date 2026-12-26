@@ -1,13 +1,13 @@
 /* 账号与各自的额度。每段额度单独画，不相加，没有报告的写明没有报告。 */
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { Badge } from "../../foundation/status.tsx";
-import { IconButton, Button, TextButton } from "../../foundation/button.tsx";
+import { Badge } from "../../foundation/Status.tsx";
+import { IconButton, Button, TextButton } from "../../foundation/Button.tsx";
 import { useNow, useRoving } from "../../foundation/hooks.ts";
-import { Icon, renderIcon } from "../../foundation/icon.tsx";
-import { MeterTrack } from "../../foundation/meter.tsx";
+import { Icon, renderIcon } from "../../foundation/Icon.tsx";
+import { MeterTrack } from "../../foundation/MeterTrack.tsx";
 import { agoText, untilText } from "../core/format.ts";
-import { PickerChip } from "../parts/chip.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import type { AccountOption, AccountState, Handled, UsageWindow } from "../types.ts";
 import { usePromptWords, type PromptWords } from "../words.tsx";
 import "../styles/options.css";

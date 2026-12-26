@@ -4,7 +4,7 @@ import { firstRect } from "../../documents/core/dom.ts";
 import { calm, topOf, type Follow, type Spot } from "./follow";
 import { drawNear, locate, nearest, paintFound, partIn, uncover, type Sought } from "./find";
 import { useLatest } from "./hooks";
-import type { Seeking } from "./seek";
+import type { Seeking } from "./Seek";
 
 export interface Goal {
   sought: Sought;

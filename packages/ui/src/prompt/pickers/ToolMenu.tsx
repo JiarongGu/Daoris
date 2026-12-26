@@ -1,7 +1,7 @@
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { PickerChip } from "../parts/chip.tsx";
-import { EntryMenu, countOn } from "../parts/menu.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
+import { EntryMenu, countOn } from "../parts/EntryMenu.tsx";
 import type { ToolEntry } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/pickers.css";

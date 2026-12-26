@@ -1,12 +1,12 @@
 import { use, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { Icon } from "../../foundation/icon.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { cx, isComposing, type RootProps } from "../../foundation/utils.ts";
 import { formatNumber, formatPercent } from "../core/format.ts";
 import { colorOf, type DataColor } from "../core/palette.ts";
 import { useDataWords } from "../core/words.tsx";
 import { DataNotice } from "../state/DataNotice.tsx";
-import { ChartTable, ChartViewContext, useChartWidth } from "./frame.tsx";
+import { ChartTable, ChartViewContext, useChartWidth } from "./Frame.tsx";
 import "../styles/base.css";
 import "../styles/chart.css";
 

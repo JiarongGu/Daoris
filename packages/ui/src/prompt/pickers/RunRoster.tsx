@@ -3,10 +3,10 @@
   点一位就是去换他的。换的单子由应用打开，这里只说点了谁。
 */
 import type { ReactNode } from "react";
-import { ParticipantMark, ParticipantStack } from "../../conversation/parts/person.tsx";
+import { ParticipantMark, ParticipantStack } from "../../conversation/parts/Person.tsx";
 import type { Participant } from "../../conversation/types.ts";
-import { OptionList } from "../core/options.tsx";
-import { PickerChip } from "../parts/chip.tsx";
+import { OptionList } from "../core/Options.tsx";
+import { PickerChip } from "../parts/Chip.tsx";
 import "../styles/pickers.css";
 
 export interface RunSeat {

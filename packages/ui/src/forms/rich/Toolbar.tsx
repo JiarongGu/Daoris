@@ -1,7 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { Shortcut } from "../../foundation/shortcut.tsx";
-import { IconButton } from "../../foundation/button.tsx";
+import { Shortcut } from "../../foundation/Shortcut.tsx";
+import { IconButton } from "../../foundation/Button.tsx";
 import { cx, isMac } from "../core/base.ts";
 import { Icon, type FormIconName } from "../core/icons.tsx";
 import { useWords } from "../core/words.tsx";

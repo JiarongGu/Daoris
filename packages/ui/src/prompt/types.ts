@@ -3,7 +3,7 @@
   消息、引用、参与者、许可与提问沿用对话目录的类型，同一份数据两边都能用。
 */
 import type { ReactNode } from "react";
-import type { IconName, IconSource } from "../foundation/icon.tsx";
+import type { IconName, IconSource } from "../foundation/Icon.tsx";
 import type { Attachment, Moment, Participant, Quote } from "../conversation/types.ts";
 
 export type { Attachment, Handled, Moment, Participant, PermissionAnswer, PermissionChoice, PermissionData, QuestionAnswer, QuestionData, QuestionOption, Quote } from "../conversation/types.ts";

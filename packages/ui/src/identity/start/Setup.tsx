@@ -2,9 +2,9 @@
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, type ReactNode } from "react";
 import type { IconSource } from "../core/types.ts";
-import { useAccessWords } from "../settings.tsx";
+import { useAccessWords } from "../Settings.tsx";
 import { useReport } from "../parts/act.ts";
-import { Trouble } from "../parts/bits.tsx";
+import { Trouble } from "../parts/Bits.tsx";
 import { usePhase } from "../parts/phase.ts";
 import { Button, Card, Disclosure, Icon, IconButton, ProgressRing, Steps, cx } from "../parts/shared.ts";
 import "../styles/base.css";

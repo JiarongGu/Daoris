@@ -4,8 +4,8 @@ export {
   CanvasFinder, CanvasFloat, CanvasHelp, CanvasPanel, CanvasPresence, CanvasToolbar, canvasTones, MiniMap, CanvasSelectionBar, ToneButtons, ZoomControls,
   type CanvasFinderProps, type CanvasFloatProps, type CanvasHelpProps, type CanvasPanelProps, type CanvasPeer, type CanvasToolbarProps,
   type MiniMapProps, type PanelPosition, type CanvasSelectionBarProps, type ToneButtonsProps,
-} from "./panels.tsx";
-export { StripRule, ToolButton, ToolStrip, type ToolButtonProps, type ToolStripProps } from "./strip.tsx";
+} from "./Panels.tsx";
+export { StripRule, ToolButton, ToolStrip, type ToolButtonProps, type ToolStripProps } from "./Strip.tsx";
 export { useCanvas, type CanvasActions, type CanvasHandle, type CanvasState } from "./context.ts";
 export {
   startHistory, historyReducer, useCanvasHistory, useHistory,
@@ -14,12 +14,12 @@ export {
 export {
   cardKind, frameKind, imageKind, inkFromPoints, inkKind, noteKind, shapeKind, standardKinds, textKind,
   type CardData, type FrameData, type ImageData, type InkData, type NoteData, type ShapeData, type TextData,
-} from "./nodes.tsx";
+} from "./Nodes.tsx";
 export {
   cardTool, connectTool, diamondTool, drawTool, ellipseTool, frameTool, noteTool, panTool, placeNew, rectangleTool, selectTool, standardTools,
   textTool, viewTools,
 } from "./tools.tsx";
-export { InlineText, type InlineTextProps } from "./inline.tsx";
+export { InlineText, type InlineTextProps } from "./InlineText.tsx";
 export { CanvasIcon, type CanvasIconName } from "./icons.tsx";
 export {
   addEdges, addNodes, adoptNodes, alignNodes, copyElements, createId, distributeNodes, emptyDocument, extractElements, indexNodes, insertElements,

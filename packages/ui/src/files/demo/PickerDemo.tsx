@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { Button } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { Button } from "../../foundation/Button.tsx";
 import { FilePicker, kindOf } from "../index.ts";
 import type { FileFilter, FilePickerMode, FilePickerResult } from "../index.ts";
 import { root } from "./sample.ts";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import type { Shelf } from "./store.ts";
 
 const openFilters: readonly FileFilter[] = [

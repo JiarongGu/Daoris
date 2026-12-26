@@ -4,7 +4,7 @@ import { splitPath } from "../../developer/core/text.ts";
 import { useTerminalBuffer } from "../../developer/terminal/TerminalView.tsx";
 import { formatBytes } from "../../foundation/format.ts";
 import { sourceBeside, whereFrom } from "../shelf/names.ts";
-import type { ShelfPeek } from "../shelf/peek.tsx";
+import type { ShelfPeek } from "../shelf/PeekView.tsx";
 import type { OutputContent, OutputExtent, OutputItem } from "../types.ts";
 import type { OutputsWords } from "../words.ts";
 import { isDelivery, isLive, isOutdated } from "./gather.ts";

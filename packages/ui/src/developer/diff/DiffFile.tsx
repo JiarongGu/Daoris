@@ -1,14 +1,14 @@
 /** 一份文件的变更卡片：页眉、已看过、收起，以及没有可比内容时的各种情形。 */
-import { ChangeCount } from "../../foundation/changes.tsx";
+import { ChangeCount } from "../../foundation/Changes.tsx";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
 import { useCopy } from "../../foundation/hooks.ts";
 import { cx } from "../../foundation/utils.ts";
 import { splitHunk, type FileChange } from "../core/diff.ts";
 import { formatPatch } from "../core/patch.ts";
 import { splitPath } from "../core/text.ts";
 import { useControlled } from "../hooks/basics.ts";
-import { CodeSkeleton } from "../parts/controls.tsx";
+import { CodeSkeleton } from "../parts/Controls.tsx";
 import { Icon } from "../parts/icons.tsx";
 import { useWords } from "../words.ts";
 import { StatusMark } from "./StatusMark.tsx";
@@ -17,9 +17,9 @@ import { ThreadCard } from "./Thread.tsx";
 import "../styles/base.css";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
-import { Segments } from "../../foundation/segments.tsx";
+import { Segments } from "../../foundation/Segments.tsx";
 import { Checkbox } from "../../forms/choice/Choice.tsx";
-import { Empty } from "../../foundation/empty.tsx";
+import { Empty } from "../../foundation/Empty.tsx";
 import "../styles/diff.css";
 
 export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"> {

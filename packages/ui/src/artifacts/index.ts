@@ -5,7 +5,7 @@ export { ArtifactsProvider, artifactWords, useArtifactWords, type ArtifactsProvi
 export { englishArtifacts } from "./english.ts";
 
 /* 产物 */
-export { KindMark, useKind } from "./artifact/kind.tsx";
+export { KindMark, useKind } from "./artifact/KindMark.tsx";
 export { ArtifactCard, type ArtifactCardProps } from "./artifact/Card.tsx";
 export { ArtifactStage, RepairBox, RuntimeProblems, StageSkeleton, type ArtifactStageProps, type RuntimeProblemsProps, type StageProblem } from "./artifact/Stage.tsx";
 export { ArtifactTabs, ArtifactWorkbench, type ArtifactTabsProps, type ArtifactWorkbenchProps, type WorkbenchContext, type WorkbenchSide, type WorkbenchView } from "./artifact/Workbench.tsx";
@@ -50,4 +50,4 @@ export {
 } from "./browser/Agent.tsx";
 
 /* 数据驱动的小控件与菜单，自己组装时可用 */
-export { ControlList, controlDefault, missingControls, type Control, type ControlListProps, type ControlValue, type ControlValues } from "./core/controls.tsx";
+export { ControlList, controlDefault, missingControls, type Control, type ControlListProps, type ControlValue, type ControlValues } from "./core/Controls.tsx";

@@ -1,14 +1,14 @@
-import { Spinner } from "../../foundation/spinner.tsx";
+import { Spinner } from "../../foundation/Spinner.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
-import { Icon } from "../../foundation/icon.tsx";
-import { IconButton, TextButton } from "../../foundation/button.tsx";
+import { Icon } from "../../foundation/Icon.tsx";
+import { IconButton, TextButton } from "../../foundation/Button.tsx";
 import { useTypeahead } from "../../foundation/hooks.ts";
 import { findByPrefix } from "../../foundation/search.ts";
 import { composing, cx, mod, useControlled, useMergedRef } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
-import { Popup, type Placement } from "../core/popup.tsx";
+import { Popup, type Placement } from "../core/Popup.tsx";
 import { useWords } from "../core/words.tsx";
 import { useControl } from "../field/Field.tsx";
 import type { ControlProps } from "../field/Field.tsx";

@@ -1,16 +1,16 @@
-import { PickedBar } from "../../foundation/picked.tsx";
-import { NativeSelect } from "../../foundation/input.tsx";
+import { PickedBar } from "../../foundation/PickedBar.tsx";
+import { NativeSelect } from "../../foundation/Input.tsx";
 import { useState, type ReactNode } from "react";
-import { Button, IconButton } from "../../foundation/button.tsx";
-import { Icon, type IconName } from "../../foundation/icon.tsx";
+import { Button, IconButton } from "../../foundation/Button.tsx";
+import { Icon, type IconName } from "../../foundation/Icon.tsx";
 import { cx, type RootProps } from "../../foundation/utils.ts";
-import { Float } from "../core/float.tsx";
+import { Float } from "../core/Float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { emptyView, orderedColumns, pinOf } from "./layout.ts";
 import type { DataColumn, DataTableView, RowHeight } from "./types.ts";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
-import { CheckInput } from "../../foundation/check.tsx";
+import { CheckInput } from "../../foundation/Check.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import "../styles/table.css";
 
