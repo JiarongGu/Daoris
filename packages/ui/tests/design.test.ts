@@ -81,3 +81,11 @@ test("a component brings the sheets it draws with, and only its own group's", ()
     }
   assert.deepEqual(wrong, []);
 });
+
+test("a sheet holds rules and nothing between them", () => {
+  assert.deepEqual(sheets.filter(file => {
+    let rest = read(file), before;
+    do { before = rest; rest = rest.replace(/[^{};]*\{[^{}]*\}/g, ""); } while (rest !== before);
+    return rest.replace(/@[^{};]*;/g, "").trim() !== "";
+  }), []);
+});

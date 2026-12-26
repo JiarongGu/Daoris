@@ -154,26 +154,6 @@
 
 /* 贴在看得见的底边，滚到哪儿都够得着 */
 .du-developer-picked { position: sticky; bottom: 12px; z-index: 6; flex: none; margin: var(--du-space-1h) auto; font-family: var(--du-font); font-size: var(--du-text-xs); }
-  position: sticky;
-  bottom: 12px;
-  z-index: 6;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--du-space-1);
-  width: fit-content;
-  max-width: calc(100% - 24px);
-  margin: var(--du-space-1h) auto;
-  padding: var(--du-space-1) var(--du-space-1) var(--du-space-1) var(--du-space-3);
-  border: 1px solid var(--du-line);
-  border-radius: var(--du-radius);
-  background: var(--du-raised);
-  box-shadow: var(--du-shadow-2);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-xs);
-  white-space: nowrap;
-}
 
 .du-developer-body > .du-developer-picked { position: absolute; inset-inline: 0; margin: 0 auto; }
 .du-developer-picked small { color: var(--du-warning-ink); font-size: inherit; font-weight: var(--du-weight-normal); }

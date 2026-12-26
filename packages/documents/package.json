@@ -14,7 +14,7 @@
     "test": "node --test src",
     "typecheck": "tsc",
     "build": "node build.ts",
-    "test:package": "tsc --noEmit --strict --module nodenext --target es2022 dist/index.d.ts && node --input-type=module --eval \"import('./dist/index.js')\""
+    "test:package": "tsc --noEmit --strict --module nodenext --target es2022 --types node dist/index.d.ts && node --input-type=module --eval \"import('./dist/index.js')\""
   },
   "devDependencies": {
     "@types/node": "22.20.1",

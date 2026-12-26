@@ -8,7 +8,7 @@ import type { Attempt } from "./core/loops.ts";
 import type { CarryWay } from "./core/carry.ts";
 import type { RelayNext, RelayStep } from "./switching/Relay.tsx";
 
-interface Span { d: number; h: number; m: number; s: number }
+export interface Span { d: number; h: number; m: number; s: number }
 const week = ["日", "一", "二", "三", "四", "五", "六"];
 const ordered = (days: readonly Weekday[]) => [...days].sort((a, b) => (a + 6) % 7 - (b + 6) % 7);
 

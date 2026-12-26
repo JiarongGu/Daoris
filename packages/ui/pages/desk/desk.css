@@ -1,5 +1,5 @@
-/* 只管摆放：示例占多高，几份交付在面板里怎么留白。颜色和字都来自组件库。 */
-.desk { height: calc(100dvh - 2 * clamp(12px, 2vw, 26px)); min-height: 540px; border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); overflow: hidden; }
+/* 只管摆放：示例占满一屏，几份交付在面板里怎么留白。颜色和字都来自组件库。 */
+.desk { height: 100dvh; min-height: 540px; overflow: hidden; }
 .desk-page { display: grid; align-content: start; gap: var(--du-space-4); overflow: auto; overscroll-behavior: contain; padding: var(--du-space-5) clamp(var(--du-space-4), 5%, var(--du-space-10)) var(--du-space-10); outline: none; }
 .desk-page:focus-visible { box-shadow: inset 0 0 0 2px var(--du-accent-line); }
 .desk-page > * { min-width: 0; }
