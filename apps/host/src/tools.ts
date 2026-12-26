@@ -1,7 +1,7 @@
 // The two tools an agent in a room has: ask a colleague, and keep something in mind. An MCP server in this process, on the
 // loopback address. Orca hands its address and token to each maker's program.
 import type { Hands, Turn } from '@daoris/character'
-import { giveSessionTools, SessionMcpTools } from '@daoris/refs/orca'
+import { giveSessionTools, normalizeToolInput, SessionMcpTools, type Approval, type Item } from '@daoris/refs/orca'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
@@ -10,6 +10,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 
 const NAME = 'daoris'
 /** Codex gives a tool a minute. A colleague may need longer, so before that the agent is told to ask on. */
@@ -56,8 +57,31 @@ const TOOLS = [
   }
 ]
 
-/** Whether an agent asks leave to use one of these. Makers put the server's name before the tool's in their own ways. */
-export const isOwnTool = (name: string | undefined): boolean => TOOLS.some((tool) => name !== undefined && new RegExp(`(^|_)${NAME}_+${tool.name}$`).test(name))
+const record = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+
+/** Whether a call is of one of these. A maker writes the server and the tool as one name, each in its own way, and Grok calls
+ *  every server's tools through one of its own. Some let the agent put a title for the name, so the input has to fit as well. */
+function isOwnCall(name: string, input: unknown): boolean {
+  const through = name === 'use_tool' ? record(input) : undefined
+  const given = Object.keys(record(through ? through.arguments : input))
+  return TOOLS.some(({ name: tool, inputSchema: { properties, required } }) => {
+    const names = through ? [`${NAME}__${tool}`] : [`mcp__${NAME}__${tool}`, `${NAME}/${tool}`, `${NAME}_${tool}`]
+    return names.includes(String(through ? through.tool_name : name)) && given.every((key) => key in properties) && required.every((key) => given.includes(key))
+  })
+}
+
+/** Whether an agent asks leave to use one of these, whatever other servers call their tools. Claude names the tool in its
+ *  question. The others' is told by the calls running in the same turn that have what the question shows, a name or an input:
+ *  all of them must be of these. */
+export function isAboutOwnTool({ turnScope, body }: Item & { body: Approval }, items: Iterable<Item>): boolean {
+  const input = normalizeToolInput(body.detail)
+  if (body.toolName && isOwnCall(body.toolName, input)) return true
+  const shown = [...items].flatMap(({ turnScope: at, body: call }) => {
+    if (call.kind !== 'tool-call' || call.state !== 'running' || at?.turnItemId !== turnScope?.turnItemId) return []
+    return call.name === (body.toolName ?? body.title) || (body.detail !== null && isDeepStrictEqual(call.input, input)) ? [call] : []
+  })
+  return shown.length > 0 && shown.every(({ name, input }) => isOwnCall(name, input))
+}
 
 type Lent = { turn: Turn; hands: Hands }
 

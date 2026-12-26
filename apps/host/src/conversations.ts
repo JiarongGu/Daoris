@@ -113,7 +113,7 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
     },
     async send({ sessionId, text }: { sessionId: string; text: string }) {
       const body = structuredAgentSessionSendBody(text, [])
-      return value(await host.send(CALLER, { envelope: envelope(sessionId, 'agentSession.send', { body }), body }))
+      return value(await host.send(CALLER, { envelope: envelope(sessionId, 'agentSession.send', { body }), body, userSend: true }))
     },
     async cancel({ sessionId }: { sessionId: string }) {
       return value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', {}) }))
@@ -139,10 +139,11 @@ export async function openConversations({ data, state, commands }: OpenOptions) 
         agent: provider,
         workspace: location.workspaceId
       })),
-    /** `asking` is about every open question of the conversation, not only the ones in the event. */
+    /** `asking` is about every open question of the conversation, not only the ones in the event. Each subscription is one of
+     *  its own: Orca drops an earlier one of the same id. */
     subscribe(sessionId: string, emit: (event: ConversationEvent, asking: Asking) => void) {
       const follow = followQuestions()
-      return host.subscribe({ id: `daoris:${sessionId}`, sessionId, emit: (event) => emit(event, follow(event)) })
+      return host.subscribe({ id: `daoris:${sessionId}:${randomUUID()}`, sessionId, emit: (event) => emit(event, follow(event)) })
     },
     async close() {
       await stopStructuredAgentSessionRuntime({ trigger: 'quit' })

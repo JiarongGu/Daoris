@@ -21,7 +21,7 @@ export type Location = {
   workspaceId: string
   workspaceKind: 'git-worktree' | 'folder'
 }
-export type SendBody = { kind: 'message'; role: 'user'; blocks: readonly unknown[] }
+export type SendBody = { kind: 'message'; role: 'user'; blocks: readonly { type: string; text?: string }[] }
 
 /** `intent` is missing from what neither allows nor refuses the one thing asked, such as stopping the turn. */
 export type PromptOption = {
@@ -61,10 +61,12 @@ export type Journal = { items: readonly Item[]; submissions: readonly Submission
 /** What is new, and what is gone since the last. */
 type Rows = Journal & { removedItemIds: readonly string[] }
 export type HistoryPage = Rows & { hasOlder: boolean }
-/** Something sent that waits for the turn before it to end. A `returned` one waits for a person instead. */
-export type QueuedMessage = { messageId: string; body: SendBody; state: 'waiting' | 'returned'; paused?: true }
+
+/** Something sent that waits for the turn before it to end. A `returned` one waits for a person, and so does all that waits
+ *  when an agent was stopped or its turn failed. */
+type Queued = { messageId: string; body: SendBody; state: 'waiting' | 'returned'; paused?: true; queuePaused?: boolean }
 /** The whole list, and missing where it is as it was. */
-type Queue = { queuedMessages?: readonly QueuedMessage[] | null }
+type Queue = { queuedMessages?: readonly Queued[] | null }
 
 export type ConversationEvent =
   | ({ type: 'snapshot' | 'reset'; sessionId: string; page: HistoryPage } & Queue)
@@ -98,8 +100,9 @@ export interface ConversationHost {
       options: Readonly<Record<string, string>>
     }
   ): Promise<Answer<{ sessionId: string }>>
-  /** In the middle of a turn it goes into that turn, however the agent takes it. */
-  send(caller: Caller, params: { envelope: Envelope; body: SendBody }): Promise<Answer<{ clientMessageId: string }>>
+  /** In the middle of a turn it goes into that turn, however the agent takes it. After a stop nothing that waits goes out
+   *  until something is sent as a person's. */
+  send(caller: Caller, params: { envelope: Envelope; body: SendBody; userSend?: true }): Promise<Answer<{ clientMessageId: string }>>
   cancel(caller: Caller, params: { envelope: Envelope }): Promise<Answer<unknown>>
   respondToPrompt(
     caller: Caller,
@@ -113,6 +116,15 @@ export interface ConversationHost {
   /** Not `ok` when the caller's place in the conversation is gone; the page is the newest either way. */
   history(request: { sessionId: string; direction: 'tail'; limit?: number }): Promise<{ ok: boolean; page: HistoryPage }>
 }
+
+/** The one that is open. */
+export declare function getStructuredAgentSessionHost(): ConversationHost | null
+/** Takes back, for good, what waits in a conversation's queue and matches, and says what that was. */
+export declare function withdrawUnsettledQueuedMessages(
+  host: ConversationHost,
+  sessionId: string,
+  options: { matches(waiting: Queued): boolean }
+): Promise<Queued[]>
 
 /** The program each agent is started with, where the person names one. */
 export type CommandSettings = { agentCmdOverrides: Readonly<Record<string, string>> }

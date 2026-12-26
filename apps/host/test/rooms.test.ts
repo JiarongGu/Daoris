@@ -1,12 +1,14 @@
 // Companions at work in a room, on agents of different makers, as a window would have them: over the host's own input and output.
 import assert from 'node:assert/strict'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test, type TestContext } from 'node:test'
 import { lines, openHost, place, until } from './host.ts'
 
 const env = (at: (...path: string[]) => string) => ({
   STAND_IN_SCRIPT: join(import.meta.dirname, 'notice.mjs'),
-  STAND_IN_LOG: at('log.jsonl')
+  STAND_IN_LOG: at('log.jsonl'),
+  STAND_IN_BROKEN: at('broken')
 })
 
 /** Wren and Kai, a role for each maker, and a dinner: a project with no folder. */
@@ -88,23 +90,65 @@ test('a convention told to one maker\'s agent is used by the next one\'s, and af
   await host.close()
 })
 
+test('an agent that did not start knows who it is once it does, and all that was said', { timeout: 60_000 }, async (t) => {
+  const { at, host, wren, role, log } = await house(t, 'broken')
+  writeFileSync(at('broken'), '')
+  const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('codex') }] })
+  await host.call('room.say', { room, text: 'Write a notice for the dinner.' })
+  await until('the failure', () => host.notices.find(({ params }) => params.message?.failed))
+  rmSync(at('broken'))
+  await host.call('room.say', { room, text: 'It is installed now.' })
+  await said(host, room, /Dinner on Saturday/)
+  assert.match(log()[0].heard, /Who you are: Wren[^]*Write a notice for the dinner\.[^]*It is installed now\.$/)
+  await host.close()
+})
+
+describe('leave for a tool', { concurrency: true, timeout: 60_000 }, () => {
+  for (const agent of ['grok', 'opencode', 'codex', 'claude']) test(`${agent}: the person is not asked about the room's own, and is about another server's of the same name`, async (t) => {
+    const { host, wren, role } = await house(t, `tools-${agent}`)
+    const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role(agent) }] })
+    const asked = () => host.notices.filter(({ method, params }) => method === 'person.waiting' && params.waiting.length)
+    await host.call('room.say', { room, text: 'I like dates in full.' })
+    await said(host, room, /I will/)
+    assert.deepEqual(asked(), [])
+    await host.call('room.say', { room, text: 'Look it up.' })
+    const [{ seq, options }] = (await until('the person to be asked', () => asked()[0])).params.waiting
+    await host.call('person.answer', { question: seq, choice: options.find(({ label }: any) => /Deny|Reject/.test(label)).id })
+    await said(host, room, /^refused$/)
+    await host.close()
+  })
+})
+
 describe('in the middle of a turn', { concurrency: true, timeout: 60_000 }, () => {
-  for (const killed of [false, true]) test(`words said while an agent waits for leave are answered besides${killed ? ', also by a host killed before they reached it' : ''}`, async (t) => {
-    const { open, host: first, wren, kai, role, log } = await house(t, `besides-${killed}`)
-    const writes = await role('claude')
+  // What an agent cannot take yet waits in Orca's queue. It reaches the agent once, whatever comes first.
+  for (const [agent, fate] of [['codex', 'answered'], ['grok', 'killed'], ['claude', 'stopped'], ['codex', 'failed'], ['grok', 'failed'], ['claude', 'cancelled']] as const) test(`words said while ${agent} waits for leave, and is then ${fate}`, async (t) => {
+    const { open, host: first, wren, kai, role, log } = await house(t, `waits-${fate}-${agent}`)
+    const writes = await role(agent)
     const { id: room, seats } = await first.call('room.open', { seats: [{ companion: wren, role: writes }, { companion: kai, role: writes }] })
-    const to = [seatOf(seats, 'Wren')]
-    await first.call('room.say', { room, text: 'Write a notice for the dinner. Put it up.', to })
+    const say = async (host: Host, text: string) => (await host.call('room.say', { room, text, to: [seatOf(seats, 'Wren')] })).seq
+    await say(first, fate === 'failed' ? 'Fail it.' : 'Write a notice for the dinner. Put it up.')
     await until('the question', () => first.notices.some(({ method }) => method === 'person.waiting'))
-    await first.call('room.say', { room, text: 'Check it.', to })
+    const seq = await say(first, 'Check it.')
     const { seats: now } = await first.call('room.read', { room })
     for (let waits; !waits?.length; ) waits = (await first.call('agentSession.history', { sessionId: now[0].session })).queuedMessages
-    if (killed) await first.kill()
-    const host = killed ? await open() : first
-    const [{ seq: question, options }] = (await host.call('person.waiting')).waiting
-    await host.call('person.answer', { question, choice: options.find(({ label }: any) => label === 'Deny').id })
-    assert.equal((await said(host, room, /Checked/)).text, 'Dinner on Saturday the 3rd. It is not up.\n\nChecked: I have not seen it.')
-    assert.equal(log().filter(({ heard }) => heard?.endsWith('Check it.')).length, 1)
+    if (fate === 'killed') await first.kill()
+    const host = fate === 'killed' ? await open() : first
+    if (fate === 'stopped') {
+      await host.call('room.stop', { seat: seatOf(seats, 'Wren') })
+      const { unheard } = (await until('it to have stopped', () => host.notices.find(({ params }) => params.message?.stopped))).params.message
+      assert.deepEqual(unheard, [seq])
+      await say(host, 'What day is the dinner?')
+      await said(host, room, /Dinner on Saturday the 3rd\.$/)
+    } else {
+      const [{ seq: question, options }] = (await host.call('person.waiting')).waiting
+      if (fate === 'cancelled') await host.call('agentSession.cancel', { sessionId: now[0].session })
+      else await host.call('person.answer', { question, choice: options.find(({ label }: any) => /Deny|Reject/.test(label)).id })
+      if (fate === 'failed') await until('the failure', () => host.notices.find(({ params }) => params.message?.failed))
+      else if (fate !== 'cancelled') await said(host, room, /^Dinner on Saturday the 3rd\. It is not up\.$/)
+      if (fate !== 'killed') assert.equal((await said(host, room, /^Checked: /)).re, seq)
+    }
+    assert.equal(log().filter(({ heard }) => heard?.includes('Check it.')).length, 1)
+    assert.deepEqual((await host.call('agentSession.history', { sessionId: now[0].session })).queuedMessages ?? [], [])
     await host.close()
   })
 

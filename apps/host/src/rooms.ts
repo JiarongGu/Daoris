@@ -12,29 +12,6 @@ type Notify = (method: string, params: object) => void
 
 const line = ({ seq, at, from, re, body }: Message) => ({ seq, at, from, re, ...(body as Said) })
 
-/** Everybody who follows a conversation hears it from one subscription: Orca has a place for one of ours only. Whoever
- *  joins gets the present state, and the others get it again. */
-export function shareSubscriptions(subscribe: Conversations['subscribe']): Conversations['subscribe'] {
-  const followed = new Map<string, { hear: Set<Parameters<typeof subscribe>[1]>; end(): void }>()
-  return async (sessionId, emit) => {
-    const one = followed.get(sessionId) ?? { hear: new Set(), end() {} }
-    followed.set(sessionId, one)
-    one.hear.add(emit)
-    const leave = () => {
-      if (!one.hear.delete(emit) || one.hear.size) return
-      followed.delete(sessionId)
-      one.end()
-    }
-    try {
-      one.end = await subscribe(sessionId, (...told) => one.hear.forEach((each) => each(...told)))
-    } catch (error) {
-      leave()
-      throw error
-    }
-    return leave
-  }
-}
-
 export function openRooms({ data, conversations, notify }: { data: string; conversations: Conversations; notify: Notify }) {
   const memory = openMemory(join(data, 'memory.db'))
   const tools = openTools(data)

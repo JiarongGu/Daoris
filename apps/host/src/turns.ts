@@ -2,11 +2,13 @@
 import { Stopped, type Answer as Settled, type Line, type Option, type Reply, type RunTurn, type Turn } from '@daoris/character'
 import {
   agentSessionSendBodyFingerprint,
+  getStructuredAgentSessionHost,
   structuredAgentSessionRefusalLine,
   structuredAgentSessionSendBody,
   structuredAgentSessionSendTurn,
   structuredAgentSessionTurnFailureLine,
   structuredAgentSessionTurnReply,
+  withdrawUnsettledQueuedMessages,
   type Approval,
   type ConversationEvent,
   type Item,
@@ -19,10 +21,13 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import type { Asking } from './questions.ts'
-import { isOwnTool, type openTools } from './tools.ts'
+import { isAboutOwnTool, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
 const STOPPING = 10_000
+
+/** One message to the agent. `reached` is called once, when the agent has it, and `missed` if it never will. */
+type Told = { clientMessageId: string; fingerprint: string; here: boolean; reached(): void; missed(error: Error): void }
 
 export type Writing = { room: number; seat: number; session: string; text: string }
 
@@ -37,19 +42,28 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
   return async (turn, hands) => {
     if (turn.model) throw new Error(`${turn.maker} cannot be told which model to use yet`)
     const sessionId = turn.session ?? (await open(turn))
-    if (turn.session === undefined) hands.session(sessionId)
-
-    /** The turns that were over before this one began. */
-    let past: Set<string> | undefined
     const items = new Map<string, Item>()
     const submissions = new Map<string, Submission>()
     let about: Asking = { mayChange: [], commands: {} }
     const asking = new Map<string, AbortController>()
-    const sent: { clientMessageId: string; fingerprint: string }[] = []
-    let sending = 0
+    /** What it was told and has not answered yet, in order. */
+    const told: Told[] = []
+    /** What its answer comes to so far, by the turns of its own it took. */
+    const answer = new Map<string, string>()
+    let soFar = ''
+    /** What waits in Orca's queue and will not go out by itself, by its id. */
+    let held: ReadonlySet<string> = new Set()
+    /** While a message is being handed to Orca, or taken back from it, nothing can be said of where the turn stands. */
+    let busy = 0
+    let ended = false
     const { promise: over, resolve, reject } = Promise.withResolvers<Reply>()
     // It may be over before anything waits for it.
     over.catch(() => {})
+    const end = (how: Reply | Error) => {
+      ended = true
+      if (how instanceof Error) reject(how)
+      else resolve(how)
+    }
 
     const unsubscribe = await conversations.subscribe(sessionId, (event, asking) => {
       about = asking
@@ -57,90 +71,135 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
     })
     const release = tools.lend(sessionId, { turn, hands })
     const onAbort = () => {
-      if (!(turn.signal.reason instanceof Stopped)) return reject(turn.signal.reason)
+      if (!(turn.signal.reason instanceof Stopped)) return end(turn.signal.reason)
       conversations.cancel({ sessionId }).catch((error) => console.error('stopping an agent failed', error))
-      setTimeout(() => resolve({ text: written().join('\n\n') }), STOPPING).unref()
+      setTimeout(() => end({ text: soFar }), STOPPING).unref()
     }
     try {
+      // What Orca still holds of these words, since the agent was stopped or cut off before it had them, is told now and only
+      // now. What somebody typed into the conversation itself stays where it is.
+      const words = [...turn.lines.map((line) => spoken([line])), ...(turn.question ? [asked(turn.question)] : [])]
+      if (turn.session !== undefined) await takeBack(({ body }) => words.some((one) => body.blocks.map(({ text }) => text).join('').includes(one)))
       turn.signal.throwIfAborted()
       turn.signal.addEventListener('abort', onAbort, { once: true })
-      await say(wordsFor(turn))
-      hands.listen((lines) => say(spoken(lines)))
+      tell(wordsFor(turn), () => {
+        hands.session(sessionId)
+        hands.listen((lines) => new Promise((reached, missed) => tell(spoken(lines), reached, missed)))
+      }, (error) => {
+        if (!turn.signal.aborted) end(error)
+      })
       return await over
     } finally {
+      ended = true
       turn.signal.removeEventListener('abort', onAbort)
       for (const question of asking.values()) question.abort()
+      for (const one of told) if (!one.here) one.missed(new Error('the turn was over before the agent had this'))
       unsubscribe()
       release()
     }
 
-    async function say(text: string): Promise<void> {
-      sending++
-      try {
-        const { clientMessageId } = await conversations.send({ sessionId, text })
-        sent.push({ clientMessageId, fingerprint: agentSessionSendBodyFingerprint(sessionId, structuredAgentSessionSendBody(text, [])) })
-      } finally {
-        sending--
-        settle()
+    function takeBack(matches: Parameters<typeof withdrawUnsettledQueuedMessages>[2]['matches']) {
+      return withdrawUnsettledQueuedMessages(getStructuredAgentSessionHost()!, sessionId, { matches })
+    }
+
+    function tell(text: string, reached: () => void, missed: (error: Error) => void): void {
+      if (ended || turn.signal.aborted) return missed(new Error('the turn is over'))
+      busy++
+      conversations
+        .send({ sessionId, text })
+        .then(({ clientMessageId }) => {
+          const fingerprint = agentSessionSendBodyFingerprint(sessionId, structuredAgentSessionSendBody(text, []))
+          told.push({ clientMessageId, fingerprint, here: false, reached, missed })
+        })
+        .catch(missed)
+        .finally(() => {
+          busy--
+          settle()
+        })
+    }
+
+    /** The agent is done with all it had. What has not reached it is taken back and gets a turn of its own, unless Orca has let
+     *  it go by now. */
+    async function pass(error?: Error): Promise<void> {
+      if (told.length) {
+        busy++
+        const back = await takeBack(({ messageId }) => told.some((one) => one.clientMessageId === messageId))
+        busy--
+        if (ended) return
+        const gone = new Set([...held, ...back.map(({ messageId }) => messageId)])
+        for (const one of [...told]) {
+          if (one.here || !(gone.has(one.clientMessageId) || turn.signal.aborted)) continue
+          told.splice(told.indexOf(one), 1)
+          one.missed(error ?? new Error('the turn was over before the agent had this'))
+        }
       }
+      const text = wholeOf(answer)
+      if (!told.length && !busy) return end(error ?? { text, choice: chosen([...answer.values()].at(-1) ?? '', turn.question?.options) })
+      hands.answered(error?.message ?? text, error && true)
+      answer.clear()
+      soFar = ''
+      settle()
     }
 
     function take(event: ConversationEvent): void {
-      if (event.type === 'end') return reject(new Error('the conversation was closed'))
+      if (event.type === 'end') return end(new Error('the conversation was closed'))
       if ('page' in event) {
         items.clear()
         submissions.clear()
       }
-      const told = 'page' in event ? event.page : event.batch
+      const news = 'page' in event ? event.page : event.batch
       for (const itemId of 'batch' in event ? event.batch.removedItemIds : []) items.delete(itemId)
-      for (const item of told.items) items.set(item.itemId, item)
-      for (const submission of told.submissions) submissions.set(submission.clientMessageId, submission)
-      if (!past) {
-        past = new Set(told.items.flatMap(({ itemId, body }) => (body.kind === 'turn' && body.state !== 'running' ? itemId : [])))
-        // Words that still waited when Daoris was closed go out after ours, and their answer belongs to this turn.
-        for (const { messageId, body, state, paused } of event.queuedMessages ?? []) {
-          if (state === 'waiting' && !paused) sent.push({ clientMessageId: messageId, fingerprint: agentSessionSendBodyFingerprint(sessionId, body) })
-        }
+      for (const item of news.items) items.set(item.itemId, item)
+      for (const submission of news.submissions) submissions.set(submission.clientMessageId, submission)
+      if (event.queuedMessages !== undefined) {
+        held = new Set(event.queuedMessages?.flatMap(({ messageId, state, paused, queuePaused }) => (state === 'returned' || paused || queuePaused ? messageId : [])))
       }
       hands.sign([...items.values()].some(({ body }) => body.kind === 'tool-call' && body.state === 'running'))
-      for (const item of told.items) {
+      for (const item of news.items) {
         if (item.body.kind === 'approval' || item.body.kind === 'question') prompted(item, item.body)
       }
-      const text = written().join('\n\n')
-      if (text) writing({ room: turn.room, seat: turn.seat, session: sessionId, text })
       settle()
     }
 
-    /** Over once every message sent here was answered: in one turn or in several, as the agent takes them. */
+    /** Looks at the first of what the agent was told and has not dealt with: whether it has it, and what came of it. */
     function settle(): void {
-      if (sending || !sent.length) return
+      if (ended) return
       const rows = [...items.values()]
-      const journal = { items: rows, submissions: [...submissions.values()] }
-      const stopped = turn.signal.aborted
-      let open = rows.some(({ body }) => body.kind === 'turn' && body.state === 'running')
-      let answered = false
-      for (const send of sent) {
-        const placed = structuredAgentSessionSendTurn(journal, send)
-        if (placed.kind === 'refused') return reject(new Error(structuredAgentSessionRefusalLine(placed.rejection, turn.maker) ?? `${turn.maker} refused the message`))
-        // What still waits behind a stopped turn goes out with whatever is said next.
-        if (placed.kind === 'pending' || (placed.kind === 'unsent' && !stopped)) open = true
-        const row = placed.kind === 'turn' ? placed : placed.kind === 'shared' ? placed.turn : undefined
-        if (!row || row.turn.state === 'running') continue
-        answered = true
-        const cut = row.turn.state !== 'completed' && !row.turn.steered
-        if (stopped || !(cut || row.turn.outcome === 'failure')) continue
-        return reject(new Error(structuredAgentSessionTurnFailureLine(rows, row.itemId) ?? `${turn.maker} ${cut ? 'was cut short' : 'could not finish'}`))
+      const running = rows.some(({ body }) => body.kind === 'turn' && body.state === 'running')
+      const placed = (one: Told) => structuredAgentSessionSendTurn({ items: rows, submissions: [...submissions.values()] }, one)
+      const turnOf = (at: ReturnType<typeof placed>) => (at.kind === 'turn' ? at : at.kind === 'shared' ? at.turn : undefined)
+      const first = told[0]
+      if (busy || !first) return
+      const at = placed(first)
+      const own = turnOf(at)
+      const waits = at.kind === 'pending' || (at.kind === 'unsent' && !held.has(first.clientMessageId) && !turn.signal.aborted)
+      const open = own ? own.turn.state === 'running' : waits || (at.kind === 'shared' && running)
+      // What went into the same turn of the agent's. Once that is over, what is in its next has to wait until this answer is in
+      // the room, or it would count as answered too.
+      const together = own ? told.filter((one) => turnOf(placed(one))?.itemId === own.itemId) : at.kind === 'shared' ? [first] : []
+      for (const one of open ? told.filter((one) => ['turn', 'shared'].includes(placed(one).kind)) : together) {
+        if (!one.here) one.reached()
+        one.here = true
       }
+      if (own) answer.set(own.itemId, structuredAgentSessionTurnReply(rows, own.itemId).prose)
+      const text = wholeOf(answer)
+      if (text && text !== soFar) writing({ room: turn.room, seat: turn.seat, session: sessionId, text: (soFar = text) })
       if (open) return
-      if (!answered && !stopped) return reject(new Error(`${turn.maker} took the message back`))
-      const words = written()
-      resolve({ text: words.join('\n\n'), choice: chosen(words.at(-1) ?? '', turn.question?.options) })
-    }
 
-    /** What each turn since this one began has said. */
-    function written(): string[] {
-      const rows = [...items.values()]
-      return rows.flatMap(({ itemId, body }) => (body.kind === 'turn' && !past?.has(itemId) && structuredAgentSessionTurnReply(rows, itemId).prose) || [])
+      let why: string | undefined
+      told.splice(0, together.length)
+      if (own) {
+        // Ended only to take the words that come next, it is not over yet.
+        if (own.turn.steered && told.length) return settle()
+        const cut = own.turn.state !== 'completed' && !own.turn.steered
+        if (cut || own.turn.outcome === 'failure') {
+          why = structuredAgentSessionTurnFailureLine(rows, own.itemId) ?? `${turn.maker} ${cut ? 'was cut short' : 'could not finish'}`
+        }
+      } else if (at.kind !== 'shared') {
+        why = (at.kind === 'refused' && structuredAgentSessionRefusalLine(at.rejection, turn.maker)) || `${turn.maker} did not take the message`
+        if (at.kind !== 'unsent') told.shift()!.missed(new Error(why))
+      }
+      pass(why === undefined || turn.signal.aborted ? undefined : new Error(why)).catch(end)
     }
 
     function prompted(item: Item, body: Approval | Question): void {
@@ -148,7 +207,7 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
       if (asking.has(item.itemId)) return
       const withdrawn = new AbortController()
       asking.set(item.itemId, withdrawn)
-      const settled = body.kind === 'approval' ? approve(item.itemId, body, withdrawn.signal) : choose(body, withdrawn.signal)
+      const settled = body.kind === 'approval' ? approve({ ...item, body }, withdrawn.signal) : choose(body, withdrawn.signal)
       settled
         .then((fields) => conversations.respond(body.kind, { sessionId, itemId: item.itemId, expectedRevision: items.get(item.itemId)!.revision, ...fields }))
         .catch((error) => {
@@ -156,15 +215,16 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
         })
     }
 
-    async function approve(itemId: string, { title, toolName, options, personOnly, declineFeedback }: Approval, signal: AbortSignal) {
+    async function approve(item: Item & { body: Approval }, signal: AbortSignal) {
+      const { title, toolName, options, personOnly, declineFeedback } = item.body
       const once = (intent: PromptOption['intent']) => options.find((option) => option.intent === intent)?.id
       // What these tools may do is decided where they are carried out.
-      if (isOwnTool(toolName)) return { optionId: once('allow_once') }
-      const command = about.commands[itemId]
+      if (!personOnly && isAboutOwnTool(item, items.values())) return { optionId: once('allow_once') }
+      const command = about.commands[item.itemId]
       const { choice, text } = await hands.raise(
         {
           text: command === undefined || command === title ? title : `${title} ${command}`,
-          detail: { tool: toolName, command, mayChange: about.mayChange.includes(itemId) },
+          detail: { tool: toolName, command, mayChange: about.mayChange.includes(item.itemId) },
           options: options.map(({ id, label, intent }) => ({ id, label, ...(intent === 'allow_once' || intent === 'reject_once' ? {} : { lasting: true as const }) })),
           personOnly
         },
@@ -199,6 +259,8 @@ export function runTurns({ data, conversations, tools, writing }: Rooms): RunTur
     return sessionId
   }
 }
+
+const wholeOf = (answer: Iterable<readonly [unknown, string]>): string => [...answer].map(([, words]) => words).filter(Boolean).join('\n\n')
 
 const spoken = (lines: readonly Line[]): string =>
   lines.map(({ from, to, text }) => `${from}${to ? ` (to ${to.join(', ')})` : ''}: ${text}`).join('\n\n')

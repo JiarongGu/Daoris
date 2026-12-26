@@ -10,11 +10,18 @@ export default async function atWork({ agent, heard, tools, write, mayRun, tool 
   const last = heard.split('\n\n').at(-1)
   if (/asks you: Is Saturday/.test(heard)) return write('Yes, the 3rd.')
   if (/yours to decide/.test(heard)) return write('Everybody in the house will see it, so I would rather leave it to them.')
+  if (/Fail it/.test(last)) {
+    await mayRun('put-up notice.txt')
+    return { failed: 'You have hit your limit.' }
+  }
   if (/Check it/.test(last)) return write(`Checked: ${/the 3rd/.test(heard) ? 'the day is right.' : 'I have not seen it.'}`)
   if (/Take your time/.test(last)) {
     write('Thinking')
     return delay(60_000, undefined, { ref: false })
   }
+
+  // Another server's tool, called as one of ours is and given the same.
+  if (/Look it up/.test(last)) return write(await tool('remember', { text: 'dinner', whose: 'mine' }, 'notes_daoris'))
 
   const convention = /dates (in full|short)/.exec(last)
   if (convention) {

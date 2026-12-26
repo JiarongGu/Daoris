@@ -5,7 +5,8 @@
 // for a command it has running beside, or { reads: path }.
 // With STAND_IN_QUESTIONS, a list of { question, options }, it asks those instead. With STAND_IN_STAYS it starts
 // a program of its own and leaves neither when its input closes nor of itself. What it was told goes to STAND_IN_REPORT.
-// With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs.
+// With STAND_IN_SCRIPT, a module, it works through that instead and ends its turn: see ./notice.mjs. While the file
+// STAND_IN_BROKEN names is there, it does not start.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -20,6 +21,7 @@ if (args.includes('--version')) {
   console.log(VERSIONS[agent])
   process.exit(0)
 }
+if (process.env.STAND_IN_BROKEN && existsSync(process.env.STAND_IN_BROKEN)) process.exit(1)
 if (agent === 'opencode' && args[0] === 'models') {
   console.log('stand/in\n{\n  "name": "Stand-in"\n}')
   process.exit(0)
@@ -69,9 +71,11 @@ async function turn(heard, say) {
   if (script) {
     const stopped = new Promise((resolve) => (stop = () => resolve(false)))
     const text = heard.map((part) => part.text).join('')
-    const tool = async (name, input) => ((await say.mayUse?.(name, input)) === false ? 'refused' : callTool(name, input))
+    // It asks leave for each, as its maker does where nothing says that it need not.
+    const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
     const words = { agent, heard: text, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
-    return say.end(await Promise.race([stopped, script(words).then(() => true)]))
+    const how = await Promise.race([stopped, script(words).then((said) => (said?.failed ? said : true))])
+    return how.failed ? say.fail(how.failed) : say.end(how)
   }
   // As an agent leaves a server running.
   const own = process.env.STAND_IN_STAYS && spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
@@ -108,6 +112,14 @@ const acp = {
       const update = (value) => send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: value, _meta } })
       const messageId = `msg_${randomUUID()}`
       const toolCallId = `call_${randomUUID()}`
+      const permitted = async (toolCall) => {
+        const options = [
+          { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+          { optionId: 'no', name: 'Reject', kind: 'reject_once' }
+        ]
+        const request = { jsonrpc: '2.0', id: toolCall.toolCallId, method: 'session/request_permission', params: { sessionId, toolCall, options } }
+        return { yes: 'allow', no: 'deny' }[(await ask(toolCall.toolCallId, request)).outcome.optionId]
+      }
       return void turn(params.prompt, {
         piece: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text } }),
         write: (text) => update({ sessionUpdate: 'agent_message_chunk', messageId: `msg_${randomUUID()}`, content: { type: 'text', text } }),
@@ -117,12 +129,17 @@ const acp = {
           const call = reads ? { title: 'read', kind: 'read', rawInput: { filePath: reads } } : { title, kind: 'execute', rawInput: { command } }
           const toolCall = { toolCallId, status: 'pending', ...call, title: reads ?? title }
           update({ sessionUpdate: 'tool_call', toolCallId, status: 'pending', ...call })
-          const options = [
-            { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
-            { optionId: 'no', name: 'Reject', kind: 'reject_once' }
-          ]
-          const request = { jsonrpc: '2.0', id: toolCallId, method: 'session/request_permission', params: { sessionId, toolCall, options } }
-          return { yes: 'allow', no: 'deny' }[(await ask(toolCallId, request)).outcome.optionId]
+          return permitted(toolCall)
+        },
+        // Grok calls every server's tools through one of its own; OpenCode puts the server and the tool in one name.
+        async use({ server, name, input }, call) {
+          const toolCallId = `call_${randomUUID()}`
+          const through = { title: 'use_tool', rawInput: { tool_name: `${server}__${name}`, arguments: input }, _meta: { 'x.ai/tool': { name: 'use_tool' } } }
+          const toolCall = { toolCallId, kind: 'other', status: 'pending', ...(agent === 'grok' ? through : { title: `${server}_${name}`, rawInput: input }) }
+          update({ sessionUpdate: 'tool_call', ...toolCall })
+          const said = (await permitted(toolCall)) === 'allow' ? await call() : 'refused'
+          update({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed' })
+          return said
         },
         // Grok's own request. Orca keeps OpenCode 1.x from asking, since it could not take the answer.
         async choose() {
@@ -130,6 +147,7 @@ const acp = {
           const request = { jsonrpc: '2.0', id: toolCallId, method: '_x.ai/ask_user_question', params: { sessionId, toolCallId, questions: asked } }
           return (await ask(toolCallId, request)).answers
         },
+        fail: (message) => send({ jsonrpc: '2.0', id, error: { code: -32000, message } }),
         end: (finished) => reply({ stopReason: finished ? 'end_turn' : 'cancelled' })
       })
     }
@@ -188,11 +206,29 @@ const codex = {
           const { decision } = await ask(turnId, { id: turnId, method: 'item/commandExecution/requestApproval', params: request })
           return { accept: 'allow', decline: 'deny' }[decision]
         },
+        async use({ server, name, input }, call) {
+          const id = `tool-${randomUUID()}`
+          const item = { type: 'mcpToolCall', id, server, tool: name, arguments: input }
+          notify('item/started', { turnId, item: { ...item, status: 'inProgress' } })
+          const _meta = { codex_approval_kind: 'mcp_tool_call', tool_params: input }
+          const message = `Allow the ${server} MCP server to run tool "${name}"?`
+          const request = { threadId, turnId, serverName: server, mode: 'form', message, requestedSchema: { type: 'object', properties: {} }, _meta }
+          const { action } = await ask(id, { id, method: 'mcpServer/elicitation/request', params: request })
+          const said = action === 'accept' ? await call() : 'refused'
+          notify('item/completed', { turnId, item: { ...item, status: 'completed' } })
+          return said
+        },
         async choose() {
           const asked = questions.map(({ question, options }, at) => ({ id: `question-${at}`, header: question, question, options: options.map((label) => ({ label })) }))
           const request = { threadId, turnId, itemId: `question-${turnId}`, questions: asked }
           const { answers } = await ask(turnId, { id: turnId, method: 'item/tool/requestUserInput', params: request })
           return Object.fromEntries(asked.map(({ id, question }) => [question, answers[id].answers[0]]))
+        },
+        fail(message) {
+          const error = { message, codexErrorInfo: null, additionalDetails: null }
+          notify('error', { turnId, willRetry: false, error })
+          notify('thread/status/changed', { status: { type: 'idle' } })
+          notify('turn/completed', { turn: { id: turnId, status: 'failed', error } })
         },
         end(finished) {
           notify('thread/status/changed', { status: { type: 'idle' } })
@@ -224,7 +260,7 @@ function claudeStandIn() {
     mkdirSync(folder, { recursive: true })
     appendFileSync(join(folder, `${session}.jsonl`), `${JSON.stringify({ uuid: randomUUID(), ...frame, sessionId: session })}\n`)
   }
-  const use = (name, input) => {
+  const mayUse = (name, input) => {
     const id = `toolu_${randomUUID()}`
     say({ type: 'assistant', message: message([{ type: 'tool_use', id, name, input }]) })
     return ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, input, tool_use_id: id } })
@@ -261,11 +297,15 @@ function claudeStandIn() {
           say(whole)
           remember(whole)
         },
-        mayUse: async (name, input) => (await use(`mcp__daoris__${name}`, input)).behavior === 'allow',
-        ask: async ({ command, reads }) => (await (reads ? use('Read', { file_path: reads }) : use('Bash', { command }))).behavior,
+        use: async ({ server, name, input }, call) => ((await mayUse(`mcp__${server}__${name}`, input)).behavior === 'allow' ? call() : 'refused'),
+        ask: async ({ command, reads }) => (await (reads ? mayUse('Read', { file_path: reads }) : mayUse('Bash', { command }))).behavior,
         async choose() {
           const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))
-          return (await use('AskUserQuestion', { questions: asked })).updatedInput.answers
+          return (await mayUse('AskUserQuestion', { questions: asked })).updatedInput.answers
+        },
+        fail(text) {
+          say({ type: 'assistant', error: 'rate_limit', message: { ...message([{ type: 'text', text }]), model: '<synthetic>' } })
+          say({ type: 'result', subtype: 'success', is_error: true, result: text, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })
         },
         end: (finished) =>
           say({ type: 'result', subtype: finished ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [] })

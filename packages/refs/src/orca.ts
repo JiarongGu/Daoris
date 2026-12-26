@@ -26,6 +26,9 @@ export { computeAgentSessionPayloadFingerprint } from '../../../refs/orca/src/sh
 export { createStructuredAgentSessionOperationId } from '../../../refs/orca/src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 /** A message in the form a conversation takes, and the mark it carries. */
 export { agentSessionSendBodyFingerprint, structuredAgentSessionSendBody } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-send-mutation'
+/** What was sent and still waits in a conversation's queue is taken back with these two. */
+export { getStructuredAgentSessionHost } from '../../../refs/orca/src/main/native-chat/agent-session-wire/host/structured-agent-session-registry'
+export { withdrawUnsettledQueuedMessages } from '../../../refs/orca/src/main/native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
 /** Which turn answers one thing that was sent. */
 export { structuredAgentSessionSendTurn } from '../../../refs/orca/src/shared/structured-agent-session-send-turn'
 /** What a turn said in the end. */

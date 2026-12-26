@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   // Loaded only now, after ./environment.ts has said where things are kept.
   const { FolderInUse, holdFolder } = await import('./folder.ts')
   const { openConversations } = await import('./conversations.ts')
-  const { openRooms, shareSubscriptions } = await import('./rooms.ts')
+  const { openRooms } = await import('./rooms.ts')
 
   let conversations: Conversations | undefined
   let rooms: ReturnType<typeof OpenRooms> | undefined
@@ -43,10 +43,9 @@ async function main(): Promise<void> {
   const settings = join(DATA, 'host.json')
   const { commands = {} } = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {}
   conversations = await openConversations({ data: DATA, state: STATE, commands })
-  const { create, send, cancel, respond, history, list } = conversations
-  const subscribe = shareSubscriptions(conversations.subscribe)
+  const { subscribe, create, send, cancel, respond, history, list } = conversations
   const window = new JsonRpcLineTransport(process.stdin, process.stdout)
-  rooms = openRooms({ data: DATA, conversations: { ...conversations, subscribe }, notify: (method, params) => window.notify(method, params) })
+  rooms = openRooms({ data: DATA, conversations, notify: (method, params) => window.notify(method, params) })
   const following = new Map<string, () => void>()
 
   const actions: Record<string, (params: any) => unknown> = {
@@ -59,11 +58,9 @@ async function main(): Promise<void> {
     'agentSession.history': history,
     'agentSession.list': list,
     'agentSession.subscribe': async ({ sessionId }) => {
+      const end = await subscribe(sessionId, (event, asking) => window.notify('agentSession.event', { sessionId, event, ...asking }))
       following.get(sessionId)?.()
-      following.set(
-        sessionId,
-        await subscribe(sessionId, (event, asking) => window.notify('agentSession.event', { sessionId, event, ...asking }))
-      )
+      following.set(sessionId, end)
       return {}
     },
     'agentSession.unsubscribe': ({ sessionId }) => {
