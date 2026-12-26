@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { stageProcessAddon } from './native.ts'
+import { stageNativeAddons } from './native.ts'
 import { assertReady, REPOS, readManifest, wantedVersions, workspaceMembers, type Repo } from './repos.ts'
 
 const [orca] = REPOS as [Repo, Repo]
@@ -105,7 +105,7 @@ export async function buildWithRefs({ entry, outdir }: { entry: string; outdir: 
   // The bundle is CommonJS, as Orca builds its own server; the packages around it are not.
   writeFileSync(join(outdir, 'package.json'), `${JSON.stringify({ private: true, type: 'commonjs' })}\n`)
   for (const { name, dir } of REPOS) copyFileSync(join(dir, 'LICENSE'), join(outdir, 'licenses', `${name}.txt`))
-  await stageProcessAddon(outdir)
+  await stageNativeAddons(outdir)
 
   const inputs = Object.keys(metafile.inputs)
   return {

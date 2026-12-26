@@ -71,6 +71,18 @@ export { configureWindowsShellPathHydration } from '../../../refs/orca/src/main/
 export { shareClaudeProfileHistory } from '../../../refs/orca/src/main/claude-accounts/profiles/setup/claude-profile-history'
 /** The same for Codex. */
 export { shareCodexAccountHistory } from '../../../refs/orca/src/main/codex/history/shared-store/codex-account-history-links'
+/** Finds the point saved before a turn. */
+export { rewindCheckpointStorage } from '../../../refs/orca/src/main/native-chat/checkpoints/rewind-checkpoint-storage'
+/** Where a conversation's points are kept in the project's git. */
+export { checkpointScopeRefPrefix } from '../../../refs/orca/src/main/native-chat/checkpoints/rewind-checkpoint-budget'
+/** Saves the workspace as it is, touching neither its files nor what is staged. */
+export { captureGitCheckpoint } from '../../../refs/orca/src/main/native-chat/checkpoints/git-checkpoint-capture'
+/** The submodules a point includes. */
+export { listPopulatedSubmodules } from '../../../refs/orca/src/main/native-chat/checkpoints/git-checkpoint-restore-inspect'
+/** Git, run as it runs it for these points. */
+export { runCheckpointGit } from '../../../refs/orca/src/main/native-chat/checkpoints/git-checkpoint-env'
+/** Deletes a conversation: its agent, its rows, its files and its points. */
+export { deleteOrcaChat } from '../../../refs/orca/src/main/native-chat/chat-deletion/orca-chat-delete'
 /** One host for a data folder. */
 export { acquireOrcadInstanceLock } from '../../../refs/orca/src/main/orcad/instance-lock/orcad-instance-lock'
 /** On Windows, nothing the host starts outlives it. */

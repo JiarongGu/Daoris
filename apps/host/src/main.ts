@@ -75,6 +75,9 @@ async function main(): Promise<void> {
       following.delete(sessionId)
       return {}
     },
+    'agentSession.rewindCheckpoint': conversations.previewRewind,
+    'agentSession.rewind': conversations.rewind,
+    'agentSession.delete': conversations.remove,
     'agentSession.keepWaiting': conversations.keepWaiting,
     'accounts.list': accounts.list,
     'accounts.refresh': accounts.refresh,

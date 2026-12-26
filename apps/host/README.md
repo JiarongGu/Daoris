@@ -8,7 +8,7 @@ npm test -w @daoris/host          # 打包，再测打包好的那份
 node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 ```
 
-在 Windows 上第一次打包要编一个原生模块，需要 Visual Studio 的 C++ 工具和 Python。编好会留着，Orca 的补丁变了才重编。
+在 Windows 上第一次打包要编两个原生模块，需要 Visual Studio 的 C++ 工具和 Python。编好会留着，它们的源码变了才重编。
 
 ## 怎么和它说话
 
@@ -27,6 +27,9 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | `agentSession.cancel` | `sessionId` | 中途停下 |
 | `agentSession.history`、`list` | `sessionId`，可省的 `limit`；无 | 看以前的内容，不写 `limit` 时是最近 40 条；列出会话 |
 | `agentSession.keepWaiting` | `sessionId`、`turnItemId`、`resetsAt`、`on` | 用完了在等的会话，`on` 为 `false` 时到点也不自己接着做，为 `true` 时恢复。前三样从 `agentSession.status` 里来 |
+| `agentSession.rewindCheckpoint` | `sessionId`、`itemId` | 退到这句话之前，会动哪些文件，见[退回](#退回和删除) |
+| `agentSession.rewind` | `sessionId`、`itemId`，可省的 `restoreFiles`、`seen` | 退回 |
+| `agentSession.delete` | `sessionId` | 删掉会话，连它的回退点 |
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
 
@@ -146,20 +149,28 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 强行结束后再打开，会话都在。没答完的那一轮标成 `interrupted`，没答复的询问作废，并有一句话说明停在哪。Claude 和 Codex 已经写出来的都留着；Grok、OpenCode 这类走 ACP 的，正在写的那一段只留到上一次存盘的地方，可能丢掉大半。正常关掉时哪家都不丢。它不会自己重做，等人再说一句才接着往下。用完了在等的不算，那些到点自己接着做。房间里的不用等：没做完的那一轮会用原来的会话接着做，强行结束前没答的问题还在 `person.waiting` 里。人刚答完、答复可能还没到 agent 手里就被强行结束的，会再问一次。
 
-## 回退点
+## 退回和删除
 
-每一轮开始前，Orca 把工作区的样子存进项目自己的 git 仓库，为的是能退回那一轮之前。现在只存，退回去的动作还没有接出来。存成 `refs/orca/checkpoints/<会话>/turn-<轮>` 这样的引用，两段都是哈希，`<会话>` 是会话号的 SHA-256 的前 24 位。不动分支、暂存区和文件，平常的 `git push` 也不会推出去。不是 git 仓库的目录不存。
+每一轮开始前，Orca 把工作区的样子存进项目自己的 git 仓库。`itemId` 是人说的一句话，退回就是回到说这句话之前：它和它后面的都从对话里拿掉，agent 也不再记得。`restoreFiles` 为 `true` 时文件一起退，不写就只退对话。
 
-每个会话留最近的 30 个，再多就删最旧的。道衍还没有删除会话的动作，所以不再用的会话，它的回退点要自己删。
+文件要先看再退：
+
+1. `agentSession.rewindCheckpoint` 答 `files`，每个有 `path` 和 `change`：`overwritten` 改回去，`deleted` 删掉，`brought back` 找回来。人在这之后自己改的也在里面。退不了时 `canRestoreFiles` 是 `false`，`reason` 说为什么，例如 `non-git`、`no-checkpoint`、`workspace-busy`。
+2. `agentSession.rewind` 带上它答的 `seen`。从看过到现在，文件又变了就不退，要重新看。
+
+被盖掉的还找得回来：看的时候会把当时的样子存成 `refs/orca/checkpoints/<会话>/now`，`git show <这个引用>:<文件>` 就能看，下一次看才换掉。git 忽略的文件不存也不动，也不列出来。分支和暂存区不变。Codex 很早以前开的对话退不了，会说明原因。
+
+点存成 `refs/orca/checkpoints/<会话>/turn-<轮>` 这样的引用，两段都是哈希，`<会话>` 是会话号的 SHA-256 的前 24 位。平常的 `git push` 不会推出去。不是 git 仓库的目录不存。每个会话留最近的 30 个，再多就删最旧的，删会话时一起删。
 
 ```powershell
 git for-each-ref refs/orca/checkpoints        # 看有哪些。git log --all 里也看得见
 git update-ref -d <引用的全名>                 # 删一个
-node -p "require('crypto').createHash('sha256').update('<会话号>').digest('hex').slice(0, 24)"   # 某个会话的 <会话> 那一段
 git for-each-ref --format='%(refname)' refs/orca/checkpoints | ForEach-Object { git update-ref -d $_ }   # 全删
 ```
 
-删掉以后，那几轮就退不回去了，别的不受影响。
+删掉以后，那几轮的文件就退不回去了，别的不受影响。
+
+`agentSession.delete` 停下 agent，删掉对话和它的点。那一家自己目录里的对话记录留着，工作区的文件不动。
 
 ## 测试
 

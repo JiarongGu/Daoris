@@ -100,8 +100,11 @@ export type StatusEvent =
   | { type: 'end' }
 
 type Caller = { callerKey: string }
+/** Where Orca keeps conversations and the points before their turns. */
+export type JournalDatabase = { readonly journal: unique symbol }
 export interface ConversationHost {
   readonly deps: {
+    journalDatabase: JournalDatabase
     store: {
       getConversation(sessionId: string): ConversationRecord | null
       listConversations(): ConversationRecord[]
@@ -112,6 +115,11 @@ export interface ConversationHost {
     cancel(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
     resume(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
   }
+  checkRewindCheckpoint(sessionId: string, itemId: string): Promise<{ canRestoreFiles: true } | { canRestoreFiles: false; reason: string }>
+  rewind(
+    caller: Caller,
+    params: { envelope: Envelope; itemId: string; expectedEpoch: string; restoreFiles: boolean }
+  ): Promise<Answer<{ itemId: string; epoch: string; filesRestored?: boolean; filesPartlyRestored?: { folder: string; backupDir: string } }>>
   create(
     caller: Caller,
     params: {
@@ -402,6 +410,17 @@ export declare function shareCodexAccountHistory(folders: {
   platform: NodeJS.Platform
   onWarning(error: unknown): void
 }): Promise<string>
+
+type GitTarget = { cwd: string; wslDistro: string | null }
+export declare function rewindCheckpointStorage(database: JournalDatabase): {
+  read(operation: { kind: 'lookup'; sessionId: string; itemId: string }): Promise<(GitTarget & { checkpointRef: string }) | null>
+}
+export declare function checkpointScopeRefPrefix(sessionId: string): string
+export declare function captureGitCheckpoint(target: GitTarget, ref: string): Promise<{ commitOid: string }>
+export declare function listPopulatedSubmodules(target: GitTarget): Promise<string[]>
+export declare function runCheckpointGit(target: GitTarget, args: readonly string[]): Promise<{ stdout: string }>
+/** What deleting asks of Orca's runtime. */
+export declare function deleteOrcaChat(runtime: Readonly<Record<string, unknown>>, sessionId: string): Promise<{ outcome: 'deleted' } | { outcome: 'refused'; reason: string }>
 
 /** Throws an error whose `code` is `orcad_instance_lock_held` while another process holds the folder. */
 export declare function acquireOrcadInstanceLock(

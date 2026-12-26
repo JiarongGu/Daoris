@@ -5,6 +5,7 @@ import {
   computeAgentSessionPayloadFingerprint,
   createNodeServiceEnvironment,
   createStructuredAgentSessionOperationId,
+  deleteOrcaChat,
   ensureStructuredAgentSessionHost,
   resolveStructuredAgentCommandAsync,
   setAppEnvironment,
@@ -23,6 +24,7 @@ import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { keepsAccounts, openAccounts } from './accounts.ts'
 import { followQuestions, type Asking } from './questions.ts'
+import { previewRewind } from './rewind.ts'
 
 const LOCAL = 'local'
 const CALLER = { callerKey: 'daoris' }
@@ -158,6 +160,21 @@ export async function openConversations({ data, state, commands, computer }: Ope
       }),
     /** A person's choice not to go on by itself, and to after all. */
     keepWaiting: ({ on, ...cut }: { on: boolean; sessionId: string; turnItemId: string; resetsAt: number }) => host.usageLimitContinue[on ? 'resume' : 'cancel'](cut),
+    previewRewind: ({ sessionId, itemId }: { sessionId: string; itemId: string }) => previewRewind(host, sessionId, itemId),
+    async rewind({ sessionId, itemId, restoreFiles = false, seen }: { sessionId: string; itemId: string; restoreFiles?: boolean; seen?: string }) {
+      if (restoreFiles) {
+        const now = await previewRewind(host, sessionId, itemId)
+        if (!now.canRestoreFiles) throw new Error(`the files cannot be put back: ${now.reason}`)
+        if (now.seen !== seen) throw new Error('the files are not as they were when it was shown which of them would change')
+      }
+      const { epoch } = (await host.history({ sessionId, direction: 'tail', limit: 1 })).page
+      const fields = { itemId, expectedEpoch: epoch, restoreFiles }
+      return value(await host.rewind(CALLER, { envelope: envelope(sessionId, 'agentSession.rewind', fields), ...fields }))
+    },
+    async remove({ sessionId }: { sessionId: string }) {
+      const done = await deleteOrcaChat(WITHOUT_TABS, sessionId)
+      if (done.outcome === 'refused') throw new Error(`the conversation was not deleted: ${done.reason}`)
+    },
     async close() {
       await stopStructuredAgentSessionRuntime({ trigger: 'quit' })
       await accounts.close()
@@ -167,6 +184,19 @@ export async function openConversations({ data, state, commands, computer }: Ope
 }
 
 export type Conversations = Awaited<ReturnType<typeof openConversations>>
+
+/** An Orca with no tabs, no bots and no workers, as deleting a conversation needs to see it. */
+const WITHOUT_TABS = {
+  ensureStructuredAgentSessionHost: async () => {},
+  chatTabPeople: () => [],
+  closeChatTabs: async () => ({ hostList: true }),
+  captureStructuredAgentSessionPresentation: () => ({ raw: null, saved: [] }),
+  currentLocalStructuredSessionPresentation: () => null,
+  removeCapturedStructuredSessionSavedTabs: () => {},
+  reconcileStructuredQuestionAttention: () => {},
+  getExistingOrchestrationDb: () => null,
+  bots: { list: () => [] }
+}
 
 function value<T>(answer: Answer<T>): T {
   if (answer.ok) return answer.value

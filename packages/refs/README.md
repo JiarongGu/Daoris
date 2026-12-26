@@ -11,7 +11,7 @@
 | `deps/orca`、`deps/deepseek-harness` | 它们的代码要用的第三方包，版本范围照它们的 `package.json` 写。两家要的版本不同，所以各一份 |
 | `tools/refs.ts`、`tools/restore.ts` | 下面的几条命令，和按锁定的提交取回子模块 |
 | `tools/build.ts` | 打包：照引用文件去它们的源码里取，用它们自己的别名和 Orca 自己的打包配方 |
-| `tools/native.ts` | 用 Orca 的补丁和步骤编一个 Windows 原生模块，Orca 靠它证明进程的启动时间 |
+| `tools/native.ts` | 编 Orca 要用的两个 Windows 原生模块：一个用它的补丁和步骤，证明进程的启动时间；一个用它自己的源码，说出盘符指到哪，退回文件前要问 |
 | `src/codex-home.ts` | 打包时在 Orca 管 Codex 的代码里顶替 `node:os`，见下面 |
 | [`systems.md`](systems.md) | 对照表：道衍的每个系统用哪一家的 |
 
