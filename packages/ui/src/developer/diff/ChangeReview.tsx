@@ -2,8 +2,9 @@
  * 审阅一批变更：左边文件清单，右边连着看或一份一份看，评论、取舍、已看过、结论都在一处。
  * 单键快捷键只在本部件里、且不在打字时生效；按 `?` 看全部。
  */
+import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import {
-  useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode,
+  useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode,
 } from "react";
 import { Icon } from "../parts/icons.tsx";
 import { Button, CopyButton, IconButton } from "../../foundation/button.tsx";
@@ -15,7 +16,7 @@ import { formatPatch } from "../core/patch.ts";
 import type { ReviewHandlers, ReviewThread } from "../core/review.ts";
 import { overviewOf, type DiffMode } from "../core/rows.ts";
 import { compileSearch, type Match, type SearchResult } from "../core/search.ts";
-import { clamp, type DeveloperSize } from "../core/text.ts";
+import { type DeveloperSize } from "../core/text.ts";
 import { treeOrder } from "../core/tree.ts";
 import { typing, useControlled, useLatest, useWidth } from "../hooks/basics.ts";
 import { DraftContext, useDraftStore } from "../hooks/drafts.ts";
@@ -339,17 +340,6 @@ export function ChangeReview(props: ChangeReviewProps) {
     event.stopPropagation();
   };
 
-  const resize = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    const from = event.clientX - side;
-    const target = event.currentTarget;
-    target.setPointerCapture(event.pointerId);
-    const move = (next: globalThis.PointerEvent) => setSide(clamp(next.clientX - from, 180, 480));
-    const end = () => { target.removeEventListener("pointermove", move); target.removeEventListener("lostpointercapture", end); };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("lostpointercapture", end);
-  };
-
   /* ---------- 画 ---------- */
 
   const total = useMemo(() => files.reduce((sum, file) => ({ additions: sum.additions + file.additions, deletions: sum.deletions + file.deletions }), { additions: 0, deletions: 0 }), [files]);
@@ -442,15 +432,7 @@ export function ChangeReview(props: ChangeReviewProps) {
                       <aside className="du-developer-review-list">
                         <ChangeTree files={ordered} current={current} comments={counts} viewed={viewed} onViewedChange={view} onSelect={(file) => pick(file.id)} />
                       </aside>
-                      <div
-                        className="du-developer-splitter" role="separator" aria-orientation="vertical" aria-label={words.resizeList} tabIndex={0}
-                        aria-valuemin={180} aria-valuemax={480} aria-valuenow={side} onPointerDown={resize} onDoubleClick={() => setSide(272)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                          event.preventDefault();
-                          setSide((before) => clamp(before + (event.key === "ArrowRight" ? 16 : -16), 180, 480));
-                        }}
-                      />
+                      <ResizeEdge line upright className="du-developer-splitter" label={words.resizeList} value={side} min={180} max={480} onChange={setSide} onReset={() => setSide(272)} />
                     </>
                   )}
                   <div ref={setScroller} className="du-developer-review-files" data-layout={layout}>

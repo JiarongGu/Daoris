@@ -1,7 +1,7 @@
-import { useRef, type PointerEvent } from "react";
+import { type PointerEvent } from "react";
 import { Hint } from "../../foundation/hint.tsx";
 import { Icon } from "../../foundation/icon.tsx";
-import { followPointer } from "../core/drag.ts";
+import { beginDrag } from "../../foundation/drag.ts";
 import type { DataWords } from "../core/words.tsx";
 import type { PlacedColumn } from "./layout.ts";
 import { cellStyle } from "./Row.tsx";
@@ -31,7 +31,6 @@ export interface HeaderCellProps<Row> {
 
 export function HeaderCell<Row>({ place, id, index, active, sort, chosen, dragging, drop, onSort, onSelectAll, onMenu, onResize, onFit, onDrag, w }: HeaderCellProps<Row>) {
   const { column } = place;
-  const moved = useRef(false);
   const shared = {
     id, role: "columnheader", "aria-colindex": index + 1, className: "du-data-cell du-data-head-cell", "data-col": place.key, "data-special": place.special,
     "data-pin": place.region === "center" ? undefined : place.region, "data-edge": place.edge || undefined, "data-active": active || undefined, style: cellStyle(place),
@@ -45,31 +44,21 @@ export function HeaderCell<Row>({ place, id, index, active, sort, chosen, draggi
 
   // 拖过几个像素才算挪列，短按仍是排序。
   const grab = (event: PointerEvent<HTMLElement>) => {
-    moved.current = false;
-    if (event.button !== 0 || column.movable === false || event.pointerType === "touch") return;
-    followPointer(event, {
-      slack: 6,
-      onMove: (next) => { moved.current = true; onDrag(column.key, next); },
-      onEnd: ({ dragged, canceled }) => { if (dragged) onDrag(column.key, null, !canceled); },
-    });
+    if (column.movable === false || event.pointerType === "touch") return;
+    beginDrag(event, { threshold: 6, onMove: ({ x }) => onDrag(column.key, { clientX: x }), onEnd: (kept) => onDrag(column.key, null, kept) });
   };
 
   const stretch = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault(); event.stopPropagation();
-    const target = event.currentTarget, from = event.clientX, start = place.width;
-    const sign = place.region === "right" ? -1 : 1;
+    event.stopPropagation();
+    const start = place.width, sign = place.region === "right" ? -1 : 1;
     let width = start;
-    target.setPointerCapture(event.pointerId);
-    const move = (next: globalThis.PointerEvent) => { width = start + (next.clientX - from) * sign; onResize(column, width, false); };
-    const up = () => { target.removeEventListener("pointermove", move); target.removeEventListener("lostpointercapture", up); onResize(column, width === start ? null : width, true); };
-    target.addEventListener("pointermove", move); target.addEventListener("lostpointercapture", up);
+    beginDrag(event, { threshold: 2, cursor: "col", onMove: ({ dx }) => { width = start + dx * sign; onResize(column, width, false); }, onEnd: (kept) => onResize(column, kept && width !== start ? width : null, true) });
   };
 
   const title = <span className="du-data-head-title">{column.title}</span>;
   return <div {...shared} data-align={column.align} data-sorted={rule ? "" : undefined} data-dragging={dragging || undefined} data-drop={drop} aria-sort={rule ? (rule.direction === "asc" ? "ascending" : "descending") : sortable ? "none" : undefined}
     onContextMenu={(event) => { event.preventDefault(); onMenu(column, event.currentTarget); }}>
-    <div className="du-data-head-press" data-sortable={sortable || undefined} onPointerDown={grab} onClick={(event) => { if (!moved.current && sortable) onSort(column, event.shiftKey); }}>
+    <div className="du-data-head-press" data-sortable={sortable || undefined} onPointerDown={grab} onClick={(event) => { if (sortable) onSort(column, event.shiftKey); }}>
       {column.hint ? <Hint content={column.hint} align="start">{title}</Hint> : title}
       {rule && <span className="du-data-sort"><Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="xs" />{sort.length > 1 && <small>{sort.indexOf(rule) + 1}</small>}</span>}
     </div>

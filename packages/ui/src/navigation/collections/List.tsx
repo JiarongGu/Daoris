@@ -2,7 +2,6 @@ import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { beginDrag, edgeScroll } from "../core/drag";
 import { Ghost } from "../core/ghost";
 import { Icon } from "../../foundation/icon.tsx";
 import { composing } from "../core/keys";
@@ -20,6 +19,7 @@ import { rowHeights, Tick } from "./Tree";
 import "../core/tokens.css";
 import "./collections.css";
 import { Highlight } from "../../foundation/text.tsx";
+import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import "../core/ghost.css";
 
 export interface ListItem<T = unknown> {

@@ -2,7 +2,6 @@ import {
   createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { beginDrag, edgeScroll } from "../core/drag";
 import { Ghost } from "../core/ghost";
 import { Icon } from "../../foundation/icon.tsx";
 import { drawIcon, type IconLike } from "../core/icon";
@@ -15,6 +14,7 @@ import { Menu, MenuAt, menuPlace, MenuItem, type MenuEntryList } from "../overla
 import type { Box } from "../core/position";
 import "../core/tokens.css";
 import "../core/ghost.css";
+import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import "./tabs.css";
 
 export interface TabItem {

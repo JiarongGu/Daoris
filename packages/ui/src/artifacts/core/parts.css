@@ -20,15 +20,6 @@
 /* ---- 搜索 ---- */
 
 /* ---- 分隔 ---- */
-.du-artifacts-resizer { position: relative; z-index: 2; flex: none; outline: none; touch-action: none; }
-.du-artifacts-resizer::before { position: absolute; background-color: var(--du-line); content: ""; transition: background-color var(--du-fast), transform var(--du-fast); }
-.du-artifacts-resizer-across { width: 9px; margin-inline: calc(var(--du-space-1) * -1); cursor: col-resize; }
-.du-artifacts-resizer-across::before { inset: 0 4px; }
-.du-artifacts-resizer-down { height: 9px; margin-block: calc(var(--du-space-1) * -1); cursor: row-resize; }
-.du-artifacts-resizer-down::before { inset: 4px 0; }
-.du-artifacts-resizer:is(:hover, :focus-visible, [data-dragging])::before { background-color: var(--du-accent); }
-.du-artifacts-resizer-across:is(:focus-visible, [data-dragging])::before { transform: scaleX(3); }
-.du-artifacts-resizer-down:is(:focus-visible, [data-dragging])::before { transform: scaleY(3); }
 
 @media (forced-colors: active) {
   .du-artifacts-floating { border: 1px solid; }

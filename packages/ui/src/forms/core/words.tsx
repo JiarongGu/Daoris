@@ -23,8 +23,6 @@ const zh = {
   loading: "加载中…",
   moveUp: "上移",
   moveDown: "下移",
-  dragHandle: (name: string) => `调整 ${name} 的位置，按上下方向键移动`,
-  movedTo: (name: string, at: number, total: number) => `${name} 已移到第 ${at} 项，共 ${total} 项`,
 
   characters: (now: number, limit: number) => `已输入 ${now} 字，上限 ${limit} 字`,
   overBy: (count: number) => `超出 ${count} 字`,
@@ -223,8 +221,6 @@ const en: Words = {
   loading: "Loading…",
   moveUp: "Move up",
   moveDown: "Move down",
-  dragHandle: (name) => `Reorder ${name}. Press the up and down arrows to move it`,
-  movedTo: (name, at, total) => `${name} moved to ${at} of ${total}`,
 
   characters: (now, limit) => `${now} of ${limit} characters used`,
   overBy: (count) => `${count} over the limit`,

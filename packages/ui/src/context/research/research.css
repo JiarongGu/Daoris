@@ -9,16 +9,10 @@
 .du-context-plan { display: grid; gap: var(--du-space-half); margin-inline-start: calc(var(--du-space-1h) * -1); }
 .du-context-plan > li { position: relative; display: flex; align-items: flex-start; gap: var(--du-space-1); border-radius: var(--du-radius-sm); transition: background-color var(--du-fast); }
 .du-context-plan > li:is(:hover, :focus-within) { background-color: var(--du-hover); }
-.du-context-plan > li[data-moving] { background-color: var(--du-accent-soft); }
-.du-context-plan > li[data-drop] { box-shadow: 0 -2px var(--du-accent); }
-.du-context-plan > li[data-moving] ~ li[data-drop] { box-shadow: 0 2px var(--du-accent); }
-.du-context-grip { display: grid; flex: none; place-items: center; width: 22px; height: 38px; color: var(--du-faint); cursor: grab; opacity: 0; touch-action: none; }
-.du-context-plan > li:is(:hover, :focus-within, [data-moving]) .du-context-grip { opacity: 1; }
-[data-moving] > .du-context-grip { cursor: grabbing; }
 .du-context-plan-no { flex: none; width: 1.5em; padding-top: var(--du-space-2); color: var(--du-faint); font-variant-numeric: tabular-nums; text-align: end; }
 .du-context-plan > li > .du-foundation-button { margin: var(--du-space-2) var(--du-space-1h) 0 0; opacity: 0; }
 .du-context-plan > li:is(:hover, :focus-within) > .du-foundation-button { opacity: 1; }
-@media (hover: none) { .du-context-grip, .du-context-plan > li > .du-foundation-button { opacity: 1; } }
+@media (hover: none) { .du-context-plan > li > .du-foundation-button { opacity: 1; } }
 
 .du-context-run { display: grid; gap: var(--du-space-4); padding: var(--du-space-4) var(--du-space-5); }
 .du-context-run > header { display: grid; gap: var(--du-space-2); }

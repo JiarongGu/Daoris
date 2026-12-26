@@ -79,10 +79,10 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
     let last = base;
     let copy = false;
     trackPointer(event.nativeEvent, {
-      onMove: ({ x, y, event: native }) => {
+      onMove: ({ x, y, altKey }) => {
         if (!movable) return;
         const shift = (dayFrom(x, y) - start) * DAY_MINUTES;
-        copy = native.altKey && !side;
+        copy = altKey && !side;
         last = side === "end" ? { ...base, to: Math.max(base.from + DAY_MINUTES, base.to + shift) }
           : side === "start" ? { ...base, from: Math.min(base.to - DAY_MINUTES, base.from + shift) }
             : { ...base, from: base.from + shift, to: base.to + shift };

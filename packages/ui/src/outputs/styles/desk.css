@@ -59,7 +59,7 @@ button.du-outputs-heading:hover { color: var(--du-ink); }
 [data-place="float"][data-narrow] > .du-outputs-panel { inset: auto 0 0; width: 100%; height: min(52%, 460px); border-width: 1px 0 0; border-radius: var(--du-radius-lg) var(--du-radius-lg) 0 0; animation-name: du-outputs-lift; }
 @keyframes du-outputs-lift { from { transform: translateY(24px); opacity: 0; } }
 .du-outputs-grip { cursor: grab !important; touch-action: none; }
-:root[data-du-nav-drag] .du-outputs-grip { cursor: grabbing !important; }
+:root[data-du-drag] .du-outputs-grip { cursor: grabbing !important; }
 
 /* 收起时面板还在，只是不占地方也看不见，阅读位置跟着留下。 */
 [data-place="tucked"] > .du-outputs-panel { position: absolute; inset: 0 0 0 auto; width: min(var(--_side), 100%); visibility: hidden; pointer-events: none; }

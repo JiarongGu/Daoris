@@ -14,7 +14,8 @@ import { VideoPlayer } from "../../media/VideoPlayer.tsx";
 import { ZoomPane } from "../../media/ZoomPane.tsx";
 import { Dialog } from "../../navigation/overlay/Dialog.tsx";
 import { cx, formatBytes } from "../core/base.ts";
-import { useReorder } from "../core/reorder.ts";
+import { Grip } from "../../foundation/grip.tsx";
+import { useReorder } from "../../foundation/reorder.ts";
 import { useWords, type Words } from "../core/words.tsx";
 import { useControl, type ControlProps } from "../field/Field.tsx";
 import { InlineEdit } from "../inputs/Inline.tsx";
@@ -237,7 +238,7 @@ export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxF
         <ul {...order.box} ref={order.box.ref as never} className={layout === "grid" ? "du-forms-attach-grid" : "du-forms-attach-list"}>
           {items.map((item, at) => (
             <li key={item.id} {...order.item(at)} className="du-forms-attach-item" data-state={item.state}>
-              {onMove && !still && items.length > 1 ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size="sm" /></button> : null}
+              {onMove && !still && items.length > 1 ? <Grip {...order.handle(at)} className="du-forms-grip" /> : null}
               <button type="button" className="du-forms-attach-open" aria-label={`${words.preview} ${item.name}`} disabled={!canView(item)} onClick={() => setShown({ id: item.id, mode: "view" })}>
                 <Thumb item={item} />
               </button>
@@ -268,7 +269,6 @@ export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxF
         </ul>
       ) : null}
       {(still || !onAdd) && !items.length ? <p className="du-forms-attach-none">{words.noAttachments}</p> : null}
-      <span role="status" className="du-foundation-hidden">{order.said}</span>
       {open && (shown?.mode === "view"
         ? <AttachmentPreview items={items} current={open.id} onCurrent={(id) => setShown({ id, mode: "view" })} onClose={close} onEdit={editable(open) ? (id) => setShown({ id, mode: "edit" }) : undefined} />
         : open.kind === "image"

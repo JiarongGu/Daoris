@@ -107,11 +107,11 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
   };
   const resourceOf = (column: number) => columns[column].resource?.id;
 
-  const begin = (event: PointerEvent, first: Ghost, move: (point: ReturnType<typeof locate>, native: globalThis.PointerEvent) => Ghost, finish: (last: Ghost, moved: boolean) => void) => {
+  const begin = (event: PointerEvent, first: Ghost, move: (point: ReturnType<typeof locate>, keys: { altKey: boolean }) => Ghost, finish: (last: Ghost, moved: boolean) => void) => {
     let last = first;
     trackPointer(event.nativeEvent, {
       scroller: scroller.current,
-      onMove: ({ x, y, event: native }) => { last = move(locate(x, y), native); setGhost(last); },
+      onMove: ({ x, y, altKey }) => { last = move(locate(x, y), { altKey }); setGhost(last); },
       onEnd: (moved) => { setGhost(null); finish(last, moved); },
       onCancel: () => setGhost(null),
     });

@@ -4,6 +4,9 @@
 .du-navigation-edge:not([data-upright]) { height: 8px; cursor: row-resize; }
 .du-navigation-edge[data-upright]::before { inset-block: 0; inset-inline-start: 3px; width: 2px; }
 .du-navigation-edge:not([data-upright])::before { inset-inline: 0; inset-block-start: 3px; height: 2px; }
+.du-navigation-edge[data-line] { background: linear-gradient(var(--du-line) 0 0) center / 100% 1px no-repeat; }
+.du-navigation-edge[data-line][data-upright] { margin-inline: calc(var(--du-space-1) * -1); background-size: 1px 100%; }
+.du-navigation-edge[data-line]:not([data-upright]) { margin-block: calc(var(--du-space-1) * -1); }
 .du-navigation-edge:hover::before { background: color-mix(in srgb, var(--du-ink) 22%, transparent); }
 .du-navigation-edge[data-dragging]::before, .du-navigation-edge:focus-visible::before { background: var(--du-accent); transition-delay: 0s; }
 .du-navigation-edge:focus-visible { outline: none; }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClipboardEvent, ReactNode } from "react";
-import { Icon } from "../../foundation/icon.tsx";
 import { Button, IconButton, TextButton } from "../../foundation/button.tsx";
 import { cx, moveItem, newId, useControlled } from "../core/base.ts";
 import type { ChangeMeta, ValueChange } from "../core/base.ts";
-import { useReorder } from "../core/reorder.ts";
+import { Grip } from "../../foundation/grip.tsx";
+import { useReorder } from "../../foundation/reorder.ts";
 import { useWords } from "../core/words.tsx";
 import type { Words } from "../core/words.tsx";
 import { FieldInside, useControl } from "../field/Field.tsx";
@@ -110,7 +110,7 @@ export function ListEditor<T>(props: ListEditorProps<T>) {
           >
             {value.map((item, at) => (
               <li key={keyOf?.(item, at) ?? ids.current[at]} className="du-forms-row" {...order.item(at)}>
-                {sortable && !still ? <button {...order.handle(at)} className="du-forms-grip"><Icon name="drag" size="sm" /></button> : null}
+                {sortable && !still ? <Grip {...order.handle(at)} className="du-forms-grip" /> : null}
                 <div className="du-forms-row-body">
                   {renderItem(item, (next) => put(value.map((one, index) => (index === at ? next : one)), ids.current, "type"), { index: at, disabled: still })}
                 </div>
@@ -143,7 +143,6 @@ export function ListEditor<T>(props: ListEditorProps<T>) {
           {undo.gone ? <>{words.removed(undo.gone.name)}<TextButton onClick={undo.back}>{words.undo}</TextButton></> : null}
         </span>
       </div>
-      <span role="status" className="du-foundation-hidden">{order.said}</span>
     </div>
   );
 }

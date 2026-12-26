@@ -1,0 +1,12 @@
+.du-foundation-grip { display: grid; flex: none; place-items: center; width: 20px; height: var(--du-control-xs); border-radius: var(--du-radius-xs); color: var(--du-faint); cursor: grab; touch-action: none; }
+.du-foundation-grip:hover { background: var(--du-hover); color: var(--du-ink); }
+.du-foundation-grip:active { cursor: grabbing; }
+.du-foundation-grip:disabled { background: none; color: var(--du-faint); cursor: default; }
+.du-foundation-grip[data-quiet]:not(:focus-visible) { opacity: 0; }
+:is(li, [data-reorder]):is(:hover, :focus-within, [data-dragging]) > .du-foundation-grip[data-quiet] { opacity: 1; }
+@media (hover: none) { .du-foundation-grip[data-quiet] { opacity: 1; } }
+
+/* 正在调整先后的一列：拿起的那一行跟着指针，别的让开 */
+[data-reorder] { position: relative; }
+[data-shifting] { transition: transform var(--du-normal) var(--du-ease); }
+[data-dragging] { box-shadow: var(--du-shadow-2); }

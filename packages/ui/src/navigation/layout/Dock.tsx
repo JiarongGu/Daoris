@@ -1,6 +1,5 @@
 import { memo, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { beginDrag } from "../core/drag";
 import { Ghost } from "../core/ghost";
 import { drawIcon } from "../core/icon";
 import { composing } from "../core/keys";
@@ -16,6 +15,7 @@ import {
 import { Keeper, Outlet } from "./keeper";
 import { Split, SplitPanel } from "./Split";
 import "../core/tokens.css";
+import { beginDrag } from "../../foundation/drag.ts";
 import "./dock.css";
 
 export type DockTab = Omit<TabItem, "id">;

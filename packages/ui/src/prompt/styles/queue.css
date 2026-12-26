@@ -19,11 +19,7 @@
 .du-prompt-queued[data-lifted] { background-color: var(--du-raised); box-shadow: var(--du-shadow-2); }
 .du-prompt-queue[data-paused] .du-prompt-queued-text { color: var(--du-subtle); }
 
-.du-prompt-grip { display: grid; flex: none; place-items: center; width: 24px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: var(--du-radius-md); background: none; color: var(--du-faint); touch-action: none; }
-button.du-prompt-grip:not(:disabled) { cursor: grab; }
-button.du-prompt-grip:active:not(:disabled) { cursor: grabbing; }
-button.du-prompt-grip:focus-visible { outline: 2px solid var(--du-accent); outline-offset: -1px; }
-.du-prompt-queued[data-state="failed"] .du-prompt-grip { color: var(--du-danger); }
+.du-prompt-queued[data-state="failed"] .du-foundation-grip { color: var(--du-danger); }
 
 .du-prompt-queued-body { display: flex; align-items: baseline; flex: 1; flex-wrap: wrap; gap: 0 var(--du-space-2h); min-width: 0; }
 .du-prompt-queued-text { max-width: 100%; overflow: hidden; font-size: var(--du-text-sm); text-overflow: ellipsis; white-space: nowrap; }

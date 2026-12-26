@@ -2,13 +2,14 @@
   排在后面的话。能拖着换次序、拿回来改、现在就送、中途递过去。
   哪一条到了哪一步都由应用说，这里不自己往前推。
 */
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { announce } from "../../foundation/announce.ts";
+import { useReorder } from "../../foundation/reorder.ts";
+import { Grip } from "../../foundation/grip.tsx";
+import { useRef, useState, type ComponentPropsWithRef } from "react";
 import { IconButton, TextButton } from "../../foundation/button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/icon.tsx";
 import { Spinner } from "../../foundation/spinner.tsx";
-import { cx } from "../../foundation/utils.ts";
+import { cx, moveItem } from "../../foundation/utils.ts";
 import { untilText } from "../core/format.ts";
 import { Layer } from "../core/layer.tsx";
 import { EntryMenu } from "../parts/menu.tsx";
@@ -36,10 +37,7 @@ export interface PromptQueueProps {
 
 const movable = (item: QueuedPrompt) => item.state === "waiting" || item.state === "held" || item.state === "failed";
 
-function Row({ item, at, count, acts, reorder, lifted, onGrip, onGripKey }: {
-  item: QueuedPrompt; at: number; count: number; acts: PromptQueueProps; reorder: boolean; lifted: boolean;
-  onGrip: (event: PointerEvent<HTMLButtonElement>) => void; onGripKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
-}) {
+function Row({ item, at, acts, handle, ...rest }: { item: QueuedPrompt; at: number; acts: PromptQueueProps; handle: ComponentPropsWithRef<"button"> | undefined } & ComponentPropsWithRef<"li">) {
   const words = usePromptWords();
   const more = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -57,12 +55,9 @@ function Row({ item, at, count, acts, reorder, lifted, onGrip, onGripKey }: {
     item.to?.name, item.attachments ? words.queue.files(item.attachments) : "", state === "failed" || state === "held" ? item.problem : "",
   ].filter(Boolean);
   return (
-    <li data-id={id} data-state={state} data-lifted={lifted || undefined} className="du-prompt-queued">
-      {reorder ? (
-        <button type="button" className="du-prompt-grip" disabled={!free} aria-label={`${words.queue.move}：${item.text.slice(0, 24)}（${at + 1}/${count}）`} title={words.queue.move} onPointerDown={onGrip} onKeyDown={onGripKey}>
-          {state === "sending" || state === "steering" ? <Spinner size="sm" /> : state === "failed" ? <Icon name="alert" size="sm" /> : <Icon name="drag" size="sm" />}
-        </button>
-      ) : <span className="du-prompt-grip" aria-hidden="true">{state === "sending" || state === "steering" ? <Spinner size="sm" /> : <Icon name={state === "failed" ? "alert" : item.due ? "clock" : "layers"} size="sm" />}</span>}
+    <li {...rest} data-id={id} data-state={state} className="du-prompt-queued">
+      {handle ? <Grip {...handle}>{state === "sending" || state === "steering" ? <Spinner size="sm" /> : state === "failed" ? <Icon name="alert" size="sm" /> : undefined}</Grip>
+        : <span className="du-foundation-grip" aria-hidden="true">{state === "sending" || state === "steering" ? <Spinner size="sm" /> : <Icon name={state === "failed" ? "alert" : item.due ? "clock" : "layers"} size="sm" />}</span>}
       <span className="du-prompt-queued-body"><span className="du-prompt-queued-text">{item.text}</span>{facts.length > 0 && <small>{facts.join(" · ")}</small>}</span>
       <span className="du-prompt-queued-acts">
         {state === "failed" && acts.onRetry && <IconButton size="xs" icon="refresh" label={words.retry} action={() => acts.onRetry!(id)} />}
@@ -79,63 +74,18 @@ export function PromptQueue(props: PromptQueueProps) {
   const { items, paused, onPausedChange, onReorder, limit = 3, className } = props;
   const words = usePromptWords();
   const [open, setOpen] = useState(false);
-  const [drag, setDrag] = useState<{ id: string; order: string[]; pointer: number }>();
-  const list = useRef<HTMLOListElement>(null);
-  const refocus = useRef<string>(undefined);
-  useLayoutEffect(() => {
-    if (!refocus.current) return;
-    list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(refocus.current)}"] .du-prompt-grip`)?.focus();
-    refocus.current = undefined;
-  });
+  const folded = !open && items.length > limit + 1, shown = folded ? items.slice(0, limit) : items;
+  // 已经递过去的不能再排，也越不过去。
+  const order = useReorder<HTMLOListElement>({ count: shown.length, name: at => shown[at]!.text.slice(0, 24), movable: at => movable(shown[at]!), onMove: (from, to) => onReorder?.(moveItem(items.map(item => item.id), from, to)) });
   if (items.length === 0) return null;
-  const ids = items.map(item => item.id);
-  const byId = new Map(items.map(item => [item.id, item]));
-  // 拖的途中外面可能送走了一条，以外面的为准。
-  const order = drag ? [...drag.order.filter(id => byId.has(id)), ...ids.filter(id => !drag.order.includes(id))] : ids;
-  const folded = !open && items.length > limit + 1;
-  const shown = folded ? order.slice(0, limit) : order;
-
-  const finish = (next: string[]) => { if (next.some((id, i) => id !== ids[i])) onReorder?.(next); };
-  const shift = (id: string, by: number) => {
-    const from = ids.indexOf(id), to = from + by;
-    const other = items[to];
-    if (!other || !movable(other)) return;
-    const next = [...ids];
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    refocus.current = id;
-    finish(next);
-    announce(words.queue.moved(to + 1, ids.length));
-  };
-  const grip = (id: string) => (event: PointerEvent<HTMLButtonElement>) => {
-    // 停用的按钮在有些浏览器里仍会收到指针事件，已经递过去的不能再排。
-    if (event.button !== 0 || !movable(byId.get(id)!)) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, order: ids, pointer: event.pointerId });
-  };
-  const follow = (event: PointerEvent) => {
-    if (!drag || event.pointerId !== drag.pointer) return;
-    const rows = [...list.current?.querySelectorAll<HTMLElement>("[data-id]") ?? []];
-    const over = rows.find(row => { const box = row.getBoundingClientRect(); return event.clientY >= box.top && event.clientY < box.bottom; });
-    const target = over?.dataset.id;
-    if (!target || target === drag.id || !movable(byId.get(target)!)) return;
-    const next = order.filter(id => id !== drag.id);
-    next.splice(order.indexOf(target), 0, drag.id);
-    setDrag({ ...drag, order: next });
-  };
-  const drop = (keep: boolean) => { if (!drag) return; if (keep) finish(order); setDrag(undefined); };
   return (
     <section className={cx("du-prompt-queue", className)} aria-label={words.queue.title(items.length)} data-paused={paused || undefined}>
       <header>
         <span>{words.queue.title(items.length)}{paused && <small>{words.queue.paused}</small>}</span>
         {onPausedChange && <TextButton tone="neutral" icon={paused ? "play" : "pause"} onClick={() => onPausedChange(!paused)} className="du-prompt-link">{paused ? words.queue.resume : words.queue.pause}</TextButton>}
       </header>
-      <ol ref={list} onPointerMove={follow} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)}
-        onKeyDown={event => { if (event.key === "Escape" && drag) { event.preventDefault(); event.stopPropagation(); drop(false); } }}>
-        {shown.map((id, at) => (
-          <Row key={id} item={byId.get(id)!} at={at} count={items.length} acts={props} reorder={!!onReorder && items.length > 1} lifted={drag?.id === id} onGrip={grip(id)}
-            onGripKey={event => { if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); shift(id, event.key === "ArrowUp" ? -1 : 1); } }} />
-        ))}
+      <ol {...order.box}>
+        {shown.map((item, at) => <Row key={item.id} {...order.item(at)} item={item} at={at} acts={props} handle={onReorder && items.length > 1 ? order.handle(at) : undefined} />)}
       </ol>
       {(folded || (open && items.length > limit + 1)) && (
         <TextButton tone="neutral" trailing={folded ? "chevronDown" : "chevronUp"} onClick={() => setOpen(!open)} className="du-prompt-link du-prompt-queue-more">{folded ? words.queue.more(items.length - limit) : words.collapse}</TextButton>

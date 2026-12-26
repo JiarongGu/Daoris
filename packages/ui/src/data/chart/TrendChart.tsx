@@ -3,7 +3,7 @@ import { IconButton } from "../../foundation/button.tsx";
 import { startOfDay, toTime } from "../../foundation/format.ts";
 import { useControlled } from "../../foundation/hooks.ts";
 import type { Tone } from "../../foundation/utils.ts";
-import { followPointer } from "../core/drag.ts";
+import { beginDrag } from "../../foundation/drag.ts";
 import { formatDate, formatNumber } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { areaPath, clipText, linear, linePath, niceAxis, runs, textWidth, timeTicks, type Curve, type Point } from "../core/scale.ts";
@@ -128,18 +128,13 @@ export function TrendChart({ label, x, series, kind = "line", curve = "smooth", 
   };
 
   const pressed = (event: PointerEvent<HTMLDivElement>, px: number) => {
-    if (event.button !== 0 || px < left - 8) return;
-    const start = nearest(px), target = event.currentTarget, edge = event.clientX - px;
+    if (px < left - 8) return;
+    const start = nearest(px);
     let swept: IndexRange | null = null;
-    followPointer(event, {
-      slack: 5,
-      onMove: (next) => { if (onRangeChange) setSweep(swept = [start, nearest(next.clientX - edge)]); },
-      onEnd: ({ dragged, canceled, event: last }) => {
-        setSweep(null);
-        if (canceled) return;
-        if (swept) settle(swept);
-        else if (!dragged && target.contains(last.target as Node)) onPointOpen?.(start);
-      },
+    beginDrag(event, {
+      threshold: 5, onPress: () => onPointOpen?.(start),
+      onMove: ({ dx }) => { if (onRangeChange) setSweep(swept = [start, nearest(px + dx)]); },
+      onEnd: (kept) => { setSweep(null); if (kept && swept) settle(swept); },
     });
   };
 

@@ -1,10 +1,10 @@
+import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import { useFileWords } from "../../files/words.ts";
 import { InlineEdit } from "../../forms/inputs/Inline.tsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useAct } from "../core/act.ts";
 import { findVersion } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useCopy, useElementSize, announce, type IconSource } from "../core/foundation.ts";
-import { Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { Artifact, ArtifactSummary, ArtifactVersion } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -253,7 +253,7 @@ export function ArtifactWorkbench({
         </div>
         {openSide && (
           <>
-            {wide && <Resizer label={t.workbench.resizeSide} side="right" value={sideWidth} min={240} max={Math.max(280, Math.min(560, (size?.width ?? 900) - 360))} initial={300} onChange={setSideWidth} />}
+            {wide && <ResizeEdge line label={t.workbench.resizeSide} upright way={-1} value={sideWidth} min={240} max={Math.max(280, Math.min(560, (size?.width ?? 900) - 360))} onReset={() => setSideWidth(300)} onChange={setSideWidth} />}
             <aside aria-label={openSide.label} className="du-artifacts-workbench-side" style={wide ? { width: sideWidth } : undefined}
               onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented && !isComposing(event)) { event.preventDefault(); showSide(null); } }}>
               <header>

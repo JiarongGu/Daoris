@@ -1,44 +1,59 @@
-import type { PointerEvent as ReactPointerEvent } from "react";
+import "./drag.css";
 
-export interface DragPoint { x: number; y: number; dx: number; dy: number }
+export interface DragPoint { x: number; y: number; dx: number; dy: number; /** Held to carry a copy. */ altKey: boolean }
 export interface DragOptions {
   /** How far the pointer goes before a press becomes a drag. */
   threshold?: number;
   cursor?: "col" | "row" | "grab" | "move";
+  /** `hold` waits for a finger to rest first, so that a finger that moves at once scrolls the page. For a handle made for dragging, `now`. */
+  touch?: "now" | "hold";
   onStart?: (at: DragPoint) => void;
   onMove: (at: DragPoint) => void;
   /** `kept` is false when Escape, a lost pointer or a window that went away called it off. */
   onEnd: (kept: boolean, at: DragPoint) => void;
+  /** Let go before it became a drag. */
+  onPress?: (at: DragPoint) => void;
 }
 
-/** One press followed until it ends. Moves are answered once a frame, Escape calls it off, and the click a drag ends in is swallowed. */
-export function beginDrag(event: ReactPointerEvent<Element>, { threshold = 4, cursor = "grab", onStart, onMove, onEnd }: DragOptions) {
-  if (event.button !== 0 || !event.isPrimary) return;
-  const { clientX, clientY, pointerId } = event, root = document.documentElement;
-  let started = false, frame = 0, at: DragPoint = { x: clientX, y: clientY, dx: 0, dy: 0 };
+/** How long a finger rests before it lifts what is under it. */
+const rest = 260;
+
+/** One press followed until it ends. Moves are answered once a frame, Escape calls it off, and the click a drag ends in is swallowed. Returns the way to call it off from outside. */
+export function beginDrag(event: Pick<PointerEvent, "altKey" | "button" | "isPrimary" | "clientX" | "clientY" | "pointerId" | "pointerType">, { threshold = 4, cursor = "grab", touch = "now", onStart, onMove, onEnd, onPress }: DragOptions): () => void {
+  if (event.button !== 0 || !event.isPrimary) return () => undefined;
+  const { clientX, clientY, pointerId } = event, root = document.documentElement, waits = touch === "hold" && event.pointerType === "touch";
+  let started = false, over = false, frame = 0, at: DragPoint = { x: clientX, y: clientY, dx: 0, dy: 0, altKey: event.altKey };
   const start = () => {
     started = true;
-    root.dataset.duNavDrag = cursor;
+    root.dataset.duDrag = cursor;
     onStart?.(at);
   };
+  const hold = waits ? setTimeout(start, rest) : undefined;
   const move = (next: PointerEvent) => {
     if (next.pointerId !== pointerId) return;
-    at = { x: next.clientX, y: next.clientY, dx: next.clientX - clientX, dy: next.clientY - clientY };
+    at = { x: next.clientX, y: next.clientY, dx: next.clientX - clientX, dy: next.clientY - clientY, altKey: next.altKey };
     if (!started) {
-      if (Math.hypot(at.dx, at.dy) < threshold) return;
+      const far = Math.hypot(at.dx, at.dy);
+      if (waits) { if (far > 8) end(false); return; }
+      if (far < threshold) return;
       start();
     }
     frame ||= requestAnimationFrame(() => { frame = 0; onMove(at); });
   };
   const end = (kept: boolean) => {
+    if (over) return;
+    over = true;
+    clearTimeout(hold);
     cancelAnimationFrame(frame);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", lost);
     window.removeEventListener("keydown", key, true);
     window.removeEventListener("blur", away);
-    if (!started) return;
-    delete root.dataset.duNavDrag;
+    window.removeEventListener("touchmove", still);
+    window.removeEventListener("contextmenu", quiet, true);
+    if (!started) { if (kept) onPress?.(at); return; }
+    delete root.dataset.duDrag;
     if (kept) onMove(at);
     onEnd(kept, at);
     const swallow = (click: Event) => { click.stopPropagation(); click.preventDefault(); };
@@ -54,12 +69,18 @@ export function beginDrag(event: ReactPointerEvent<Element>, { threshold = 4, cu
     next.stopPropagation();
     end(false);
   };
+  // A finger that carries something does not scroll the page, and a long press does not open the page's menu.
+  const still = (next: TouchEvent) => { if (started && next.cancelable) next.preventDefault(); };
+  const quiet = (next: Event) => { if (waits) next.preventDefault(); };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", lost);
   window.addEventListener("keydown", key, true);
   window.addEventListener("blur", away);
-  if (!threshold) start();
+  window.addEventListener("touchmove", still, { passive: false });
+  window.addEventListener("contextmenu", quiet, true);
+  if (!threshold && !waits) start();
+  return away;
 }
 
 /** Scrolls a box while a drag rests near its edge, faster the nearer it is. `after` hears of each step, since what is under the pointer changed. */

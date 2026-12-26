@@ -33,10 +33,5 @@
 .du-navigation-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--du-ink) 20%, transparent) transparent; }
 
 /* 拖动时指针不变形，内嵌页面不抢走移动 */
-[data-du-nav-drag], [data-du-nav-drag] * { user-select: none !important; -webkit-user-select: none !important; }
-[data-du-nav-drag] iframe, [data-du-nav-drag] webview { pointer-events: none !important; }
-[data-du-nav-drag="col"], [data-du-nav-drag="col"] * { cursor: col-resize !important; }
-[data-du-nav-drag="row"], [data-du-nav-drag="row"] * { cursor: row-resize !important; }
-[data-du-nav-drag="grab"], [data-du-nav-drag="grab"] * { cursor: grabbing !important; }
 
 @media (forced-colors: active) { .du-navigation-scope { --du-nav-here: Highlight; --du-nav-edge: CanvasText; --du-line: CanvasText; } }

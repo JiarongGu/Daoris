@@ -1,8 +1,10 @@
+import { Grip } from "../foundation/grip.tsx";
+import { useReorder } from "../foundation/reorder.ts";
 import { UndoNotice } from "../foundation/toast.tsx";
 import { InlineField } from "../forms/inputs/Inline.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
-import type { ClipboardEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { ClipboardEvent, KeyboardEvent } from "react";
 import { Empty } from "../foundation/empty.tsx";
 import { Icon } from "../foundation/icon.tsx";
 import { Button, IconButton } from "../foundation/button.tsx";
@@ -11,8 +13,8 @@ import type { AssigneeOption } from "./AssigneePicker.tsx";
 import type { ChecklistChange, ChecklistItem } from "./checklistModel.ts";
 import { AssigneePicker } from "./AssigneePicker.tsx";
 import { applyChecklistChange, parseChecklist } from "./checklistModel.ts";
-import { useAnnouncer, useLatest, useNow, useShift } from "./internal/hooks.ts";
-import { arrayMove, isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
+import { useAnnouncer, useLatest, useNow } from "./internal/hooks.ts";
+import { isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
 import { dueInfo, fullTime } from "./internal/time.ts";
 import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
@@ -63,7 +65,6 @@ export function Checklist({
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [removed, setRemoved] = useState<{ item: ChecklistItem; index: number } | null>(null);
-  const [sorting, setSorting] = useState<{ id: string; to: number } | null>(null);
   const [message, announce] = useAnnouncer();
 
   const base = items ?? inner;
@@ -72,12 +73,10 @@ export function Checklist({
   const editable = !readOnly && !fixed;
   const done = settled.filter((item) => item.done).length;
   const complete = settled.length > 0 && done === settled.length;
-  const from = sorting ? settled.findIndex((item) => item.id === sorting.id) : -1;
-  const ordered = sorting && from >= 0 ? arrayMove(settled, from, sorting.to) : settled;
-  const shown = hideDone ? ordered.filter((item) => !item.done || item.id === editing) : ordered;
+  const shown = hideDone ? settled.filter((item) => !item.done || item.id === editing) : settled;
+  // 隐藏已完成时，相邻的是看得见的那一项，所以按可见顺序换算目标位置
+  const order = useReorder<HTMLUListElement>({ count: shown.length, name: (at) => shown[at]?.text ?? "", onMove: (from, to) => { const item = shown[from], there = shown[to]; if (item && there) send({ type: "move", id: item.id, from: settled.indexOf(item), to: settled.indexOf(there) }); } });
 
-  useShift(list);
-  useEffect(() => () => cancelSort.current?.(), []);
   useEffect(() => {
     const target = wanted.current;
     if (target === null) return;
@@ -152,61 +151,6 @@ export function Checklist({
     announce(`「${item.text}」移到第 ${to + 1} 位，共 ${settled.length} 项`);
   };
 
-  const startSort = (event: ReactPointerEvent<HTMLElement>, item: ChecklistItem) => {
-    if (event.button !== 0 || !event.isPrimary || cancelSort.current) return;
-    const { pointerId } = event;
-    const start = settled.findIndex((entry) => entry.id === item.id);
-    let to = start;
-    const locate = (y: number) => {
-      const root = list.current;
-      if (!root) return start;
-      const top = root.getBoundingClientRect().top - root.scrollTop;
-      let last = -1;
-      for (const row of root.querySelectorAll<HTMLElement>("[data-shift]")) {
-        if (row.dataset.shift === item.id) continue;
-        if (y < top + row.offsetTop + row.offsetHeight / 2) break;
-        last = latest.current.settled.findIndex((entry) => entry.id === row.dataset.shift);
-      }
-      // last 是上方那一项的原下标；拿走自己之后，排在后面的都往前挪一位
-      return last < start ? last + 1 : last;
-    };
-    const onMove = (move: PointerEvent) => {
-      if (move.pointerId !== pointerId) return;
-      const next = locate(move.clientY);
-      if (next === to) return;
-      to = next;
-      setSorting({ id: item.id, to });
-    };
-    const finish = (keep: boolean) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onCancel);
-      window.removeEventListener("keydown", onKey, true);
-      cancelSort.current = null;
-      setSorting(null);
-      if (keep && to !== start) {
-        send({ type: "move", id: item.id, from: start, to });
-        announce(`「${item.text}」移到第 ${to + 1} 位，共 ${latest.current.settled.length} 项`);
-      }
-    };
-    const onUp = (up: PointerEvent) => {
-      if (up.pointerId === pointerId) finish(true);
-    };
-    const onCancel = () => finish(false);
-    const onKey = (key: globalThis.KeyboardEvent) => {
-      if (key.key !== "Escape") return;
-      key.preventDefault();
-      key.stopPropagation();
-      finish(false);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onCancel);
-    window.addEventListener("keydown", onKey, true);
-    cancelSort.current = onCancel;
-    setSorting({ id: item.id, to });
-  };
-
   const onRowKey = (event: KeyboardEvent, item: ChecklistItem) => {
     if (!editable || editing === item.id) return;
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
@@ -249,8 +193,8 @@ export function Checklist({
       {loading ? <SkeletonRows rows={4} label="正在载入清单" /> : settled.length === 0 && readOnly ? (
         <Empty art={<Icon name="success" size="lg" />} title={emptyText} />
       ) : (
-        <ul ref={list} className="du-workspace-check-list" data-sorting={sorting ? true : undefined}>
-          {shown.map((item) => {
+        <ul {...order.box} className="du-workspace-check-list">
+          {shown.map((item, at_) => {
             const due = item.due === undefined ? null : dueInfo(item.due, at);
             const boxId = `${id}-box-${item.id}`;
             const saving = waiting.some(({ change }) => ("id" in change && change.id === item.id) || (change.type === "add" && change.items.some((entry) => entry.id === item.id)));
@@ -258,27 +202,13 @@ export function Checklist({
               <li
                 key={item.id}
                 className="du-workspace-check-row"
-                data-shift={item.id}
+                {...order.item(at_)}
                 data-done={item.done || undefined}
-                data-active={sorting?.id === item.id || undefined}
                 aria-busy={saving || undefined}
                 onKeyDown={(event) => onRowKey(event, item)}
               >
                 {editable && (
-                  <button
-                    type="button"
-                    id={`${id}-grip-${item.id}`}
-                    className="du-workspace-grip"
-                    aria-label={`移动「${item.text}」，按上下方向键`}
-                    onPointerDown={(event) => startSort(event, item)}
-                    onKeyDown={(event) => {
-                      if (event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-                      event.preventDefault();
-                      nudge(item, event.key === "ArrowUp" ? -1 : 1, event.currentTarget.id);
-                    }}
-                  >
-                    <Icon name="drag" size="sm" />
-                  </button>
+                  <Grip quiet {...order.handle(at_)} />
                 )}
                 <CheckInput
                     id={boxId}

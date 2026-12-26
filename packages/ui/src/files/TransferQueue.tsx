@@ -1,6 +1,8 @@
+import { Grip } from "../foundation/grip.tsx";
+import { useReorder } from "../foundation/reorder.ts";
 import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
 import { Empty } from "../foundation/empty.tsx";
 import { Icon } from "../foundation/icon.tsx";
@@ -129,9 +131,6 @@ export function TransferQueue(props: TransferQueueProps) {
   const [collapsed, setCollapsed] = useControlled(props.collapsed, props.defaultCollapsed ?? false, props.onCollapsedChange);
   const [filter, setFilter] = useControlled<TransferFilter>(props.filter, "all", props.onFilterChange);
   const [spoken, say] = useAnnouncer();
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [slot, setSlot] = useState<string | null | undefined>(undefined);
-  const rows = useRef<HTMLOListElement>(null);
   const body = useId();
   const totals = totalTransfers(transfers);
 
@@ -170,6 +169,9 @@ export function TransferQueue(props: TransferQueueProps) {
     say(`排到了第 ${order.indexOf(id) + 1} 个`);
   };
 
+  const sortable = onReorder !== undefined && queue.length > 1;
+  const order = useReorder<HTMLOListElement>({ count: shown.length, name: (at) => shown[at]?.name ?? "", movable: (at) => shown[at]?.state === "queued", onMove: (from, to) => { const one = shown[from], there = shown[to]; if (one && there) reorder(one.id, to > from ? after(queue, there.id) : there.id); } });
+
   /* 上下键在各行之间走；Alt 加上下把排队的往前往后挪。 */
   const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -184,7 +186,7 @@ export function TransferQueue(props: TransferQueueProps) {
       if (down ? at < queue.length - 1 : at > 0) reorder(id, down ? (queue[at + 2] ?? null) : (queue[at - 1] ?? null));
       return;
     }
-    const all = Array.from(rows.current?.querySelectorAll<HTMLElement>("[data-transfer]") ?? []);
+    const all = Array.from(order.box.ref.current?.querySelectorAll<HTMLElement>("[data-transfer]") ?? []);
     all[all.indexOf(row) + (down ? 1 : -1)]?.focus();
   };
 
@@ -233,43 +235,11 @@ export function TransferQueue(props: TransferQueueProps) {
               <Empty art={<Icon name="upload" size="xl" />} title={transfers.length === 0 ? "没有在传的文件" : filter === "trouble" ? "没有出问题的" : filter === "active" ? "没有进行中的" : "还没有结束的"} />
             )
           ) : (
-            <ol
-              ref={rows}
-              className="du-files-queue-rows"
-              onKeyDown={onKeyDown}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSlot(undefined);
-              }}
-            >
-              {shown.map((transfer) => {
-                const sortable = onReorder !== undefined && transfer.state === "queued" && queue.length > 1;
-                return (
-                  <TransferRow
-                    key={transfer.id}
-                    {...props}
-                    transfer={transfer}
-                    place={transfer.state === "queued" ? queue.indexOf(transfer.id) + 1 : 0}
-                    sortable={sortable}
-                    lifted={dragging === transfer.id}
-                    slot={dragging === null || slot === undefined ? undefined : slot === transfer.id ? "before" : slot === null && queue.at(-1) === transfer.id ? "after" : undefined}
-                    onFirst={sortable && queue[0] !== transfer.id ? () => reorder(transfer.id, queue[0] ?? null) : undefined}
-                    drag={{
-                      start: () => setDragging(transfer.id),
-                      end: () => {
-                        setDragging(null);
-                        setSlot(undefined);
-                      },
-                      over: (low) => setSlot(low ? after(queue, transfer.id) : transfer.id),
-                      drop: () => {
-                        if (dragging !== null && slot !== undefined) reorder(dragging, slot);
-                        setDragging(null);
-                        setSlot(undefined);
-                      },
-                      active: dragging !== null,
-                    }}
-                  />
-                );
-              })}
+            <ol {...order.box} className="du-files-queue-rows" onKeyDown={onKeyDown}>
+              {shown.map((transfer, at) => (
+                <TransferRow key={transfer.id} {...props} transfer={transfer} place={transfer.state === "queued" ? queue.indexOf(transfer.id) + 1 : 0} item={order.item(at)} handle={sortable ? order.handle(at) : undefined}
+                  onFirst={sortable && transfer.state === "queued" && queue[0] !== transfer.id ? () => reorder(transfer.id, queue[0] ?? null) : undefined} />
+              ))}
             </ol>
           )}
         </div>
@@ -282,19 +252,14 @@ export function TransferQueue(props: TransferQueueProps) {
 interface RowProps extends Pick<TransferQueueProps, "onPause" | "onResume" | "onCancel" | "onRetry" | "onResolve" | "onReveal" | "onDismiss"> {
   transfer: Transfer;
   place: number;
-  sortable: boolean;
-  lifted: boolean;
-  slot?: "before" | "after";
-  onFirst?: () => void;
-  drag: { start: () => void; end: () => void; over: (low: boolean) => void; drop: () => void; active: boolean };
+  item: ComponentPropsWithRef<"li">;
+  handle: ComponentPropsWithRef<"button"> | undefined;
+  onFirst?: (() => void) | undefined;
 }
 
 const tones: Record<TransferState, Tone> = { queued: "neutral", running: "accent", checking: "accent", paused: "neutral", conflict: "warning", failed: "danger", done: "success", canceled: "neutral" };
 
-/* 拖动排队先后时用的类型，和文件拖动分开，免得掉进文件夹。 */
-const QUEUE_DRAG_TYPE = "application/x-daoris-transfer";
-
-function TransferRow({ transfer, place, sortable, lifted, slot, onFirst, drag, onPause, onResume, onCancel, onRetry, onResolve, onReveal, onDismiss }: RowProps) {
+function TransferRow({ transfer, place, item: place_, handle, onFirst, onPause, onResume, onCancel, onRetry, onResolve, onReveal, onDismiss }: RowProps) {
   const { id, name, state, size, done = 0, speed, reason, items, item } = transfer;
   const ids = [id];
   const part = size ? Math.min(1, done / size) : undefined;
@@ -317,29 +282,11 @@ function TransferRow({ transfer, place, sortable, lifted, slot, onFirst, drag, o
     <li
       data-transfer={id}
       data-state={state}
-      data-lifted={lifted || undefined}
-      data-slot={slot}
+      {...place_}
       tabIndex={-1}
       className="du-files-transfer"
-      draggable={sortable}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData(QUEUE_DRAG_TYPE, id);
-        setTimeout(drag.start, 0);
-      }}
-      onDragEnd={drag.end}
-      onDragOver={(event) => {
-        if (!sortable || !drag.active || !event.dataTransfer.types.includes(QUEUE_DRAG_TYPE)) return;
-        event.preventDefault();
-        const box = event.currentTarget.getBoundingClientRect();
-        drag.over(event.clientY > box.top + box.height / 2);
-      }}
-      onDrop={(event) => {
-        if (!drag.active) return;
-        event.preventDefault();
-        drag.drop();
-      }}
     >
+      {handle && <Grip {...handle} />}
       <span className="du-files-transfer-mark">
         <FileGlyph kind={transfer.kind ?? inferKind(name)} size={22} />
         <span className="du-files-transfer-way" data-way={transfer.direction} title={verb}>

@@ -1,3 +1,4 @@
+import { ResizeEdge } from "../navigation/layout/ResizeEdge.tsx";
 import { listening, MenuAt } from "../navigation/overlay/Menu.tsx";
 import type { MenuAtProps } from "../navigation/overlay/Menu.tsx";
 import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1122,46 +1123,8 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
               <span className="du-files-head-sort">{text}</span>
             )}
             {next && (
-              <span
-                role="separator"
-                aria-orientation="vertical"
-                aria-label={`${next.label}的列宽`}
-                aria-valuenow={widthOf(next)}
-                aria-valuemin={64}
-                aria-valuemax={480}
-                tabIndex={0}
-                className="du-files-head-grip"
-                onDoubleClick={() => {
-                  const { [next.id]: _, ...rest } = widths;
-                  onWidths(rest);
-                }}
-                onKeyDown={(event) => {
-                  const step = event.key === "ArrowLeft" ? 12 : event.key === "ArrowRight" ? -12 : 0;
-                  if (step === 0) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  resize(next, widthOf(next) + step);
-                }}
-                onPointerDown={(event) => {
-                  if (event.button !== 0) return;
-                  event.preventDefault();
-                  const grip = event.currentTarget;
-                  const start = event.clientX;
-                  const from = widthOf(next);
-                  grip.setPointerCapture(event.pointerId);
-                  grip.dataset.active = "true";
-                  const move = (moved: PointerEvent) => resize(next, from - (moved.clientX - start));
-                  const end = () => {
-                    delete grip.dataset.active;
-                    grip.removeEventListener("pointermove", move);
-                    grip.removeEventListener("pointerup", end);
-                    grip.removeEventListener("pointercancel", end);
-                  };
-                  grip.addEventListener("pointermove", move);
-                  grip.addEventListener("pointerup", end);
-                  grip.addEventListener("pointercancel", end);
-                }}
-              />
+              <ResizeEdge line upright way={-1} className="du-files-head-grip" label={`${next.label}的列宽`} value={widthOf(next)} min={64} max={480} onChange={(width) => resize(next, width)}
+                onReset={() => { const { [next.id]: _, ...rest } = widths; onWidths(rest); }} />
             )}
           </div>
         );

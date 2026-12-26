@@ -6,7 +6,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { IconButton } from "../../foundation/button.tsx";
 import { useControlled, useWidth } from "../../foundation/hooks.ts";
 import { clamp } from "../../foundation/utils.ts";
-import { beginDrag } from "../../navigation/core/drag.ts";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge";
 import type { MenuEntryList } from "../../navigation/overlay/Menu";
 import { useOutputParts, useOutputs } from "../provider.tsx";
@@ -14,6 +13,7 @@ import { useWords } from "../words.ts";
 import { OutputDesk } from "./desk.tsx";
 import { OutputStrip } from "./strip.tsx";
 import "../styles/parts.css";
+import { beginDrag } from "../../foundation/drag.ts";
 import "../styles/desk.css";
 
 const ROOM = 380, LIST = 360;

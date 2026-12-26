@@ -1,3 +1,4 @@
+import { beginDrag } from "../foundation/drag.ts";
 import { Badge, Counter } from "../foundation/status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
@@ -140,7 +141,7 @@ export function AssetBoard(props: AssetBoardProps) {
   });
   const arrangeNow = useEvent(arrange);
   const settleNow = useEvent(settle);
-  const stop = useRef<(() => void) | null>(null);
+  const stop = useRef<() => void>(undefined);
   const moved = useRef(false);
   useEffect(() => () => stop.current?.(), []);
 
@@ -152,20 +153,17 @@ export function AssetBoard(props: AssetBoardProps) {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>, id: string) => {
     moved.current = false;
-    if (disabled || event.button !== 0 || lift || stop.current) return;
+    if (disabled || lift) return;
     const grip = elementOf(id);
     const root = board.current;
     if (!grip || !root) return;
-    const touch = event.pointerType !== "mouse";
     const start = { x: event.clientX, y: event.clientY };
     let last = start;
     const held = selection.has(id) ? selection.ids : [id];
     const box = grip.getBoundingClientRect();
     const hold = { x: start.x - box.left, y: start.y - box.top };
     const roller = scrollerOf(root);
-    let lifted = false;
     let raf = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const paint = () => {
       const card = ghost.current;
@@ -195,7 +193,6 @@ export function AssetBoard(props: AssetBoardProps) {
     };
 
     const raise = () => {
-      lifted = true;
       moved.current = true;
       if (!selection.has(id)) selection.replace([]);
       setLift({ ids: held, lead: id, by: "pointer" });
@@ -210,30 +207,9 @@ export function AssetBoard(props: AssetBoardProps) {
       raf = requestAnimationFrame(roll);
     };
 
-    const move = (next: PointerEvent) => {
-      if (next.pointerId !== event.pointerId) return;
-      last = { x: next.clientX, y: next.clientY };
-      if (!lifted) {
-        const far = Math.hypot(last.x - start.x, last.y - start.y);
-        /* 手指先动了就是在滚页面。 */
-        if (touch && far > 8) finish(false);
-        else if (!touch && far > 4) raise();
-        return;
-      }
-      paint();
-      hit();
-    };
-
     const finish = (keep: boolean) => {
-      clearTimeout(timer);
       cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("keydown", escape, true);
-      window.removeEventListener("touchmove", still);
-      stop.current = null;
-      if (!lifted) return;
+      if (!keep) say("放回了原处");
       const final = keep ? latest.current.shown : order;
       const card = ghost.current;
       const home = elementOf(id);
@@ -249,30 +225,7 @@ export function AssetBoard(props: AssetBoardProps) {
       glide.onfinish = done;
       glide.oncancel = done;
     };
-    const up = (next: PointerEvent) => {
-      if (next.pointerId === event.pointerId) finish(true);
-    };
-    const cancel = (next: PointerEvent) => {
-      if (next.pointerId === event.pointerId) finish(false);
-    };
-    const escape = (pressed: globalThis.KeyboardEvent) => {
-      if (pressed.key !== "Escape" || !lifted) return;
-      pressed.preventDefault();
-      pressed.stopPropagation();
-      say("放回了原处");
-      finish(false);
-    };
-    const still = (touched: TouchEvent) => {
-      if (lifted) touched.preventDefault();
-    };
-
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("keydown", escape, true);
-    window.addEventListener("touchmove", still, { passive: false });
-    stop.current = () => finish(false);
-    if (touch) timer = setTimeout(raise, 260);
+    stop.current = beginDrag(event, { touch: "hold", onStart: raise, onMove: (at) => { last = at; paint(); hit(); }, onEnd: finish });
   };
 
   const onClick = (event: MouseEvent, id: string) => {

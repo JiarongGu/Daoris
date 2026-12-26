@@ -6,7 +6,7 @@ import { useControlled, useLatest } from "../../foundation/hooks.ts";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { useChartWidth, ChartTip } from "../chart/frame.tsx";
 import { Say } from "../core/controls.tsx";
-import { followPointer } from "../core/drag.ts";
+import { beginDrag } from "../../foundation/drag.ts";
 import { formatDate, formatDuration } from "../core/format.ts";
 import { colorOf, toneColor, type DataColor } from "../core/palette.ts";
 import { linear, textWidth, timeTicks } from "../core/scale.ts";
@@ -115,28 +115,17 @@ export function SpanTimeline({ label, spans, now = Date.now(), height = 320, nam
   }, [wheel, blank]);
 
   const pan = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || !view || (event.target as Element).closest("button, [data-names]")) return;
-    const from = event.clientX, first = view;
-    followPointer(event, {
-      slack: 4,
-      onMove: (next) => { const shift = ((from - next.clientX) / room) * (first[1] - first[0]); setTip(null); dragged.current = true; setView(bound(first[0] + shift, first[1] + shift)); },
-      // 拖完松手会跟着一次点击，那一次不算选中。
-      onEnd: () => setTimeout(() => { dragged.current = false; }),
-    });
+    if (!view || (event.target as Element).closest("button, [data-names]")) return;
+    const first = view;
+    beginDrag(event, { onMove: ({ dx }) => { const shift = (-dx / room) * (first[1] - first[0]); setTip(null); setView(bound(first[0] + shift, first[1] + shift)); }, onEnd: () => undefined });
   };
   const brush = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    const target = event.currentTarget, box = target.getBoundingClientRect(), scale = linear(whole, [box.left, box.right]);
+    const box = event.currentTarget.getBoundingClientRect(), scale = linear(whole, [box.left, box.right]);
     const start = scale.from(event.clientX), first = view, inside = first && start >= first[0] && start <= first[1];
-    target.setPointerCapture(event.pointerId);
-    const move = (next: globalThis.PointerEvent) => {
-      const value = scale.from(next.clientX);
-      if (inside) setView(bound(first[0] + value - start, first[1] + value - start));
-      else if (Math.abs(next.clientX - event.clientX) > 3) setView(bound(Math.min(start, value), Math.max(start, value)));
-    };
-    const up = () => { target.removeEventListener("pointermove", move); target.removeEventListener("lostpointercapture", up); };
-    target.addEventListener("pointermove", move); target.addEventListener("lostpointercapture", up);
+    beginDrag(event, { onMove: ({ x }) => {
+      const value = scale.from(x);
+      setView(inside ? bound(first[0] + value - start, first[1] + value - start) : bound(Math.min(start, value), Math.max(start, value)));
+    }, onEnd: () => undefined });
   };
 
   const lasting = (row: Row) => formatDuration(row.end - row.start, w.locale);

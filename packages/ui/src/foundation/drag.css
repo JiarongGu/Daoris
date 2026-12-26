@@ -1,0 +1,6 @@
+/* While something is dragged the whole page follows it: one cursor, nothing chosen, and no frame inside takes the pointer. */
+[data-du-drag], [data-du-drag] * { user-select: none !important; -webkit-user-select: none !important; }
+[data-du-drag] iframe, [data-du-drag] webview { pointer-events: none !important; }
+[data-du-drag="col"], [data-du-drag="col"] * { cursor: col-resize !important; }
+[data-du-drag="row"], [data-du-drag="row"] * { cursor: row-resize !important; }
+[data-du-drag="grab"], [data-du-drag="grab"] * { cursor: grabbing !important; }

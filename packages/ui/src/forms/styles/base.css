@@ -37,7 +37,7 @@
   color: var(--du-subtle);
 }
 
-:is(.du-forms-grip, .du-forms-inline, .du-forms-attach-open, .du-forms-selection-all, .du-forms-language):focus-visible {
+:is(.du-forms-inline, .du-forms-attach-open, .du-forms-selection-all, .du-forms-language):focus-visible {
   outline: 2px solid var(--du-accent);
 }
 

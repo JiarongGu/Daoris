@@ -393,34 +393,9 @@ button.du-files-head-sort:hover {
 
 .du-files-head-grip {
   position: absolute;
-  z-index: 1;
-  top: 0;
-  right: -5px;
-  bottom: 0;
-  width: 10px;
-  outline: none;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.du-files-head-grip::after {
-  content: "";
-  position: absolute;
-  top: 9px;
-  bottom: 9px;
-  left: 4.5px;
-  width: 1px;
-  background: var(--du-line);
-  transition: background-color var(--du-fast);
-}
-
-.du-files-head-grip:is(:hover, :focus-visible, [data-active])::after {
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: 2px;
-  border-radius: var(--du-radius-full);
-  background: var(--du-accent);
+  top: 8px;
+  right: -4px;
+  bottom: 8px;
 }
 
 .du-files-view[data-layout="details"] .du-files-view-items {

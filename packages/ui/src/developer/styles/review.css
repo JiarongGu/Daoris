@@ -14,11 +14,6 @@
 
 .du-developer-review-body { position: relative; display: flex; flex: 1; min-height: 0; }
 .du-developer-review-list { flex: none; width: var(--du-developer-side); min-width: 0; background: var(--du-surface); }
-.du-developer-splitter { position: relative; flex: none; z-index: 7; width: 1px; background: var(--du-line); cursor: col-resize; touch-action: none; }
-.du-developer-splitter::before { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; transition: background-color var(--du-fast); }
-.du-developer-splitter:is(:hover, :active, :focus-visible)::before { inset-inline: -1px; background: var(--du-accent); }
-.du-developer-splitter:focus-visible { outline: none; }
-.du-developer-splitter::after { content: ""; position: absolute; inset-block: 0; inset-inline: -5px; }
 
 /* 上下的空隙放在里面的元素上：滚动区自己有内边距的话，粘住的页眉和滚动条会离边一截 */
 .du-developer-review-files { position: relative; flex: 1; min-width: 0; padding-inline: var(--du-space-3); overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; }

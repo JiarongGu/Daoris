@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef } from "react";
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { ResizeEdge } from "../navigation/layout/ResizeEdge.tsx";
 import "./base.css";
 import "./navigate.css";
 import { cx, useControlled } from "./hooks.ts";
@@ -38,7 +38,7 @@ export function FileShell(props: FileShellProps) {
         {sidebar && sidebarOpen && (
           <aside className="du-files-shell-side" data-side="left" aria-label="位置">
             <div className="du-files-shell-scroll">{sidebar}</div>
-            <Edge label="左侧宽度" value={left} min={160} max={380} grow={1} onChange={setLeft} />
+            <ResizeEdge upright className="du-files-shell-edge" label="左侧宽度" value={left} min={160} max={380} onChange={setLeft} />
           </aside>
         )}
         <div className="du-files-shell-main">
@@ -48,59 +48,12 @@ export function FileShell(props: FileShellProps) {
         {inspector && inspectorOpen && (
           <aside className="du-files-shell-side" data-side="right" aria-label="明细">
             <div className="du-files-shell-scroll">{inspector}</div>
-            <Edge label="右侧宽度" value={right} min={220} max={440} grow={-1} onChange={setRight} />
+            <ResizeEdge upright className="du-files-shell-edge" label="右侧宽度" value={right} min={220} max={440} way={-1} onChange={setRight} />
           </aside>
         )}
         {floating && onDismissSides && <button type="button" tabIndex={-1} className="du-files-shell-scrim" aria-label="收起两侧" onClick={onDismissSides} />}
       </div>
       {footer && <div className="du-files-shell-footer">{footer}</div>}
     </div>
-  );
-}
-
-function Edge({ label, value, min, max, grow, onChange }: { label: string; value: number; min: number; max: number; grow: 1 | -1; onChange: (value: number) => void }) {
-  const id = useId();
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
-  const clamp = (next: number) => Math.round(Math.max(min, Math.min(max, next)));
-  const start = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    const edge = event.currentTarget;
-    const from = event.clientX;
-    edge.setPointerCapture(event.pointerId);
-    edge.dataset.active = "true";
-    const move = (moved: PointerEvent) => onChange(clamp(value + (moved.clientX - from) * grow));
-    const end = () => {
-      delete edge.dataset.active;
-      edge.removeEventListener("pointermove", move);
-      edge.removeEventListener("pointerup", end);
-      edge.removeEventListener("pointercancel", end);
-      stop.current = null;
-    };
-    stop.current = end;
-    edge.addEventListener("pointermove", move);
-    edge.addEventListener("pointerup", end);
-    edge.addEventListener("pointercancel", end);
-  };
-  return (
-    <div
-      id={id}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      aria-valuenow={value}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      tabIndex={0}
-      className="du-files-shell-edge"
-      onPointerDown={start}
-      onKeyDown={(event) => {
-        const step = event.key === "ArrowRight" ? 16 : event.key === "ArrowLeft" ? -16 : 0;
-        if (step === 0) return;
-        event.preventDefault();
-        onChange(clamp(value + step * grow));
-      }}
-    />
   );
 }

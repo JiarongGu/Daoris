@@ -1,8 +1,8 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { beginDrag } from "../core/drag";
 import { useLabels } from "../core/labels";
 import { clamp, cx, useEvent } from "../core/react";
 import "../core/tokens.css";
+import { beginDrag } from "../../foundation/drag.ts";
 import "./split.css";
 
 export type EdgePhase = "start" | "move" | "end" | "cancel";
@@ -18,6 +18,8 @@ export interface ResizeEdgeProps {
   way?: 1 | -1;
   controls?: string;
   className?: string;
+  /** Shows the line between two things that meet, and takes no room of its own. */
+  line?: boolean;
   disabled?: boolean;
   onChange?: (value: number) => void;
   /** For a caller that works the sizes out itself: the distance from where the drag, or the key, began. */
@@ -28,7 +30,7 @@ export interface ResizeEdgeProps {
 }
 
 /** A line that can be moved, by the pointer or by the arrows. */
-export function ResizeEdge({ label, upright, value, min, max, way = 1, controls, className, disabled, onChange, onMove, onReset, onToggle }: ResizeEdgeProps) {
+export function ResizeEdge({ label, upright, value, min, max, way = 1, controls, className, line, disabled, onChange, onMove, onReset, onToggle }: ResizeEdgeProps) {
   const labels = useLabels(), [dragging, setDragging] = useState(false), start = useRef(value);
   const move = useEvent((phase: EdgePhase, delta: number) => {
     if (phase === "start") start.current = value;
@@ -50,7 +52,7 @@ export function ResizeEdge({ label, upright, value, min, max, way = 1, controls,
   };
   return <div role="separator" tabIndex={disabled ? -1 : 0} aria-label={label} aria-orientation={upright ? "vertical" : "horizontal"} aria-controls={controls} aria-disabled={disabled || undefined}
     aria-valuenow={Math.round(value)} aria-valuemin={Math.round(min)} aria-valuemax={Math.round(Math.max(max, min))} title={dragging ? undefined : labels.resizeHint}
-    className={cx("du-navigation-edge", className)} data-upright={upright ? "" : undefined} data-dragging={dragging ? "" : undefined}
+    className={cx("du-navigation-edge", className)} data-upright={upright ? "" : undefined} data-line={line ? "" : undefined} data-dragging={dragging ? "" : undefined}
     onKeyDown={press} onDoubleClick={onReset}
     onPointerDown={event => {
       if (disabled) return;

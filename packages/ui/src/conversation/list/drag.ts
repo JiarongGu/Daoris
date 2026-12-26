@@ -1,7 +1,7 @@
 // Carrying conversations with the pointer: into the pinned ones, into a section, between two rows, or back to where the days put them.
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
-import { beginDrag, edgeScroll } from "../../navigation/core/drag.ts";
 import type { ConversationGroup, ConversationPlacement } from "../core/groups";
+import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import { useLatest } from "../core/hooks";
 
 export type Landing =

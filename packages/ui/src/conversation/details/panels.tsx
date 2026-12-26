@@ -2,13 +2,13 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { beginDrag } from "../../navigation/core/drag.ts";
 import { useControlled, useSize } from "../core/hooks";
 import type { ConversationListWords } from "../core/list-words";
 import { useListWords } from "../list/use-words";
 import { StateMark } from "../parts/mark";
 import type { ConversationSize, RunState } from "../types";
 import "../base.css";
+import { beginDrag } from "../../foundation/drag.ts";
 import "./panels.css";
 
 export interface ConversationPanel {

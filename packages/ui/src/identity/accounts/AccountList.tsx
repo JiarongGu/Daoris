@@ -6,7 +6,8 @@ import type { Account, AccountEvent, Provider, Report } from "../core/types.ts";
 import { useAccessWords } from "../settings.tsx";
 import { useReport, type Reporting } from "../parts/act.ts";
 import { Emblem, Handle, Item, LinkStatus, ManagedMark, Panel, ProblemText, Trouble, problemTone } from "../parts/bits.tsx";
-import { useReorder } from "../parts/reorder.ts";
+import { Grip } from "../../foundation/grip.tsx";
+import { useReorder } from "../../foundation/reorder.ts";
 import { Badge, Button, Empty, Facts, Icon, IconButton, InlineEdit, Menu, Switch, Timestamp, useConfirm, type MenuEntry } from "../parts/shared.ts";
 import "../styles/base.css";
 
@@ -81,8 +82,8 @@ export function AccountList({ providers, accounts, onEvent, onOpen, children, ti
 function ProviderAccounts({ provider, accounts, report, menu, children }: {
   provider: Provider; accounts: readonly Account[]; report: Reporting<AccountEvent>; menu: (account: Account, at: number, count: number) => MenuEntryList; children?: (account: Account) => ReactNode;
 }) {
-  const words = useAccessWords(), w = words.accounts, name = (id: string) => accounts.find((one) => one.id === id)?.name ?? "";
-  const order = useReorder({ ids: accounts.map((one) => one.id), onMove: (account, to) => report.send({ type: "move", account, to }, account), say: (id, at, count) => w.moved(name(id), at, count) });
+  const words = useAccessWords(), w = words.accounts;
+  const order = useReorder<HTMLUListElement>({ count: accounts.length, name: (at) => accounts[at]!.name, onMove: (from, to) => { const { id } = accounts[from]!; report.send({ type: "move", account: id, to }, id); } });
   return (
     <section className="du-identity-group" aria-label={provider.name}>
       <header>
@@ -90,12 +91,12 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
         {accounts.length > 1 && <small>{w.orderNote}</small>}
         <IconButton icon="plus" size="xs" label={w.addTo(provider.name)} disabledReason={provider.methods.length ? undefined : provider.unavailable ?? words.signIn.noMethod} onClick={() => report.send({ type: "add", provider: provider.id }, "add")} />
       </header>
-      <ul className="du-identity-list" ref={order.list}>
+      <ul className="du-identity-list" {...order.box}>
         {accounts.map((account, at) => {
           const { id } = account, state = shownState(account), step = nextStep(state), event = step && stepEvent(account, step), entries = menu(account, at, accounts.length), extra = children?.(account);
           return (
-            <Item key={id} {...order.item(id)} quiet={state === "off"}
-              lead={accounts.length > 1 && (may(account, "move") ? <button type="button" className="du-identity-grip" aria-label={w.grip(account.name)} {...order.handle(id)}><Icon name="drag" size="sm" /></button> : <span className="du-identity-grip" />)}
+            <Item key={id} {...order.item(at)} quiet={state === "off"}
+              lead={accounts.length > 1 && (may(account, "move") ? <Grip {...order.handle(at)} /> : <span className="du-identity-nogrip" />)}
               title={may(account, "rename") ? <InlineEdit value={account.name} label={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", account: id, name: next }, id) : false)} /> : <span>{account.name}</span>}
               tags={<>{account.owner && <Badge size="sm" icon="people">{account.owner}</Badge>}{account.managed && <ManagedMark managed={account.managed} />}</>}
               detail={[account.handle && <Handle>{account.handle}</Handle>, account.method, account.plan, !!account.using && w.using(account.using)]}

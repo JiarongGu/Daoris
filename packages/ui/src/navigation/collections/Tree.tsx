@@ -3,7 +3,6 @@ import {
   useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState,
   type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref,
 } from "react";
-import { beginDrag, edgeScroll } from "../core/drag";
 import { Ghost } from "../core/ghost";
 import { Icon } from "../../foundation/icon.tsx";
 import { drawIcon } from "../core/icon";
@@ -21,6 +20,7 @@ import { canPlace, filterTree, findNode, flatten, isBranch, outermost, pathTo, t
 import "../core/tokens.css";
 import "./collections.css";
 import { Highlight } from "../../foundation/text.tsx";
+import { beginDrag, edgeScroll } from "../../foundation/drag.ts";
 import "../core/ghost.css";
 
 export interface TreeHandle {

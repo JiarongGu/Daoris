@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useReorder } from "../../foundation/reorder.ts";
+import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useAct } from "../core/act.ts";
 import { moved } from "../core/format.ts";
 import { Button, cx, Icon, IconButton, isComposing, useControlled, useElementSize } from "../core/foundation.ts";
-import { Resizer } from "../core/parts.tsx";
 import { revealWithin } from "../core/reveal.ts";
 import type { ArtifactStatus } from "../types.ts";
 import { useArtifactWords } from "../words.tsx";
@@ -128,7 +129,7 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
           </div>
           {notes && (
             <>
-              <Resizer label={t.slides.resizeNotes} side="bottom" value={notesHeight} min={64} max={280} initial={112} onChange={setNotesHeight} />
+              <ResizeEdge line label={t.slides.resizeNotes} upright={false} way={-1} value={notesHeight} min={64} max={280} onReset={() => setNotesHeight(112)} onChange={setNotesHeight} />
               <Notes key={slide.id} slide={slide} height={notesHeight} onChange={onNotesChange} />
             </>
           )}
@@ -201,9 +202,7 @@ interface ThumbnailsProps {
 
 function Thumbnails({ slides, index, width, height, overview, render, entriesFor, onPick, onOpen, onMove, onAdd }: ThumbnailsProps) {
   const t = useArtifactWords();
-  const list = useRef<HTMLOListElement>(null);
-  const [dragged, setDragged] = useState<number>();
-  const [gap, setGap] = useState<number>();
+  const order = useReorder<HTMLOListElement>({ count: slides.length, grid: true, disabled: !onMove, name: (at) => slides[at]?.title ?? "", onMove: (from, to) => onMove?.(from, to) }), list = order.box.ref;
   const refocus = useRef(false);
   useEffect(() => {
     const item = list.current?.querySelector<HTMLElement>("[aria-current=true]");
@@ -231,25 +230,11 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
     refocus.current = true;
     onPick(to);
   };
-  const over = (event: DragEvent<HTMLLIElement>, at: number) => {
-    if (dragged === undefined) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    const box = event.currentTarget.getBoundingClientRect();
-    const after = overview || getComputedStyle(list.current ?? event.currentTarget).flexDirection === "row" ? event.clientX > box.left + box.width / 2 : event.clientY > box.top + box.height / 2;
-    setGap(after ? at + 1 : at);
-  };
-  const drop = () => {
-    if (dragged !== undefined && gap !== undefined) onMove?.(dragged, gap > dragged ? gap - 1 : gap);
-    setDragged(undefined);
-    setGap(undefined);
-  };
   return (
-    <ol ref={list} aria-label={t.slides.all} className="du-artifacts-thumbs" onKeyDown={keyed} onDrop={(event) => { event.preventDefault(); drop(); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setGap(undefined); }}>
+    <ol {...order.box} aria-label={t.slides.all} className="du-artifacts-thumbs" onKeyDown={keyed}>
       {slides.map((slide, at) => (
-        <Thumbnail key={slide.id} slide={slide} number={at + 1} current={at === index} width={width} height={height} entries={() => entriesFor(slide)} draggable={Boolean(onMove)}
-          mark={dragged === undefined || gap === dragged || gap === dragged + 1 ? undefined : gap === at ? "before" : gap === slides.length && at === slides.length - 1 ? "after" : undefined} lifted={dragged === at}
-          onPick={() => onPick(at)} onOpen={overview ? onOpen : undefined} onDragStart={() => setDragged(at)} onDragEnd={() => { setDragged(undefined); setGap(undefined); }} onDragOver={(event) => over(event, at)}>
+        <Thumbnail key={slide.id} slide={slide} number={at + 1} current={at === index} width={width} height={height} entries={() => entriesFor(slide)} item={order.item(at)} grab={order.grab(at)}
+          onPick={() => onPick(at)} onOpen={overview ? onOpen : undefined}>
           {render(slide, at)}
         </Thumbnail>
       ))}
@@ -258,15 +243,14 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
   );
 }
 
-function Thumbnail({ slide, number, current, width, height, entries, draggable, mark, lifted, onPick, onOpen, onDragStart, onDragEnd, onDragOver, children }: {
-  slide: Slide; number: number; current: boolean; width: number; height: number; entries: () => MenuEntryList; draggable: boolean; mark: "before" | "after" | undefined; lifted: boolean;
-  onPick: () => void; onOpen: (() => void) | undefined; onDragStart: () => void; onDragEnd: () => void; onDragOver: (event: DragEvent<HTMLLIElement>) => void; children: ReactNode;
+function Thumbnail({ slide, number, current, width, height, entries, item, grab, onPick, onOpen, children }: {
+  slide: Slide; number: number; current: boolean; width: number; height: number; entries: () => MenuEntryList; item: ComponentPropsWithRef<"li">; grab: (event: PointerEvent<HTMLElement>) => void;
+  onPick: () => void; onOpen: (() => void) | undefined; children: ReactNode;
 }) {
   const t = useArtifactWords();
   const context = useContextMenu(t.common.actionsOf(slide.title), entries);
   return (
-    <li data-gap={mark} data-lifted={lifted || undefined} data-hidden={slide.hidden || undefined} draggable={draggable} onContextMenu={context.onContextMenu} onDragOver={onDragOver} onDragEnd={onDragEnd}
-      onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", slide.title); onDragStart(); }}>
+    <li {...item} data-hidden={slide.hidden || undefined} onContextMenu={context.onContextMenu} onPointerDown={grab}>
       {slide.section && <span className="du-artifacts-thumb-section">{slide.section}</span>}
       <button type="button" className="du-artifacts-thumb" aria-current={current} tabIndex={current ? 0 : -1} aria-label={t.slides.pageOf(number, slide.title, Boolean(slide.hidden))} onClick={onPick} onDoubleClick={onOpen}>
         <span aria-hidden="true" className="du-artifacts-thumb-number">{number}</span>

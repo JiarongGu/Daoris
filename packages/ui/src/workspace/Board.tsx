@@ -1,3 +1,4 @@
+import { beginDrag } from "../foundation/drag.ts";
 import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
@@ -137,16 +138,6 @@ function scrollNearEdge(root: HTMLElement, column: string | null, x: number, y: 
   }
 }
 
-/** 拖完松手时浏览器还会补一次点击，吞掉它，免得顺手把卡片打开。 */
-function swallowClick() {
-  const stop = (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  window.addEventListener("click", stop, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener("click", stop, true), 60);
-}
-
 export function Board<T extends { id: string }>({
   columns, renderCard, getCardLabel, label = "看板", onMove, canMove, onOpen, selectedId, onAddCard, addLabel = "添加卡片",
   collapsed, defaultCollapsed = NONE, onCollapsedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight,
@@ -156,7 +147,7 @@ export function Board<T extends { id: string }>({
   const overlay = useRef<HTMLDivElement>(null);
   const landing = useRef<Landing | null>(null);
   const wanted = useRef<string | null>(null);
-  const gesture = useRef<{ cancel: () => void } | null>(null);
+  const gesture = useRef<() => void>(undefined);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [moves, setMoves] = useState<readonly PendingMove[]>([]);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -177,7 +168,7 @@ export function Board<T extends { id: string }>({
     wanted.current = null;
     cardElement(root.current, id)?.focus();
   });
-  useEffect(() => () => gesture.current?.cancel(), []);
+  useEffect(() => () => gesture.current?.(), []);
 
   const visible = shown.filter((column) => !folded.includes(column.id));
   const roving = current !== null && visible.some((column) => column.cards.some((card) => card.id === current))
@@ -233,18 +224,16 @@ export function Board<T extends { id: string }>({
   };
 
   const grab = (event: ReactPointerEvent<HTMLElement>, card: T, column: BoardColumn<T>, index: number) => {
-    if (!movable || event.button !== 0 || !event.isPrimary || drag || gesture.current || isPending(card.id)) return;
+    if (!movable || drag || isPending(card.id)) return;
     if (column.locked || blocksDrag(event.target)) return;
     const board = root.current;
     if (!board) return;
     const box = event.currentTarget.getBoundingClientRect();
-    const touch = event.pointerType === "touch";
-    const { pointerId, clientX: startX, clientY: startY } = event;
+    const { clientX: startX, clientY: startY } = event;
     let x = startX;
     let y = startY;
     let target: Drag | null = null;
     let frame = 0;
-    let hold = 0;
 
     const tick = () => {
       if (!target) return;
@@ -271,20 +260,10 @@ export function Board<T extends { id: string }>({
       frame = requestAnimationFrame(tick);
     };
     const finish = (drop: boolean) => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerCancel);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("contextmenu", onContextMenu, true);
-      window.removeEventListener("blur", abandon);
       cancelAnimationFrame(frame);
-      window.clearTimeout(hold);
-      gesture.current = null;
       const end = target;
       target = null;
       if (!end) return;
-      swallowClick();
       const shadow = overlay.current?.getBoundingClientRect();
       if (shadow) landing.current = { id: card.id, left: shadow.left, top: shadow.top };
       setDrag(null);
@@ -292,44 +271,7 @@ export function Board<T extends { id: string }>({
       else if (end.blocked) announce(`没有移动：${end.blocked}`);
       else commit({ cardId: end.cardId, fromColumn: end.fromColumn, fromIndex: end.fromIndex, toColumn: end.toColumn, toIndex: end.toIndex });
     };
-    const abandon = () => finish(false);
-    const onPointerMove = (move: PointerEvent) => {
-      if (move.pointerId !== pointerId) return;
-      x = move.clientX;
-      y = move.clientY;
-      if (target || Math.hypot(x - startX, y - startY) < (touch ? 9 : 5)) return;
-      // 手指先动就是想滚动；鼠标动了才是想拖
-      if (touch) finish(false);
-      else lift();
-    };
-    const onPointerUp = (up: PointerEvent) => {
-      if (up.pointerId === pointerId) finish(true);
-    };
-    const onPointerCancel = (cancel: PointerEvent) => {
-      if (cancel.pointerId === pointerId) finish(false);
-    };
-    const onKeyDown = (key: globalThis.KeyboardEvent) => {
-      if (!target || key.key !== "Escape") return;
-      key.preventDefault();
-      key.stopPropagation();
-      finish(false);
-    };
-    const onTouchMove = (move: TouchEvent) => {
-      if (target && move.cancelable) move.preventDefault();
-    };
-    const onContextMenu = (menu: MouseEvent) => {
-      if (touch) menu.preventDefault();
-    };
-
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerCancel);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("contextmenu", onContextMenu, true);
-    window.addEventListener("blur", abandon);
-    if (touch) hold = window.setTimeout(lift, 240);
-    gesture.current = { cancel: abandon };
+    gesture.current = beginDrag(event, { threshold: 5, touch: "hold", onStart: lift, onMove: (at) => { x = at.x; y = at.y; }, onEnd: finish });
   };
 
   const focusCard = (cardId: string | undefined) => {

@@ -367,29 +367,16 @@
 
 .du-files-shell-edge {
   position: absolute;
-  z-index: 5;
   top: 0;
   bottom: 0;
-  width: 7px;
-  outline: none;
-  cursor: col-resize;
-  touch-action: none;
 }
 
 .du-files-shell-side[data-side="left"] .du-files-shell-edge {
-  right: 0;
+  right: -4px;
 }
 
 .du-files-shell-side[data-side="right"] .du-files-shell-edge {
-  left: 0;
-}
-
-.du-files-shell-edge:is(:hover, :focus-visible, [data-active]) {
-  background: linear-gradient(to right, transparent 5px, var(--du-accent) 5px);
-}
-
-.du-files-shell-side[data-side="right"] .du-files-shell-edge:is(:hover, :focus-visible, [data-active]) {
-  background: linear-gradient(to left, transparent 5px, var(--du-accent) 5px);
+  left: -4px;
 }
 
 .du-files-shell-main {

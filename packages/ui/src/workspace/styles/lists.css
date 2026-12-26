@@ -53,24 +53,6 @@
   user-select: none;
 }
 
-.du-workspace-grip {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 16px;
-  block-size: 22px;
-  margin-inline-end: calc(var(--du-space-1) * -1);
-  border-radius: var(--du-radius-xs);
-  color: var(--du-faint);
-  opacity: 0;
-  cursor: grab;
-  touch-action: none;
-}
-
-.du-workspace-check-row:is(:hover, :focus-within, [data-active]) > .du-workspace-grip {
-  opacity: 1;
-}
-
 .du-workspace-check-body {
   display: grid;
   flex: 1;
@@ -139,12 +121,6 @@
   color: var(--du-ink);
   font-size: var(--du-text-sm);
   outline: none;
-}
-
-@media (hover: none) {
-  .du-workspace-grip {
-    opacity: 1;
-  }
 }
 
 /* ---------- 投票 ---------- */

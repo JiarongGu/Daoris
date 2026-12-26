@@ -1,4 +1,5 @@
-import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
 import { useControlled, useElementSize } from "../../foundation/hooks.ts";
@@ -129,23 +130,9 @@ export function DetailPane({ children, detail, title, onClose, onStep, position,
     // 并排时焦点留在列表，可以接着用方向键往下看；盖上来时焦点要进去。
     if (over) pane.current?.focus({ preventScroll: true });
   }, [open, over]);
-  const drag = (event: PointerEvent<HTMLElement>) => {
-    event.preventDefault();
-    const target = event.currentTarget, from = event.clientX, start = now;
-    target.setPointerCapture(event.pointerId);
-    const move = (next: globalThis.PointerEvent) => setWidth(Math.round(Math.min(most, Math.max(minWidth, start + from - next.clientX))));
-    const up = () => { target.removeEventListener("pointermove", move); target.removeEventListener("lostpointercapture", up); };
-    target.addEventListener("pointermove", move); target.addEventListener("lostpointercapture", up);
-  };
-  const resize = (event: KeyboardEvent) => {
-    const next = event.key === "ArrowLeft" ? now + 24 : event.key === "ArrowRight" ? now - 24 : event.key === "Home" ? most : event.key === "End" ? minWidth : null;
-    if (next === null) return;
-    event.preventDefault(); event.stopPropagation();
-    setWidth(Math.min(most, Math.max(minWidth, next)));
-  };
   return <div ref={root} className={cx("du-data-split-view", className)} data-open={open || undefined} data-over={over || undefined}>
     <div className="du-data-split-main" inert={open && over}>{children}</div>
-    {open && !over && <span className="du-data-split-bar" role="separator" aria-orientation="vertical" aria-label={w.resizePane} aria-valuemin={minWidth} aria-valuemax={most} aria-valuenow={now} tabIndex={0} onPointerDown={drag} onKeyDown={resize} onDoubleClick={() => setWidth(defaultWidth)} />}
+    {open && !over && <ResizeEdge line upright way={-1} label={w.resizePane} value={now} min={minWidth} max={most} onChange={(next) => setWidth(Math.round(next))} onReset={() => setWidth(defaultWidth)} />}
     {open && <aside ref={pane} className="du-data-pane" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined} style={over ? undefined : { width: now }}
       onKeyDown={(event) => { if (isComposing(event)) return; if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } else if (event.altKey && onStep && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); onStep(event.key === "ArrowUp" ? -1 : 1); } }}>
       <header>{over && <IconButton size="sm" icon="chevronLeft" label={w.back} onClick={onClose} />}<div className="du-data-pane-title">{title}</div>{actions}

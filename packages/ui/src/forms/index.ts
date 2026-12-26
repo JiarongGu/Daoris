@@ -65,7 +65,5 @@ export { SelectableList, SelectionBar, TransferList } from "./selection/Lists.ts
 export type { SelectableListProps, SelectionBarProps, TransferListProps } from "./selection/Lists.tsx";
 export { useSelection } from "./selection/useSelection.ts";
 export type { Selection, SelectionOptions } from "./selection/useSelection.ts";
-export { useReorder } from "./core/reorder.ts";
-export type { ReorderOptions } from "./core/reorder.ts";
 
 export { InlineEdit, InlineField, type InlineFieldProps } from "./inputs/Inline.tsx";

@@ -112,10 +112,6 @@
 
 .du-data-split-view { position: relative; display: flex; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 .du-data-split-main { flex: 1; min-width: 0; }
-.du-data-split-bar { position: relative; z-index: 4; flex: none; width: 1px; background: var(--du-line); outline: none; cursor: col-resize; touch-action: none; }
-.du-data-split-bar::before { content: ""; position: absolute; inset: 0 -5px; }
-.du-data-split-bar::after { content: ""; position: absolute; inset: 0 -1px; background: transparent; transition: background-color var(--du-fast); }
-.du-data-split-bar:is(:hover, :active, :focus-visible)::after { background: var(--du-accent); }
 .du-data-pane { display: flex; flex: none; flex-direction: column; min-width: 0; outline: none; background: var(--du-surface); --du-data-ground: var(--du-surface); }
 .du-data-pane > header { display: flex; align-items: center; gap: var(--du-space-half); min-height: var(--du-control-lg); padding: var(--du-space-2) var(--du-space-2h) var(--du-space-2) var(--du-space-4); border-bottom: 1px solid var(--du-line); }
 .du-data-pane-title { flex: 1; min-width: 0; overflow: hidden; font-size: var(--du-text-md); font-weight: var(--du-weight-strong); text-overflow: ellipsis; white-space: nowrap; }

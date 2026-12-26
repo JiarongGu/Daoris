@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
+import { Grip } from "../../foundation/grip.tsx";
+import { useReorder } from "../../foundation/reorder.ts";
+import { useState } from "react";
 import { announce } from "../../foundation/announce.ts";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useControlled } from "../../foundation/hooks.ts";
 import { Icon, renderIcon, type IconSource } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, moveItem } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
@@ -142,11 +144,10 @@ export interface ResearchPlanEditorProps extends RootProps {
 /** 研究计划。直接改字，回车加一步，空行退格删掉；拖动或在把手上按方向键换顺序。 */
 export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => crypto.randomUUID(), className, id }: ResearchPlanEditorProps) {
   const { plan: w } = useContextWords();
-  const list = useRef<HTMLOListElement>(null);
-  const [drag, setDrag] = useState<{ id: string; to: number }>();
+  const order = useReorder<HTMLOListElement>({ count: steps.length, name: (at) => steps[at]?.text || String(at + 1), onMove: (from, to) => onChange(moveItem(steps, from, to)) });
   const task = useTask();
   const real = steps.filter((step) => step.text.trim());
-  const focus = (at: number, what: "input" | "button") => requestAnimationFrame(() => list.current?.children[at]?.querySelector<HTMLElement>(what === "input" ? "textarea" : ".du-context-grip")?.focus());
+  const focus = (at: number, what: "input" | "button") => requestAnimationFrame(() => order.box.ref.current?.children[at]?.querySelector<HTMLElement>(what === "input" ? "textarea" : ".du-foundation-grip")?.focus());
   const move = (from: number, to: number) => {
     if (to < 0 || to >= steps.length || from === to) return;
     const next = [...steps];
@@ -160,22 +161,10 @@ export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => 
   const remove = (at: number) => { onChange(steps.filter((_, index) => index !== at)); focus(Math.max(0, at - 1), "input"); };
   return (
     <Section id={id} className={className} title={w.title} description={w.hint}>
-      <ol ref={list} className="du-context-plan">
+      <ol {...order.box} className="du-context-plan">
         {steps.map((step, at) => (
-          <li key={step.id} data-moving={drag?.id === step.id || undefined} data-drop={(drag && drag.to === at && drag.id !== step.id) || undefined}>
-            <button type="button" className="du-context-grip" aria-label={w.drag(step.text, at + 1, steps.length)}
-              onKeyDown={(event) => { const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0; if (by) { event.preventDefault(); move(at, at + by); focus(at + by, "button"); } }}
-              onPointerDown={(event) => { if (event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); setDrag({ id: step.id, to: at }); } }}
-              onPointerMove={(event) => {
-                if (drag?.id !== step.id || !list.current) return;
-                const rows = [...list.current.children].map((row) => row.getBoundingClientRect());
-                const over = rows.findIndex((row) => event.clientY < row.bottom);
-                const to = over < 0 ? rows.length - 1 : over;
-                if (to !== drag.to) setDrag({ ...drag, to });
-              }}
-              onPointerUp={() => { if (drag) move(at, drag.to); setDrag(undefined); }} onPointerCancel={() => setDrag(undefined)} onLostPointerCapture={() => setDrag(undefined)}>
-              <Icon name="drag" size="md" />
-            </button>
+          <li key={step.id} {...order.item(at)}>
+            <Grip quiet {...order.handle(at)} />
             <span className="du-context-plan-no" aria-hidden="true">{at + 1}</span>
             <Area bare aria-label={`${w.title} ${at + 1}`} minRows={1} maxRows={5} value={step.text} placeholder={w.placeholder} onChange={(next) => onChange(steps.map((each) => (each.id === step.id ? { ...each, text: next.replaceAll("\n", " ") } : each)))}
               onKeyDown={(event) => {

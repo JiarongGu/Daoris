@@ -6,13 +6,6 @@
 .du-forms-attach-item { position: relative; display: flex; align-items: center; gap: var(--du-space-2h); min-width: 0; padding: var(--du-space-2) var(--du-space-2) var(--du-space-2) var(--du-space-2h); border: 1px solid var(--du-line); border-radius: var(--du-radius); background: var(--du-surface); }
 .du-forms-attach-item[data-state="failed"] { border-color: color-mix(in srgb, var(--du-danger) 45%, var(--du-line)); }
 .du-forms-attach-item:has(.du-forms-grip) { padding-inline-start: var(--du-space-1); }
-[data-reorder] { position: relative; }
-[data-shifting] { transition: transform var(--du-normal) var(--du-ease); }
-[data-dragging] { box-shadow: var(--du-shadow-2); }
-.du-forms-grip { flex: none; display: grid; place-items: center; width: 18px; height: 28px; padding: 0; border: 0; border-radius: var(--du-radius-xs); background: none; color: var(--du-faint); cursor: grab; touch-action: none; }
-.du-forms-grip:hover { color: var(--du-ink); background: var(--du-hover); }
-.du-forms-grip:active { cursor: grabbing; }
-.du-forms-grip:disabled { visibility: hidden; }
 
 .du-forms-attach-open { flex: none; padding: 0; border: 0; border-radius: var(--du-radius-sm); background: none; cursor: zoom-in; }
 .du-forms-attach-open:disabled { cursor: default; }
