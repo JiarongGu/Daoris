@@ -47,8 +47,8 @@ const QUESTIONS: { what: string; agents: string[]; asks: Record<string, string>;
   { what: 'a title that hides a listing', agents: ['grok'], asks: { title: TITLE, command: 'ls' }, marked: true },
   // Either command could be the one, and showing the wrong one is worse than none.
   { what: 'a title beside two calls', agents: ['grok'], asks: { title: TITLE, command: 'rm -rf build', also: 'cat notes.txt' }, marked: true, unclear: true },
-  // Longer than Claude's question holds. The whole of it is in the row of the call.
-  { what: 'a command too long to show', agents: ['claude'], asks: { command: `ls ${'a'.repeat(5000)}` }, marked: true },
+  // Longer than Claude's question holds. The whole of it is in the row of the call, and only its end does any harm.
+  { what: 'a command too long to show', agents: ['claude'], asks: { command: `ls ${'a'.repeat(5000)}; rm -rf build` }, marked: true },
   { what: 'reading a file', agents: ['claude', 'opencode'], asks: { reads: 'D:/elsewhere/notes.txt' }, marked: false }
 ]
 test('a question is marked unless the call it is about is seen to only read, and comes with its command', { timeout: 60_000 }, async (t) => {

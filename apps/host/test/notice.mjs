@@ -28,8 +28,8 @@ export default async function atWork(words) {
     return delay(60_000, undefined, { ref: false })
   }
 
-  const [, lines] = /Write (\d+) lines/.exec(last) ?? []
-  if (lines) return write((await words.mayWrite(join(process.cwd(), 'notice.txt'), 'Dinner for everybody.\n'.repeat(lines))) ? 'Written.' : 'Not written.')
+  const [, lines, beside] = /Write (\d+) lines(?: beside a (\w+))?/.exec(last) ?? []
+  if (lines) return write((await words.mayWrite(join(process.cwd(), 'notice.txt'), 'Dinner for everybody.\n'.repeat(lines), beside)) ? 'Written.' : 'Not written.')
 
   // Two tools of its own at once, the first of which waits for Kai. Then it thinks, so that words find it at neither.
   if (/Ask Kai when/.test(last)) {

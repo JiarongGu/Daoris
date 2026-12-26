@@ -23,7 +23,7 @@ import {
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
-import { callAskedAbout, type Asking } from './questions.ts'
+import { askedAbout, type Asked } from './questions.ts'
 import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
@@ -34,10 +34,8 @@ const YIELDING = 5_000
 const READABLE = 20_000
 
 /** What leave is asked for, as a window gets it. */
-type Leave = ReturnType<typeof callAskedAbout> & {
+type Leave = Asked & {
   tool?: string | undefined
-  command?: string | undefined
-  mayChange: boolean
   /** Why the agent may not do it without asking. */
   reason?: string | undefined
   /** What the maker shows of it, where the call is not certain. */
@@ -65,7 +63,6 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     const sessionId = turn.session ?? (await open(turn))
     const items = new Map<string, Item>()
     const submissions = new Map<string, Submission>()
-    let about: Asking = { mayChange: [], commands: {} }
     const asking = new Map<string, AbortController>()
     /** What it was told and has not answered yet, in order. */
     const told: Told[] = []
@@ -96,10 +93,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       else resolve(how)
     }
 
-    const unsubscribe = await conversations.subscribe(sessionId, (event, asking) => {
-      about = asking
-      take(event)
-    })
+    const unsubscribe = await conversations.subscribe(sessionId, take)
     const release = tools.lend(sessionId, { turn, hands, spokenTo: () => speaks.promise })
     const onAbort = () => {
       if (!(turn.signal.reason instanceof Stopped)) return end(turn.signal.reason)
@@ -376,10 +370,9 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       const once = (intent: PromptOption['intent']) => options.find((option) => option.intent === intent)?.id
       // What these tools may do is decided where they are carried out.
       if (!personOnly && isAboutOwnTool(item, items.values())) return { optionId: once('allow_once') }
-      const command = about.commands[item.itemId]
-      const what = command ?? description
-      const call = callAskedAbout(item, items.values())
-      const leave: Leave = { tool: toolName, command, mayChange: about.mayChange.includes(item.itemId), reason, ...call, ...(call.certain ? {} : { shown }) }
+      const call = askedAbout(item, items.values())
+      const what = call.command ?? description
+      const leave: Leave = { tool: toolName, reason, ...call, ...(call.certain ? {} : { shown }) }
       const { choice, text } = await hands.raise(
         {
           text: what === undefined || what === title ? title : `${title} ${what}`,

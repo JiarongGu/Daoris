@@ -238,6 +238,16 @@ describe('leave to write a file', { concurrency: true, timeout: 60_000 }, () => 
     if (agent === 'claude') assert.deepEqual([text, detail.tool], ['Allow Write? notice.txt', 'Write'])
     await host.close()
   })
+
+  // Its question has the file for a title and nothing else, and of so long a text Orca keeps only the beginning.
+  test('opencode: a question is not taken for one about another call on the same file', async (t) => {
+    const { host, wren, role } = await house(t, 'writes-beside')
+    const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('opencode') }] })
+    await host.call('room.say', { room, text: 'Write 1200 lines beside a read.' })
+    const [{ detail }] = (await until('the person to be asked', () => host.notices.find(({ method, params }) => method === 'person.waiting' && params.waiting.length))).params.waiting
+    assert.deepEqual([detail.certain, detail.mayChange, detail.calls.map(({ name }: any) => name)], [false, true, ['read', 'write']])
+    await host.close()
+  })
 })
 
 describe('in the middle of a turn', { concurrency: true, timeout: 60_000 }, () => {

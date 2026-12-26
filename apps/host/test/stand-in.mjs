@@ -120,7 +120,7 @@ async function turn(heard, say) {
     // It asks leave for each, as its maker does where nothing says that it need not.
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
     const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
-    words.mayWrite = async (file, text) => (await say.askToWrite(file, text)) === 'allow'
+    words.mayWrite = async (...what) => (await say.askToWrite(...what)) === 'allow'
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed || said?.usedUp ? said : true))])
     if (how.usedUp) return say.usedUp(usedUpUntil())
     return how.failed ? say.fail(how.failed) : say.end(how ? 'completed' : undefined)
@@ -192,8 +192,9 @@ const acp = {
           return permitted(toolCall)
         },
         // Neither puts what it writes into words. OpenCode's title is the file, and its question holds a diff for the text.
-        async askToWrite(file, text) {
+        async askToWrite(file, text, also) {
           const grok = agent === 'grok'
+          if (also) update({ sessionUpdate: 'tool_call', toolCallId: `${toolCallId}-also`, title: also, kind: 'read', status: 'in_progress', rawInput: { filePath: file } })
           const call = { toolCallId, kind: 'edit', status: 'pending', title: grok ? 'Write `notice.txt`' : 'write', rawInput: { [grok ? 'file_path' : 'filePath']: file, content: text } }
           update({ sessionUpdate: 'tool_call', ...call })
           return permitted(grok ? call : { ...call, title: file, rawInput: { filepath: file, diff: text } })

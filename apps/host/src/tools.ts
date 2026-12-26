@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import type { Tools } from './conversations.ts'
+import { callsBeside } from './questions.ts'
 
 const NAME = 'daoris'
 /** Codex gives a tool a minute. A colleague may need longer, so before that the agent is told to ask on. */
@@ -74,13 +75,11 @@ export function isOwnCall(name: string, input: unknown): boolean {
 /** Whether an agent asks leave to use one of these, whatever other servers call their tools. Claude names the tool in its
  *  question. The others' is told by the calls running in the same turn that have what the question shows, a name or an input:
  *  all of them must be of these. */
-export function isAboutOwnTool({ turnScope, body }: Item & { body: Approval }, items: Iterable<Item>): boolean {
-  const input = normalizeToolInput(body.detail)
-  if (body.toolName && isOwnCall(body.toolName, input)) return true
-  const shown = [...items].flatMap(({ turnScope: at, body: call }) => {
-    if (call.kind !== 'tool-call' || call.state !== 'running' || at?.turnItemId !== turnScope?.turnItemId) return []
-    return call.name === (body.toolName ?? body.title) || (body.detail !== null && isDeepStrictEqual(call.input, input)) ? [call] : []
-  })
+export function isAboutOwnTool(question: Item & { body: Approval }, items: Iterable<Item>): boolean {
+  const { toolName, title, detail } = question.body
+  const input = normalizeToolInput(detail)
+  if (toolName && isOwnCall(toolName, input)) return true
+  const shown = callsBeside(question, items).filter((call) => call.name === (toolName ?? title) || (detail !== null && isDeepStrictEqual(call.input, input)))
   return shown.length > 0 && shown.every(({ name, input }) => isOwnCall(name, input))
 }
 
