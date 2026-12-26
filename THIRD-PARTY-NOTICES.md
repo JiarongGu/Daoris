@@ -1,7 +1,9 @@
 # Third-party notices
 
 Daoris builds on two projects. It refers to them at a pinned version and does not copy their files into its own.
-`apps/host` is built from their sources, and each build carries both licences in `dist/licenses`.
+`apps/host` is built from their sources, and a few functions of Orca are in the page of `apps/desktop`. Each build carries both
+licences: the host in `dist/licenses`, the packaged window in `resources/host/licenses`. The packaged window also brings Node.js,
+whose licence stands beside them, and Electron, whose licences are in its own folder.
 
 - [Orca](https://github.com/stablyai/orca), Copyright (c) 2026 Lovecast Inc.
 - [DeepSeek harness](https://github.com/deepseek-ai/deepseek-harness), Copyright (c) 2026 DeepSeek

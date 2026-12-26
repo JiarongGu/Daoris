@@ -3,11 +3,11 @@
 道衍是一个桌面程序：很多家的 AI agent 在这里替一个人干活，也互相协作，做这个人的任何项目。人用平常话说要什么，agent 自己分工、互相检查，只有人才能定的事才来问他。完整的目的在 [docs/purpose.md](docs/purpose.md)。
 
 > **In English.** Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects
-> ([purpose](docs/purpose.md)). It is being rebuilt on Electron and Node and is not usable yet. The earlier C# version is at the tag `archive/dotnet`.
+> ([purpose](docs/purpose.md)). It has just been rebuilt on Electron and Node, and has yet to be used with real accounts from its window. The earlier C# version is at the tag `archive/dotnet`.
 
 ## 现在做到哪
 
-**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是用[组件库](packages/ui/README.md)拼出的一页对话，数据是假的。[后台](apps/host/README.md)能跟各家的 agent 对话，能在几个账号之间接着做，也能让几家的 agent 在一个房间里一起干活、互相问、记住惯例，用真账号只跑过 Claude，还没有和窗口接上。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
+**差真账号的一遍。** 道衍刚从 C# 改成 Electron 加 Node。打开[窗口](apps/desktop/README.md)，登录账号，用自己的话交代一件事：一家的 agent 做，另一家的检查，只有人才能定的问一次，做出来的文件在窗口里看。中间关掉再打开，接着做。这一遍在打包好的窗口里用替身程序走通了，用真账号还没有走过，所以先不当日常工具用。[后台](apps/host/README.md)用真账号只跑过 Claude。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
 
 ## 构建
 
