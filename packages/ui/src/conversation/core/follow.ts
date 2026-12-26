@@ -42,12 +42,29 @@ export interface Spot {
 
 const lines = "p, li, pre, tr, h3, h4, h5, h6, blockquote";
 
-export function readingRow(list: HTMLCollection | undefined, top: number) {
-  if (list?.length) return list[reaching(list, top)] as HTMLElement;
+/** The rows of a flow, in order. They stand in groups: put in among thousands, one more would have the browser go over all of them. */
+export const rowsOf = (list: Element | null | undefined) => list ? [...list.children].flatMap(group => [...group.children] as HTMLElement[]) : [];
+function rowAt(list: Element | null | undefined, n: number): HTMLElement | undefined {
+  for (const { children } of list?.children ?? []) { if (n < children.length) return children[n] as HTMLElement; n -= children.length; }
 }
 
-function locate(view: Element, list: HTMLCollection | undefined): Spot | undefined {
-  const top = topOf(view), row = readingRow(list, top);
+/** The row of an entry, by where it stands among them. Where only some of the entries are drawn it is looked for. */
+export function rowOf(list: Element | null | undefined, id: string, n: number): HTMLElement | undefined {
+  const row = rowAt(list, n);
+  return row?.dataset.entry === id ? row : list?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"]`) ?? undefined;
+}
+/** The first row that reaches below a line, and how many stand above it. */
+export function rowBelow(list: Element | null | undefined, line: number): { row?: HTMLElement; n: number } {
+  const groups = list?.children;
+  if (!groups?.length) return { n: 0 };
+  const own = reaching(groups, line), rows = groups[own]!.children, at = reaching(rows, line);
+  let n = at;
+  for (let before = 0; before < own; before++) n += groups[before]!.children.length;
+  return { row: rows[at] as HTMLElement | undefined, n };
+}
+
+function locate(view: Element, list: Element | null): Spot | undefined {
+  const top = topOf(view), { row } = rowBelow(list, top);
   if (!row) return;
   const parts = [...row.querySelectorAll("[data-anchor]")].filter(part => !part.closest("[inert]"));
   const own = parts.find(part => part.getBoundingClientRect().bottom > top) ?? parts[0] ?? row;
@@ -89,7 +106,7 @@ export interface Follow {
   strayed: (spot: Spot) => number;
 }
 
-/** `rows` holds the entries as its direct children, and `content` is everything that scrolls. `prepare` runs before the view is put right. */
+/** `rows` holds the entries in groups, and `content` is everything that scrolls. `prepare` runs before the view is put right. */
 export function useFollow(scroller: RefObject<HTMLElement | null>, content: RefObject<HTMLElement | null>, rows: RefObject<HTMLElement | null>, prepare?: () => void): Follow {
   const [following, setFollowing] = useState(true), [away, setAway] = useState(false), before = useLatestRef(prepare);
   const at = useRef({ following: true, top: 0, height: 0, spot: undefined as Spot | undefined, pinned: undefined as ReturnType<typeof setTimeout> | undefined, glide: 0, touched: false, pressed: false, picked: false, led: false, edge: undefined as number | undefined, tall: 0 });
@@ -102,7 +119,7 @@ export function useFollow(scroller: RefObject<HTMLElement | null>, content: RefO
   }, []);
   const remember = useCallback(() => {
     const view = scroller.current;
-    if (view && at.current.pinned === undefined) at.current.spot = locate(view, rows.current?.children) ?? at.current.spot;
+    if (view && at.current.pinned === undefined) at.current.spot = locate(view, rows.current) ?? at.current.spot;
   }, [scroller, rows]);
   const unpin = useCallback(() => {
     clearTimeout(at.current.pinned);
@@ -176,7 +193,8 @@ export function useFollow(scroller: RefObject<HTMLElement | null>, content: RefO
       if (some && now.pressed && now.following && view.scrollTop > 0) { now.picked = true; set(false); remember(); }
       else if (!some && now.picked) { now.picked = false; if (nearEnd(view)) { set(true); settle(); } }
     };
-    const arrived = () => { now.glide = 0; };
+    // A browser can drop the way down it was sent on just as the one before it came to its end. What was written by then would stay below.
+    const arrived = () => { now.glide = 0; if (now.following && leftOf(view) > 1) settle(); };
     const on: [EventTarget, string, EventListener][] = [[view, "scroll", scrolled], [view, "scrollend", arrived], [view, "wheel", wheeled as EventListener], [view, "keydown", keyed as EventListener], [view, "touchstart", touched], [view, "touchend", lifted], [view, "touchcancel", lifted],
       [view, "pointerdown", pressed], [window, "pointerup", released], [window, "pointercancel", released], [document, "selectionchange", picking], [view, "du-pick", told]];
     for (const [target, name, listener] of on) target.addEventListener(name, listener, { passive: true });
@@ -232,7 +250,7 @@ export function useFollow(scroller: RefObject<HTMLElement | null>, content: RefO
       else { remember(); setAway(leftOf(view) > far); }
     }, folding);
   }, [scroller, hold, set, settle, remember]);
-  const spot = useCallback(() => scroller.current ? locate(scroller.current, rows.current?.children) : undefined, [scroller, rows]);
+  const spot = useCallback(() => scroller.current ? locate(scroller.current, rows.current) : undefined, [scroller, rows]);
   const go = useCallback((to: Spot, smooth = true) => {
     const view = scroller.current, now = at.current;
     if (!view) return;

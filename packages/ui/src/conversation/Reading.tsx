@@ -5,7 +5,7 @@ import { IconButton, Button } from "../foundation/Button.tsx";
 import { useLatestRef } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/Icon.tsx";
 import { elapsed, moment } from "./core/clock";
-import { reaching, type Spot } from "./core/follow";
+import { rowBelow, type Spot } from "./core/follow";
 import { headingsIn } from "./core/sections";
 import { nextStop, stopsOf, type FlowRow, type Stop, type Trail } from "./core/story";
 import { StateMark } from "./parts/StateMark";
@@ -69,14 +69,14 @@ export function AskedBar({ rows, matterOf, room, list, shown, onNavigate, onSect
   const latest = useLatestRef({ rows, stops, onGo: onNavigate });
 
   const read = useCallback(() => {
-    const view = room.current, children = list.current?.children, { rows, stops } = latest.current;
-    if (!view || !children?.length || !stops.length) return setAt(undefined);
-    const top = view.getBoundingClientRect().top, n = reaching(children, top + 8), row = rows[n], found = stops.findLast(stop => stop.at <= n), led = aimed.current;
+    const view = room.current, { rows, stops } = latest.current;
+    if (!view || !stops.length) return setAt(undefined);
+    const top = view.getBoundingClientRect().top, { row: node, n } = rowBelow(list.current, top + 8), row = rows[n], found = stops.findLast(stop => stop.at <= n), led = aimed.current;
     const stop = led?.stop ?? found?.id;
-    if (!stop || !row) return setAt(undefined);
-    const known = !!led || (row.late ? row.late.id : row.ask) === stop, begins = !!found && (row.asking || found.at === n && !passed(children[n]!, top + 8));
+    if (!stop || !row || !node) return setAt(undefined);
+    const known = !!led || (row.late ? row.late.id : row.ask) === stop, begins = !!found && (row.asking || found.at === n && !passed(node, top + 8));
     // A jump to a part leaves its heading right below the bar, and from there on that is the part being read.
-    heading.current = row.who && row.entry.kind === "message" ? headingsIn(children[n]!).findLast(node => node.getBoundingClientRect().top <= top + askedRoom + 8) : undefined;
+    heading.current = row.who && row.entry.kind === "message" ? headingsIn(node).findLast(one => one.getBoundingClientRect().top <= top + askedRoom + 8) : undefined;
     // Stepping from question to question it stays, although the question it names stands right below it.
     const next: Reading = { stop, known, who: known && !led && row.who && voicesIn(rows, found!, stops) > 1 ? row.who.name : undefined, section: heading.current?.textContent?.trim() || undefined, hidden: led ? !led.keep : !known || begins, led: !!led };
     setAt(old => old && alike(old, next) ? old : next);

@@ -37,7 +37,7 @@
 @media (forced-colors: active) { .du-conversation-asked > div, .du-conversation-flow-way { border: 1px solid CanvasText; } }
 
 /* A reply that came late goes back to an earlier question. The line that says so stands where the question would, over all that was made of it. */
-.du-conversation-flow-row[data-back]:not(:first-child) { padding-top: calc(var(--du-conversation-gap) * 1.8); }
+.du-conversation-flow-row[data-back]:not(.du-conversation-flow-group:first-child > :first-child) { padding-top: calc(var(--du-conversation-gap) * 1.8); }
 .du-conversation-late { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-half) var(--du-space-1); margin-bottom: var(--du-space-2); font-size: var(--du-conversation-text); color: var(--du-subtle); scroll-margin-top: var(--du-space-12); }
 .du-conversation-late > span { flex: none; margin-right: var(--du-space-1); font-size: var(--du-conversation-small); }
 .du-conversation-late > button { display: flex; align-items: center; gap: var(--du-space-1h); max-width: 100%; min-width: 0; min-height: var(--du-row-sm); padding: 0 var(--du-space-2); border-radius: var(--du-radius-md); background: var(--du-muted); color: var(--du-ink); transition: background var(--du-fast); }

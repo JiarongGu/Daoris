@@ -57,6 +57,14 @@ test("the person's words stand where they were said, and two at work are not mix
   assert.deepEqual(told(entries), ["You: Go on.", "Checker: Mine.…", "Writer: One.", "You: And the rain?", "Writer: Two.…"]);
 });
 
+test("while more is written, what stands above it stays the very same, also where the conversation no longer has it", () => {
+  // Made again, all of a long conversation is drawn again for every few letters.
+  const talk = { said: [line(10, 100, PERSON, "One?"), line(11, 200, WRITER, "One."), line(12, 300, PERSON, "Two?")] }, now = (text: string) => read(talk, { w: [turn("a", 310, "running"), row("a", 320, words(text))] });
+  const before = now("Tw"), after = now("Two");
+  assert.deepEqual(told(before).slice(0, 4), ["You: One?", "Writer: One.", "Writer done", "You: Two?"]);
+  before.slice(0, 4).forEach((entry, at) => assert.equal(entry, after[at]));
+});
+
 test("of two steps a colleague was asked about soon after one another, each stands with its own", () => {
   const first = row("a", 120, leave), second = row("a", 160, leave), exchange = (seq: number, at: number, file: string, mark: string) => ({ seq, at, from: WRITER, to: CHECKER, text: `Allow Write? ${file}`, leave: { tool: "Write", file: `D:\\work\\${file}` }, mark, answer: "Allow", until: at + 10 });
   // The first was asked about in a turn before a restart, and is not to be taken for this one's.

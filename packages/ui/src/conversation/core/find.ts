@@ -2,7 +2,7 @@
 import { firstRect, paint } from "../../documents/core/dom.ts";
 import { fold } from "../../foundation/search.ts";
 import type { ConversationEntry, ConversationHit, ConversationPlace, Moment } from "../types";
-import { reaching } from "./follow";
+import { reaching, rowBelow, rowsOf } from "./follow";
 import { piecesOf, type Piece } from "./text";
 
 /** One place where the words stand. */
@@ -208,8 +208,7 @@ export const paintFound = (range: Range) => paint("du-conversation-found", [rang
 
 /** Which entry reaches the lower edge of the view: the reader has seen everything down to it. */
 export function readTo(view: Element | null | undefined): string | undefined {
-  const rows = view?.querySelector('[role="feed"]')?.children;
-  return view && rows?.length ? (rows[reaching(rows, view.getBoundingClientRect().bottom - 24)] as HTMLElement).dataset.entry : undefined;
+  return view ? rowBelow(view.querySelector('[role="feed"]'), view.getBoundingClientRect().bottom - 24).row?.dataset.entry : undefined;
 }
 
 export interface Painting { again: () => void; stop: () => void }
@@ -225,10 +224,10 @@ export function keepPainted(view: Element, query: string, has: (entry: string) =
   const same = (a: Range | undefined, b: Range | undefined) => a === b || !!a && !!b && a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
   const draw = () => {
     frame = 0;
-    const rows = view.querySelector('[role="feed"]')?.children, box = view.getBoundingClientRect(), out: Range[] = [], at = now();
+    const rows = rowsOf(view.querySelector('[role="feed"]')), box = view.getBoundingClientRect(), out: Range[] = [], at = now();
     let mine: Range | undefined;
-    if (rows?.length && wanted) for (let n = reaching(rows, box.top - 160); n < rows.length; n++) {
-      const row = rows[n] as HTMLElement, id = row.dataset.entry!;
+    if (rows.length && wanted) for (let n = reaching(rows, box.top - 160); n < rows.length; n++) {
+      const row = rows[n]!, id = row.dataset.entry!;
       if (row.getBoundingClientRect().top > box.bottom + 160) break;
       if (!has(id)) continue;
       let ranges = read.get(row);

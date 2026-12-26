@@ -7,7 +7,7 @@ import { cx, stride, useLatest, useSize } from "./core/hooks";
 import { previewText } from "@daoris/documents";
 import { StateMark } from "./parts/StateMark";
 import { ParticipantMark, ParticipantStack } from "./parts/Person";
-import { readingLine } from "./core/follow";
+import { readingLine, rowOf } from "./core/follow";
 import { headingsIn, sectionsOf } from "./core/sections";
 import { repliedIn, stretchOf, waitsFor } from "./core/story";
 import { asked, type ConversationFlowHandle } from "./Flow";
@@ -64,7 +64,7 @@ interface Mark { key: string; id: string; text: string; late?: boolean; under?: 
 /** 问过的话，在右边缘排成一列短线，移上去展开成文字。有事等人决定的那一问颜色不同。回信晚到、隔了别的提问才写出来的回答，列在它自己那一问下面。正在看的那一答分了几节时，各节也列在它下面。 */
 export function ConversationOutline({ flow, entries, from = 3, most = 40, className, style, ref }: ConversationOutlineProps) {
   const words = useWords(), say = useReadingWords(), [at, setAt] = useState<string>(), [part, setPart] = useState<string>(), list = useRef<HTMLUListElement>(null), aimed = useRef<{ at: string; part?: string }>(undefined);
-  const { marks, stops } = useMemo(() => {
+  const { marks, stops, order } = useMemo(() => {
     const asks = entries.filter(asked).slice(-most), replied = repliedIn(entries), order = new Map(entries.map(({ id }, n) => [id, n])), names = asks.map(({ id }) => stretchOf(entries, id));
     const later = replied.flatMap(({ id, of, said }) => of ? [{ of, mark: { key: id, id, late: true, text: [say.later, said && previewText(said.message.text, 80)].filter(Boolean).join(" · ") } satisfies Mark }] : []);
     const marks = asks.flatMap(({ id, message }, n): Mark[] => [{ key: id, id, text: previewText(message.text, 80) },
@@ -72,7 +72,7 @@ export function ConversationOutline({ flow, entries, from = 3, most = 40, classN
     // What goes back to something that is not in the list stands where it was written.
     for (const { of, mark } of later) if (!of.some(name => names.includes(name))) { const next = marks.findIndex(other => !other.under && order.get(other.id)! > order.get(mark.id)!); marks.splice(next < 0 ? marks.length : next, 0, mark); }
     const first = order.get(asks[0]?.id ?? "") ?? 0;
-    return { marks, stops: [...asks.map(({ id }) => id), ...replied.flatMap(({ id }) => order.get(id)! > first ? [id] : [])].sort((a, b) => order.get(a)! - order.get(b)!) };
+    return { marks, order, stops: [...asks.map(({ id }) => id), ...replied.flatMap(({ id }) => order.get(id)! > first ? [id] : [])].sort((a, b) => order.get(a)! - order.get(b)!) };
   }, [entries, most, say]);
   const waits = useMemo(() => { const one = waitsFor(entries); return one && stretchOf(entries, one.id); }, [entries]), last = stops.at(-1);
   // Of a stretch nobody can place there is no line here, so none is said to be the one that is read.
@@ -89,8 +89,8 @@ export function ConversationOutline({ flow, entries, from = 3, most = 40, classN
       if (aimed.current) { setAt(aimed.current.at); return setPart(aimed.current.part); }
       const line = readingLine(room, askedRoom);
       // From the end: at the foot, where most reading is done, the first one looked at is the answer.
-      const rows = new Map([...room.querySelectorAll<HTMLElement>("[data-entry]")].map(row => [row.dataset.entry, row]));
-      const found = stops.findLast(id => { const row = rows.get(id), node = row?.querySelector("[data-late]") ?? row; return !!node && node.getBoundingClientRect().top <= line; });
+      const feed = room.querySelector('[role="feed"]');
+      const found = stops.findLast(id => { const row = rowOf(feed, id, order.get(id)!), node = row?.querySelector("[data-late]") ?? row; return !!node && node.getBoundingClientRect().top <= line; });
       setAt(found ?? stops[0]);
       let section: string | undefined;
       for (const one of sections) {
@@ -105,7 +105,7 @@ export function ConversationOutline({ flow, entries, from = 3, most = 40, classN
     room.addEventListener("scroll", moved, { passive: true });
     for (const name of own) whole.addEventListener(name, left, { passive: true });
     return () => { room.removeEventListener("scroll", moved); for (const name of own) whole.removeEventListener(name, left); cancelAnimationFrame(frame); };
-  }, [flow, stops, many, sections, headingOf]);
+  }, [flow, stops, order, many, sections, headingOf]);
   if (!many) return null;
   const within = sections.some(one => nameOf(one) === part) ? part : undefined, stop = within ?? (current ?? marks.at(-1)!).key;
   const toMark = ({ id }: Mark) => { aimed.current = { at: id }; setAt(id); setPart(undefined); flow.current?.toExchange(id); };

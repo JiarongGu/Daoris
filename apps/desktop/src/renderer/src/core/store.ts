@@ -46,7 +46,15 @@ export interface State {
 
 let state: State = { host: { phase: "starting" }, rooms: [], makers: [], accounts: [], waiting: [], talks: {}, sessions: {}, besides: {}, runs: {}, models: {}, coming: {}, writing: {} };
 const readers = new Set<() => void>();
-const set = (change: Partial<State>) => { state = { ...state, ...change }; for (const read of readers) read(); };
+/** An agent that writes is told of many times a second. The page is drawn once for all that came meanwhile, so that something else gets its turn too. */
+const soon = 16;
+let due = false;
+function set(change: Partial<State>) {
+  state = { ...state, ...change };
+  if (due) return;
+  due = true;
+  setTimeout(() => { due = false; for (const read of readers) read(); }, soon);
+}
 export const put = (change: Pick<Partial<State>, "coming">) => set(change);
 const follow = (read: () => void) => { readers.add(read); return () => { readers.delete(read); }; };
 

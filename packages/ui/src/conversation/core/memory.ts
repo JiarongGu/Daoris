@@ -1,7 +1,7 @@
 // What each conversation keeps while another one is on screen: the words not sent yet, and the line that was being read.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLatest } from "./hooks";
-import { nearEnd, readingRow, topOf as top } from "./follow";
+import { nearEnd, rowBelow, topOf as top } from "./follow";
 import type { Folds } from "./Seek";
 
 export interface ConversationDrafts<T> {
@@ -40,7 +40,7 @@ export function useConversationDrafts<T>({ initial, blank = nothing, onChange }:
 export interface ReadingPlace { entry?: string; offset: number; end: boolean; shut?: boolean; folds?: Folds }
 
 function read(room: HTMLElement): ReadingPlace {
-  const line = top(room), row = readingRow(room.querySelector('[role="feed"]')?.children, line);
+  const line = top(room), { row } = rowBelow(room.querySelector('[role="feed"]'), line);
   return { entry: row?.dataset.entry, offset: row ? top(row) - line : 0, end: nearEnd(room), shut: row?.dataset.trail === "shut" };
 }
 

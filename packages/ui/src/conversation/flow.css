@@ -24,10 +24,10 @@
 .du-conversation-flow-row article[data-anchor]::before { content: ""; position: absolute; z-index: -1; inset: -5.25px -10.5px; border-radius: var(--du-radius-lg); pointer-events: none; transition: background var(--du-slow); }
 .du-conversation-flow-row article[data-anchor]:focus-visible::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--du-accent) 62%, transparent); }
 .du-conversation-flow-row article[data-marked]::before { background: var(--du-accent-soft); transition-duration: var(--du-fast); }
-[data-many] > .du-conversation-flow-row:not([data-trail]) { content-visibility: auto; margin-inline: calc(var(--du-space-3h) * -1); padding-inline: var(--du-space-3h); }
+[data-many] > .du-conversation-flow-group > .du-conversation-flow-row:not([data-trail]) { content-visibility: auto; margin-inline: calc(var(--du-space-3h) * -1); padding-inline: var(--du-space-3h); }
 .du-conversation-flow-day, .du-conversation-flow-unread, .du-conversation-flow-step > :is(span, button) { font-size: var(--du-conversation-small); color: var(--du-subtle); }
 .du-conversation-flow-day { padding: calc(var(--du-conversation-gap) * 1.1) 0 var(--du-conversation-gap); text-align: center; font-variant-numeric: tabular-nums; }
-.du-conversation-flow-row:first-child > .du-conversation-flow-day { padding-top: var(--du-space-1); }
+.du-conversation-flow-group:first-child > .du-conversation-flow-row:first-child > .du-conversation-flow-day { padding-top: var(--du-space-1); }
 .du-conversation-flow-unread { display: flex; align-items: center; gap: var(--du-space-2h); padding: var(--du-conversation-gap) 0; color: var(--du-accent-ink); }
 .du-conversation-flow-unread::before, .du-conversation-flow-unread::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--du-accent) 34%, transparent); }
 .du-conversation-flow-step { display: flex; align-items: center; gap: var(--du-space-2h); }
@@ -37,7 +37,7 @@
 .du-conversation-flow-step > button:hover { color: var(--du-ink); }
 
 /* The way to an answer. Each step folds by itself, so none of them is drawn anew and what was open in them stays open. */
-[data-many] > .du-conversation-flow-row[data-trail] { margin-inline: calc(var(--du-space-3h) * -1); padding-inline: var(--du-space-3h); }
+[data-many] > .du-conversation-flow-group > .du-conversation-flow-row[data-trail] { margin-inline: calc(var(--du-space-3h) * -1); padding-inline: var(--du-space-3h); }
 .du-conversation-flow-row[data-trail] > .du-conversation-flow-fold { display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr); position: relative; }
 .du-conversation-flow-row[data-trail] > .du-conversation-flow-fold > article { min-height: 0; margin-left: var(--du-space-3h); overflow: clip; overflow-clip-margin: 10px; }
 /* The ring of the one that has the focus stays inside what is cut off here. */

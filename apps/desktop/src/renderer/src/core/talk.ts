@@ -26,9 +26,10 @@ const aside = ({ body }: CallItem) => body.kind === "tool-call" && (body.name ==
 const textOf = ({ body }: Row<"message">) => body.blocks.map(({ text }) => text ?? "").join("");
 const speaks = (item: Item): item is Row<"message"> => is(item, "message") && (item.body.role === "assistant" || item.body.role === "reasoning");
 
-/** An entry is made again only when what it is made of is another. */
-const made = new WeakMap<object, { of: readonly unknown[]; entry: ConversationEntry }>();
-function once(key: object, of: readonly unknown[], make: () => ConversationEntry): ConversationEntry {
+type Made = WeakMap<object, { of: readonly unknown[]; entry: ConversationEntry }>;
+const entries: Made = new WeakMap(), ends: Made = new WeakMap();
+/** An entry is made again only when what it is made of is another. Two that are made of the same thing are kept apart by `made`. */
+function once(key: object, of: readonly unknown[], make: () => ConversationEntry, made = entries): ConversationEntry {
   const before = made.get(key);
   if (before && before.of.length === of.length && before.of.every((one, at) => one === of[at])) return before.entry;
   const entry = make();
@@ -89,6 +90,13 @@ function handoffOf(one: Exchange, from: Participant, to: Participant, folder: st
     state: until === undefined ? "working" : passed ? "returned" : answer ? "returned" : "declined", outcome: passed ? [answer, say.talk.leftToYou].filter(Boolean).join("\n\n") : answer };
 }
 
+/** Where the last of these lines stands that is not later than that, or -1. A long conversation is gone through at every word that is written. */
+function lastUpTo(lines: readonly Line[], at: number): number {
+  let from = 0, to = lines.length;
+  while (from < to) { const middle = from + to >> 1; if (lines[middle]!.at <= at) from = middle + 1; else to = middle; }
+  return from - 1;
+}
+
 interface Asking extends Pick<State, "sessions" | "writing"> { talk: Talk; /** Where the work is. */ folder: string; person: number; people: People; say: Say }
 
 export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writing, person, people, say }: Asking): ConversationEntry[] {
@@ -117,7 +125,7 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
       // A turn in which it only took note of something is no part of this one.
       const since = drawn.find(({ entries }) => entries.length)?.at ?? its.at(-1)?.at;
       end.entries.push({ at: line.at, entry: once(line, [from, since, say], () => ({ kind: "turn", id: `turn-${line.seq}`, at: line.at,
-        turn: { id: `turn-${line.seq}`, from, state: line.failed ? "failed" : line.stopped ? "stopped" : "done", startedAt: since, endedAt: line.at, ran: from.model, error: line.failed ? line.text : line.unheard?.length ? say.talk.unheard(line.unheard.length) : undefined } })) });
+        turn: { id: `turn-${line.seq}`, from, state: line.failed ? "failed" : line.stopped ? "stopped" : "done", startedAt: since, endedAt: line.at, ran: from.model, error: line.failed ? line.text : line.unheard?.length ? say.talk.unheard(line.unheard.length) : undefined } }), ends) });
       found.push(end);
       last = line.at;
     }
@@ -183,13 +191,10 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
   }
 
   const mine = said.filter(({ from }) => from === person);
-  /** Behind which of the person's words something stands, for these can come in the middle of a turn. */
-  const behind = (at: number) => mine.findLastIndex(line => line.at <= at);
-  const parts = seats.flatMap(stretches).flatMap(({ at, entries }) => entries.map(one => ({ after: behind(one.at), at, one })));
-  return [-1, ...mine.keys()].flatMap(n => [
-    ...n < 0 ? [] : [words(mine[n]!, people.me)],
-    ...parts.filter(({ after }) => after === n).sort((a, b) => a.at - b.at).map(({ one }) => one.entry),
-  ]);
+  // Something stands behind the person's words it came after, for these can come in the middle of a turn.
+  const parts: { at: number; one: Placed }[][] = [[], ...mine.map(() => [])];
+  for (const { at, entries } of seats.flatMap(stretches)) for (const one of entries) parts[lastUpTo(mine, one.at) + 1]!.push({ at, one });
+  return parts.flatMap((behind, n) => [...n ? [words(mine[n - 1]!, people.me)] : [], ...behind.sort((a, b) => a.at - b.at).map(({ one }) => one.entry)]);
 }
 
 /** What one who is at work does right now, in a few words. `helper` is given for the rows of a helper alone. */

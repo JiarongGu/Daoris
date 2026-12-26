@@ -11,12 +11,12 @@ import { Button } from "../foundation/Button.tsx";
 import { dayLabel, moment, useNow } from "./core/clock";
 import { useFloat } from "../foundation/float.ts";
 import { matchOf, placeOnly, soughtOf } from "./core/find";
-import { calm, nearEnd, reaching, topOf, useFollow } from "./core/follow";
+import { calm, nearEnd, reaching, rowOf, topOf, useFollow } from "./core/follow";
 import { stride, useCopy, useLatest, useSize, useStable } from "./core/hooks";
 import { useLanding } from "./core/landing";
 import type { ReadingPlace } from "./core/memory";
 import { createSeeking, EntryContext, FrameContext, Part, SeekingContext, type FlowFrame, type Folds } from "./core/Seek";
-import { asks, byPerson, goesBack, layOut, putAway, repliedIn, spoken, waitsFor, type FlowRow } from "./core/story";
+import { asks, byPerson, goesBack, layOut, putAway, repliedIn, spoken, waitsFor, type FlowRow, type Trail } from "./core/story";
 import { listOf } from "./core/text";
 import { StepLine, TurnSummary } from "./Activity";
 import { HandoffCard, handoffWords } from "./Handoff";
@@ -24,7 +24,7 @@ import { AnswerFoot, Message, SpeakerHead } from "./Message";
 import { PermissionCard } from "./PermissionCard";
 import { useConversationSettings, useWords } from "./ConversationProvider";
 import { QuestionCard } from "./QuestionCard";
-import { AskedBar, askedRoom, LateLine, LaterPress, TrailLine, useMatters, Ways, type AskedHandle } from "./Reading";
+import { AskedBar, askedRoom, LateLine, LaterPress, TrailLine, useMatters, Ways, type AskedHandle, type Matter } from "./Reading";
 import { useReadingWords } from "./reading-words";
 import { Reasoning } from "./Reasoning";
 import { CompareAnswers, ExchangeCard, ReviewCard } from "./Team";
@@ -139,6 +139,44 @@ const sourced = (message: MessageData, here = ""): MessageData => listOf(message
   : { ...message, quote: listOf(message.quote).map(quote => here.split("\n").includes(quote.message ?? "") ? quote : { ...quote, message: undefined }) };
 const messageActs = ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant }: ConversationHandlers) => ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant });
 
+interface RowProps extends Omit<EntryProps, keyof FlowRow | "ends" | "told"> {
+  row: FlowRow; at: number; count: number; /** The day that begins above it, in words. */ day?: string; trail?: Trail; shut: boolean; moves?: boolean; marked: boolean; markedLate: boolean;
+  /** Given only where the row goes back to an earlier question. */
+  matterOf?: (id: string) => Matter; onToggle: (trail: string) => void; onCloseTrail: (trail: string, row: Element | null) => void;
+}
+
+/** Laying out makes every row anew, also where all it says is as it was. */
+const listed = (a: readonly unknown[] = [], b: readonly unknown[] = []) => a.length === b.length && a.every((one, n) => one === b[n]);
+const sameTrail = (a: Trail | undefined, b: Trail | undefined) => a === b || !!a && !!b && a.id === b.id && a.past === b.past && listed(a.entries, b.entries);
+const facts = Object.keys({ entry: 1, day: 1, head: 1, who: 1, unread: 1, gap: 1, joined: 1, asking: 1, ask: 1, later: 1, reply: 1, files: 1, going: 1, ends: 1, ended: 1, again: 1 } satisfies Record<Exclude<keyof FlowRow, "late" | "trail">, 1>) as (keyof FlowRow)[];
+const sameRow = (a: FlowRow, b: FlowRow) => { for (const name of facts) if (a[name] !== b[name]) return false; return a.late === b.late || a.late?.id === b.late?.id && listed(a.late?.of, b.late?.of); };
+const sameProps = (a: RowProps, b: RowProps) => { for (const key in a) { const name = key as keyof RowProps; if (a[name] !== b[name] && !(name === "row" ? sameRow(a.row, b.row) : name === "trail" && sameTrail(a.trail, b.trail))) return false; } return true; };
+
+/** One line of a long conversation is not gone through again because something was written at its foot. */
+const Row = memo(function Row({ row, at, count, day, trail, shut, moves, marked, markedLate, matterOf, onToggle, onCloseTrail, size, actions, onToExchange, ...rest }: RowProps) {
+  const words = useWords(), reading = useReadingWords(), { entry, head } = row, starts = trail?.id === entry.id, ends = trail && trail.entries.at(-1)!.id === entry.id && trail.entries.length > 3;
+  return <div className="du-conversation-flow-row" data-entry={entry.id} data-kind={entry.kind} data-gap={row.day !== undefined || row.unread ? "none" : row.gap} data-joined={byPerson(entry) ? row.joined : undefined}
+    data-back={goesBack(row) || undefined} data-trail={trail ? shut ? "shut" : "open" : undefined} data-starts={starts || undefined} data-moves={moves || undefined}>
+    {day !== undefined && <p className="du-conversation-flow-day"><time dateTime={new Date(row.day!).toISOString()}>{day}</time></p>}
+    {row.unread && <p className="du-conversation-flow-unread"><span>{words.flow.unread}</span></p>}
+    {matterOf && <LateLine of={row.late!.of} matterOf={matterOf} marked={markedLate} onNavigate={onToExchange} />}
+    {starts && head && <SpeakerHead who={head} onOpen={actions.onOpenParticipant} />}
+    {starts && <TrailLine trail={trail} open={!shut} size={size} onToggle={onToggle} />}
+    <div className="du-conversation-flow-fold" inert={shut}>
+      <article tabIndex={-1} data-anchor={entry.id} data-marked={marked || undefined} aria-posinset={at} aria-setsize={count} aria-label={entry.kind === "message" ? entry.message.given?.as ?? words.message.label(entry.message.from.name) : undefined}>
+        <EntryContext value={entry.id}><EntryView {...rest} entry={entry} head={starts ? undefined : head} joined={row.joined} ends={row.ends} ended={row.ended} again={row.again} files={row.files} going={row.going} reply={row.reply} later={row.later}
+          told={trail && entry.kind === "work" && trail.entries.every(other => other === entry || other.kind !== "work")} size={size} actions={actions} onToExchange={onToExchange} /></EntryContext>
+        {ends && !shut && <button type="button" className="du-conversation-process-end" onClick={event => onCloseTrail(trail.id, event.currentTarget.closest("[data-entry]"))}><Icon name="chevronUp" size="sm" />{reading.foldTrail}</button>}
+      </article></div></div>;
+}, sameProps);
+
+const Group = memo(function Group({ lines }: { lines: readonly RowProps[] }) {
+  return <div className="du-conversation-flow-group">{lines.map(line => <Row key={line.row.entry.id} {...line} />)}</div>;
+}, (a, b) => a.lines.length === b.lines.length && a.lines.every((one, n) => sameProps(one, b.lines[n]!)));
+/** So many rows stand in one group, and more where the room above the next hangs on the one before it. */
+const grouped = 40;
+const leansOn = (above: ConversationEntry["kind"] | undefined, { kind }: ConversationEntry) => kind === "handoff" || above === "permission" || above === "question";
+
 /** 刚选中的文字旁边出现的操作。 */
 function SelectionActs({ room, nameOf, onQuote }: { room: RefObject<HTMLElement | null>; nameOf: (message: string) => string | undefined; onQuote: (quote: Quote) => void }) {
   const [held, setHeld] = useState<{ text: string; message: string; range: Range }>();
@@ -228,17 +266,14 @@ const ofLate = "late";
 
 export function ConversationFlow({ entries: given, loading, error, onReload, earlier = "none", onLoadEarlier, unreadFrom, view = "full", together, empty, trails = "folded", folds: kept, keepQuestion = true, sentTo = "top", label, size, content, inlineFiles, menu, onFollowingChange, onOpenPlace, children, ref, ...handlers }: ConversationFlowProps) {
   const status = error !== undefined ? "failed" : loading ? "loading" : "ready";
-  const words = useWords(), reading = useReadingWords(), { locale } = useConversationSettings(), scale = useSize(size), now = useNow(true, "minute"), acts = useStable<ConversationHandlers>(handlers);
+  const words = useWords(), { locale } = useConversationSettings(), scale = useSize(size), now = useNow(true, "minute"), acts = useStable<ConversationHandlers>(handlers);
   const room = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), tail = useRef<HTMLDivElement>(null), asked = useRef<AskedHandle>(null), sent = useRef<string>(undefined);
   const entries = useMemo(() => view === "words" ? given.filter(spoken) : given, [given, view]), rows = useMemo(() => layOut(entries, unreadFrom, given, together), [entries, unreadFrom, given, together]), matterOf = useMatters(rows);
   const last = entries.at(-1), lastId = last?.id, ready = status === "ready" && entries.length > 0, latest = entries.findLast(entry => entry.kind === "message")?.id, waiting = useMemo(() => waitsFor(entries), [entries]);
   const current = useLatest({ entries, rows, unreadFrom, onEarlier: onLoadEarlier, earlier, onFollowingChange, keepQuestion, onOpenPlace, onOpenAttachment: handlers.onOpenAttachment });
 
   const entryOf = useCallback((id: string) => current.current.entries.find(entry => entry.id === id || entry.kind === "message" && entry.message.id === id), [current]);
-  const find = useCallback((id: string) => {
-    const entry = entryOf(id);
-    return entry && list.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entry.id)}"]`);
-  }, [entryOf]);
+  const find = useCallback((id: string) => { const entry = entryOf(id); return entry && rowOf(list.current, entry.id, current.current.entries.indexOf(entry)); }, [entryOf, current]);
   // Below a question just sent stands enough room for it to be at the top. The answer fills that room, so nothing scrolls until it is full.
   const makeRoom = useCallback(() => {
     const view = room.current, pad = tail.current, rowsIn = list.current;
@@ -376,7 +411,7 @@ export function ConversationFlow({ entries: given, loading, error, onReload, ear
     const kept = active.current === undefined ? null : list.current?.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(active.current)}"]`);
     let next = kept && !kept.closest("[inert]") ? kept : undefined;
     // Only the end is looked at, however long the conversation is.
-    for (let row = list.current?.lastElementChild; row && !next; row = row.previousElementSibling) next = stops(row as HTMLElement).at(-1);
+    for (let group = list.current?.lastElementChild; group && !next; group = group.previousElementSibling) next = stops(group as HTMLElement).at(-1);
     if (tab.current !== next && tab.current) tab.current.tabIndex = -1;
     if (next) next.tabIndex = 0;
     tab.current = next;
@@ -419,9 +454,26 @@ export function ConversationFlow({ entries: given, loading, error, onReload, ear
     const closing = press.getAttribute("aria-expanded") === "true";
     if (closing && press.hasAttribute("data-tail")) pin(own, true, keepQuestion ? askedRoom : 24); else pin(press, closing);
   };
-  const closeTrail = (id: string, row: Element | null) => { const next = row?.nextElementSibling; pin(next ?? row!, true); toggle(id);
+  const closeTrail = useCallback((id: string, row: Element | null) => { const next = row?.nextElementSibling ?? row?.parentElement?.nextElementSibling?.firstElementChild; pin(next ?? row!, true); toggle(id);
     list.current?.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(ofTrail + id)}"] button`)?.focus({ preventScroll: true });
-  };
+  }, [pin, toggle]);
+  // Where there are many, how many is not told: every one of them would be drawn again for each that comes.
+  const count = earlier === "none" && rows.length <= many ? rows.length : -1;
+  const lines = rows.map((row, n): RowProps => {
+    const { entry, later } = row, said = entry.kind === "message" ? entry.message : undefined, origin = said?.given?.answers, trail = away[n];
+    return {
+      row, at: n + 1, count, day: row.day === undefined ? undefined : dayLabel(row.day, now, words, locale), trail, shut: !!trail && !openIn(opened, trail.id, through.get(trail.id)), moves: trail && opened.get(trail.id)?.moves, marked: marked === entry.id, markedLate: marked === `${ofLate}/${entry.id}`,
+      matterOf: goesBack(row) ? matterOf : undefined, gist: later && gists.get(later), origin: origin && here.has(origin) ? origin : undefined, sources: listOf(said?.quote).flatMap(({ message }) => message !== undefined && here.has(message) ? [message] : []).join("\n") || undefined, latest: entry.id === latest,
+      size: scale, actions: acts, content, menu, onToggle: toggle, onCloseTrail: closeTrail, onOpenQuote: openQuote, onToStart: toStart, onNavigate: openEntry, onToExchange: toExchange,
+    };
+  });
+  // A group goes on beginning where it once began, also after something earlier was loaded above it.
+  const [begun] = useState(() => new Set<string>()), groups: RowProps[][] = [];
+  for (const line of lines) {
+    const { entry } = line.row, group = groups.at(-1);
+    if (group && !begun.has(entry.id) && (group.length < grouped || leansOn(group.at(-1)!.row.entry.kind, entry))) group.push(line);
+    else { begun.add(entry.id); groups.push([line]); }
+  }
 
   const names = useCallback((id: string) => { const entry = current.current.entries.find(entry => entry.kind === "message" && entry.message.id === id); return entry?.kind === "message" ? entry.message.from.name : undefined; }, [current]);
   return <InlineFilesContext value={inlineFiles}><SeekingContext value={seeking}><div className="du-conversation du-conversation-flow" data-size={scale}>
@@ -434,22 +486,7 @@ export function ConversationFlow({ entries: given, loading, error, onReload, ear
               : earlier === "more" ? <Button size="xs" variant="ghost" onClick={() => { hold(); onLoadEarlier?.(); }}>{words.flow.earlier}</Button> : rows.length > many && <span>{words.flow.start}</span>}</div>
             <div ref={list} role="feed" aria-label={label ?? words.flow.label} aria-busy={earlier === "loading"} data-many={rows.length > many || undefined} onKeyDown={keyed}
               onFocus={event => { const own = (event.target as HTMLElement).closest<HTMLElement>("[data-anchor]"); if (own && active.current !== own.dataset.anchor) { active.current = own.dataset.anchor; tabbed(); } }}>
-              {rows.map((row, n) => {
-                const { entry, head, later } = row, said = entry.kind === "message" ? entry.message : undefined, origin = said?.given?.answers, trail = away[n], starts = trail?.id === entry.id, way = trail && opened.get(trail.id), shut = !!trail && !openIn(opened, trail.id, through.get(trail.id)), ends = trail && trail.entries.at(-1)!.id === entry.id && trail.entries.length > 3;
-                return <div key={entry.id} className="du-conversation-flow-row" data-entry={entry.id} data-kind={entry.kind} data-gap={row.day !== undefined || row.unread ? "none" : row.gap} data-joined={byPerson(entry) ? row.joined : undefined}
-                  data-back={goesBack(row) || undefined} data-trail={trail ? shut ? "shut" : "open" : undefined} data-starts={starts || undefined} data-moves={way?.moves || undefined}>
-                  {row.day !== undefined && <p className="du-conversation-flow-day"><time dateTime={new Date(row.day).toISOString()}>{dayLabel(row.day, now, words, locale)}</time></p>}
-                  {row.unread && <p className="du-conversation-flow-unread"><span>{words.flow.unread}</span></p>}
-                  {goesBack(row) && <LateLine of={row.late!.of} matterOf={matterOf} marked={marked === `${ofLate}/${entry.id}`} onNavigate={toExchange} />}
-                  {starts && head && <SpeakerHead who={head} onOpen={acts.onOpenParticipant} />}
-                  {starts && <TrailLine trail={trail} open={!shut} size={scale} onToggle={toggle} />}
-                  <div className="du-conversation-flow-fold" inert={shut}>
-                    <article tabIndex={-1} data-anchor={entry.id} data-marked={marked === entry.id || undefined} aria-posinset={n + 1} aria-setsize={earlier === "none" ? rows.length : -1} aria-label={entry.kind === "message" ? entry.message.given?.as ?? words.message.label(entry.message.from.name) : undefined}>
-                      <EntryContext value={entry.id}><EntryView entry={entry} head={starts ? undefined : head} joined={row.joined} ends={row.ends} ended={row.ended} again={row.again} files={row.files} going={row.going} reply={row.reply} later={later} gist={later && gists.get(later)} origin={origin && here.has(origin) ? origin : undefined}
-                        sources={listOf(said?.quote).flatMap(({ message }) => message !== undefined && here.has(message) ? [message] : []).join("\n") || undefined} told={trail && entry.kind === "work" && trail.entries.every(other => other === entry || other.kind !== "work")} latest={entry.id === latest} size={scale} actions={acts} content={content} menu={menu} onOpenQuote={openQuote} onToStart={toStart} onNavigate={openEntry} onToExchange={toExchange} /></EntryContext>
-                      {ends && !shut && <button type="button" className="du-conversation-process-end" onClick={event => closeTrail(trail.id, event.currentTarget.closest("[data-entry]"))}><Icon name="chevronUp" size="sm" />{reading.foldTrail}</button>}
-                    </article></div></div>;
-              })}
+              {groups.map(lines => <Group key={lines[0]!.row.entry.id} lines={lines} />)}
             </div><div ref={tail} className="du-conversation-flow-tail" aria-hidden="true" /></>}
       </div>
     </div>
