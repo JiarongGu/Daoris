@@ -1,5 +1,7 @@
 // What Daoris relies on in ../src/orca.ts, written by hand so a type check never reads refs/.
 // Only the parts we touch are named; Orca's own declarations say the rest.
+import type { Stats } from 'node:fs'
+import type { FileHandle } from 'node:fs/promises'
 
 /** What an agent may do without asking. An agent offers some of these. */
 export type PermissionMode = 'ask' | 'accept-edits' | 'auto' | 'full-access'
@@ -29,7 +31,7 @@ export type PromptOption = {
   label: string
   intent?: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always'
 }
-type Prompt = { options: readonly PromptOption[]; resolution: { state: string } }
+type Prompt = { options: readonly PromptOption[]; resolution: { state: string; selectedOptionId?: string | null; answers?: readonly { questionId: string; optionIds: readonly string[]; other?: string }[]; feedback?: string; resolvedAt?: number | null } }
 export type Approval = {
   kind: 'approval'
   title: string
@@ -49,17 +51,20 @@ export type Choice = { id: string; question: string; options: readonly PromptOpt
 /** Several come together in `questions`; one alone may come as the row itself. */
 export type Question = { kind: 'question'; question: string; questions?: readonly Choice[]; freeTextQuestionId?: string } & Prompt
 /** `steered` is one that was ended only to take the words that came next. */
-export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true }
+export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true; startedAt?: number; completedAt?: number }
+/** `head` is where a text that is too long for a window was cut. */
+type Payload = { head: string; byteLength: number; truncated: boolean }
 /** One row of a conversation. Kinds we do not name still arrive. */
 export type ItemBody =
-  | { kind: 'message'; role: string; blocks: readonly { type: string; text?: string }[] }
-  | { kind: 'tool-call'; name: string; input: unknown; state: string }
+  | { kind: 'message'; role: string; blocks: readonly { type: string; text?: string }[]; completedAt?: number }
+  | { kind: 'tool-call'; name: string; input: unknown; state: 'running' | 'completed' | 'failed'; endedAs?: string; output?: Payload; editPatch?: unknown }
   | Approval
   | Question
   | ({ kind: 'turn' } & TurnState)
-  | { kind: 'diff'; path: string }
-/** Rows of one turn share its id. */
-export type Item = { itemId: string; revision: number; body: ItemBody; turnScope?: { turnItemId?: string } }
+  | { kind: 'diff'; path: string; patch: Payload }
+  | { kind: 'status'; text: string; failure?: object; providerFrame?: object }
+/** Rows of one turn share its id. They stand in the order of `sequence`, and those of one write in that of `sequenceIndex`. */
+export type Item = { itemId: string; revision: number; body: ItemBody; sequence: number; sequenceIndex?: number; observedAt: number; turnScope?: { turnItemId?: string } }
 /** What became of one thing sent. */
 export type Submission = {
   clientMessageId: string
@@ -225,10 +230,13 @@ export declare function ensureStructuredAgentSessionHost(deps: {
 }): Promise<ConversationHost>
 export declare function stopStructuredAgentSessionRuntime(options?: { trigger?: 'quit' }): Promise<void>
 
-export declare function structuredAgentRuntimeMetadata(agent: string): {
+type AgentMetadata = {
   /** The variable is missing for OpenCode, whose account is not one folder. */
   definition: { agent: string; accountHomeVariable?: string }
-} | null
+}
+export declare const STRUCTURED_AGENT_RUNTIME_METADATA: readonly AgentMetadata[]
+export declare function structuredAgentRuntimeMetadata(agent: string): AgentMetadata | null
+export declare function tuiAgentDisplayName(agent: string): string | null
 
 export declare function computeAgentSessionPayloadFingerprint(input: {
   method: string
@@ -280,6 +288,11 @@ export declare function matchListedModel(agent: string, model: string, models: r
 export declare function toolCallHasSideEffects(name: string, input: unknown): boolean
 /** The object in a text that is JSON; anything else as it is. */
 export declare function normalizeToolInput(input: unknown): unknown
+export declare function toolFilePath(input: unknown): string | null
+/** Throws for a folder, or anything else that is no file. */
+export declare function openLocalRegularFile(path: string): Promise<{ handle: FileHandle; stats: Stats }>
+/** Throws once there is more than `limit` bytes. */
+export declare function readLocalFileBounded(handle: FileHandle, limit: number, expectedSize?: number): Promise<Buffer>
 /** Null for an agent that never asks. */
 export declare function agentChatPermissionModes(agent: string): { modes: readonly PermissionMode[] } | null
 export declare const AGENT_CHAT_PERMISSION_MODE_OPTION_ID: string

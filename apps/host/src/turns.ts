@@ -12,6 +12,7 @@ import {
   structuredAgentSessionTurnFailure,
   structuredAgentSessionTurnFailureLine,
   structuredAgentSessionTurnReply,
+  toolFilePath,
   withdrawUnsettledQueuedMessages,
   type Approval,
   type ConversationEvent,
@@ -36,8 +37,13 @@ const ARRIVING = 250
 /** A colleague who decides is given texts of up to this many characters whole. */
 const READABLE = 20_000
 
-/** What leave is asked for, as a window gets it. */
+/** What a window gets with a question for the person: whether words of their own are an answer to it too, or what leave is asked for. */
+export type Detail = { kind: 'choice'; open: boolean } | ({ kind: 'leave' } & Leave)
 type Leave = Asked & {
+  /** Which of the options do not allow it. */
+  refusals: string[]
+  /** The file it is about, where it is about one. */
+  file?: string | undefined
   tool?: string | undefined
   /** Why the agent may not do it without asking. */
   reason?: string | undefined
@@ -442,7 +448,9 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       if (!personOnly && isAboutOwnTool(item, items.values())) return { optionId: once('allow_once') }
       const call = askedAbout(item, items.values())
       const what = call.command ?? description
-      const leave: Leave = { tool: toolName, reason, ...call, ...(call.certain ? {} : { shown }) }
+      const refusals = options.filter(({ intent }) => !intent?.startsWith('allow')).map(({ id }) => id)
+      const only = call.certain ? call.calls[0] : undefined
+      const leave: Detail = { kind: 'leave', tool: toolName ?? only?.name, reason, ...call, file: toolFilePath(only?.input) ?? undefined, ...(call.certain ? {} : { shown }), refusals }
       const { choice, text } = await hands.raise(
         {
           text: what === undefined || what === title ? title : `${title} ${what}`,
@@ -461,7 +469,8 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       const asked = questions ?? [{ id: 'q1', question, options, freeTextQuestionId }]
       const answers = []
       for (const one of asked) {
-        const wanted = { text: one.question, ...(one.options.length ? { options: one.options.map(({ id, label }) => ({ id, label })) } : {}) }
+        const detail: Detail = { kind: 'choice', open: Boolean(one.freeTextQuestionId) }
+        const wanted = { text: one.question, detail, ...(one.options.length ? { options: one.options.map(({ id, label }) => ({ id, label })) } : {}) }
         let settled: Settled
         // Where the agent takes only what it offered, words of one's own are no answer to it.
         do settled = await hands.raise(wanted, signal)
@@ -475,12 +484,15 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
   async function open({ maker, model, folder, room, permissions, former }: Turn): Promise<string> {
     // It may still wait for an account to have room, and would then do the same work again.
     if (former) await conversations.cancel({ sessionId: former }).catch((error) => console.error('an agent may go on by itself', error))
-    const workspace = folder ?? join(data, 'rooms', String(room))
+    const workspace = folder ?? roomFolder(data, room)
     mkdirSync(workspace, { recursive: true })
     const { sessionId } = await conversations.create({ agent: maker, workspace, model, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
     return sessionId
   }
 }
+
+/** Where the work of a room goes that belongs to no project, or to one without a folder. */
+export const roomFolder = (data: string, room: number): string => join(data, 'rooms', String(room))
 
 /** The two reasons why Orca goes on with an agent on another account. */
 const LIMITED = 'usageLimitReached'
@@ -509,7 +521,8 @@ function asked({ from, text, options, detail }: NonNullable<Turn['question']>): 
   if (!options) return words
   const open = options.filter(({ lasting }) => !lasting).map(({ label }) => label)
   const decide = `This is yours to decide. Begin with a line that is nothing but one of these: ${open.join(' / ')}. Then say why. If the person should decide it, say why without such a line.`
-  return [words, ...(detail ? inFull(detail as Leave) : []), decide].join('\n\n')
+  const about = detail as Detail | undefined
+  return [words, ...(about?.kind === 'leave' ? inFull(about) : []), decide].join('\n\n')
 }
 
 /** All that leave is asked for, in words. A text too long to read is cut where it stands, and says so. */

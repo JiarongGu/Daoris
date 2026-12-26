@@ -14,7 +14,7 @@ export interface Role {
   maker: string
   model?: string | undefined
   permissions?: unknown
-  /** The companion who decides, where they are in the room, before the person is asked. */
+  /** The companion, or whoever is there in the role, who decides before the person is asked. */
   askFirst?: Id | undefined
 }
 
@@ -37,6 +37,10 @@ export interface Usual {
 export interface Room {
   name?: string | undefined
   project?: Id | undefined
+  /** Where the person keeps it in their list, and the last message in it they have seen, by its number. */
+  pinned?: boolean | undefined
+  archived?: boolean | undefined
+  read?: number | undefined
 }
 
 /** Somebody at work in a room: a role, and usually a companion in it. */

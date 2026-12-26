@@ -8,5 +8,10 @@ npmRebuild: false
 # Everything the window needs is bundled into out, so no node_modules travels along.
 files:
   - out/**
+# The host runs on a Node of its own, the one that packs it: Electron's is older, and there may be none on the computer.
+extraResources:
+  - from: ../host/dist
+    to: host
+afterPack: ./pack-node.mjs
 win:
   icon: ../../docs/assets/daoris-icon.png

@@ -1,0 +1,44 @@
+/* Where things stand in the window. How a thing looks is in the component library. */
+html, body, #root { height: 100%; overflow: hidden; }
+
+/* The sides and the title bar are one ground, and the place in the middle is a sheet on it. */
+.window { background: var(--du-sunken); }
+.sheet { height: 100%; overflow: hidden; border: 1px solid var(--du-line); border-block-end: 0; border-inline-end: 0; border-start-start-radius: var(--du-radius-lg); background: var(--du-bg); }
+.window[data-narrow] .sheet { border-inline: 0; border-radius: 0; }
+
+/* The system draws its three buttons into the end of the title bar. */
+.caption { border-block-end: 0; padding-inline-end: calc(100vw - env(titlebar-area-width, 100vw)); }
+.caption-menus { display: contents; }
+.caption-menu { display: none; }
+.caption-told { min-width: 0; }
+@media (width < 720px) {
+  .caption-menus { display: none; }
+  .caption-menu { display: contents; }
+}
+@media (width < 560px) { .caption-told > span > :last-child { display: none; } }
+
+.side { display: flex; flex-direction: column; height: 100%; }
+.side-brand { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--du-space-3) var(--du-space-3) var(--du-space-3) var(--du-space-4); }
+.side-brand button:first-child { display: flex; align-items: center; gap: var(--du-space-2); border-radius: var(--du-radius-sm); font-size: var(--du-text-xl); font-weight: var(--du-weight-strong); }
+.side-places { flex: none; height: auto; background: none; }
+.side-talks { flex: 1; min-height: 0; padding-inline: var(--du-space-2); }
+.side-foot { flex: none; padding-block-end: var(--du-space-2); border-block-start: 1px solid var(--du-line); }
+.side-foot > :last-child { margin-inline-start: var(--du-space-2); }
+
+.mark { width: 1.1em; height: 1.1em; fill: var(--du-accent); }
+
+.page { height: 100%; overflow-y: auto; }
+.column { max-width: 800px; margin-inline: auto; padding: var(--du-space-10) var(--du-space-6) var(--du-space-16); }
+
+.home { display: flex; flex-direction: column; gap: var(--du-space-6); max-width: 760px; min-height: 100%; margin-inline: auto; padding: 5vh var(--du-space-6) var(--du-space-16); }
+.home[data-alone] { justify-content: center; padding-block: var(--du-space-6) 12vh; }
+.greeting { display: flex; align-items: center; justify-content: center; gap: var(--du-space-3); text-align: center; text-wrap: balance; }
+.greeting[data-alone] { flex-direction: column; }
+.tries { display: flex; justify-content: center; align-items: center; gap: var(--du-space-1); }
+
+.talk { height: 100%; }
+
+.beside { display: flex; flex-direction: column; height: 100%; border-inline-start: 1px solid var(--du-line); border-block-start: 1px solid var(--du-line); background: var(--du-bg); }
+.beside > header { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--du-space-2) var(--du-space-3); border-block-end: 1px solid var(--du-line); }
+.beside-room { flex: 1; min-height: 0; overflow-y: auto; }
+.beside-team { padding-inline: var(--du-space-2); }

@@ -4,7 +4,7 @@
 
 “把握”一栏说的是核实到哪一步：
 
-- **在用**：已经引用，`apps/host` 的测试在跑。
+- **在用**：已经引用，`apps/host` 的测试在跑，或者窗口里在用。
 - **能打包**：入口真的打包过一遍，量过大小，确认没有牵进 `electron`；还没有运行。
 - **读过**：只看了源码。
 
@@ -34,7 +34,9 @@ Orca 的入口都在 `refs/orca/src/main/` 下，DeepSeek harness 的都在 `ref
 | 技能 | `skills/discovery/skill-native-discovery.ts` | 认得各家的技能目录 | 能打包 |
 | 定时 | `automations/automation-service.ts` | 到点能开一个会话。DeepSeek harness 的要先备好四个 Cordis 服务 | 能打包 |
 | 搜索对话、起名字 | `ai-vault-search/session-search-in-process-service.ts`、`native-chat/structured-chat-naming.ts` | 能搜各家 agent 留下的对话。DeepSeek harness 的搜索还在实验，是给 agent 用的工具 | 能打包 |
-| 看文件、搜文件 | `ipc/filesystem/watcher-process/parcel-watcher-process.ts`、`ripgrep/bundled-ripgrep-text-search.ts` | 看文件会另起一个进程；搜文件要带上 `rg` 程序 | 能打包 |
+| 读懂工具调用 | `../shared/native-chat/tools/` | 各家给工具起的名字归成几类，从参数和结果里认出改了哪几行。都是不碰 Node 的函数，窗口的页面直接用。DeepSeek harness 的只认它自己的工具 | 在用 |
+| 读一个文件 | `filesystem/local-file-io/local-regular-file-read.ts` | 只打开真的文件，读到上限就停。认 Word、Excel、PDF 用道衍自己的 `packages/documents` | 在用 |
+| 看着文件变、搜文件 | `ipc/filesystem/watcher-process/parcel-watcher-process.ts`、`ripgrep/bundled-ripgrep-text-search.ts` | 看文件会另起一个进程；搜文件要带上 `rg` 程序 | 能打包 |
 | 附件 | 随会话主机 | 已经装上，还没有接出来 | 读过 |
 | 飞书、Telegram | `lark/lark-host-service.ts`、`telegram/telegram-host-service.ts` | 直接连对方。Orca 的 Slack、Linear、GitHub 要经过它自己的云，不用 | 能打包 |
 | SSH、WSL | `ssh/connection/ssh-connection-manager.ts` | 远端要装它的服务端，等真要用时再定 | 能打包 |

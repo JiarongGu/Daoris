@@ -1,23 +1,45 @@
 // The kernel and the character system in this process, and what a window can say to them.
-import { openCharacters, type Answer, type Defined, type Owner, type Said, type Seat } from '@daoris/character'
+import { openCharacters, type Answer, type Asked, type Defined, type Kinds, type Owner, type Room, type RunTurn, type Said, type Seat, type Usual } from '@daoris/character'
 import type { Message } from '@daoris/kernel'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Notify } from './actions.ts'
 import type { Conversations } from './conversations.ts'
 import { openMemory } from './memory.ts'
 import { openTools } from './tools.ts'
-import { runTurns, type Waiting } from './turns.ts'
-
-type Notify = (method: string, params: object) => void
+import { roomFolder, runTurns, type Detail, type Waiting } from './turns.ts'
 
 const line = ({ seq, at, from, re, body }: Message) => ({ seq, at, from, re, ...(body as Said) })
+export type Line = ReturnType<typeof line>
+/** Null takes something away. Left out, it stays as it is. */
+type Changes<What> = { [Name in keyof What]?: What[Name] | null } & { id: number }
+const given = <What>(changes: object) => Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, value ?? undefined])) as Partial<What>
+
+export type SeatInRoom = {
+  id: number
+  name: string
+  role: number
+  companion?: number | undefined
+  /** The conversation its work is in, for whoever wants to see all of it. */
+  session?: string | undefined
+  /** Since when it has been at work. */
+  since?: number | undefined
+  waits?: Waiting['waits'] | undefined
+}
+/** What a list shows of a room without opening it: how it began, the last that was said, who is at work in it, and where. */
+export type RoomInList = Room & { id: number; folder: string; seats: SeatInRoom[]; first?: Line | undefined; last?: Line | undefined }
+/** What one in a room asked another there, and until when it was with them. `passed` where they left it to the person, and `leave`
+ *  where it was about a step that needs it. */
+export type Exchange = { seq: number; at: number; from: number; to: number; text: string; leave?: Leave | undefined; answer?: string | undefined; passed?: true | undefined; until?: number | undefined }
+type Leave = Pick<Extract<Detail, { kind: 'leave' }>, 'tool' | 'command' | 'file'>
 
 export function openRooms({ data, conversations, notify }: { data: string; conversations: Conversations; notify: Notify }) {
   const memory = openMemory(join(data, 'memory.db'))
   const tools = openTools(data)
-  /** Who waits for an account with room, by seat. */
+  /** Who waits for an account with room, and who is at work since when, by seat. */
   const waits = new Map<number, Waiting['waits']>()
-  const run = runTurns({
+  const since = new Map<number, number>()
+  const turns = runTurns({
     data,
     conversations,
     tools,
@@ -26,26 +48,71 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
       if (what.waits) waits.set(what.seat, what.waits)
       else waits.delete(what.seat)
       notify('room.waits', what)
+      changed(what.room)
     }
   })
+  const run: RunTurn = async (turn, hands) => {
+    since.set(turn.seat, Date.now())
+    changed(turn.room)
+    try {
+      return await turns(turn, hands)
+    } finally {
+      since.delete(turn.seat)
+      changed(turn.room)
+    }
+  }
   const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
   const { kernel, person } = characters
-  const sessionOf = (seat: number) => (kernel.identity(seat).attributes as unknown as Seat).session?.id
+  const seat = (id: number) => kernel.identity(id).attributes as unknown as Seat
   // Whoever speaks to one of them first, its agent is started with a room's tools.
   for (const { id } of kernel.find({ is: 'seat' })) {
-    const session = sessionOf(id)
-    if (session) conversations.equip(session, tools.tools)
+    const { session } = seat(id)
+    if (session) conversations.equip(session.id, tools.tools)
   }
+
+  const seats = (room: number): SeatInRoom[] =>
+    characters.seats(room).map(({ id, name }) => {
+      const { role, companion, session } = seat(id)
+      return { id, name, role, companion, session: session?.id, since: since.get(id), waits: waits.get(id) }
+    })
+  const ends = new Map<number, Pick<RoomInList, 'first' | 'last'>>()
+  const inList = (room: Room & { id: number }): RoomInList => ({
+    ...room,
+    folder: characters.list('project').find(({ id }) => id === room.project)?.folder ?? roomFolder(data, room.id),
+    seats: seats(room.id),
+    ...ends.get(room.id)
+  })
+  function changed(id: number): void {
+    const room = characters.list('room').find((one) => one.id === id)
+    if (room) notify('room.changed', inList(room))
+  }
+
+  let read = 0
+  /** Reads on from where it was, and says in which rooms there is something new. */
+  function readOn(): Set<number> {
+    const rooms = new Set<number>()
+    for (const message of kernel.messages(undefined, read)) {
+      read = message.seq
+      const [room] = [message.about, message.from].flatMap((id) => {
+        const { is, room } = id ? kernel.identity(id).attributes : {}
+        return is === 'room' ? id : is === 'seat' ? (room as number) : []
+      })
+      if (room === undefined || message.refused !== undefined) continue
+      rooms.add(room)
+      if (message.kind === 'said') ends.set(room, { first: ends.get(room)?.first ?? line(message), last: line(message) })
+    }
+    return rooms
+  }
+  readOn()
 
   let waiting = JSON.stringify(characters.waiting())
   const unwatch = kernel.watch(() => {
+    readOn().forEach(changed)
     const now = characters.waiting()
     if (JSON.stringify(now) === waiting) return
     waiting = JSON.stringify(now)
     notify('person.waiting', { waiting: now })
   })
-  /** Each with the conversation its work is in, for whoever wants to see all of it. */
-  const seats = (room: number) => characters.seats(room).map((seat) => ({ ...seat, session: sessionOf(seat.id), waits: waits.get(seat.id) }))
   const closing = new AbortController()
   const told = (async () => {
     for (;;) {
@@ -57,24 +124,41 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     if (!closing.signal.aborted) throw error
   })
 
+  /** What those in a room asked one another, leave for a step included. */
+  const asked = (room: number): Exchange[] =>
+    characters
+      .seats(room)
+      .flatMap(({ id }) => kernel.questions({ from: id }))
+      .filter(({ put }) => put[0]!.about !== person.id)
+      .map(({ seq, message: { at, from, body }, put, ending }): Exchange => {
+        const { text, options, detail } = body as Asked & { detail?: Detail }
+        const [{ about: to }, passed] = put as [Message, Message?]
+        const { choice, text: words } = (passed ? (passed.body ?? {}) : ending?.kind === 'answer' ? ending.body : {}) as Answer
+        // A colleague's words begin with what they chose.
+        const answer = words || options?.find(({ id }) => id === choice)?.label
+        const leave = detail?.kind === 'leave' ? { tool: detail.tool, command: detail.command, file: detail.file } : undefined
+        return { seq, at, from, to, text, leave, ...(answer ? { answer } : {}), ...(passed ? { passed: true } : {}), until: (passed ?? ending)?.at }
+      })
+      .sort((one, other) => one.seq - other.seq)
+
   function mustHaveRepository({ memory: where, folder }: Partial<Defined['project']>): void {
     if (where === 'documents' && folder && !existsSync(join(folder, '.git'))) throw new Error(`${folder} is no repository, so its documents would stay on this computer`)
   }
 
-  /** `what` is all of it, and `given` what the person says of it now. */
-  async function check(is: keyof Defined, what: any, given: object): Promise<void> {
+  /** `what` is all of it, and `said` what the person says of it now. */
+  async function check(is: keyof Defined, what: any, said: object): Promise<void> {
     if (is === 'project') mustHaveRepository(what)
-    if (is === 'role' && what.model && ('model' in given || 'maker' in given)) await conversations.mustHaveModel(what.maker, what.model)
+    if (is === 'role' && what.model && ('model' in said || 'maker' in said)) await conversations.mustHaveModel(what.maker, what.model)
   }
 
-  const add = (is: keyof Defined) => async (what: any) => {
+  const add = <Is extends keyof Defined>(is: Is) => async (what: Defined[Is]) => {
     await check(is, what, what)
     return { id: characters.add(is, what) }
   }
-  const change = (is: keyof Defined) => async ({ id, ...changes }: { id: number } & Record<string, unknown>) => {
+  const change = <Is extends keyof Defined>(is: Is) => async ({ id, ...wanted }: Changes<Defined[Is]>) => {
+    const changes = given<Kinds[Is]>(wanted)
     await check(is, { ...characters.list(is).find((one) => one.id === id), ...changes }, changes)
     characters.change(is, id, changes)
-    return {}
   }
 
   return {
@@ -90,23 +174,33 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
         companions: characters.list('companion'),
         roles: characters.list('role'),
         projects: characters.list('project'),
-        rooms: characters.list('room')
+        rooms: characters.list('room').map(inList)
       }),
-      'room.open': (room) => {
+      'room.open'(room: Room & { seats?: Partial<Usual>[] }) {
         const id = characters.openRoom(room)
+        changed(id)
         return { id, seats: seats(id) }
       },
-      'room.bring': ({ room, ...who }) => ({ seat: characters.bring(room, who) }),
-      'room.read': ({ room }) => ({
+      'room.change'({ id, ...changes }: Changes<Room>) {
+        characters.change('room', id, given(changes))
+        changed(id)
+      },
+      'room.bring'({ room, ...who }: Partial<Usual> & { room: number }) {
+        const brought = characters.bring(room, who)
+        changed(room)
+        return { seat: brought }
+      },
+      'room.read': ({ room }: { room: number }) => ({
         seats: seats(room),
-        said: kernel.messages(room).filter(({ kind, refused }) => kind === 'said' && !refused).map(line)
+        said: kernel.messages(room).filter(({ kind, refused }) => kind === 'said' && !refused).map(line),
+        asked: asked(room)
       }),
-      'room.say': ({ room, text, to }) => ({ seq: characters.say(room, text, to).seq }),
-      'room.stop': ({ seat }) => (characters.stop(seat), {}),
+      'room.say': ({ room, text, to }: { room: number; text: string; to?: number[] }) => ({ seq: characters.say(room, text, to).seq }),
+      'room.stop': ({ seat }: { seat: number }) => characters.stop(seat),
       'person.waiting': () => ({ waiting: characters.waiting() }),
-      'person.answer': ({ question, ...answer }: { question: number } & Answer) => (characters.answer(question, answer), {}),
+      'person.answer': ({ question, ...answer }: { question: number } & Answer) => characters.answer(question, answer),
       'memory.history': async (owner: Owner) => ({ memories: await memory.history(owner) })
-    } satisfies Record<string, (params: any) => unknown>,
+    },
     /** Before the conversations close, so that a turn is left to be taken up again and not told as failed. */
     async close() {
       closing.abort()

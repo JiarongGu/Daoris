@@ -1,0 +1,76 @@
+// One thing an agent did, from the row its maker's program left. Which tool that was and what it changed is read by Orca.
+import { editFilesFromToolPair, nativeChatEditFilePatchText, nativeChatToolCategory, normalizeToolInput, toolFilePath, toolInputCommand, type EditFile } from "@daoris/refs/orca-tools";
+import type { Item, ItemBody } from "@daoris/refs/orca";
+import type { DiffText, ToolCallData, ToolKind } from "@daoris/ui/conversation";
+import type { Detail } from "../../../../../host/src/turns.ts";
+import type { Exchange, Waiting } from "./store.ts";
+import type { Say } from "./words.ts";
+
+type Made = Extract<ItemBody, { kind: "tool-call" | "diff" }>;
+export type CallItem = Item & { body: Made };
+export const isCall = (item: Item): item is CallItem => item.body.kind === "tool-call" || item.body.kind === "diff";
+
+const kinds: Partial<Record<NonNullable<ReturnType<typeof nativeChatToolCategory>>, ToolKind>> = {
+  read: "read", search: "search", listFiles: "search", fileChange: "edit", webSearch: "web", browser: "web", subAgentActivity: "agent",
+};
+
+const plain = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "");
+/** A path as the person knows it, from the folder the work is in, and the whole of one like that. */
+export const within = (path: string, folder: string) => folder && plain(path).toLowerCase().startsWith(`${plain(folder).toLowerCase()}/`) ? path.slice(plain(folder).length + 1) : path;
+export const whole = (path: string, folder: string) => /^([a-z]:)?[\\/]/i.test(path) ? path : `${plain(folder)}/${path}`;
+
+/** What leave was asked for, in the person's language. Where it is not certain what that is, in the maker's own words. */
+export function leaveOf({ tool = "", command, file }: NonNullable<Exchange["leave"]>, folder: string) {
+  if (command !== undefined) return { kind: "command" as const, what: command };
+  return file === undefined ? undefined : { kind: nativeChatToolCategory(tool) === "read" ? "read" as const : "edit" as const, what: within(file, folder) };
+}
+/** The first line of what one asked another, or the person. */
+export function gistOf({ text, leave }: Pick<Exchange, "text" | "leave">, folder: string, say: Say) {
+  const about = leave && leaveOf(leave, folder), [line = ""] = (about ? say.leave.line[about.kind](about.what) : text).trim().split("\n");
+  return line.length > 90 ? `${line.slice(0, 90)}…` : line;
+}
+
+export const wantOf = ({ text, detail }: Waiting, folder: string, say: Say) => gistOf({ text, leave: (detail as Detail | undefined)?.kind === "leave" ? detail as NonNullable<Exchange["leave"]> : undefined }, folder, say);
+
+/** A change as a patch, so that one of a few places in a long file says where each of them is. */
+function diffOf({ path: at, changeKind, lines }: EditFile, folder: string): DiffText {
+  const path = within(at, folder);
+  if (changeKind === "added") return { type: "diff", path, after: lines.map(({ text }) => text).join("\n") };
+  const places = lines.reduce<(typeof lines)[]>((places, line) => { if (line.kind === "gap") places.push([]); else places.at(-1)!.push(line); return places; }, [[]]).filter(place => place.length);
+  const hunks = places.map(place => {
+    const from = (side: "oldLineNumber" | "newLineNumber") => place.find(line => line[side] !== null)?.[side] ?? 1, count = (not: string) => place.filter(({ kind }) => kind !== not).length;
+    return `@@ -${from("oldLineNumber")},${count("add")} +${from("newLineNumber")},${count("del")} @@\n${nativeChatEditFilePatchText(place)}`;
+  });
+  return { type: "diff", path, patch: `--- a/${path}\n+++ ${changeKind === "deleted" ? "/dev/null" : `b/${path}`}\n${hunks.join("\n")}` };
+}
+
+/** What a tool is asked about in one line, and as what kind of thing it counts. */
+export function aboutCall(name: string, input: unknown, folder: string): Pick<ToolCallData, "kind" | "name" | "target"> {
+  const given = normalizeToolInput(input), command = toolInputCommand(given), file = toolFilePath(given), kind = kinds[nativeChatToolCategory(name, undefined, given) ?? "other"] ?? (command === null ? "tool" : "command");
+  return { kind, name: name.replace(/^mcp__(.+?)__/, "$1 "), target: (kind !== "command" && file !== null ? within(file, folder) : command) ?? undefined };
+}
+
+/** What writing a file would put there, before it is there. */
+export const changesOf = (name: string, input: unknown, folder: string): DiffText[] => (editFilesFromToolPair({ name, input: normalizeToolInput(input), state: "completed" }) ?? []).map(file => diffOf(file, folder));
+
+const known = new WeakMap<Item, ToolCallData>();
+export function callOf(item: CallItem, folder: string): ToolCallData {
+  const before = known.get(item);
+  if (before) return before;
+  const call = read(item, folder);
+  known.set(item, call);
+  return call;
+}
+
+function read({ itemId: id, observedAt: startedAt, body }: CallItem, folder: string): ToolCallData {
+  if (body.kind === "diff") { const path = within(body.path, folder); return { id, startedAt, kind: "edit", target: path, state: "done", output: { type: "diff", path, patch: body.patch.head } }; }
+  const { name, input, state, endedAs, output, editPatch } = body, about = aboutCall(name, input, folder), text = output?.head ?? "";
+  const files = editFilesFromToolPair({ name, input: normalizeToolInput(input), state, result: { output: text, isError: state === "failed", editPatch } });
+  const base: ToolCallData = { id, startedAt, ...about, state: state === "running" ? "running" : state === "completed" ? "done" : endedAs === "interrupted" ? "stopped" : "failed" };
+  if (files?.length) {
+    const all = (kind: string) => files.every(({ changeKind }) => changeKind === kind);
+    return { ...base, kind: all("added") ? "create" : all("deleted") ? "delete" : "edit", target: within(files[0]!.path, folder), files: files.length > 1 ? files.length : undefined, output: files.map(file => diffOf(file, folder)),
+      delta: { added: files.reduce((sum, { added }) => sum + added, 0), removed: files.reduce((sum, { removed }) => sum + removed, 0) } };
+  }
+  return { ...base, input: about.kind === "command" ? about.target : (normalizeToolInput(input) ?? undefined) as ToolCallData["input"], ...text && { output: about.kind === "command" ? { type: "terminal", text } : { type: "text", text } }, ...base.state === "failed" && text && { error: text.slice(0, 400) } };
+}

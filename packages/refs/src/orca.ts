@@ -15,8 +15,10 @@ export { optionCatalogAgent } from '../../../refs/orca/src/shared/agent-session/
 export { finishedListingIds } from '../../../refs/orca/src/shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
 /** Which of them a person means, who may use one of a maker's shorter names. */
 export { matchListedModel } from '../../../refs/orca/src/main/native-chat/agent-model-catalog/listed-model-match'
+/** What each agent is called. */
+export { tuiAgentDisplayName } from '../../../refs/orca/src/shared/agent-launch/catalog/tui-agent-display-names'
 /** Which agents there are, and which variable names each one's account folder. */
-export { structuredAgentRuntimeMetadata } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-runtime-metadata'
+export { STRUCTURED_AGENT_RUNTIME_METADATA, structuredAgentRuntimeMetadata } from '../../../refs/orca/src/main/runtime/agent-session/installation/structured-agent-runtime-metadata'
 /** An agent's program: the one the person names, or the one installed. */
 export { resolveStructuredAgentCommandAsync } from '../../../refs/orca/src/main/native-chat/agent-launch/structured-agent-command-resolution'
 /** The mark a request to a conversation carries, checked before it acts. */
@@ -44,8 +46,10 @@ export { structuredAgentSessionRefusalLine, structuredAgentSessionTurnFailure, s
 export { readAgentSessionFailureFact } from '../../../refs/orca/src/shared/agent-session/failures/agent-session-failure'
 /** Whether a tool call may change something, read from its shell command where it has one. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
-/** What a tool was given, out of the text some makers wrap it in. */
-export { normalizeToolInput } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
+/** Opens a file only if it is one, and reads no more of it than is allowed. */
+export { openLocalRegularFile, readLocalFileBounded } from '../../../refs/orca/src/main/filesystem/local-file-io/local-regular-file-read'
+/** What a tool was given, out of the text some makers wrap it in, and the file that is about. */
+export { normalizeToolInput, toolFilePath } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'
 /** The permission modes each agent has, and which agents never ask. */
 export { agentChatPermissionModes } from '../../../refs/orca/src/shared/agent-launch/permissions/agent-chat-permission-support'
 /** The option that keeps a conversation's permission mode. */

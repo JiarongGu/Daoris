@@ -53,7 +53,7 @@ export function openMemory(file: string) {
           id,
           text: content,
           always: grade === 'authoritative',
-          ...metadata,
+          ...(metadata as { by: string; heardFrom: string; message: string }),
           since: validity?.from,
           until: validity?.end,
           replacedBy: validity?.supersededBy

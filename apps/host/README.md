@@ -14,7 +14,12 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 标准输入输出上走 JSON-RPC，一行一条。它准备好时发来 `ready`；输入一关，或者输出没有人收了，它就停下 agent，存好，以退出码 0 退出。最多等 15 秒存盘，再等 2 秒让它启动的程序结束，到时候还没完就强行结束自己，这时退出码不是 0。
 
-名字和 Orca 的一样，`accounts.` 开头的和 `agentSession.keepWaiting` 是道衍的。没有东西可答的方法答 `{}`，做不到的答一个写明原因的错误。
+名字和 Orca 的一样，`accounts.` 开头的和 `agentSession.keepWaiting` 是道衍的。没有东西可答的方法答 `{}`，做不到的答一个写明原因的错误。全部名字、参数和答复的类型在 [`src/actions.ts`](src/actions.ts)，窗口直接用它。
+
+| 方法 | 参数 | 做什么 |
+| --- | --- | --- |
+| `makers.list` | 无 | 有哪几家的 agent：`agent`、叫什么 `name`、有哪几种许可 `permissions`，空的是从来不问的 |
+| `file.read` | `path`（绝对路径） | 一个文件的全部内容，答 `base64`。超过 20 MB 不读 |
 
 ### 对话
 
@@ -60,25 +65,27 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 ## 房间
 
-伙伴、职责、项目和房间都用编号指。`add` 返回 `{ id }`，`change` 只写要改的那几项。
+伙伴、职责、项目和房间都用编号指。`add` 返回 `{ id }`，`change` 只写要改的那几项，写成 `null` 是去掉那一项。
 
 | 方法 | 参数 | 做什么 |
 | --- | --- | --- |
 | `companion.add`、`change` | `name`、`nature`（性子） | 建一位伙伴 |
-| `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `model`（哪个模型，不写就用那一家默认的）、`permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问哪位伙伴） | 建一个职责 |
+| `role.add`、`change` | `name`、`work`（活是什么）、`maker`（哪家 agent，和上面的 `agent` 一样），可省的 `model`（哪个模型，不写就用那一家默认的）、`permissions`（和上面的 `permission` 一样）、`askFirst`（要许可时先问谁：一位伙伴，或者在座的哪个职责） | 建一个职责 |
 | `project.add`、`change` | `name`，可省的 `rules`、`folder`（绝对路径）、`roles`、`companions`（`[{ companion, role }]`，常来的伙伴）、`memory` | 建一个项目 |
-| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间 |
+| `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间。每间房带着列表要显示的：第一句 `first`、最后一句 `last`、在哪个文件夹干活 `folder`、在座的几位，谁从什么时候起在干活（`since`） |
 | `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
+| `room.change` | `id`，要改的 `name`、`pinned`、`archived`、`read`（人看到第几号） | 改房间的名字，和它在人的列表里怎么放 |
 | `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
-| `room.read` | `room` | 在座的几位，和说过的话。哪一位在等额度，它的 `waits` 里写着 |
+| `room.read` | `room` | 在座的几位，说过的话，和他们互相问过的事 `asked`：谁问谁、问什么、怎么答的，`passed` 是留给了人，`until` 是到什么时候，要许可的还有 `leave`。哪一位在等额度，它的 `waits` 里写着 |
 | `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
 | `room.stop` | `seat` | 停下这一位，别人不受影响。在这之前说的、它还没拿到的话不会接着送，下次跟它说话时一起带上 |
 | `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说，要许可时 `detail` 是它要做什么，见下面的“许可” |
 | `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |
 | `memory.history` | `companion` 或 `project` | 记过的每一条：谁记的、听谁说的、从哪天起、被哪条换掉 |
 
-后台自己会说四件事：
+后台自己会说五件事：
 
+- `room.changed`：一间房变了，给它在 `cast.list` 里的那一条：有人说了话、开始或做完一件事、问了同事，或者改了名字。
 - `room.said`：有人说完了一段。`re` 是答的哪一条，人自己的话不重复说。`text` 为空是做完了但没写字；`failed`、`stopped` 表示没做完；停下时 `unheard` 列出它还没拿到的话的 `seq`。
 - `room.writing`：某一位写到哪了，每次给全文。
 - `room.waits`：某一位在等额度。`waits` 里的 `maker` 是等哪一家，`until` 是等到几点，那一家没说时是 `null`；不等了，`waits` 就是 `null`。
@@ -92,7 +99,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
   - 它自己别的工具会不会被打断，由 Orca 和那一家定。
 - **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，或者人开口了，工具先交回，agent 在同一轮里用原话再问一次就接着等，不会问成两件事。那一轮结束以后再问，同事会被问第二次。后台重开以后，窗口先直接对它的会话说话，它也带着这两样；但这两样要在房间的一轮里才能用，平时用会答一句现在不在干活。
 - **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。同事和人看到的是同一件事：
-  - `detail.calls` 是要许可的那次调用，每个写着工具名 `name` 和原样的参数 `input`，例如哪个文件、写什么进去。怎么显示由窗口定。`tool`、`command`、`mayChange` 是其中看得出来的几样，`reason` 是为什么要问。
+  - `detail.calls` 是要许可的那次调用，每个写着工具名 `name` 和原样的参数 `input`，例如哪个文件、写什么进去。怎么显示由窗口定。`tool`、`command`、`file`、`mayChange` 是其中看得出来的几样，`reason` 是为什么要问，`refusals` 是哪几个选项等于不准。提选择题时 `detail.kind` 是 `choice`，`open` 说能不能用自己的话答。
   - `certain` 为 `false` 表示认不准是哪一次，例如询问只写着文件名，同一轮又有别的调用在进行。这时 `calls` 是可能的几次，全部列出，`mayChange` 一定是 `true`，`shown` 是那一家自己的说明。
   - 同事读到的也是整份参数。单段超过 20000 字的从那里截断，写明一共多少字、全文在人这里。
   - 走 ACP 的几家，参数超过 16 KB 时 Orca 在做完以前只留开头，`input` 就成了 `{ truncated, byteLength, head }`，人这里也没有全文。

@@ -15,8 +15,10 @@ import {
   SessionMcpTools,
   setAppEnvironment,
   stopStructuredAgentSessionRuntime,
+  STRUCTURED_AGENT_RUNTIME_METADATA,
   structuredAgentRuntimeMetadata,
   structuredAgentSessionSendBody,
+  tuiAgentDisplayName,
   usageLimitCutContinuable,
   type Answer,
   type ConversationEvent,
@@ -116,6 +118,14 @@ export async function openConversations({ data, state, commands, computer }: Ope
   }
 
   return {
+    /** Every maker whose agent can be used here. `permissions` is empty for one that never asks before it acts. */
+    makers: () =>
+      STRUCTURED_AGENT_RUNTIME_METADATA.map(({ definition: { agent } }) => ({
+        agent,
+        name: tuiAgentDisplayName(agent) ?? agent,
+        permissions: [...(agentChatPermissionModes(agent)?.modes ?? [])],
+        accounts: keepsAccounts(agent)
+      })),
     models,
     mustHaveModel,
     /** For a conversation that was opened before the host was. */

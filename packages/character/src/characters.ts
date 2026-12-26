@@ -28,7 +28,7 @@ export interface Characters {
   readonly person: Consumer
 
   add<K extends keyof Defined>(is: K, what: Defined[K]): Id
-  change<K extends keyof Defined>(is: K, id: Id, changes: Partial<Defined[K]>): void
+  change<K extends keyof Defined | 'room'>(is: K, id: Id, changes: Partial<Kinds[K]>): void
   list<K extends keyof Defined | 'room'>(is: K): (Kinds[K] & { readonly id: Id })[]
   seats(room: Id): Colleague[]
 
