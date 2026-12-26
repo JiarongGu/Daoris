@@ -68,14 +68,17 @@ export { usageLimitAccountSources, usageLimitAutoContinueSwitchDeps } from '../.
 export { getObservedAccountUsage } from '../../../refs/orca/src/shared/agent-usage/rate-limits/account-usage-observations'
 /** The person's order of accounts. */
 export { isCompleteProviderAccountOrder, normalizeProviderAccountOrder } from '../../../refs/orca/src/shared/agent-accounts/provider-account-order'
-/** The variables that make Claude pay another way than by the account it is signed in to. */
-export { CLAUDE_NON_SUBSCRIPTION_ENV } from '../../../refs/orca/src/main/claude/structured/lifecycle/claude-structured-acquisition-message'
+/** The variables that sign Claude in or have it pay another way, and whether one does that to Codex. */
+export { privateClaudeEnv } from '../../../refs/orca/src/main/claude-accounts/profiles/setup/claude-profile-private-settings'
+export { codexEnvironmentOverridesLogin } from '../../../refs/orca/src/main/codex/structured/launch/codex-configured-launch-defaults'
 /** Which shell Orca starts to learn what the person's profile sets. */
 export { configureWindowsShellPathHydration } from '../../../refs/orca/src/main/startup/shell-environment/hydrate-shell-path'
 /** Moves the conversations of one Claude folder into another, and links them back. */
 export { shareClaudeProfileHistory } from '../../../refs/orca/src/main/claude-accounts/profiles/setup/claude-profile-history'
-/** The same for Codex. */
-export { shareCodexAccountHistory } from '../../../refs/orca/src/main/codex/history/shared-store/codex-account-history-links'
+/** Takes away a link to a folder, and nothing of what it leads to. */
+export { removeDirectoryLink } from '../../../refs/orca/src/main/filesystem/merged-directory-link'
+/** Says in the settings of a Codex folder where its databases are, or with null that they are in it. */
+export { writeSharedSqliteHome } from '../../../refs/orca/src/main/codex/history/shared-store/codex-account-sqlite-home-config'
 /** Finds the point saved before a turn. */
 export { rewindCheckpointStorage } from '../../../refs/orca/src/main/native-chat/checkpoints/rewind-checkpoint-storage'
 /** Where a conversation's points are kept in the project's git. */

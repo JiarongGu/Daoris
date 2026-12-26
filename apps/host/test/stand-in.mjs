@@ -72,16 +72,18 @@ const SIGN_IN = {
     }
   }
 }[agent]
+/** What a test put into the host's environment and it was given all the same. */
+const planted = Object.keys(process.env).filter((name) => process.env[name] === 'planted')
 if (SIGN_IN && args.includes('login')) {
   SIGN_IN.write(readFileSync(process.env.STAND_IN_PERSON, 'utf8').trim())
+  if (process.env.STAND_IN_REPORT) appendFileSync(process.env.STAND_IN_REPORT, `${JSON.stringify({ planted, heard: [] })}\n`)
   process.exit(0)
 }
 const email = SIGN_IN && existsSync(SIGN_IN.file) ? SIGN_IN.email() : undefined
 const usedUpUntil = () => (process.env.STAND_IN_LIMITS && JSON.parse(readFileSync(process.env.STAND_IN_LIMITS, 'utf8'))[email]) || 0
 
 const questions = JSON.parse(process.env.STAND_IN_QUESTIONS ?? 'null')
-const keys = Object.keys(process.env).filter((name) => /API_KEY|AUTH_TOKEN/.test(name))
-const report = { pid: process.pid, account, email, keys, model: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
+const report = { pid: process.pid, account, email, planted, model: undefined, knows: [], resumed: false, heard: [], answer: null, stopped: false }
 function told(what) {
   Object.assign(report, what)
   // Orca also starts an agent to list its models or commands; that one is in no conversation.

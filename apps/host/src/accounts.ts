@@ -2,7 +2,7 @@
 // moving on when one is used up. Orca does all of it. This puts its parts together the way its own server does, without
 // its terminals, and says where the accounts are.
 import {
-  CLAUDE_NON_SUBSCRIPTION_ENV,
+  codexEnvironmentOverridesLogin,
   configureWindowsShellPathHydration,
   createHostAccountRecovery,
   createHostAutomaticSwitchAdapters,
@@ -12,34 +12,62 @@ import {
   hostSelectionId,
   isCompleteProviderAccountOrder,
   normalizeProviderAccountOrder,
+  privateClaudeEnv,
+  removeDirectoryLink,
   RuntimeAccountController,
   shareClaudeProfileHistory,
-  shareCodexAccountHistory,
   structuredAgentRuntimeMetadata,
   StructuredAgentAccountHomes,
   usageLimitAccountSources,
   usageLimitAutoContinueSwitchDeps,
+  writeSharedSqliteHome,
   type AccountMaker
 } from '@daoris/refs/orca'
-import { mkdirSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 const MAKERS = ['claude', 'codex'] as const
 export const keepsAccounts = (agent: string): agent is AccountMaker => (MAKERS as readonly string[]).includes(agent)
 
-/** Variables that sign an agent in, or make it pay another way. One would win over the account that was chosen. */
-const SIGN_IN = {
-  claude: CLAUDE_NON_SUBSCRIPTION_ENV,
-  codex: ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
-  others: ['XAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'CURSOR_API_KEY', 'COPILOT_GITHUB_TOKEN',
-    'DEEPSEEK_API_KEY', 'MOONSHOT_API_KEY', 'KIMI_API_KEY', 'DASHSCOPE_API_KEY', 'MISTRAL_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY']
-}
-/** Takes them out of the host's environment, where every agent would get all of them. */
-function take(names: readonly string[]): Record<string, string> {
-  const found = Object.entries(process.env).filter(([name]) => names.includes(name.toUpperCase())) as [string, string][]
+/** What signs an agent in, or has it pay another way, would win over the account that was chosen. Orca knows which variables do
+ *  that to Claude and to Codex, but for these. */
+const CODEX = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'OPENAI_BASE_URL']
+const OTHERS = ['XAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'CURSOR_API_KEY', 'COPILOT_GITHUB_TOKEN',
+  'DEEPSEEK_API_KEY', 'MOONSHOT_API_KEY', 'KIMI_API_KEY', 'DASHSCOPE_API_KEY', 'MISTRAL_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY']
+/** Takes them out of the host's environment, where every agent and every sign-in would get all of them. */
+function take(is: (name: string) => boolean): Record<string, string> {
+  const found = Object.entries(process.env).filter(([name]) => is(name.toUpperCase())) as [string, string][]
   for (const [name] of found) delete process.env[name]
   return Object.fromEntries(found)
+}
+
+/** While the sign-in of the computer may be used, Orca links the folders of a maker's accounts to the person's own, so that both
+ *  find every conversation. Once it may not be any more, what is written here has to stay here. The links go, and nothing of
+ *  what they lead to. */
+async function cutOff(data: string, homes: readonly string[]): Promise<void> {
+  const leadsOut = (path: string) => {
+    const way = relative(data, resolve(dirname(path), readlinkSync(path)))
+    return way.startsWith('..') || isAbsolute(way)
+  }
+  const links = homes.flatMap((home) => {
+    const entries = readdirSync(home, { withFileTypes: true })
+    // A folder of skills can be the account's own, with the person's linked into it one by one.
+    if (entries.some((entry) => entry.name === 'skills' && entry.isDirectory())) entries.push(...readdirSync(join(home, 'skills'), { withFileTypes: true }))
+    return entries.filter((entry) => entry.isSymbolicLink()).map((entry) => join(entry.parentPath, entry.name)).filter(leadsOut)
+  })
+  if (!links.length) return
+  for (const home of homes) {
+    // One file under several names, the person's among them. This takes away the name it has here.
+    const typed = join(home, 'history.jsonl')
+    if ((statSync(typed, { throwIfNoEntry: false })?.nlink ?? 0) > 1) rmSync(typed)
+    // Orca's way to have Claude read the person's own.
+    const memory = join(home, 'CLAUDE.md')
+    if (existsSync(memory) && /^@~\S*\s*$/.test(readFileSync(memory, 'utf8'))) rmSync(memory)
+    // Codex would go on using the person's databases.
+    await writeSharedSqliteHome(home, null)
+  }
+  for (const link of links) await removeDirectoryLink(link)
 }
 
 /** One program under two names, whose account is not a folder that one variable names. */
@@ -61,21 +89,29 @@ export async function openAccounts({ data, state, commands, computer }: Options)
   }
   // Orca has one account it calls the system's, whose folder all others share their conversations with. Unless the person
   // says that is to be the one they use on this computer, it is a folder here that nobody signs in to.
-  const keys = { claude: take(SIGN_IN.claude), codex: take(SIGN_IN.codex), others: take(SIGN_IN.others) }
+  const shared = { claude: folder('.claude'), codex: folder('.codex') }
+  const own = process.env.CLAUDE_CONFIG_DIR
+  const claudes = (name: string) => name === 'CLAUDE_SECURESTORAGE_CONFIG_DIR' || name in privateClaudeEnv({ [name]: '' })
+  const keys = {
+    claude: take(claudes),
+    codex: take((name) => CODEX.includes(name) || codexEnvironmentOverridesLogin({ [name]: 'set' })),
+    others: take((name) => OTHERS.includes(name))
+  }
   // Orca would start the person's PowerShell, whose profile may name another folder again.
   configureWindowsShellPathHydration('cmd.exe')
-  const shared = { claude: folder('.claude'), codex: folder('.codex') }
-  if (!computer.includes('claude')) process.env.CLAUDE_CONFIG_DIR = shared.claude
-  else await shareClaudeProfileHistory({ profileHome: shared.claude, userHome: homedir(), userConfigDir: process.env.CLAUDE_CONFIG_DIR })
-  if (!computer.includes('codex')) Object.assign(process.env, { CODEX_HOME: shared.codex, DAORIS_CODEX_PARENT: folder('.') })
+  if (computer.includes('claude')) {
+    if (own) process.env.CLAUDE_CONFIG_DIR = own
+    await shareClaudeProfileHistory({ profileHome: shared.claude, userHome: homedir(), userConfigDir: own })
+  } else {
+    await cutOff(data, [shared.claude, ...globSync(join(state, 'claude-profiles', '*', 'home'))])
+    process.env.CLAUDE_CONFIG_DIR = shared.claude
+  }
+  // Orca takes no other folder than `.codex` in the home folder for the person's own.
+  if (computer.includes('codex')) delete process.env.CODEX_HOME
   else {
-    // Orca takes no other folder than this for the person's own.
-    delete process.env.CODEX_HOME
-    const own = join(homedir(), '.codex')
-    await shareCodexAccountHistory({
-      accountHome: shared.codex, storeHome: own, sqliteHome: own, indexPendingDir: join(state, 'codex-account-history', 'index-pending'),
-      platform: process.platform, onWarning: (error) => console.error('Codex conversations could not all be moved', error)
-    })
+    await cutOff(data, [shared.codex, ...globSync(join(state, 'codex-accounts', '*', 'home'))])
+    delete process.env.CODEX_SQLITE_HOME
+    Object.assign(process.env, { CODEX_HOME: shared.codex, DAORIS_CODEX_PARENT: folder('.') })
   }
 
   /** What an agent gets on top of the host's environment. */
@@ -241,7 +277,7 @@ export async function openAccounts({ data, state, commands, computer }: Options)
         await own.addAccount({ runtime: 'host' })
         // Orca goes over to a new account of Codex's at once, and never to one of Claude's. Here it waits its turn, and is
         // found when that comes, as any other. Choosing the one before again makes Orca forget that it may be used up.
-        if (before === null || selected(name) === before) return choose(name)
+        if (selected(name) === before || (before === null && !computer.includes(agent))) return choose(name)
         const { accountCooldowns = {}, accountFallbackCooldowns = {} } = settings()
         await own.selectAccount(before)
         store.updateSettings({ accountCooldowns, accountFallbackCooldowns })

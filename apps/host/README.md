@@ -45,7 +45,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `accounts.list` | 无 | 两家的账号，见下面 |
 | `accounts.subscribe`、`unsubscribe` | 无 | 开始或停止收 `accounts.event`，里面的 `makers` 和 `accounts.list` 答的一样。开始时先答一份现在的 |
 | `accounts.refresh` | 无 | 马上重读额度，答新的一份 |
-| `accounts.add` | `agent` | 登录一个新的，答 `accountId` |
+| `accounts.add` | `agent` | 登录一个新的，答 `accountId`。正在用的不变 |
 | `accounts.signIn` | `agent`、`accountId` | 重新登录这一个 |
 | `accounts.cancelSignIn` | `agent` | 不登了，正在等的那次 `add` 或 `signIn` 会答错误 |
 | `accounts.rename` | `agent`、`accountId`、`name` | 起名，`null` 去掉名字 |
@@ -117,15 +117,22 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 **登录在那一家自己的页面里完成。** `accounts.add` 在 Windows 上打开那一家的命令行窗口，它再打开浏览器，后台等到登完才答。用的是 PATH 上装好的 `claude` 或 `codex`，读 Codex 的额度也用它，`host.json` 里指定的程序管不到这两处。Codex 重新登录时换了一个人，这个账号就变成那个人的；Claude 会拒绝。
 
-**选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，后加的排着等。
+**选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，除非正用着本机的登录；后加的都排着等，不会换掉正在用的。
 
-**本机本来的登录，默认不用，不选就不碰。** 建议在道衍里用 `accounts.add` 各登录一次，不选它。没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。`accounts.useComputer` 选了以后：
+**本机本来的登录，默认不用，不选就不碰。** 建议在道衍里用 `accounts.add` 各登录一次，不选它。没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。只有技能目录会看：Claude 列不出自己的命令时，Orca 改读主目录里各家的 `skills`，这两处也在内。`accounts.useComputer` 选了以后：
 
 - 重开后台，`accounts.select` 写 `null` 就用它。它用完了会换到排着的账号，但恢复以后不会自动换回它，要人来选。想让这个人的这份订阅也参加轮换，就用 `accounts.add` 再登录一次。
-- 这一家在道衍里的对话记录会搬到这个人自己的目录：Claude 的在 `~/.claude/projects`，Codex 的在 `~/.codex/sessions`，和人自己在命令行里聊的放在一起，好让两边都接得上。以后改回不用，也不会搬回来。
+- Claude 在道衍里的对话记录搬到 `~/.claude/projects`，和人自己在命令行里聊的放在一起，以后也写在那里，好让两边都接得上。有同名的，人自己那份不动。两处不在同一个盘时搬不了。
+- Codex 的不搬：原来的留在数据目录的 `accounts/.codex/sessions`，选用以后才加的账号写在 `~/.codex/sessions`。换到本机的登录时，Orca 把当前这段对话带过去。
 - 别的账号也会用上本机那份设置和技能。
 
-**环境变量里的密钥不传给 agent。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，后台一启动就收走。选用了本机登录的那一家，用本机登录时才拿得到自己的。
+以后改回不用，重开后台时道衍拆掉通到这两个目录的链接，链接后面的一样不动，从此又只写自己的目录：
+
+- 新的对话在 `accounts/.claude/projects` 和 `accounts/.codex/sessions`。
+- 已经写在 `~/.claude/projects` 和 `~/.codex/sessions` 里的留在那里，不搬回来。这些对话在道衍里看得到内容，再说话会答找不到保存的对话。再选用一次，Claude 的就又接得上，Codex 的要换到本机的登录才接得上。房间里的那一位碰上这个，改一下它的职责就换新会话，说过的话都带过去。
+- 已经抄进各个账号的设置留着。
+
+**环境变量里的密钥不传给 agent，也不带进登录窗口。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，或者换一种方式付钱，后台一启动就收走，名单用 Orca 的。`CODEX_SQLITE_HOME` 这类把那两家指到别的目录去的也收走。选用了本机登录的那一家，用本机登录时才拿得到自己的。名单里有 `AWS_`、`AZURE_` 开头的和 `GOOGLE_CLOUD_PROJECT` 几个，所以 agent 在命令行里用云服务，也拿不到写在环境变量里的登录。
 
 **别家只有一个账号**，登录信息放在数据目录的 `accounts/<名字>` 里。`agentSession.create` 的 `account` 可以另指一个目录，要写绝对路径。OpenCode 的两个名字共用 `accounts/opencode`，不能另指，它自己的设置文件仍然读本机的。`accounts.useComputer` 对它们也有用，选了就用本机的目录和密钥。
 

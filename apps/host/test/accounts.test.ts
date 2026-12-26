@@ -1,7 +1,8 @@
 // Several accounts with one maker: signing in, their order, and work that goes on when one of them is used up.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, test, type TestContext } from 'node:test'
 import { addAccount as add, AGENTS, limit, lines, openHost, place, saved, until } from './host.ts'
 
@@ -64,14 +65,15 @@ test('what is left of each account of Codex, and when it has room again, is said
 })
 
 describe('nothing signs an agent in but what was chosen', { concurrency: true, timeout: 90_000 }, () => {
-  const KEYS = { ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o', XAI_API_KEY: 'x' }
+  const plant = (...names: string[]) => Object.fromEntries(names.map((name) => [name, 'planted']))
+  const KEYS = plant('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'XAI_API_KEY')
   /** Says something in a conversation and returns what the agent was then started as. */
   async function startedAs(host: Host, at: At, sessionId: string) {
     const before = lines(at('report.json')).length
     await host.call('agentSession.send', { sessionId, text: JSON.stringify({ writes: {} }) })
-    const { email, account, keys, resumed } = await until('the agent to be told', () => lines(at('report.json')).slice(before).find(({ heard }) => heard.length))
+    const { email, account, planted, resumed } = await until('the agent to be told', () => lines(at('report.json')).slice(before).find(({ heard }) => heard.length))
     await until('the turn to end', () => host.statuses.at(-1).status === 'idle')
-    return { email, account, keys, resumed }
+    return { email, account, planted, resumed }
   }
   /** Signs the person in on the computer itself, without Daoris. */
   const signInOnComputer = (at: At, agent: string) => {
@@ -83,13 +85,24 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
     return folder
   }
 
-  test('a key in the environment reaches no agent', async (t) => {
+  /** What of the host's own folders leads to the person's, and which files of theirs have a second name somewhere. */
+  function ways(at: At, folder: string): string[] {
+    const inside = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true }).map((entry) => ({ entry, path: join(entry.parentPath, entry.name) }))
+    const links = inside(at('data')).filter(({ entry, path }) => entry.isSymbolicLink() && readlinkSync(path).startsWith(at('person')))
+    const shared = inside(folder).filter(({ entry, path }) => entry.isFile() && statSync(path).nlink > 1)
+    return [...links, ...shared].map(({ path }) => path)
+  }
+
+  test('nothing in the environment signs an agent in, has it pay another way or sends it to another folder', async (t) => {
     const at = place('keys')
-    const host = await openHost(t, at, { ...env(at), ...KEYS, STAND_IN_LIMITS: '' })
+    const more = plant('CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_SECURESTORAGE_CONFIG_DIR', 'OPENAI_FEDERATION_RULE_ID', 'CODEX_SQLITE_HOME')
+    const host = await openHost(t, at, { ...env(at), ...KEYS, ...more, STAND_IN_LIMITS: '' })
+    for (const agent of MAKERS) await add(host, at, agent, ONE)
+    assert.deepEqual(lines(at('report.json')).map(({ planted }) => planted), [[], []], 'nor a sign-in')
     for (const agent of AGENTS) {
       const { sessionId } = await host.call('agentSession.create', { agent, workspace: at('workspace') })
-      const { keys, account } = await startedAs(host, at, sessionId)
-      assert.deepEqual(keys, [], agent)
+      const { planted, account } = await startedAs(host, at, sessionId)
+      assert.deepEqual(planted, [], agent)
       assert.ok(account.startsWith(at('data')), `${account} is not the host's own`)
     }
     // A maker of one account gets the person's folder and keys the same way.
@@ -97,12 +110,12 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
     await host.close()
     const second = await openHost(t, at, { ...env(at), ...KEYS, STAND_IN_LIMITS: '' })
     const { sessionId } = await second.call('agentSession.create', { agent: 'grok', workspace: at('workspace') })
-    const { keys, account } = await startedAs(second, at, sessionId)
-    assert.deepEqual([keys.sort(), account], [Object.keys(KEYS), at('person', '.grok')])
+    const { planted, account } = await startedAs(second, at, sessionId)
+    assert.deepEqual([planted.sort(), account], [Object.keys(KEYS), at('person', '.grok')])
     await second.close()
   })
 
-  for (const agent of MAKERS) test(`${agent}: the sign-in the computer has is used once the person says so, for the same conversations`, async (t) => {
+  for (const agent of MAKERS) test(`${agent}: the sign-in the computer has is used while the person says so, and nothing of theirs before or after`, async (t) => {
     const at = place(`computer-${agent}`)
     const folder = signInOnComputer(at, agent)
     const own = readdirSync(folder)
@@ -121,9 +134,32 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
     await second.call('accounts.select', { agent, accountId: null })
     const key = { claude: 'ANTHROPIC_API_KEY', codex: 'OPENAI_API_KEY' }[agent]
     const { account, ...how } = await startedAs(second, at, sessionId)
-    assert.deepEqual(how, { email: 'computer@example.invalid', keys: [key], resumed: true })
+    assert.deepEqual(how, { email: 'computer@example.invalid', planted: [key], resumed: true })
     assert.ok(account === folder || (agent === 'claude' && account === undefined), `${account} is not the person's own`)
+    const two = await add(second, at, agent, TWO)
+    assert.deepEqual(await accountsOf(second, agent), [[ONE, false], [TWO, false]], 'the computer stays the one in use')
+    await second.call('accounts.select', { agent, accountId: two })
+    await startedAs(second, at, sessionId)
+    assert.notDeepEqual(ways(at, folder), [])
+    await second.call('accounts.useComputer', { agent, use: false })
     await second.close()
+
+    const theirs = () => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ parentPath, name }) => [name, readFileSync(join(parentPath, name), 'utf8')])
+    const left = theirs()
+    const third = await openHost(t, at, { ...env(at), ...KEYS })
+    assert.deepEqual(ways(at, folder), [])
+    if (agent === 'codex') for (const home of readdirSync(at('data', 'state', 'codex-accounts'))) assert.ok(!readFileSync(at('data', 'state', 'codex-accounts', home, 'home', 'config.toml'), 'utf8').includes('person'), 'nor the databases')
+    const later = await third.call('agentSession.create', { agent, workspace: at('workspace') })
+    assert.equal((await startedAs(third, at, later.sessionId)).email, TWO)
+    assert.deepEqual(ways(at, folder), [])
+    assert.deepEqual(theirs(), left)
+    await third.call('accounts.useComputer', { agent, use: true })
+    await third.close()
+
+    const fourth = await openHost(t, at, { ...env(at), ...KEYS })
+    assert.equal((await startedAs(fourth, at, sessionId)).resumed, true)
+    if (agent === 'claude') assert.ok(lines(at('report.json')).at(-1).knows.length > 1, 'it finds what was said before')
+    await fourth.close()
   })
 
   test('what host.json says and nobody knows is not passed over in silence', async (t) => {

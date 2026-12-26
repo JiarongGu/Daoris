@@ -440,18 +440,13 @@ export declare function isCompleteProviderAccountOrder(accounts: readonly { id: 
 export declare function normalizeProviderAccountOrder<T extends { id: string }>(accounts: readonly T[], ids: readonly string[] | undefined): readonly T[]
 /** Null for the sign-in the computer has anyway. */
 export declare function hostSelectionId(maker: AccountMaker, settings: Settings): string | null
-export declare const CLAUDE_NON_SUBSCRIPTION_ENV: readonly string[]
+export declare function privateClaudeEnv(env: NodeJS.ProcessEnv): Record<string, unknown>
+export declare function codexEnvironmentOverridesLogin(env: NodeJS.ProcessEnv): boolean
 /** It starts none for `cmd.exe`, which has no profile. */
 export declare function configureWindowsShellPathHydration(shell: string): void
 export declare function shareClaudeProfileHistory(folders: { profileHome: string; userHome: string; userConfigDir?: string }): Promise<unknown>
-export declare function shareCodexAccountHistory(folders: {
-  accountHome: string
-  storeHome: string
-  sqliteHome: string | null
-  indexPendingDir: string
-  platform: NodeJS.Platform
-  onWarning(error: unknown): void
-}): Promise<string>
+export declare function removeDirectoryLink(path: string): Promise<void>
+export declare function writeSharedSqliteHome(home: string, databases: string | null): Promise<unknown>
 
 type GitTarget = { cwd: string; wslDistro: string | null }
 export declare function rewindCheckpointStorage(database: JournalDatabase): {
