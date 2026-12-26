@@ -20,7 +20,7 @@ export function relativeTime(at: Moment, now: number, words: { locale: string; j
 export interface TimestampProps extends Omit<TimeHTMLAttributes<HTMLTimeElement>, "children"> {
   at: Moment;
   /** relative 自己会变；其余是固定写法。 */
-  look?: "relative" | "time" | "date" | "full";
+  format?: "relative" | "time" | "date" | "full";
   /** 悬停显示完整时间，默认开。 */
   hint?: boolean;
   /** 写在时刻前面的字，例如“更新于”。 */
@@ -28,18 +28,18 @@ export interface TimestampProps extends Omit<TimeHTMLAttributes<HTMLTimeElement>
 }
 
 /** 一个时刻。所有相对时间共用一个半分钟走一次的钟。 */
-export function Timestamp({ at, look = "relative", hint = true, prefix, className, ...rest }: TimestampProps) {
+export function Timestamp({ at, format = "relative", hint = true, prefix, className, ...rest }: TimestampProps) {
   const words = useWords();
-  const now = useNow(look === "relative" ? 30_000 : 0);
+  const now = useNow(format === "relative" ? 30_000 : 0);
   const time = toTime(at);
   if (Number.isNaN(time)) return <span className={className}>—</span>;
   const { locale } = words;
   const full = dateFormat(locale, { dateStyle: "long", timeStyle: "medium", hourCycle: "h23" }).format(time);
-  const text = look === "relative" ? relativeTime(time, now, words)
-    : look === "time" ? clockTime(time, locale)
-      : look === "date" ? dateFormat(locale, { dateStyle: "long" }).format(time) : full;
+  const text = format === "relative" ? relativeTime(time, now, words)
+    : format === "time" ? clockTime(time, locale)
+      : format === "date" ? dateFormat(locale, { dateStyle: "long" }).format(time) : full;
   const node = <time {...rest} dateTime={new Date(time).toISOString()} className={cx("du-foundation-tabular", className)}>{prefix}{text}</time>;
-  return hint && look !== "full" ? <Hint content={full} delay={600}>{node}</Hint> : node;
+  return hint && format !== "full" ? <Hint content={full} delay={600}>{node}</Hint> : node;
 }
 
 /** 毫秒写成人话：8 秒、3 分 20 秒、2 小时 5 分。 */

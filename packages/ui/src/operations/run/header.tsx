@@ -23,10 +23,10 @@ export interface RunHeaderProps extends RunHandlers {
   /** 标题上方，例如返回和项目名。 */
   above?: ReactNode;
   /** 控制按钮左边，例如遥控和通知。 */
-  extra?: ReactNode;
+  end?: ReactNode;
 }
 
-export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAction, above, extra, ...on }: RunHeaderProps) {
+export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAction, above, end, ...on }: RunHeaderProps) {
   const words = useWords(), { place, changes, progress } = run, live = isLive(run.phase);
   const where = place && <><Icon name={placeIcon[place.kind]} size="sm" />{place.name}{run.branch && <span className="du-operations-mono">{run.branch}</span>}</>;
   return (
@@ -44,12 +44,12 @@ export function RunHeader({ run, onRename, onOpenPlace, onOpenChanges, noticeAct
             {run.spent && <span>{run.spent}</span>}
           </div>
         </div>
-        <div className="du-operations-header-acts">{extra}<RunControls run={run} {...on} onOpen={undefined} /></div>
+        <div className="du-operations-header-acts">{end}<RunControls run={run} {...on} onOpen={undefined} /></div>
       </div>
       {progress && progress.total > 0 && live && (
         <div className="du-operations-header-progress"><MeterTrack share={progress.done / progress.total} tone="accent" label={words.progress} text={words.of(progress.done, progress.total)} /><span>{run.now ?? words.of(progress.done, progress.total)}</span></div>
       )}
-      <RunNotice run={run} action={noticeAction} />
+      <RunNotice run={run} actions={noticeAction} />
     </header>
   );
 }

@@ -70,4 +70,4 @@ export function OutputActs({ acting: { act, can, run, entries: own }, size = "sm
   );
 }
 
-export const ActProblem = ({ acting }: { acting: OutputActing }) => acting.act.problem ? <InlineMessage tone="danger" className="du-outputs-problem">{acting.act.problem}</InlineMessage> : null;
+export const ActProblem = ({ acting }: { acting: OutputActing }) => acting.act.error ? <InlineMessage tone="danger" className="du-outputs-problem">{acting.act.error}</InlineMessage> : null;

@@ -10,7 +10,7 @@ export class TerminalFinder {
   query: SearchQuery = { text: "" };
   matches: Match[] = [];
   /** 表达式写错时的原话，边打边错也算。 */
-  problem?: string;
+  error?: string;
 
   constructor(buffer: TerminalBuffer) { this.buffer = buffer; }
 
@@ -21,7 +21,7 @@ export class TerminalFinder {
     this.query = query;
     this.matches = [];
     this.version = -1;
-    ({ pattern: this.pattern, problem: this.problem } = { problem: undefined, ...compileSearch(query) });
+    ({ pattern: this.pattern, error: this.error } = { error: undefined, ...compileSearch(query) });
     this.sync();
   }
 

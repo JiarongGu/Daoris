@@ -18,7 +18,7 @@ export interface ConversationSettings extends Given {
   locale: string;
 }
 
-const Settings = createContext<Given>({ size: "medium" });
+const Settings = createContext<Given>({ size: "md" });
 
 export interface ConversationProviderProps extends Partial<Given> { children: ReactNode }
 

@@ -67,14 +67,15 @@ export interface ConversationFlowHandle {
 export interface ConversationFlowProps extends ConversationHandlers {
   /** 按发生的顺序排列。没变的条目请保持同一个对象，这样不会重画。 */
   entries: ConversationEntry[];
-  status?: "ready" | "loading" | "failed";
-  problem?: string;
-  /** 载入失败时的重试。 */
+  loading?: boolean;
+  /** 没载入成的原因。说不出原因就给空字符串。 */
+  error?: string;
+  /** 载入失败时的重试。某一条的重试是 onRetry。 */
   onReload?: () => Handled;
   /** 第一条之前还有没有更早的内容。 */
   earlier?: "none" | "more" | "loading" | "failed";
   /** 滚到顶部附近时请求更早的内容。 */
-  onEarlier?: () => void;
+  onLoadEarlier?: () => void;
   /** 第一条没看过的内容。打开时停在这里。 */
   unreadFrom?: string;
   /** `words` 只看说过的话、等人决定的事和出错的地方。 */
@@ -109,24 +110,24 @@ export interface ConversationFlowProps extends ConversationHandlers {
   ref?: Ref<ConversationFlowHandle>;
 }
 
-interface EntryProps extends Pick<FlowRow, "entry" | "head" | "joined" | "ends" | "ended" | "again" | "files" | "going" | "reply" | "later"> { latest: boolean; /** What the stretch further down says that answers the same question on. */ gist?: string; /** What a reply answers is here to go to. */ origin?: string; /** Which of the messages that are quoted are here to go to. */ sources?: string; /** A line above it has said already what was done in it. */ told?: boolean; size: ConversationSize; acts: ConversationHandlers; content?: ConversationFlowProps["content"]; menu?: ConversationFlowProps["menu"]; onOpenQuote: (message: string, quote: Quote) => void; onToStart: (message: string) => void; onGo: (entry: string) => void; onToExchange: (id: string) => void }
+interface EntryProps extends Pick<FlowRow, "entry" | "head" | "joined" | "ends" | "ended" | "again" | "files" | "going" | "reply" | "later"> { latest: boolean; /** What the stretch further down says that answers the same question on. */ gist?: string; /** What a reply answers is here to go to. */ origin?: string; /** Which of the messages that are quoted are here to go to. */ sources?: string; /** A line above it has said already what was done in it. */ told?: boolean; size: ConversationSize; actions: ConversationHandlers; content?: ConversationFlowProps["content"]; menu?: ConversationFlowProps["menu"]; onOpenQuote: (message: string, quote: Quote) => void; onToStart: (message: string) => void; onNavigate: (entry: string) => void; onToExchange: (id: string) => void }
 
 /** Every part is given by itself, so an entry that did not change is not drawn again while another is being written. */
-const EntryView = memo(function EntryView({ entry, head, joined, ends, ended, again, files, going, reply, later, gist = "", origin, sources, told, latest, size, acts, content, menu, onOpenQuote, onToStart, onGo, onToExchange }: EntryProps): ReactNode {
-  const { onPermission, onAnswer, onHandoff, onFinding, onPickAnswer, onOpenParticipant, onLink, onRetry, onOpenChange, onOpenTarget } = acts, { id } = entry;
+const EntryView = memo(function EntryView({ entry, head, joined, ends, ended, again, files, going, reply, later, gist = "", origin, sources, told, latest, size, actions, content, menu, onOpenQuote, onToStart, onNavigate, onToExchange }: EntryProps): ReactNode {
+  const { onPermission, onAnswer, onHandoff, onFinding, onPickAnswer, onOpenParticipant, onOpenLink, onRetry, onOpenChange, onOpenTarget } = actions, { id } = entry;
   const said = head && <SpeakerHead who={head} model={!ended || !head.role} onOpen={onOpenParticipant} />;
   switch (entry.kind) {
-    case "message": return <>{said}<Message message={sourced(dated(entry), sources)} head={false} foot={!ended} latest={latest} joined={joined} size={size} content={content} menu={menu} onOpenQuote={onOpenQuote} onToOrigin={origin === undefined ? undefined : () => onGo(origin)} onToStart={onToStart} {...messageActs(acts)} /></>;
-    case "reasoning": return <>{said}<Reasoning reasoning={entry.reasoning} size={size} onLink={onLink} /></>;
-    case "work": return <>{said}<ToolGroup work={entry.work} bare={told} files={files} going={going} size={size} onStopCall={acts.onStopCall} onRetryCall={acts.onRetryCall} onOpenTarget={onOpenTarget} onOpenChange={onOpenChange} onLink={onLink} /></>;
+    case "message": return <>{said}<Message message={sourced(dated(entry), sources)} head={false} foot={!ended} latest={latest} joined={joined} size={size} content={content} menu={menu} onOpenQuote={onOpenQuote} onToOrigin={origin === undefined ? undefined : () => onNavigate(origin)} onToStart={onToStart} {...messageActs(actions)} /></>;
+    case "reasoning": return <>{said}<Reasoning reasoning={entry.reasoning} size={size} onOpenLink={onOpenLink} /></>;
+    case "work": return <>{said}<ToolGroup work={entry.work} bare={told} files={files} going={going} size={size} onStopCall={actions.onStopCall} onRetryCall={actions.onRetryCall} onOpenTarget={onOpenTarget} onOpenChange={onOpenChange} onOpenLink={onOpenLink} /></>;
     case "permission": return <PermissionCard permission={entry.permission} size={size} onAnswer={onPermission && (answer => onPermission(entry.permission.id, answer))} />;
-    case "question": return <QuestionCard question={entry.question} size={size} onLink={onLink} onAnswer={onAnswer && (answer => onAnswer(entry.question.id, answer))} />;
-    case "handoff": return <HandoffCard handoff={entry.handoff} acts={entry.handoff.acts} size={size} onLink={onLink} onOpenParticipant={onOpenParticipant} onAct={onHandoff && (act => onHandoff(entry.handoff.id, act))} onOpenItem={onOpenTarget && (item => onOpenTarget(item.id, entry.handoff.id))} onToReply={reply === undefined ? undefined : () => onGo(reply)} />;
-    case "exchange": return <ExchangeCard exchange={entry.exchange} size={size} onLink={onLink} onOpenParticipant={onOpenParticipant} />;
-    case "review": return <ReviewCard review={entry.review} size={size} onLink={onLink} onOpenParticipant={onOpenParticipant} onFinding={onFinding && ((finding, act, note) => onFinding(entry.review.id, finding, act, note))} />;
-    case "compare": return <CompareAnswers compare={entry.compare} size={size} onLink={onLink} onPick={onPickAnswer && (answer => onPickAnswer(entry.compare.id, answer))} />;
-    case "turn": return <TurnSummary turn={entry.turn} again={again} lead={ends && <AnswerFoot message={dated(ends)} menu={menu} onToStart={onToStart} {...messageActs(acts)} />} tail={later && <LaterPress gist={gist} onPress={() => onToExchange(later)} />} size={size} onOpenChange={onOpenChange} onRetry={onRetry && entry.turn.state !== "done" ? () => onRetry(entry.turn.id) : undefined} />;
-    case "step": return <StepLine title={entry.title} state={entry.state} problem={entry.problem} facts={entry.facts} size={size} />;
+    case "question": return <QuestionCard question={entry.question} size={size} onOpenLink={onOpenLink} onAnswer={onAnswer && (answer => onAnswer(entry.question.id, answer))} />;
+    case "handoff": return <HandoffCard handoff={entry.handoff} actions={entry.handoff.actions} size={size} onOpenLink={onOpenLink} onOpenParticipant={onOpenParticipant} onAction={onHandoff && (act => onHandoff(entry.handoff.id, act))} onOpenItem={onOpenTarget && (item => onOpenTarget(item.id, entry.handoff.id))} onToReply={reply === undefined ? undefined : () => onNavigate(reply)} />;
+    case "exchange": return <ExchangeCard exchange={entry.exchange} size={size} onOpenLink={onOpenLink} onOpenParticipant={onOpenParticipant} />;
+    case "review": return <ReviewCard review={entry.review} size={size} onOpenLink={onOpenLink} onOpenParticipant={onOpenParticipant} onFinding={onFinding && ((finding, act, note) => onFinding(entry.review.id, finding, act, note))} />;
+    case "compare": return <CompareAnswers compare={entry.compare} size={size} onOpenLink={onOpenLink} onSelect={onPickAnswer && (answer => onPickAnswer(entry.compare.id, answer))} />;
+    case "turn": return <TurnSummary turn={entry.turn} again={again} start={ends && <AnswerFoot message={dated(ends)} menu={menu} onToStart={onToStart} {...messageActs(actions)} />} tail={later && <LaterPress gist={gist} onClick={() => onToExchange(later)} />} size={size} onOpenChange={onOpenChange} onRetry={onRetry && entry.turn.state !== "done" ? () => onRetry(entry.turn.id) : undefined} />;
+    case "step": return <StepLine title={entry.title} state={entry.state} error={entry.error} facts={entry.facts} size={size} />;
     case "custom": return <>{said}<Part id="text" data-custom={id}>{entry.render()}</Part></>;
   }
 });
@@ -135,7 +136,7 @@ const dated = ({ at, message }: Extract<ConversationEntry, { kind: "message" }>)
 /** A passage whose message is not here is read like any other, without a press that leads nowhere. */
 const sourced = (message: MessageData, here = ""): MessageData => listOf(message.quote).every(quote => quote.message === undefined || here.split("\n").includes(quote.message)) ? message
   : { ...message, quote: listOf(message.quote).map(quote => here.split("\n").includes(quote.message ?? "") ? quote : { ...quote, message: undefined }) };
-const messageActs = ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onLink, onOpenParticipant }: ConversationHandlers) => ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onLink, onOpenParticipant });
+const messageActs = ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant }: ConversationHandlers) => ({ onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant });
 
 /** 刚选中的文字旁边出现的操作。 */
 function SelectionActs({ room, nameOf, onQuote }: { room: RefObject<HTMLElement | null>; nameOf: (message: string) => string | undefined; onQuote: (quote: Quote) => void }) {
@@ -179,12 +180,12 @@ export function ConversationSkeleton({ label }: { label?: string }) {
   return <div className="du-conversation du-conversation-skeleton" role="status" aria-label={label ?? words.flow.loading}>{["far", "near", "far", "near"].map((side, n) => <div key={n} data-side={side} aria-hidden="true"><i /><i /><i /></div>)}</div>;
 }
 
-export interface ConversationEmptyProps { title?: string; detail?: string; icon?: IconName; suggestions?: { id: string; title: string; detail?: string }[]; onSuggest?: (id: string) => void; children?: ReactNode }
+export interface ConversationEmptyProps { title?: string; description?: string; icon?: IconName; suggestions?: { id: string; title: string; description?: string }[]; onSuggest?: (id: string) => void; children?: ReactNode }
 
-export function ConversationEmpty({ title, detail, icon = "chat", suggestions = [], onSuggest, children }: ConversationEmptyProps) {
+export function ConversationEmpty({ title, description, icon = "chat", suggestions = [], onSuggest, children }: ConversationEmptyProps) {
   const words = useWords();
-  return <div className="du-conversation du-conversation-empty"><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{detail ?? words.flow.emptyDetail}</p>
-    {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.detail && <small>{one.detail}</small>}</button></li>)}</ul>}{children}</div>;
+  return <div className="du-conversation du-conversation-empty"><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{description ?? words.flow.emptyDetail}</p>
+    {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.description && <small>{one.description}</small>}</button></li>)}</ul>}{children}</div>;
 }
 
 /** 状态变化时朗读一次。正在写的正文不逐字朗读。 */
@@ -224,12 +225,13 @@ const ofTrail = "trail/";
 /** Where a stretch that goes back to an earlier question begins. It stands over the trail, so nothing has to open for it. */
 const ofLate = "late";
 
-export function ConversationFlow({ entries: given, status = "ready", problem, onReload, earlier = "none", onEarlier, unreadFrom, view = "full", together, empty, trails = "folded", folds: kept, keepQuestion = true, sentTo = "top", label, size, content, inlineFiles, menu, onFollowingChange, onOpenPlace, children, ref, ...handlers }: ConversationFlowProps) {
+export function ConversationFlow({ entries: given, loading, error, onReload, earlier = "none", onLoadEarlier, unreadFrom, view = "full", together, empty, trails = "folded", folds: kept, keepQuestion = true, sentTo = "top", label, size, content, inlineFiles, menu, onFollowingChange, onOpenPlace, children, ref, ...handlers }: ConversationFlowProps) {
+  const status = error !== undefined ? "failed" : loading ? "loading" : "ready";
   const words = useWords(), reading = useReadingWords(), { locale } = useConversationSettings(), scale = useSize(size), now = useNow(true, "minute"), acts = useStable<ConversationHandlers>(handlers);
   const room = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), tail = useRef<HTMLDivElement>(null), asked = useRef<AskedHandle>(null), sent = useRef<string>(undefined);
   const entries = useMemo(() => view === "words" ? given.filter(spoken) : given, [given, view]), rows = useMemo(() => layOut(entries, unreadFrom, given, together), [entries, unreadFrom, given, together]), matterOf = useMatters(rows);
   const last = entries.at(-1), lastId = last?.id, ready = status === "ready" && entries.length > 0, latest = entries.findLast(entry => entry.kind === "message")?.id, waiting = useMemo(() => waitsFor(entries), [entries]);
-  const current = useLatest({ entries, rows, unreadFrom, onEarlier, earlier, onFollowingChange, keepQuestion, onOpenPlace, onOpenAttachment: handlers.onOpenAttachment });
+  const current = useLatest({ entries, rows, unreadFrom, onEarlier: onLoadEarlier, earlier, onFollowingChange, keepQuestion, onOpenPlace, onOpenAttachment: handlers.onOpenAttachment });
 
   const entryOf = useCallback((id: string) => current.current.entries.find(entry => entry.id === id || entry.kind === "message" && entry.message.id === id), [current]);
   const find = useCallback((id: string) => {
@@ -425,10 +427,10 @@ export function ConversationFlow({ entries: given, status = "ready", problem, on
     <div ref={setHead} className="du-conversation-flow-head" /><div className="du-conversation-flow-stage">
     <div ref={room} className="du-conversation-flow-room" onClickCapture={pressed}>
       <div ref={inner} className="du-conversation-flow-column">
-        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <div className="du-conversation-empty" role="alert"><Icon name="warning" size="xl" /><h3>{words.flow.failed}</h3>{problem && <p>{problem}</p>}{onReload && <Button size="sm" onClick={() => void onReload()}>{words.retry}</Button>}</div>
+        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <div className="du-conversation-empty" role="alert"><Icon name="warning" size="xl" /><h3>{words.flow.failed}</h3>{error && <p>{error}</p>}{onReload && <Button size="sm" onClick={() => void onReload()}>{words.retry}</Button>}</div>
           : !entries.length ? empty ?? <ConversationEmpty /> : <>
-            <div ref={top} className="du-conversation-flow-top">{earlier === "loading" ? <span role="status"><Spinner size="sm" />{words.flow.loadingEarlier}</span> : earlier === "failed" ? <span role="alert">{words.flow.earlierFailed}<Button size="xs" variant="ghost" onClick={onEarlier}>{words.retry}</Button></span>
-              : earlier === "more" ? <Button size="xs" variant="ghost" onClick={() => { hold(); onEarlier?.(); }}>{words.flow.earlier}</Button> : rows.length > many && <span>{words.flow.start}</span>}</div>
+            <div ref={top} className="du-conversation-flow-top">{earlier === "loading" ? <span role="status"><Spinner size="sm" />{words.flow.loadingEarlier}</span> : earlier === "failed" ? <span role="alert">{words.flow.earlierFailed}<Button size="xs" variant="ghost" onClick={onLoadEarlier}>{words.retry}</Button></span>
+              : earlier === "more" ? <Button size="xs" variant="ghost" onClick={() => { hold(); onLoadEarlier?.(); }}>{words.flow.earlier}</Button> : rows.length > many && <span>{words.flow.start}</span>}</div>
             <div ref={list} role="feed" aria-label={label ?? words.flow.label} aria-busy={earlier === "loading"} data-many={rows.length > many || undefined} onKeyDown={keyed}
               onFocus={event => { const own = (event.target as HTMLElement).closest<HTMLElement>("[data-anchor]"); if (own && active.current !== own.dataset.anchor) { active.current = own.dataset.anchor; tabbed(); } }}>
               {rows.map((row, n) => {
@@ -437,13 +439,13 @@ export function ConversationFlow({ entries: given, status = "ready", problem, on
                   data-back={goesBack(row) || undefined} data-trail={trail ? shut ? "shut" : "open" : undefined} data-starts={starts || undefined} data-moves={way?.moves || undefined}>
                   {row.day !== undefined && <p className="du-conversation-flow-day"><time dateTime={new Date(row.day).toISOString()}>{dayLabel(row.day, now, words, locale)}</time></p>}
                   {row.unread && <p className="du-conversation-flow-unread"><span>{words.flow.unread}</span></p>}
-                  {goesBack(row) && <LateLine of={row.late!.of} matterOf={matterOf} marked={marked === `${ofLate}/${entry.id}`} onGo={toExchange} />}
+                  {goesBack(row) && <LateLine of={row.late!.of} matterOf={matterOf} marked={marked === `${ofLate}/${entry.id}`} onNavigate={toExchange} />}
                   {starts && head && <SpeakerHead who={head} onOpen={acts.onOpenParticipant} />}
                   {starts && <TrailLine trail={trail} open={!shut} size={scale} onToggle={toggle} />}
                   <div className="du-conversation-flow-fold" inert={shut}>
                     <article tabIndex={-1} data-anchor={entry.id} data-marked={marked === entry.id || undefined} aria-posinset={n + 1} aria-setsize={earlier === "none" ? rows.length : -1} aria-label={entry.kind === "message" ? entry.message.given?.as ?? words.message.label(entry.message.from.name) : undefined}>
                       <EntryContext value={entry.id}><EntryView entry={entry} head={starts ? undefined : head} joined={row.joined} ends={row.ends} ended={row.ended} again={row.again} files={row.files} going={row.going} reply={row.reply} later={later} gist={later && gists.get(later)} origin={origin && here.has(origin) ? origin : undefined}
-                        sources={listOf(said?.quote).flatMap(({ message }) => message !== undefined && here.has(message) ? [message] : []).join("\n") || undefined} told={trail && entry.kind === "work" && trail.entries.every(other => other === entry || other.kind !== "work")} latest={entry.id === latest} size={scale} acts={acts} content={content} menu={menu} onOpenQuote={openQuote} onToStart={toStart} onGo={openEntry} onToExchange={toExchange} /></EntryContext>
+                        sources={listOf(said?.quote).flatMap(({ message }) => message !== undefined && here.has(message) ? [message] : []).join("\n") || undefined} told={trail && entry.kind === "work" && trail.entries.every(other => other === entry || other.kind !== "work")} latest={entry.id === latest} size={scale} actions={acts} content={content} menu={menu} onOpenQuote={openQuote} onToStart={toStart} onNavigate={openEntry} onToExchange={toExchange} /></EntryContext>
                       {ends && !shut && <button type="button" className="du-conversation-process-end" onClick={event => closeTrail(trail.id, event.currentTarget.closest("[data-entry]"))}><Icon name="chevronUp" size="sm" />{reading.foldTrail}</button>}
                     </article></div></div>;
               })}
@@ -452,7 +454,7 @@ export function ConversationFlow({ entries: given, status = "ready", problem, on
     </div>
     <Announcer entries={given} />
     {handlers.onQuote && ready && <SelectionActs room={room} nameOf={names} onQuote={acts.onQuote!} />}
-    {ready && <AskedBar ref={asked} rows={rows} matterOf={matterOf} room={room} list={list} shown={keepQuestion} onGo={toExchange} onSection={toSection} />}
+    {ready && <AskedBar ref={asked} rows={rows} matterOf={matterOf} room={room} list={list} shown={keepQuestion} onNavigate={toExchange} onSection={toSection} />}
     {ready && <Ways room={room} following={following} away={follow.away} unseen={unseen} waiting={waiting} find={find} back={back} onLatest={() => toLatest()} onWaiting={id => toEntry(id, { focus: true })} onBack={() => { stop(); if (back) go(back); forget(); }} onReturned={forget} />}
     <FrameContext value={frame}>{children}</FrameContext>
   </div></div></SeekingContext></InlineFilesContext>;

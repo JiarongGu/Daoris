@@ -11,7 +11,7 @@ import { cook, cover, edits, lead, me, monthColumns, monthRows, number, page, qu
 
 export type Session = "review" | "kitchen";
 export type Mode = "working" | "wrapped";
-export const sessions: readonly { id: Session; title: string; detail: string }[] = [{ id: "review", title: "读书会年度回顾", detail: "南巷读书会" }, { id: "kitchen", title: "厨房改造预算", detail: "家里的事" }];
+export const sessions: readonly { id: Session; title: string; description: string }[] = [{ id: "review", title: "读书会年度回顾", description: "南巷读书会" }, { id: "kitchen", title: "厨房改造预算", description: "家里的事" }];
 
 interface Scene { entries: readonly ConversationEntry[]; extras: readonly OutputItem[] }
 type Scenes = Record<Session, Scene>;
@@ -157,7 +157,7 @@ export function useStory(mode: Mode) {
     for (let n = 0; n <= parts; n++) at(12100 + n * 165, (t) => put(report2(n < parts ? "running" : "done", 1, first.slice(0, Math.ceil(first.length * n / parts)), t - n * 165, n < parts ? undefined : t)));
     at(19000, (t) => { pipe(s, "check").writeLine("读 交付/年度回顾.md"); begin(s, "work-4", call("check", "command", "node 统计/核对.mjs 交付/年度回顾.md", { state: "running", startedAt: t })); }, now("在核对报告里的数字"));
     at(20000, () => buffers.current.get(place(s, "check"))!.write("\u001b[32m✓\u001b[0m 四个季度的借出相加\n\u001b[32m✓\u001b[0m 晚还和新书\n"));
-    at(21000, (t) => { buffers.current.get(place(s, "check"))!.write(`\u001b[31m✗\u001b[0m 全年合计：报告写 ${number(total - 9)}，汇总表是 ${number(total)}\n  统计/报告.mjs:4\n`); patch(s, "check", { state: "failed", endedAt: t, exitCode: 1, problem: `全年合计对不上：报告写 ${number(total - 9)}，汇总表是 ${number(total)}`, output: { type: "terminal", text: `✗ 全年合计：报告写 ${number(total - 9)}，汇总表是 ${number(total)}\n  统计/报告.mjs:4` } }); });
+    at(21000, (t) => { buffers.current.get(place(s, "check"))!.write(`\u001b[31m✗\u001b[0m 全年合计：报告写 ${number(total - 9)}，汇总表是 ${number(total)}\n  统计/报告.mjs:4\n`); patch(s, "check", { state: "failed", endedAt: t, exitCode: 1, error: `全年合计对不上：报告写 ${number(total - 9)}，汇总表是 ${number(total)}`, output: { type: "terminal", text: `✗ 全年合计：报告写 ${number(total - 9)}，汇总表是 ${number(total)}\n  统计/报告.mjs:4` } }); });
     type(21400, "say-3", "合计写死成了旧数。改成从每月的数加出来，再出一版。", 5, 90);
     at(22100, (t) => add(s, work("work-5", t, [call("edit-4", "edit", edits.total.path, { state: "running", startedAt: t })])), now("在改合计的算法"));
     at(23000, (t) => patch(s, "edit-4", { state: "done", endedAt: t, output: { type: "diff", ...edits.total } }));
@@ -188,9 +188,9 @@ export function useStory(mode: Mode) {
   const halt = useCallback((session: Session) => {
     stopTimer(session);
     const now = Date.now(), going = (state: string) => state === "running" || state === "queued";
-    calls(session, (one) => going(one.state) && !behind.has(one.id) ? { ...one, state: "stopped", endedAt: now, problem: "你让它停下了" } : one);
+    calls(session, (one) => going(one.state) && !behind.has(one.id) ? { ...one, state: "stopped", endedAt: now, error: "你让它停下了" } : one);
     change(session, (scene) => ({
-      extras: scene.extras.map((item) => going(item.state) ? { ...item, state: "stopped", endedAt: now, problem: "你让它停下了" } : item),
+      extras: scene.extras.map((item) => going(item.state) ? { ...item, state: "stopped", endedAt: now, error: "你让它停下了" } : item),
       entries: [...scene.entries.map((entry) => entry.kind === "message" && entry.message.state === "streaming" ? { ...entry, message: { ...entry.message, state: "stopped" as const } } : entry), { id: `turn-${now}`, kind: "turn", at: now, turn: { id: `turn-${now}`, state: "stopped", endedAt: now } }],
     }));
     setDoing((all) => ({ ...all, [session]: undefined }));
@@ -201,13 +201,13 @@ export function useStory(mode: Mode) {
     if (!item.background) return halt(session);
     await new Promise((done) => setTimeout(done, 350));
     stopTimer(`${session}\n${item.id}`);
-    patch(session, item.id, { state: "stopped", endedAt: Date.now(), problem: "你停下了它" });
+    patch(session, item.id, { state: "stopped", endedAt: Date.now(), error: "你停下了它" });
   }, [halt, patch, stopTimer]);
 
   const retry = useCallback(async (item: OutputItem) => {
     const session = item.session as Session;
     const buffer = pipe(session, item.id);
-    patch(session, item.id, { state: "running", startedAt: Date.now(), endedAt: undefined, exitCode: undefined, problem: undefined, output: undefined });
+    patch(session, item.id, { state: "running", startedAt: Date.now(), endedAt: undefined, exitCode: undefined, error: undefined, output: undefined });
     buffer.writeLine("重新开始");
     timers.current.set(`${session}\n${item.id}`, setTimeout(() => {
       buffer.writeLine("\u001b[32m✓\u001b[0m 这次都对得上");

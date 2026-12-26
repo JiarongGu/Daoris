@@ -53,7 +53,7 @@ export interface ModelCatalogueProps {
   onRefreshAccount?: ((account: string) => Handled) | undefined;
   onManageAccounts?: (() => void) | undefined;
   /** 能调的那一栏最下面再放点什么，例如预算。 */
-  extra?: ReactNode;
+  end?: ReactNode;
   /** 对话框的名字。不写是“选择模型”；几位都在时写明是谁的。 */
   title?: string | undefined;
   /** 下沿的一句：什么时候换上，或者还在读账号。给函数就按看中的这一个来说，例如换成它会怎样。 */
@@ -75,7 +75,7 @@ export function ModelCatalogue(props: ModelCatalogueProps) {
 }
 
 const none: readonly never[] = [];
-const rich = ({ detail, context, maxContext, accepts, features, cost }: ModelOption) => !!(detail || context || maxContext || accepts || features?.length || cost);
+const rich = ({ description, context, maxContext, accepts, features, cost }: ModelOption) => !!(description || context || maxContext || accepts || features?.length || cost);
 /** 厂家自己的写法。 */
 const codeOf = ({ code, id }: ModelOption) => code ?? id;
 const same = (a: RunChoice, b: RunChoice) => a.model === b.model && a.effort === b.effort && (a.account ?? null) === (b.account ?? null) && a.tier === b.tier;
@@ -86,7 +86,7 @@ const Mark = ({ maker, makers, size }: { maker: string; makers: readonly ModelMa
 };
 
 function Catalogue({
-  open, onOpenChange, models, makers: given, recent, value, wanted, onChange, onName, efforts: levels, tiers = none, accounts = none, onSignIn, onRefreshAccount, onManageAccounts, extra, title, note, start = "", returnFocus,
+  open, onOpenChange, models, makers: given, recent, value, wanted, onChange, onName, efforts: levels, tiers = none, accounts = none, onSignIn, onRefreshAccount, onManageAccounts, end, title, note, start = "", returnFocus,
 }: ModelCatalogueProps) {
   const words = usePromptWords(), id = useId(), chosen = wanted ?? value;
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null);
@@ -186,8 +186,8 @@ function Catalogue({
   };
 
   const roving = useRoving({ selector: "[role=radio]", orientation: "both", onMove: node => setMaker(node.dataset.maker) });
-  const several = makers.length > 1, two = models.some(({ detail, accepts, cost }) => detail || accepts?.length || cost);
-  const adjustable = !!levels || tiers.length > 0 || accounts.length > 0 || !!extra, beside = adjustable || models.some(rich);
+  const several = makers.length > 1, two = models.some(({ description, accepts, cost }) => description || accepts?.length || cost);
+  const adjustable = !!levels || tiers.length > 0 || accounts.length > 0 || !!end, beside = adjustable || models.some(rich);
   const effort = draft?.effort === undefined ? undefined : effortName(words, efforts, draft.effort), tier = tiers.find(item => item.id === (draft?.tier ?? tiers[0]?.id)), account = accounts.find(item => item.id === draft?.account);
   const chosenMaker = makers.find(({ name }) => name === maker), found = maker === undefined ? total : counts.get(maker) ?? 0;
   const canName = !!onName && (makers.length ? makers.some(one => one.named && (maker === undefined || one.name === maker)) : true);
@@ -223,7 +223,7 @@ function Catalogue({
             <div key={section.key} role="group" aria-labelledby={title ? `${id}-s${i}` : undefined}>
               {title && <div id={`${id}-s${i}`} className="du-prompt-model-head">{section.kind === "maker" && section.maker && <Mark maker={section.maker} makers={makers} size="xs" />}{title}{section.kind === "maker" && <small>{section.rows.length}</small>}</div>}
               {section.rows.map(row => <ModelRow key={row.key} row={row} id={`${id}-${place++}`} active={row === rows[at]} inUse={!!row.model && row.model.id === value.model} mixed={mixed} two={two} makers={makers}
-                twin={!!row.model && twice.has(`${row.model.maker}\u0000${row.model.name}`)} onPick={go} onSettle={settle} />)}
+                twin={!!row.model && twice.has(`${row.model.maker}\u0000${row.model.name}`)} onSelect={go} onSettle={settle} />)}
             </div>
           );
         })}
@@ -242,7 +242,7 @@ function Catalogue({
       <h3>{(model?.maker ?? current.own?.maker) && <Mark maker={(model?.maker ?? current.own!.maker)!} makers={makers} size="sm" />}<span>{name}</span></h3>
       {model ? codeOf(model) !== model.name && <code title={words.model.id}>{codeOf(model)}</code> : <p>{words.model.ownDetail}</p>}
       {model?.unavailable && <p data-tone="warning">{model.unavailable}</p>}
-      {seen?.detail && <p>{seen.detail}</p>}
+      {seen?.description && <p>{seen.description}</p>}
       {seen && (seen.context || seen.maxContext || seen.accepts || seen.features?.length ? <ul>
         {seen.context ? <li>{varies(seen, "context") ? words.model.contextFrom(seen.context) : words.model.context(seen.context)}</li> : <li data-unknown="">{words.model.contextUnknown}</li>}
         {seen.maxContext && seen.maxContext !== seen.context ? <li>{words.model.ceiling(seen.maxContext)}</li> : null}
@@ -257,13 +257,13 @@ function Catalogue({
     </div>}
     {draft && tiers.length > 0 && <div className="du-prompt-panel-section">
       <h3 className="du-prompt-panel-title">{words.tier.title}</h3>
-      <Segments block label={words.tier.title} value={tier?.id} options={tiers.map(item => ({ value: item.id, label: item.name, icon: item.icon, disabledReason: item.unavailable, hint: item.detail }))} onChange={setPace} />
-      {tier?.detail && <p className="du-prompt-panel-note">{tier.detail}</p>}
+      <Segments block label={words.tier.title} value={tier?.id} options={tiers.map(item => ({ value: item.id, label: item.name, icon: item.icon, disabledReason: item.unavailable, hint: item.description }))} onChange={setPace} />
+      {tier?.description && <p className="du-prompt-panel-note">{tier.description}</p>}
     </div>}
     {draft && theirs.length > 0 && <button type="button" data-accounts="" className="du-prompt-panel-row" onClick={() => setPage("accounts")}>
       <Icon name="person" size="md" /><span>{words.account.title}</span><small data-tone={account && account.state !== "ready" ? "warning" : undefined}>{account ? accountSummary(account, words) : words.account.auto}</small><Icon name="chevronRight" size="sm" />
     </button>}
-    {extra && <div className="du-prompt-panel-section">{extra}</div>}
+    {end && <div className="du-prompt-panel-section">{end}</div>}
   </>;
 
   return (
@@ -317,19 +317,19 @@ interface ModelRowProps {
   /** 同一家里还有一个同名的，要把编号写出来。 */
   twin: boolean;
   makers: readonly ModelMaker[];
-  onPick: (row: CatalogueRow) => void;
+  onSelect: (row: CatalogueRow) => void;
   onSettle: (row: CatalogueRow) => void;
 }
 
 // 上下走一步只有两行变样，几百行里其余的不必重画。
-const ModelRow = memo(function ModelRow({ row, id, active, inUse, mixed, two, twin, makers, onPick, onSettle }: ModelRowProps) {
+const ModelRow = memo(function ModelRow({ row, id, active, inUse, mixed, two, twin, makers, onSelect, onSettle }: ModelRowProps) {
   const words = usePromptWords(), { model, own, ranges } = row, maker = model?.maker ?? own?.maker, by = mixed ? maker : undefined;
-  const detail = [by, model?.detail, model?.accepts?.length ? words.list(model.accepts.map(kind => words.model.accepts[kind])) : "", model?.cost].filter(Boolean).join(" · ");
+  const detail = [by, model?.description, model?.accepts?.length ? words.list(model.accepts.map(kind => words.model.accepts[kind])) : "", model?.cost].filter(Boolean).join(" · ");
   const trail = [!two && by, model?.unavailable ?? (model?.context ? words.amount(model.context) : "")].filter(Boolean).join(" · ");
   return (
     <div id={id} role="option" aria-selected={active} aria-disabled={model?.unavailable ? true : undefined} data-active={active} className="du-prompt-model"
       // 焦点留在搜索框，点完接着能用上下键。
-      onMouseDown={event => event.preventDefault()} onClick={() => onPick(row)} onDoubleClick={() => onSettle(row)}>
+      onMouseDown={event => event.preventDefault()} onClick={() => onSelect(row)} onDoubleClick={() => onSettle(row)}>
       {mixed && maker && <Mark maker={maker} makers={makers} size={two ? "sm" : "xs"} />}
       <span className="du-prompt-model-body">
         <span className="du-prompt-model-line">

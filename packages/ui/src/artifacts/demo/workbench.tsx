@@ -25,9 +25,9 @@ const situations: readonly { value: ArtifactStatus; label: string }[] = [
 ];
 
 const formats = (paged: boolean): readonly ExportFormat[] => [
-  { id: "source", label: paged ? "网页文件" : "纯文本", extension: paged ? "html" : "txt", icon: paged ? "globe" : "fileText", detail: paged ? "单个文件，双击就能打开" : "只有文字，不带样式" },
+  { id: "source", label: paged ? "网页文件" : "纯文本", extension: paged ? "html" : "txt", icon: paged ? "globe" : "fileText", description: paged ? "单个文件，双击就能打开" : "只有文字，不带样式" },
   {
-    id: "pdf", label: "PDF", extension: "pdf", icon: "file", detail: "适合打印和发给别人",
+    id: "pdf", label: "PDF", extension: "pdf", icon: "file", description: "适合打印和发给别人",
     options: [
       { id: "paper", type: "choice", label: "纸张", options: [{ value: "a4", label: "A4" }, { value: "a3", label: "A3" }, { value: "letter", label: "Letter" }] },
       { id: "wide", type: "switch", label: "横向" },
@@ -35,7 +35,7 @@ const formats = (paged: boolean): readonly ExportFormat[] => [
   },
   { id: "png", label: "图片", extension: "png", icon: "image", disabledReason: "示例里没有转图片的服务" },
 ];
-const exportPlaces = [{ id: "download", label: "这台电脑", icon: "download", detail: "下载文件夹" }, { id: "project", label: "项目文件夹", icon: "folderOpen", disabledReason: "示例没有连接项目" }] as const;
+const exportPlaces = [{ id: "download", label: "这台电脑", icon: "download", description: "下载文件夹" }, { id: "project", label: "项目文件夹", icon: "folderOpen", disabledReason: "示例没有连接项目" }] as const;
 const savePlaces: readonly SavePlace[] = [
   { id: "mine", label: "我的产物", icon: "archive" }, { id: "trip", label: "出行", icon: "folderOpen", depth: 1 }, { id: "work", label: "工作", icon: "folderOpen", depth: 1 },
   { id: "team", label: "团队共用", icon: "people", disabledReason: "你在这里只能看" },
@@ -107,7 +107,7 @@ export function WorkbenchScene() {
   const stage = (context: WorkbenchContext) => (
     <ArtifactStage status={host.status} kind={artifact.kind} progress={host.progress} live={host.status === "generating" ? <PlainSource text={host.live} label="正在写的源代码" /> : undefined}
       onStop={host.stop} onRetry={host.regenerate} onResume={host.resume}
-      problem={host.status === "failed" ? { message: "写到一半，助手那边断开了。已经写好的版本都还在。", detail: "本地示例：stream closed before completion\n  at 第 74 行" }
+      error={host.status === "failed" ? { message: "写到一半，助手那边断开了。已经写好的版本都还在。", description: "本地示例：stream closed before completion\n  at 第 74 行" }
         : host.status === "blocked" ? { message: "管理员关闭了应用预览，源代码仍然可以看。" } : undefined}
       blockedActions={<Button icon="code" onClick={() => setView("source")}>看源代码</Button>}
       onFallback={host.stored.artifact.versions.length > 1 ? () => { log("onFallback"); host.setSituation("ready"); host.show(host.stored.artifact.versions.at(-2)?.id ?? null); } : undefined}>
@@ -115,8 +115,8 @@ export function WorkbenchScene() {
         <div className="du-artifacts-demo-fill">
           <PreviewFrame ref={frame} html={content.html} title={`${artifact.title}的预览`} reloads={context.reloads} picking={picking && !drawing} marks={marks} vars={tweakVars(tweaks)} onEvent={onPreview} />
           <RegionPicker active={picking} onCancel={() => setPicking(false)}
-            onPick={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `${drawing ? "图上" : "页面"}的一块 ${old.length + 1}`, area }]); }} />
-          <AnnotationLayer annotations={host.notes} areas={areas} activeId={activeNote} onActivate={setActiveNote} draft={draft} draftArea={draft ? areas?.draft : undefined}
+            onSelect={(area) => { log("onPick", `${Math.round(area.width * 100)}% × ${Math.round(area.height * 100)}%`); setPicking(false); setChips((old) => [...old, { id: newId("area"), kind: "area", label: `${drawing ? "图上" : "页面"}的一块 ${old.length + 1}`, area }]); }} />
+          <AnnotationLayer annotations={host.notes} areas={areas} current={activeNote} onCurrentChange={setActiveNote} draft={draft} draftArea={draft ? areas?.draft : undefined}
             onSubmitDraft={async (target, text) => { await host.annotate(target, text); setDraft(undefined); }} onCancelDraft={() => setDraft(undefined)} {...paint} />
         </div>
       )}
@@ -141,11 +141,11 @@ export function WorkbenchScene() {
   const sides: WorkbenchSide[] = [
     ...(paged ? [{
       id: "notes", label: "批注", icon: "chat" as const, count: host.notes.filter((note) => note.status !== "resolved").length,
-      render: () => <AnnotationList annotations={host.notes} activeId={activeNote} onActivate={(note) => { setView("look"); setActiveNote(note); const target = host.notes.find((item) => item.id === note)?.target; if (target?.locator) frame.current?.reveal(target.locator); }} {...paint} />,
+      render: () => <AnnotationList annotations={host.notes} current={activeNote} onCurrentChange={(note) => { setView("look"); setActiveNote(note); const target = host.notes.find((item) => item.id === note)?.target; if (target?.locator) frame.current?.reveal(target.locator); }} {...paint} />,
     }] : []),
     ...(stored.controls ? [{
       id: "tweaks", label: "微调", icon: "sliders" as const,
-      render: () => <TweakPanel controls={stored.controls ?? []} values={tweaks} initial={host.tweaks} onChange={(next) => setValues({ version: version?.id, values: next })} onSave={host.saveTweaks} note="拖动时直接改预览里的样式，不会重新生成。" />,
+      render: () => <TweakPanel controls={stored.controls ?? []} values={tweaks} initial={host.tweaks} onChange={(next) => setValues({ version: version?.id, values: next })} onSave={host.saveTweaks} description="拖动时直接改预览里的样式，不会重新生成。" />,
     }] : []),
     { id: "asks", label: "修改记录", icon: "list", count: host.revisions.filter((item) => item.status === "queued" || item.status === "working").length, render: () => <RevisionList revisions={[...host.revisions].reverse()} onCancel={host.cancel} onRetry={host.retry} onUndo={host.undo} onOpenVersion={(at) => host.show(at)} onRevealTarget={reveal} /> },
   ];
@@ -166,7 +166,7 @@ export function WorkbenchScene() {
     }
     setJob(format === "source"
       ? { status: "done", file: name, bytes: new Blob([sourceOf(content)]).size }
-      : { status: "failed", problem: "示例没有接转换服务，所以做不出 PDF。应用接上之后，这里会显示真正的原因。" });
+      : { status: "failed", error: "示例没有接转换服务，所以做不出 PDF。应用接上之后，这里会显示真正的原因。" });
   };
 
   return (
@@ -187,7 +187,7 @@ export function WorkbenchScene() {
               <li key={message.id} data-from={message.from}>
                 <p>{message.text}</p>
                 {target && (
-                  <ArtifactCard title={target.artifact.title} kind={target.artifact.kind} format={target.artifact.format} active={here} {...(all.length > 1 ? { version: all[at]?.number ?? at + 1 } : {})} outdated={!last}
+                  <ArtifactCard title={target.artifact.title} kind={target.artifact.kind} format={target.artifact.format} current={here} {...(all.length > 1 ? { version: all[at]?.number ?? at + 1 } : {})} outdated={!last}
                     status={here && last ? host.status : "ready"} progress={here ? host.progress : undefined} onStop={host.stop} onRetry={host.regenerate} onResume={host.resume}
                     onOpen={() => { log("onOpen", target.artifact.title); switchTo(target.artifact.id, all[at]?.id); setOpen(true); }}
                     menu={[{ id: "export", label: "导出…", icon: "download", onSelect: () => { switchTo(target.artifact.id, all[at]?.id); startExport(); } }]} />
@@ -227,7 +227,7 @@ export function WorkbenchScene() {
           )}
           footer={(
             <RevisionComposer targets={chips} onRemoveTarget={(gone) => setChips((old) => old.filter((item) => item.id !== gone))} onRevealTarget={reveal}
-              onSubmit={(request) => { host.ask(request); setChips([]); }} working={Boolean(host.working)} onStop={() => { if (host.working) host.cancel(host.working); }}
+              onSubmit={(request) => { host.ask(request); setChips([]); }} busy={Boolean(host.working)} onStop={() => { if (host.working) host.cancel(host.working); }}
               {...(paged ? { picking, onPickingChange: (next: boolean) => { log("onPickingChange", String(next)); settle(); setView("look"); setPicking(next); } } : {})}
               suggestions={paged ? ["主色换成陶土色", "演示一次失败"] : ["精简一些", "语气更正式"]}
               disabledReason={!latest ? "正在看旧版本。恢复这一版，或回到最新的再改。" : !ready ? "内容准备好之后才能请求修改。" : undefined} />

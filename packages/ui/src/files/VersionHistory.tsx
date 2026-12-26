@@ -44,7 +44,7 @@ export interface Version {
   /** 内容已经清掉，只剩记录。 */
   gone?: boolean;
   /** 这一版自己有问题，例如打不开。 */
-  problem?: string;
+  error?: string;
 }
 
 export const versionNumber = (versions: readonly Version[], version: Version): number => version.number ?? versions.indexOf(version) + 1;
@@ -75,7 +75,7 @@ export interface VersionHistoryProps<T extends Version = Version> {
   className?: string | undefined;
 }
 
-const plain = (version: Version) => !version.name && !version.summary && !version.request && !version.pinned && !version.restoredFrom && !version.published && !version.problem;
+const plain = (version: Version) => !version.name && !version.summary && !version.request && !version.pinned && !version.restoredFrom && !version.published && !version.error;
 
 /** 版本历史，新的在上，按天分段。方向键上下走，回车查看，F2 起名；每一版说清谁、何时、为什么改。 */
 export function VersionHistory<T extends Version>({ versions, value, onChange, onRestore, onCompare, onNameVersion, onPin, onDuplicate, onDownload, menuFor, foldAfter = 3, loading, error, onRetry, onLoadMore, className }: VersionHistoryProps<T>) {
@@ -148,7 +148,7 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
         </div>
         {(version.summary || from) && <p>{version.summary ?? w.restoredFrom(versionNumber(versions, from!))}</p>}
         {version.request && <blockquote>{version.request}</blockquote>}
-        {version.problem && <p className="du-files-versions-problem"><Icon name="alert" size="sm" />{version.problem}</p>}
+        {version.error && <p className="du-files-versions-problem"><Icon name="alert" size="sm" />{version.error}</p>}
         <div className="du-files-versions-meta">
           {version.by && <Person name={version.by.name} avatar={version.by.avatar ?? <Avatar decorative kind={version.by.kind ?? "person"} hue={version.by.hue} name={version.by.name} size="xs" />} />}
           {version.at !== undefined && <Timestamp at={version.at} />}
@@ -171,7 +171,7 @@ export function VersionHistory<T extends Version>({ versions, value, onChange, o
           </> : <Button size="sm" variant="ghost" icon="columns" onClick={() => setPicked([])}>{w.choose}</Button>}
         </div>
       )}
-      {act.problem && <Callout size="sm" tone="danger" live onDismiss={act.clear}>{act.problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger" live onDismiss={act.clear}>{act.error}</Callout>}
       <div ref={list} onKeyDown={walk}>
         {days.map((day) => (
           <section key={day.key || "all"}>

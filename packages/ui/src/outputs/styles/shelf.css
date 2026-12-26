@@ -17,7 +17,7 @@
 /* 放进别的一栏里的几行：高低、图标那一格和名字的轻重都跟着那一栏，左边的字才在一条线上。 */
 .du-outputs-rows { --_icon: var(--du-space-5); min-width: 0; color: var(--du-ink); font-size: var(--du-text-sm); line-height: var(--du-leading-normal); }
 .du-outputs-rows .du-outputs-row-icon { color: var(--du-subtle); }
-.du-outputs-rows .du-outputs-row[data-look="delivery"] > .du-outputs-row-line .du-outputs-row-title > :first-child { font-weight: inherit; }
+.du-outputs-rows .du-outputs-row[data-variant="delivery"] > .du-outputs-row-line .du-outputs-row-title > :first-child { font-weight: inherit; }
 
 /* 还没取到：和真的一行一样高。先等一下才露出来，很快就到的不闪。 */
 .du-outputs-shelf-waiting { animation: var(--du-motion-fade) .25s; }

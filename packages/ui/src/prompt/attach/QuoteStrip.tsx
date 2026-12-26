@@ -9,7 +9,7 @@ export interface QuoteStripProps {
   quotes: readonly PromptQuote[];
   onRemove?: (id: string) => void;
   /** 回到引用的原文。 */
-  onGo?: (quote: PromptQuote) => void;
+  onNavigate?: (quote: PromptQuote) => void;
   /** 给某一段单独写一句话。给了才能写。 */
   onNote?: (id: string, note: string) => void;
 }
@@ -33,7 +33,7 @@ function Note({ quote, onNote }: { quote: PromptQuote; onNote: (id: string, note
 }
 
 /** 从消息、文档或代码里引过来的几段。 */
-export function QuoteStrip({ quotes, onRemove, onGo, onNote }: QuoteStripProps) {
+export function QuoteStrip({ quotes, onRemove, onNavigate, onNote }: QuoteStripProps) {
   const words = usePromptWords();
   if (quotes.length === 0) return null;
   return (
@@ -44,7 +44,7 @@ export function QuoteStrip({ quotes, onRemove, onGo, onNote }: QuoteStripProps) 
           <li key={quote.id} className="du-prompt-quote">
             <div className="du-prompt-quote-body">
               <span className="du-prompt-quote-from">{from}</span>
-              {onGo ? <button type="button" className="du-prompt-quote-text" title={words.quote.go} onClick={() => onGo(quote)}>{quote.text}</button> : <span className="du-prompt-quote-text">{quote.text}</span>}
+              {onNavigate ? <button type="button" className="du-prompt-quote-text" title={words.quote.go} onClick={() => onNavigate(quote)}>{quote.text}</button> : <span className="du-prompt-quote-text">{quote.text}</span>}
               {onNote && <Note quote={quote} onNote={onNote} />}
             </div>
             {onRemove && <button type="button" className="du-prompt-quote-remove" aria-label={`${words.quote.remove}：${quote.text.slice(0, 24)}`} title={words.quote.remove} onClick={() => onRemove(quote.id)}><Icon name="close" size="sm" /></button>}

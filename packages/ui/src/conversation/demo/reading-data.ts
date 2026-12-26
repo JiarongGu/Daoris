@@ -91,7 +91,7 @@ export const reading: ConversationEntry[] = [
   ] } },
   say("n1", lead, "硬条件有四处，先排这四位，再填其余的人。", 186),
   { id: "w2", kind: "work", at: ago(185), work: { id: "w2", from: lead, calls: [
-    act("c7", "command", "node 排座.mjs", 185, { state: "failed", exitCode: 1, problem: "第三桌坐了五个人，超过四个。", output: { type: "terminal", text: "读入 12 位\n\u001b[31m错误\u001b[0m  第三桌坐了五个人，超过四个\n" } }),
+    act("c7", "command", "node 排座.mjs", 185, { state: "failed", exitCode: 1, error: "第三桌坐了五个人，超过四个。", output: { type: "terminal", text: "读入 12 位\n\u001b[31m错误\u001b[0m  第三桌坐了五个人，超过四个\n" } }),
     act("c8", "edit", "排座.mjs", 185, { delta: { added: 6, removed: 2 }, output: { type: "diff", path: "排座.mjs", before: "const most = 5;\nplace(people);", after: "const most = 4;\nconst fixed = people.filter(needs);\nplace(fixed);\nplace(people.filter(one => !fixed.includes(one)));" } }),
     act("c9", "command", "node 排座.mjs", 184, { endedAt: ago(184) + 3400, output: { type: "terminal", text: "读入 12 位\n五张桌，每桌不超过四人\n\u001b[32m四处硬条件都满足\u001b[0m\n" } }), act("c10", "create", "座位.json", 184, { delta: { added: 14, removed: 0 } }),
   ] } },
@@ -110,8 +110,8 @@ export const reading: ConversationEntry[] = [
 
   say("q5", me, "名牌手写。顺便把讲义排成一页纸，双面打印。", 60),
   { id: "t3", kind: "reasoning", at: ago(60), reasoning: { id: "t3", from: lead, state: "done", startedAt: ago(60), endedAt: ago(60) + 4000, text: "原来的讲义有三页，要压到一页双面，字号不能小于十号。" } },
-  { id: "w4", kind: "work", at: ago(59), work: { id: "w4", from: lead, calls: [act("e1", "read", "讲义.md", 59, { output: { type: "text", text: lines(88, "讲义正文") } }), act("e2", "command", "node 排版.mjs 讲义.md --双面", 58, { state: "failed", exitCode: 2, problem: "第二面多出七行，放不下。", output: { type: "terminal", text: "第一面 46 行\n第二面 53 行，最多 46 行\n" } })] } },
-  { id: "u3", kind: "turn", at: ago(57), turn: { id: "u3", from: lead, state: "failed", startedAt: ago(60), endedAt: ago(57), problem: "第二面放不下。删七行，或者把字号调小一号。" } },
+  { id: "w4", kind: "work", at: ago(59), work: { id: "w4", from: lead, calls: [act("e1", "read", "讲义.md", 59, { output: { type: "text", text: lines(88, "讲义正文") } }), act("e2", "command", "node 排版.mjs 讲义.md --双面", 58, { state: "failed", exitCode: 2, error: "第二面多出七行，放不下。", output: { type: "terminal", text: "第一面 46 行\n第二面 53 行，最多 46 行\n" } })] } },
+  { id: "u3", kind: "turn", at: ago(57), turn: { id: "u3", from: lead, state: "failed", startedAt: ago(60), endedAt: ago(57), error: "第二面放不下。删七行，或者把字号调小一号。" } },
   say("q6", me, "删掉最后那段推荐书单，群里发就行。", 40),
   { id: "w5", kind: "work", at: ago(39), work: { id: "w5", from: lead, calls: [act("f1", "edit", "讲义.md", 39, { delta: { added: 0, removed: 9 } }), act("f2", "command", "node 排版.mjs 讲义.md --双面", 38, { output: { type: "terminal", text: "第一面 46 行\n第二面 44 行\n" } })] } },
   say("a4", lead, "放得下了，正好一张纸。书单另存成了 `推荐书单.md`，复制到群里就能用。", 38),

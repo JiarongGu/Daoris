@@ -263,7 +263,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
           </div>
           <div className="du-calendar-grid-lane-name">
             {lanes > 3 ? (
-              <TextButton trailing={expanded ? "chevronUp" : "chevronDown"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{w.allDay}</TextButton>
+              <TextButton end={expanded ? "chevronUp" : "chevronDown"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{w.allDay}</TextButton>
             ) : w.allDay}
           </div>
           <div ref={lane} className="du-calendar-grid-lanes" style={{ gridTemplateRows: `repeat(${laneRows}, ${LANE}px)` }} onPointerDown={createBanner}>
@@ -324,7 +324,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
                   const pixels = Math.max(18, ((to - from) / 60) * hourHeight);
                   const base = dayNumber(column.date) * DAY_MINUTES;
                   return (
-                    <EventButton key={key} occurrence={occurrence} shape="block" dragging={ghost?.key === key} size={pixels < 34 ? "tiny" : pixels < 52 ? "short" : "tall"}
+                    <EventButton key={key} occurrence={occurrence} shape="block" dragging={ghost?.key === key} size={pixels < 34 ? "xs" : pixels < 52 ? "sm" : "md"}
                       before={occurrence.from < base} after={occurrence.to > base + DAY_MINUTES}
                       style={{ top: (from / 60) * hourHeight + 1, height: pixels - 2, left: `calc(${(place.column / place.columns) * 100}% + 1px)`, width: `calc(${(place.span / place.columns) * 100}% - 3px)` }}
                       onPress={(event) => press(event, occurrence)} onResize={(event, side) => resize(event, occurrence, side)} />

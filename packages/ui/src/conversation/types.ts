@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 /** 时刻：毫秒数、ISO 文字或 Date。 */
 export type Moment = number | string | Date;
 
-export type ConversationSize = "small" | "medium" | "large";
+export type ConversationSize = "sm" | "md" | "lg";
 
 /** 回调可以返回什么。返回 Promise 时按钮一直转圈到有结果；失败原因显示在按下的地方。 */
 export type Handled = unknown;
@@ -43,7 +43,7 @@ export interface Attachment {
   /** 没有现成的小图时怎么取。附件第一次进入视野才取，取不到就画类型图标。同一张图每次给同一个函数，换了函数会重新取。 */
   loadPreview?: () => Promise<string | undefined>;
   state?: "ready" | "loading" | "failed";
-  problem?: string;
+  error?: string;
   /** 里面的文字。给了，查找就找得到附件里写了什么。会话流里不显示它。 */
   text?: string;
 }
@@ -74,7 +74,7 @@ export interface MessageData {
   /** 不写就是已完成。 */
   state?: "sending" | "queued" | "streaming" | "done" | "stopped" | "failed";
   /** 没送到或没写完的原因。 */
-  problem?: string;
+  error?: string;
   /** 只对某一位说时写明对谁说。 */
   to?: Participant;
   /** 从别处交到智能体手里的话：任务说明、另一处对话发来的消息、接手时的交代。它不是这里的人说的，也不是回答，所以单独画成一块。 */
@@ -134,7 +134,7 @@ export interface ToolCallData {
   delta?: { added: number; removed: number };
   input?: string | Record<string, unknown>;
   output?: ToolOutput | ToolOutput[];
-  problem?: string;
+  error?: string;
   exitCode?: number;
 }
 
@@ -148,7 +148,7 @@ export interface PermissionChoice {
   id: string;
   label: string;
   /** 选了它，以后会怎样。 */
-  detail?: string;
+  description?: string;
   effect: "allow" | "refuse";
 }
 
@@ -183,7 +183,7 @@ export interface PermissionAnswer {
 export interface QuestionOption {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   recommended?: boolean;
   /** 不能选的原因。填了就不能选。 */
   disabled?: string;
@@ -194,7 +194,7 @@ export interface QuestionData {
   from: Participant;
   title: string;
   /** Markdown 文字。 */
-  detail?: string;
+  description?: string;
   options: QuestionOption[];
   multiple?: boolean;
   /** 允许人自己写答案。 */
@@ -215,7 +215,7 @@ export interface HandoffItem {
   id: string;
   kind: "file" | "context" | "decision" | "open" | "branch";
   label: string;
-  detail?: string;
+  description?: string;
 }
 
 export interface HandoffData {
@@ -236,7 +236,7 @@ export interface HandoffData {
   /** 交回的结果，或没成的原因。Markdown 文字。 */
   outcome?: string;
   /** 这一次能做什么。不写就按状态给出合适的几个。 */
-  acts?: HandoffAct[];
+  actions?: HandoffAct[];
   progress?: { done: number; total: number };
   at?: Moment;
   endedAt?: Moment;
@@ -264,7 +264,7 @@ export interface PlanItem {
 export interface ActivityStep {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   state: RunState;
   who?: Participant;
   startedAt?: Moment;
@@ -284,7 +284,7 @@ export interface ActivityData {
   steps?: ActivityStep[];
   /** 发出去、智能体还没看的消息数。 */
   queued?: number;
-  problem?: string;
+  error?: string;
 }
 
 export interface TurnData {
@@ -299,7 +299,7 @@ export interface TurnData {
   wanted?: string;
   changes?: { path: string; added: number; removed: number }[];
   facts?: { label: string; value: ReactNode }[];
-  problem?: string;
+  error?: string;
 }
 
 /** 对话里单独一行的事，例如换了模型、程序退出。`problem` 一直在下面，`facts` 点开才看。 */
@@ -308,7 +308,7 @@ export interface StepData {
   /** 这一行说的是谁自己做的事。写了它，这一位接着说时不再署名，前后也算同一段过程。 */
   from?: Participant;
   state?: RunState;
-  problem?: string;
+  error?: string;
   facts?: TurnData["facts"];
 }
 
@@ -350,7 +350,7 @@ export interface Finding {
   weight: "must" | "should" | "note";
   title: string;
   /** Markdown 文字。 */
-  detail?: string;
+  description?: string;
   where?: string;
   state: "open" | "fixing" | "fixed" | "dismissed";
   /** 做的人怎么答复，或为什么不改。 */
@@ -377,7 +377,7 @@ export interface ComparedAnswer {
   from: Participant;
   text: string;
   state?: "streaming" | "done" | "failed";
-  problem?: string;
+  error?: string;
   /** 与别的回答有什么不同，一行说清。 */
   gist?: string;
   duration?: number;
@@ -460,7 +460,7 @@ export interface ConversationHandlers {
   /** 打开附件。 */
   onOpenAttachment?: (attachment: Attachment, message: string) => void;
   /** 点了正文里的网址或文件路径。不写时网址在新标签页打开，路径只是文字。 */
-  onLink?: (href: string) => void;
+  onOpenLink?: (href: string) => void;
   /** 停下正在运行的工具。 */
   onStopCall?: (call: string) => Handled;
   /** 再运行一次。 */

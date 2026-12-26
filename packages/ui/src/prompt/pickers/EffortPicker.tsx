@@ -32,7 +32,7 @@ export const effortName = (words: PromptWords, efforts: readonly EffortOption[],
 
 const blank = (words: PromptWords, model?: ModelOption) => model?.efforts?.includes("default") ? words.effort.unspecified : words.effort.usual;
 const itemsOf = (words: PromptWords, levels: readonly EffortOption[]) =>
-  levels.map(({ id, name, detail }) => ({ id, label: id === "default" ? words.effort.reset : name, detail }));
+  levels.map(({ id, name, description }) => ({ id, label: id === "default" ? words.effort.reset : name, detail: description }));
 
 interface Note { text: string; wrong?: boolean }
 
@@ -43,7 +43,7 @@ function noteOf(words: PromptWords, { efforts, value, model }: Omit<EffortPicker
   if (!levels) return model && { text: words.effort.unknown };
   if (!levels.length) return { text: differs ? words.effort.apart : words.effort.fixed };
   if (value === undefined && model?.efforts?.includes("default")) return { text: words.effort.inherit };
-  const usual = model?.defaultEffort, own = value === undefined ? usual === undefined ? words.effort.usualUnknown : words.effort.usualIs(effortName(words, efforts, usual)) : levels.find(({ id }) => id === value)?.detail;
+  const usual = model?.defaultEffort, own = value === undefined ? usual === undefined ? words.effort.usualUnknown : words.effort.usualIs(effortName(words, efforts, usual)) : levels.find(({ id }) => id === value)?.description;
   const text = [own, differs && words.effort.shared].filter(Boolean).join(words.effort.then);
   return text ? { text } : undefined;
 }
@@ -66,7 +66,7 @@ export function EffortControl(props: EffortPickerProps) {
 }
 
 /** 弹出来的单子。上下键只是走，回车或点一下才定下来，然后收起。没有报告有哪几档时照着写，也要按一下才算。 */
-function EffortList({ efforts, value, model, onChange, busy, note: more, close }: EffortPickerProps & Pick<EffortChipProps, "busy" | "note"> & { close: () => void }) {
+function EffortList({ efforts, value, model, onChange, busy, description: more, close }: EffortPickerProps & Pick<EffortChipProps, "busy" | "description"> & { close: () => void }) {
   const words = usePromptWords(), [text, setText] = useState(value ?? ""), levels = effortsOf(model, efforts), note = noteOf(words, { efforts, value: undefined, model });
   const take = (id: string | undefined) => { if (id !== value) onChange(id); close(); };
   if (!levels && !busy) return (
@@ -82,31 +82,31 @@ function EffortList({ efforts, value, model, onChange, busy, note: more, close }
   );
   // 还在读的时候先有默认和正在用的一档，读到了再补齐。补齐时重新落在正在用的一档上，免得行挪了位置，回车选错。
   const known = levels ?? [], items: OptionItem[] = [
-    { id: "", label: blank(words, model), detail: levels && !note?.wrong ? note?.text : undefined },
+    { id: "", label: blank(words, model), description: levels && !note?.wrong ? note?.text : undefined },
     ...itemsOf(words, known),
     // 正在用、却没有报告的一档留在单子里，看得到，也说得清。
-    ...value === undefined || known.some(({ id }) => id === value) ? [] : [{ id: value, label: effortName(words, efforts, value), ...levels && { detail: words.effort.stray(value), tone: "warning" as const } }],
+    ...value === undefined || known.some(({ id }) => id === value) ? [] : [{ id: value, label: effortName(words, efforts, value), ...levels && { description: words.effort.stray(value), tone: "warning" as const } }],
   ];
   const foot = busy && !levels ? words.effort.reading : varies(model, "efforts") ? words.effort.shared : undefined;
-  return <OptionList key={levels ? "read" : "reading"} label={words.effort.title} items={items} value={value ?? ""} onPick={id => take(id || undefined)} busy={busy} footer={(foot || more) && <>{foot && <p className="du-prompt-panel-note" role="status">{foot}</p>}{more && <p className="du-prompt-panel-note">{more}</p>}</>} />;
+  return <OptionList key={levels ? "read" : "reading"} label={words.effort.title} items={items} value={value ?? ""} onSelect={id => take(id || undefined)} busy={busy} footer={(foot || more) && <>{foot && <p className="du-prompt-panel-note" role="status">{foot}</p>}{more && <p className="du-prompt-panel-note">{more}</p>}</>} />;
 }
 
 export interface EffortChipProps extends EffortPickerProps, Pick<PickerChipProps, "icon" | "tone" | "disabled" | "onOpenChange" | "aria-label"> {
   /** 还在读有哪几档。 */
   busy?: boolean | undefined;
   /** 单子最下面的一两句：什么时候改，改了会怎样。 */
-  note?: ReactNode;
+  description?: ReactNode;
   /** 停在这一枚上时说的话。不写就说它是什么。 */
   hint?: string | undefined;
 }
 
 /** 一枚：现在是哪一档。选定一档就收起，只叫一次 onChange。明确不能调的那一枚按不开，停在上面看得到原因。 */
-export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, note, hint, ...props }: EffortChipProps) {
+export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, description, hint, ...props }: EffortChipProps) {
   const words = usePromptWords(), { efforts, value, model } = props;
   const fixed = effortsOf(model, efforts)?.length === 0 && value === undefined, name = fixed ? words.effort.none : value === undefined ? blank(words, model) : effortName(words, efforts, value);
   return (
     <PickerChip icon={icon} tone={tone} title={words.effort.title} width={280} align="end" disabled={disabled} aria-disabled={fixed || undefined} arrow={!fixed} onOpenChange={onOpenChange}
-      hint={fixed ? noteOf(words, props)?.text : hint ?? words.effort.title} aria-label={spoken ?? words.effort.current(name)} data-part="effort" panel={close => <EffortList {...props} busy={busy} note={note} close={close} />}>
+      hint={fixed ? noteOf(words, props)?.text : hint ?? words.effort.title} aria-label={spoken ?? words.effort.current(name)} data-part="effort" panel={close => <EffortList {...props} busy={busy} description={description} close={close} />}>
       {name}
     </PickerChip>
   );
@@ -124,7 +124,7 @@ export function EffortField({ label, disabled, ...props }: EffortFieldProps) {
   const options = levels && [{ value: "", label: usual }, ...itemsOf(words, levels).map(({ id, label, detail }) => ({ value: id, label, ...(detail ? { description: detail } : {}) })),
     ...(value === undefined || levels.some(({ id }) => id === value) ? [] : [{ value, label: value }])];
   return (
-    <Field label={label ?? words.effort.title} disabled={disabled || options?.length === 1} hint={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>
+    <Field label={label ?? words.effort.title} disabled={disabled || options?.length === 1} help={note?.wrong ? undefined : note?.text} warning={note?.wrong ? note.text : undefined}>
       {options ? <Select value={value ?? ""} options={options} onChange={id => onChange(id || undefined)} /> : <Written value={value} onChange={onChange} />}
     </Field>
   );

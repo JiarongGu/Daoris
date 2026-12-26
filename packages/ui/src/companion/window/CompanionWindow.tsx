@@ -14,7 +14,7 @@ export interface CompanionWindowProps {
   label?: string;
   title?: ReactNode;
   /** bar 只有一条输入；panel 上面还有内容。不写就看有没有内容。 */
-  look?: "bar" | "panel";
+  variant?: "bar" | "panel";
   status?: CompanionStatus;
   /** 正在看哪个应用。 */
   source?: SourceApp;
@@ -51,7 +51,7 @@ export interface CompanionWindowProps {
 
 /** 从桌面唤起的小窗：标题、正文、取来的内容、输入框和底栏，都是槽位。 */
 export function CompanionWindow({
-  open = true, label, title, look, status, source, onSource, heading, actions, notice, materials, composer, footer, children, bodyHeight,
+  open = true, label, title, variant, status, source, onSource, heading, actions, notice, materials, composer, footer, children, bodyHeight,
   pinned, onPinnedChange, onExpand, onHide, hideOnBlur, onMoveStart, onMeasure, className,
 }: CompanionWindowProps) {
   const words = useCompanionWords();
@@ -108,7 +108,7 @@ export function CompanionWindow({
   const head = title || heading || source || actions || onPinnedChange || onExpand || onHide || status;
   return (
     <section ref={root} tabIndex={-1} role="dialog" {...(label ? { "aria-label": label } : title ? { "aria-labelledby": id } : { "aria-label": words.handle.open })}
-      data-look={look ?? (hasBody ? "panel" : "bar")} data-status={status} data-pinned={pinned || undefined} className={cx("du-companion-window", className)} onKeyDown={keys}>
+      data-variant={variant ?? (hasBody ? "panel" : "bar")} data-status={status} data-pinned={pinned || undefined} className={cx("du-companion-window", className)} onKeyDown={keys}>
       {head && (
         <header className="du-companion-window-head" data-du-companion-drag="" data-movable={onMoveStart ? "" : undefined} onPointerDown={press}>
           <div className="du-companion-window-title">
@@ -119,7 +119,7 @@ export function CompanionWindow({
             )}
             {title && <h2 id={id}>{title}</h2>}
             {heading}
-            {source && <SourceChip app={source} size="sm" onPress={onSource} />}
+            {source && <SourceChip app={source} size="sm" onClick={onSource} />}
           </div>
           <div className="du-companion-window-acts">
             {actions}

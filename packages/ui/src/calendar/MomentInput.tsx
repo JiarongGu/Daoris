@@ -51,7 +51,7 @@ export function MomentInput(props: MomentInputProps) {
     if (reading && (!dateOnly || reading.date)) accept(dateOnly ? { date: reading.date, time: null } : reading);
   };
   return (
-    <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem} filled={!!shown}
+    <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} filled={!!shown}
       onClear={() => accept(null)} formValue={value ? [value.date, value.time].filter(Boolean).join("T") : null}
       popover={(
         <Popover open={open && !!options.length} anchor={box} onClose={() => setOpen(false)} label={label} takeFocus={false} matchWidth role="presentation">
@@ -59,7 +59,7 @@ export function MomentInput(props: MomentInputProps) {
             {options.map((option, index) => (
               <div key={option.key} id={`${id}-${index}`} role="option" aria-selected={index === current} className="du-calendar-option"
                 onPointerMove={() => setActive(index)} onPointerDown={(event) => event.preventDefault()} onClick={() => accept(option.moment)}>
-                <span>{option.label}</span><span className="du-calendar-option-detail">{option.detail}</span>
+                <span>{option.label}</span><span className="du-calendar-option-detail">{option.description}</span>
               </div>
             ))}
           </div>

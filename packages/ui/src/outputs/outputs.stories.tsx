@@ -39,10 +39,10 @@ function Desk({ mode, session, onLive, onSay }: { mode: Mode; session: Session; 
       onReveal={(item) => flows[session].current?.toEntry(item.entry ?? item.turn, { mark: true, focus: true }) ?? false}
       onQuote={(item) => quote(session, { text: item.title, from: item.version ? `第 ${item.version} 版` : "产出" })}
       onSave={async (item) => { await new Promise((done) => setTimeout(done, 600)); onSay(`取回「${item.title}」，示例不写文件`); }}
-      onOpenPlace={(item) => onSay(`打开 ${item.place}`)} onOpenFile={(path, line) => onSay(`打开 ${path}${line ? ` 第 ${line} 行` : ""}`)} onOpenUrl={(url) => onSay(`打开 ${url}`)}
+      onOpenPlace={(item) => onSay(`打开 ${item.place}`)} onOpenFile={(path, line) => onSay(`打开 ${path}${line ? ` 第 ${line} 行` : ""}`)} onOpenLink={(url) => onSay(`打开 ${url}`)}
     >
       <OutputLayout defaultWidth={540}>
-        <Talk key={session} title={about.title} detail={about.detail} hint={session === "review" ? "接着说，例如「加一段给志愿者的感谢」" : "接着说，例如「把水电重新量一遍」"} entries={story.scenes[session].entries} activity={story.doing[session]} flow={flows[session]}
+        <Talk key={session} title={about.title} description={about.description} hint={session === "review" ? "接着说，例如「加一段给志愿者的感谢」" : "接着说，例如「把水电重新量一遍」"} entries={story.scenes[session].entries} activity={story.doing[session]} flow={flows[session]}
           quote={quotes[session]} onQuote={(next) => quote(session, next)} onSend={(text) => story.send(session, text, quotes[session])} onStop={() => story.halt(session)} onSay={onSay} />
       </OutputLayout>
     </OutputsProvider>
@@ -61,7 +61,7 @@ function Story({ mode }: { mode: Mode }) {
         <nav className="du-outputs-demo-sessions" aria-label="会话">
           {sessions.map((one) => (
             <Button key={one.id} size="sm" variant="ghost" aria-current={one.id === session ? "page" : undefined}
-              trailing={live[one.id] ? <StatusDot tone="accent" size="sm" live label="有事在进行" /> : undefined} onClick={() => setSession(one.id)}>
+              end={live[one.id] ? <StatusDot tone="accent" size="sm" live label="有事在进行" /> : undefined} onClick={() => setSession(one.id)}>
               {one.title}
             </Button>
           ))}

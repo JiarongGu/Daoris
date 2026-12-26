@@ -76,7 +76,7 @@ export interface DropZoneProps extends FileRules {
   /** 自己打开选择器。不写就用浏览器的文件选择框。 */
   onBrowse?: () => void;
   title?: ReactNode;
-  hint?: ReactNode;
+  description?: ReactNode;
   multiple?: boolean;
   disabled?: boolean;
   /** 不能用的原因，替换提示文字。 */
@@ -135,7 +135,7 @@ export function DropZone(props: DropZoneProps) {
 
   const limits = [accept && describeAccept(w, accept), maxSize !== undefined && w.eachUpTo(formatBytes(maxSize)), maxFiles !== undefined && multiple && w.atMost(maxFiles)].filter(Boolean).join(" · ");
   const status = over ? (over.ok ? w.dropToAdd(over.count > 1 ? w.fileCount(over.count) : "") : full ? w.fullNow : disabled ? (disabledReason ?? w.cannotAdd) : busy ? w.busyBefore : w.onlyHere(describeAccept(w, accept))) : null;
-  const hint = disabled && disabledReason ? disabledReason : full ? w.fullWith(maxFiles) : (props.hint ?? limits);
+  const hint = disabled && disabledReason ? disabledReason : full ? w.fullWith(maxFiles) : (props.description ?? limits);
 
   const refusals = !hideRejections && refused.length > 0 && (
     <div role="alert" className="du-files-drop-refused">

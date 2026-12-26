@@ -19,19 +19,19 @@ export interface DeltaProps {
   better?: "up" | "down" | "none";
   /** 小于这个量当作没变。 */
   still?: number;
-  note?: ReactNode;
+  description?: ReactNode;
   className?: string;
 }
 
 /** 变化。方向用箭头，好坏用颜色，两者分开：费用下降是绿色的向下。 */
-export function Delta({ value, format, better = "up", still = 0.0005, note, className }: DeltaProps) {
+export function Delta({ value, format, better = "up", still = 0.0005, description, className }: DeltaProps) {
   const w = useDataWords();
-  if (value === null || !Number.isFinite(value)) return <span className={cx("du-data-delta", className)}>{blank}{note && <small>{note}</small>}</span>;
+  if (value === null || !Number.isFinite(value)) return <span className={cx("du-data-delta", className)}>{blank}{description && <small>{description}</small>}</span>;
   const way = Math.abs(value) < still ? "flat" : value > 0 ? "up" : "down";
   const tone = way === "flat" || better === "none" ? undefined : way === better ? "success" : "danger";
   const text = format ? format(Math.abs(value)) : formatPercent(Math.abs(value), {}, w.locale);
   return <span className={cx("du-data-delta", className)} data-tone={tone}>
-    <Icon name={way === "flat" ? "minus" : way === "up" ? "arrowUp" : "arrowDown"} size="xs" /><span className="du-foundation-hidden">{way === "flat" ? w.flat : way === "up" ? w.up : w.down}</span>{way === "flat" ? w.flat : text}{note && <small>{note}</small>}
+    <Icon name={way === "flat" ? "minus" : way === "up" ? "arrowUp" : "arrowDown"} size="xs" /><span className="du-foundation-hidden">{way === "flat" ? w.flat : way === "up" ? w.up : w.down}</span>{way === "flat" ? w.flat : text}{description && <small>{description}</small>}
   </span>;
 }
 
@@ -73,7 +73,7 @@ export interface MetricProps {
   trend?: SparklineProps["values"];
   trendKind?: SparklineProps["kind"];
   tone?: Tone;
-  note?: ReactNode;
+  description?: ReactNode;
   /** 目标完成度，0 到 1，画成底部一条细线。 */
   goal?: { share: number; label?: ReactNode };
   status?: "ready" | "loading" | "error" | "empty";
@@ -84,14 +84,14 @@ export interface MetricProps {
 }
 
 /** 一个指标：叫什么、是多少、比之前怎样、走势如何。整块可以点进去。 */
-export function Metric({ label, value, unit, hint, icon, delta, trend, trendKind = "area", tone, note, goal, status = "ready", size = "md", selected, onOpen, className }: MetricProps) {
+export function Metric({ label, value, unit, hint, icon, delta, trend, trendKind = "area", tone, description, goal, status = "ready", size = "md", selected, onOpen, className }: MetricProps) {
   const w = useDataWords();
   const ready = status === "ready";
   return <div className={cx("du-data-metric", className)} data-size={size} data-tone={tone} data-selected={selected || undefined} data-openable={onOpen ? "" : undefined} aria-busy={status === "loading" || undefined}>
     <div className="du-data-metric-label">{renderIcon(icon, "md")}{onOpen ? <button type="button" aria-pressed={selected} onClick={onOpen}>{label}</button> : <span>{label}</span>}
       {hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</div>
     <div className="du-data-metric-value">{status === "loading" ? <Skeleton width={"62%"} /> : ready ? <><strong data-none={value === null || value === undefined || undefined}>{value ?? w.unreported}</strong>{unit && <span>{unit}</span>}</> : <strong data-none="">{blank}</strong>}</div>
-    <div className="du-data-metric-foot">{status === "loading" ? <Skeleton width={"44%"} /> : status === "error" ? <span className="du-data-bad">{w.failed}</span> : status === "empty" ? <span>{w.noData}</span> : <>{delta && <Delta {...delta} />}{note && <span>{note}</span>}</>}</div>
+    <div className="du-data-metric-foot">{status === "loading" ? <Skeleton width={"44%"} /> : status === "error" ? <span className="du-data-bad">{w.failed}</span> : status === "empty" ? <span>{w.noData}</span> : <>{delta && <Delta {...delta} />}{description && <span>{description}</span>}</>}</div>
     {ready && trend && <Sparkline className="du-data-metric-trend" values={trend} kind={trendKind} fluid width={160} height={size === "lg" ? 52 : 34} tone={tone} />}
     {ready && goal && <div className="du-data-metric-goal"><MeterTrack label={`${label} ${w.goal}`} share={goal.share} size="sm" />{goal.label && <small>{goal.label}</small>}</div>}
   </div>;

@@ -42,7 +42,7 @@ function read(models: readonly ModelOption[]): Known[] {
     kept = models.map((model, order) => ({
       model, order, name: squash(model.name), initials: /[\u4e00-\u9fff]/.test(model.name) ? squash(pinyinInitials(model.name)) : undefined, id: squash(model.code ?? model.id).text,
       maker: model.maker ? [squash(model.maker).text, squash(pinyinInitials(model.maker)).text] : [],
-      rest: squash([model.detail, ...model.tags ?? [], ...model.features ?? []].filter(Boolean).join("\n")).text,
+      rest: squash([model.description, ...model.tags ?? [], ...model.features ?? []].filter(Boolean).join("\n")).text,
     }));
     known.set(models, kept);
   }

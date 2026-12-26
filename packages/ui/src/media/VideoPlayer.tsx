@@ -61,7 +61,7 @@ export function VideoPlayer({
   const stage = useSize<HTMLDivElement>();
   const [chosen, setChosen] = useControlled<string | null>(track, defaultTrack, onTrackChange);
   const lastTrack = useRef<string | null>(null);
-  const [captionSize, setCaptionSize] = useState<CaptionSize>("medium");
+  const [captionSize, setCaptionSize] = useState<CaptionSize>("md");
   const [begun, setBegun] = useState(false);
   const [near, setNear] = useState(false);
   const [menus, setMenus] = useState(0);
@@ -70,7 +70,7 @@ export function VideoPlayer({
   const timer = useRef(0);
 
   const active = tracks.find((item) => item.id === chosen);
-  const broken = state.problem !== null && state.problem !== "blocked";
+  const broken = state.error !== null && state.error !== "blocked";
   const disabled = !src || broken;
   const shown = !state.playing || near || menus > 0;
   // 封面只在第一次播放之前盖着
@@ -158,7 +158,7 @@ export function VideoPlayer({
       id: "size",
       label: words.captionSize,
       value: captionSize,
-      options: (["small", "medium", "large"] as const).map((size) => ({ value: size, label: words.captionSizes[size] })),
+      options: (["sm", "md", "lg"] as const).map((size) => ({ value: size, label: words.captionSizes[size] })),
       onChange: (size) => setCaptionSize(size as CaptionSize),
     },
   ];

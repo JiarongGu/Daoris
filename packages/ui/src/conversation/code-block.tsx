@@ -29,11 +29,11 @@ export interface CodeBlockProps {
 export const CodeBlock = memo(function CodeBlock({ code, language, path, title, live, most = 28, size }: CodeBlockProps) {
   const words = useWords(), scale = useSize(size), whole = useUncovered(({ row }) => splitLines(code).slice(most).some(line => line.includes(row)));
   if (language && /^(?:diff|patch)$/i.test(language)) return <DiffView diff={{ type: "diff", patch: code, path }} size={scale} />;
-  return <Code key={whole ? "whole" : "cut"} defaultExpanded={whole} value={code} language={language || undefined} path={path} title={title ?? (language || path ? undefined : words.code.plain)} streaming={live} collapseAfter={most} size={scale} />;
+  return <Code key={whole ? "whole" : "cut"} defaultOpen={whole} value={code} language={language || undefined} path={path} title={title ?? (language || path ? undefined : words.code.plain)} streaming={live} collapseAfter={most} size={scale} />;
 });
 
 /** 输出和改动比正文小一档，一行里放得下更多。 */
-const smaller = (size: ConversationSize): ConversationSize => size === "large" ? "medium" : "small";
+const smaller = (size: ConversationSize): ConversationSize => size === "lg" ? "md" : "sm";
 
 export interface TerminalViewProps {
   text: string;
@@ -45,20 +45,20 @@ export interface TerminalViewProps {
   most?: number;
   size?: ConversationSize;
   /** 给了，输出里的文件位置就能按。网址不给也能打开。 */
-  onLink?: ConversationHandlers["onLink"];
+  onOpenLink?: ConversationHandlers["onOpenLink"];
   /** 顶上那行命令是一条内容里的哪一部分，查找靠它找过来。 */
   commandPart?: string;
 }
 
 /** 终端输出。总让末尾可见，因为结果写在末尾。 */
-export const TerminalView = memo(function TerminalView({ text, command, live, omitted = 0, most = 16, size, onLink, commandPart }: TerminalViewProps) {
+export const TerminalView = memo(function TerminalView({ text, command, live, omitted = 0, most = 16, size, onOpenLink, commandPart }: TerminalViewProps) {
   const view = useRef<TerminalViewHandle>(null);
   useBrought(useSought(), ({ line }) => view.current?.reveal(line + 1));
-  const words = useWords(), scale = useSize(size), openFile = useMemo(() => onLink && ((place: Parameters<typeof placeText>[0]) => onLink(placeText(place))), [onLink]);
+  const words = useWords(), scale = useSize(size), openFile = useMemo(() => onOpenLink && ((place: Parameters<typeof placeText>[0]) => onOpenLink(placeText(place))), [onOpenLink]);
   return <figure className="du-conversation-terminal">
     {command && <figcaption><span aria-hidden="true">$</span><code data-part={commandPart}>{command}</code><CopyButton size="xs" value={command} /></figcaption>}
     {omitted > 0 && <p>{words.omitted(omitted)}</p>}
-    {text || live ? <Terminal ref={view} text={text} state={live ? "running" : "idle"} label={command ?? words.tools.output} variant="bare" toolbar="over" fit={most} size={smaller(scale)} onOpenFile={openFile} onOpenUrl={onLink} />
+    {text || live ? <Terminal ref={view} text={text} state={live ? "running" : "idle"} label={command ?? words.tools.output} variant="bare" toolbar="over" fit={most} size={smaller(scale)} onOpenFile={openFile} onOpenLink={onOpenLink} />
       : <p>{words.tools.noOutput}</p>}
   </figure>;
 });
@@ -90,6 +90,6 @@ export const DiffView = memo(function DiffView({ diff, most = 24, size, onOpen }
   if (!files.length) return patch ? <Code value={patch} language="diff" size={smaller(scale)} /> : null;
   return <div className="du-conversation-diff">
     {files.map(file => file.path ? <DiffFile key={file.id} ref={viewOf(file.id)} opened={heavy.current.has(file.id) || undefined} file={file} {...shared} onOpenFile={onOpen && (() => onOpen(file.path))}
-      extras={onOpen && <IconButton size="xs" icon="external" label={words.tools.file} onClick={() => onOpen(file.path)} />} /> : <Lines key={file.id} ref={viewOf(file.id)} file={file} {...shared} />)}
+      end={onOpen && <IconButton size="xs" icon="external" label={words.tools.file} onClick={() => onOpen(file.path)} />} /> : <Lines key={file.id} ref={viewOf(file.id)} file={file} {...shared} />)}
   </div>;
 });

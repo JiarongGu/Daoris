@@ -62,8 +62,8 @@ export interface FileToolbarProps {
   found?: number;
   searchRef?: Ref<HTMLInputElement>;
 
-  leading?: ReactNode;
-  trailing?: ReactNode;
+  start?: ReactNode;
+  end?: ReactNode;
   className?: string;
 }
 
@@ -103,7 +103,7 @@ export function FileToolbar(props: FileToolbarProps) {
 
   return (
     <div role="toolbar" aria-label={w.viewing} className={cx("du-files-root du-files-tools", props.className)}>
-      {props.leading}
+      {props.start}
       {onQueryChange && (
         <SearchField size="sm" label={props.searchPlaceholder ?? w.findHere} value={props.query ?? ""} onChange={onQueryChange} loading={props.searching} ref={props.searchRef}
           end={props.query && props.found !== undefined ? <span role="status">{props.found}{" "}{w.items}</span> : undefined} />
@@ -146,7 +146,7 @@ export function FileToolbar(props: FileToolbarProps) {
           ]}
         />
       )}
-      {props.trailing}
+      {props.end}
     </div>
   );
 }

@@ -105,7 +105,7 @@ export interface FieldProps {
   /** 标签下面的一句说明：填之前要知道的 */
   description?: ReactNode;
   /** 控件下面的一句提示：有错误时让位给错误 */
-  hint?: ReactNode;
+  help?: ReactNode;
   error?: ReactNode | readonly string[];
   warning?: ReactNode;
   success?: ReactNode;
@@ -117,7 +117,7 @@ export interface FieldProps {
   /** 正在检查：提示行改成“正在检查…” */
   busy?: boolean;
   /** 标签右侧的动作或链接 */
-  action?: ReactNode;
+  actions?: ReactNode;
   /** stack 上下排，row 左右排（设置页），窄了自动变回上下排 */
   layout?: "stack" | "row";
   /** 里面是一组控件（单选、复选、滑块组）：标签不再指向单个输入 */
@@ -131,7 +131,7 @@ export interface FieldProps {
 }
 
 export function Field({
-  label, description, hint, error, warning, success, required, optional, disabled, readOnly, size, busy, action,
+  label, description, help, error, warning, success, required, optional, disabled, readOnly, size, busy, actions,
   layout = "stack", group, id, className, path, children,
 }: FieldProps) {
   const base = useId();
@@ -144,7 +144,7 @@ export function Field({
 
   const errors = Array.isArray(error) ? error.filter(Boolean) : error ? [error as ReactNode] : [];
   const tone: Tone | undefined = errors.length ? "danger" : warning ? "warning" : success ? "success" : undefined;
-  const note = errors.length || busy || warning || success || hint;
+  const note = errors.length || busy || warning || success || help;
   const describedBy = [description ? aboutId : "", note ? noteId : ""].filter(Boolean).join(" ") || undefined;
 
   const state = useMemo<FieldState>(() => ({
@@ -186,7 +186,7 @@ export function Field({
                 {required ? <span className="du-forms-star" title={words.required} aria-hidden="true">*</span> : null}
               </Label>
               {optional ? <span className="du-forms-optional">{words.optional}</span> : null}
-              {action ? <span className="du-forms-field-action">{action}</span> : null}
+              {actions ? <span className="du-forms-field-action">{actions}</span> : null}
             </div>
           ) : null}
           {description ? <div id={aboutId} className="du-forms-about">{description}</div> : null}
@@ -207,8 +207,8 @@ export function Field({
             <span className="du-forms-note-line"><Icon name="warning" size="sm" /><span>{warning}</span></span>
           ) : success ? (
             <span className="du-forms-note-line"><Icon name="success" size="sm" /><span>{success}</span></span>
-          ) : hint ? (
-            <span className="du-forms-hint">{hint}</span>
+          ) : help ? (
+            <span className="du-forms-hint">{help}</span>
           ) : null}
         </div>
       </div>
@@ -219,7 +219,7 @@ export function Field({
 export interface FieldGroupProps {
   title?: ReactNode;
   description?: ReactNode;
-  action?: ReactNode;
+  actions?: ReactNode;
   /** 整组停用，里面每个控件都跟着停用 */
   disabled?: boolean;
   /** 一行放几列；放不下时自动减少 */
@@ -229,7 +229,7 @@ export interface FieldGroupProps {
 }
 
 /** 表单里的一段：一个标题，几行字段。 */
-export function FieldGroup({ title, description, action, disabled, columns = 1, className, children }: FieldGroupProps) {
+export function FieldGroup({ title, description, actions, disabled, columns = 1, className, children }: FieldGroupProps) {
   const base = useId();
   const outer = useContext(Context);
   const state = useMemo<FieldState>(
@@ -244,13 +244,13 @@ export function FieldGroup({ title, description, action, disabled, columns = 1, 
       aria-describedby={description ? `${base}-d` : undefined}
       aria-disabled={state.disabled || undefined}
     >
-      {title || description || action ? (
+      {title || description || actions ? (
         <header className="du-forms-group-head">
           <div>
             {title ? <h3 id={`${base}-t`} className="du-forms-group-title">{title}</h3> : null}
             {description ? <p id={`${base}-d`} className="du-forms-about">{description}</p> : null}
           </div>
-          {action}
+          {actions}
         </header>
       ) : null}
       <Context.Provider value={state}>

@@ -17,16 +17,16 @@ interface Cursor {
   linked: boolean;
 }
 
-const rank: Record<LeafMark["look"], number> = { removed: 3, added: 2, comment: 1, highlight: 0 };
+const rank: Record<LeafMark["variant"], number> = { removed: 3, added: 2, comment: 1, highlight: 0 };
 
 function ghosts(position: number, cursor: Cursor): ReactNode[] {
   return cursor.marks.filter((mark) => mark.ghost && mark.end === position && !cursor.drawn.has(mark)).map((mark) => {
     cursor.drawn.add(mark);
-    const { look, text } = mark.ghost as NonNullable<LeafMark["ghost"]>;
-    const Tag = look === "added" ? "ins" : "del";
+    const { variant, text } = mark.ghost as NonNullable<LeafMark["ghost"]>;
+    const Tag = variant === "added" ? "ins" : "del";
     const alone = mark.start === mark.end;
     return (
-      <Tag key={`ghost-${mark.id}-${position}`} className="du-documents-mark" data-du-skip="" data-look={look} data-ghost="" data-active={mark.active || undefined}
+      <Tag key={`ghost-${mark.id}-${position}`} className="du-documents-mark" data-du-skip="" data-variant={variant} data-ghost="" data-active={mark.active || undefined}
         data-du-mark={mark.press ? mark.id : undefined}
         {...(mark.press && alone && mark.head ? { tabIndex: 0, "aria-description": mark.label ?? cursor.hint } : {})}>
         {text}
@@ -54,13 +54,13 @@ function cut(text: string, cursor: Cursor, key: string): ReactNode {
     const over = near.filter((mark) => mark.end > mark.start && mark.start <= start && mark.end >= end).sort((a, b) => (a.end - a.start) - (b.end - b.start));
     if (over.length === 0) parts.push(<Fragment key={`${key}:${start}`}>{piece}</Fragment>);
     else {
-      const top = over.reduce((best, mark) => (rank[mark.look] > rank[best.look] ? mark : best));
-      const Tag = top.look === "added" ? "ins" : top.look === "removed" ? "del" : "mark";
+      const top = over.reduce((best, mark) => (rank[mark.variant] > rank[best.variant] ? mark : best));
+      const Tag = top.variant === "added" ? "ins" : top.variant === "removed" ? "del" : "mark";
       const pressed = over.filter((mark) => mark.press);
       const opening = pressed.find((mark) => mark.head && !cursor.named.has(mark.id));
       pressed.forEach((mark) => cursor.named.add(mark.id));
       parts.push(
-        <Tag key={`${key}:${start}`} className="du-documents-mark" data-look={top.look} data-tone={top.tone} data-active={over.some((mark) => mark.active) || undefined}
+        <Tag key={`${key}:${start}`} className="du-documents-mark" data-variant={top.variant} data-tone={top.tone} data-active={over.some((mark) => mark.active) || undefined}
           data-du-mark={pressed.length > 0 ? pressed.map((mark) => mark.id).join(" ") : undefined}
           {...(opening ? { tabIndex: 0, "aria-description": opening.label ?? cursor.hint } : {})}>
           {piece}

@@ -42,10 +42,10 @@ export const SpeakerHead = memo(function SpeakerHead({ who, onOpen, model = true
 export interface AttachmentChipProps { attachment: Attachment; onOpen?: () => void; onRemove?: () => void; removeLabel?: string }
 
 export function AttachmentChip({ attachment, onOpen, onRemove, removeLabel }: AttachmentChipProps) {
-  const words = useWords(), { name, size, revision, kind = "file", state = "ready", problem } = attachment, spot = useRef<HTMLSpanElement>(null), preview = usePreview(attachment, spot);
+  const words = useWords(), { name, size, revision, kind = "file", state = "ready", error } = attachment, spot = useRef<HTMLSpanElement>(null), preview = usePreview(attachment, spot);
   const inner = <>
     <span ref={spot} className="du-conversation-chip-face">{state === "loading" ? <Spinner size="sm" /> : preview ? <img src={preview} alt="" /> : <Icon name={kind === "image" ? "image" : kind === "link" ? "link" : kind === "text" ? "lines" : "file"} />}</span>
-    <span className="du-conversation-chip-words"><span>{name}</span><small>{revision != null && <>{words.attachment.revision(revision)} · </>}{state === "loading" ? words.attachment.loading : state === "failed" ? problem ?? words.attachment.failed : size === undefined ? name.includes(".") ? name.split(".").at(-1)!.toUpperCase() : "" : formatBytes(size)}</small></span>
+    <span className="du-conversation-chip-words"><span>{name}</span><small>{revision != null && <>{words.attachment.revision(revision)} · </>}{state === "loading" ? words.attachment.loading : state === "failed" ? error ?? words.attachment.failed : size === undefined ? name.includes(".") ? name.split(".").at(-1)!.toUpperCase() : "" : formatBytes(size)}</small></span>
   </>;
   return <span className="du-conversation-chip" data-state={state} data-part={`attachment/${attachment.id}`}>
     {onOpen && state === "ready" ? <button type="button" title={name} onClick={onOpen}>{inner}</button> : <span title={name}>{inner}</span>}
@@ -94,7 +94,7 @@ export function MessageEditor({ text: first, label, hint, onSave, onCancel }: Me
   };
   return <div className="du-conversation-message-editor">
     <Area size="sm" ref={ref} minRows={2} value={text} aria-label={label ?? words.message.editLabel} readOnly={save.busy} onChange={next => { setText(next); save.clear(); }} onKeyDown={keyed} />
-    <Problem>{save.problem}</Problem>
+    <Problem>{save.error}</Problem>
     <div className="du-conversation-acts"><small title={words.message.keys}>{hint ?? words.message.editHint}</small><Button size="sm" variant="ghost" disabled={save.busy} onClick={onCancel}>{words.cancel}</Button>
       <Button size="sm" variant="solid" busy={save.busy} disabled={!text.trim()} onClick={() => void send()}>{words.save}</Button></div>
   </div>;
@@ -131,7 +131,7 @@ function MessageActs({ message, menu, onQuote, onRetry, onBranch, onToStart, onE
     {!person && onRetry && state !== "failed" && <IconButton size="sm" icon="refresh" label={words.message.again} busy={retry.busy} onClick={() => void retry.run(id)} />}
     {lone ? <IconButton size="sm" icon={lone.icon || "more"} label={lone.label} onClick={lone.onSelect} /> : <MenuButton entries={entries} align={person ? "end" : "start"} />}
     {!person && onToStart && rowsOf(text) > tall && <IconButton size="sm" icon="chevronFirst" className="du-conversation-message-start" label={reading.toStart} onClick={() => onToStart(id)} />}
-  </Toolbar><Problem>{retry.problem}</Problem></>;
+  </Toolbar><Problem>{retry.error}</Problem></>;
 }
 
 /** 一条回答的末尾：版本、能做的事和说完的时间。一轮结束后，它画在那一轮的末行里。 */
@@ -143,7 +143,7 @@ export function AnswerFoot({ message, menu, onQuote, onRetry, onBranch, onVersio
 const Versions = ({ message: { id, version }, onVersion }: Pick<MessageProps, "message" | "onVersion">) =>
   version && version.count > 1 && onVersion ? <VersionSwitcher {...version} onChange={next => onVersion(id, next)} /> : null;
 
-export interface MessageProps extends Pick<ConversationHandlers, "onQuote" | "onEdit" | "onRetry" | "onBranch" | "onCancel" | "onVersion" | "onOpenAttachment" | "onLink" | "onOpenParticipant"> {
+export interface MessageProps extends Pick<ConversationHandlers, "onQuote" | "onEdit" | "onRetry" | "onBranch" | "onCancel" | "onVersion" | "onOpenAttachment" | "onOpenLink" | "onOpenParticipant"> {
   message: MessageData;
   /** 在智能体的话上面显示名字。同一个智能体接着说时关掉。 */
   head?: boolean;
@@ -169,42 +169,42 @@ export interface MessageProps extends Pick<ConversationHandlers, "onQuote" | "on
 const tallest = 264;
 
 /** What came back to an agent that goes on with it. The agent's own words tell what came of it, so this is one line like the rest of the way there, and opens to what was written. */
-function CameBack({ message, menu, content, onQuote, onLink, onToOrigin, size, children }: Pick<MessageProps, "message" | "menu" | "content" | "onQuote" | "onLink" | "onToOrigin"> & { size: ConversationSize; children: ReactNode }) {
+function CameBack({ message, menu, content, onQuote, onOpenLink, onToOrigin, size, children }: Pick<MessageProps, "message" | "menu" | "content" | "onQuote" | "onOpenLink" | "onToOrigin"> & { size: ConversationSize; children: ReactNode }) {
   const words = useWords(), reading = useReadingWords(), id = useId(), [open, turn] = useFoldable("text", ({ part }) => part === "text"), { from, text, given, at } = message, { as, about } = given!;
   const said = [...from.name === as ? [] : [from.name], as, ...about ? [about] : []].join(" · "), begins = previewText(text, 120);
   return <section aria-label={words.list([said])}>
     <WorkLine said={said} open={open} controls={id} onTurn={turn}><span className="du-conversation-tool-icon"><Icon name="reply" size="sm" /></span>
       <span className="du-conversation-tool-words"><span>{said}</span>{!open && begins && <span>{begins}</span>}</span></WorkLine>
     <Fold open={open} id={id}><div className="du-conversation-came">
-      {children}<Part id="text" className="du-conversation-given-text" data-quotable={message.id}>{content?.(message) ?? <Prose text={text} onLink={onLink} size={size} />}</Part>
+      {children}<Part id="text" className="du-conversation-given-text" data-quotable={message.id}>{content?.(message) ?? <Prose text={text} onOpenLink={onOpenLink} size={size} />}</Part>
       <div className="du-conversation-message-foot"><MessageActs {...{ message, menu, onQuote }} /><TimeOf at={at} />{onToOrigin && <button type="button" className="du-conversation-goto" onClick={onToOrigin}><Icon name="arrowUp" size="sm" />{reading.toOrigin}</button>}{rowsOf(text) > longFold && <FoldEnd id={id} onTurn={turn} />}</div>
     </div></Fold>
   </section>;
 }
 
-export function Message({ message, head = true, latest, foot = true, joined, size, content, menu, onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onLink, onOpenParticipant, onOpenQuote, onToOrigin, onToStart }: MessageProps) {
+export function Message({ message, head = true, latest, foot = true, joined, size, content, menu, onQuote, onEdit, onRetry, onBranch, onCancel, onVersion, onOpenAttachment, onOpenLink, onOpenParticipant, onOpenQuote, onToOrigin, onToStart }: MessageProps) {
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), [editing, setEditing] = useState(false), [open, turn] = useFoldable("text", ({ part, text }) => part === "text" && !!text), body = useRef<HTMLDivElement>(null), press = useRef<HTMLButtonElement>(null), back = useRef(false);
   const retry = useAction(onRetry), cancel = useAction(onCancel), { id, from, text, state = "done", attachments = [], quote, version, given } = message;
   const person = from.kind === "person", taller = useTaller(body, tallest, editing), settled = state !== "sending" && state !== "queued" && state !== "streaming";
   // The press that opened the editor is gone while it is open, so the focus is given back once it is drawn again.
   useEffect(() => { if (!editing && back.current) { back.current = false; press.current?.focus(); } }, [editing]);
 
-  if (from.kind === "system") return <div className="du-conversation du-conversation-message" data-kind="system" data-size={scale}><Prose part="text" text={text} onLink={onLink} size={scale} /></div>;
+  if (from.kind === "system") return <div className="du-conversation du-conversation-message" data-kind="system" data-size={scale}><Prose part="text" text={text} onOpenLink={onOpenLink} size={scale} /></div>;
 
   const files = attachments.length > 0 && <MessageFiles files={attachments} onOpen={onOpenAttachment && (file => onOpenAttachment(file, id))} />;
   const more = taller && <button type="button" className="du-conversation-bubble-more" aria-expanded={open} data-tail onClick={turn}>
     <Icon name={open ? "fold" : "unfold"} size="sm" />{open ? words.collapse : words.expandAll}{!open && <small>{reading.letters([...text].length)}</small>}</button>;
   const became = <>
-    {state === "failed" && <div className="du-conversation-message-failed" role="alert"><Icon name="warning" size="sm" /><span data-part="problem">{words.list([person || given ? words.message.notSent : words.message.interrupted, ...message.problem ? [message.problem] : []])}</span>
+    {state === "failed" && <div className="du-conversation-message-failed" role="alert"><Icon name="warning" size="sm" /><span data-part="problem">{words.list([person || given ? words.message.notSent : words.message.interrupted, ...message.error ? [message.error] : []])}</span>
       {onRetry && <Button size="xs" variant="ghost" busy={retry.busy} onClick={() => void retry.run(id)}>{words.retry}</Button>}</div>}
     {state === "stopped" && <p className="du-conversation-message-note">{words.message.stopped}</p>}
     {(state === "sending" || state === "queued") && <p className="du-conversation-message-note" role="status">{state === "sending" ? words.message.sending : words.message.queued}
       {state === "queued" && onCancel && <Button size="xs" variant="ghost" busy={cancel.busy} onClick={() => void cancel.run(id)}>{words.cancel}</Button>}</p>}
-    <Problem>{retry.problem ?? cancel.problem}</Problem>
+    <Problem>{retry.error ?? cancel.error}</Problem>
   </>;
 
   if (given && !given.asks && state === "done")
-    return <div className="du-conversation du-conversation-message" data-kind="given" data-state={state} data-size={scale}><CameBack {...{ message, menu, content, onQuote, onLink, onToOrigin }} size={scale}>{files}</CameBack></div>;
+    return <div className="du-conversation du-conversation-message" data-kind="given" data-state={state} data-size={scale}><CameBack {...{ message, menu, content, onQuote, onOpenLink, onToOrigin }} size={scale}>{files}</CameBack></div>;
   if (given) {
     const named = from.name !== given.as;
     return <div className="du-conversation du-conversation-message" data-kind="given" data-asks={given.asks || undefined} data-state={state} data-size={scale}>
@@ -212,7 +212,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
         <header>{named ? <><ParticipantMark who={from} size="xs" /><ParticipantName who={from} model={false} onOpen={onOpenParticipant} /><span>{given.as}</span></> : <><Icon name="clipboard" size="md" /><b>{given.as}</b></>}
           {settled && <MessageActs {...{ message, menu, onQuote }} />}<TimeOf at={message.at} /></header>
         {files}
-        <Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-given-text" data-quotable={id} data-cut={taller && !open || undefined}>{content?.(message) ?? <Prose text={text} onLink={onLink} size={scale} />}</Part>
+        <Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-given-text" data-quotable={id} data-cut={taller && !open || undefined}>{content?.(message) ?? <Prose text={text} onOpenLink={onOpenLink} size={scale} />}</Part>
         {more}
       </section>
       {became}
@@ -235,7 +235,7 @@ export function Message({ message, head = true, latest, foot = true, joined, siz
         </div>}
         {settled && <div className="du-conversation-message-side"><TimeOf at={message.at} /><MessageActs {...{ message, menu, onQuote, onBranch }} edit={press} onEdit={onEdit && (() => setEditing(true))} /></div>}
       </div>
-      : <Part id="text" className="du-conversation-message-body" data-quotable={id}>{content?.(message) ?? <Prose text={text} live={state === "streaming"} onLink={onLink} size={scale} />}</Part>}
+      : <Part id="text" className="du-conversation-message-body" data-quotable={id}>{content?.(message) ?? <Prose text={text} live={state === "streaming"} onOpenLink={onOpenLink} size={scale} />}</Part>}
     {became}
     {settled && !editing && (person ? (message.edited || version && version.count > 1 && onVersion) && <div className="du-conversation-message-foot">{message.edited && <small>{words.message.edited}</small>}<Versions message={message} onVersion={onVersion} /></div>
       : foot && <div className="du-conversation-message-foot"><AnswerFoot {...{ message, menu, onQuote, onRetry, onBranch, onVersion, onToStart }} /></div>)}

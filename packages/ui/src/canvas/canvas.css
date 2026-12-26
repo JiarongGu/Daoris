@@ -633,8 +633,8 @@
 .du-canvas-toolbar[data-orientation="vertical"] { flex-direction: column; max-height: 100%; }
 .du-canvas-float .du-canvas-toolbar { flex-wrap: wrap; justify-content: center; animation: var(--du-motion-rise); }
 
-.du-canvas-toolbar[data-size="compact"] { border-radius: var(--du-radius); }
-.du-canvas-toolbar[data-size="compact"] .du-canvas-button { width: var(--du-control-sm); height: var(--du-control-sm); border-radius: var(--du-radius-md); }
+.du-canvas-toolbar[data-size="sm"] { border-radius: var(--du-radius); }
+.du-canvas-toolbar[data-size="sm"] .du-canvas-button { width: var(--du-control-sm); height: var(--du-control-sm); border-radius: var(--du-radius-md); }
 /* 写着百分比的那一枚按字宽撑开；正在连续使用的工具底下有一道线 */
 .du-canvas-button.du-foundation-button:has(> .du-canvas-percent) { width: auto; min-width: var(--du-control-sm); padding-inline: var(--du-space-1) !important; }
 .du-canvas-button[data-stays] { box-shadow: inset 0 -2px 0 var(--du-accent); }

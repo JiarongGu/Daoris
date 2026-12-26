@@ -47,9 +47,9 @@ export function useLanguageName(): (id: string) => string {
 
 /** 一件可能要等的事：返回 Promise 时记着进行中，没成时留下原因。 */
 export function useTask(): {
-  busy: boolean; problem: string | null; clear: () => void; run: (work: () => unknown) => Promise<boolean>;
+  busy: boolean; error: string | null; clear: () => void; run: (work: () => unknown) => Promise<boolean>;
 } {
-  const { busy, problem, clear, run: start } = useActing(useWords().failed);
+  const { busy, error, clear, run: start } = useActing(useWords().failed);
   const run = useCallback((work: () => unknown) => start("task", work), [start]);
-  return { busy: busy !== undefined, problem: problem ?? null, clear, run };
+  return { busy: busy !== undefined, error: error ?? null, clear, run };
 }

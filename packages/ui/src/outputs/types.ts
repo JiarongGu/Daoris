@@ -55,7 +55,7 @@ export type OutputContent =
 export interface OutputShown {
   item: OutputItem;
   /** excerpt 是对话里的几行摘录，reader 是旁边的阅读区。 */
-  look: "excerpt" | "reader";
+  variant: "excerpt" | "reader";
   live: boolean;
 }
 
@@ -91,7 +91,7 @@ export interface OutputItem {
   endedAt?: Moment;
   exitCode?: number;
   /** 没成、停下或取不到的原因，一句能给人看的话。 */
-  problem?: string;
+  error?: string;
   /** 一句说明，跟在种类后面，例如“12 行 · 5 列”。 */
   note?: string;
   /** 从哪里交来的，例如另一个项目的房间。同名的几件先靠它分清。这个会话自己做的不写。 */
@@ -182,7 +182,7 @@ export interface OutputHandlers {
   onRetry?: (item: OutputItem) => unknown;
   /** 打开输出里写着的文件位置，或改动里的文件。 */
   onOpenFile?: (path: string, line: number | undefined, item: OutputItem) => void;
-  onOpenUrl?: (url: string, item: OutputItem) => void;
+  onOpenLink?: (url: string, item: OutputItem) => void;
   /** “更多”里另外的动作。 */
   menu?: (item: OutputItem) => MenuEntryList;
 }

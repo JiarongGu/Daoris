@@ -1,4 +1,4 @@
-export type { Actor, Awaitable, Hue, LoadStatus, Origin, OriginKind, Revision, RevisionAction, RootProps, Scope, ScopeKind, TimeInput } from "./core/types.ts";
+export type { Actor, Awaitable, Hue, Origin, OriginKind, Revision, RevisionAction, RootProps, Scope, ScopeKind, TimeInput } from "./core/types.ts";
 export { contextWords, useContextWords, type ContextWords } from "./core/words.tsx";
 export { diffText, type DiffKind, type DiffPart } from "./core/diff.ts";
 export { ScopeTag, type ScopeTagProps } from "./parts/basics.tsx";

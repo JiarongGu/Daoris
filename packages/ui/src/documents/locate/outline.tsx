@@ -14,7 +14,7 @@ import "./outline.css";
 export interface OutlineProps extends Omit<HTMLAttributes<HTMLElement>, "onSelect"> {
   items: readonly OutlineItem[];
   /** 正在读的那一节。 */
-  active?: string | undefined;
+  current?: string | undefined;
   onSelect: (id: string) => void;
   /** 标题前的编号，与正文的 numbered 用同一份。 */
   numbers?: ReadonlyMap<string, string> | undefined;
@@ -43,7 +43,7 @@ const deep = (items: readonly OutlineItem[], depth: number, limit: number, into:
 };
 
 /** 目录。方向键走动，左右键收起展开，回车跳过去。 */
-export function Outline({ items, active, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ...rest }: OutlineProps) {
+export function Outline({ items, current, onSelect, numbers, note, filterable, collapsible = true, depth = Infinity, className, ...rest }: OutlineProps) {
   const words = useDocumentWords();
   const tree = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => deep(items, 1, depth, new Set()));
@@ -73,19 +73,19 @@ export function Outline({ items, active, onSelect, numbers, note, filterable, co
 
   // 正在读的那一节被收起来时，亮它看得见的上级
   const shownActive = useMemo(() => {
-    if (!active) return undefined;
+    if (!current) return undefined;
     const visible = new Set(rows.map((row) => row.item.id));
-    if (visible.has(active)) return active;
+    if (visible.has(current)) return current;
     const path = (level: readonly OutlineItem[]): string[] | undefined => {
       for (const item of level) {
-        if (item.id === active) return [item.id];
+        if (item.id === current) return [item.id];
         const below = path(item.children);
         if (below) return [item.id, ...below];
       }
       return undefined;
     };
     return path(items)?.findLast((id) => visible.has(id));
-  }, [active, rows, items]);
+  }, [current, rows, items]);
 
   const rowOf = (id: string) => tree.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
   const [bar, setBar] = useState<{ top: number; height: number }>();
@@ -157,7 +157,7 @@ export function Outline({ items, active, onSelect, numbers, note, filterable, co
             const extra = note?.(item.id);
             return (
               <div key={item.id} className="du-documents-outline-row" style={{ "--_depth": at } as CSSProperties} data-depth={at} data-current={item.id === shownActive || undefined}>
-                <div role="treeitem" data-row={item.id} aria-level={at + 1} aria-selected={item.id === shownActive} aria-current={item.id === active ? "location" : undefined}
+                <div role="treeitem" data-row={item.id} aria-level={at + 1} aria-selected={item.id === shownActive} aria-current={item.id === current ? "location" : undefined}
                   {...(folds ? { "aria-expanded": open } : {})} tabIndex={item.id === stop ? 0 : -1} title={item.text}
                   onFocus={() => setFocused(item.id)} onClick={() => onSelect(item.id)}>
                   {numbers?.get(item.id) && <span className="du-documents-outline-number">{numbers.get(item.id)}</span>}
@@ -184,7 +184,7 @@ export interface OutlineRailProps extends Omit<OutlineProps, "filterable" | "not
 }
 
 /** 窄地方的目录：平时只是一列短线，停上去或按下才展开。 */
-export function OutlineRail({ items, active, onSelect, numbers, side = "right", className, ...rest }: OutlineRailProps) {
+export function OutlineRail({ items, current, onSelect, numbers, side = "right", className, ...rest }: OutlineRailProps) {
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
   const card = useHoverCard(90);
@@ -192,15 +192,15 @@ export function OutlineRail({ items, active, onSelect, numbers, side = "right", 
   if (flat.length === 0) return null;
   // 标题太多时抽着画，正在读的那条一定在
   const step = Math.ceil(flat.length / 36);
-  const lines = flat.filter((item, at) => at % step === 0 || item.id === active);
+  const lines = flat.filter((item, at) => at % step === 0 || item.id === current);
   return (
     <div className={cx("du-documents-rail", className)}>
       <button ref={button} type="button" aria-label={words.outline} aria-expanded={card.state !== "closed"} {...card.trigger}>
-        {lines.map((item) => <span key={item.id} data-level={Math.min(3, item.level)} data-current={item.id === active || undefined} />)}
+        {lines.map((item) => <span key={item.id} data-level={Math.min(3, item.level)} data-current={item.id === current || undefined} />)}
       </button>
       {card.state !== "closed" && (
         <Popup key={card.state} anchor={button.current} side={side} align="center" onClose={card.close} takeFocus={card.state === "pinned"} className="du-documents-rail-card" {...card.card}>
-          <Outline {...rest} items={items} active={active} numbers={numbers} onSelect={(id) => { onSelect(id); card.close(); }} />
+          <Outline {...rest} items={items} current={current} numbers={numbers} onSelect={(id) => { onSelect(id); card.close(); }} />
         </Popup>
       )}
     </div>

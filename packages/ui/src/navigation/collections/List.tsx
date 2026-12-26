@@ -27,7 +27,7 @@ export interface ListItem<T = unknown> {
   label: string;
   /** A second line. */
   description?: ReactNode;
-  leading?: ReactNode;
+  start?: ReactNode;
   /** At the end of the row; it gives way to the row's acts under the pointer. */
   meta?: ReactNode;
   /** The id of the group it stands under. */
@@ -53,7 +53,7 @@ export interface ListProps<T = unknown> {
   /** Boxes to tick, for choosing several without holding a key. */
   boxes?: boolean;
   /** Enter, or a second press. With `activateOnPress` a single one. */
-  onActivate?: (item: ListItem<T>) => void;
+  onOpen?: (item: ListItem<T>) => void;
   activateOnPress?: boolean;
   /** Draws the inside of a row in place of the label, the second line and the figure. */
   render?: (item: ListItem<T>, state: ListRowState) => ReactNode;
@@ -66,7 +66,7 @@ export interface ListProps<T = unknown> {
   /** Stands over the end of the list while several are chosen. */
   bar?: (ids: readonly string[], clear: () => void) => ReactNode;
   loading?: boolean;
-  problem?: ReactNode;
+  error?: ReactNode;
   onRetry?: () => void;
   empty?: ReactNode;
   /** More can be asked for. It is, when the end comes near. */
@@ -86,8 +86,8 @@ type Row<T> = { kind: "item"; id: string; item: ListItem<T>; at: number } | { ki
 
 /** A long list, of any length. Only the rows in sight are drawn, and rows may be of any height. */
 export function List<T = unknown>({
-  items, label, groups, selectionMode = "single", selected: held, defaultSelected = [], onSelectedChange, follow, boxes, onActivate, activateOnPress, render, filter = "", menu, actions, onReorder, bar,
-  loading, problem, onRetry, empty, hasMore, onLoadMore, loadingMore, moreProblem, rowHeight, size, className, style, ref,
+  items, label, groups, selectionMode = "single", selected: held, defaultSelected = [], onSelectedChange, follow, boxes, onOpen, activateOnPress, render, filter = "", menu, actions, onReorder, bar,
+  loading, error, onRetry, empty, hasMore, onLoadMore, loadingMore, moreProblem, rowHeight, size, className, style, ref,
 }: ListProps<T>) {
   const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null), query = filter.trim();
   const [selected, setSelected] = useControlled<readonly string[]>(held, defaultSelected, next => onSelectedChange?.([...next]));
@@ -173,13 +173,13 @@ export function List<T = unknown>({
       if (event.key === "ArrowUp" ? at > 0 : at < items.length - 1) { order([item.id], event.key === "ArrowUp" ? at - 1 : at + 2); requestAnimationFrame(() => showNow.current(item.id)); }
       return;
     }
-    if (item && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); if (item.disabled) return; if (onActivate) onActivate(item); else choose(item.id); return; }
+    if (item && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); if (item.disabled) return; if (onOpen) onOpen(item); else choose(item.id); return; }
     if (item && menu && (event.key === "ContextMenu" || event.shiftKey && event.key === "F10")) { event.preventDefault(); ask(item, { at: rowNode(item.id) ?? box.current, keyed: true }); return; }
     if (move(event)) event.stopPropagation();
   };
 
-  if (loading && !items.length || problem || !items.length) return <div className={cx("du-navigation-scope du-navigation-rows", className)} style={style} data-size={own} role="listbox" aria-label={label} aria-busy={loading || undefined}>
-    {loading ? <Bones /> : problem ? <State kind="failed" detail={problem} action={onRetry && <Button size="sm" icon="refresh" action={onRetry}>{labels.retry}</Button>} /> : typeof empty === "string" || !empty ? <State kind="empty" title={empty} /> : empty}
+  if (loading && !items.length || error || !items.length) return <div className={cx("du-navigation-scope du-navigation-rows", className)} style={style} data-size={own} role="listbox" aria-label={label} aria-busy={loading || undefined}>
+    {loading ? <Bones /> : error ? <State kind="failed" description={error} actions={onRetry && <Button size="sm" icon="refresh" action={onRetry}>{labels.retry}</Button>} /> : typeof empty === "string" || !empty ? <State kind="empty" title={empty} /> : empty}
   </div>;
 
   // The name of the group being read stays at the top.
@@ -205,17 +205,17 @@ export function List<T = unknown>({
             return <div key={row.id} ref={view.measure} id={`${id}-${item.id}`} data-row={item.id} data-index={index} role="option" aria-posinset={row.at + 1} aria-setsize={hasMore ? -1 : shown.length} aria-selected={selectionMode === "none" ? undefined : on}
               aria-disabled={item.disabled || undefined} className="du-navigation-row" data-active={state.active ? "" : undefined} data-on={on ? "" : undefined} data-asked={asked?.item.id === item.id ? "" : undefined}
               data-carried={carried?.ids.includes(item.id) ? "" : undefined} data-boxes={many ? "" : undefined}
-              onClick={event => { if (item.disabled || !event.currentTarget.contains(event.target as Node)) return; click(event, item.id); if (activateOnPress && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail < 2) onActivate?.(item); }}
-              onDoubleClick={event => { if (!item.disabled && !activateOnPress && event.currentTarget.contains(event.target as Node)) onActivate?.(item); }}
+              onClick={event => { if (item.disabled || !event.currentTarget.contains(event.target as Node)) return; click(event, item.id); if (activateOnPress && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail < 2) onOpen?.(item); }}
+              onDoubleClick={event => { if (!item.disabled && !activateOnPress && event.currentTarget.contains(event.target as Node)) onOpen?.(item); }}
               onPointerDown={event => { if (event.currentTarget.contains(event.target as Node)) grab(event, item); }}
               onContextMenu={event => {
                 if (!menu || !event.currentTarget.contains(event.target as Node)) return;
                 event.preventDefault();
                 ask(item, menuPlace(event));
               }}>
-              {many && <Tick on={on} disabled={item.disabled} onPress={event => { setActive(item.id); choose(item.id, event.shiftKey ? { extend: true, toggle: true } : { toggle: true }); }} />}
+              {many && <Tick checked={on} disabled={item.disabled} onPress={event => { setActive(item.id); choose(item.id, event.shiftKey ? { extend: true, toggle: true } : { toggle: true }); }} />}
               {render ? render(item, state) : <>
-                {item.leading && <span className="du-navigation-row-icon">{item.leading}</span>}
+                {item.start && <span className="du-navigation-row-icon">{item.start}</span>}
                 <span className="du-navigation-row-words" data-lines={item.description != null ? "2" : undefined} title={item.label}><span className="du-navigation-row-name"><Highlight ranges={state.ranges}>{item.label}</Highlight></span>
                   {item.description != null && <span className="du-navigation-row-beside">{item.description}</span>}</span>
                 {item.meta != null && <span className="du-navigation-row-meta">{item.meta}</span>}

@@ -10,7 +10,7 @@ export interface CrewAgent {
   /** 它适合哪些职责，写职责的 id。 */
   suits?: readonly string[];
   /** 一句话：擅长什么，或者为什么用不了。 */
-  detail?: string;
+  description?: string;
 }
 
 export interface CrewRole {

@@ -17,7 +17,7 @@ export interface ContentSlot {
   readonly piece?: OutputPiece;
   /** piece 是不是完整的。 */
   readonly whole: boolean;
-  readonly problem?: string;
+  readonly error?: string;
 }
 
 const EMPTY: ContentSlot = { status: "idle", part: "preview", revision: "", whole: false };
@@ -52,7 +52,7 @@ export class ContentStore {
     const control = new AbortController();
     this.going.set(key, control);
     const was = this.read(key);
-    this.put(key, { ...was, status: "loading", part, revision, problem: undefined });
+    this.put(key, { ...was, status: "loading", part, revision, error: undefined });
     try {
       const got = await work(control.signal);
       if (this.going.get(key) !== control) return;
@@ -62,7 +62,7 @@ export class ContentStore {
     } catch (error) {
       if (this.going.get(key) !== control) return;
       this.going.delete(key);
-      this.put(key, { ...this.read(key), status: "failed", problem: reasonOf(error, failed) });
+      this.put(key, { ...this.read(key), status: "failed", error: reasonOf(error, failed) });
     }
   }
 
@@ -79,7 +79,7 @@ export interface OutputReading {
   loading: boolean;
   /** 手上有内容，正在取完整的或新的。 */
   refreshing: boolean;
-  problem?: string | undefined;
+  error?: string | undefined;
   /** 看到的已经是完整的。 */
   whole: boolean;
   /** 现在能不能去取完整的。还在写的不行。 */
@@ -107,7 +107,7 @@ export function useReading(store: ContentStore, item: OutputItem, onLoad: ((item
   const piece = full ? slot.piece : given ?? slot.piece;
   const busy = slot.status === "loading";
   return {
-    piece, whole: full, problem: slot.status === "failed" && slot.revision === revision ? slot.problem : undefined,
+    piece, whole: full, error: slot.status === "failed" && slot.revision === revision ? slot.error : undefined,
     loading: !piece && (busy || (fetchable && due)), refreshing: !!piece && busy,
     canWhole: !!onLoad && isSettled(item) && item.state !== "gone" && !full,
     load, retry: () => load(slot.part),

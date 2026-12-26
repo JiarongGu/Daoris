@@ -44,7 +44,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
     return list.filter((entry): entry is MenuEntry => !!entry);
   };
   return (
-    <Panel title={w.title} detail={w.detail} aside={<>
+    <Panel title={w.title} description={w.detail} actions={<>
       {joinable && <Button size="sm" variant="ghost" icon="key" onClick={() => setOpen("join")}>{w.join}</Button>}
       {createFields && <Button size="sm" icon="plus" onClick={() => setOpen("create")}>{w.create}</Button>}
     </>}>
@@ -54,7 +54,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
             const gone = one.expiresAt !== undefined && (toTime(one.expiresAt) ?? Infinity) <= now;
             return (
               <Item key={one.id} mark={<Emblem name={one.organization} icon={one.icon} />} title={<span>{w.invitedTo(one.organization)}</span>} quiet={gone}
-                detail={[one.from && w.from(one.from), one.role, one.members !== undefined && w.members(one.members), one.expiresAt !== undefined && (gone ? w.inviteGone : <>{w.inviteUntil} <Timestamp at={one.expiresAt} /></>)]}
+                description={[one.from && w.from(one.from), one.role, one.members !== undefined && w.members(one.members), one.expiresAt !== undefined && (gone ? w.inviteGone : <>{w.inviteUntil} <Timestamp at={one.expiresAt} /></>)]}
                 below={<Trouble of={report} at={one.id} />}
                 side={<>
                   <Button size="sm" variant="ghost" disabled={report.busy(one.id)} onClick={() => report.send({ type: "decline", invitation: one.id }, one.id)}>{gone ? w.clear : w.decline}</Button>
@@ -75,7 +75,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
                 return (
                   <Item key={one.id} aria-current={here || undefined} mark={<IdentityMark identity={one} size="md" />} title={<span>{one.name}</span>}
                     tags={<>{here && <Badge size="sm" tone="accent">{w.here}</Badge>}{one.preferred && <Badge size="sm" icon="star">{w.preferred}</Badge>}{one.managed && <ManagedMark managed={one.managed} />}</>}
-                    detail={[one.handle && <Handle>{one.handle}</Handle>, one.role, one.plan, one.members !== undefined && w.members(one.members)]}
+                    description={[one.handle && <Handle>{one.handle}</Handle>, one.role, one.plan, one.members !== undefined && w.members(one.members)]}
                     below={<>{one.blocked && <span className="du-identity-note" data-tone="warning">{one.blocked}</span>}<Trouble of={report} at={one.id} /></>}
                     side={<>
                       {!here && (one.blocked ? <Button size="sm" variant="solid" busy={report.busy(one.id)} onClick={() => report.send({ type: "verify", identity: one.id }, one.id)}>{w.verify}</Button>
@@ -88,7 +88,7 @@ export function IdentityList({ identities, current, onEvent, invitations = [], c
           </section>
         );
       })}
-      {createFields && <FormDialog open={open === "create"} onOpenChange={(next) => setOpen(next ? "create" : undefined)} title={w.create} detail={w.createDetail} fields={createFields} submitLabel={w.createSubmit} onSubmit={(values) => onEvent({ type: "create", values })} />}
+      {createFields && <FormDialog open={open === "create"} onOpenChange={(next) => setOpen(next ? "create" : undefined)} title={w.create} description={w.createDetail} fields={createFields} submitLabel={w.createSubmit} onSubmit={(values) => onEvent({ type: "create", values })} />}
       {joinable && <FormDialog open={open === "join"} onOpenChange={(next) => setOpen(next ? "join" : undefined)} title={w.join} fields={joinFields} submitLabel={w.joinSubmit} onSubmit={({ code }) => onEvent({ type: "join", code: String(code) })} />}
       {question}
     </Panel>

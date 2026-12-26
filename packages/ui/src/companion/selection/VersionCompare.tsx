@@ -14,19 +14,19 @@ export interface VersionCompareProps {
   /** 给了才能逐处取舍。 */
   onKeptChange?: (kept: ReadonlySet<number>) => void;
   /** 还在写：不比较，末尾有光标。 */
-  running?: boolean;
+  busy?: boolean;
   className?: string;
 }
 
 const nothing: ReadonlySet<number> = new Set();
 
 /** 原文与结果的比较：逐处标出并可以取舍，并排对照，或者只看结果。 */
-export function VersionCompare({ original, text, view = "changes", kept = nothing, onKeptChange, running, className }: VersionCompareProps) {
+export function VersionCompare({ original, text, view = "changes", kept = nothing, onKeptChange, busy, className }: VersionCompareProps) {
   const words = useCompanionWords();
   // 边写边比会一直跳，写完再比。
-  const parts = useMemo<RevisionPart[]>(() => (running || view === "side" && kept.size === 0 ? [{ kind: "same", text }] : revisionParts(original, text)), [running, view, kept.size === 0, original, text]);
-  if (running || view === "result") {
-    return <p className={cx("du-companion-compare", className)} data-running={running || undefined} aria-busy={running || undefined}>{running ? text : mergeRevision(parts, kept)}</p>;
+  const parts = useMemo<RevisionPart[]>(() => (busy || view === "side" && kept.size === 0 ? [{ kind: "same", text }] : revisionParts(original, text)), [busy, view, kept.size === 0, original, text]);
+  if (busy || view === "result") {
+    return <p className={cx("du-companion-compare", className)} data-running={busy || undefined} aria-busy={busy || undefined}>{busy ? text : mergeRevision(parts, kept)}</p>;
   }
   if (view === "side") {
     return (

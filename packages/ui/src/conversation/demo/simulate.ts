@@ -91,7 +91,7 @@ export function useStory() {
     add({ id, kind: "message", at: Date.now(), message: { id, from: me, text, quote, state: "sending" } });
     // 写「断网」两个字，就能看见没有送达的样子。
     setTimeout(() => {
-      if (/断网/.test(text)) return tell(id, { state: "failed", problem: "网络断开了，你写的还在" });
+      if (/断网/.test(text)) return tell(id, { state: "failed", error: "网络断开了，你写的还在" });
       tell(id, { state: "done" });
       void play(text);
     }, 500);
@@ -105,7 +105,7 @@ export function useStory() {
 
   const acts = useMemo(() => ({
     retry: async (id: string, text: string, person: boolean) => {
-      if (person) { tell(id, { state: "sending", problem: undefined }); await new Promise(resolve => setTimeout(resolve, 700)); tell(id, { state: "done" }); void play(text.replace("断网", "")); return; }
+      if (person) { tell(id, { state: "sending", error: undefined }); await new Promise(resolve => setTimeout(resolve, 700)); tell(id, { state: "done" }); void play(text.replace("断网", "")); return; }
       const kept = versions.current.get(id) ?? [text];
       versions.current.set(id, [...kept, scripts[0]!.script.answer]);
       if (await play("雨", lead, id)) tell(id, { version: { current: kept.length + 1, count: kept.length + 1 } }); else versions.current.set(id, kept);

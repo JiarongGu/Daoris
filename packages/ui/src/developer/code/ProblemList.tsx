@@ -18,7 +18,7 @@ const ORDER = { error: 0, warning: 1, info: 2 } as const;
 const ICONS: Record<Problem["severity"], IconName> = { error: "failure", warning: "alert", info: "info" };
 const KINDS = ["error", "warning", "info"] as const;
 
-type Row = { kind: "file"; key: string; path: string; count: number } | { kind: "problem"; key: string; problem: Problem };
+type Row = { kind: "file"; key: string; path: string; count: number } | { kind: "problem"; key: string; error: Problem };
 
 export interface ProblemListProps {
   problems: readonly Problem[];
@@ -62,7 +62,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
       result.push({ kind: "file", key: path, path, count: list.length });
       if (closed.has(path)) continue;
       list.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || a.line - b.line || (a.column ?? 0) - (b.column ?? 0));
-      list.forEach((problem, index) => result.push({ kind: "problem", key: `${path}:${problem.id ?? index}`, problem }));
+      list.forEach((problem, index) => result.push({ kind: "problem", key: `${path}:${problem.id ?? index}`, error: problem }));
     }
     return result;
   }, [problems, hidden, closed, filter]);
@@ -89,7 +89,7 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
       if (row.kind === "file") { if (!closed.has(row.path)) toggle(row.path); }
       else go(rows.findLastIndex((item, index) => index < here && item.kind === "file"));
     } else if (event.key === "ArrowRight") { if (row.kind === "file" && closed.has(row.path)) toggle(row.path); }
-    else if (event.key === "Enter" || event.key === " ") { if (row.kind === "file") toggle(row.path); else onOpen?.(row.problem); }
+    else if (event.key === "Enter" || event.key === " ") { if (row.kind === "file") toggle(row.path); else onOpen?.(row.error); }
     else return;
     event.preventDefault();
   };
@@ -126,16 +126,16 @@ export function ProblemList({ problems, onOpen, busy, renderActions, label, clas
             ) : (
               <div
                 key={row.key} id={`${id}-${index}`} role="treeitem" aria-level={2} aria-selected={index === here} data-row={index}
-                className="du-developer-problem" data-tone={row.problem.severity} data-press={onOpen ? true : undefined}
-                onClick={() => { setAt(index); onOpen?.(row.problem); }}
+                className="du-developer-problem" data-tone={row.error.severity} data-press={onOpen ? true : undefined}
+                onClick={() => { setAt(index); onOpen?.(row.error); }}
               >
-                <Icon name={ICONS[row.problem.severity]} size="sm" />
+                <Icon name={ICONS[row.error.severity]} size="sm" />
                 <span className="du-developer-problem-text">
-                  <span className="du-foundation-hidden">{words.severity[row.problem.severity]}</span>{row.problem.message}
-                  {(row.problem.source || row.problem.code) && <small>{[row.problem.source, row.problem.code].filter(Boolean).join(" ")}</small>}
+                  <span className="du-foundation-hidden">{words.severity[row.error.severity]}</span>{row.error.message}
+                  {(row.error.source || row.error.code) && <small>{[row.error.source, row.error.code].filter(Boolean).join(" ")}</small>}
                 </span>
-                <span className="du-developer-problem-place">{words.at(row.problem.line, row.problem.column)}</span>
-                {renderActions && <span className="du-developer-problem-actions" onClick={(event) => event.stopPropagation()}>{renderActions(row.problem)}</span>}
+                <span className="du-developer-problem-place">{words.at(row.error.line, row.error.column)}</span>
+                {renderActions && <span className="du-developer-problem-actions" onClick={(event) => event.stopPropagation()}>{renderActions(row.error)}</span>}
               </div>
             ))}
           </div>

@@ -97,7 +97,7 @@ export function DateField(props: DateFieldProps) {
   const written = draftDate(draft);
   return (
     <div {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem} filled={!isBlank(draft)}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} filled={!isBlank(draft)}
         onClear={() => change(dateDraft(null))} formValue={value}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
         popover={(
@@ -106,7 +106,7 @@ export function DateField(props: DateFieldProps) {
               {presets && (
                 <Presets items={presets.map((preset) => {
                   const date = typeof preset.date === "function" ? preset.date(today) : preset.date;
-                  return { label: preset.label, detail: formatDate(w, date, "medium"), chosen: date === value, off: !allowed(date, limits), pick: () => { change(dateDraft(date)); setOpen(false); } };
+                  return { label: preset.label, description: formatDate(w, date, "medium"), chosen: date === value, off: !allowed(date, limits), pick: () => { change(dateDraft(date)); setOpen(false); } };
                 })} />
               )}
               <Calendar value={written} min={min} max={max} isDisabled={isDisabled} marks={marks} dots={dots} lunar={lunar} weekNumbers={weekNumbers} autoFocus label={label}
@@ -127,12 +127,12 @@ export function DateField(props: DateFieldProps) {
   );
 }
 
-function Presets({ items }: { items: { label: string; detail?: string; chosen: boolean; off?: boolean; pick: () => void }[] }) {
+function Presets({ items }: { items: { label: string; description?: string; chosen: boolean; off?: boolean; pick: () => void }[] }) {
   const w = useCalendarWords();
   return (
     <div className="du-calendar-presets" role="group" aria-label={w.quickChoices}>
       {items.map((item) => (
-        <button key={item.label} type="button" aria-pressed={item.chosen} disabled={item.off} title={item.detail} onClick={item.pick}>{item.label}</button>
+        <button key={item.label} type="button" aria-pressed={item.chosen} disabled={item.off} title={item.description} onClick={item.pick}>{item.label}</button>
       ))}
     </div>
   );
@@ -209,7 +209,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
     ) : start && end ? lengthProblem(start, end) : left && start && isBlank(draft.end) ? w.noEndYet : null);
   return (
     <div {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: dateDraft(null), end: dateDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
@@ -220,7 +220,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
                 <Presets items={presets.map((preset) => {
                   const range = typeof preset.range === "function" ? preset.range(today, settings.weekStart) : preset.range;
                   return {
-                    label: preset.label, detail: formatRange(w, range), chosen: range.start === value?.start && range.end === value.end,
+                    label: preset.label, description: formatRange(w, range), chosen: range.start === value?.start && range.end === value.end,
                     off: !write({ start: dateDraft(range.start), end: dateDraft(range.end) }), pick: () => { setRange(range); setOpen(false); },
                   };
                 })} />
@@ -314,7 +314,7 @@ export function DateTimeField(props: DateTimeFieldProps) {
   const date = draftDate(draft.date);
   return (
     <div {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem} notice={notice}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" found={problem} notice={notice}
         filled={!isBlank(draft.date) || !isBlank(draft.time)} onClear={() => change({ date: dateDraft(null), time: timeDraft(null) })} formValue={value}
         trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
         after={onZoneChange && zone && <ZonePicker value={zone} onChange={onZoneChange} label={w.zone} hideLabel size="sm" quiet disabled={disabled || readOnly} at={wall ?? undefined} />}

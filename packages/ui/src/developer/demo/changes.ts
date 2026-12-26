@@ -102,7 +102,7 @@ export function reviewThreads(now: number): ReviewThread[] {
     },
     {
       id: "t-send", file: reviewFiles[1].id, anchor: { side: "new", line: lineOf(storeAfter, "for (const [key, value] of entries)") },
-      comments: [{ id: "c8", author: me, own: true, state: "failed", problem: "网络断开", time: now - 2 * minute, body: "条数很多时会不会卡住界面？" }],
+      comments: [{ id: "c8", author: me, own: true, state: "failed", error: "网络断开", time: now - 2 * minute, body: "条数很多时会不会卡住界面？" }],
     },
   ];
 }

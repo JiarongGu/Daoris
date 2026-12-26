@@ -28,7 +28,7 @@ export function Review() {
     <>
       <div className="du-documents-demo-line"><span>接受、不接受都会走到下一条。选中文字可以自己提建议。上面的“原文”“改后”随时能看。</span></div>
       <DocumentReader className="du-documents-demo-reader" title="关于搬去新街口的说明（校阅中）" content={article} sources={sources} me={me} defaultOutline={false}
-        revisions={revisions} activeMark={active} onActiveMarkChange={setActive}
+        revisions={revisions} currentMark={active} onCurrentMarkChange={setActive}
         onSuggest={({ anchor, insert, reason }) => {
           const id = newId("edit");
           change([...revisions, { id, anchor, insert, author: me, at: Date.now(), ...(reason ? { reason } : {}) }]);

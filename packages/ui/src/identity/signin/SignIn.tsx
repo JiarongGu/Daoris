@@ -28,7 +28,7 @@ export function MethodPicker({ methods, value, onChange, disabled, label }: Meth
   const words = useAccessWords().signIn;
   return <RadioGroup layout="cards" aria-label={label ?? words.chooseMethod} value={value} onChange={onChange} disabled={disabled} options={methods.map((method) => ({
     value: method.id, label: method.title, icon: method.icon ?? kindIcon[method.kind] ?? "key",
-    description: method.detail, note: method.note, disabledReason: method.unavailable,
+    description: method.description, note: method.note, disabledReason: method.unavailable,
   }))} />;
 }
 
@@ -94,7 +94,7 @@ export function SignIn({ provider, attempt: given, onEvent, account, defaultMeth
       {!hideHeader && (
         <header className="du-identity-sign-in-head">
           <Emblem name={provider.name} icon={provider.icon} hue={provider.hue} size="lg" />
-          <div><strong>{account ? w.again(account.name) : w.title(provider.name)}</strong>{account?.handle ? <Handle>{account.handle}</Handle> : provider.detail && <small>{provider.detail}</small>}</div>
+          <div><strong>{account ? w.again(account.name) : w.title(provider.name)}</strong>{account?.handle ? <Handle>{account.handle}</Handle> : provider.description && <small>{provider.description}</small>}</div>
         </header>
       )}
       {reason && !attempt && <p className="du-identity-note">{reason}</p>}
@@ -134,7 +134,7 @@ function Start({ method, busy, start, fieldRenderers, recognize }: { method: Sig
 
 function Choices({ items, value, onChange, label }: { items: readonly SignInChoice[]; value: string | null; onChange: (id: string) => void; label: string }) {
   return <RadioGroup layout="cards" aria-label={label} value={value} onChange={onChange} options={items.map((item) => ({
-    value: item.id, label: item.title, description: item.detail, icon: item.icon, disabledReason: item.unavailable,
+    value: item.id, label: item.title, description: item.description, icon: item.icon, disabledReason: item.unavailable,
   }))} />;
 }
 
@@ -165,7 +165,7 @@ function Stopped({ attempt, again, other, report }: { attempt: SignInAttempt; ag
   const w = useAccessWords().signIn;
   return (
     <div className="du-identity-stopped">
-      <ProblemText problem={attempt.problem ?? { title: w.phases[attempt.phase === "expired" ? "expired" : "failed"] }} />
+      <ProblemText error={attempt.error ?? { title: w.phases[attempt.phase === "expired" ? "expired" : "failed"] }} />
       <div className="du-identity-acts">
         <Button variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={again}>{w.tryAgain}</Button>
         <Button variant="ghost" busy={report.busy("cancel")} onClick={() => report.send({ type: "cancel", attempt: attempt.id }, "cancel")}>{other ? w.otherWay : w.startOver}</Button>
@@ -183,7 +183,7 @@ export interface SignInDialogProps extends Omit<SignInProps, "hideHeader" | "cla
 export function SignInDialog({ open, onOpenChange, ...rest }: SignInDialogProps) {
   const w = useAccessWords().signIn, { provider, account } = rest;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} width="md" title={account ? w.again(account.name) : w.title(provider.name)} description={account ? undefined : provider.detail}>
+    <Dialog open={open} onOpenChange={onOpenChange} width="md" title={account ? w.again(account.name) : w.title(provider.name)} description={account ? undefined : provider.description}>
       <SignIn {...rest} hideHeader />
     </Dialog>
   );

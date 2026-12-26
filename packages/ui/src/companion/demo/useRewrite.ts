@@ -29,7 +29,7 @@ export function useRewrite() {
     if (fresh) stopNow.current?.();
     const row: RewriteVersion = { id, text: "", state: "running", by: "示例模型" };
     setVersions((old) => (fresh ? [row] : [...old, row]));
-    if (at === 2) after(() => change(id, { state: "failed", problem: "这会儿太忙，没有写成" }), 700);
+    if (at === 2) after(() => change(id, { state: "failed", error: "这会儿太忙，没有写成" }), 700);
     else stream(id, texts[at % texts.length] ?? "");
   };
   const retry = (id: string, paragraph: string, key: string) => { change(id, { state: "running", text: "" }); stream(id, results[paragraph]?.[key]?.[0] ?? ""); };

@@ -130,7 +130,7 @@ export function MarkerList({ markers, deck, time = 0, onSeek, onChange, author, 
             </li>
           ))}
         </ul>
-      ) : empty ?? <Empty icon="flag" size="line" title={words.markerEmpty} />}
+      ) : empty ?? <Empty icon="flag" layout="line" title={words.markerEmpty} />}
       {gone && onChange && (
         <UndoNotice key={gone.id} onClose={() => setGone(null)} onUndo={() => {
             // 撤销期间可能又加了同号的，换个号放回去

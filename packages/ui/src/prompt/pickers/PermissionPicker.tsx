@@ -43,18 +43,18 @@ export function PermissionPicker({ modes, value, onChange, switches = [], onSwit
       hint={current ? `${words.permission.title}：${current.name}` : words.permission.title} shortcut={cycles && next ? "shift+tab" : undefined} aria-label={words.permission.current(current?.name ?? value)} onOpenChange={() => setAsking(undefined)}
       panel={close => asking ? (
         <div className="du-prompt-confirm" role="alertdialog" aria-label={asking.confirm!.title}>
-          <Icon name="warning" size="lg" /><b>{asking.confirm!.title}</b><p>{asking.confirm!.detail}</p>
+          <Icon name="warning" size="lg" /><b>{asking.confirm!.title}</b><p>{asking.confirm!.description}</p>
           <div><Button size="sm" data-autofocus="" onClick={() => setAsking(undefined)}>{words.cancel}</Button><Button size="sm" variant="solid" tone="danger" onClick={() => { onChange(asking.id); close(); }}>{asking.confirm!.action}</Button></div>
         </div>
       ) : (
         <>
-          <OptionList label={words.permission.title} value={value} items={modes.map(mode => ({ id: mode.id, label: mode.name, detail: mode.detail, icon: mode.icon, tone: mode.tone, unavailable: mode.unavailable }))}
-            onPick={id => { const mode = modes.find(item => item.id === id)!; if (mode.confirm && id !== value) setAsking(mode); else { onChange(id); close(); } }} />
+          <OptionList label={words.permission.title} value={value} items={modes.map(mode => ({ id: mode.id, label: mode.name, description: mode.description, icon: mode.icon, tone: mode.tone, unavailable: mode.unavailable }))}
+            onSelect={id => { const mode = modes.find(item => item.id === id)!; if (mode.confirm && id !== value) setAsking(mode); else { onChange(id); close(); } }} />
           {switches.length > 0 && onSwitch && (
             <div className="du-prompt-switches" role="group" aria-label={words.permission.also}><div className="du-prompt-options-group">{words.permission.also}</div>
-              {switches.map(item => <Switch key={item.id} label={item.label} description={item.detail} icon={item.icon} checked={item.on} trailing disabledReason={item.unavailable} onChange={on => onSwitch(item.id, on)} />)}</div>
+              {switches.map(item => <Switch key={item.id} label={item.label} description={item.description} icon={item.icon} checked={item.on} side disabledReason={item.unavailable} onChange={on => onSwitch(item.id, on)} />)}</div>
           )}
-          {onManage && <div className="du-prompt-options-foot"><TextButton tone="neutral" trailing="arrowUpRight" onClick={() => { close(); onManage(); }} className="du-prompt-link">{words.permission.manage}</TextButton></div>}
+          {onManage && <div className="du-prompt-options-foot"><TextButton tone="neutral" end="arrowUpRight" onClick={() => { close(); onManage(); }} className="du-prompt-link">{words.permission.manage}</TextButton></div>}
         </>
       )}>
       {current?.name ?? value}

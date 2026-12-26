@@ -105,7 +105,7 @@ export function Treemap({ label, nodes, height = 280, format, path: givenPath, o
     best?.focus();
   };
 
-  if (!nodes.length) return <DataNotice kind="empty" small note="" title={w.noData} />;
+  if (!nodes.length) return <DataNotice kind="empty" small description="" title={w.noData} />;
   return <figure className={cx("du-data-treemap", className)} aria-label={label}>
     <nav className="du-data-treemap-trail" aria-label={w.trail}>
       {[{ name: label, depth: 0 }, ...trail.map((node, index) => ({ name: node.name, depth: index + 1 }))].map((item, index, all) => <span key={item.depth}>{index > 0 && <Icon name="chevronRight" size="xs" />}

@@ -69,9 +69,9 @@ export interface CodeViewProps {
   size?: DeveloperSize;
   /** `frame` 自带边框，`bare` 用来嵌进别的面板。 */
   variant?: "frame" | "bare";
-  status?: "ready" | "loading" | "failed";
+  loading?: boolean;
   /** `failed` 时说清出了什么事。 */
-  problem?: string;
+  error?: string;
   onRetry?: () => void;
   /** 第一行的行号，默认 1。看文件的一段时用。 */
   firstLine?: number;
@@ -87,9 +87,9 @@ export interface CodeViewProps {
   defaultWrap?: boolean;
   onWrapChange?: (wrap: boolean) => void;
   /** 选中的几段，按先后排好。没选就是空的。 */
-  selection?: readonly LineRange[];
-  defaultSelection?: readonly LineRange[];
-  onSelectionChange?: (lines: readonly LineRange[]) => void;
+  selected?: readonly LineRange[];
+  defaultSelected?: readonly LineRange[];
+  onSelectedChange?: (lines: readonly LineRange[]) => void;
   highlights?: readonly CodeHighlight[];
   diagnostics?: readonly CodeDiagnostic[];
   notes?: readonly CodeNote[];
@@ -99,7 +99,7 @@ export interface CodeViewProps {
   /** 还没载全的长文件。不知道一共多少行就不写 `total`；`ahead` 是快看到末尾时自己接着要，不用人按。 */
   partial?: { total?: number; busy?: boolean; ahead?: boolean; onMore?: () => void };
   /** 工具栏右侧自己的按钮。 */
-  extras?: ReactNode;
+  end?: ReactNode;
   /** 代码上方的一条话，例如「文件已在磁盘上改动」。 */
   notice?: ReactNode;
   label?: string;
@@ -118,11 +118,12 @@ const WEIGHT = { error: 2, warning: 1, info: 0 } as const;
 
 export function CodeView(props: CodeViewProps) {
   const {
-    value, path, size = "medium", variant = "frame", status = "ready", problem, onRetry, firstLine = 1, lineNumbers = true,
+    value, path, size = "md", variant = "frame", loading, error, onRetry, firstLine = 1, lineNumbers = true,
     foldable = true, toolbar = true, stickyScope = true, tabSize = 4, highlights = NO_HIGHLIGHTS,
-    diagnostics = NO_DIAGNOSTICS, notes = NO_NOTES, blame, onOpenBlame, actions = NO_ACTIONS, partial, extras, notice,
+    diagnostics = NO_DIAGNOSTICS, notes = NO_NOTES, blame, onOpenBlame, actions = NO_ACTIONS, partial, end: extras, notice,
     label, className, style, ref,
   } = props;
+  const status = error !== undefined ? "failed" : loading ? "loading" : "ready";
   const words = useWords();
   const languageName = useLanguageName();
   const id = useId();
@@ -130,7 +131,7 @@ export function CodeView(props: CodeViewProps) {
   const row = ROW_HEIGHT[size];
   const [view, setView] = useState<HTMLDivElement | null>(null);
   const [wrap, setWrap] = useControlled(props.wrap, props.defaultWrap ?? false, props.onWrapChange);
-  const [chosen, setChosen] = useControlled(props.selection, props.defaultSelection ?? NO_RANGES, props.onSelectionChange);
+  const [chosen, setChosen] = useControlled(props.selected, props.defaultSelected ?? NO_RANGES, props.onSelectedChange);
   const chosenCount = countRanges(chosen);
   const { copy } = useCopy();
   const find = useFindState();
@@ -577,13 +578,13 @@ export function CodeView(props: CodeViewProps) {
       {bar === "goto" && (
         <GotoBar
           count={firstLine + lines.length - 1} onClose={closeBar}
-          onGo={(line) => { reveal(line - firstLine, "center"); closeBar(); setCursor({ anchor: line - firstLine, head: line - firstLine }); }}
+          onNavigate={(line) => { reveal(line - firstLine, "center"); closeBar(); setCursor({ anchor: line - firstLine, head: line - firstLine }); }}
         />
       )}
       {notice && <div className="du-developer-notice">{notice}</div>}
       {status === "loading" ? <CodeSkeleton label={words.loading} />
         : status === "failed" ? (
-          <Empty icon="failure" tone="danger" title={words.codeFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />
+          <Empty icon="failure" tone="danger" title={words.codeFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={error} />
         ) : empty ? <Empty icon="file" title={words.emptyFile} />
           : (
             <div className="du-developer-body">
@@ -616,7 +617,7 @@ export function CodeView(props: CodeViewProps) {
               {chosenCount > 0 && (
                 <PickedBar
                   count={chosenCount} copied={() => textOf(chosen)} actions={actions}
-                  onAct={(action) => { view?.focus({ preventScroll: true }); action.onSelect(chosen, textOf(chosen)); setChosen(NO_RANGES); }} onClear={() => { setChosen(NO_RANGES); view?.focus({ preventScroll: true }); }}
+                  onAction={(action) => { view?.focus({ preventScroll: true }); action.onSelect(chosen, textOf(chosen)); setChosen(NO_RANGES); }} onClear={() => { setChosen(NO_RANGES); view?.focus({ preventScroll: true }); }}
                 />
               )}
             </div>

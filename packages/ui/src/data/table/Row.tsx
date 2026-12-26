@@ -46,7 +46,7 @@ export interface RowProps<Row> {
   /** 整张表是树，没有下级的行也要留出展开键的位置。 */
   tree: boolean;
   current: boolean;
-  expanded: boolean;
+  open: boolean;
   tone?: string;
   activeKey?: string;
   edit?: EditState;
@@ -60,13 +60,13 @@ export interface RowProps<Row> {
 }
 
 function RowView<Row>(props: RowProps<Row>) {
-  const { item, index, last, top, height, uid, layout, from, until, room, selected, selectable, selecting, tree, current, expanded, tone, activeKey, edit, saving, detail, measure, w } = props;
+  const { item, index, last, top, height, uid, layout, from, until, room, selected, selectable, selecting, tree, current, open, tone, activeKey, edit, saving, detail, measure, w } = props;
   const treeKey = layout.columns.find((place) => place.column)?.key;
   const group = item.kind === "group";
 
   const content = (place: PlacedColumn<Row>): ReactNode => {
     if (place.special === "select") return group ? null : <CheckInput checked={selected} disabled={!selectable} readOnly tabIndex={-1} aria-label={w.selectRow} />;
-    if (place.special === "expand") return group ? null : <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={expanded} aria-label={w.rowDetail}><Icon name="chevronRight" size="sm" /></button>;
+    if (place.special === "expand") return group ? null : <button type="button" className="du-data-fold" tabIndex={-1} aria-expanded={open} aria-label={w.rowDetail}><Icon name="chevronRight" size="sm" /></button>;
     if (place.special === "actions") return group ? null : <button type="button" className="du-data-row-more" tabIndex={-1} aria-haspopup="menu" aria-label={w.rowActions}><Icon name="more" /></button>;
     const column = place.column!;
     if (group) {

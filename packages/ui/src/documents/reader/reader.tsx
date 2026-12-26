@@ -68,15 +68,15 @@ export interface DocumentReaderProps extends Omit<HTMLAttributes<HTMLElement>, "
   selectionActions?: readonly SelectionAction[] | undefined;
 
   /** 正在看的那条标注或建议，没有是 null。不给就自己管。 */
-  activeMark?: string | null | undefined;
-  onActiveMarkChange?: ((id: string | null) => void) | undefined;
+  currentMark?: string | null | undefined;
+  onCurrentMarkChange?: ((id: string | null) => void) | undefined;
   preferences?: ReadingPreferences | undefined;
   onPreferencesChange?: ((preferences: ReadingPreferences) => void) | undefined;
   /** 交给正文的其余设置：onLink、onTask、onImage、parts、numbered。 */
-  article?: Pick<ArticleProps, "parts" | "numbered" | "citations" | "sourceList" | "onLink" | "onTask" | "onImage" | "onHeadingLink" | "writing" | "after" | "prefix"> | undefined;
+  article?: Pick<ArticleProps, "parts" | "numbered" | "citations" | "sourceList" | "onOpenLink" | "onTask" | "onImage" | "onHeadingLink" | "writing" | "after" | "prefix"> | undefined;
 
   /** 工具条左右两端。 */
-  leading?: ReactNode;
+  start?: ReactNode;
   actions?: ReactNode;
   defaultOutline?: boolean;
   /** 快捷键在哪里有效：inside 是焦点在阅读器里，page 是整个窗口只有它一个主角。 */
@@ -95,7 +95,7 @@ const DRAFT = "du-draft";
  */
 export function DocumentReader({
   title, content: given, state, header, notice, sources, me, annotations = none, onAnnotate, people, comments = {}, revisions = none, onSuggest, review = {},
-  onQuote, selectionActions, activeMark, onActiveMarkChange, preferences: givenPreferences, onPreferencesChange, article: options = {}, leading, actions,
+  onQuote, selectionActions, currentMark, onCurrentMarkChange, preferences: givenPreferences, onPreferencesChange, article: options = {}, start: leading, actions,
   defaultOutline = true, shortcuts = "inside", className, ...rest
 }: DocumentReaderProps) {
   const words = useDocumentWords();
@@ -105,7 +105,7 @@ export function DocumentReader({
   const settingsButton = useRef<HTMLButtonElement>(null);
   const size = useElementSize(root);
   const [preferences, setPreferences] = useControlled(givenPreferences, defaultReading, onPreferencesChange);
-  const [current, setCurrent] = useControlled<string | null>(activeMark, null, onActiveMarkChange);
+  const [current, setCurrent] = useControlled<string | null>(currentMark, null, onCurrentMarkChange);
   const active = current ?? undefined;
   const setActive = (id: string | undefined) => setCurrent(id ?? null);
   /* 用键盘按的标注，焦点要跟到批注里去。 */
@@ -231,9 +231,9 @@ export function DocumentReader({
   const handlers: CommentHandlers = { ...comments, onShow: show };
   const cardOf = (id: string): ReactNode => {
     const annotation = annotations.find((item) => item.id === id);
-    if (annotation) return <CommentThread annotation={annotation} me={me?.id} people={people} active={active === id} onActivate={setActive} {...handlers} />;
+    if (annotation) return <CommentThread annotation={annotation} me={me?.id} people={people} current={active === id} onCurrentChange={setActive} {...handlers} />;
     const revision = revisions.find((item) => item.id === id);
-    return revision && (revision.state ?? "open") === "open" ? <RevisionCard revision={revision} active={active === id} onActivate={setActive} onAccept={review.onAccept} onReject={review.onReject} onUndo={review.onUndo} /> : null;
+    return revision && (revision.state ?? "open") === "open" ? <RevisionCard revision={revision} current={active === id} onCurrentChange={setActive} onAccept={review.onAccept} onReject={review.onReject} onUndo={review.onUndo} /> : null;
   };
   const notes: MarginNote[] = !beside ? [] : [
     ...annotations.filter((annotation) => places.has(annotation.id) && (annotation.id === active || (!annotation.resolved && (annotation.comments?.length ?? 0) > 0))).map((annotation) => annotation.id),
@@ -305,7 +305,7 @@ export function DocumentReader({
 
   const reads = ready && content ? (
     <Article ref={text} tabIndex={-1} {...options} content={given ?? content} sources={sources} annotations={annotations} revisions={revisions} revisionView={view}
-      activeMark={active} onActiveMarkChange={pressMark} before={header}
+      currentMark={active} onCurrentMarkChange={pressMark} before={header}
       scale={preferences.scale} measure={preferences.measure} typeface={preferences.typeface} leading={preferences.leading} indent={preferences.indent} justify={preferences.justify} />
   ) : null;
   const layoutKey = [preferences.scale, preferences.measure, preferences.typeface, preferences.leading, preferences.indent, preferences.justify].join("|");
@@ -329,16 +329,16 @@ export function DocumentReader({
       </header>
       {ready && !paged && <ReadingProgress root={text} version={layoutKey} />}
       {ready && revisions.length > 0 && (
-        <RevisionBar className="du-documents-reader-review" revisions={revisions} places={places} active={active} onSelect={show} view={view} onViewChange={setView} onAcceptAll={review.onAcceptAll} onRejectAll={review.onRejectAll} />
+        <RevisionBar className="du-documents-reader-review" revisions={revisions} places={places} current={active} onSelect={show} view={view} onViewChange={setView} onAcceptAll={review.onAcceptAll} onRejectAll={review.onRejectAll} />
       )}
       <div className="du-documents-reader-main">
         {ready && !paged && room === "wide" && outlined && outline.length > 0 && (
           <aside className="du-documents-reader-outline">
-            <Outline items={outline} active={section} numbers={numbers} onSelect={goSection} filterable={headings.length > 12} note={(id) => counts.get(id)} />
+            <Outline items={outline} current={section} numbers={numbers} onSelect={goSection} filterable={headings.length > 12} note={(id) => counts.get(id)} />
           </aside>
         )}
         <div className="du-documents-reader-stage">
-          {ready && outline.length > 0 && room !== "narrow" && (paged || room === "mid" || !outlined) && <OutlineRail className="du-documents-reader-rail" items={outline} active={section} numbers={numbers} onSelect={goSection} />}
+          {ready && outline.length > 0 && room !== "narrow" && (paged || room === "mid" || !outlined) && <OutlineRail className="du-documents-reader-rail" items={outline} current={section} numbers={numbers} onSelect={goSection} />}
           {finding && ready && <FindBar className="du-documents-reader-find" find={find} onClose={closeFind} list={panel === "find"} onListChange={(open) => setPanel(open ? "find" : undefined)} />}
           {paged && reads ? (
             <div className="du-documents-reader-paged">{notice}<PagedArticle version={layoutKey}>{reads}</PagedArticle></div>
@@ -350,7 +350,7 @@ export function DocumentReader({
                   {near && !draft && room !== "narrow" && <IconButton size="xs" icon="chat" label={words.commentParagraph} className="du-documents-reader-near" style={{ top: near.top }} onClick={() => commentLeaf(near.leaf)} />}
                   {state || (content === undefined ? <DocumentSkeleton /> : empty ? <>{header}<DocumentState kind="empty" /></> : reads)}
                 </div>
-                {hasMargin && <MarginNotes notes={notes} root={text} active={draft ? DRAFT : active} version={`${layoutKey}|${view}|${width}`} />}
+                {hasMargin && <MarginNotes notes={notes} root={text} current={draft ? DRAFT : active} version={`${layoutKey}|${view}|${width}`} />}
               </div>
             </div>
           )}
@@ -361,7 +361,7 @@ export function DocumentReader({
             <header><strong>{panel === "find" ? words.findResults : words.comments}</strong><IconButton size="xs" icon="close" label={common.close} hint={false} onClick={() => setPanel(undefined)} /></header>
             {panel === "find"
               ? <FindResults find={find} />
-              : <CommentPanel annotations={annotations} places={places} me={me?.id} people={people} active={active} onActivate={(id) => (places.has(id) ? show(id) : setActive(id))} {...handlers} />}
+              : <CommentPanel annotations={annotations} places={places} me={me?.id} people={people} current={active} onCurrentChange={(id) => (places.has(id) ? show(id) : setActive(id))} {...handlers} />}
           </aside>
         )}
       </div>

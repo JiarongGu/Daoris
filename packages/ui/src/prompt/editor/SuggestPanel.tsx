@@ -14,12 +14,12 @@ export interface SuggestPanelProps {
   id: string;
   state: SuggestState;
   cursor: OptionCursor;
-  onPick: (at: number) => void;
+  onSelect: (at: number) => void;
   onLeave: () => void;
 }
 
 /** @ 与 / 的面板。焦点一直在编辑器里，这里只画。 */
-export function SuggestPanel({ id, state, cursor, onPick, onLeave }: SuggestPanelProps) {
+export function SuggestPanel({ id, state, cursor, onSelect, onLeave }: SuggestPanelProps) {
   const words = usePromptWords();
   const list = useRef<HTMLDivElement>(null);
   const { groups, flat, path, busy, retry } = state;
@@ -51,8 +51,8 @@ export function SuggestPanel({ id, state, cursor, onPick, onLeave }: SuggestPane
                 return (
                   <div key={item.id} role="presentation">
                     {head && <div className="du-prompt-options-group" aria-hidden="true">{head}</div>}
-                    <OptionRow id={`${id}-${own}`} active={own === cursor.active} onPick={() => onPick(own)} onHover={() => cursor.setActive(own)}
-                      item={{ id: item.id, label: item.label, detail: item.detail, icon: item.icon, ranges: item.ranges, unavailable: item.unavailable, more: item.more, trailing: item.hint ?? (item.args ? <code>{item.args}</code> : undefined) }} />
+                    <OptionRow id={`${id}-${own}`} active={own === cursor.active} onSelect={() => onSelect(own)} onHover={() => cursor.setActive(own)}
+                      item={{ id: item.id, label: item.label, description: item.description, icon: item.icon, ranges: item.ranges, unavailable: item.unavailable, more: item.more, end: item.hint ?? (item.args ? <code>{item.args}</code> : undefined) }} />
                   </div>
                 );
               })}

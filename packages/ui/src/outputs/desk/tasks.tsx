@@ -22,7 +22,7 @@ function Task({ item, active, onOpen }: { item: OutputItem; active: boolean; onO
       <div>
         <Pressable className="du-outputs-task" aria-label={`${item.title}，${words.states[item.state]}`} aria-current={active || undefined} onPress={onOpen}>
           <OutputMark item={item} size="sm" /><span className="du-outputs-task-title">{item.title}</span>
-          <span className="du-outputs-ellipsis du-outputs-task-line">{live ? line : item.problem ?? words.states[item.state]}</span>
+          <span className="du-outputs-ellipsis du-outputs-task-line">{live ? line : item.error ?? words.states[item.state]}</span>
           {item.startedAt !== undefined && <Duration since={item.startedAt} until={live ? undefined : item.endedAt} />}
         </Pressable>
         {can.stop && <IconButton size="xs" icon="stop" label={`${words.stop} ${item.title}`} busy={act.busy === "stop"} onClick={() => void run.stop()} />}

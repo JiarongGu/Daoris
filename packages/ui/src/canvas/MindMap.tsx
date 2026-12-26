@@ -142,7 +142,7 @@ const MindContext = createContext<{ root: MindTopic; actions: MindActions } | nu
  */
 export function MindMap({
   root, onChange, history, direction = "both", levelGap, siblingGap, branchTones = branches, onOpenTopic,
-  readOnly = false, className, children, ref, status, ...rest
+  readOnly = false, className, children, ref, loading, error, ...rest
 }: MindMapProps) {
   const words = useCanvasWords();
   const canvas = useRef<CanvasHandle>(null);
@@ -350,7 +350,7 @@ export function MindMap({
   return (
     <MindContext value={context}>
       <Canvas {...rest} ref={canvas} className={cx("du-canvas-mind", direction === "down" && "du-canvas-mind-down", className)} document={document} onChange={editable ? onCanvasChange : undefined}
-        history={history} kinds={topicKinds} tools={viewTools} readOnly={readOnly} status={status} dropRule={dropRule}
+        history={history} kinds={topicKinds} tools={viewTools} readOnly={readOnly} loading={loading} error={error} dropRule={dropRule}
         onKey={onKey} onMeasure={setSizes} onEditEnd={onEditEnd}
         onOpenNode={onOpenTopic && ((node) => {
           const topic = findTopic(seen, node.id)?.topic;
@@ -408,9 +408,9 @@ function TopicBar({ tones }: { tones: readonly CanvasTone[] }) {
         canvas.focusNode(id);
       }
     }}>
-      <ToolStrip ref={strip} label={text.selectionBar} data-size="compact">
+      <ToolStrip ref={strip} label={text.selectionBar} data-size="sm">
         <ToneButtons tones={tones} value={(nodes.get(id)?.data as TopicData | undefined)?.tone} open={coloring} onOpenChange={setColoring}
-          onPick={(tone) => {
+          onSelect={(tone) => {
             actions.paint(selection, tone);
             setColoring(false);
             keep();
@@ -418,18 +418,18 @@ function TopicBar({ tones }: { tones: readonly CanvasTone[] }) {
         {!coloring && (
           <>
             <StripRule />
-            {single && <ToolButton icon={<Icon name="plus" size="md" />} label={text.topicChild} shortcut="tab" onPress={() => actions.addChild(id)} />}
+            {single && <ToolButton icon={<Icon name="plus" size="md" />} label={text.topicChild} shortcut="tab" onClick={() => actions.addChild(id)} />}
             {single && !center && (
-              <ToolButton icon={<Icon name="arrowDown" size="md" />} label={text.topicSibling} shortcut="enter" onPress={() => actions.addSibling(id)} />
+              <ToolButton icon={<Icon name="arrowDown" size="md" />} label={text.topicSibling} shortcut="enter" onClick={() => actions.addSibling(id)} />
             )}
             {single && !center && at.topic.children.length > 0 && (
               <ToolButton icon={<Icon name={at.topic.collapsed ? "expand" : "shrink"} size="md" />} shortcut="."
-                label={at.topic.collapsed ? text.topicUnfold(countTopics(at.topic)) : text.topicFold} onPress={() => actions.toggle(id)} />
+                label={at.topic.collapsed ? text.topicUnfold(countTopics(at.topic)) : text.topicFold} onClick={() => actions.toggle(id)} />
             )}
             {!center && (
               <>
                 <StripRule />
-                <ToolButton icon={<Icon name="trash" size="md" />} label={text.remove} shortcut="delete" danger onPress={() => actions.remove(selection)} />
+                <ToolButton icon={<Icon name="trash" size="md" />} label={text.remove} shortcut="delete" danger onClick={() => actions.remove(selection)} />
               </>
             )}
           </>

@@ -261,7 +261,7 @@ export function TokenField(props: TokenFieldProps) {
           source={source}
           query={text}
           picked={() => false}
-          onPick={(row) => {
+          onSelect={(row) => {
             if (row.kind !== "option") return;
             add([row.option.value], "pick");
             setText("");

@@ -13,21 +13,21 @@ import "../base.css";
 export interface CardProps extends Omit<ComponentPropsWithRef<"section">, "title"> {
   title?: ReactNode;
   /** 标题下面的一行。 */
-  note?: ReactNode;
+  description?: ReactNode;
   icon?: IconName;
   tone?: Tone;
   /** 标题右边。 */
-  aside?: ReactNode;
+  actions?: ReactNode;
   /** 内容贴边，列表用。 */
   flush?: boolean;
 }
 
 /** 有标题的一块。这个目录里成块的东西都是它。 */
-export function Card({ title, note, icon, tone, aside, flush, className, children, ...rest }: CardProps) {
+export function Card({ title, description, icon, tone, actions, flush, className, children, ...rest }: CardProps) {
   const id = useId();
   return (
     <section {...(title ? { "aria-labelledby": id } : {})} {...rest} data-tone={tone} data-flush={flush || undefined} className={cx("du-operations du-operations-card", className)}>
-      {(title || aside) && <SectionHead level={3} id={id} title={title} description={note} icon={icon} actions={aside} />}
+      {(title || actions) && <SectionHead level={3} id={id} title={title} description={description} icon={icon} actions={actions} />}
       {children}
     </section>
   );

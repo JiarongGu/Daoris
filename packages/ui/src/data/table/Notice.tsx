@@ -16,7 +16,7 @@ import "../styles/table.css";
 export function TableNotice<Row>({ model, width }: { model: TableModel<Row>; width: number }) {
   const { status, error, onRetry, filtered, onClearFilters, empty } = model.props;
   return <div className="du-data-table-notice" style={{ width: width || undefined }}>
-    {status === "error" ? <DataNotice kind="error" note={error} onAction={onRetry} />
+    {status === "error" ? <DataNotice kind="error" description={error} onAction={onRetry} />
       : filtered ? <DataNotice kind="filtered" onAction={onClearFilters} />
       : empty ?? <DataNotice kind="empty" />}
   </div>;

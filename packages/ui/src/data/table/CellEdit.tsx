@@ -4,7 +4,7 @@ import type { DataColumn } from "./types.ts";
 import "../styles/base.css";
 import "../styles/table.css";
 
-export interface EditState { key: string; column: string; start: string; problem?: string | undefined }
+export interface EditState { key: string; column: string; start: string; error?: string | undefined }
 
 /**
  * 格子里的编辑。回车提交并留在原处，Tab 提交并去下一个可编辑的格子，Escape 放弃，点到别处等于提交。
@@ -23,7 +23,7 @@ export function CellEdit<Row>({ column, state, onCommit, onCancel }: {
   const editor = column.edit!;
   const commit = (value: string, then: "stay" | "next" | "back") => { if (!left.current) onCommit(value, then); };
   const shared = {
-    ref: node, className: "du-data-editor", "aria-label": column.title, "aria-invalid": state.problem ? true : undefined,
+    ref: node, className: "du-data-editor", "aria-label": column.title, "aria-invalid": state.error ? true : undefined,
     onKeyDown: (event: KeyboardEvent) => {
       if (isComposing(event)) return;
       event.stopPropagation();
@@ -39,6 +39,6 @@ export function CellEdit<Row>({ column, state, onCommit, onCancel }: {
           {editor.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       : <input {...shared} type="text" inputMode={editor.kind === "number" ? "decimal" : undefined} value={draft} data-align={column.align} onChange={(event) => setDraft(event.currentTarget.value)} />}
-    {state.problem && <span className="du-data-edit-problem" role="alert">{state.problem}</span>}
+    {state.error && <span className="du-data-edit-problem" role="alert">{state.error}</span>}
   </span>;
 }

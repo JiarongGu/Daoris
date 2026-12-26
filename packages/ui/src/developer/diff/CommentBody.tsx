@@ -41,7 +41,7 @@ export const CommentBody = memo(function CommentBody({ body, language = "text", 
       {parts.map((part, index) => part.kind === "text"
         // 评论里的换行照样换，写的人是按聊天的习惯敲的。
         ? <Markdown key={index} role="presentation" text={part.text} {...spoken} measure="full" headingShift={3} parts={PARTS} />
-        : part.kind === "code" ? <CodeBlock key={index} value={part.text} language={part.language || language} size="small" />
+        : part.kind === "code" ? <CodeBlock key={index} value={part.text} language={part.language || language} size="sm" />
           : <Suggestion key={index} lines={part.lines} original={original} language={language} onApply={onApply} applying={applying} />)}
     </div>
   );

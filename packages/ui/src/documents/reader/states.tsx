@@ -34,7 +34,7 @@ export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>,
   title?: ReactNode;
   text?: ReactNode;
   /** 失败的原文，收在“原因”里，能选中复制。 */
-  detail?: string | undefined;
+  description?: string | undefined;
   onRetry?: (() => unknown) | undefined;
   actions?: ReactNode;
 }
@@ -42,11 +42,11 @@ export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>,
 const stateIcons: Record<DocumentStateKind, IconName> = { empty: "fileText", failed: "alert", missing: "search", denied: "lock", unsupported: "file" };
 
 /** 没有文章可看时说明是哪一种情况，以及能做什么。 */
-export function DocumentState({ kind, title, text, detail, onRetry, actions, className, ...rest }: DocumentStateProps) {
+export function DocumentState({ kind, title, text, description, onRetry, actions, className, ...rest }: DocumentStateProps) {
   const words = useDocumentWords();
   const common = useWords();
   const said: Record<DocumentStateKind, [string, string]> = {
-    empty: [words.emptyTitle, words.emptyText],
+    empty: [words.emptyTitle, words.empty],
     failed: [words.failedTitle, words.failedText],
     missing: [words.missingTitle, words.missingText],
     denied: [words.deniedTitle, words.deniedText],
@@ -57,7 +57,7 @@ export function DocumentState({ kind, title, text, detail, onRetry, actions, cla
       <Icon name={stateIcons[kind]} size="xl" />
       <strong>{title ?? said[kind][0]}</strong>
       <p>{text ?? said[kind][1]}</p>
-      {detail && <code>{detail}</code>}
+      {description && <code>{description}</code>}
       {(onRetry || actions) && <div>{onRetry && <Button size="sm" icon="refresh" action={() => onRetry()}>{common.retry}</Button>}{actions}</div>}
     </div>
   );

@@ -9,7 +9,7 @@ import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, relativeTime, toTime } from "../core/time.ts";
-import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
+import type { Awaitable, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import type { Decision, DecisionStatus } from "./types.ts";
@@ -93,14 +93,14 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
 
 export interface DecisionLogProps extends RootProps, DecisionActions {
   decisions: readonly Decision[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onAdd?: () => void;
 }
 
 /** 长期项目的决定簿。默认只看现在有效的；同一议题的旧决定收在新的下面，不会当成两件事。 */
-export function DecisionLog({ decisions, status = "ready", error, onRetry, onAdd, className, id, ...actions }: DecisionLogProps) {
+export function DecisionLog({ decisions, loading, error, onRetry, onAdd, className, id, ...actions }: DecisionLogProps) {
   const { decisions: w, common } = useContextWords();
   const { locale } = useWords();
   const [query, setQuery] = useState("");
@@ -126,7 +126,7 @@ export function DecisionLog({ decisions, status = "ready", error, onRetry, onAdd
           <ChoiceMenu label={common.sort} size="md" align="end" value={group} onChange={setGroup} options={[{ value: "time", label: w.byTime }, { value: "topic", label: w.byTopic }]} />
         </div>
       )}
-      <Load status={status} filled={decisions.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={decisions.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => (
           <div key={title} className="du-context-stack du-context-stack-tight">
             <h3 className="du-context-label">{title}</h3>

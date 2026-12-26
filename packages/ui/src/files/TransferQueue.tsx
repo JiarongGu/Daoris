@@ -344,12 +344,12 @@ function Spark({ values }: { values: readonly number[] }) {
 export interface TransferSummaryProps {
   transfers: readonly Transfer[];
   onClick?: () => void;
-  expanded?: boolean;
+  open?: boolean;
   className?: string;
 }
 
 /** 放在标题栏或角落的一小块：一圈进度加一句话。没有传输时不画。 */
-export function TransferSummary({ transfers, onClick, expanded, className }: TransferSummaryProps) {
+export function TransferSummary({ transfers, onClick, open, className }: TransferSummaryProps) {
   const w = useFileWords();
   const totals = totalTransfers(transfers);
   const seen = useRef(false);
@@ -364,7 +364,7 @@ export function TransferSummary({ transfers, onClick, expanded, className }: Tra
   if (transfers.length === 0) return null;
   const tone: Tone = totals.troubled > 0 ? "danger" : finished ? "success" : "accent";
   return (
-    <button type="button" aria-expanded={expanded} aria-label={w.transferOf(describeTransfers(w, totals))} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
+    <button type="button" aria-expanded={open} aria-label={w.transferOf(describeTransfers(w, totals))} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
       <ProgressRing className="du-files-transfer-ring" label={w.allProgress} value={percentOf(totals.progress ?? 0)} size={20} thickness={2.25} tone={tone}
         center={(finished || totals.troubled > 0) && <Icon name={totals.troubled > 0 ? "warning" : "check"} size="xs" strokeWidth={2.25} />} />
       <span className="du-files-num">{totals.running > 0 && totals.progress !== undefined ? `${Math.floor(totals.progress * 100)}%` : describeTransfers(w, totals)}</span>

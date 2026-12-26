@@ -9,14 +9,14 @@ export interface ContextShare {
   /** 里面有几样，写在名字后面。 */
   count?: number;
   /** 点开看到的每一项，最大的在前。给了 `text` 的那一项还能再打开看原文。 */
-  parts?: readonly { id: string; label: string; tokens: number; detail?: string; text?: string }[];
+  parts?: readonly { id: string; label: string; tokens: number; description?: string; text?: string }[];
 }
 
 /** 知道在里面、却没有单独计数的一类，例如程序自带的工具说明。只有名字，没有数字。 */
 export interface ContextUncounted {
   id: string;
   label: string;
-  items: readonly { id: string; label: string; detail?: string }[];
+  items: readonly { id: string; label: string; description?: string }[];
 }
 
 export interface ContextUsage {

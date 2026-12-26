@@ -23,8 +23,8 @@ function sample(en: boolean) {
       { id: "thought", label: say("思考", "Thoughts"), tokens: 22_800, hue: 7 },
     ],
     uncounted: [
-      { id: "mcp", label: say("连接的服务", "Connected services"), items: [{ id: "1", label: say("共享盘", "Shared drive"), detail: say("你的", "yours") }, { id: "2", label: say("物候记录", "Season log"), detail: say("项目的", "the project's") }] },
-      { id: "skills", label: say("技能", "Skills"), items: [{ id: "1", label: say("排版检查", "Layout check"), detail: say("你的", "yours") }] },
+      { id: "mcp", label: say("连接的服务", "Connected services"), items: [{ id: "1", label: say("共享盘", "Shared drive"), description: say("你的", "yours") }, { id: "2", label: say("物候记录", "Season log"), description: say("项目的", "the project's") }] },
+      { id: "skills", label: say("技能", "Skills"), items: [{ id: "1", label: say("排版检查", "Layout check"), description: say("你的", "yours") }] },
     ],
   };
   const at = (total: number): ContextUsage => ({ ...all, total });
@@ -83,7 +83,7 @@ export function GaugeDemo() {
         <WordsProvider locale={en ? "en" : "zh"}>
             <div>
               {box && <PromptComposer onSubmit={({ text }) => say(`onSubmit(${text})`)} />}
-              <FootLine end={<ContextGauge name={name} usage={usage} detail={status === "ready" ? detail : undefined} status={status} error={en ? "The sample refused it on purpose." : "示例里故意没有读到。"} onRetry={retry} asides={asides}
+              <FootLine end={<ContextGauge name={name} usage={usage} detail={status === "ready" ? detail : undefined} loading={status === "loading"} error={status === "error" ? en ? "The sample refused it on purpose." : "示例里故意没有读到。" : undefined} onRetry={retry} asides={asides}
                 onDetails={() => say("onDetails()")} onCompact={manual ? compact : undefined} compaction={manual ? compaction : undefined} />}>{folder}</FootLine>
             </div>
             {detail && <div className="du-context-demo-side"><ContextBreakdown usage={{ ...detail, contents: undefined, uncounted: undefined }} /></div>}

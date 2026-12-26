@@ -24,7 +24,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const cards = narrow === "cards" && size !== undefined && size.width < narrowAt;
   const has = model.items.length > 0;
   const busy = useDelayed(status === "refreshing" || (status === "loading" && has));
-  return <div ref={root} className="du-data-table" data-rows={model.view.density} data-fill={height === "fill" || undefined} style={height === "fill" ? undefined : { maxHeight: height }}>
+  return <div ref={root} className="du-data-table" data-rows={model.view.rowHeight} data-fill={height === "fill" || undefined} style={height === "fill" ? undefined : { maxHeight: height }}>
     {busy && <><span className="du-data-progress" aria-hidden="true" /><Say>{w.refreshing}</Say></>}
     {status === "error" && has && <div className="du-data-strip" role="alert"><Icon name="alert" size="md" /><span>{props.error ?? w.failed}</span>{props.onRetry && <Button size="xs" variant="outline" onClick={props.onRetry}>{w.retry}</Button>}</div>}
     {cards ? <TableCards model={model} handle={props.ref} /> : <TableGrid model={model} handle={props.ref} />}

@@ -36,7 +36,7 @@ export interface SelectProps<V extends OptionValue> extends ControlProps, Source
   defaultValue?: V | null;
   onChange?: ValueChange<V | null>;
   /** 需要整个选项而不只是值时 */
-  onPick?: (option: Option<V>) => void;
+  onSelect?: (option: Option<V>) => void;
   placeholder?: string;
   /** 打开后先给一个搜索框；默认选项超过 8 个或远程取选项时才有 */
   searchable?: boolean;
@@ -48,7 +48,7 @@ export interface SelectProps<V extends OptionValue> extends ControlProps, Source
   /** 找不到时用输入的字新建；返回新的选项就选中它 */
   onCreate?: (text: string) => Option<V> | void | Promise<Option<V> | void>;
   /** field 是表单里的一格；quiet 没有边框，放在工具栏和撰写框底部 */
-  look?: "field" | "quiet";
+  variant?: "field" | "quiet";
   placement?: Placement;
   /** 列表宽度；默认与触发处一样宽，quiet 时随内容 */
   listWidth?: number;
@@ -62,8 +62,8 @@ export interface SelectProps<V extends OptionValue> extends ControlProps, Source
 
 export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
   const {
-    options, load, minQuery, filter, empty, value, defaultValue = null, onChange: onValueChange, onPick, placeholder, searchable, clearable,
-    selected, renderValue, onCreate, look = "field", placement, listWidth, start, footer, onOpenChange, className, ref, ...rest
+    options, load, minQuery, filter, empty, value, defaultValue = null, onChange: onValueChange, onSelect, placeholder, searchable, clearable,
+    selected, renderValue, onCreate, variant = "field", placement, listWidth, start, footer, onOpenChange, className, ref, ...rest
   } = props;
   const words = useWords();
   const control = useControl(rest);
@@ -104,7 +104,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
     if (!option || option.disabled) return;
     memory.keep(option);
     set(option.value, { reason: row.kind === "create" ? "create" : "pick" });
-    onPick?.(option);
+    onSelect?.(option);
   };
 
   const onListKey = (event: KeyboardEvent) => {
@@ -133,7 +133,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
     if (open) walk.setActive(rows.findIndex((row) => row.kind === "option" && row.option.value === hit.value));
     else {
       set(hit.value, { reason: "pick" });
-      onPick?.(hit);
+      onSelect?.(hit);
     }
   };
 
@@ -154,10 +154,10 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
   } as const;
 
   return (
-    <div className={cx("du-forms-select", look === "quiet" && "is-quiet", className)}>
+    <div className={cx("du-forms-select", variant === "quiet" && "is-quiet", className)}>
       <div
         ref={outline}
-        className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly", look === "quiet" && "is-quiet")}
+        className={cx("du-foundation-field du-forms-frame", open && "is-active", control.disabled && "is-disabled", control.readOnly && "is-readonly", variant === "quiet" && "is-quiet")}
         data-size={control.size}
         data-tone={control.tone}
       >
@@ -197,7 +197,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
           <IconButton size="xs" icon="close" label={words.clear} tabIndex={-1} onClick={() => set(null, { reason: "clear" })} className="du-forms-clear" />
         ) : null}
         <span className="du-forms-select-arrow" aria-hidden="true">
-          {look === "quiet" ? <Icon name="chevronDown" size="sm" /> : <Icon name="chevronUpDown" size="sm" />}
+          {variant === "quiet" ? <Icon name="chevronDown" size="sm" /> : <Icon name="chevronUpDown" size="sm" />}
         </span>
       </div>
       <Popup
@@ -206,7 +206,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
         anchor={outline}
         focus={search ? "first" : "none"}
         placement={placement}
-        width={listWidth ?? (look === "quiet" ? undefined : "least")}
+        width={listWidth ?? (variant === "quiet" ? undefined : "least")}
         className="du-forms-picker"
       >
         {search ? (
@@ -234,7 +234,7 @@ export function Select<V extends OptionValue = string>(props: SelectProps<V>) {
           empty={empty}
           label={rest["aria-label"]}
           picked={(one) => one === now}
-          onPick={(row) => void pick(row)}
+          onSelect={(row) => void pick(row)}
         />
         {footer ? <div className="du-forms-picker-foot">{typeof footer === "function" ? footer(() => setOpen(false)) : footer}</div> : null}
       </Popup>
@@ -436,7 +436,7 @@ export function MultiSelect<V extends OptionValue = string>(props: MultiSelectPr
           label={rest["aria-label"]}
           multiple
           picked={(one) => now.includes(one)}
-          onPick={(row) => void toggle(row)}
+          onSelect={(row) => void toggle(row)}
         />
         {bulk ? (
           <div className="du-forms-picker-foot">
@@ -463,7 +463,7 @@ export interface ComboboxProps extends ControlProps, SourceProps<string> {
   value?: string;
   defaultValue?: string;
   onChange?: ValueChange<string>;
-  onPick?: (option: Option<string>) => void;
+  onSelect?: (option: Option<string>) => void;
   onCommit?: (value: string) => void;
   placeholder?: string;
   start?: ReactNode;
@@ -475,7 +475,7 @@ export interface ComboboxProps extends ControlProps, SourceProps<string> {
 /** 可以随便写，也可以从建议里挑。只能从选项里挑的，用 Select。 */
 export function Combobox(props: ComboboxProps) {
   const {
-    options, load, minQuery, filter, empty, value, defaultValue = "", onChange: onValueChange, onPick, onCommit, placeholder, start, clearable,
+    options, load, minQuery, filter, empty, value, defaultValue = "", onChange: onValueChange, onSelect, onCommit, placeholder, start, clearable,
     className, ref, ...rest
   } = props;
   const words = useWords();
@@ -511,7 +511,7 @@ export function Combobox(props: ComboboxProps) {
     if (row?.kind !== "option") return;
     set(row.option.label, { reason: "pick" });
     setOpen(false);
-    onPick?.(row.option);
+    onSelect?.(row.option);
     commit(row.option.label);
   };
 
@@ -599,7 +599,7 @@ export function Combobox(props: ComboboxProps) {
           empty={empty}
           label={rest["aria-label"]}
           picked={(one) => rows.some((row) => row.kind === "option" && row.option.value === one && row.option.label === now)}
-          onPick={pick}
+          onSelect={pick}
         />
       </Popup>
     </div>

@@ -41,7 +41,7 @@ export function Preference<T>({ title, description, inherited, override, childre
   const local = override !== undefined, active = inherited[inherited.length - 1]!;
   const layers = [...inherited.map(({ name, value }) => ({ origin: name, value: format(value) })), ...local ? [{ origin: words.here, value: format(override) }] : []];
   return <SettingsRow title={<label htmlFor={id}>{title}</label>} data-local={local || undefined}
-    from={<TextButton tone={local ? "accent" : "neutral"} trailing={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => show(!open)}>{local ? words.here : words.inherit(active.name)}</TextButton>}
+    from={<TextButton tone={local ? "accent" : "neutral"} end={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => show(!open)}>{local ? words.here : words.inherit(active.name)}</TextButton>}
     description={<span id={id + "-help"}>{description}{error && <InlineMessage tone="danger">{error}</InlineMessage>}</span>}
     control={<>{local && <Button size="sm" variant="ghost" onClick={() => onChange(undefined)}>{words.restore}</Button>}{children({ id, "aria-describedby": id + "-help", value: local ? override : active.value, onChange })}</>}>
     {open && <SettingsOrigins label={words.source} items={layers.map((layer, at) => ({ ...layer, relation: at === layers.length - 1 ? words.inEffect : words.covered }))} />}

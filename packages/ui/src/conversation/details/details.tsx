@@ -36,7 +36,7 @@ export interface ConversationEnvironment {
   /** 不写就是可以用。 */
   state?: "ready" | "connecting" | "lost" | "asleep";
   /** 连不上的原因。 */
-  problem?: string;
+  error?: string;
   facts?: ConversationFact[];
 }
 
@@ -50,7 +50,7 @@ export interface ConversationChange {
 }
 
 /** 改动之后还要过的关：检查、复核、发布。 */
-export interface ConversationCheck { id: string; label: string; state: RunState; detail?: string }
+export interface ConversationCheck { id: string; label: string; state: RunState; description?: string }
 
 export interface ConversationChanges {
   files: ConversationChange[];
@@ -60,7 +60,7 @@ export interface ConversationChanges {
 }
 
 /** 后台的一件事，和运行中心收的是同一份数据。 */
-export type ConversationWork = Pick<BackgroundItem, "id" | "kind" | "title" | "phase" | "now" | "problem" | "startedAt" | "endedAt" | "progress">;
+export type ConversationWork = Pick<BackgroundItem, "id" | "kind" | "title" | "phase" | "now" | "error" | "startedAt" | "endedAt" | "progress">;
 
 /** 给了哪个回调，才画哪个按钮。 */
 export interface DetailHandlers {
@@ -84,11 +84,11 @@ export interface EnvironmentCardProps extends Pick<DetailHandlers, "onFact" | "o
 
 const placeTones = { ready: "neutral", connecting: "warning", lost: "danger", asleep: "neutral" } as const;
 
-export function EnvironmentCard({ environment: { name, icon = "monitor", state = "ready", problem, facts = [] }, onFact, onReconnect }: EnvironmentCardProps) {
+export function EnvironmentCard({ environment: { name, icon = "monitor", state = "ready", error, facts = [] }, onFact, onReconnect }: EnvironmentCardProps) {
   const say = useSay(), again = useAction(onReconnect), off = state === "lost" || state === "asleep";
   return <RailSection id="environment" title={say.environment} summary={state === "ready" ? name : say.places[state]} needed={state === "lost"}>
-    <RailRows><RailRow icon={icon} label={name} detail={state === "ready" ? undefined : say.places[state]} tone={placeTones[state]} state={state} note={problem} acting={off}
-      actions={off && onReconnect && <IconButton size="xs" icon="refresh" label={say.reconnect} busy={again.busy} onClick={() => void again.run()} />}><Problem>{again.problem}</Problem></RailRow></RailRows>
+    <RailRows><RailRow icon={icon} label={name} detail={state === "ready" ? undefined : say.places[state]} tone={placeTones[state]} state={state} note={error} acting={off}
+      actions={off && onReconnect && <IconButton size="xs" icon="refresh" label={say.reconnect} busy={again.busy} onClick={() => void again.run()} />}><Problem>{again.error}</Problem></RailRow></RailRows>
     {facts.length > 0 && <RailFacts facts={facts.map(({ id, label, value, copy, openable }) => ({
       id, label, value: openable && onFact ? <TextButton onClick={() => onFact(id)}>{value}</TextButton> : value, action: copy && <CopyButton size="xs" value={copy} label={say.copyFact(label)} />,
     }))} />}
@@ -108,13 +108,13 @@ export function ChangesCard({ changes: { files, since, checks = [] }, onOpenChan
   const say = useSay(), sum = total(files);
   return <RailSection id="changes" title={say.changes} hint={since} summary={since} count={files.length > 0 ? sum.added || sum.removed ? <Delta {...sum} /> : say.files(files.length) : undefined}
     actions={files.length > 0 && onReviewChanges && <IconButton size="xs" icon="diff" label={say.allChanges} onClick={onReviewChanges} />}>
-    {!files.length ? <Empty size="line" title={say.noChanges} /> : <RailRows most={most} more={say.moreFiles(files.length - most)}>{files.map(({ path, kind = "edited", added, removed, note }) => {
+    {!files.length ? <Empty layout="line" title={say.noChanges} /> : <RailRows most={most} more={say.moreFiles(files.length - most)}>{files.map(({ path, kind = "edited", added, removed, note }) => {
       // The name is what is looked for; the folder only tells two of the same name apart.
       const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
       return <RailRow key={path} icon={marks[kind]} label={path.slice(cut)} detail={path.slice(0, Math.max(cut - 1, 0)) || undefined} hint={`${say.changeKinds[kind]}：${path}`} state={kind}
         figure={note ?? (added || removed ? <Delta added={added} removed={removed} /> : undefined)} onOpen={onOpenChange && (() => onOpenChange(path))} />;
     })}</RailRows>}
-    {checks.length > 0 && <RailRows>{checks.map(({ id, label, state, detail }) => <RailRow key={id} mark={<StateMark state={state} label />} label={label} detail={detail} state={state} tone={state === "failed" ? "danger" : "neutral"} onOpen={onOpenCheck && (() => onOpenCheck(id))} />)}</RailRows>}
+    {checks.length > 0 && <RailRows>{checks.map(({ id, label, state, description }) => <RailRow key={id} mark={<StateMark state={state} label />} label={label} detail={description} state={state} tone={state === "failed" ? "danger" : "neutral"} onOpen={onOpenCheck && (() => onOpenCheck(id))} />)}</RailRows>}
   </RailSection>;
 }
 
@@ -125,14 +125,14 @@ const goes = ({ phase }: ConversationWork) => !(phase === "done" || phase === "f
 type WorkActs = Pick<DetailHandlers, "onOpenWork" | "onStopWork" | "onRestartWork" | "onDismissWork">;
 
 function WorkRow({ work, onOpenWork, onStopWork, onRestartWork, onDismissWork }: { work: ConversationWork } & WorkActs) {
-  const say = useSay(), words = useWords(), stop = useAction(onStopWork), again = useAction(onRestartWork), away = useAction(onDismissWork), { id, title, kind, phase, now, problem, startedAt, endedAt, progress } = work, live = goes(work), state = stateOf(phase);
-  return <RailRow mark={<StateMark state={state} label />} label={title} hint={title} detail={problem ? undefined : now ?? (phase === "stopping" ? words.stopping : say.workKinds[kind])} note={problem} state={state} tone={phase === "failed" ? "danger" : "neutral"}
+  const say = useSay(), words = useWords(), stop = useAction(onStopWork), again = useAction(onRestartWork), away = useAction(onDismissWork), { id, title, kind, phase, now, error, startedAt, endedAt, progress } = work, live = goes(work), state = stateOf(phase);
+  return <RailRow mark={<StateMark state={state} label />} label={title} hint={title} detail={error ? undefined : now ?? (phase === "stopping" ? words.stopping : say.workKinds[kind])} note={error} state={state} tone={phase === "failed" ? "danger" : "neutral"}
     figure={progress && live ? words.of(progress.done, progress.total) : <Elapsed from={startedAt} to={endedAt} live={live && startedAt !== undefined} />} onOpen={onOpenWork && (() => onOpenWork(id))}
     actions={<>
       {live && onStopWork && <IconButton size="xs" icon="stop" label={say.stopWork(title)} busy={stop.busy || phase === "stopping"} onClick={() => void stop.run(id)} />}
       {!live && onRestartWork && kind !== "agent" && <IconButton size="xs" icon="refresh" label={say.restartWork(title)} busy={again.busy} onClick={() => void again.run(id)} />}
       {!live && onDismissWork && <IconButton size="xs" icon="close" label={say.dismissWork(title)} busy={away.busy} onClick={() => void away.run(id)} />}
-    </>}><Problem>{stop.problem ?? again.problem ?? away.problem}</Problem></RailRow>;
+    </>}><Problem>{stop.error ?? again.error ?? away.error}</Problem></RailRow>;
 }
 
 export interface BackgroundCardProps extends WorkActs { work: readonly ConversationWork[] }
@@ -142,7 +142,7 @@ export function BackgroundCard({ work, ...acts }: BackgroundCardProps) {
   // What went wrong stays in sight until someone has dealt with it. What ended well steps back.
   const shown = [...broken, ...live];
   return <RailSection id="work" title={say.work} needed={broken.length > 0} count={broken.length ? say.brokenWork(broken.length) : live.length ? say.inWork(live.length) : undefined}>
-    {!work.length ? <Empty size="line" title={say.noWork} /> : <RailRows most={shown.length} more={say.doneWork(over.length)}>{[...shown, ...over].map(one => <WorkRow key={one.id} work={one} {...acts} />)}</RailRows>}
+    {!work.length ? <Empty layout="line" title={say.noWork} /> : <RailRows most={shown.length} more={say.doneWork(over.length)}>{[...shown, ...over].map(one => <WorkRow key={one.id} work={one} {...acts} />)}</RailRows>}
   </RailSection>;
 }
 
@@ -157,21 +157,21 @@ export interface ConversationDetailsProps extends DetailHandlers {
   /** 宿主和扩展自己的组，用 `RailSection` 写，排在内置的后面。 */
   children?: ReactNode;
   /** 收起了哪几组。内置的叫 `environment`、`changes`、`work`。换对话时不变。 */
-  folded?: RailFolds;
-  onFoldedChange?: (folded: RailFolds) => void;
+  closed?: RailFolds;
+  onClosedChange?: (folded: RailFolds) => void;
   onClose?: () => void;
   size?: ConversationSize;
   className?: string;
   words?: Partial<ConversationListWords>;
 }
 
-export function ConversationDetails({ environment, changes, work, panels = [], onRestorePanel, onClosePanel, children, folded, onFoldedChange, onClose, size, className, words: changed, ...on }: ConversationDetailsProps) {
+export function ConversationDetails({ environment, changes, work, panels = [], onRestorePanel, onClosePanel, children, closed, onClosedChange, onClose, size, className, words: changed, ...on }: ConversationDetailsProps) {
   const scale = useSize(size), own = useListWords(changed);
   const bare = !environment && !changes?.files.length && !work?.length && !panels.length && !children;
   return <Said value={own}><section className={cx("du-conversation du-conversation-details", className)} data-size={scale} aria-label={own.details}>
     <header><h3>{own.details}</h3>{onClose && <IconButton size="sm" icon="panelRight" label={own.hideDetails} onClick={onClose} />}</header>
     <div className="du-conversation-details-room">
-      {bare ? <Empty title={own.nothingYet} description={own.nothingYetDetail} /> : <ContextRail label={own.details} folded={folded} onFoldedChange={onFoldedChange}>
+      {bare ? <Empty title={own.nothingYet} description={own.nothingYetDetail} /> : <ContextRail label={own.details} closed={closed} onClosedChange={onClosedChange}>
         {environment && <EnvironmentCard environment={environment} onFact={on.onFact} onReconnect={on.onReconnect} />}
         {changes && <ChangesCard changes={changes} onOpenChange={on.onOpenChange} onReviewChanges={on.onReviewChanges} onOpenCheck={on.onOpenCheck} />}
         {!!work?.length && <BackgroundCard work={work} onOpenWork={on.onOpenWork} onStopWork={on.onStopWork} onRestartWork={on.onRestartWork} onDismissWork={on.onDismissWork} />}

@@ -15,7 +15,7 @@ const actions: SelectionAction[] = [
   { id: "rewrite", label: "改写", icon: "edit" },
   { id: "add", label: "加入小窗", icon: "plus" },
   { id: "read", label: "念出来", icon: "speaker", unavailable: "没有找到能用的声音" },
-  { id: "note", label: "记下来", icon: "bookmark", detail: "存到这个项目的笔记里" },
+  { id: "note", label: "记下来", icon: "bookmark", description: "存到这个项目的笔记里" },
 ];
 
 type View = "talk" | "rewrite" | "windows" | "link";
@@ -183,7 +183,7 @@ export function Desk() {
           <NoticeStack notices={notices} max={2} onDismiss={(ids) => setNotices((old) => old.filter((item) => !ids.includes(item.id)))}
             onSnooze={(notice, until) => setNotices((old) => old.map((item) => (item.id === notice.id ? { ...item, snoozedUntil: until } : item)))}
             onOpen={(notice) => { setNotices((old) => old.filter((item) => item.id !== notice.id)); enter(notice.source?.id ?? null); }}
-            onAct={async (notice) => { await wait(400); setNotices((old) => old.filter((item) => item.id !== notice.id)); }}
+            onAction={async (notice) => { await wait(400); setNotices((old) => old.filter((item) => item.id !== notice.id)); }}
             onReply={async () => { await wait(500); }} />
         </div>
 
@@ -230,16 +230,16 @@ export function Desk() {
         )}
 
         <div className="du-companion-demo-taskbar">
-          <AppShelf apps={Object.values(apps)} linked={linked.map((link) => link.app.id)} onPick={(app) => dropped({ apps: [app], files: [], folders: [] })} />
+          <AppShelf apps={Object.values(apps)} linked={linked.map((link) => link.app.id)} onSelect={(app) => dropped({ apps: [app], files: [], folders: [] })} />
           <span ref={trayButton}><IconButton size="sm" label="托盘" aria-expanded={tray} icon={<TrayIcon status={status} size={18} decorative />} onClick={() => setTray(!tray)} /></span>
         </div>
         <Floating open={tray} anchor={() => trayButton.current} anchors={() => [trayButton.current]} side="top" align="end" gap={10} role="dialog" panel={{ "aria-label": "托盘" }} className="du-companion-demo-tray" onDismiss={() => setTray(false)}>
           <TrayPanel items={items} paused={paused} onPausedChange={async (on) => { await wait(300); setPaused(on); }} shortcuts={trayKeys} onOpen={(item) => { setTray(false); enter(item.id); }}
-            onAct={async () => { await wait(400); setNotices((old) => old.filter((notice) => notice.id !== "n1")); }}
+            onAction={async () => { await wait(400); setNotices((old) => old.filter((notice) => notice.id !== "n1")); }}
             commands={[{ id: "new", label: "新会话", icon: "plus" }, { id: "settings", label: "设置", icon: "settings" }]} onCommand={(id) => { setTray(false); if (id === "new") enter(null); }} />
         </Floating>
 
-        {region && <RegionPicker desktop={desktop} src={shots.desktop} targets={targets} onPick={capture} onCancel={() => { setRegion(false); setOpen(true); }} className="du-companion-demo-region" />}
+        {region && <RegionPicker desktop={desktop} src={shots.desktop} targets={targets} onSelect={capture} onCancel={() => { setRegion(false); setOpen(true); }} className="du-companion-demo-region" />}
       </div>
       {materials.length > 0 && (
         <details className="du-companion-demo-more"><summary>这些材料也可以用取材自己的卡片显示（来源、时间、跟着更新）</summary>

@@ -57,8 +57,8 @@ export function PromptLibrary({ templates, onUse, onManage }: PromptLibraryProps
   if (template) return <TemplateForm key={template.id} template={template} onBack={() => setOpen(undefined)} onUse={text => onUse(text, template)} />;
   return (
     <OptionList label={words.library.title} search={words.library.search}
-      items={templates.map(item => ({ id: item.id, label: item.title, detail: item.detail ?? fillTemplate(parseTemplate(item.body), {}), icon: item.icon ?? "bookmark", group: item.category, more: parseTemplate(item.body).blanks.length > 0, keywords: [item.body] }))}
-      onPick={id => { const found = templates.find(item => item.id === id)!; if (parseTemplate(found.body).blanks.length) setOpen(id); else onUse(found.body, found); }}
-      footer={onManage && <TextButton tone="neutral" trailing="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.library.manage}</TextButton>} />
+      items={templates.map(item => ({ id: item.id, label: item.title, description: item.description ?? fillTemplate(parseTemplate(item.body), {}), icon: item.icon ?? "bookmark", group: item.category, more: parseTemplate(item.body).blanks.length > 0, keywords: [item.body] }))}
+      onSelect={id => { const found = templates.find(item => item.id === id)!; if (parseTemplate(found.body).blanks.length) setOpen(id); else onUse(found.body, found); }}
+      footer={onManage && <TextButton tone="neutral" end="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.library.manage}</TextButton>} />
   );
 }

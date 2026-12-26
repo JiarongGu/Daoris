@@ -51,7 +51,7 @@ export function Writing() {
       <div className="du-documents-demo-split">
         <Area mono maxRows={40} value={text} aria-label="Markdown 原文" spellCheck={false} onChange={(next) => { setShown(undefined); setText(next); }} />
         <div>
-          <Markdown text={running ? text.slice(0, shown) : text} streaming={running} breaks={breaks} sources={sources} measure="full" onLink={(href, event) => { event.preventDefault(); report(`打开链接 ${href}`); }} />
+          <Markdown text={running ? text.slice(0, shown) : text} streaming={running} breaks={breaks} sources={sources} measure="full" onOpenLink={(href, event) => { event.preventDefault(); report(`打开链接 ${href}`); }} />
         </div>
       </div>
     </>

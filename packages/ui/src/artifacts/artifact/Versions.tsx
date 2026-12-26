@@ -64,12 +64,12 @@ export function VersionNotice({ versions, value, onLatest, onRestore, onCompare 
   const { version } = spot;
   if (!version || spot.latest) return null;
   return (
-    <Callout size="sm" tone={act.problem ? "danger" : "info"} icon="history" className="du-artifacts-version-notice" actions={<>
+    <Callout size="sm" tone={act.error ? "danger" : "info"} icon="history" className="du-artifacts-version-notice" actions={<>
       {onCompare && <Button size="xs" variant="ghost" onClick={onCompare}>{t.version.compareLatest}</Button>}
       {onRestore && <Button size="xs" hint={t.version.restoreHint} busy={act.busy} onClick={() => void act.run(version)}>{t.version.restore}</Button>}
       <Button size="xs" variant="solid" tone="neutral" onClick={onLatest}>{t.version.toLatest}</Button>
     </>}>
-      {act.problem ?? t.version.viewingOld(spot.number, versionNumber(versions, versions[versions.length - 1] ?? version))}
+      {act.error ?? t.version.viewingOld(spot.number, versionNumber(versions, versions[versions.length - 1] ?? version))}
     </Callout>
   );
 }

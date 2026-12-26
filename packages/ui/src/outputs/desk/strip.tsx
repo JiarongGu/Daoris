@@ -15,7 +15,7 @@ import "../styles/desk.css";
 function Last({ item }: { item: OutputItem }) {
   const words = useWords();
   const line = useLastLine(item);
-  return <small className="du-outputs-ellipsis">{isLive(item) ? line ?? words.states[item.state] : item.problem ?? words.states[item.state]}</small>;
+  return <small className="du-outputs-ellipsis">{isLive(item) ? line ?? words.states[item.state] : item.error ?? words.states[item.state]}</small>;
 }
 
 /** 收成一小条：还在看的那一项、用了多久、最新一行。按一下原样展开。 */
@@ -42,7 +42,7 @@ export function OutputButton({ size = "sm" }: { size?: "sm" | "md" }) {
   const live = items.some((item) => isLive(item));
   const dot = unseen.size > 0 ? <StatusDot tone="accent" size="sm" /> : live ? <StatusDot tone="accent" size="sm" live /> : undefined;
   return (
-    <Button size={size} variant="ghost" icon="layers" className="du-outputs-button" trailing={dot} aria-expanded={shown} aria-label={words.outputsCount(made.length, unseen.size)} onClick={toggle}>
+    <Button size={size} variant="ghost" icon="layers" className="du-outputs-button" end={dot} aria-expanded={shown} aria-label={words.outputsCount(made.length, unseen.size)} onClick={toggle}>
       {words.outputs}{made.length > 0 && <span className="du-outputs-tally">{made.length}</span>}
     </Button>
   );

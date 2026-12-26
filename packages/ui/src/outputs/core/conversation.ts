@@ -71,7 +71,7 @@ function itemOfCall(call: ToolCallData, at: Place, words: ConversationWords, bac
     ...(background ? { background: true } : {}), ...(command ? { command } : {}),
     ...(call.startedAt !== undefined ? { startedAt: call.startedAt } : {}), ...(call.endedAt !== undefined ? { endedAt: call.endedAt } : {}),
     ...(call.exitCode !== undefined ? { exitCode: call.exitCode } : {}),
-    ...(call.problem ?? (call.state === "refused" ? words.tools.refused : undefined) ? { problem: call.problem ?? words.tools.refused } : {}),
+    ...(call.error ?? (call.state === "refused" ? words.tools.refused : undefined) ? { error: call.error ?? words.tools.refused } : {}),
     ...pieceOfCall(call),
   };
 }

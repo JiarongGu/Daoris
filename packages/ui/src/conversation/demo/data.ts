@@ -24,11 +24,11 @@ export const calls: ToolCallData[] = [
   call("c5", "command", "node 用电核算.mjs", { endedAt: ago(1500) + 8200, output: { type: "terminal", text: "\u001b[2m读入 6 个摊位\u001b[0m\n一路  林阿姨豆花 1000 瓦                 \u001b[32m1000 / 3000\u001b[0m\n二路  阿灿鱼丸 2200 瓦，晚风乐队 600 瓦   \u001b[33m2800 / 3000\u001b[0m\n\u001b[1m两路都在上限以内\u001b[0m\n" } }),
   call("c6", "edit", "摊位安排.md", { delta: { added: 4, removed: 3 }, output: { type: "diff", path: "摊位安排.md", before: "# 摊位\n\n1. 林阿姨豆花：门口左侧，一路电\n2. 小满花房：门口右侧\n3. 阿灿鱼丸：门外屋檐下，明火炉\n4. 木作小陈：中段靠墙\n\n主过道留 2 米。", after: "# 摊位\n\n1. 林阿姨豆花：门口左侧，一路电\n2. 小满花房：门口右侧，挨着水龙头\n3. 阿灿鱼丸：通风窗旁，电磁炉，二路电\n4. 木作小陈：中段靠墙\n5. 海边书摊：中段靠墙，离窗最远\n\n主过道留 2.4 米。" } }),
 ];
-export const failedCall = call("c7", "command", "node 生成通知.mjs --排版 单页", { state: "failed", exitCode: 1, problem: "找不到字体文件「思源宋体」，没有生成通知。", endedAt: ago(1500) + 3100, output: { type: "terminal", text: "读入模板\n\u001b[31m错误\u001b[0m  找不到字体文件「思源宋体」\n        at 载入字体 (排版.mjs:41)\n" } });
+export const failedCall = call("c7", "command", "node 生成通知.mjs --排版 单页", { state: "failed", exitCode: 1, error: "找不到字体文件「思源宋体」，没有生成通知。", endedAt: ago(1500) + 3100, output: { type: "terminal", text: "读入模板\n\u001b[31m错误\u001b[0m  找不到字体文件「思源宋体」\n        at 载入字体 (排版.mjs:41)\n" } });
 
 export const question: QuestionData = {
-  id: "q1", from: lead, title: "阿灿的鱼丸报的是明火炉，仓库里不允许。怎么安排？", detail: "其他摊位都已经排好，只差这一处。", state: "waiting", open: true, delegable: true,
-  options: [{ id: "in", label: "留在室内，改用电磁炉", detail: "要添一台，大约 260 元，下雨不受影响", recommended: true }, { id: "out", label: "放到门外屋檐下", detail: "可以用明火，但去年下午三点下过雨" }, { id: "drop", label: "这次不请他", detail: "" , disabled: "报名时已经答应过他" }],
+  id: "q1", from: lead, title: "阿灿的鱼丸报的是明火炉，仓库里不允许。怎么安排？", description: "其他摊位都已经排好，只差这一处。", state: "waiting", open: true, delegable: true,
+  options: [{ id: "in", label: "留在室内，改用电磁炉", description: "要添一台，大约 260 元，下雨不受影响", recommended: true }, { id: "out", label: "放到门外屋檐下", description: "可以用明火，但去年下午三点下过雨" }, { id: "drop", label: "这次不请他", description: "" , disabled: "报名时已经答应过他" }],
 };
 export const permission: PermissionData = {
   id: "p1", from: writer, title: "把通知发给六位摊主", reason: "通知已经复核过，摊主需要在今天之内知道进场时间。", risk: "low", state: "waiting", deadline: opened + 9 * minute,
@@ -36,11 +36,11 @@ export const permission: PermissionData = {
 };
 export const risky: PermissionData = {
   id: "p2", from: site, title: "清空旧的摊位图文件夹", reason: "新图已经导出，旧图容易拿错。", risk: "high", warning: "文件夹里有 3 个文件没有备份，删掉就找不回来。", state: "waiting",
-  call: { kind: "command", target: "rm -r 摊位图/旧版", input: "rm -r 摊位图/旧版" }, choices: [{ id: "once", label: "允许删除", detail: "只这一次", effect: "allow" }, { id: "refuse", label: "不允许", effect: "refuse" }],
+  call: { kind: "command", target: "rm -r 摊位图/旧版", input: "rm -r 摊位图/旧版" }, choices: [{ id: "once", label: "允许删除", description: "只这一次", effect: "allow" }, { id: "refuse", label: "不允许", effect: "refuse" }],
 };
 
 export const handoffItems: HandoffItem[] = [
-  { id: "i1", kind: "file", label: "摊位安排.md", detail: "第 3 版" }, { id: "i2", kind: "file", label: "场地约定.txt" }, { id: "i3", kind: "decision", label: "鱼丸留在室内，用电磁炉", detail: "你定的" },
+  { id: "i1", kind: "file", label: "摊位安排.md", description: "第 3 版" }, { id: "i2", kind: "file", label: "场地约定.txt" }, { id: "i3", kind: "decision", label: "鱼丸留在室内，用电磁炉", description: "你定的" },
   { id: "i4", kind: "context", label: "去年堵过道和跳闸的经过" }, { id: "i5", kind: "open", label: "清场后押金多久退回" },
 ];
 export const handoff: HandoffData = {
@@ -48,7 +48,7 @@ export const handoff: HandoffData = {
   outcome: "合计 **1,940 元**，另付押金 800 元。摊位都在室内，不用租雨棚，比去年少花 1,520 元。",
 };
 export const targets: SwitchTarget[] = [
-  { who: money, detail: "上次的预算是他做的", recommended: true }, { who: critic, detail: "没有参与过，适合复核" }, { who: site, detail: "约 6 分钟后有空" }, { who: writer },
+  { who: money, description: "上次的预算是他做的", recommended: true }, { who: critic, description: "没有参与过，适合复核" }, { who: site, description: "约 6 分钟后有空" }, { who: writer },
   { who: { id: "far", name: "远山", role: "资料", maker: "Meadow", model: "Mist", tone: 4 }, blocked: "额度用完了，14:00 恢复" }, { who: { id: "echo", name: "回声", role: "语音", maker: "Brook", model: "Spring", tone: 5 }, blocked: "这台电脑上没有装" },
   { who: { id: "snow", name: "初雪", role: "翻译", maker: "Grove", model: "Frost", tone: 6 } },
 ];
@@ -58,8 +58,8 @@ export const review: ReviewData = {
   id: "r1", from: critic, subject: "给摊主的通知", state: "changes", at: ago(38), covered: ["六个摊位的位置和用电", "预算合计与押金", "进场和清场时间", "发给摊主的称呼"],
   summary: "内容齐全，有一处时间和场地约定对不上。",
   findings: [
-    { id: "f1", weight: "must", title: "进场时间写早了半小时", detail: "通知写的是早上 `8:00` 进场，场地约定是 `8:30` 之后。去年就有三位摊主在门口白等。", where: "通知.md 第 5 行", state: "open" },
-    { id: "f2", weight: "should", title: "没有说明停车位置", detail: "仓库门口只能临时停 10 分钟，搬完东西要挪走。", where: "通知.md 第 8 行", state: "open" },
+    { id: "f1", weight: "must", title: "进场时间写早了半小时", description: "通知写的是早上 `8:00` 进场，场地约定是 `8:30` 之后。去年就有三位摊主在门口白等。", where: "通知.md 第 5 行", state: "open" },
+    { id: "f2", weight: "should", title: "没有说明停车位置", description: "仓库门口只能临时停 10 分钟，搬完东西要挪走。", where: "通知.md 第 8 行", state: "open" },
     { id: "f3", weight: "note", title: "「敬请」用了两次", state: "fixed", reply: "已经去掉一处。" },
   ],
 };

@@ -24,19 +24,19 @@ export interface RunSwitchProps {
   open?: boolean | undefined;
   onOpen: () => void;
   /** 不给就没有强度那一枚。`value` 有 next 时是将要用的那一档，`now` 是正在用的那一档。 */
-  effort?: EffortPickerProps & Pick<EffortChipProps, "busy" | "note" | "onOpenChange"> & { now?: string | undefined; /** 上一次实际用的不是所选的这一档时，说明这件事的一句。等着换的时候不说。 */ strayed?: string | undefined } | undefined;
+  effort?: EffortPickerProps & Pick<EffortChipProps, "busy" | "description" | "onOpenChange"> & { now?: string | undefined; /** 上一次实际用的不是所选的这一档时，说明这件事的一句。等着换的时候不说。 */ strayed?: string | undefined } | undefined;
   /** 放在最前面的一枚，例如几位里说的是谁。 */
-  lead?: ReactNode;
+  start?: ReactNode;
 }
 
-export function RunSwitch({ label, name, next, hint, open = false, onOpen, effort, lead }: RunSwitchProps) {
+export function RunSwitch({ label, name, next, hint, open = false, onOpen, effort, start }: RunSwitchProps) {
   const words = usePromptWords(), moving = !!next && next.name !== name;
   const { now, strayed, ...level } = effort ?? {}, waits = !!next && !!effort && (moving || now !== effort.value), off = waits || now !== undefined && now !== effort?.value ? undefined : strayed;
   const mark = next?.arriving ? <Spinner size="sm" /> : "clock" as const;
   const named = (id: string | undefined) => effortName(words, effort?.efforts ?? [], id);
   return (
     <span role="group" aria-label={label} className="du-prompt-run-switch">
-      {lead}
+      {start}
       <PromptChip data-part="model" opens icon={moving ? mark : undefined} tone={moving ? "accent" : "neutral"} hint={hint ?? words.model.title} aria-haspopup="dialog" aria-expanded={open}
         aria-label={words.list([words.model.current(name), ...moving ? [words.model.next(next.name)] : []])} onClick={onOpen}
         onKeyDown={event => { if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); onOpen(); } }}>

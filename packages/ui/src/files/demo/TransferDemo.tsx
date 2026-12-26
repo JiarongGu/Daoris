@@ -64,7 +64,7 @@ export function TransferDemo() {
   return (
     <>
       <div className="du-files-demo-bar">
-        <TransferSummary transfers={transfers} expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />
+        <TransferSummary transfers={transfers} open={!collapsed} onClick={() => setCollapsed(!collapsed)} />
         <Checkbox checked={offline} onChange={setOffline} label="断网" />
         <Button size="sm" icon="plus" onClick={() => {
             const n = (serial.current += 1);

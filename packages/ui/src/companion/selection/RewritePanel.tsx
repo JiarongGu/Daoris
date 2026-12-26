@@ -126,11 +126,11 @@ export function RewritePanel({
 
       <div role={versions.length > 0 ? "tabpanel" : undefined} id={`${id}-sheet`} aria-labelledby={now ? `${id}-${now.id}` : undefined} className="du-companion-rewrite-sheet">
         {!now && <p className="du-companion-compare du-companion-rewrite-label">{words.rewrite.empty}</p>}
-        {now?.state === "failed" && <ErrorState size="line" title={now.problem ?? words.failed} onRetry={onRetry && (() => acting.run("retry", () => onRetry(now)))} />}
+        {now?.state === "failed" && <ErrorState layout="line" title={now.error ?? words.failed} onRetry={onRetry && (() => acting.run("retry", () => onRetry(now)))} />}
         {now && now.state !== "failed" && (isEditing
           ? <TextArea autoFocus minRows={3} maxRows={14} aria-label={words.rewrite.editing} value={draft.text} onChange={(next) => write({ text: next, kept: nothing, typed: true })}
             onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); setEditing(undefined); } }} />
-          : <VersionCompare original={original} text={draft.text} view={look} kept={draft.kept} running={running} onKeptChange={(kept) => write({ kept })} />)}
+          : <VersionCompare original={original} text={draft.text} view={look} kept={draft.kept} busy={running} onKeptChange={(kept) => write({ kept })} />)}
         {now && now.state !== "failed" && (
           <div className="du-companion-rewrite-meta">
             {running ? <span role="status">{words.rewrite.running}</span> : now.state === "stopped" && <span>{words.rewrite.stopped}</span>}
@@ -153,7 +153,7 @@ export function RewritePanel({
           </div>
         )}
       </div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
       {composer}
       {now && now.state !== "failed" && (
         <ReturnBar ways={ways} text={() => merged} onReturn={adopt} target={source} delivery={spoken} onUndo={onUndo} onLocate={onLocate}
@@ -166,7 +166,7 @@ export function RewritePanel({
 function OptionMenu({ option, disabled, onChange }: { option: RewriteOption; disabled: boolean; onChange: (choice: string) => void }) {
   const now = option.choices.find((choice) => choice.id === option.value);
   const entries = option.choices.map((choice): MenuEntry => ({
-    id: choice.id, label: choice.label, checked: choice.id === option.value, description: choice.detail, onSelect: () => onChange(choice.id),
+    id: choice.id, label: choice.label, checked: choice.id === option.value, description: choice.description, onSelect: () => onChange(choice.id),
   }));
-  return <Menu label={option.label} entries={entries} trigger={<Button size="sm" variant="ghost" trailing="chevronDown" disabled={disabled} aria-label={`${option.label}，${now?.label ?? ""}`}>{option.label} {now?.label}</Button>} />;
+  return <Menu label={option.label} entries={entries} trigger={<Button size="sm" variant="ghost" end="chevronDown" disabled={disabled} aria-label={`${option.label}，${now?.label ?? ""}`}>{option.label} {now?.label}</Button>} />;
 }

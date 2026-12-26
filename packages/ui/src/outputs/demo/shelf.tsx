@@ -20,7 +20,7 @@ const code = ({ path, after }: { path: string; after: string }) => <CodeView pat
 const works: readonly Work[] = [
   { path: "交付/全年借阅.md", at: ago(3), changed: "新文件", peek: { type: "markdown", text: report(true) }, body: <Markdown text={report(true)} /> },
   { path: edits.month.path, at: ago(6), changed: "有更改", lines: [9, 4], turns: [3, 1], body: code(edits.month) },
-  { path: "交付/封面.svg", at: ago(8), changed: "新文件", peek: later("封面", { type: "image", src: cover }), body: <ZoomPane src={cover} alt="十二个月的借阅画成一排书脊" tone="plain" /> },
+  { path: "交付/封面.svg", at: ago(8), changed: "新文件", peek: later("封面", { type: "image", src: cover }), body: <ZoomPane src={cover} alt="十二个月的借阅画成一排书脊" variant="plain" /> },
   { path: "交付/借阅记录-2025.csv", at: ago(12), peek: later("记录", { type: "table", rows: recordLines.slice(0, 8).map((line) => line.split(",")) }), body: <CodeView path="借阅记录-2025.csv" value={recordLines.join("\n")} /> },
   { path: "活动照片/一起读书的下午，靠窗的那一排座位.jpg", at: ago(15), peek: later("照片", undefined), body: <p>这张照片没能读出来，可以在文件夹里打开原图。</p> },
   { path: "交付/年度回顾.html", at: ago(20), changed: "有更改", lines: [31, 12], turns: [3, 2, 1], peek: later("网页", { type: "page", html: page }), body: <PreviewFrame html={page} title="年度回顾的网页" /> },
@@ -74,26 +74,26 @@ export function ShelfDemo({ onSay }: { onSay: (words: string) => void }) {
     { id: "lost", icon: "folderOpen", label: "在文件夹中显示", run: () => { throw new Error("这个文件夹已经移走了"); } },
   ];
   const file = ({ path, at, changed, lines, turns, peek }: Pick<Work, "path" | "changed" | "lines" | "turns" | "peek"> & { at?: number }): ShelfItem => ({
-    id: path, name: nameOf(path), title: path, place: folderOf(path), detail: turns && `写过 ${turns.length} 次`, at, peek, acts: place(path, turns), onOpen: () => setOpen({ path }),
+    id: path, name: nameOf(path), title: path, place: folderOf(path), description: turns && `写过 ${turns.length} 次`, at, peek, actions: place(path, turns), onOpen: () => setOpen({ path }),
     mark: changed !== undefined && { label: changed, title: `查看 ${nameOf(path)} 的更改`, added: lines?.[0], removed: lines?.[1], onOpen: () => setOpen({ path, change: true }) },
   });
   const handedBack: ShelfItem = { id: "answer", icon: "chat", name: "交回的结果", at: ago(2), onOpen: () => setOpen({ path: "answer" }) };
-  const steps = { id: "steps", title: "各步操作的返回", folded: true, items: [{ id: "steps", icon: "terminal" as const, name: "重新统计", detail: "核对了 12 个月，没有重复的记录", at: ago(27), onOpen: () => setOpen({ path: "steps" }) }] };
+  const steps = { id: "steps", title: "各步操作的返回", folded: true, items: [{ id: "steps", icon: "terminal" as const, name: "重新统计", description: "核对了 12 个月，没有重复的记录", at: ago(27), onOpen: () => setOpen({ path: "steps" }) }] };
   const list = <>
     <Segmented<Scene> size="sm" aria-label="交回了什么" value={scene} onChange={(next) => { setScene(next); setOpen(undefined); }} options={[{ value: "many", label: "交了很多" }, { value: "back", label: "几处交回" }, { value: "words", label: "只有一段话" }, { value: "long", label: "还在写" }]} />
     <Shelf key={scene} label="这次的结果" current={open?.path} waiting={scene === "long" && !ledger} groups={scene === "long" ? [
-      { id: "files", title: "文件", items: ledger?.map(({ path, at }) => ({ id: path, name: nameOf(path), title: path, place: folderOf(path), at, acts: place(path), onOpen: () => setOpen({ path }) })) ?? [] },
+      { id: "files", title: "文件", items: ledger?.map(({ path, at }) => ({ id: path, name: nameOf(path), title: path, place: folderOf(path), at, actions: place(path), onOpen: () => setOpen({ path }) })) ?? [] },
     ] : scene === "back" ? [
       { id: "parts", title: "分出去的几件", peeks: 0, items: backs.flatMap(({ id, name, from, says, files }, n): ShelfItem[] => [
-        { id, icon: "chat", name, from, says, at: ago(30 + n * 5), acts: place(name), onOpen: () => setOpen({ path: id }) },
-        ...files.map((path) => ({ id: `${id}/${path}`, name: nameOf(path), place: folderOf(path), title: `${from} · ${path}`, from, under: true, note: "1.8 KB", acts: place(path), onOpen: () => setOpen({ path: `${id}/${path}` }) }))]) },
+        { id, icon: "chat", name, from, says, at: ago(30 + n * 5), actions: place(name), onOpen: () => setOpen({ path: id }) },
+        ...files.map((path) => ({ id: `${id}/${path}`, name: nameOf(path), place: folderOf(path), title: `${from} · ${path}`, from, under: true, note: "1.8 KB", actions: place(path), onOpen: () => setOpen({ path: `${id}/${path}` }) }))]) },
     ] : scene === "words" ? [
-      { id: "answer", items: [{ ...handedBack, detail: "第 1 轮", peek: { type: "markdown", text: answer, breaks: true } }] }, steps,
+      { id: "answer", items: [{ ...handedBack, description: "第 1 轮", peek: { type: "markdown", text: answer, breaks: true } }] }, steps,
     ] : [
-      { id: "answer", items: [{ ...handedBack, detail: "全年的借阅核对好了。" }] },
-      { id: "files", title: "文件", peeks, stat: { added: 45, removed: 19 }, items: works.map(file), acts: [{ id: "browse", icon: "folderOpen", label: "浏览文件夹", pinned: true, run: () => onSay("打开文件夹") }] },
+      { id: "answer", items: [{ ...handedBack, description: "全年的借阅核对好了。" }] },
+      { id: "files", title: "文件", peeks, stat: { added: 45, removed: 19 }, items: works.map(file), actions: [{ id: "browse", icon: "folderOpen", label: "浏览文件夹", pinned: true, run: () => onSay("打开文件夹") }] },
       { id: "others", title: "文件夹里的其他更改", stat: { added: 7, removed: 2 }, items: others.map(({ path, lines }) => ({ ...file({ path }), mark: lines ? { label: "有更改", title: "", added: lines[0], removed: lines[1] } : { label: "新文件", title: "" }, onOpen: () => setOpen({ path, change: true }) })) },
-      { id: "handed", title: "交给它的文件", items: [{ id: "old", name: "旧的登记本.pdf", detail: "4.2 MB", note: "第 2 版", at: ago(90), onOpen: () => onSay("打开旧的登记本") }] },
+      { id: "handed", title: "交给它的文件", items: [{ id: "old", name: "旧的登记本.pdf", description: "4.2 MB", note: "第 2 版", at: ago(90), onOpen: () => onSay("打开旧的登记本") }] },
       steps,
     ]} />
   </>;
@@ -102,9 +102,9 @@ export function ShelfDemo({ onSay }: { onSay: (words: string) => void }) {
   return (
     <ShelfSplit memory={memories[scene]} list={list} reading={open && `${open.change ? "change" : "file"}/${open.path}`} label={name}>
       {open && <>
-        <ReadingHead name={name} title={kept ? name : open.path} detail={back ? back.from : kept ? undefined : folderOf(open.path)} back={{ label: "回到结果", onBack: () => setOpen(undefined) }} {...(kept ? { icon: open.path === "steps" ? "terminal" : "chat" } as const : {})}
+        <ReadingHead name={name} title={kept ? name : open.path} description={back ? back.from : kept ? undefined : folderOf(open.path)} back={{ label: "回到结果", onBack: () => setOpen(undefined) }} {...(kept ? { icon: open.path === "steps" ? "terminal" : "chat" } as const : {})}
           steps={at >= 0 && { at: at + 1, total: run.length, onStep: (by) => setOpen({ path: run[at + by]!, change: open.change }) }}
-          acts={kept ? [] : [open.change ? { id: "file", icon: "file", label: "打开文件", pinned: true, run: () => setOpen({ path: open.path }) }
+          actions={kept ? [] : [open.change ? { id: "file", icon: "file", label: "打开文件", pinned: true, run: () => setOpen({ path: open.path }) }
             : changed.includes(open.path) && { id: "change", icon: "diff", label: "查看更改", pinned: true, run: () => setOpen({ path: open.path, change: true }) }, ...place(open.path, works.find((one) => one.path === open.path)?.turns)]} />
         <Body {...open} />
       </>}

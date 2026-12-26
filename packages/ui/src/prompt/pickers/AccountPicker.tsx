@@ -86,7 +86,7 @@ export function AccountList({ accounts, value, onChange, onSignIn, onRefresh, on
           );
         })}
       </div>
-      {onManage && <div className="du-prompt-options-foot"><TextButton tone="neutral" trailing="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.account.manage}</TextButton></div>}
+      {onManage && <div className="du-prompt-options-foot"><TextButton tone="neutral" end="arrowUpRight" onClick={onManage} className="du-prompt-link">{words.account.manage}</TextButton></div>}
     </div>
   );
 }

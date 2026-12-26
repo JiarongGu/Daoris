@@ -58,7 +58,7 @@ function onward(was: World, at: number, now: number): World {
   let { link } = was;
   if (link.state === "retrying" && Number(link.nextAt) <= now) {
     const attempt = (link.attempt ?? 1) + 1;
-    link = attempt > 3 ? { ...link, state: "offline", nextAt: undefined, problem: "试了三次都没有回应" } : { ...link, attempt, nextAt: now + attempt * 8_000 };
+    link = attempt > 3 ? { ...link, state: "offline", nextAt: undefined, error: "试了三次都没有回应" } : { ...link, attempt, nextAt: now + attempt * 8_000 };
   }
   return { ...was, runs, background, link, alerts: done.length ? [...done, ...was.alerts] : was.alerts };
 }
@@ -81,7 +81,7 @@ export function useHost(trouble: boolean) {
     const run = (id: string, next: Partial<RunData> | ((one: RunData) => Partial<RunData>)) => change((was) => ({ runs: swap(was.runs, id, (one) => ({ ...one, ...(typeof next === "function" ? next(one) : next) })) }));
     /** 只有还停在原来的处境，才往下走一步。 */
     const follow = (id: string, from: Phase, next: Partial<RunData>) => run(id, (one) => (one.phase === from ? next : {}));
-    const go = { hold: undefined, problem: undefined, unread: false } satisfies Partial<RunData>;
+    const go = { hold: undefined, error: undefined, unread: false } satisfies Partial<RunData>;
     const read = (source: string) => change((was) => ({ alerts: was.alerts.map((one) => (one.source?.id === source ? { ...one, read: true } : one)) }));
     const item = (id: string, next: Partial<BackgroundItem>) => change((was) => ({ background: swap(was.background, id, (one) => ({ ...one, ...next })) }));
     const begin = (id: string) => {
@@ -91,7 +91,7 @@ export function useHost(trouble: boolean) {
     const steps = (put: (steps: SetupStep[]) => void, from: number, failAt?: number) => new Promise<void>((resolve, reject) => {
       const next = (at: number) => {
         if (at === failAt) {
-          put(setupSteps(at).map((one, own) => (own === at ? { ...one, state: "failed", detail: "下载到一半断开了", output: ["正在取 3 个程序", "第 2 个：连接断开", "已重试 2 次"] } : one)));
+          put(setupSteps(at).map((one, own) => (own === at ? { ...one, state: "failed", description: "下载到一半断开了", output: ["正在取 3 个程序", "第 2 个：连接断开", "已重试 2 次"] } : one)));
           return reject(new Error("装程序时断开了"));
         }
         put(setupSteps(at));
@@ -148,7 +148,7 @@ export function useHost(trouble: boolean) {
 
       stopItem: (id: string) => ask(300, () => { item(id, { phase: "stopping" }); later(900, () => item(id, { phase: "stopped", endedAt: Date.now() })); }),
       restartItem: (id: string) => ask(400, () => {
-        item(id, { phase: "starting", startedAt: Date.now(), endedAt: undefined, exitCode: undefined, problem: undefined, unread: false });
+        item(id, { phase: "starting", startedAt: Date.now(), endedAt: undefined, exitCode: undefined, error: undefined, unread: false });
         later(1500, () => item(id, id === "tests" ? { phase: "done", endedAt: Date.now(), exitCode: 0, tail: ["✓ 座机号不能当手机号", "", "38 过，用了 40 秒"] } : { phase: "running" }));
       }),
       dismissItem: (id: string) => change((was) => ({ background: without(was.background, [id]) })),
@@ -173,12 +173,12 @@ export function useHost(trouble: boolean) {
         const pairing: Pairing = { code: code(), link: "https://example.invalid/pair", expiresAt: Date.now() + 120_000 };
         change(() => ({ pairing }));
         // 演一下：过一阵，有一台新设备输入了这个码。
-        later(14_000, () => change((was) => (was.pairing?.code !== pairing.code ? {} : { pairing: undefined, devices: [...was.devices, { id: fresh("device"), name: "新加的手机", kind: "phone", reach: "view", state: "idle", detail: "刚刚连上" }] })));
+        later(14_000, () => change((was) => (was.pairing?.code !== pairing.code ? {} : { pairing: undefined, devices: [...was.devices, { id: fresh("device"), name: "新加的手机", kind: "phone", reach: "view", state: "idle", description: "刚刚连上" }] })));
       }),
       reach: (id: string, reach: RemoteDevice["reach"]) => ask(300, () => change((was) => ({ devices: swap(was.devices, id, (one) => ({ ...one, reach })) }))),
       forget: (id: string) => ask(400, () => change((was) => ({ devices: without(was.devices, [id]) }))),
       drop: () => change(() => ({ link: { state: "retrying", attempt: 1, nextAt: Date.now() + 9_000, queued: 2, since: Date.now() } })),
-      reconnect: () => { change((was) => ({ link: { ...was.link, state: "connecting", nextAt: undefined } })); return ask(1300, () => change(() => ({ link: { state: "online" } }))).catch((error: unknown) => { change((was) => ({ link: { ...was.link, state: "offline", problem: "那台电脑没有回应，可能睡着了" } })); throw error; }); },
+      reconnect: () => { change((was) => ({ link: { ...was.link, state: "connecting", nextAt: undefined } })); return ask(1300, () => change(() => ({ link: { state: "online" } }))).catch((error: unknown) => { change((was) => ({ link: { ...was.link, state: "offline", error: "那台电脑没有回应，可能睡着了" } })); throw error; }); },
       local: () => change(() => ({ link: { state: "online" } })),
 
       refresh: (id: string) => ask(900, () => change((was) => ({ accounts: swap(was.accounts, id, (one) => ({ ...one, state: "ok", checkedAt: Date.now(), windows: one.windows.map((window) => (window.used === undefined ? { ...window, used: 0.31 } : window)) })) }))),
@@ -210,7 +210,7 @@ export function useHost(trouble: boolean) {
         later(2600, () => follow("photos", "recovering", { phase: "running", now: "正在分“摊位”和“人像”" }));
         read("photos");
       }),
-      retryNow: () => ask(1200, () => change((was) => (was.failure ? { failure: { ...was.failure, retryAt: Date.now() + 180_000, retries: { done: Math.min(5, (was.failure.retries?.done ?? 0) + 1), total: 5 }, attempts: [...(was.failure.attempts ?? []), { id: fresh("try"), at: Date.now(), text: "再读一次第 188 张", result: "failed", detail: "还是断在同一张" }] } } : {}))),
+      retryNow: () => ask(1200, () => change((was) => (was.failure ? { failure: { ...was.failure, retryAt: Date.now() + 180_000, retries: { done: Math.min(5, (was.failure.retries?.done ?? 0) + 1), total: 5 }, attempts: [...(was.failure.attempts ?? []), { id: fresh("try"), at: Date.now(), text: "再读一次第 188 张", result: "failed", description: "还是断在同一张" }] } } : {}))),
       holdRetry: () => change((was) => (was.failure ? { failure: { ...was.failure, retryAt: undefined } } : {})),
 
       readAlerts: (ids: readonly string[], seen: boolean) => change((was) => ({ alerts: was.alerts.map((one) => (ids.includes(one.id) ? { ...one, read: seen } : one)) })),

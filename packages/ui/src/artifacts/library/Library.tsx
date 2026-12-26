@@ -37,7 +37,7 @@ export interface ArtifactLibraryProps {
   items: readonly LibraryItem[];
   onOpen: (item: LibraryItem) => void;
   loading?: boolean | undefined;
-  problem?: string | undefined;
+  error?: string | undefined;
   onRetry?: (() => unknown) | undefined;
   /** 新建。放在工具条右边，也放在空的时候。 */
   onCreate?: (() => void) | undefined;
@@ -58,7 +58,7 @@ export interface ArtifactLibraryProps {
 }
 
 /** 做过的产物都在这里：搜、筛、排、收藏、成批处理。方向键在格子间走，空格勾选，回车打开。 */
-export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCreate, onRename, onPin, onDelete, bulkActions, menuFor, layout, onLayoutChange, query, onQueryChange, onLoadMore, className }: ArtifactLibraryProps) {
+export function ArtifactLibrary({ items, onOpen, loading, error, onRetry, onCreate, onRename, onPin, onDelete, bulkActions, menuFor, layout, onLayoutChange, query, onQueryChange, onLoadMore, className }: ArtifactLibraryProps) {
   const t = useArtifactWords();
   const [shape, setShape] = useControlled<"grid" | "list">(layout, "grid", onLayoutChange);
   const [text, setText] = useControlled(query, "", onQueryChange);
@@ -119,16 +119,16 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
       </div>
       {items.length > 0 && (
         <div role="group" aria-label={t.library.filter} className="du-artifacts-filters">
-          {filters.map((filter) => <FilterChip key={filter.value} on={kind === filter.value} onClick={() => setKind(filter.value)}>{filter.label}</FilterChip>)}
+          {filters.map((filter) => <FilterChip key={filter.value} selected={kind === filter.value} onClick={() => setKind(filter.value)}>{filter.label}</FilterChip>)}
           {kinds.length > 1 && <i aria-hidden="true" />}
-          {kinds.length > 1 && kinds.map((item) => <KindChip key={item} kind={item} on={kind === item} onClick={() => setKind(kind === item ? "all" : item)} />)}
+          {kinds.length > 1 && kinds.map((item) => <KindChip key={item} kind={item} selected={kind === item} onClick={() => setKind(kind === item ? "all" : item)} />)}
         </div>
       )}
-      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
-      {problem && items.length > 0 && <Callout size="sm" tone="danger" actions={onRetry && <Button size="xs" onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}>{problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
+      {error && items.length > 0 && <Callout size="sm" tone="danger" actions={onRetry && <Button size="xs" onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>}>{error}</Callout>}
 
       {items.length === 0
-        ? problem ? <Empty tone="danger" icon="alert" title={t.library.failed} actions={onRetry && <Button icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>} description={<p>{problem}</p>} />
+        ? error ? <Empty tone="danger" icon="alert" title={t.library.failed} actions={onRetry && <Button icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.common.retry}</Button>} description={<p>{error}</p>} />
           : loading ? slow && <ul aria-label={t.library.loading} className="du-artifacts-tiles" data-layout={shape}>{Array.from({ length: 6 }, (_, at) => <li key={at} className="du-artifacts-tile du-artifacts-tile-blank"><span /><b /><i /></li>)}</ul>
             : <Empty icon="box" title={t.library.empty} actions={onCreate && <Button variant="solid" icon="plus" onClick={onCreate}>{t.library.create}</Button>} description={<p>{t.library.emptyText}</p>} />
         : shown.length === 0
@@ -137,7 +137,7 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
             <ul ref={box} className="du-artifacts-tiles" data-layout={shape} data-choosing={chosen.size > 0 || undefined} onKeyDown={walk}>
               {shown.map((item) => (
                 <LibraryTile key={item.id} item={item} query={needle} chosen={chosen.has(item.id)} reachable={item.id === reach} onFocus={() => setActive(item.id)} onOpen={() => onOpen(item)}
-                  onChoose={onDelete || bulkActions ? () => flip(item.id) : undefined} onRename={onRename && ((title) => onRename(item, title))}
+                  onSelect={onDelete || bulkActions ? () => flip(item.id) : undefined} onRename={onRename && ((title) => onRename(item, title))}
                   entries={(startRename) => [
                     { id: "open", label: t.common.open, icon: "eye", onSelect: () => onOpen(item) },
                     onRename && { id: "rename", label: t.common.rename, icon: "edit", onSelect: startRename },
@@ -150,7 +150,7 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
               ))}
             </ul>
           )}
-      {onLoadMore && shown.length > 0 && <Button variant="ghost" busy={more.busy} onClick={() => void more.run()}>{more.problem ?? t.library.more}</Button>}
+      {onLoadMore && shown.length > 0 && <Button variant="ghost" busy={more.busy} onClick={() => void more.run()}>{more.error ?? t.library.more}</Button>}
 
       {picked.length > 0 && (
         <div role="toolbar" aria-label={t.library.chosen(picked.length)} className="du-artifacts-bulk">
@@ -165,12 +165,12 @@ export function ArtifactLibrary({ items, onOpen, loading, problem, onRetry, onCr
   );
 }
 
-export function FilterChip({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon?: ReactNode; children: ReactNode }) {
-  return <Chip selected={on} onClick={onClick}>{icon}{children}</Chip>;
+export function FilterChip({ selected, onClick, icon, children }: { selected: boolean; onClick: () => void; icon?: ReactNode; children: ReactNode }) {
+  return <Chip selected={selected} onClick={onClick}>{icon}{children}</Chip>;
 }
 
-function KindChip({ kind, on, onClick }: { kind: ArtifactKind; on: boolean; onClick: () => void }) {
-  return <FilterChip on={on} onClick={onClick}>{useKind(kind).label}</FilterChip>;
+function KindChip({ kind, selected, onClick }: { kind: ArtifactKind; selected: boolean; onClick: () => void }) {
+  return <FilterChip selected={selected} onClick={onClick}>{useKind(kind).label}</FilterChip>;
 }
 
 interface TileProps {
@@ -181,11 +181,11 @@ interface TileProps {
   entries: (startRename: () => void) => MenuEntryList;
   onOpen: () => void;
   onFocus: () => void;
-  onChoose: (() => void) | undefined;
+  onSelect: (() => void) | undefined;
   onRename: ((title: string) => unknown) | undefined;
 }
 
-function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus, onChoose, onRename }: TileProps) {
+function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus, onSelect, onRename }: TileProps) {
   const t = useArtifactWords();
   const look = useKind(item.kind);
   const [renaming, setRenaming] = useState(false);
@@ -205,7 +205,7 @@ function LibraryTile({ item, query, chosen, reachable, entries, onOpen, onFocus,
         </p>
       </div>
       <div className="du-artifacts-tile-flags">{flags.map(([on, icon, label]) => on && typeof icon === "string" && <Icon key={label} name={icon} size="sm" label={label} />)}</div>
-      {onChoose && <label className="du-artifacts-tile-check"><CheckInput checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onChoose} /></label>}
+      {onSelect && <label className="du-artifacts-tile-check"><CheckInput checked={chosen} tabIndex={-1} aria-label={t.library.choose(item.title)} onChange={onSelect} /></label>}
       <div className="du-artifacts-tile-menu"><Menu label={t.common.actionsOf(item.title)} align="end" entries={list()} trigger={<IconButton icon="more" label={t.common.moreActions} size="xs" variant="outline" tabIndex={reachable ? 0 : -1} />} /></div>
       {context.menu}
     </li>

@@ -7,9 +7,6 @@ export type TimeInput = string | number | Date;
 /** foundation 的八个分类色，只用来区分，不表达好坏。 */
 export type Hue = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
-/** 列表从宿主取数据时的状态。已有内容时 loading 不会清空画面。 */
-export type LoadStatus = "ready" | "loading" | "error";
-
 export interface Actor {
   id: string;
   name: string;

@@ -52,10 +52,10 @@ function putOut(output: ToolOutput): string {
 const about = ({ name, target }: Pick<ToolCallData, "name" | "target">) => target ?? name;
 
 function ofCall(call: ToolCallData, who?: string): Piece[] {
-  const { id, kind, name, target, input, output, problem } = call, own = `call/${id}`, shared = { who, about: about(call) }, given = typeof input === "string" ? input : input && valuesOf(input).map(pair => pair.join("\n")).join("\n");
+  const { id, kind, name, target, input, output, error } = call, own = `call/${id}`, shared = { who, about: about(call) }, given = typeof input === "string" ? input : input && valuesOf(input).map(pair => pair.join("\n")).join("\n");
   return [
     { part: own, source: "act", text: lines(kind === "tool" && name, target), ...shared },
-    { part: `${own}/problem`, source: "result", text: problem ?? "", ...shared },
+    { part: `${own}/problem`, source: "result", text: error ?? "", ...shared },
     // A command is written over its output as well; found once is enough.
     { part: `${own}/input`, source: "act", text: given && given !== target ? given : "", ...shared },
     ...listOf(output).map((one, n): Piece => ({ part: `${own}/output/${n}`, source: "result", text: putOut(one), ...shared })),
@@ -72,26 +72,26 @@ function ofPermission({ from, title, reason, risk, warning, call, state, answer,
 function read(entry: ConversationEntry): Piece[] {
   switch (entry.kind) {
     case "message": {
-      const { from, text, attachments = [], quote, problem } = entry.message, who = from.name;
+      const { from, text, attachments = [], quote, error } = entry.message, who = from.name;
       return [
         ...attachments.flatMap((one): Piece[] => [{ part: `attachment/${one.id}`, source: "attachment", text: one.name, who, about: one.name }, { part: `attachment/${one.id}/text`, source: "attachment", text: one.text ?? "", who, about: one.name }]),
         // A passage from this conversation is found where it was said.
         ...listOf(quote).map(({ text, message }, n): Piece => ({ part: n ? `quote/${n}` : "quote", source: "said", text: message ? "" : previewText(text), who })),
         { part: "text", source: "said", text: from.kind === "person" ? text : written(text), who },
-        { part: "problem", source: "said", text: problem ?? "", who },
+        { part: "problem", source: "said", text: error ?? "", who },
       ];
     }
     case "reasoning": return [{ part: "text", source: "thought", text: entry.reasoning.state === "withheld" ? "" : written(entry.reasoning.text), who: entry.reasoning.from?.name }];
     case "work": return entry.work.calls.flatMap(call => ofCall(call, entry.work.from?.name));
     case "permission": return ofPermission(entry.permission);
     case "question": {
-      const { from, title, detail, options, state, answer } = entry.question, one = (part: string, text: string): Piece => ({ part, source: "question", text, who: from.name });
-      return state === "waiting" ? [one("title", title), one("detail", written(detail)), ...options.map(option => one(`option/${option.id}`, lines(option.label, option.disabled ?? option.detail)))]
+      const { from, title, description, options, state, answer } = entry.question, one = (part: string, text: string): Piece => ({ part, source: "question", text, who: from.name });
+      return state === "waiting" ? [one("title", title), one("detail", written(description)), ...options.map(option => one(`option/${option.id}`, lines(option.label, option.disabled ?? option.description)))]
         : [one("title", title), one("answer", lines(...options.filter(({ id }) => answer?.options.includes(id)).map(({ label }) => label), answer?.text))];
     }
     case "handoff": {
       const { from, to, title, reason, note, items = [], outcome } = entry.handoff, one = (part: string, text: string | undefined, who = from.name): Piece => ({ part, source: "handoff", text: text ?? "", who, about: title });
-      return [one("title", title), one("reason", reason), one("note", written(note)), one("items", items.map(({ label, detail }) => lines(label, detail)).join("\n")), one("outcome", written(outcome), to.name)];
+      return [one("title", title), one("reason", reason), one("note", written(note)), one("items", items.map(({ label, description }) => lines(label, description)).join("\n")), one("outcome", written(outcome), to.name)];
     }
     case "exchange": {
       const { topic, lines: said, outcome } = entry.exchange;
@@ -99,17 +99,17 @@ function read(entry: ConversationEntry): Piece[] {
     }
     case "review": {
       const { from, subject, summary, findings, covered = [] } = entry.review, one = (part: string, text: string | undefined): Piece => ({ part, source: "review", text: text ?? "", who: from.name, about: subject });
-      return [one("title", subject), one("summary", written(summary)), ...findings.flatMap(({ id, title, where, detail, reply }) => [one(`finding/${id}`, title), one(`finding/${id}/where`, where), one(`finding/${id}/detail`, written(detail)), one(`finding/${id}/reply`, reply)]), one("covered", covered.join("\n"))];
+      return [one("title", subject), one("summary", written(summary)), ...findings.flatMap(({ id, title, where, description, reply }) => [one(`finding/${id}`, title), one(`finding/${id}/where`, where), one(`finding/${id}/detail`, written(description)), one(`finding/${id}/reply`, reply)]), one("covered", covered.join("\n"))];
     }
     case "compare": {
       const { question, answers } = entry.compare;
       return [{ part: "title", source: "compare", text: question }, ...answers.flatMap(({ id, from, gist, text }): Piece[] => [{ part: `answer/${id}/gist`, source: "compare", text: gist ?? "", who: from.name }, { part: `answer/${id}`, source: "compare", text: written(text), who: from.name }])];
     }
     case "turn": {
-      const { from, problem, changes = [], facts } = entry.turn, one = (part: string, source: HitSource, text: string): Piece => ({ part, source, text, who: from?.name });
-      return [one("problem", "turn", problem ?? ""), one("changes", "made", changes.map(({ path }) => path).join("\n")), one("facts", "turn", factsText(facts))];
+      const { from, error, changes = [], facts } = entry.turn, one = (part: string, source: HitSource, text: string): Piece => ({ part, source, text, who: from?.name });
+      return [one("problem", "turn", error ?? ""), one("changes", "made", changes.map(({ path }) => path).join("\n")), one("facts", "turn", factsText(facts))];
     }
-    case "step": return [{ part: "title", source: "step", text: entry.title }, { part: "problem", source: "step", text: entry.problem ?? "" }, { part: "facts", source: "step", text: factsText(entry.facts) }];
+    case "step": return [{ part: "title", source: "step", text: entry.title }, { part: "problem", source: "step", text: entry.error ?? "" }, { part: "facts", source: "step", text: factsText(entry.facts) }];
     case "custom": return [{ part: "text", source: "made", text: entry.text ?? "", who: entry.from?.name }];
   }
 }

@@ -118,7 +118,7 @@ export function ProvenanceTrail({ steps, onOpen, className, id }: ProvenanceTrai
             </div>
             {step.quote && <blockquote className="du-context-quote">{step.quote}</blockquote>}
             {step.missing ? <span className="du-context-faint">{w.missing}</span>
-              : onOpen && !step.href && <div><Button size="xs" variant="ghost" trailing="arrowRight" onClick={() => onOpen(step)}>{w.open}</Button></div>}
+              : onOpen && !step.href && <div><Button size="xs" variant="ghost" end="arrowRight" onClick={() => onOpen(step)}>{w.open}</Button></div>}
           </div>
         </li>
       ))}

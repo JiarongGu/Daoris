@@ -84,7 +84,7 @@ export function Reading() {
     setMore(false);
   };
 
-  const shared = { size, onSelectionChange: (lines: readonly LineRange[]) => report(lines.length ? `选中第 ${formatRanges(lines)} 行` : "取消选择") };
+  const shared = { size, onSelectedChange: (lines: readonly LineRange[]) => report(lines.length ? `选中第 ${formatRanges(lines)} 行` : "取消选择") };
   const view = () => {
     switch (scene) {
       case "long": return <CodeView key={scene} {...shared} value={long} path="src/shared/words.generated.ts" />;
@@ -102,8 +102,8 @@ export function Reading() {
           notice="只引用了其中一段，前后还有代码"
         />
       );
-      case "loading": return <CodeView key={scene} size={size} value="" path={file.path} status="loading" />;
-      case "failed": return <CodeView key={scene} size={size} value="" path={file.path} status="failed" problem="文件在另一个程序里被锁住了" onRetry={() => void retry()} />;
+      case "loading": return <CodeView key={scene} size={size} value="" path={file.path} loading />;
+      case "failed": return <CodeView key={scene} size={size} value="" path={file.path} error="文件在另一个程序里被锁住了" onRetry={() => void retry()} />;
       case "empty": return <CodeView key={scene} size={size} value="" path="src/reader/todo.ts" />;
       default: return (
         <CodeView

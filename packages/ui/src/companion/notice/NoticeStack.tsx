@@ -18,7 +18,7 @@ export interface NoticeActs {
   /** 去看这件事，通常回到那个会话。 */
   onOpen?: (notice: DesktopNotice) => void;
   /** 按了通知上的按钮。 */
-  onAct?: (notice: DesktopNotice, act: string) => Handled;
+  onAction?: (notice: DesktopNotice, act: string) => Handled;
   /** 回了一句。没有送到就抛错，写的字会留着。 */
   onReply?: (notice: DesktopNotice, text: string) => Handled;
   /** 收起。只是不再浮在桌面上，通知中心里仍然有。 */
@@ -38,7 +38,7 @@ export interface NoticeCardProps extends NoticeActs {
 }
 
 /** 一条桌面通知。焦点在卡片上时回车打开，R 回复，Delete 收起。 */
-export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, snoozes = [], onSnooze, renderReply, className, children }: NoticeCardProps) {
+export function NoticeCard({ notice, onOpen, onAction, onReply, onDismiss, snoozes = [], onSnooze, renderReply, className, children }: NoticeCardProps) {
   const words = useCompanionWords();
   const id = useId();
   const card = useRef<HTMLElement>(null);
@@ -48,7 +48,7 @@ export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, snoozes 
   // 写了一半收起来，再打开时还在。
   const [draft, setDraft] = useState("");
   const now = useNow(60_000);
-  const { kind, title, text, at, from, source, acts, reply, icon, progress } = notice;
+  const { kind, title, text, at, from, source, actions, reply, icon, progress } = notice;
   const look = looks[kind];
   const canReply = reply !== undefined && (onReply !== undefined || renderReply !== undefined);
   const close = () => { setReplying(false); card.current?.focus(); };
@@ -81,10 +81,10 @@ export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, snoozes 
       </header>
       {onOpen ? <button type="button" className="du-companion-notice-body" onClick={() => onOpen(notice)}>{face}</button> : <div className="du-companion-notice-body">{face}</div>}
       {progress !== undefined && <ProgressBar value={progress * 100} label={title} size="sm" />}
-      {!replying && ((acts?.length && onAct) || canReply) && (
+      {!replying && ((actions?.length && onAction) || canReply) && (
         <div className="du-companion-notice-acts">
-          {onAct && acts?.map((act) => (
-            <Button key={act.id} size="sm" variant={act.primary ? "solid" : "outline"} tone={act.danger ? "danger" : undefined} busy={acting.busy === act.id} onClick={() => { void acting.run(act.id, () => onAct(notice, act.id)); }}>{act.label}</Button>
+          {onAction && actions?.map((act) => (
+            <Button key={act.id} size="sm" variant={act.primary ? "solid" : "outline"} tone={act.danger ? "danger" : undefined} busy={acting.busy === act.id} onClick={() => { void acting.run(act.id, () => onAction(notice, act.id)); }}>{act.label}</Button>
           ))}
           {canReply && <Button size="sm" variant="ghost" icon="reply" onClick={() => { setReplied(false); setReplying(true); }}>{words.notice.reply}</Button>}
           {replied && <InlineMessage tone="success">{words.notice.sent}</InlineMessage>}
@@ -101,7 +101,7 @@ export function NoticeCard({ notice, onOpen, onAct, onReply, onDismiss, snoozes 
             return undefined;
           }} />
       ))}
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
       {children}
     </article>
   );
@@ -172,25 +172,25 @@ export function NoticeStack({ notices, max = 4, onAll, onHoldChange, speak = tru
       onPointerEnter={() => hold("pointer", true)} onPointerLeave={() => hold("pointer", false)}
       onFocus={() => hold("focus", true)} onBlur={(event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) hold("focus", false); }}>
       <span id={hint} hidden>{words.notice.keys}</span>
-      {shown.map((pile) => <Pile key={pile.id} pile={pile} open={open.has(pile.id)} onOpenChange={(on) => fold(pile.id, on)} acts={{ ...acts, onDismiss: dismiss }} />)}
+      {shown.map((pile) => <Pile key={pile.id} pile={pile} open={open.has(pile.id)} onOpenChange={(on) => fold(pile.id, on)} actions={{ ...acts, onDismiss: dismiss }} />)}
       {rest > 0 && <Button size="sm" variant="soft" className="du-companion-notices-rest" onClick={() => { if (onAll) onAll(); else setWhole(true); }}>{words.notice.rest(rest)} · {words.notice.all}</Button>}
     </section>
   );
 }
 
-function Pile({ pile, open, onOpenChange, acts }: { pile: NoticePile; open: boolean; onOpenChange: (open: boolean) => void; acts: NoticeActs }) {
+function Pile({ pile, open, onOpenChange, actions }: { pile: NoticePile; open: boolean; onOpenChange: (open: boolean) => void; actions: NoticeActs }) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const [top] = pile.notices;
   const behind = pile.notices.length - 1;
-  const { onDismiss } = acts;
+  const { onDismiss } = actions;
   if (!top) return null;
-  if (behind === 0) return <NoticeCard notice={top} {...acts} />;
+  if (behind === 0) return <NoticeCard notice={top} {...actions} />;
   const toggle = <Button size="xs" variant="ghost" aria-expanded={open} icon={open ? "chevronUp" : "chevronDown"} onClick={() => onOpenChange(!open)}>{open ? words.notice.fold : words.notice.more(behind)}</Button>;
   if (!open) {
     return (
       <div className="du-companion-pile" data-deep={Math.min(behind, 2)}>
-        <NoticeCard notice={top} {...acts}><div className="du-companion-pile-more">{toggle}</div></NoticeCard>
+        <NoticeCard notice={top} {...actions}><div className="du-companion-pile-more">{toggle}</div></NoticeCard>
       </div>
     );
   }
@@ -200,8 +200,8 @@ function Pile({ pile, open, onOpenChange, acts }: { pile: NoticePile; open: bool
         <b>{pile.name}</b>{toggle}
         {onDismiss && <Button size="xs" variant="ghost" busy={acting.busy !== undefined} onClick={() => { void acting.run("all", () => onDismiss(pile.notices.map((notice) => notice.id))); }}>{words.notice.dismissAll}</Button>}
       </div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
-      {pile.notices.map((notice) => <NoticeCard key={notice.id} notice={notice} {...acts} />)}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
+      {pile.notices.map((notice) => <NoticeCard key={notice.id} notice={notice} {...actions} />)}
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function ProjectAccess({ visibility, onVisibilityChange, members, candida
                 {member.actor.role && <div className="du-context-note du-context-clip">{member.actor.role}</div>}
               </div>
               {onRoleChange
-                ? <ChoiceMenu label={member.actor.name} variant="ghost" align="end" value={member.role} onChange={(role) => void task.run(() => onRoleChange(member, role))} options={(["owner", "editor", "viewer"] as const).map((value) => ({ value, label: w.roles[value], hint: w.roleHints[value], blocked: last && value !== "owner" ? w.lastOwner : undefined }))} />
+                ? <ChoiceMenu label={member.actor.name} variant="ghost" align="end" value={member.role} onChange={(role) => void task.run(() => onRoleChange(member, role))} options={(["owner", "editor", "viewer"] as const).map((value) => ({ value, label: w.roles[value], description: w.roleHints[value], disabledReason: last && value !== "owner" ? w.lastOwner : undefined }))} />
                 : <span className="du-context-note">{w.roles[member.role]}</span>}
               {onRemove && <IconButton size="sm" icon="close" label={`${w.removeMember}：${member.actor.name}`} disabledReason={last ? w.lastOwner : undefined} action={() => task.run(() => onRemove(member))} />}
             </li>

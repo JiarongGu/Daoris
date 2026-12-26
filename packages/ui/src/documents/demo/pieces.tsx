@@ -47,13 +47,13 @@ export function Pieces() {
         </Prose>
       </Piece>
       <Piece title="目录" text="上下键走动，左右键收起展开，回车跳过去。标题多时可以筛选。">
-        <Outline items={outline} active={section} filterable onSelect={(id) => { setSection(id); report(`跳到 #${id}`); }} note={(id) => (id === "place" ? 2 : undefined)} />
+        <Outline items={outline} current={section} filterable onSelect={(id) => { setSection(id); report(`跳到 #${id}`); }} note={(id) => (id === "place" ? 2 : undefined)} />
       </Piece>
       <Piece title="文字的细节"><Markdown measure="full" text={types} /></Piece>
       <Piece title="查找" text="默认不分大小写与全角半角。"><Finder /></Piece>
       <Piece title="提示块"><Markdown measure="full" text={callouts} /></Piece>
       <Piece title="引用标" text="停上去看出处，按下固定。几份资料合在一枚里，左右键翻看。">
-        <p className="du-documents-demo-sentence">这里总有人经过<Citation sources={sources.slice(1)} numbers={[2, 3]} onOpen={(source) => report(`打开资料：${source.title}`)} />，而房租不到一成半<Citation sources={sources.slice(0, 1)} look="name" />。</p>
+        <p className="du-documents-demo-sentence">这里总有人经过<Citation sources={sources.slice(1)} numbers={[2, 3]} onOpen={(source) => report(`打开资料：${source.title}`)} />，而房租不到一成半<Citation sources={sources.slice(0, 1)} variant="name" />。</p>
       </Piece>
       <Piece title="批注输入" text="Ctrl 加回车发出。第一次会失败，字还在。"><Composer /></Piece>
       <Piece title="挂在别的东西旁边的讨论" text="不钉在文字上，也能回复、@ 人、了结。这里用回车发出，Shift 加回车换行。"><Aside /></Piece>
@@ -74,7 +74,7 @@ export function Pieces() {
 
 function Aside() {
   const { annotations: [thread], handlers } = useNotes(hours, me, false);
-  return thread ? <CommentThread annotation={thread} title="场地时段" me={me.id} people={people} sendKey="enter" active {...handlers} /> : null;
+  return thread ? <CommentThread annotation={thread} title="场地时段" me={me.id} people={people} sendKey="enter" current {...handlers} /> : null;
 }
 
 const hours = [{

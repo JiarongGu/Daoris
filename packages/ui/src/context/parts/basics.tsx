@@ -7,7 +7,7 @@ import { Avatar, type AvatarSize } from "../../foundation/avatar.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { cx, hueOf } from "../../foundation/utils.ts";
-import type { Actor, LoadStatus, OriginKind, RootProps, Scope, ScopeKind } from "../core/types.ts";
+import type { Actor, OriginKind, RootProps, Scope, ScopeKind } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import "./parts.css";
 
@@ -24,22 +24,23 @@ export interface SectionProps extends RootProps {
 export const Section = ({ className, ...rest }: SectionProps) => <Block gap={3} {...rest} className={cx("du-context", "du-context-section", className)} />;
 
 export interface LoadProps {
-  status: LoadStatus;
+  loading?: boolean | undefined;
   /** 已经有内容可看。有的话读取和失败都不清空它。 */
   filled: boolean;
-  error?: string;
+  /** 没读到的原因。说不出原因就给空字符串。 */
+  error?: string | undefined;
   onRetry?: () => void;
   children: ReactNode;
 }
 
 /** 读取、失败与内容三种画面的取舍。 */
-export function Load({ status, filled, error, onRetry, children }: LoadProps) {
+export function Load({ loading, filled, error, onRetry, children }: LoadProps) {
   const { common: w } = useContextWords();
-  const failed = status === "error" && (
+  const failed = error !== undefined && (
     <Callout size="sm" tone="danger" live title={w.failed} onRetry={onRetry}>{error}</Callout>
   );
   if (filled) return <>{failed}{children}</>;
-  if (status === "loading") return <SkeletonRows label={w.loading} />;
+  if (loading) return <SkeletonRows label={w.loading} />;
   return <>{failed || children}</>;
 }
 

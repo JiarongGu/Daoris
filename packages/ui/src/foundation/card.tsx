@@ -99,11 +99,11 @@ export interface StatProps extends Omit<ComponentPropsWithRef<"div">, "children"
   change?: ReactNode;
   trend?: "up" | "down" | "flat";
   tone?: Tone;
-  note?: ReactNode;
+  description?: ReactNode;
 }
 
 /** 一个要紧的数字。 */
-export function Stat({ label, value, unit, change, trend, tone = "neutral", note, className, ...rest }: StatProps) {
+export function Stat({ label, value, unit, change, trend, tone = "neutral", description, className, ...rest }: StatProps) {
   return (
     <div {...rest} className={cx("du-foundation-stat", className)}>
       <div className="du-foundation-stat-label">{label}</div>
@@ -116,7 +116,7 @@ export function Stat({ label, value, unit, change, trend, tone = "neutral", note
           </span>
         )}
       </div>
-      {note && <div className="du-foundation-stat-note">{note}</div>}
+      {description && <div className="du-foundation-stat-note">{description}</div>}
     </div>
   );
 }

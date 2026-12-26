@@ -58,7 +58,7 @@ export function WindowDemo() {
           shares={[{ id: "instructions", label: "指令", hue: 2, min: 1000, max: 20_000, auto: 2300, needed: 2300 }, { id: "memory", label: "记忆", hue: 1, max: 20_000, auto: 1900, needed: 1900 }, { id: "knowledge", label: "知识", hue: 3, auto: 52_000, needed: 52_000, description: "全文带上的，加上查找取用的" }, { id: "messages", label: "对话", hue: 7, min: 20_000, needed: 107_000 }]} />
       </Piece>
       <Piece wide name="ContextInventory" note="票价公告已过期，可以就地换新；任务和指令锁住，只能去源头改">
-        <ContextInventory parts={contextParts} entries={stage === "ready" ? list : []} status={status} error="没能读到这个智能体的上下文。" onRetry={retry} onOpen={(origin) => say(`onOpen(${origin.title})`)}
+        <ContextInventory parts={contextParts} entries={stage === "ready" ? list : []} loading={status === "loading"} error={status === "error" ? "没能读到这个智能体的上下文。" : undefined} onRetry={retry} onOpen={(origin) => say(`onOpen(${origin.title})`)}
           onPin={async (chosen, pinned) => { await act(`onPin(${chosen.length} 项, ${pinned})`, 200); setList((old) => old.map((each) => (chosen.some((one) => one.id === each.id) ? { ...each, pinned } : each))); }}
           onExclude={async (chosen, excluded) => { await act(`onExclude(${chosen.length} 项, ${excluded})`, 300); setList((old) => old.map((each) => (chosen.some((one) => one.id === each.id) ? { ...each, state: excluded ? "dropped" : "in" } : each))); }}
           onUpdate={async (entry) => { await act(`onUpdate(${entry.title})`); setList((old) => old.map((each) => (each.id === entry.id ? { ...each, stale: undefined } : each))); }}

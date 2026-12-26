@@ -55,20 +55,20 @@ const holdIcon: Record<NonNullable<RunData["hold"]>["reason"], IconName> = {
 };
 
 export interface RunNoticeProps {
-  run: Pick<RunData, "phase" | "hold" | "problem">;
+  run: Pick<RunData, "phase" | "hold" | "error">;
   /** 右边的操作。 */
-  action?: ReactNode;
+  actions?: ReactNode;
 }
 
 /** 被什么拦住、出了什么错。没有要说的就什么都不画。 */
-export function RunNotice({ run, action }: RunNoticeProps) {
-  const words = useWords(), { hold, problem } = run;
-  if (!hold && !problem) return null;
+export function RunNotice({ run, actions }: RunNoticeProps) {
+  const words = useWords(), { hold, error } = run;
+  if (!hold && !error) return null;
   return (
-    <div className="du-operations du-operations-notice" data-tone={problem ? "danger" : phaseTone[run.phase]} role={problem ? "alert" : "status"}>
-      <Icon name={problem ? "alert" : holdIcon[hold!.reason]} size="md" />
-      <span>{problem ?? hold!.text}{!problem && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} /></>}</span>
-      {action && <div className="du-operations-acts">{action}</div>}
+    <div className="du-operations du-operations-notice" data-tone={error ? "danger" : phaseTone[run.phase]} role={error ? "alert" : "status"}>
+      <Icon name={error ? "alert" : holdIcon[hold!.reason]} size="md" />
+      <span>{error ?? hold!.text}{!error && hold!.until !== undefined && <> · <Countdown to={hold!.until} prefix={words.goesOnIn} /></>}</span>
+      {actions && <div className="du-operations-acts">{actions}</div>}
     </div>
   );
 }

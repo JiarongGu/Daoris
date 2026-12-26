@@ -53,16 +53,16 @@ export function RecoveryPanel({ failure, onRecover, onRetryNow, onHold }: Recove
           <h4 className="du-operations-label">{w.tried}</h4>
           <ol className="du-operations-recovery-tried">
             {attempts.length > shown.length && <li><button type="button" onClick={() => setAll(true)}>{w.earlier(attempts.length - shown.length)}</button></li>}
-            {shown.map((one) => <li key={one.id} data-result={one.result}><Icon name={one.result === "worked" ? "check" : one.result === "running" ? "circleDot" : "close"} size="sm" label={w.results[one.result]} /><span>{one.text}{one.detail && <small>{one.detail}</small>}</span><small><When at={one.at} /></small></li>)}
+            {shown.map((one) => <li key={one.id} data-result={one.result}><Icon name={one.result === "worked" ? "check" : one.result === "running" ? "circleDot" : "close"} size="sm" label={w.results[one.result]} /><span>{one.text}{one.description && <small>{one.description}</small>}</span><small><When at={one.at} /></small></li>)}
           </ol>
         </div>
       )}
       {options.length > 0 && onRecover && (
         <RadioGroup layout="cards" size="sm" columns={1} aria-label={w.ways} value={picked ?? null} disabled={!!act.busy} onChange={setPicked} options={options.map((one) => ({
-          value: one.id, icon: one.icon, disabledReason: one.disabled, description: one.detail, note: one.recommended ? words.recommended : undefined, label: one.danger ? <>{one.title}<Badge size="sm" tone="danger">{w.loses}</Badge></> : one.title,
+          value: one.id, icon: one.icon, disabledReason: one.disabled, description: one.description, note: one.recommended ? words.recommended : undefined, label: one.danger ? <>{one.title}<Badge size="sm" tone="danger">{w.loses}</Badge></> : one.title,
         }))} />
       )}
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
       {(raw || options.length > 0 && onRecover) && <div>
         <footer>
           {raw && <Button size="sm" variant="ghost" icon="chevronRight" aria-expanded={open} className={cx("du-operations-recovery-raw", open && "is-open")} onClick={() => setOpen(!open)}>{w.raw}</Button>}

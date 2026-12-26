@@ -32,7 +32,7 @@ export interface TrayPanelProps {
   offline?: boolean;
   onPausedChange?: (paused: boolean) => Handled;
   onOpen: (item: TrayItem) => void;
-  onAct?: (item: TrayItem, act: string) => Handled;
+  onAction?: (item: TrayItem, act: string) => Handled;
   shortcuts?: readonly TrayShortcut[];
   /** 最下面的几条命令：新会话、设置、退出。 */
   commands?: readonly TrayCommand[];
@@ -45,7 +45,7 @@ export interface TrayPanelProps {
 }
 
 /** 点托盘图标弹出来的一小块：先列等人的，再列在做的，然后是最近做完的。 */
-export function TrayPanel({ items, status, paused, offline, onPausedChange, onOpen, onAct, shortcuts, commands, onCommand, past = 3, children, className }: TrayPanelProps) {
+export function TrayPanel({ items, status, paused, offline, onPausedChange, onOpen, onAction, shortcuts, commands, onCommand, past = 3, children, className }: TrayPanelProps) {
   const words = useCompanionWords();
   const groups = useMemo(() => groupTray(items), [items]);
   const acting = useActing(words.failed);
@@ -68,15 +68,15 @@ export function TrayPanel({ items, status, paused, offline, onPausedChange, onOp
           </Button>
         )}
       </header>
-      {acting.problem && <InlineMessage tone="danger" className="du-companion-tray-problem">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger" className="du-companion-tray-problem">{acting.error}</InlineMessage>}
       {children && <div className="du-companion-tray-extra">{children}</div>}
       <div className="du-companion-tray-list" onKeyDown={move}>
-        {!first && <Empty size="line" title={words.tray.none} description={words.tray.noneDetail} />}
+        {!first && <Empty layout="line" title={words.tray.none} description={words.tray.noneDetail} />}
         {rows.map(([name, list]) => list.length > 0 && (
           <div key={name} role="group" aria-label={words.tray[name]}>
             <h3 aria-hidden="true">{words.tray[name]}{name === "waiting" && <Counter value={list.length} tone="warning" />}</h3>
             {list.map((item) => (
-              <TrayRow key={item.id} item={item} tabbable={item === first} onOpen={onOpen} busy={acting.busy} onAct={onAct && ((act) => { void acting.run(`${item.id}:${act}`, () => onAct(item, act)); })} />
+              <TrayRow key={item.id} item={item} tabbable={item === first} onOpen={onOpen} busy={acting.busy} onAction={onAction && ((act) => { void acting.run(`${item.id}:${act}`, () => onAction(item, act)); })} />
             ))}
           </div>
         ))}
@@ -104,9 +104,9 @@ export function TrayPanel({ items, status, paused, offline, onPausedChange, onOp
   );
 }
 
-function TrayRow({ item, tabbable, busy, onOpen, onAct }: { item: TrayItem; tabbable: boolean; busy: string | undefined; onOpen: (item: TrayItem) => void; onAct: ((act: string) => void) | undefined }) {
+function TrayRow({ item, tabbable, busy, onOpen, onAction }: { item: TrayItem; tabbable: boolean; busy: string | undefined; onOpen: (item: TrayItem) => void; onAction: ((act: string) => void) | undefined }) {
   const words = useCompanionWords();
-  const { title, state = "done", detail, project, at, progress, acts, unread = 0 } = item;
+  const { title, state = "done", description, project, at, progress, actions, unread = 0 } = item;
   return (
     <div className="du-companion-tray-row" data-state={state}>
       <button type="button" data-tray-row="" tabIndex={tabbable ? 0 : -1} className="du-companion-tray-main" onClick={() => onOpen(item)}
@@ -117,16 +117,16 @@ function TrayRow({ item, tabbable, busy, onOpen, onAct }: { item: TrayItem; tabb
         <StateMark state={state} iconOnly size="md" />
         <span className="du-companion-tray-words">
           <span className="du-companion-tray-title">{title}</span>
-          {(detail || project) && <span className="du-companion-tray-detail">{detail ?? project}</span>}
+          {(description || project) && <span className="du-companion-tray-detail">{description ?? project}</span>}
         </span>
         {unread > 0 && <Counter value={unread} tone="accent" label={words.link.unread(unread)} />}
         {at !== undefined && <Timestamp at={at} hint={false} className="du-companion-tray-time" />}
       </button>
       {progress !== undefined && state === "running" && <ProgressBar value={progress * 100} label={title} size="sm" className="du-companion-tray-progress" />}
-      {!!acts?.length && onAct && (
+      {!!actions?.length && onAction && (
         <div className="du-companion-tray-acts">
-          {acts.map((act) => (
-            <Button key={act.id} size="xs" variant={act.primary ? "solid" : "outline"} tone={act.danger ? "danger" : undefined} busy={busy === `${item.id}:${act.id}`} onClick={() => onAct(act.id)}>{act.label}</Button>
+          {actions.map((act) => (
+            <Button key={act.id} size="xs" variant={act.primary ? "solid" : "outline"} tone={act.danger ? "danger" : undefined} busy={busy === `${item.id}:${act.id}`} onClick={() => onAction(act.id)}>{act.label}</Button>
           ))}
         </div>
       )}

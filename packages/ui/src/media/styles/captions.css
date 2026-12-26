@@ -15,11 +15,11 @@
   transition: transform var(--du-normal) var(--du-ease);
 }
 
-.du-media-captions[data-size="small"] {
+.du-media-captions[data-size="sm"] {
   font-size: clamp(12px, 2.1cqi, 23px);
 }
 
-.du-media-captions[data-size="large"] {
+.du-media-captions[data-size="lg"] {
   font-size: clamp(17px, 3.6cqi, 42px);
 }
 

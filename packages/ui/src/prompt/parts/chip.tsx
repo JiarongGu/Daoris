@@ -13,7 +13,7 @@ export interface PromptChipProps extends Omit<ComponentPropsWithRef<"button">, "
   icon?: IconSource | undefined;
   children?: ReactNode;
   /** 名字后面的浅字，例如推理强度。 */
-  extra?: ReactNode;
+  end?: ReactNode;
   tone?: ChipTone | undefined;
   /** 只画图标。 */
   bare?: boolean | undefined;
@@ -25,12 +25,12 @@ export interface PromptChipProps extends Omit<ComponentPropsWithRef<"button">, "
   shortcut?: string | undefined;
 }
 
-export function PromptChip({ icon, children, extra, tone = "neutral", bare, folds, opens, hint, shortcut, className, type = "button", ...rest }: PromptChipProps) {
+export function PromptChip({ icon, children, end, tone = "neutral", bare, folds, opens, hint, shortcut, className, type = "button", ...rest }: PromptChipProps) {
   const button = (
     <button {...rest} type={type} data-tone={tone} className={cx("du-prompt-chip", bare && "du-prompt-chip-bare", folds && "du-prompt-chip-folds", className)}>
       {renderIcon(icon, "md")}
       {!bare && children !== undefined && <span className="du-prompt-chip-label">{children}</span>}
-      {!bare && extra !== undefined && extra !== "" && <span className="du-prompt-chip-extra">{extra}</span>}
+      {!bare && end !== undefined && end !== "" && <span className="du-prompt-chip-extra">{end}</span>}
       {opens && !bare && <Icon name="chevronDown" size="xs" className="du-prompt-chip-arrow" />}
     </button>
   );

@@ -30,7 +30,7 @@ export function StageTrack({ stages, label, current, onOpen }: StageTrackProps) 
               </span>
               <span className="du-operations-stage-words">
                 <span>{stage.title}<span className="du-foundation-hidden">{words.stageStates[stage.state]}</span></span>
-                <small>{stage.who && <ParticipantMark who={stage.who} size="xs" />}{stage.detail ?? stage.who?.name ?? words.stageStates[stage.state]}{stage.startedAt !== undefined && <> · <Elapsed from={stage.startedAt} to={stage.endedAt} live={stage.state === "now"} /></>}</small>
+                <small>{stage.who && <ParticipantMark who={stage.who} size="xs" />}{stage.description ?? stage.who?.name ?? words.stageStates[stage.state]}{stage.startedAt !== undefined && <> · <Elapsed from={stage.startedAt} to={stage.endedAt} live={stage.state === "now"} /></>}</small>
               </span>
             </>
           );
@@ -61,7 +61,7 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
   const [asked, setAsked] = useState<Checkpoint>(), [open, setOpen] = useState(false), [scope, setScope] = useState<RewindScope>("both");
   const ask = (point: Checkpoint) => { act.clear(); setScope("both"); setAsked(point); setOpen(true); };
   return (
-    <Card title={w.title} note={w.note} icon="history" flush>
+    <Card title={w.title} description={w.note} icon="history" flush>
       {!checkpoints.length ? <Empty art={<Icon name="history" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ol className="du-operations-points">
           {checkpoints.map((point) => (
@@ -87,7 +87,7 @@ export function CheckpointList({ checkpoints, current, onRewind, onCompare, onKe
           <div className="du-operations du-operations-stack">
             <RadioGroup<RewindScope> aria-label={w.scope} layout="cards" value={scope} onChange={setScope} options={(["both", "files", "talk"] as const).map((value) => ({ value, label: w.scopes[value], description: w.scopeDetails[value] }))} />
             {asked?.changes && scope !== "talk" && <p className="du-operations-line du-operations-quiet">{w.undoes}<Delta {...asked.changes} /></p>}
-            <Problem>{act.problem}</Problem>
+            <Problem>{act.error}</Problem>
           </div>
         </Dialog>
       )}

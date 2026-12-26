@@ -43,7 +43,7 @@ export interface CommandCardProps {
   onStop?: (run: CommandRun) => void | Promise<unknown>;
   onRerun?: (run: CommandRun) => void | Promise<unknown>;
   onOpenFile?: (place: FilePlace) => void;
-  onOpenUrl?: (url: string) => void;
+  onOpenLink?: (url: string) => void;
   /** 给了就能把输出放到大面板里看。 */
   onExpand?: (run: CommandRun) => void;
   actions?: ReactNode;
@@ -53,7 +53,7 @@ export interface CommandCardProps {
 const ICONS: Partial<Record<CommandState, IconName>> = { queued: "clock", done: "success", failed: "failure", stopped: "stop", timeout: "clock", refused: "ban" };
 
 export function CommandCard({
-  run, size = "small", fit = 14, open: held, defaultOpen, onOpenChange, onStop, onRerun, onOpenFile, onOpenUrl, onExpand, actions, className,
+  run, size = "sm", fit = 14, open: held, defaultOpen, onOpenChange, onStop, onRerun, onOpenFile, onOpenLink, onExpand, actions, className,
 }: CommandCardProps) {
   const words = useWords();
   const { state, command, output } = run;
@@ -93,7 +93,7 @@ export function CommandCard({
           {run.cwd && <p className="du-developer-command-cwd"><Icon name="folder" size="xs" />{run.cwd}</p>}
           {!buffer.empty ? (
             <TerminalView
-              reading={reading} toolbar="over" variant="bare" size={size} fit={fit} state={going ? "running" : "idle"} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl}
+              reading={reading} toolbar="over" variant="bare" size={size} fit={fit} state={going ? "running" : "idle"} onOpenFile={onOpenFile} onOpenLink={onOpenLink}
               label={words.outputOf(command)}
             />
           ) : <p className="du-developer-command-none">{going ? words.waitingOutput : state === "queued" ? words.commandStates.queued : words.noOutput}</p>}

@@ -36,10 +36,10 @@ export interface HeadingProps {
 }
 
 export function Heading({ group, holds, name, closed, say, menuOpen, onFold, onMenu, onMore, onCreate }: HeadingProps) {
-  const { id, title, detail, within } = group, sign = signOf(group, closed);
+  const { id, title, description, within } = group, sign = signOf(group, closed);
   const turning = <span className="du-conversation-turning"><Icon name="chevronRight" size="xs" /></span>;
   return <h3 className="du-conversation-list-heading" data-sign={sign && true} aria-level={within === undefined ? undefined : 4}>
-    <button type="button" data-heading={id} tabIndex={-1} aria-expanded={!closed} title={sign && [name, detail].filter(Boolean).join("\n")} onClick={onFold} onContextMenu={onMenu}>
+    <button type="button" data-heading={id} tabIndex={-1} aria-expanded={!closed} title={sign && [name, description].filter(Boolean).join("\n")} onClick={onFold} onContextMenu={onMenu}>
       {sign && <span className="du-conversation-row-mark" aria-hidden="true"><Icon name={sign} size="md" />{turning}</span>}
       <span>{title}</span>{closed && holds.length > 0 && <small>{holds.length}</small>}{!sign && turning}
     </button>
@@ -52,9 +52,9 @@ export function Heading({ group, holds, name, closed, say, menuOpen, onFold, onM
 }
 
 /** A project or a room that was looked for. It says the whole name, since nothing around it does, and leads to its own line in the list. */
-export function PlaceLine({ place: { id, detail, icon }, name, holds, query, say, onGo, onCreate }: Pick<HeadingProps, "name" | "holds" | "say" | "onCreate"> & { place: ConversationProject; query: string; onGo: () => void }) {
+export function PlaceLine({ place: { id, description, icon }, name, holds, query, say, onNavigate, onCreate }: Pick<HeadingProps, "name" | "holds" | "say" | "onCreate"> & { place: ConversationProject; query: string; onNavigate: () => void }) {
   return <li className="du-conversation-list-heading du-conversation-list-place" data-sign>
-    <button type="button" data-heading={`project/${id}`} tabIndex={-1} title={[name, detail].filter(Boolean).join("\n")} onClick={onGo}>
+    <button type="button" data-heading={`project/${id}`} tabIndex={-1} title={[name, description].filter(Boolean).join("\n")} onClick={onNavigate}>
       <span className="du-conversation-row-mark" aria-hidden="true"><Icon name={signOf({ kind: "project", of: id, icon }, true)!} size="md" /></span>
       <span><Marked text={name} query={query} /></span>{holds.length > 0 && <small>{holds.length}</small>}
     </button>

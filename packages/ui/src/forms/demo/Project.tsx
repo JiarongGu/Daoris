@@ -73,7 +73,7 @@ export function ProjectDemo() {
         <FormField form={form} name="name" label="项目名称" required success="可以使用">
           {(field) => <TextField {...field.bind} limit={24} placeholder="例如：秋季改版" />}
         </FormField>
-        <FormField form={form} name="slug" label="标识" required hint="用在地址里，建好后不能改">
+        <FormField form={form} name="slug" label="标识" required help="用在地址里，建好后不能改">
           {(field) => <TextField {...field.bind} prefix="work/" spellCheck={false} />}
         </FormField>
         <FormField form={form} name="owner" label="负责人" required>
@@ -110,7 +110,7 @@ export function ProjectDemo() {
         <FormField form={form} name="model" label="默认模型">
           {(field) => <Select {...field.bind} onChange={(value) => value && field.set(value)} options={models} />}
         </FormField>
-        <FormField form={form} name="budget" label="预算上限" hint="可以直接写 80*12">
+        <FormField form={form} name="budget" label="预算上限" help="可以直接写 80*12">
           {(field) => <NumberField {...field.bind} prefix="¥" suffix="/ 月" step={10} min={0} />}
         </FormField>
         <FormField form={form} name="share" label="单日最多用掉">
@@ -147,7 +147,7 @@ export function ProjectDemo() {
       </FormField>
 
       <FormField form={form} name="notify" group>
-        {(field) => <Switch {...field.check} trailing label="需要我处理时提醒" description="只在等你决定的时候出声，完成的事安静地记下来。" />}
+        {(field) => <Switch {...field.check} side label="需要我处理时提醒" description="只在等你决定的时候出声，完成的事安静地记下来。" />}
       </FormField>
       <FormField form={form} name="agree" group>
         {(field) => <Checkbox {...field.check} label="我知道它会用我的账号开始工作" />}

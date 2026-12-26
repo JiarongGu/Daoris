@@ -52,13 +52,13 @@ export interface RunData {
   endedAt?: Moment;
   progress?: { done: number; total: number };
   hold?: Hold;
-  problem?: string;
+  error?: string;
   changes?: { files: number; added: number; removed: number };
   /** 花了多少，写成给人看的字：“18.4 万字”“约 ¥3.2”。 */
   spent?: string;
   unread?: boolean;
   /** 此刻能对它做什么。不给就是宿主给了回调的都能做。 */
-  acts?: readonly RunAct[];
+  actions?: readonly RunAct[];
   /** 它下面同时在跑的后台任务与程序。 */
   background?: number;
 }
@@ -88,7 +88,7 @@ export interface Stage {
   title: string;
   state: "todo" | "now" | "done" | "failed" | "skipped" | "blocked";
   who?: Participant;
-  detail?: string;
+  description?: string;
   startedAt?: Moment;
   endedAt?: Moment;
 }
@@ -132,7 +132,7 @@ export interface BackgroundItem {
   address?: string;
   exitCode?: number;
   restarts?: number;
-  problem?: string;
+  error?: string;
   unread?: boolean;
   load?: { cpu?: number; memory?: string };
 }
@@ -156,11 +156,11 @@ export interface PlaceData {
   kind: "folder" | "worktree" | "container" | "remote" | "cloud";
   name: string;
   /** 路径、机器名、区域。 */
-  detail?: string;
+  description?: string;
   state?: "ready" | "asleep" | "starting" | "busy" | "offline" | "failed";
   /** 选不了的原因。 */
   blocked?: string;
-  problem?: string;
+  error?: string;
   /** 几条要紧的事实：“16 核”“断网”“保留 7 天”。 */
   facts?: readonly string[];
   recommended?: boolean;
@@ -170,7 +170,7 @@ export interface SetupStep {
   id: string;
   title: string;
   state: "todo" | "running" | "done" | "failed" | "skipped";
-  detail?: string;
+  description?: string;
   startedAt?: Moment;
   endedAt?: Moment;
   output?: readonly string[];
@@ -182,7 +182,7 @@ export interface MoveCheck {
   title: string;
   /** ok 照搬；note 需要知道；stop 不解决就搬不了；checking 还在看。 */
   state: "ok" | "note" | "stop" | "checking";
-  detail?: string;
+  description?: string;
   /** 能当场解决时，按钮上写什么。 */
   fix?: string;
 }
@@ -212,7 +212,7 @@ export interface RemoteDevice {
   seenAt?: Moment;
   /** 就是正在用的这一台。 */
   own?: boolean;
-  detail?: string;
+  description?: string;
 }
 
 export interface Pairing {
@@ -230,7 +230,7 @@ export interface LinkState {
   /** 断开之后攒下、还没送出去的话。 */
   queued?: number;
   since?: Moment;
-  problem?: string;
+  error?: string;
 }
 
 /* ---------- 编队 ---------- */
@@ -296,14 +296,14 @@ export interface AlertData {
   read?: boolean;
   /** 到这个时刻再提醒。 */
   snoozedUntil?: Moment;
-  acts?: readonly { id: string; label: string; primary?: boolean; danger?: boolean }[];
+  actions?: readonly { id: string; label: string; primary?: boolean; danger?: boolean }[];
 }
 
 export interface RecoveryOption {
   id: string;
   title: string;
   /** 选它会发生什么，会丢什么。 */
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   recommended?: boolean;
   danger?: boolean;
@@ -315,7 +315,7 @@ export interface RecoveryAttempt {
   at: Moment;
   text: string;
   result: "failed" | "worked" | "running";
-  detail?: string;
+  description?: string;
 }
 
 export interface FailureData {

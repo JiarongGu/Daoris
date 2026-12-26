@@ -83,7 +83,7 @@ export function ConfigFields({ form, disabled, recognize, renderers }: ConfigFie
         if (!event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget?.closest("button")) form.touch(id);
       }}>
         {plain ? body : (
-          <Field label={field.label} description={field.detail} hint={field.hint} error={form.problems[id]} required={field.required} disabled={off} group={several} action={managed && <ManagedMark managed={managed} />}>{body}</Field>
+          <Field label={field.label} description={field.description} help={field.hint} error={form.problems[id]} required={field.required} disabled={off} group={several} actions={managed && <ManagedMark managed={managed} />}>{body}</Field>
         )}
         {plain && managed && <ManagedMark managed={managed} />}
       </div>
@@ -108,7 +108,7 @@ function Editor({ field, value, onChange, disabled, recognize, custom: Custom }:
     case "secret": return <SecretField value={value as string | undefined} onChange={onChange} saved={field.saved} store={field.store} placeholder={field.placeholder} disabled={disabled} recognize={recognize} />;
     case "number": return <NumberField value={typeof value === "number" ? value : null} onChange={(next: number | null) => onChange(next ?? undefined)} min={field.min} max={field.max} />;
     case "choice": return <Select options={field.options ?? []} value={text || null} onChange={(next: string | null) => onChange(next ?? undefined)} placeholder={field.placeholder} disabled={disabled} />;
-    case "switch": return <Switch label={field.label} description={field.detail} checked={value === true} onChange={onChange} disabled={disabled} trailing />;
+    case "switch": return <Switch label={field.label} description={field.description} checked={value === true} onChange={onChange} disabled={disabled} side />;
     case "area": return <TextArea value={text} onChange={onChange} placeholder={field.placeholder} />;
     case "lines": return <TextArea value={Array.isArray(value) ? value.join("\n") : ""} placeholder={field.placeholder} code
       onChange={(next: string) => onChange(next === "" ? [] : next.split("\n"))} />;
@@ -164,7 +164,7 @@ export interface FormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
-  detail?: ReactNode;
+  description?: ReactNode;
   fields: readonly FieldSpec[];
   submitLabel: string;
   /** 返回 Promise 时窗口留着，失败把原因写在下面，填过的都还在。 */
@@ -181,7 +181,7 @@ export function FormDialog(props: FormDialogProps) {
   return <FormSheet key={round} {...props} />;
 }
 
-function FormSheet({ open, onOpenChange, title, detail, fields, submitLabel, onSubmit, recognize, children }: FormDialogProps) {
+function FormSheet({ open, onOpenChange, title, description, fields, submitLabel, onSubmit, recognize, children }: FormDialogProps) {
   const words = useAccessWords(), form = useConfigForm({ fields }), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string>();
   const send = (values: FieldValues) => {
     setProblem(undefined);
@@ -190,7 +190,7 @@ function FormSheet({ open, onOpenChange, title, detail, fields, submitLabel, onS
     void (async () => onSubmit(values))().then(() => { setBusy(false); onOpenChange(false); }, (error: unknown) => { setBusy(false); setProblem(reasonOf(error, words.failed)); });
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={detail} width="sm" busy={busy} onSubmit={() => form.submit(send)}
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} width="sm" busy={busy} onSubmit={() => form.submit(send)}
       footer={<><DialogClose><Button disabled={busy}>{words.common.cancel}</Button></DialogClose><Button type="submit" variant="solid" busy={busy}>{submitLabel}</Button></>}>
       <div className="du-identity-fields">
         {children}

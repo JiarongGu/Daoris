@@ -22,10 +22,10 @@ type Row = Table["rows"][number];
 
 /** 对话里能画的查找结果和网址，在旁边也照样画。 */
 function Found({ outputs, shown }: { outputs: readonly ToolOutput[]; shown: OutputShown }) {
-  const { handlers: { onOpenFile, onOpenUrl } } = useOutputParts();
+  const { handlers: { onOpenFile, onOpenLink } } = useOutputParts();
   return (
-    <div className="du-outputs-found du-conversation" tabIndex={shown.look === "reader" ? 0 : undefined}>
-      {outputs.map((output, at) => <ToolOutputView key={at} output={output} live={shown.live && at === outputs.length - 1} {...(onOpenFile ? { onOpenTarget: (path: string) => onOpenFile(path, undefined, shown.item) } : {})} {...(onOpenUrl ? { onLink: (url: string) => onOpenUrl(url, shown.item) } : {})} />)}
+    <div className="du-outputs-found du-conversation" tabIndex={shown.variant === "reader" ? 0 : undefined}>
+      {outputs.map((output, at) => <ToolOutputView key={at} output={output} live={shown.live && at === outputs.length - 1} {...(onOpenFile ? { onOpenTarget: (path: string) => onOpenFile(path, undefined, shown.item) } : {})} {...(onOpenLink ? { onOpenLink: (url: string) => onOpenLink(url, shown.item) } : {})} />)}
     </div>
   );
 }
@@ -33,7 +33,7 @@ function Found({ outputs, shown }: { outputs: readonly ToolOutput[]; shown: Outp
 export interface OutputContentViewProps {
   item: OutputItem;
   content: OutputContent;
-  look?: OutputShown["look"];
+  variant?: OutputShown["variant"];
   /** 摘录最多几行高。 */
   lines?: number;
   /** 地方小，收起部件自己的工具栏。 */
@@ -45,7 +45,7 @@ export interface OutputContentViewProps {
 
 // 按摘录的高度预算给出整行，最后一行不用隔着底栏读。
 function tableHeight(lines: number) {
-  const row = rowHeights[emptyView.density];
+  const row = rowHeights[emptyView.rowHeight];
   return headHeight + Math.max(1, Math.floor((lines * 24 - headHeight) / row)) * row;
 }
 
@@ -55,39 +55,39 @@ function TableContent({ label, content: { columns, rows }, height }: { label: st
   return <DataTable<Row> label={label} columns={shown} rows={rows} rowKey={(row) => keys.get(row) ?? ""} height={height} />;
 }
 
-function Drawn({ item, content, look = "reader", lines = 12, tight, file, onFile }: OutputContentViewProps) {
-  const { handlers: { onOpenFile, onOpenUrl } } = useOutputParts();
+function Drawn({ item, content, variant = "reader", lines = 12, tight, file, onFile }: OutputContentViewProps) {
+  const { handlers: { onOpenFile, onOpenLink } } = useOutputParts();
   const { open } = useOutputs();
-  const reader = look === "reader", live = isLive(item);
+  const reader = variant === "reader", live = isLive(item);
   const toFile = onOpenFile && ((place: FilePlace) => onOpenFile(place.path, place.line, item));
-  const toUrl = onOpenUrl && ((url: string) => onOpenUrl(url, item));
+  const toUrl = onOpenLink && ((url: string) => onOpenLink(url, item));
   switch (content.type) {
     case "terminal": return (
-      <TerminalView {...(content.buffer ? { buffer: content.buffer } : { text: content.text ?? "" })} variant="bare" size="small" state={live ? "running" : "idle"} label={item.title}
-        toolbar={reader && !tight ? true : "over"} {...(reader ? {} : { fit: lines })} onOpenFile={toFile} onOpenUrl={toUrl} />
+      <TerminalView {...(content.buffer ? { buffer: content.buffer } : { text: content.text ?? "" })} variant="bare" size="sm" state={live ? "running" : "idle"} label={item.title}
+        toolbar={reader && !tight ? true : "over"} {...(reader ? {} : { fit: lines })} onOpenFile={toFile} onOpenLink={toUrl} />
     );
     case "code": return reader
-      ? <CodeView value={content.text} path={content.path} language={content.language} variant="bare" size="small" toolbar={!tight} label={item.title} />
-      : <div className="du-outputs-clip" style={{ maxHeight: lines * 18 + 16 }}><CodeView value={content.text} path={content.path} language={content.language} variant="bare" size="small" toolbar={false} stickyScope={false} label={item.title} /></div>;
+      ? <CodeView value={content.text} path={content.path} language={content.language} variant="bare" size="sm" toolbar={!tight} label={item.title} />
+      : <div className="du-outputs-clip" style={{ maxHeight: lines * 18 + 16 }}><CodeView value={content.text} path={content.path} language={content.language} variant="bare" size="sm" toolbar={false} stickyScope={false} label={item.title} /></div>;
     case "markdown": return (
       <div className={reader ? "du-outputs-paper" : "du-outputs-paper du-outputs-clip"} tabIndex={0} role="region" aria-label={item.title} style={reader ? undefined : { maxHeight: lines * 22 }}>
-        <Markdown text={content.text} {...(content.breaks ? spoken : filed)} streaming={live} headingShift={2} onLink={(href, event) => { if (onOpenUrl) { event.preventDefault(); onOpenUrl(href, item); } }} />
+        <Markdown text={content.text} {...(content.breaks ? spoken : filed)} streaming={live} headingShift={2} onOpenLink={(href, event) => { if (onOpenLink) { event.preventDefault(); onOpenLink(href, item); } }} />
       </div>
     );
     case "table": return <TableContent label={item.title} content={content} height={reader ? "fill" : tableHeight(lines)} />;
     case "image": return reader
-      ? <ZoomPane src={content.src} alt={content.alt} width={content.width} height={content.height} tone="plain" toolbar={!tight} />
+      ? <ZoomPane src={content.src} alt={content.alt} width={content.width} height={content.height} variant="plain" toolbar={!tight} />
       : <Picture src={content.src} alt={content.alt} width={content.width} height={content.height} fit="contain" style={{ maxHeight: lines * 24 }} onOpen={() => open(item.id)} />;
     case "changes": {
       if (!reader) return <ChangeFiles changes={content.files.map(({ path, additions, deletions }) => ({ path, added: additions, removed: deletions }))} onReview={(path) => open(item.id, path)} onAll={() => open(item.id)} />;
       const at = content.files.find((one) => one.path === file) ?? content.files[0];
       return (
-        <ChangeReview files={content.files} size="small" defaultLayout="focus" current={at?.id ?? ""} onCurrentChange={(id) => { const next = content.files.find((one) => one.id === id); if (next) onFile?.(next.path); }}
+        <ChangeReview files={content.files} size="sm" defaultLayout="focus" current={at?.id ?? ""} onCurrentChange={(id) => { const next = content.files.find((one) => one.id === id); if (next) onFile?.(next.path); }}
           onOpenFile={onOpenFile && ((one) => onOpenFile(one.path, undefined, item))} />
       );
     }
-    case "found": return <Found outputs={content.outputs} shown={{ item, look, live }} />;
-    case "custom": return <>{content.render({ item, look, live })}</>;
+    case "found": return <Found outputs={content.outputs} shown={{ item, variant, live }} />;
+    case "custom": return <>{content.render({ item, variant, live })}</>;
   }
 }
 

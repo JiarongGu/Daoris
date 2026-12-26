@@ -76,7 +76,7 @@ export function SelectionAsk({ target, rect, actions = [], onAsk, onAnnotate, on
               event.preventDefault();
               if (text.trim()) void send({ text: text.trim(), targets: [target] });
             }} />
-          {act.problem && <p role="alert">{act.problem}</p>}
+          {act.error && <p role="alert">{act.error}</p>}
           <div className="du-artifacts-ask-foot">
             {actions.slice(0, 3).map((action) => <Button key={action.id} size="xs" variant="soft" disabled={act.busy} onClick={() => quick(action)}>{action.label}</Button>)}
             <IconButton icon="arrowUp" label={t.ask.send} shortcut="enter" variant="solid" size="sm" round busy={act.busy} disabled={!text.trim()} onClick={() => void send({ text: text.trim(), targets: [target] })} />
@@ -106,7 +106,7 @@ export interface RevisionComposerProps {
   onChange?: ((text: string) => void) | undefined;
   onSubmit: (request: RevisionRequest) => unknown;
   /** 助手正在改。这时仍能继续写，发送会排队。 */
-  working?: boolean | undefined;
+  busy?: boolean | undefined;
   onStop?: (() => unknown) | undefined;
   /** 点选元素的开关。 */
   picking?: boolean | undefined;
@@ -122,10 +122,10 @@ export interface RevisionComposerProps {
 }
 
 /** 工作台底部的修改请求：写一句话，附上选中的几处。 */
-export function RevisionComposer({ targets = [], onRemoveTarget, onRevealTarget, value, onChange, onSubmit, working, onStop, picking, onPickingChange, suggestions = [], placeholder, tools, disabledReason, className }: RevisionComposerProps) {
+export function RevisionComposer({ targets = [], onRemoveTarget, onRevealTarget, value, onChange, onSubmit, busy, onStop, picking, onPickingChange, suggestions = [], placeholder, tools, disabledReason, className }: RevisionComposerProps) {
   const t = useArtifactWords(), [text, setText] = useControlled(value, "", onChange), draft = useMemo(() => draftOf(text), [text]), still = Boolean(disabledReason);
   return (
-    <Composer variant="inline" className={className} label={t.ask.whole} draft={draft} onDraftChange={(next) => setText(draftText(next))} activity={working ? "running" : "idle"} onStop={onStop && (() => { void onStop(); })} disabled={still}
+    <Composer variant="inline" className={className} label={t.ask.whole} draft={draft} onDraftChange={(next) => setText(draftText(next))} activity={busy ? "running" : "idle"} onStop={onStop && (() => { void onStop(); })} disabled={still}
       onSubmit={({ text: said }) => onSubmit({ text: said, targets: [...targets] }) as Handled}>
       <ComposerBox>
         {targets.length > 0 && (
@@ -137,7 +137,7 @@ export function RevisionComposer({ targets = [], onRemoveTarget, onRevealTarget,
         <ComposerBar end={<SendControl ways={queueOnly} />} start={<>
           {onPickingChange && <IconButton icon="target" label={picking ? t.ask.pickingStop : t.ask.pick} pressed={picking} tone={picking ? "accent" : "neutral"} size="sm" disabled={still} onClick={() => onPickingChange(!picking)} />}
           {tools}
-          {!text && !working && !still && suggestions.map((idea) => <Button key={idea} size="xs" variant="soft" onClick={() => setText(idea)}>{idea}</Button>)}
+          {!text && !busy && !still && suggestions.map((idea) => <Button key={idea} size="xs" variant="soft" onClick={() => setText(idea)}>{idea}</Button>)}
         </>} />
       </ComposerBox>
       <ComposerFoot />
@@ -167,7 +167,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
   if (revisions.length === 0) return <p className="du-artifacts-quiet">{t.revision.none}</p>;
   return (
     <ol className={cx("du-artifacts-revisions", className)} aria-live="polite">
-      {act.problem && <li role="alert" className="du-artifacts-revisions-problem">{act.problem}</li>}
+      {act.error && <li role="alert" className="du-artifacts-revisions-problem">{act.error}</li>}
       {revisions.map((revision) => (
         <li key={revision.id} data-status={revision.status}>
           <span className="du-artifacts-revisions-mark"><Icon name={revisionIcons[revision.status]} size="sm" label={t.revision[revision.status]} /></span>
@@ -175,7 +175,7 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
             <p>{revision.text}</p>
             {revision.targets.length > 0 && <div className="du-artifacts-revisions-targets">{revision.targets.map((target) => <TargetChip key={target.id} target={target} onReveal={onRevealTarget && (() => onRevealTarget(target))} />)}</div>}
             {revision.status === "working" ? <small className="du-artifacts-shimmer">{revision.reply ?? t.revision.working}</small>
-              : (revision.problem ?? revision.reply) && <small data-problem={revision.status === "failed" || undefined}>{revision.problem ?? revision.reply}</small>}
+              : (revision.error ?? revision.reply) && <small data-problem={revision.status === "failed" || undefined}>{revision.error ?? revision.reply}</small>}
             <div className="du-artifacts-revisions-foot">
               {revision.at !== undefined && <Timestamp at={revision.at} />}
               {revision.status === "done" && revision.versionId && onOpenVersion && <Button size="xs" variant="ghost" onClick={() => onOpenVersion(revision.versionId ?? "")}>{t.revision.open}</Button>}
@@ -193,14 +193,14 @@ export function RevisionList({ revisions, onCancel, onRetry, onUndo, onOpenVersi
 export interface RegionPickerProps {
   /** 打开时盖在内容上，光标变成十字。 */
   active: boolean;
-  onPick: (area: Area) => void;
+  onSelect: (area: Area) => void;
   onCancel: () => void;
 }
 
 const middle: Area = { x: 0.35, y: 0.35, width: 0.3, height: 0.3 };
 
 /** 在画面上框一块。鼠标拖；键盘按回车先放一个框，方向键挪，Shift 加方向键改大小，再按回车选定。 */
-export function RegionPicker({ active, onPick, onCancel }: RegionPickerProps) {
+export function RegionPicker({ active, onSelect, onCancel }: RegionPickerProps) {
   const t = useArtifactWords();
   const box = useRef<HTMLDivElement>(null);
   const from = useRef<{ x: number; y: number }>(undefined);
@@ -218,15 +218,15 @@ export function RegionPicker({ active, onPick, onCancel }: RegionPickerProps) {
         from.current = undefined;
         if (!next) return;
         // 只点了一下，当作在那一处放一个小框。
-        if (next.width < 0.01 && next.height < 0.01) onPick({ x: Math.max(0, next.x - 0.04), y: Math.max(0, next.y - 0.04), width: Math.min(0.08, 1 - next.x), height: Math.min(0.08, 1 - next.y) });
-        else onPick(next);
+        if (next.width < 0.01 && next.height < 0.01) onSelect({ x: Math.max(0, next.x - 0.04), y: Math.max(0, next.y - 0.04), width: Math.min(0.08, 1 - next.x), height: Math.min(0.08, 1 - next.y) });
+        else onSelect(next);
       }}
       onPointerCancel={() => { from.current = undefined; setArea(undefined); }}
       onKeyDown={(event) => {
         const step = 0.02;
         const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
         if (event.key === "Escape") onCancel();
-        else if (event.key === "Enter" || event.key === " ") { if (area) onPick(area); else setArea(middle); }
+        else if (event.key === "Enter" || event.key === " ") { if (area) onSelect(area); else setArea(middle); }
         else if (move) setArea(area ? nudgeArea(area, move[0] ?? 0, move[1] ?? 0, event.shiftKey) : middle);
         else return;
         event.preventDefault();

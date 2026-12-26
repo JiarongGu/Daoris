@@ -66,16 +66,16 @@ export interface TerminalViewProps extends TerminalSource {
   /** 给了，文件位置就能点。 */
   onOpenFile?: (place: FilePlace) => void;
   /** 不给就在浏览器里打开。 */
-  onOpenUrl?: (url: string) => void;
+  onOpenLink?: (url: string) => void;
   /** 给了 `buffer` 时不写也能清空。 */
   onClear?: () => void;
   onExport?: (text: string) => void;
   /** 前面还有没载入的输出。 */
   earlier?: { count?: number; busy?: boolean; onLoad: () => void };
   onStop?: () => void | Promise<unknown>;
-  extras?: ReactNode;
+  end?: ReactNode;
   /** 输出下面的一行，例如 `CommandInput`。 */
-  foot?: ReactNode;
+  footer?: ReactNode;
   emptyLabel?: string;
   emptyHint?: ReactNode;
   label?: string;
@@ -108,15 +108,15 @@ export function useTerminalReading({ buffer, text, start }: TerminalSource, opti
 
 export function TerminalView(props: TerminalViewProps) {
   const {
-    title, command, state = "idle", status, size = "medium", variant = "frame", toolbar = true, fit, lineNumbers = false, onOpenFile, onOpenUrl,
-    onExport, earlier, onStop, extras, foot, emptyLabel, emptyHint, label, className, style, ref,
+    title, command, state = "idle", status, size = "md", variant = "frame", toolbar = true, fit, lineNumbers = false, onOpenFile, onOpenLink,
+    onExport, earlier, onStop, end, footer, emptyLabel, emptyHint, label, className, style, ref,
   } = props;
   const words = useWords();
   const reading = useTerminalReading(props, { follow: props.defaultFollow, wrap: props.defaultWrap }, props.reading);
   useSyncExternalStore(reading.subscribe, reading.snapshot, reading.snapshot);
   const [timesOn, setTimes] = useControlled(props.timestamps, props.defaultTimestamps ?? false, props.onTimestampsChange);
   const frame = useRef<HTMLElement>(null);
-  const { buffer, rows, finder, problems, finding, following, unread, expanded, wrap, filter } = reading;
+  const { buffer, rows, finder, problems, finding, following, unread, enlarged, wrap, filter } = reading;
   const { count, empty } = buffer;
   const times = timesOn && buffer.timed;
   const running = state === "running";
@@ -152,12 +152,12 @@ export function TerminalView(props: TerminalViewProps) {
   }, [reading, problems, finding, finder.matches, buffer.version, rows.width, rows.count, filter]);
 
   // 几行就看得完的，留一个复制就够。
-  const long = !fit || reading.foot > 0 || count > 8 || expanded || finding;
+  const long = !fit || reading.foot > 0 || count > 8 || enlarged || finding;
   const copyLabel = reading.span ? words.copySelected : words.copyAll;
   const copying = <CopyButton size={toolbar === "over" ? "xs" : "sm"} value={() => reading.text(reading.span)} label={copyLabel} disabled={empty} />;
   const searching = <IconButton size={toolbar === "over" ? "xs" : "sm"} icon="search" label={words.findInOutput} shortcut="mod+f" pressed={finding} onClick={() => finding ? closeFind() : openFind()} />;
-  const growing = !!fit && (reading.foot > 0 || expanded)
-    && <IconButton size={toolbar === "over" ? "xs" : "sm"} icon={expanded ? "shrink" : "expand"} label={expanded ? words.collapse : words.expandOutput} onClick={() => reading.expand(!expanded)} />;
+  const growing = !!fit && (reading.foot > 0 || enlarged)
+    && <IconButton size={toolbar === "over" ? "xs" : "sm"} icon={enlarged ? "shrink" : "expand"} label={enlarged ? words.collapse : words.expandOutput} onClick={() => reading.expand(!enlarged)} />;
   const only = (id: string, name: string, one: TerminalFilter): MenuEntry => ({ id, label: name, checked: filter === one, onSelect: () => reading.show(filter === one ? "all" : one) });
   const clear = props.onClear ?? (props.buffer ? () => buffer.clear() : undefined);
   const options = (): MenuEntryList => [
@@ -177,7 +177,7 @@ export function TerminalView(props: TerminalViewProps) {
   return (
     <section
       ref={frame} className={cx("du-developer-frame", "du-developer-terminal", className)} data-size={size} data-variant={variant} data-wrap={wrap || undefined}
-      data-fit={fit ? (expanded ? "whole" : "") : undefined} style={{ "--du-developer-fit": fit, ...style } as CSSProperties} aria-label={said} onKeyDown={press}
+      data-fit={fit ? (enlarged ? "whole" : "") : undefined} style={{ "--du-developer-fit": fit, ...style } as CSSProperties} aria-label={said} onKeyDown={press}
     >
       {toolbar === true && (
         <header className="du-developer-toolbar">
@@ -197,7 +197,7 @@ export function TerminalView(props: TerminalViewProps) {
               </span>
             )}
             {!empty && <>{long && searching}{copying}{growing}{long && <MenuButton label={words.viewOptions} entries={options()} />}</>}
-            {extras}
+            {end}
             {onStop && running && <Button size="sm" tone="danger" icon="stop" action={onStop}>{words.stop}</Button>}
           </div>
         </header>
@@ -205,7 +205,7 @@ export function TerminalView(props: TerminalViewProps) {
       {finding && (
         <FindBar
           find={{ query: finder.query, at: reading.position, asked: reading.asked, change: (part) => reading.ask(part) }}
-          result={{ matches: finder.matches, capped: finder.capped, problem: finder.problem }}
+          result={{ matches: finder.matches, capped: finder.capped, error: finder.error }}
           onStep={(way) => reading.step(way)} onClose={closeFind} placeholder={words.findInOutput}
         >
           <IconButton size="xs" icon="filter" label={words.onlyMatches} pressed={reading.onlyMatches} onClick={() => reading.showMatches(!reading.onlyMatches)} />
@@ -226,7 +226,7 @@ export function TerminalView(props: TerminalViewProps) {
         <Empty icon={running ? undefined : "terminal"} busy={running} title={emptyLabel ?? (running ? words.waitingOutput : words.noOutput)} description={emptyHint} />
       ) : (
         <div className="du-developer-body">
-          <TerminalText reading={reading} label={said} lineNumbers={lineNumbers} times={times} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />
+          <TerminalText reading={reading} label={said} lineNumbers={lineNumbers} times={times} onOpenFile={onOpenFile} onOpenLink={onOpenLink} />
           <Ruler count={rows.count} marks={marks} onJump={(index) => reading.goRow(index)} />
           {rows.count === 0 && <div className="du-developer-term-none">{words.nothingLeft}</div>}
           {toolbar === "over" && <div className="du-developer-tools du-developer-term-over">{long && searching}{copying}{growing}</div>}
@@ -235,7 +235,7 @@ export function TerminalView(props: TerminalViewProps) {
           )}
         </div>
       )}
-      {foot}
+      {footer}
     </section>
   );
 }

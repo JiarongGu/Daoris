@@ -12,14 +12,14 @@ export const actIcon: Record<RunAct, IconName> = {
 };
 
 /** 每个动作对应哪个回调。宿主没给的就没有。 */
-export function runActs(run: Pick<RunData, "id" | "acts">, on: RunHandlers): Partial<Record<RunAct, () => Handled>> {
+export function runActs(run: Pick<RunData, "id" | "actions">, on: RunHandlers): Partial<Record<RunAct, () => Handled>> {
   const all: Record<RunAct, ((id: string) => Handled) | undefined> = {
     start: on.onStart, pause: on.onPause && ((id) => on.onPause!(id, "step")), resume: on.onResume && ((id) => on.onResume!(id)), stop: on.onStop,
     "take-over": on.onTakeOver, "give-back": on.onGiveBack, move: on.onMove, switch: on.onSwitch, retry: on.onRetry, archive: on.onArchive,
   };
   const out: Partial<Record<RunAct, () => Handled>> = {};
   for (const [act, handler] of Object.entries(all) as [RunAct, ((id: string) => Handled) | undefined][]) {
-    if (handler && (run.acts?.includes(act) ?? true)) out[act] = () => handler(run.id);
+    if (handler && (run.actions?.includes(act) ?? true)) out[act] = () => handler(run.id);
   }
   return out;
 }
@@ -30,13 +30,13 @@ const lead: readonly RunAct[] = ["give-back", "resume", "start", "retry", "pause
 export interface RunControlsProps extends RunHandlers {
   run: RunData;
   /** full 带字，用在会话头部；compact 只有图标，用在列表里。 */
-  look?: "full" | "compact";
+  variant?: "full" | "compact";
   /** 和别处共用一份“正在进行”。列表里的一行用它。 */
   acting?: Acting;
 }
 
-export function RunControls({ run, look = "full", acting, ...on }: RunControlsProps) {
-  const words = useWords(), own = useAct(), act = acting ?? own, full = look === "full";
+export function RunControls({ run, variant = "full", acting, ...on }: RunControlsProps) {
+  const words = useWords(), own = useAct(), act = acting ?? own, full = variant === "full";
   const acts = runActs(run, on), first = lead.find((one) => acts[one] && (one !== "switch" || run.phase === "limited"));
   const press = (one: RunAct) => act.run(one, acts[one]!);
   const beside = full && acts["take-over"] && first !== "give-back";
@@ -64,10 +64,10 @@ export function RunControls({ run, look = "full", acting, ...on }: RunControlsPr
       <IconButton size={size} variant={full ? "outline" : "ghost"} icon="more" label={words.more} busy={waiting && act.busy !== first && act.busy !== "take-over"} />} />
   );
   return (
-    <div className="du-operations du-operations-controls" data-look={look}>
+    <div className="du-operations du-operations-controls" data-variant={variant}>
       {answer && (full ? <Button size={size} variant="solid" icon="chat" onClick={() => answer(run.id)}>{words.answer}</Button> : <IconButton size={size} icon="chat" tone="accent" label={words.answer} onClick={() => answer(run.id)} />)}
       {full && main && more ? <ButtonGroup label={words.controls} attached={false}>{main}{beside && <Button size={size} icon="keyboard" busy={act.busy === "take-over"} disabled={waiting && act.busy !== "take-over"} hint={words.actDetails["take-over"]} onClick={() => press("take-over")}>{words.acts["take-over"]}</Button>}{menu}</ButtonGroup> : <>{main}{menu}</>}
-      {!acting && act.problem && <Problem onClose={act.clear}>{act.problem}</Problem>}
+      {!acting && act.error && <Problem onClose={act.clear}>{act.error}</Problem>}
     </div>
   );
 }

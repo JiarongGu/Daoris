@@ -69,8 +69,8 @@ export function AccountList({ providers, accounts, onEvent, onOpen, children, ti
   const ready = accounts.filter((account) => account.enabled !== false && usable(account.state)).length;
   const waiting = accounts.filter((account) => account.enabled !== false && needsPerson(account.state)).length;
   return (
-    <Panel title={title ?? w.title} detail={detail ?? (accounts.length ? w.summary(accounts.length, ready, waiting) : undefined)}
-      aside={accounts.length > 0 && <Button size="sm" icon="plus" busy={report.busy("add")} onClick={() => report.send({ type: "add" }, "add")}>{w.add}</Button>}>
+    <Panel title={title ?? w.title} description={detail ?? (accounts.length ? w.summary(accounts.length, ready, waiting) : undefined)}
+      actions={accounts.length > 0 && <Button size="sm" icon="plus" busy={report.busy("add")} onClick={() => report.send({ type: "add" }, "add")}>{w.add}</Button>}>
       <Trouble of={report} at="add" />
       {accounts.length === 0 && <Empty art="plug" title={w.empty} description={w.emptyDetail} actions={<Button variant="solid" icon="plus" busy={report.busy("add")} onClick={() => report.send({ type: "add" }, "add")}>{w.addFirst}</Button>} />}
       {used.map((provider) => <ProviderAccounts key={provider.id} provider={provider} accounts={accounts.filter((account) => account.provider === provider.id)} report={report} menu={menu}>{children}</ProviderAccounts>)}
@@ -96,10 +96,10 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
           const { id } = account, state = shownState(account), step = nextStep(state), event = step && stepEvent(account, step), entries = menu(account, at, accounts.length), extra = children?.(account);
           return (
             <Item key={id} {...order.item(at)} quiet={state === "off"}
-              lead={accounts.length > 1 && (may(account, "move") ? <Grip {...order.handle(at)} /> : <span className="du-identity-nogrip" />)}
+              start={accounts.length > 1 && (may(account, "move") ? <Grip {...order.handle(at)} /> : <span className="du-identity-nogrip" />)}
               title={may(account, "rename") ? <InlineEdit value={account.name} label={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", account: id, name: next }, id) : false)} /> : <span>{account.name}</span>}
               tags={<>{account.owner && <Badge size="sm" icon="people">{account.owner}</Badge>}{account.managed && <ManagedMark managed={account.managed} />}</>}
-              detail={[account.handle && <Handle>{account.handle}</Handle>, account.method, account.plan, !!account.using && w.using(account.using)]}
+              description={[account.handle && <Handle>{account.handle}</Handle>, account.method, account.plan, !!account.using && w.using(account.using)]}
               below={<><AccountNote account={account} />{extra && state !== "off" && <div className="du-identity-item-extra">{extra}</div>}<Trouble of={report} at={id} /></>}
               side={<>
                 <LinkStatus state={state} size="sm" />
@@ -116,11 +116,11 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
 
 /** 要紧的一句：为什么不能用、什么时候恢复、有多少工作在等。好好的就什么都不说。 */
 function AccountNote({ account }: { account: Account }) {
-  const words = useAccessWords(), w = words.accounts, { state, problem, freeAt, expiresAt, waiting } = account;
+  const words = useAccessWords(), w = words.accounts, { state, error, freeAt, expiresAt, waiting } = account;
   if (account.enabled === false) return null;
   return (
     <>
-      {problem && <ProblemText problem={problem} tone={problemTone(state)} />}
+      {error && <ProblemText error={error} tone={problemTone(state)} />}
       {state === "limited" && freeAt !== undefined && <span className="du-identity-note">{w.freeAt} <Timestamp at={freeAt} /></span>}
       {state === "expiring" && expiresAt !== undefined && <span className="du-identity-note">{w.expiresAt} <Timestamp at={expiresAt} /></span>}
       {!!waiting && !usable(state) && <span className="du-identity-note" data-tone="warning">{words.reconnect.waiting(waiting)}</span>}
@@ -160,7 +160,7 @@ export function AccountDetail({ provider, account, onEvent, children }: AccountD
         ...(account.method ? [{ term: w.method, value: account.method }] : []),
         ...(account.owner ? [{ term: w.owner, value: account.owner }] : []),
         ...(account.managed ? [{ term: w.managed, value: <ManagedMark managed={account.managed} /> }] : []),
-        ...(account.expiresAt !== undefined ? [{ term: w.expires, value: <Timestamp at={account.expiresAt} look="date" /> }] : []),
+        ...(account.expiresAt !== undefined ? [{ term: w.expires, value: <Timestamp at={account.expiresAt} format="date" /> }] : []),
         ...(account.checkedAt !== undefined ? [{ term: w.checked, value: <Timestamp at={account.checkedAt} /> }] : []),
         ...(account.facts ?? []),
       ]} />

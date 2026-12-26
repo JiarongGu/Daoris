@@ -31,9 +31,9 @@ export interface AssetBoardProps {
   tile?: number;
   fit?: "cover" | "contain";
 
-  selectedIds?: readonly string[];
-  defaultSelectedIds?: readonly string[];
-  onSelectionChange?: (ids: readonly string[]) => void;
+  selected?: readonly string[];
+  defaultSelected?: readonly string[];
+  onSelectedChange?: (ids: readonly string[]) => void;
 
   onOpen?: (entry: FileEntry) => void;
   onRemove?: (entries: readonly FileEntry[]) => void;
@@ -81,7 +81,7 @@ export function AssetBoard(props: AssetBoardProps) {
   /* 拖动途中外面加减了素材，草稿就作废。 */
   const usable = draft !== null && draft.length === order.length && draft.every((id) => byId.has(id));
   const shown = usable ? draft : order;
-  const selection = useFileSelection({ order, selectedIds: props.selectedIds, defaultSelectedIds: props.defaultSelectedIds, onSelectionChange: props.onSelectionChange });
+  const selection = useFileSelection({ order, selected: props.selected, defaultSelected: props.defaultSelected, onSelectedChange: props.onSelectedChange });
   const current = focusId !== null && byId.has(focusId) ? focusId : (shown[0] ?? null);
   const full = max !== undefined && entries.length >= max;
 

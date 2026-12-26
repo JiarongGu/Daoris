@@ -18,14 +18,14 @@ export interface ExtentNoteProps {
   /** 还在写。 */
   live?: boolean;
   /** 载入全部没成的原因。 */
-  problem?: string | undefined;
+  error?: string | undefined;
 }
 
 /** 一行说明：已展示多少、总共多少、完整结果在哪里。前面的小刻度画出看到的是哪一段。 */
-export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, problem }: ExtentNoteProps) {
+export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, error }: ExtentNoteProps) {
   const words = useWords();
   const cut = isCut(extent);
-  if (!extent && !place && !problem) return null;
+  if (!extent && !place && !error) return null;
   const share = extent?.total ? Math.max(0.06, Math.min(1, extent.shown / extent.total)) : undefined;
   const tail = extent?.part === "tail";
   return (
@@ -45,8 +45,8 @@ export function ExtentNote({ extent, place, onOpenPlace, onWhole, busy, live, pr
           <CopyButton value={place} size="xs" label={words.copyPlace} />
         </span>
       )}
-      {problem && <InlineMessage tone="danger">{problem}</InlineMessage>}
-      {cut && !extent?.dropped && (onWhole ? <Button size="xs" variant="soft" icon="unfold" busy={busy} onClick={() => void onWhole()}>{problem ? words.retry : busy ? words.wholeBusy : words.whole}</Button> : live && <span className="du-outputs-quiet">{words.wholeAfter}</span>)}
+      {error && <InlineMessage tone="danger">{error}</InlineMessage>}
+      {cut && !extent?.dropped && (onWhole ? <Button size="xs" variant="soft" icon="unfold" busy={busy} onClick={() => void onWhole()}>{error ? words.retry : busy ? words.wholeBusy : words.whole}</Button> : live && <span className="du-outputs-quiet">{words.wholeAfter}</span>)}
     </div>
   );
 }

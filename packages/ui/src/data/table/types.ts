@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "../../foundation/utils.ts";
 
 export type CellValue = string | number | boolean | Date | null | undefined;
-export type Density = "compact" | "cozy" | "roomy";
+export type RowHeight = "sm" | "md" | "lg";
 export type SortDirection = "asc" | "desc";
 export type PinSide = "left" | "right";
 
@@ -19,7 +19,7 @@ export interface DataTableView {
   /** "none" 表示取消列自己声明的固定。 */
   pins: Record<string, PinSide | "none">;
   groupBy: string | null;
-  density: Density;
+  rowHeight: RowHeight;
 }
 
 export interface CellContext { active: boolean; selected: boolean; width: number }

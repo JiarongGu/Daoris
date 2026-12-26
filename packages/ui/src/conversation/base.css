@@ -4,17 +4,17 @@
   --du-conversation-shadow: 0 0 0 1px color-mix(in srgb, var(--du-ink) 9%, transparent), var(--du-shadow-3);
 }
 /* 权重都是零，所以一个组件给自己里面改一档高度时，写一个类名就够。 */
-:where(:root, [data-theme], [data-density], [data-text-size], .du-conversation[data-size="medium"]) {
+:where(:root, [data-theme], [data-density], [data-text-size], .du-conversation[data-size="md"]) {
   --du-conversation-small: var(--du-text-xs); --du-conversation-text: var(--du-text-sm); --du-conversation-read: var(--du-text-md); --du-conversation-lead: var(--du-leading);
   --du-conversation-control: var(--du-control-sm); --du-conversation-row: var(--du-row-md);
   --du-conversation-pad: var(--du-space-3); --du-conversation-gap: var(--du-space-5); --du-conversation-measure: 672px;
 }
-:where(.du-conversation[data-size="small"]) {
+:where(.du-conversation[data-size="sm"]) {
   --du-conversation-small: var(--du-text-xs); --du-conversation-text: var(--du-text-xs); --du-conversation-read: var(--du-text-sm); --du-conversation-lead: var(--du-leading);
   --du-control-sm: var(--du-control-xs); --du-conversation-control: var(--du-control-xs); --du-conversation-row: var(--du-row-sm);
   --du-conversation-pad: var(--du-space-2); --du-conversation-gap: var(--du-space-4); --du-conversation-measure: 574px;
 }
-:where(.du-conversation[data-size="large"]) {
+:where(.du-conversation[data-size="lg"]) {
   --du-conversation-small: var(--du-text-sm); --du-conversation-text: var(--du-text-md); --du-conversation-read: var(--du-text-lg); --du-conversation-lead: var(--du-leading);
   --du-control-sm: var(--du-control-md); --du-conversation-control: var(--du-control-md); --du-conversation-row: var(--du-row-lg);
   --du-conversation-pad: var(--du-space-4); --du-conversation-gap: var(--du-space-6); --du-conversation-measure: 728px;

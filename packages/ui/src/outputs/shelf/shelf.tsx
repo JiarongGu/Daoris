@@ -38,7 +38,7 @@ export interface ShelfGroup {
   /** 整组一共改了几行，写在标题里。 */
   stat?: { added: number; removed: number } | undefined;
   /** 标题右边直接能按的。 */
-  acts?: ShelfActList;
+  actions?: ShelfActList;
   /** 组里最后的一句，例如还有什么没能列出来。 */
   note?: string | undefined;
 }
@@ -63,13 +63,13 @@ function Group({ group, apart, opens, current, last, open, turn, extent }: {
   group: ShelfGroup; apart: ReadonlyMap<string, string>; opens: ReadonlyMap<string, string>; current: string | undefined; last: string | undefined; open: boolean; turn: () => void;
   extent: (key: string) => { shown: number | undefined; onShown: (shown: number) => void };
 }) {
-  const { title, items, most = 6, peeks, stat, acts, note } = group, { cards, rows } = leadingPeeks(items, peeks);
+  const { title, items, most = 6, peeks, stat, actions, note } = group, { cards, rows } = leadingPeeks(items, peeks);
   const acting = useShelfActs(), line = (item: ShelfItem, lead?: boolean) => <Row key={item.id} item={item} apart={apart.get(item.id)} opens={opens.get(item.id)} current={item.id === current} last={current === undefined && item.id === last} lead={lead ?? false} />;
   return (
     <section className="du-outputs-section" aria-label={title}>
       {title !== undefined && <div className="du-outputs-shelf-head">
         <Heading title={title} count={families(items).length} open={open} onTurn={turn}>{stat && stat.added + stat.removed > 0 && <DiffStat additions={stat.added} deletions={stat.removed} />}</Heading>
-        {acts && <ShelfActs acts={acts} acting={acting} />}
+        {actions && <ShelfActs actions={actions} acting={acting} />}
       </div>}
       <ShelfTold acting={acting} />
       {open && cards.length > 0 && <ul className="du-outputs-cards">{cards.map((item) => line(item, true))}</ul>}
@@ -109,12 +109,12 @@ export function Shelf({ label, groups: given, current, findAt = 14, empty, waiti
     row?.scrollIntoView({ block: "nearest" });
     if (document.activeElement === document.body) row?.focus({ preventScroll: true });
   }, [current]);
-  const shown = groups.filter(({ items, note, acts }) => items.length > 0 || note || acts?.some(Boolean));
+  const shown = groups.filter(({ items, note, actions }) => items.length > 0 || note || actions?.some(Boolean));
   const all = shown.flatMap(({ items }) => items), fits = textFinder(query), looking = fits !== undefined;
   const opens = useMemo(() => openApart(given.flatMap(({ items }) => items)), [given]), apart = useMemo(() => looking ? tellApart(given.flatMap(({ items }) => items)) : apartIn(given), [given, looking]);
   // 行数不多时不占地方，按 Ctrl+F 才出来，什么都没写就走开时收回去。
   const [asked, ask] = useState(false), findable = all.length > 0 && (all.length >= findAt || query !== "" || asked), finder = useRef<HTMLDivElement>(null);
-  const found = fits && shown.map((group) => ({ ...group, items: group.items.filter(({ name, from = "", place = "", detail = "", title = "", says = "" }) => fits([name, from, place, detail, title, says].join("\n"), name)) })).filter(({ items }) => items.length);
+  const found = fits && shown.map((group) => ({ ...group, items: group.items.filter(({ name, from = "", place = "", description = "", title = "", says = "" }) => fits([name, from, place, description, title, says].join("\n"), name)) })).filter(({ items }) => items.length);
   const field = () => finder.current?.querySelector("input"), rowStop = () => root.current?.querySelector<HTMLElement>("[data-outputs-stop][tabindex='0']");
   useEffect(() => { if (asked) field()?.focus(); }, [asked]);
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

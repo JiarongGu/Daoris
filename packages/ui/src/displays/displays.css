@@ -5,7 +5,7 @@
 .du-displays-list[data-layout="list"] > .du-displays-item + .du-displays-item { border-top: 1px solid var(--du-line); }
 
 .du-displays-panel { container: du-displays-panel / inline-size; min-width: 0; color: var(--du-ink); font-size: var(--du-text-md); }
-.du-displays-panel[data-look="card"] { border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); }
+.du-displays-panel[data-variant="card"] { border: 1px solid var(--du-line); border-radius: var(--du-radius-lg); background-color: var(--du-surface); }
 
 /* ---------- 标题一行 ---------- */
 .du-displays-head { display: flex; align-items: center; gap: var(--du-space-1); min-width: 0; padding: var(--du-space-1); padding-inline-end: var(--du-space-2); }
@@ -49,7 +49,7 @@ button.du-displays-press:focus-visible { outline: 2px solid var(--du-accent); ou
 
 /* 合着的行平时只有字，指过去或键盘走到才显出能做的事。触屏上一直在。 */
 @media (hover: hover) {
-  .du-displays-panel[data-look="line"]:not([data-open], [data-state="withdrawn"]) > .du-displays-head:not(:hover, :focus-within) > .du-displays-tools { opacity: 0; }
+  .du-displays-panel[data-variant="line"]:not([data-open], [data-state="withdrawn"]) > .du-displays-head:not(:hover, :focus-within) > .du-displays-tools { opacity: 0; }
 }
 
 .du-displays-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1) var(--du-space-2); min-height: var(--du-control-sm); padding-bottom: var(--du-space-2); }
@@ -58,8 +58,8 @@ button.du-displays-press:focus-visible { outline: 2px solid var(--du-accent); ou
 
 /* ---------- 内容 ---------- */
 .du-displays-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-3); padding: var(--du-space-1) var(--du-space-3) var(--du-space-4); }
-.du-displays-panel[data-look="card"] .du-displays-body { padding-inline: var(--du-space-4); }
-.du-displays-panel[data-look="bare"] > .du-displays-body { padding: 0; }
+.du-displays-panel[data-variant="card"] .du-displays-body { padding-inline: var(--du-space-4); }
+.du-displays-panel[data-variant="bare"] > .du-displays-body { padding: 0; }
 .du-displays-problem { margin: 0 var(--du-space-3) var(--du-space-2); }
 .du-displays-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--du-space-2); color: var(--du-subtle); font-size: var(--du-text-xs); }
 .du-displays-target { margin-inline-start: auto; }

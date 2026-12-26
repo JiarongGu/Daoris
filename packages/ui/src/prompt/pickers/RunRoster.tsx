@@ -26,21 +26,21 @@ export interface RunRosterProps {
   label: string;
   seats: readonly RunSeat[];
   /** 点的是哪一位，给的是 `who.id`。 */
-  onPick: (id: string) => void;
+  onSelect: (id: string) => void;
   /** 眼下说的是哪几位，按钮上画他们的脸。不写就是全部。 */
-  on?: readonly string[] | undefined;
+  selected?: readonly string[] | undefined;
   /** 按钮上的字。不写就只画脸。 */
   children?: ReactNode;
 }
 
-export function RunRoster({ label, seats, onPick, on, children }: RunRosterProps) {
-  const shown = on ? seats.filter(({ who }) => on.includes(who.id)) : seats, waits = shown.some(({ next }) => next), people = shown.map(({ who }) => who);
+export function RunRoster({ label, seats, onSelect, selected, children }: RunRosterProps) {
+  const shown = selected ? seats.filter(({ who }) => selected.includes(who.id)) : seats, waits = shown.some(({ next }) => next), people = shown.map(({ who }) => who);
   const chip = (
     <PickerChip data-part="people" title={label} hint={label} aria-label={label} width={340} align="end" tone={children && waits ? "accent" : "neutral"} arrow={!!children}
       icon={people.length === 1 ? <ParticipantMark who={people[0]!} size="xs" /> : <ParticipantStack people={people} most={3} size="xs" />}
-      panel={close => <OptionList label={label} value={on?.length === 1 ? on[0] : undefined} onPick={id => { close(); onPick(id); }}
+      panel={close => <OptionList label={label} value={selected?.length === 1 ? selected[0] : undefined} onSelect={id => { close(); onSelect(id); }}
         items={seats.map(({ who, now, next, caution, unavailable }) => ({ id: who.id, label: who.name, icon: <ParticipantMark who={who} size="sm" />, tags: who.role ? [who.role] : undefined, unavailable, more: !unavailable,
-          detail: <>{now}{next && <span className="du-prompt-run-next"> → {next}</span>}{caution && <span className="du-prompt-run-caution"> · {caution}</span>}</> }))} />}>
+          description: <>{now}{next && <span className="du-prompt-run-next"> → {next}</span>}{caution && <span className="du-prompt-run-caution"> · {caution}</span>}</> }))} />}>
       {children}
     </PickerChip>
   );

@@ -31,7 +31,7 @@ export interface RegionPickerProps {
   /** 工具条里多出来的按钮，例如标注、识字、延时。 */
   tools?: ReactNode | ((pick: RegionPick) => ReactNode);
   /** 用这一块。真正的截图由宿主去做。 */
-  onPick: (pick: RegionPick) => Handled;
+  onSelect: (pick: RegionPick) => Handled;
   onCancel?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -48,7 +48,7 @@ const nothing: readonly CaptureTarget[] = [];
 /** 截屏时选范围：拖出一块，点一个窗口，或者整块屏幕。键盘能做完全部步骤。 */
 export function RegionPicker({
   desktop, src, backdrop, targets = nothing, modes = every, mode, defaultMode, onModeChange, value, defaultValue = null, onChange,
-  confirm = "review", least = 8, tools, onPick, onCancel, className, style,
+  confirm = "review", least = 8, tools, onSelect, onCancel, className, style,
 }: RegionPickerProps) {
   const words = useCompanionWords();
   const hint = useId();
@@ -78,7 +78,7 @@ export function RegionPicker({
     return { kind: chosen?.kind ?? "region", rect: area, ...(found ? { target: found } : {}) };
   }
   const frame = (next: Rect | null) => { acting.clear(); setPicked(undefined); setRect(next); };
-  const use = (what: RegionPick) => { void acting.run("use", () => onPick(what)); };
+  const use = (what: RegionPick) => { void acting.run("use", () => onSelect(what)); };
   const take = (chosen: CaptureTarget) => {
     if (!chosen.rect || chosen.unavailable) return;
     const area = within(chosen.rect, desktop);
@@ -160,7 +160,7 @@ export function RegionPicker({
     const spot = place({ left: rect.x * scale, top: rect.y * scale, width: rect.width * scale, height: rect.height * scale }, size, view, { side: "bottom", gap: 8 });
     node.style.left = `${spot.left}px`;
     node.style.top = `${clamp(spot.top, 8, Math.max(8, view.height - size.height - 8))}px`;
-  }, [rect, dragging, scale, stage.size, words, acting.problem]);
+  }, [rect, dragging, scale, stage.size, words, acting.error]);
 
   const css = (area: Rect): CSSProperties => ({ left: area.x * scale, top: area.y * scale, width: area.width * scale, height: area.height * scale });
   const hole = rect ?? (under?.rect && !under.unavailable ? within(under.rect, desktop) : null);
@@ -211,7 +211,7 @@ export function RegionPicker({
           {typeof tools === "function" ? tools(pick) : tools}
           <Button size="sm" variant="ghost" onClick={() => { frame(null); stage.node.current?.focus({ preventScroll: true }); }}>{words.region.again}</Button>
           <Button size="sm" variant="solid" icon="check" busy={acting.busy === "use"} onClick={() => use(pick)}>{words.region.use}</Button>
-          {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+          {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
         </div>
       )}
       <span id={hint} hidden>{now === "region" ? words.region.keys : words.region.pickKeys}</span>

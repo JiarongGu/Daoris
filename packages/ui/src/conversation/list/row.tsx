@@ -63,10 +63,10 @@ export interface RowProps {
   apart?: boolean;
   now: number;
   say: ConversationListWords;
-  acts: RowActs;
+  actions: RowActs;
   current: boolean;
   picking: boolean;
-  picked: boolean;
+  selected: boolean;
   naming: boolean;
   removing: boolean;
   carried: boolean;
@@ -77,22 +77,22 @@ export interface RowProps {
   dated?: boolean;
   query: string;
   preview: boolean | "active";
-  extra?: ReactNode;
+  end?: ReactNode;
   hits?: ConversationHit[];
   hitsOpen?: boolean;
 }
 
 const few = 3, minute = 60_000;
 
-export const Row = memo(function Row({ item, project, apart, now, say: own, acts, current, picking, picked, naming, removing, carried, landing, menuOpen, dated, query, preview, extra, hits, hitsOpen }: RowProps) {
+export const Row = memo(function Row({ item, project, apart, now, say: own, actions, current, picking, selected, naming, removing, carried, landing, menuOpen, dated, query, preview, end, hits, hitsOpen }: RowProps) {
   const words = useWords(), { locale } = useConversationSettings(), say = words.conversations, { id, title, state, unread = 0, draft, participants = [], background = 0, origin } = item;
-  const at = moment(item.at), remove = useAction(acts.remove), keep = useRef<HTMLButtonElement>(null), shown = title || say.untitled;
+  const at = moment(item.at), remove = useAction(actions.remove), keep = useRef<HTMLButtonElement>(null), shown = title || say.untitled;
   const live = state === "needs-you" || state === "running" || state === "failed" || state === "waiting" || state === "queued", doing = live && item.now ? previewText(item.now, 120) : undefined;
   useEffect(() => { if (removing) keep.current?.focus(); }, [removing]);
 
-  if (removing) return <li className="du-conversation-row" data-removing role="alertdialog" aria-label={say.confirmRemove(1)} onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); acts.keep(id); } }}>
-    <p>{say.confirmRemove(1)}</p><Problem>{remove.problem}</Problem><div className="du-conversation-acts"><Button size="xs" tone="danger" busy={remove.busy} onClick={() => void remove.run(id)}>{say.remove}</Button><Button size="xs" variant="ghost" ref={keep} disabled={remove.busy} onClick={() => acts.keep(id)}>{words.cancel}</Button></div></li>;
-  if (naming && acts.rename) return <li className="du-conversation-row" data-naming><InlineField value={title} label={words.header.renameLabel} onCommit={next => acts.rename!(id, next)} onClose={() => acts.named(id)} /></li>;
+  if (removing) return <li className="du-conversation-row" data-removing role="alertdialog" aria-label={say.confirmRemove(1)} onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); actions.keep(id); } }}>
+    <p>{say.confirmRemove(1)}</p><Problem>{remove.error}</Problem><div className="du-conversation-acts"><Button size="xs" tone="danger" busy={remove.busy} onClick={() => void remove.run(id)}>{say.remove}</Button><Button size="xs" variant="ghost" ref={keep} disabled={remove.busy} onClick={() => actions.keep(id)}>{words.cancel}</Button></div></li>;
+  if (naming && actions.rename) return <li className="du-conversation-row" data-naming><InlineField value={title} label={words.header.renameLabel} onCommit={next => actions.rename!(id, next)} onClose={() => actions.named(id)} /></li>;
 
   const said = item.preview ? query ? around(item.preview, query) : previewText(item.preview, 120) : undefined, draftText = draft && item.draftText ? previewText(item.draftText, 120) : undefined;
   // One line under the title at the most: where it belongs when nothing around it says so, then what matters now, which is what it does or waits for, then the
@@ -103,16 +103,16 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acts
     : preview === true && (draft || said) ? <small>{place}{draft && <b>{say.draft}</b>}{(draftText ?? said) && <span>{draftText ?? said}</span>}</small>
     : place && <small>{place}</small>;
   const trailing = background > 0 && state !== "running";
-  return <li className="du-conversation-row" data-id={id} data-picked={picked || undefined} data-current={current || undefined} data-unread={unread > 0 || undefined} data-carried={carried || undefined} data-landing={landing}>
+  return <li className="du-conversation-row" data-id={id} data-picked={selected || undefined} data-current={current || undefined} data-unread={unread > 0 || undefined} data-carried={carried || undefined} data-landing={landing}>
     <div className="du-conversation-row-line">
-      <button type="button" className="du-conversation-row-open" data-row={id} tabIndex={-1} aria-current={current ? "page" : undefined} aria-pressed={picking ? picked : undefined} title={[shown, (item.project || apart) && project, doing ?? (live && words.states[state!]), origin].filter(Boolean).join("\n")}
-        onPointerDown={event => acts.grab?.(event, id)} onClick={event => acts.press(event, id)} onDoubleClick={() => { if (acts.rename && !picking && !item.fixed) acts.name(id); }} onContextMenu={event => acts.menu(event, id)}
-        onAuxClick={event => { if (event.button === 1) { event.preventDefault(); acts.aside(id); } }}>
-        <span className="du-conversation-row-mark">{picking ? <CheckMark checked={picked} /> : live ? <StateMark state={state!} label /> : unread > 0 ? <i aria-hidden="true" /> : origin ? <Icon name="reply" size="sm" label={origin} /> : null}</span>
+      <button type="button" className="du-conversation-row-open" data-row={id} tabIndex={-1} aria-current={current ? "page" : undefined} aria-pressed={picking ? selected : undefined} title={[shown, (item.project || apart) && project, doing ?? (live && words.states[state!]), origin].filter(Boolean).join("\n")}
+        onPointerDown={event => actions.grab?.(event, id)} onClick={event => actions.press(event, id)} onDoubleClick={() => { if (actions.rename && !picking && !item.fixed) actions.name(id); }} onContextMenu={event => actions.menu(event, id)}
+        onAuxClick={event => { if (event.button === 1) { event.preventDefault(); actions.aside(id); } }}>
+        <span className="du-conversation-row-mark">{picking ? <CheckMark checked={selected} /> : live ? <StateMark state={state!} label /> : unread > 0 ? <i aria-hidden="true" /> : origin ? <Icon name="reply" size="sm" label={origin} /> : null}</span>
         <span className="du-conversation-row-words"><span className="du-conversation-row-title"><Marked text={shown} query={query} /></span>{second}</span>
         <span className="du-conversation-row-end">
           {unread > 0 && <span className="du-foundation-hidden">{say.unread(unread)}</span>}
-          {extra}
+          {end}
           {draft && (preview !== true || !!doing) && !query && <span title={draftText ? `${say.draft}：${draftText}` : say.draft}><Icon name="edit" size="sm" label={say.draft} /></span>}
           {trailing && <span className="du-conversation-row-background" title={own.background(background)}><Icon name="layers" size="sm" label={own.background(background)} /><span aria-hidden="true">{background}</span></span>}
           {participants.length > 1 ? <ParticipantStack people={participants} most={3} size="xs" /> : participants[0]?.face !== undefined && <ParticipantMark who={participants[0]} size="xs" />}
@@ -120,14 +120,14 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acts
         </span>
       </button>
       {!picking && !item.fixed && <LineActs>
-        {acts.archive && !busy(item) && <IconButton size="xs" icon={item.archived ? "unarchive" : "archive"} label={item.archived ? say.unarchive : say.archive} tabIndex={-1} onClick={() => acts.archive!(id, !item.archived)} />}
-        <IconButton size="xs" icon="more" hint={false} label={say.actions(shown)} tabIndex={-1} aria-haspopup="menu" aria-expanded={menuOpen} onClick={event => acts.more(event.currentTarget, id, event.detail === 0)} />
+        {actions.archive && !busy(item) && <IconButton size="xs" icon={item.archived ? "unarchive" : "archive"} label={item.archived ? say.unarchive : say.archive} tabIndex={-1} onClick={() => actions.archive!(id, !item.archived)} />}
+        <IconButton size="xs" icon="more" hint={false} label={say.actions(shown)} tabIndex={-1} aria-haspopup="menu" aria-expanded={menuOpen} onClick={event => actions.more(event.currentTarget, id, event.detail === 0)} />
       </LineActs>}
     </div>
     {!!hits?.length && <ul className="du-conversation-hits">
-      {(hitsOpen ? hits : hits.slice(0, few)).map(hit => <li key={hit.id}><button type="button" data-hit={hit.id} tabIndex={-1} onClick={() => acts.hit(hit)} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); acts.aside(id, hit); } }}>
+      {(hitsOpen ? hits : hits.slice(0, few)).map(hit => <li key={hit.id}><button type="button" data-hit={hit.id} tabIndex={-1} onClick={() => actions.hit(hit)} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); actions.aside(id, hit); } }}>
         <HitLine hit={hit} query={query} /></button></li>)}
-      {hits.length > few && <li><button type="button" data-hit={`${id}/more`} tabIndex={-1} data-more aria-expanded={!!hitsOpen} onClick={() => acts.hits(id)}>{hitsOpen ? own.fewerHits : own.moreHits(hits.length - few)}</button></li>}
+      {hits.length > few && <li><button type="button" data-hit={`${id}/more`} tabIndex={-1} data-more aria-expanded={!!hitsOpen} onClick={() => actions.hits(id)}>{hitsOpen ? own.fewerHits : own.moreHits(hits.length - few)}</button></li>}
     </ul>}
   </li>;
 });

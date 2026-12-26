@@ -42,7 +42,7 @@ export interface TaskCardProps {
   density?: "compact" | "comfortable";
   selected?: boolean;
   /** 正在保存或移动。 */
-  pending?: boolean;
+  busy?: boolean;
   /** 正被拿起。 */
   lifted?: boolean;
   onOpen?: (id: string) => void;
@@ -57,7 +57,7 @@ export interface TaskCardProps {
 
 /** 一件事的卡片。可以单独使用，也是 TaskBoard 的默认卡面。 */
 export function TaskCard({
-  task, density = "comfortable", selected = false, pending = false, lifted = false, onOpen, actions, assignee, footer, now, className,
+  task, density = "comfortable", selected = false, busy = false, lifted = false, onOpen, actions, assignee, footer, now, className,
 }: TaskCardProps) {
   const w = useWorkspaceWords(), { locale } = useWords();
   const at = useNow(now);
@@ -76,10 +76,10 @@ export function TaskCard({
       className={cx("du-workspace-root", "du-workspace-card", className)}
       data-density={density}
       data-selected={selected || undefined}
-      data-pending={pending || undefined}
+      data-pending={busy || undefined}
       data-lifted={lifted || undefined}
       data-completed={task.completed || undefined}
-      aria-busy={pending || undefined}
+      aria-busy={busy || undefined}
     >
       {(task.reference || (roomy && task.labels && task.labels.length > 0)) && (
         <div className="du-workspace-card-top">

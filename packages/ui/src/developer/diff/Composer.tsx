@@ -43,7 +43,7 @@ export function Composer({
   const [text, setText] = useState(kept ?? initial);
   const [view, setView] = useState<"write" | "preview">("write");
   const [leaving, setLeaving] = useState(false);
-  const { busy, problem, clear, run } = useTask();
+  const { busy, error, clear, run } = useTask();
   const area = useRef<HTMLTextAreaElement>(null);
   const dirty = text.trim() !== "" && text !== initial;
   const over = text.length > limit;
@@ -62,7 +62,7 @@ export function Composer({
     onChange?.(next);
     if (keep !== undefined) store?.set(keep, next);
     setLeaving(false);
-    if (problem) clear();
+    if (error) clear();
   };
   const submit = async (draft: boolean) => {
     if (!ready) return;
@@ -126,7 +126,7 @@ export function Composer({
           onChange={write}
         />
       ) : <div className="du-developer-composer-preview"><CommentBody body={text} language={language} original={original} /></div>}
-      {problem && <p className="du-developer-composer-problem" role="alert">{words.notSent}{problem && `：${problem}`}</p>}
+      {error && <p className="du-developer-composer-problem" role="alert">{words.notSent}{error && `：${error}`}</p>}
       <footer>
         {leaving ? (
           <>

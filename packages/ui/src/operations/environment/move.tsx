@@ -74,7 +74,7 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
             {(steps?.length ? steps : [{ id: "move", title: w.moving, state: "running" as const }]).map((step) => (
               <li key={step.id} data-state={step.state}>
                 <span className="du-operations-steps-mark" role="img" aria-label={words.setup.states[step.state]}>{step.state === "done" ? <Icon name="check" size="sm" /> : step.state === "failed" ? <Icon name="close" size="sm" /> : step.state === "running" ? <Spinner size="sm" /> : <i />}</span>
-                <div className="du-operations-steps-line"><span>{step.title}</span>{step.detail && <small>{step.detail}</small>}</div>
+                <div className="du-operations-steps-line"><span>{step.title}</span>{step.description && <small>{step.description}</small>}</div>
               </li>
             ))}
           </ol>
@@ -87,7 +87,7 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
                 {checks.map((check) => (
                   <li key={check.id} data-tone={check.state === "stop" ? "danger" : check.state === "note" ? "warning" : check.state === "ok" ? "success" : "neutral"}>
                     <Icon name={checkIcon[check.state]} size="md" label={w.checkStates[check.state]} />
-                    <span><span>{check.title}</span>{check.detail && <small>{check.detail}</small>}</span>
+                    <span><span>{check.title}</span>{check.description && <small>{check.description}</small>}</span>
                     {check.fix && onFix && (check.state === "stop" || check.state === "note") && <Button size="sm" busy={act.busy === check.id} disabled={!!act.busy && act.busy !== check.id} onClick={() => act.run(check.id, () => onFix(check.id, target.id))}>{check.fix}</Button>}
                   </li>
                 ))}
@@ -102,7 +102,7 @@ export function MoveDialog({ open, onOpenChange, run, places, onPlace, checks = 
           ) : null}
           <Checkbox checked={goOn} onChange={setGoOn} label={w.goOn} description={w.goOnDetail} />
         </>}
-        <Problem>{act.problem && (act.from === "move" ? w.still(act.problem) : act.problem)}</Problem>
+        <Problem>{act.error && (act.from === "move" ? w.still(act.error) : act.error)}</Problem>
       </div>
     </Dialog>
   );

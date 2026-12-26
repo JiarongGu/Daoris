@@ -9,7 +9,7 @@ import type { Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { daysApart, toTime } from "../core/time.ts";
-import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
+import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Section } from "../parts/basics.tsx";
 import type { ProjectConversation } from "./types.ts";
@@ -24,7 +24,7 @@ import "./projects.css";
 
 export interface ProjectConversationsProps extends RootProps {
   conversations: readonly ProjectConversation[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onStart?: () => void;
@@ -42,7 +42,7 @@ export interface ProjectConversationsProps extends RootProps {
 const tones: Record<NonNullable<ProjectConversation["state"]>, Tone> = { working: "accent", waiting: "warning", failed: "danger", done: "neutral" };
 
 /** 项目里的对话，按时间分段。等人回答的会标出来。 */
-export function ProjectConversations({ conversations, status = "ready", error, onRetry, onStart, onOpen, onPin, onRename, onMove, onMoveOut, onDelete, children, className, id }: ProjectConversationsProps) {
+export function ProjectConversations({ conversations, loading, error, onRetry, onStart, onOpen, onPin, onRename, onMove, onMoveOut, onDelete, children, className, id }: ProjectConversationsProps) {
   const { threads: w, common } = useContextWords();
   const now = useNow(60_000);
   const [query, setQuery] = useState("");
@@ -63,7 +63,7 @@ export function ProjectConversations({ conversations, status = "ready", error, o
       {children}
       {conversations.length > 5 && <SearchField label={w.search} value={query} onChange={setQuery} />}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
-      <Load status={status} filled={conversations.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={conversations.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => (
           <div key={title} className="du-context-stack du-context-stack-tight">
             <h3 className="du-context-label">{title}</h3>

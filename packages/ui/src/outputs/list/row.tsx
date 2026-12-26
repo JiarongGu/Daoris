@@ -24,7 +24,7 @@ export interface OutputRowProps {
   /** 哪一样，连同它这次改了几行、先前有几份。由 `bundleOutputs` 给出。 */
   of: OutputBundle;
   /** reply 在对话里，动作一直看得见；list 在面板里，指到这一行才出现。 */
-  look?: "list" | "reply";
+  variant?: "list" | "reply";
   /** 要标出来的词。 */
   query?: string;
   /** 一起列着的还有同名的，靠这一截分清：从哪里交来的，或者哪个文件夹。放在最外层的给空字符串。由 `useApart` 给出。 */
@@ -52,7 +52,7 @@ const saysOf = ({ kind, content, ...item }: OutputItem) => content?.type === "ma
 export const useOpens = (rows: readonly OutputBundle[]) => useMemo(() => openApart(rows.map((one) => ({ id: bundleKey(one), says: saysOf(one.item) }))), [rows]);
 
 /** 整行按下去在旁边打开，行数按下去审阅。正在进行的跟着末行走，没成的直接写原因，不用点开才知道。 */
-export function OutputRow({ of, look = "list", query = "", apart, opens, peek, onSteps }: OutputRowProps) {
+export function OutputRow({ of, variant = "list", query = "", apart, opens, peek, onSteps }: OutputRowProps) {
   const { item, change, review, earlier } = of;
   const words = useWords();
   const { locale } = useSharedWords();
@@ -60,14 +60,14 @@ export function OutputRow({ of, look = "list", query = "", apart, opens, peek, o
   const [wide, setWide] = useState(false), read = use(LastRead);
   const acting = useOutputActs(item);
   const last = useLastLine(item);
-  const alone = isChangeOnly(of), list = look === "list";
+  const alone = isChangeOnly(of), list = variant === "list";
   const live = isLive(item), delivery = isDelivery(item), trouble = isTrouble(item);
   const reviewing = !!change && current?.id === review?.id && (view.file ?? review?.changes?.[0]?.path) === change.path;
   const here = shown && (reviewing || !alone && current?.id === item.id);
   const path = splitPath(change?.path ?? ""), folder = alone ? path.folder.slice(0, -1) : folderOf(item), named = apart === undefined ? undefined : "";
   const from = alone ? item.from : sourceBeside(item.from, item.title), where = named ?? (folder === undefined && !from ? undefined : whereFrom(from, folder));
   const detail = alone ? where : delivery || query ? describe(item, words, locale, items, where) : undefined;
-  const under = alone ? undefined : live ? last ?? words.states[item.state] : item.state !== "done" ? item.problem ?? words.states[item.state] : undefined;
+  const under = alone ? undefined : live ? last ?? words.states[item.state] : item.state !== "done" ? item.error ?? words.states[item.state] : undefined;
   const time = live && item.startedAt !== undefined ? <Duration since={item.startedAt} />
     : list && (delivery ? item.endedAt !== undefined && <Timestamp at={item.endedAt} hint={false} /> : item.startedAt !== undefined && item.endedAt !== undefined && <Duration since={item.startedAt} until={item.endedAt} />);
   const file = alone || isFileName(item), full = file ? whereFrom(item.from, alone ? change?.path : item.place ?? item.title) : undefined;
@@ -77,14 +77,14 @@ export function OutputRow({ of, look = "list", query = "", apart, opens, peek, o
   const acts = (list || !alone || onSteps) && <OutputActs acting={acting} size="xs" reveal={list} whole={!alone} few={list}
     more={onSteps ? [{ id: "steps", label: words.allOfReply, icon: "terminal", onSelect: onSteps }] : []} />;
   return (
-    <Line id={item.id} look={delivery ? "delivery" : "process"} state={item.state} current={here} last={list && !current && read === item.id} title={full} still={!list} onOpen={() => open(item.id, alone ? change?.path : undefined)}
+    <Line id={item.id} variant={delivery ? "delivery" : "process"} state={item.state} current={here} last={list && !current && read === item.id} title={full} still={!list} onOpen={() => open(item.id, alone ? change?.path : undefined)}
       peek={list ? peek : undefined} icon={(card) => card ? <Icon name={iconOf(item)} size="md" /> : item.state === "done" ? <OutputThumb item={item} {...(alone ? { icon: "fileEdit" } : {})} /> : <OutputMark item={item} />}
       name={file ? <FileName query={query}>{alone ? path.name : item.title}</FileName>
         : <span className="du-outputs-ellipsis" data-command={!alone && item.kind === "command" && item.title === item.command || undefined}><Highlight query={query}>{alone ? path.name : item.title}</Highlight></span>}
       badge={unseen.has(item.id) && <i className="du-outputs-dot" role="img" aria-label={words.unseen} />}
       apart={apart} told={told} says={says} opens={opens} query={query} below={apart !== undefined || !!from || !!says}
       second={under && <small className="du-outputs-ellipsis" data-trouble={trouble || undefined} data-command={live && last !== undefined && last !== item.now || undefined}>{under}</small>}
-      time={time} acts={acts} marks={<>
+      time={time} actions={acts} marks={<>
         {change && <ChangeCount named={!list} added={change.added} removed={change.removed} path={change.path} onReview={() => open(review!.id, change.path)} />}
         {list && earlier.length > 0 && <TextButton tone="neutral" icon="history" className="du-outputs-earlier" aria-label={words.earlier(earlier.length)} hint={words.earlier(earlier.length)} aria-expanded={wide} onClick={() => setWide(!wide)}>{earlier.length}</TextButton>}
       </>}>

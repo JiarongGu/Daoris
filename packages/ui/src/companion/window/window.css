@@ -43,7 +43,7 @@
 
 .du-companion-window-body { flex: 1 1 auto; min-height: 0; padding: var(--du-space-2) var(--du-space-4) var(--du-space-4); overflow: auto; overscroll-behavior: contain; }
 .du-companion-window-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--du-space-2); padding: var(--du-space-2) var(--du-space-2h) var(--du-space-2h); }
-.du-companion-window[data-look="panel"] .du-companion-window-foot { border-top: 1px solid var(--du-line); padding-top: var(--du-space-2h); }
+.du-companion-window[data-variant="panel"] .du-companion-window-foot { border-top: 1px solid var(--du-line); padding-top: var(--du-space-2h); }
 .du-companion-window-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-1h); min-width: 0; }
 
 @container du-companion-window (max-width: 340px) {

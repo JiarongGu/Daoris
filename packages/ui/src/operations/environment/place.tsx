@@ -17,7 +17,7 @@ const placeTone: Record<NonNullable<PlaceData["state"]>, Tone> = { ready: "succe
 export function PlaceChip({ place, onOpen }: { place: PlaceData; onOpen?: (place: string) => void }) {
   const words = useWords();
   const body = <><Icon name={placeIcon[place.kind]} size="sm" /><span>{place.name}</span>{place.state && place.state !== "ready" && <small>{words.place.states[place.state]}</small>}</>;
-  const title = [words.place.kinds[place.kind], place.detail].filter(Boolean).join(" · ");
+  const title = [words.place.kinds[place.kind], place.description].filter(Boolean).join(" · ");
   return onOpen
     ? <button type="button" className="du-operations du-operations-place" title={title} onClick={() => onOpen(place.id)}>{body}</button>
     : <span className="du-operations du-operations-place" title={title}>{body}</span>;
@@ -36,14 +36,14 @@ export interface PlaceListProps {
 export function PlaceList({ places, value, onChange, label, disabled }: PlaceListProps) {
   const words = useWords(), [query, setQuery] = useState("");
   const terms = query.trim().toLowerCase();
-  const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.detail, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
+  const shown = useMemo(() => places.filter((place) => !terms || [place.name, place.description, words.place.kinds[place.kind], ...(place.facts ?? [])].join(" ").toLowerCase().includes(terms)), [places, terms, words]);
   return (
     <div className="du-operations du-operations-stack" style={{ gap: "var(--du-space-2)" }}>
       {places.length > 6 && <SearchField size="sm" label={words.place.find} value={query} onChange={setQuery} />}
       <RadioGroup layout="cards" size="sm" columns={1} aria-label={label ?? words.place.choose} value={value ?? null} disabled={disabled} onChange={onChange} options={shown.map((place) => ({
         value: place.id, icon: placeIcon[place.kind], disabledReason: place.blocked, note: place.recommended ? words.recommended : undefined,
         label: <>{place.name}{place.state && place.state !== "ready" && <Badge size="sm" tone={placeTone[place.state]}>{words.place.states[place.state]}</Badge>}</>,
-        description: <>{place.problem ?? place.detail ?? words.place.about[place.kind]}{!!place.facts?.length && <><br />{place.facts.join(" · ")}</>}</>,
+        description: <>{place.error ?? place.description ?? words.place.about[place.kind]}{!!place.facts?.length && <><br />{place.facts.join(" · ")}</>}</>,
       }))} />
       {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
     </div>
@@ -61,10 +61,10 @@ export function PlacePicker({ places, value, onChange, label, disabled, footer }
   const words = useWords(), act = useAct(), [open, setOpen] = useState(false), place = places.find((one) => one.id === value);
   return (
     <Popover open={open} onOpenChange={(next: boolean) => { act.clear(); setOpen(next); }} title={label ?? words.place.choose} trigger={
-      <Button size="sm" icon={place ? placeIcon[place.kind] : "folder"} trailing="chevronDown" busy={!!act.busy} disabled={disabled}>{place?.name ?? words.place.none}</Button>}>
+      <Button size="sm" icon={place ? placeIcon[place.kind] : "folder"} end="chevronDown" busy={!!act.busy} disabled={disabled}>{place?.name ?? words.place.none}</Button>}>
       <div className="du-operations du-operations-picker">
         <PlaceList places={places} value={value} label={label} disabled={!!act.busy} onChange={(id) => act.run("place", () => onChange(id), () => setOpen(false))} />
-        <Problem>{act.problem}</Problem>
+        <Problem>{act.error}</Problem>
         {footer}
       </div>
     </Popover>
@@ -88,8 +88,8 @@ export function SetupProgress({ steps, title, onRetry, onSkip, onCancel }: Setup
   const failed = steps.find((step) => step.state === "failed"), running = steps.some((step) => step.state === "running"), done = steps.filter((step) => step.state === "done" || step.state === "skipped").length;
   const all = done === steps.length;
   return (
-    <Card title={title ?? w.title} icon={failed ? "alert" : all ? "success" : "sliders"} tone={failed ? "danger" : "neutral"} note={failed ? w.stuck(failed.title) : all ? w.ready : words.of(done, steps.length)}
-      aside={running && onCancel && <Button size="sm" variant="ghost" busy={act.busy === "cancel"} onClick={() => act.run("cancel", onCancel)}>{words.cancel}</Button>}>
+    <Card title={title ?? w.title} icon={failed ? "alert" : all ? "success" : "sliders"} tone={failed ? "danger" : "neutral"} description={failed ? w.stuck(failed.title) : all ? w.ready : words.of(done, steps.length)}
+      actions={running && onCancel && <Button size="sm" variant="ghost" busy={act.busy === "cancel"} onClick={() => act.run("cancel", onCancel)}>{words.cancel}</Button>}>
       <ol className="du-operations-steps">
         {steps.map((step) => {
           const open = flipped[step.id] ?? (step.state === "running" || step.state === "failed"), has = !!step.output?.length;
@@ -100,7 +100,7 @@ export function SetupProgress({ steps, title, onRetry, onSkip, onCancel }: Setup
               </span>
               <div>
                 <div className="du-operations-steps-line">
-                  <span>{step.title}</span>{step.detail && <small>{step.detail}</small>}
+                  <span>{step.title}</span>{step.description && <small>{step.description}</small>}
                   <small><Elapsed from={step.startedAt} to={step.endedAt} live={step.state === "running"} /></small>
                   {has && <IconButton size="xs" icon="chevronDown" className={cx(open && "du-operations-flip")} label={open ? words.hideOutput : words.showOutput} aria-expanded={open} onClick={() => setFlipped({ ...flipped, [step.id]: !open })} />}
                 </div>
@@ -116,7 +116,7 @@ export function SetupProgress({ steps, title, onRetry, onSkip, onCancel }: Setup
           );
         })}
       </ol>
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </Card>
   );
 }

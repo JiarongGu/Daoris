@@ -43,14 +43,14 @@ export function useShelfActs() {
       return answer.then((words) => { said = words; });
     }, () => { if (typeof said === "string") tell(said); });
   };
-  return { busy: act.busy, problem: act.problem, told, press };
+  return { busy: act.busy, error: act.error, told, press };
 }
 export type ShelfActing = ReturnType<typeof useShelfActs>;
 
 /** 一排按钮。结果由放按钮的地方用 ShelfTold 说。 */
-export function ShelfActs({ acts, acting, size = "xs", most, more = [] }: { acts: ShelfActList; acting: ShelfActing; size?: "xs" | "sm"; /** 地方小，最多直接露这么多个。 */ most?: number | undefined; /** 接在“更多”最后的。 */ more?: MenuEntryList }) {
+export function ShelfActs({ actions, acting, size = "xs", most, more = [] }: { actions: ShelfActList; acting: ShelfActing; size?: "xs" | "sm"; /** 地方小，最多直接露这么多个。 */ most?: number | undefined; /** 接在“更多”最后的。 */ more?: MenuEntryList }) {
   const words = useWords();
-  const all = acts.filter((one): one is ShelfAct => !!one), shown = all.filter(({ pinned }) => pinned).slice(0, most), rest = all.filter((one) => !shown.includes(one));
+  const all = actions.filter((one): one is ShelfAct => !!one), shown = all.filter(({ pinned }) => pinned).slice(0, most), rest = all.filter((one) => !shown.includes(one));
   const entries: MenuEntryList = [...rest.map((one) => ({ id: one.id, label: one.label, icon: one.icon, checked: one.pressed, entries: one.entries, onSelect: () => acting.press(one) })), { type: "separator" }, ...more];
   const look = (one: ShelfAct) => ({ size, icon: one.icon, label: one.label, pressed: one.pressed, busy: acting.busy === one.id });
   if (!all.length) return null;
@@ -64,20 +64,20 @@ export function ShelfActs({ acts, acting, size = "xs", most, more = [] }: { acts
   );
 }
 
-export function ShelfTold({ acting: { problem, told }, className }: { acting: ShelfActing; className?: string }) {
-  const said = problem ?? told;
-  return said === undefined ? null : <InlineMessage tone={problem === undefined ? "success" : "danger"} className={cx("du-outputs-problem", className)}>{said}</InlineMessage>;
+export function ShelfTold({ acting: { error, told }, className }: { acting: ShelfActing; className?: string }) {
+  const said = error ?? told;
+  return said === undefined ? null : <InlineMessage tone={error === undefined ? "success" : "danger"} className={cx("du-outputs-error", className)}>{said}</InlineMessage>;
 }
 
-export interface ActBarProps { /** 这几件事合起来是做什么的。 */ label: string; acts: ShelfActList }
+export interface ActBarProps { /** 这几件事合起来是做什么的。 */ label: string; actions: ShelfActList }
 
 /** 单独一排，旁边没有名字可以跟的时候用。画在 OutputReader 里面时，名字就在上面，这一排跟到它右边去。 */
-export function ActBar({ label, acts }: ActBarProps) {
-  const acting = useShelfActs(), slot = use(ReaderSlot), some = acts.some(Boolean), take = some ? slot?.take : undefined;
+export function ActBar({ label, actions }: ActBarProps) {
+  const acting = useShelfActs(), slot = use(ReaderSlot), some = actions.some(Boolean), take = some ? slot?.take : undefined;
   useLayoutEffect(() => take?.(), [take]);
-  if (slot?.acts && slot.said) return some && <>
-    {createPortal(<span role="group" aria-label={label}><ShelfActs acts={acts} acting={acting} size="sm" most={slot.most} more={slot.more} /></span>, slot.acts)}
+  if (slot?.actions && slot.said) return some && <>
+    {createPortal(<span role="group" aria-label={label}><ShelfActs actions={actions} acting={acting} size="sm" most={slot.most} more={slot.more} /></span>, slot.actions)}
     {createPortal(<ShelfTold acting={acting} />, slot.said)}
   </>;
-  return some && <div role="group" aria-label={label} className="du-outputs-bar"><ShelfActs acts={acts} acting={acting} size="sm" /><ShelfTold acting={acting} /></div>;
+  return some && <div role="group" aria-label={label} className="du-outputs-bar"><ShelfActs actions={actions} acting={acting} size="sm" /><ShelfTold acting={acting} /></div>;
 }

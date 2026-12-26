@@ -9,7 +9,7 @@ import { useWords } from "../../foundation/words.tsx";
 import { useSelection, useTask } from "../core/hooks.ts";
 import { groupBy, matches } from "../core/text.ts";
 import { monthLabel, toTime } from "../core/time.ts";
-import type { Awaitable, LoadStatus, Origin, Revision, RootProps, Scope } from "../core/types.ts";
+import type { Awaitable, Origin, Revision, RootProps, Scope } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, originIcon, scopeIcon, ScopeTag, Section } from "../parts/basics.tsx";
 import { ProvenanceTrail, RevisionHistory } from "../parts/history.tsx";
@@ -175,7 +175,7 @@ function WithdrawDialog({ memories, onWithdraw, onClose }: { memories: Memory[];
 export interface MemoryLibraryProps extends RootProps, MemoryActions {
   memories: readonly Memory[];
   scopes?: readonly Scope[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onAdd?: () => void;
@@ -186,7 +186,7 @@ export interface MemoryLibraryProps extends RootProps, MemoryActions {
 }
 
 /** 全部记忆。按范围、类别或时间分组；不再使用的收在最后，不会混进来。 */
-export function MemoryLibrary({ memories, scopes, status = "ready", error, onRetry, onAdd, notice, renderDetails, defaultGroup = "scope", className, id, ...actions }: MemoryLibraryProps) {
+export function MemoryLibrary({ memories, scopes, loading, error, onRetry, onAdd, notice, renderDetails, defaultGroup = "scope", className, id, ...actions }: MemoryLibraryProps) {
   const { memory: w, common } = useContextWords();
   const { locale } = useWords();
   const [query, setQuery] = useState("");
@@ -222,14 +222,14 @@ export function MemoryLibrary({ memories, scopes, status = "ready", error, onRet
           <Button size="sm" variant="ghost" onClick={selection.clear}>{common.selectNone}</Button>
         </div>
       )}
-      <Load status={status} filled={memories.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={memories.length > 0} error={error} onRetry={onRetry}>
         {groups.map(([title, items]) => <div key={title} className="du-context-stack du-context-stack-tight"><h3 className="du-context-label">{title}<span className="du-context-count"> {items.length}</span></h3><ul className="du-context-lines">{items.map(card)}</ul></div>)}
         {live.length === 0 && (memories.length > 0 && (query || kind !== "all")
           ? past.length === 0 && <Empty art={<Icon name="search" size="xl" />} title={common.nothingFound(query)} description={common.tryOther} actions={<Button size="sm" onClick={() => { setQuery(""); setKind("all"); }}>{common.clearFilters}</Button>} />
           : <Empty art={<Icon name="bookmark" size="xl" />} title={w.empty} description={w.emptyHint} actions={onAdd && <Button size="sm" icon="plus" onClick={onAdd}>{w.add}</Button>} />)}
         {past.length > 0 && (
           <div className="du-context-stack du-context-stack-tight">
-            <div><Button size="sm" variant="ghost" aria-expanded={old} trailing={old ? "chevronUp" : "chevronDown"} onClick={() => setOld(!old)}>{old ? w.hideOld : w.showOld(past.length)}</Button></div>
+            <div><Button size="sm" variant="ghost" aria-expanded={old} end={old ? "chevronUp" : "chevronDown"} onClick={() => setOld(!old)}>{old ? w.hideOld : w.showOld(past.length)}</Button></div>
             {old && <ul className="du-context-lines">{past.map(card)}</ul>}
           </div>
         )}

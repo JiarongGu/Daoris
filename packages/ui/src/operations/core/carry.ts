@@ -5,7 +5,7 @@ export interface CarryItem {
   id: string;
   kind: "talk" | "file" | "decision" | "output" | "memory" | "rule";
   label: string;
-  detail?: string;
+  description?: string;
   /** 原样带过去占多少字元。量不出就不写。 */
   size?: number;
   /** 压成摘要后占多少。不写就不能压。 */

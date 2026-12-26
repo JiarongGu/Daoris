@@ -34,8 +34,8 @@
 .du-calendar-event[data-shape="block"] { position: absolute; z-index: 1; border-inline-start: 3px solid var(--tone); border-radius: var(--du-radius-xs) var(--du-radius-sm) var(--du-radius-sm) var(--du-radius-xs); box-shadow: 0 0 0 1px var(--du-surface); }
 .du-calendar-event[data-shape="block"]:hover { z-index: 3; }
 .du-calendar-event[data-shape="block"] .du-calendar-event-body { flex-direction: column; padding: var(--du-space-1) var(--du-space-1); overflow: hidden; }
-.du-calendar-event[data-shape="block"][data-size="tall"] .du-calendar-event-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-.du-calendar-event[data-shape="block"][data-size="tiny"] .du-calendar-event-body { padding-block: 0; justify-content: center; }
+.du-calendar-event[data-shape="block"][data-size="md"] .du-calendar-event-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.du-calendar-event[data-shape="block"][data-size="xs"] .du-calendar-event-body { padding-block: 0; justify-content: center; }
 .du-calendar-event[data-shape="block"][data-before] { border-start-start-radius: 0; border-start-end-radius: 0; }
 .du-calendar-event[data-shape="block"][data-after] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .du-calendar-event[data-shape="bar"] { align-items: center; background: color-mix(in srgb, var(--soft), var(--tone) 14%); }
@@ -66,7 +66,7 @@
 .du-calendar-event[data-shape="block"] > .du-calendar-event-grip::after { width: 18px; height: 2px; }
 .du-calendar-event[data-shape="block"] > .du-calendar-event-grip[data-side="start"] { top: 0; }
 .du-calendar-event[data-shape="block"] > .du-calendar-event-grip[data-side="end"] { bottom: 0; }
-.du-calendar-event[data-size="tiny"] > .du-calendar-event-grip { height: 4px; }
+.du-calendar-event[data-size="xs"] > .du-calendar-event-grip { height: 4px; }
 :is(.du-calendar-event[data-shape="bar"], .du-calendar-bar) > .du-calendar-event-grip { inset-block: 0; width: 7px; cursor: ew-resize; }
 :is(.du-calendar-event[data-shape="bar"], .du-calendar-bar) > .du-calendar-event-grip::after { width: 2px; height: 10px; }
 :is(.du-calendar-event[data-shape="bar"], .du-calendar-bar) > .du-calendar-event-grip[data-side="start"] { left: 0; }

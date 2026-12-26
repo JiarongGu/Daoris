@@ -96,7 +96,7 @@ export function OutputLayout({ children, width: held, defaultWidth = 520, minWid
       {placement !== "closed" && (
         <section ref={panel} className="du-outputs-panel" tabIndex={-1} aria-label={words.panel} inert={!shown}>
           {placement === "side" && !narrow && <ResizeEdge className="du-outputs-edge" label={words.resize} upright way={-1} value={side} min={minWidth} max={most} onChange={reading ? setWanted : setListed} onReset={() => { if (reading) setWanted(defaultWidth); else setListed(LIST); }} />}
-          <OutputDesk tight={floating} extras={extras} arrange={arrange} empty={empty} onLeave={() => place(floating || narrow ? "tucked" : "closed")} />
+          <OutputDesk tight={floating} end={extras} arrange={arrange} empty={empty} onLeave={() => place(floating || narrow ? "tucked" : "closed")} />
         </section>
       )}
       {placement === "tucked" && <OutputStrip />}

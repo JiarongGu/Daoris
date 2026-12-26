@@ -35,7 +35,7 @@ export function NoteReference({ id }: { id: string }) {
             {entry?.note ? <Blocks blocks={entry.note.children} /> : <p>{words.footnoteMissing}</p>}
           </div>
           {entry?.note && (
-            <TextButton trailing="arrowDown" onClick={() => { card.close(); toNote(id, button.current); }}>
+            <TextButton end="arrowDown" onClick={() => { card.close(); toNote(id, button.current); }}>
               {words.toFootnotes}</TextButton>
           )}
         </Popup>
@@ -125,14 +125,14 @@ export interface CitationProps {
   sources: readonly Source[];
   /** 与 sources 对应的序号。 */
   numbers?: readonly number[];
-  look?: CitationStyle;
+  variant?: CitationStyle;
   /** 没找到的资料编号，如实说明而不是悄悄略过。 */
   missing?: readonly string[];
   onOpen?: ((source: Source) => void) | undefined;
 }
 
 /** 文字后面的引用标。几份资料合在一枚里，卡片里左右翻看。 */
-export function Citation({ sources, numbers, look = "number", missing = [], onOpen }: CitationProps) {
+export function Citation({ sources, numbers, variant = "number", missing = [], onOpen }: CitationProps) {
   const { list: listed } = useWords();
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
@@ -143,12 +143,12 @@ export function Citation({ sources, numbers, look = "number", missing = [], onOp
   const at = Math.min(turned, Math.max(0, total - 1));
   const source = sources[at];
   const names = listed(sources.map((item) => item.title)) || listed(missing);
-  const shown: ReactNode = look === "name" && sources[0]
+  const shown: ReactNode = variant === "name" && sources[0]
     ? <><span className="du-documents-citation-name">{siteOf(sources[0]) || sources[0].title}</span>{total > 1 && <span className="du-documents-citation-more">+{total - 1}</span>}</>
     : numbers && numbers.length > 0 ? ranges(numbers) : "?";
   const move = (by: number) => turn((at + by + total) % total);
   return (
-    <span className="du-documents-citation" data-du-skip="" data-look={look} data-missing={total === 0 || undefined}>
+    <span className="du-documents-citation" data-du-skip="" data-variant={variant} data-missing={total === 0 || undefined}>
       <button ref={button} type="button" aria-label={words.citation(names)} aria-expanded={card.state !== "closed"} aria-controls={card.state === "closed" ? undefined : popup} {...card.trigger}>{shown}</button>
       {card.state !== "closed" && (
         <Popup key={card.state} id={popup} role="dialog" aria-label={words.citation(names)} anchor={button.current} side="top" align="center" onClose={card.close} takeFocus={card.state === "pinned"} className="du-documents-citation-card" {...card.card}
@@ -192,7 +192,7 @@ export function CitationMark({ ids }: { ids: readonly string[] }) {
       sources={known.map((id) => sources.get(id) as Source)}
       numbers={(known.length > 0 ? known : ids).map((id) => citeNumbers.get(id) ?? 0)}
       missing={ids.filter((id) => !sources.has(id))}
-      look={citations}
+      variant={citations}
     />
   );
 }

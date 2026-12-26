@@ -16,7 +16,7 @@ export interface VoiceCallProps {
   state: VoiceState;
   /** 正在说话那一方的音量。 */
   levels?: LevelSource;
-  look?: "bar" | "stage";
+  variant?: "bar" | "stage";
   /** 对方的名字。 */
   name?: string;
   onHangUp: () => void;
@@ -66,7 +66,7 @@ function Captions({ state, name }: { state: VoiceState; name: string }) {
 }
 
 export function VoiceCall(props: VoiceCallProps) {
-  const { state, levels, look = "stage", name = "", onHangUp, onMutedChange, onRestart, onType, onClose, devices, device = null, onDevice, voices, voice = null, onVoice, captions, onCaptionsChange } = props;
+  const { state, levels, variant = "stage", name = "", onHangUp, onMutedChange, onRestart, onType, onClose, devices, device = null, onDevice, voices, voice = null, onVoice, captions, onCaptionsChange } = props;
   const words = usePromptWords();
   const [own, setOwn] = useState(true);
   const showing = captions ?? own;
@@ -74,20 +74,20 @@ export function VoiceCall(props: VoiceCallProps) {
   const { phase, muted } = state;
   const over = phase === "ended" || phase === "failed";
   const time = clockText(voiceSpent(state, now), words);
-  const status = phase === "failed" ? state.problemText ?? words.voice.problems[state.problem ?? "other"] : phase === "listening" && muted ? words.voice.muted : words.voice.phases[phase];
+  const status = phase === "failed" ? state.problemText ?? words.voice.problems[state.error ?? "other"] : phase === "listening" && muted ? words.voice.muted : words.voice.phases[phase];
   const last = state.captions.at(-1);
   const acts = over ? (
-    <>{onRestart && <Button variant="solid" size={look === "bar" ? "sm" : "md"} onClick={onRestart}>{phase === "failed" ? words.voice.retry : words.voice.again}</Button>}
-      {onClose && <Button size={look === "bar" ? "sm" : "md"} onClick={onClose}>{words.close}</Button>}</>
+    <>{onRestart && <Button variant="solid" size={variant === "bar" ? "sm" : "md"} onClick={onRestart}>{phase === "failed" ? words.voice.retry : words.voice.again}</Button>}
+      {onClose && <Button size={variant === "bar" ? "sm" : "md"} onClick={onClose}>{words.close}</Button>}</>
   ) : (
     <>
-      {onMutedChange && <button type="button" className="du-prompt-call-act" aria-pressed={muted} aria-label={muted ? words.voice.unmute : words.voice.mute} title={muted ? words.voice.unmute : words.voice.mute} onClick={() => onMutedChange(!muted)}><span data-off={muted || undefined}><Icon name="microphone" size={look === "bar" ? "md" : "lg"} /></span></button>}
-      {look === "stage" && <button type="button" className="du-prompt-call-act" aria-pressed={showing} aria-label={words.voice.captions} title={words.voice.captions} onClick={() => { setOwn(!showing); onCaptionsChange?.(!showing); }}><Icon name="text" size="lg" /></button>}
-      {onType && <button type="button" className="du-prompt-call-act" aria-label={words.voice.type} title={words.voice.type} onClick={onType}><Icon name="keyboard" size={look === "bar" ? "md" : "lg"} /></button>}
-      <button type="button" className="du-prompt-call-act du-prompt-call-end" aria-label={words.voice.hangUp} title={words.voice.hangUp} onClick={onHangUp}><Icon name="close" size={look === "bar" ? "md" : "lg"} /></button>
+      {onMutedChange && <button type="button" className="du-prompt-call-act" aria-pressed={muted} aria-label={muted ? words.voice.unmute : words.voice.mute} title={muted ? words.voice.unmute : words.voice.mute} onClick={() => onMutedChange(!muted)}><span data-off={muted || undefined}><Icon name="microphone" size={variant === "bar" ? "md" : "lg"} /></span></button>}
+      {variant === "stage" && <button type="button" className="du-prompt-call-act" aria-pressed={showing} aria-label={words.voice.captions} title={words.voice.captions} onClick={() => { setOwn(!showing); onCaptionsChange?.(!showing); }}><Icon name="text" size="lg" /></button>}
+      {onType && <button type="button" className="du-prompt-call-act" aria-label={words.voice.type} title={words.voice.type} onClick={onType}><Icon name="keyboard" size={variant === "bar" ? "md" : "lg"} /></button>}
+      <button type="button" className="du-prompt-call-act du-prompt-call-end" aria-label={words.voice.hangUp} title={words.voice.hangUp} onClick={onHangUp}><Icon name="close" size={variant === "bar" ? "md" : "lg"} /></button>
     </>
   );
-  if (look === "bar") return (
+  if (variant === "bar") return (
     <section className="du-prompt-call-bar" aria-label={words.voice.call} data-phase={phase}>
       <VoiceOrb state={state} levels={levels} size={30} />
       <div className="du-prompt-call-said"><span role="status">{status}</span>{last && !over ? <small>{last.text}</small> : over ? <small>{words.voice.lasted(time)}</small> : null}</div>

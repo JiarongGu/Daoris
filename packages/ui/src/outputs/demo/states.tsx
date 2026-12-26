@@ -15,10 +15,10 @@ const first: readonly OutputItem[] = [
   { ...base, id: "waiting", title: "刚开始，还没有输出", state: "running", now: "正在连上存照片的硬盘", startedAt: ago(8) },
   { ...base, id: "slow", kind: "document", title: "打开时慢慢取", state: "done", startedAt: ago(200), endedAt: ago(190) },
   { ...base, id: "unreachable", kind: "document", title: "内容没有取到", state: "done", startedAt: ago(180), endedAt: ago(172) },
-  { ...base, id: "failed", title: "没有做成", state: "failed", startedAt: ago(160), endedAt: ago(157), exitCode: 1, problem: "找不到字体文件「思源宋体」，没有生成封面", content: { type: "terminal", text: "读 封面.svg\n\u001b[31m✗\u001b[0m 找不到字体文件「思源宋体」" } },
-  { ...base, id: "gone", kind: "image", title: "旧的封面草稿", state: "gone", startedAt: ago(9000), endedAt: ago(8990), problem: "三天前清理临时文件时一起删掉了" },
+  { ...base, id: "failed", title: "没有做成", state: "failed", startedAt: ago(160), endedAt: ago(157), exitCode: 1, error: "找不到字体文件「思源宋体」，没有生成封面", content: { type: "terminal", text: "读 封面.svg\n\u001b[31m✗\u001b[0m 找不到字体文件「思源宋体」" } },
+  { ...base, id: "gone", kind: "image", title: "旧的封面草稿", state: "gone", startedAt: ago(9000), endedAt: ago(8990), error: "三天前清理临时文件时一起删掉了" },
   { ...base, id: "queued", title: "排着队", state: "queued" },
-  { ...base, id: "stopped", title: "做到一半停下了", state: "stopped", problem: "你在第 9 张时停下了它", startedAt: ago(120), endedAt: ago(110), content: { type: "terminal", text: Array.from({ length: 9 }, (_, n) => `活动照片/00${n + 1}.jpg  压好了`).join("\n") } },
+  { ...base, id: "stopped", title: "做到一半停下了", state: "stopped", error: "你在第 9 张时停下了它", startedAt: ago(120), endedAt: ago(110), content: { type: "terminal", text: Array.from({ length: 9 }, (_, n) => `活动照片/00${n + 1}.jpg  压好了`).join("\n") } },
   { ...base, id: "opaque", kind: "file", title: "活动照片.zip", state: "done", size: 23_400_000, startedAt: ago(90), endedAt: ago(60) },
 ];
 
@@ -44,12 +44,12 @@ export function States({ onSay }: { onSay: (words: string) => void }) {
   }, []);
   const retry = async (item: OutputItem) => {
     const put = (next: Partial<OutputItem>) => setItems((all) => all.map((one) => one.id === item.id ? { ...one, ...next } : one));
-    put({ state: "running", startedAt: Date.now(), endedAt: undefined, problem: undefined, exitCode: undefined, content: undefined, now: "正在重新做" });
+    put({ state: "running", startedAt: Date.now(), endedAt: undefined, error: undefined, exitCode: undefined, content: undefined, now: "正在重新做" });
     await new Promise((done) => setTimeout(done, 1500));
     put({ state: "done", endedAt: Date.now(), now: undefined, content: item.id === "gone" ? { type: "code", path: "封面.html", text: page.slice(0, 420) } : { type: "terminal", text: "\u001b[32m✓\u001b[0m 这次做成了" } });
   };
   return (
-    <OutputsProvider session="states" items={items} onLoad={load} onRetry={retry} onStop={(item) => setItems((all) => all.map((one) => one.id === item.id ? { ...one, state: "stopped", endedAt: Date.now(), problem: "你停下了它" } : one))}
+    <OutputsProvider session="states" items={items} onLoad={load} onRetry={retry} onStop={(item) => setItems((all) => all.map((one) => one.id === item.id ? { ...one, state: "stopped", endedAt: Date.now(), error: "你停下了它" } : one))}
       onSave={(item) => onSay(`取回「${item.title}」，示例不写文件`)} onOpenPlace={(item) => onSay(`打开 ${item.place}`)}>
       <OutputLayout defaultWidth={480}>
         <div className="du-outputs-demo-states">{items.map((item) => <OutputExcerpt key={item.id} item={item} lines={7} />)}</div>

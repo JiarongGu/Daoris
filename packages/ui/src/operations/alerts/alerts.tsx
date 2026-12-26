@@ -23,7 +23,7 @@ const kindTone: Record<AlertData["kind"], Tone> = { "needs-you": "warning", fail
 export interface AlertHandlers {
   /** 去看这件事。按下去也算看过。 */
   onOpen?: (alert: string) => void;
-  onAct?: (alert: string, act: string) => Handled;
+  onAction?: (alert: string, act: string) => Handled;
   onRead?: (alerts: string[], read: boolean) => Handled;
   /** minutes 分钟之后再提醒。 */
   onSnooze?: (alert: string, minutes: number) => Handled;
@@ -41,7 +41,7 @@ export interface AlertRowProps extends AlertHandlers {
   selected?: boolean;
 }
 
-export function AlertRow({ alert, query, selected, onSelect, onOpen, onAct, onRead, onSnooze, onRemove, onMute }: AlertRowProps) {
+export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, onRead, onSnooze, onRemove, onMute }: AlertRowProps) {
   const words = useWords(), w = words.alerts, act = useAct();
   const { source } = alert;
   const more = [
@@ -68,14 +68,14 @@ export function AlertRow({ alert, query, selected, onSelect, onOpen, onAct, onRe
       <div className="du-operations-alert-line">
         {onSelect && <PickMark aria-label={w.pick(alert.title)} checked={!!selected} onChange={(_, { shift }) => onSelect(shift)}>{mark}</PickMark>}
         {onOpen ? <button type="button" className="du-operations-alert-open" onClick={() => { onOpen(alert.id); if (!alert.read) void onRead?.([alert.id], true); }}>{body}</button> : <div className="du-operations-alert-open">{body}</div>}
-        {more.length > 1 && <Menu label={words.moreFor(alert.title)} align="end" entries={more} trigger={<IconButton size="xs" icon="more" label={words.more} busy={!!act.busy && !alert.acts?.some((one) => one.id === act.busy)} />} />}
+        {more.length > 1 && <Menu label={words.moreFor(alert.title)} align="end" entries={more} trigger={<IconButton size="xs" icon="more" label={words.more} busy={!!act.busy && !alert.actions?.some((one) => one.id === act.busy)} />} />}
       </div>
-      {!!alert.acts?.length && onAct && (
+      {!!alert.actions?.length && onAction && (
         <div className="du-operations-acts du-operations-alert-acts">
-          {alert.acts.map((one) => <Button key={one.id} size="sm" variant={one.primary ? "solid" : "outline"} tone={one.danger ? "danger" : undefined} busy={act.busy === one.id} disabled={!!act.busy && act.busy !== one.id} onClick={() => act.run(one.id, () => onAct(alert.id, one.id))}>{one.label}</Button>)}
+          {alert.actions.map((one) => <Button key={one.id} size="sm" variant={one.primary ? "solid" : "outline"} tone={one.danger ? "danger" : undefined} busy={act.busy === one.id} disabled={!!act.busy && act.busy !== one.id} onClick={() => act.run(one.id, () => onAction(alert.id, one.id))}>{one.label}</Button>)}
         </div>
       )}
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </li>
   );
 }
@@ -98,11 +98,11 @@ export interface AlertCenterProps extends AlertHandlers {
   /** 还有更早的没取来。 */
   onLoadMore?: () => Handled;
   /** 右上角，例如去设置。 */
-  aside?: ReactNode;
+  actions?: ReactNode;
 }
 
 /** 收着所有通知。没看的等你决定的排最前，其余按天分段。 */
-export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, aside, ...on }: AlertCenterProps) {
+export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, actions, ...on }: AlertCenterProps) {
   const words = useWords(), w = words.alerts, { locale } = useOperationsSettings(), act = useAct(), now = useClock(), [own, setOwn] = useState<AlertView>(view ?? "all"), [query, setQuery] = useState("");
   const [picked, setPicked] = useState<readonly string[]>([]), [gone, setGone] = useState<readonly string[]>([]), last = useRef<string>(undefined);
   // 推迟的先不出现，到点自己回来。
@@ -138,7 +138,7 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loa
           {full && <SearchField size="sm" label={w.search} value={query} onChange={setQuery} />}
           {onQuiet && <IconButton size="sm" icon={quiet ? "bellOff" : "bell"} label={quiet ? w.quietOff : w.quietOn} pressed={!!quiet} busy={act.busy === "quiet"} onClick={() => act.run("quiet", () => onQuiet(!quiet))} />}
           {on.onRead && unread.length > 0 && <IconButton size="sm" icon="checkAll" label={w.readAll} busy={act.busy === "all"} onClick={() => act.run("all", () => on.onRead!(unread.map((one) => one.id), true))} />}
-          {aside}
+          {actions}
         </>}
       </header>
       {quiet && <p className="du-operations-alerts-quiet"><Icon name="bellOff" size="sm" />{w.quieted}</p>}
@@ -148,7 +148,7 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loa
             : <>{list(w.first, first)}{[...days.values()].map((items) => list(dayTitle(moment(items[0]!.at)!, now, locale), items))}</>}
       {onLoadMore && !error && <Button size="sm" variant="ghost" block action={onLoadMore}>{w.more}</Button>}
       {later > 0 && <p className="du-operations-quiet du-operations-alerts-later">{w.later(later)}</p>}
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
       {gone.length > 0 && onRestore && <UndoNotice key={gone.join()} onClose={() => setGone([])} onUndo={() => { setGone([]); act.run("restore", () => onRestore([...gone])); }}>{w.removed(gone.length)}</UndoNotice>}
     </div>
   );

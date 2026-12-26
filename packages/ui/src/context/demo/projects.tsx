@@ -41,7 +41,7 @@ export function ProjectsDemo() {
               onDelete={async (each) => { await act("onDelete()"); setThreads((old) => old.filter((one) => one.id !== each.id)); }} />
           </div>
         ) : (
-          <ProjectLibrary projects={blank ? [] : list} status={status} error="网络断开了，恢复后会自动重试。" onRetry={retry} currentId="guide" onOpen={(project) => { say(`onOpen(${project.name})`); setOpened(project.id); }} onCreate={() => setDialog({})} onEdit={(project) => setDialog({ project })} {...shared} />
+          <ProjectLibrary projects={blank ? [] : list} loading={status === "loading"} error={status === "error" ? "网络断开了，恢复后会自动重试。" : undefined} onRetry={retry} currentId="guide" onOpen={(project) => { say(`onOpen(${project.name})`); setOpened(project.id); }} onCreate={() => setDialog({})} onEdit={(project) => setDialog({ project })} {...shared} />
         )}
       </Piece>
       <Piece name="ProjectPicker" note="放在输入框旁边，给一次对话选项目">

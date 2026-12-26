@@ -600,10 +600,10 @@ export function RichEditor(props: RichEditorProps) {
         {link ? (
           <>
             <a href={link.href} target="_blank" rel="noreferrer noopener" tabIndex={-1} title={link.href}>{link.href.replace(/^https?:\/\//, "")}</a>
-            <Tool icon="edit" label={words.editLink} onPress={openLink} />
-            <Tool icon="copy" label={words.copy} onPress={() => void writeClipboard(link.href)} />
-            <Tool icon="unlink" label={words.removeLink} onPress={() => store.link(null)} />
-            {props.onOpenLink && <Tool icon="external" label={words.openLink} onPress={() => props.onOpenLink!(link.href)} />}
+            <Tool icon="edit" label={words.editLink} onClick={openLink} />
+            <Tool icon="copy" label={words.copy} onClick={() => void writeClipboard(link.href)} />
+            <Tool icon="unlink" label={words.removeLink} onClick={() => store.link(null)} />
+            {props.onOpenLink && <Tool icon="external" label={words.openLink} onClick={() => props.onOpenLink!(link.href)} />}
           </>
         ) : null}
       </Popup>
@@ -633,7 +633,7 @@ export function RichEditor(props: RichEditorProps) {
             setLanguage(null);
             focus();
           }}
-          onPick={(next) => {
+          onSelect={(next) => {
             store.change(language.block, { language: next || undefined });
             setLanguage(null);
             focus();
@@ -718,7 +718,7 @@ function LinkForm({ href, text, fresh, anchor, onClose, onApply }: {
   );
 }
 
-function LanguagePicker({ anchor, value, onClose, onPick }: { anchor: HTMLElement; value: string; onClose: () => void; onPick: (value: string) => void }) {
+function LanguagePicker({ anchor, value, onClose, onSelect }: { anchor: HTMLElement; value: string; onClose: () => void; onSelect: (value: string) => void }) {
   const words = useWords();
   const id = useId();
   const [query, setQuery] = useState("");
@@ -742,7 +742,7 @@ function LanguagePicker({ anchor, value, onClose, onPick }: { anchor: HTMLElemen
             if (isComposing(event)) return;
             if (event.key === "Enter" || event.key === "Tab") {
               event.preventDefault();
-              if (walk.row?.kind === "option") onPick(walk.row.option.value);
+              if (walk.row?.kind === "option") onSelect(walk.row.option.value);
             } else walk.onKey(event);
           }}
         />
@@ -752,8 +752,8 @@ function LanguagePicker({ anchor, value, onClose, onPick }: { anchor: HTMLElemen
         source={{ options, state: "ready", retry: () => undefined, more: () => undefined }}
         query={query}
         picked={(one) => one === value}
-        onPick={(row) => {
-          if (row.kind === "option") onPick(row.option.value);
+        onSelect={(row) => {
+          if (row.kind === "option") onSelect(row.option.value);
         }}
       />
     </Popup>

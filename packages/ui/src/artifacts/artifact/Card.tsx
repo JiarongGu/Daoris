@@ -21,13 +21,13 @@ export interface ArtifactCardProps {
   outdated?: boolean | undefined;
   progress?: GenerationProgress | undefined;
   /** 失败或被拦下的原因。 */
-  problem?: string | undefined;
+  error?: string | undefined;
   /** 代替默认说明的一行字。 */
-  detail?: ReactNode;
+  description?: ReactNode;
   /** 小纸片里的画面。不给就画种类图标。 */
   thumbnail?: ReactNode;
   /** 旁边的工作台正开着它。 */
-  active?: boolean | undefined;
+  current?: boolean | undefined;
   size?: "sm" | "md" | undefined;
   onOpen?: (() => void) | undefined;
   onStop?: (() => unknown) | undefined;
@@ -39,29 +39,29 @@ export interface ArtifactCardProps {
 
 /** 对话里的一张产物卡片：整张可以点开，右侧放当下最该做的那一件事。 */
 export function ArtifactCard({
-  title, kind, format, status = "ready", version, outdated, progress, problem, detail, thumbnail, active, size = "md",
+  title, kind, format, status = "ready", version, outdated, progress, error, description, thumbnail, current, size = "md",
   onOpen, onStop, onRetry, onResume, menu = [], className,
 }: ArtifactCardProps) {
   const t = useArtifactWords(), v = useFileWords();
   const look = useKind(kind);
   const act = useAct((work: () => unknown) => work());
-  const said = act.problem ?? problem;
+  const said = act.error ?? error;
   const line = status === "generating"
-    ? <><span className="du-artifacts-shimmer">{progress?.label ?? t.card.generating}</span>{progress?.detail && <span>{progress.detail}</span>}</>
-    : status === "failed" || (status === "blocked") || act.problem
+    ? <><span className="du-artifacts-shimmer">{progress?.label ?? t.card.generating}</span>{progress?.description && <span>{progress.description}</span>}</>
+    : status === "failed" || (status === "blocked") || act.error
       ? <span className="du-artifacts-card-problem">{said ?? (status === "blocked" ? t.card.blocked : t.card.failed)}</span>
       : status === "stopped"
         ? <span>{t.card.stopped}</span>
-        : detail ?? <>{!(outdated && version !== undefined) && <span>{[look.label, format].filter(Boolean).join(" · ")}</span>}{version !== undefined && <span>{v.version.number(version)}{outdated && ` · ${t.card.outdated}`}</span>}</>;
+        : description ?? <>{!(outdated && version !== undefined) && <span>{[look.label, format].filter(Boolean).join(" · ")}</span>}{version !== undefined && <span>{v.version.number(version)}{outdated && ` · ${t.card.outdated}`}</span>}</>;
 
   return (
-    <article className={cx("du-artifacts-card", `du-artifacts-card-${size}`, className)} data-status={status} data-active={active || undefined} data-still={!onOpen || undefined}>
+    <article className={cx("du-artifacts-card", `du-artifacts-card-${size}`, className)} data-status={status} data-active={current || undefined} data-still={!onOpen || undefined}>
       <span aria-hidden="true" className="du-artifacts-card-stand">
         <span className="du-artifacts-card-sheet">{thumbnail ?? <KindMark kind={kind} size={size === "sm" ? "sm" : "md"} />}</span>
       </span>
       <div className="du-artifacts-card-text">
         {onOpen
-          ? <button type="button" className="du-artifacts-card-open" aria-expanded={active} onClick={onOpen}>{title}</button>
+          ? <button type="button" className="du-artifacts-card-open" aria-expanded={current} onClick={onOpen}>{title}</button>
           : <strong className="du-artifacts-card-name">{title}</strong>}
         <p aria-live={status === "generating" ? "off" : "polite"}>{line}</p>
       </div>

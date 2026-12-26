@@ -193,8 +193,8 @@ function RelationScene({ width }: { width: Width }) {
       <p className="du-canvas-demo-about">节点的样子由你给。选中一个人按 C，可以全用键盘连到另一个人；按 E 轮流看与他有关的连线。选中连线后可以拖两端改接。</p>
       <div className="du-canvas-demo-bar"><Act onClick={() => arrange("right")}>横向整理</Act><Act onClick={() => arrange("down")}>纵向整理</Act><Act onClick={() => history.reset(family)}>恢复示例</Act></div>
       <div className="du-canvas-demo-stage" data-width={width}>
-        <Canvas ref={canvas} label="红楼梦人物关系" document={history.value} onChange={history.change} history={history} kinds={personKinds} grid="none" defaultSelection={["bao"]}>
-          <CanvasPanel position="top-left"><CanvasToolbar orientation="horizontal" size="compact" /></CanvasPanel>
+        <Canvas ref={canvas} label="红楼梦人物关系" document={history.value} onChange={history.change} history={history} kinds={personKinds} grid="none" defaultSelected={["bao"]}>
+          <CanvasPanel position="top-left"><CanvasToolbar orientation="horizontal" size="sm" /></CanvasPanel>
           <CanvasPanel position="top-right"><CanvasFinder wordsOf={(id) => (history.value.nodes.find((item) => item.id === id)?.data as Partial<PersonData> | undefined)?.role ?? ""} /></CanvasPanel>
           <CanvasPanel position="bottom-left"><ZoomControls /></CanvasPanel>
           <Corner />
@@ -221,7 +221,7 @@ function MindScene({ width }: { width: Width }) {
       </div>
       <div className="du-canvas-demo-stage" data-width={width}>
         <MindMap label="搬家" root={history.value} onChange={history.change} history={history} direction={direction} readOnly={mode === "read"}>
-          <CanvasPanel position="bottom-left"><CanvasToolbar size="compact" /><ZoomControls /></CanvasPanel>
+          <CanvasPanel position="bottom-left"><CanvasToolbar size="sm" /><ZoomControls /></CanvasPanel>
           <CanvasPanel position="top-right"><CanvasFinder /></CanvasPanel>
           <CanvasPanel position="bottom-right"><MiniMap width={140} height={92} /></CanvasPanel>
           <MindMapBar />
@@ -262,7 +262,7 @@ function TogetherScene({ width }: { width: Width }) {
       <div className="du-canvas-demo-stage" data-width={width}>
         <Canvas label="一起安排野餐" document={shared} onChange={setShared} onPointerWorld={setMine}>
           <CanvasPresence peers={peers} />
-          <CanvasPanel position="bottom"><CanvasToolbar size="compact" /></CanvasPanel>
+          <CanvasPanel position="bottom"><CanvasToolbar size="sm" /></CanvasPanel>
           <CanvasPanel position="bottom-left"><ZoomControls /></CanvasPanel>
           <SelectionBar />
         </Canvas>
@@ -300,8 +300,7 @@ function EdgeScene({ width }: { width: Width }) {
         options={[["empty", "空白"], ["loading", "载入中"], ["error", "没载入"], ["unknown", "内容有问题"], ["crowd", "九百张"]]} />
       <div className="du-canvas-demo-stage" data-width={width}>
         <Canvas key={shown} label="状态示例" document={shown === "unknown" ? odd : history.value} onChange={shown === "unknown" ? undefined : history.change} history={history}
-          tools={shown === "unknown" ? viewTools : undefined} status={shown === "loading" || retrying ? "loading" : shown === "error" ? "error" : "ready"}
-          statusText={shown === "error" && !retrying ? "这张画布没有载入，网络好像断了" : undefined} onRetry={() => setTries((now) => now + 1)}
+          tools={shown === "unknown" ? viewTools : undefined} loading={shown === "loading" || retrying} error={shown === "error" && !retrying ? "这张画布没有载入，网络好像断了" : undefined} onRetry={() => setTries((now) => now + 1)}
           empty={<div className="du-canvas-demo-empty"><strong>从这里开始</strong><span>选一样工具，在画布上点一下。</span></div>}>
           {(shown === "empty" || shown === "crowd" || shown === "unknown") && (
             <>

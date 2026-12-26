@@ -32,7 +32,7 @@ export interface SettingsShellProps {
   /** 页头右侧，例如搜索框。窄了会移到标题下面。 */
   actions?: ReactNode;
   /** 不属于某一页、却要先看到的内容，例如正等着答复的请求。 */
-  before?: ReactNode;
+  notice?: ReactNode;
   /** 正文读多宽。默认适合逐行阅读，full 占满窗口。 */
   width?: "reading" | "full";
   /** 写到内容那一块上的属性，例如宿主用来定位的记号。 */
@@ -45,7 +45,7 @@ export interface SettingsShellProps {
  * 设置的外壳。宽的时候页签在左侧，窄了在顶上按空间折行，两种都用方向键、Home、End 走。
  * 切到哪一页、每页里有什么都由调用方决定，它不保存任何东西。
  */
-export function SettingsShell({ title, back, pages, page, onPageChange, id, actions, before, width = "reading", panel, className, children }: SettingsShellProps) {
+export function SettingsShell({ title, back, pages, page, onPageChange, id, actions, notice, width = "reading", panel, className, children }: SettingsShellProps) {
   const auto = useId(), own = id ?? auto;
   const move = useRoving({ selector: "[role=tab]", orientation: "both", onMove: tab => onPageChange(tab.dataset.page!) });
   const shown = pages.find(item => item.id === page) ?? pages[0];
@@ -67,7 +67,7 @@ export function SettingsShell({ title, back, pages, page, onPageChange, id, acti
         </div>
       </div>
       <div className="du-preferences-page">
-        {before}
+        {notice}
         <div tabIndex={-1} {...panel} role="tabpanel" id={own} aria-labelledby={shown && `${own}-${shown.id}`} className={cx("du-preferences-panel", panel?.className)}>
           <header className="du-preferences-page-head">
             <div>

@@ -26,7 +26,7 @@ export interface BoardCardState {
   lifted: boolean;
   selected: boolean;
   /** 移动已提交、还没得到结果。 */
-  pending: boolean;
+  busy: boolean;
   /** 不用拖动也能移动的菜单，放进卡面里；只读时为 null。 */
   menu: ReactNode;
 }
@@ -42,13 +42,13 @@ export interface BoardProps<T extends { id: string }> {
   /** 返回 true 放行；返回一句话则拦下，并把这句话显示在落点上。 */
   canMove?: (move: BoardMove) => true | string;
   onOpen?: (cardId: string) => void;
-  selectedId?: string;
+  current?: string;
   onAddCard?: (columnId: string, title: string) => Awaitable<unknown>;
   addLabel?: string;
   /** 收起的列。 */
-  collapsed?: readonly string[];
-  defaultCollapsed?: readonly string[];
-  onCollapsedChange?: (ids: string[]) => void;
+  closed?: readonly string[];
+  defaultClosed?: readonly string[];
+  onClosedChange?: (ids: string[]) => void;
   columnMenu?: (column: BoardColumn<T>) => MenuEntryList;
   renderEmpty?: (column: BoardColumn<T>) => ReactNode;
   columnWidth?: number;
@@ -140,8 +140,8 @@ function scrollNearEdge(root: HTMLElement, column: string | null, x: number, y: 
 }
 
 export function Board<T extends { id: string }>({
-  columns, renderCard, getCardLabel, label: ownLabel, onMove, canMove, onOpen, selectedId, onAddCard, addLabel: ownAddLabel,
-  collapsed, defaultCollapsed = NONE, onCollapsedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight,
+  columns, renderCard, getCardLabel, label: ownLabel, onMove, canMove, onOpen, current: selectedId, onAddCard, addLabel: ownAddLabel,
+  closed, defaultClosed = NONE, onClosedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight,
 }: BoardProps<T>) {
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.board;
@@ -157,7 +157,7 @@ export function Board<T extends { id: string }>({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [message, announce] = useAnnouncer();
-  const [folded, setFolded] = useControlled<readonly string[]>(collapsed, defaultCollapsed, (next) => onCollapsedChange?.([...next]));
+  const [folded, setFolded] = useControlled<readonly string[]>(closed, defaultClosed, (next) => onClosedChange?.([...next]));
 
   const settled = useMemo(() => moves.reduce<readonly BoardColumn<T>[]>((view, move) => moveCard(view, move), columns), [columns, moves]);
   const shown = useMemo(() => (drag?.mode === "keyboard" ? moveCard(settled, drag) : settled), [settled, drag]);
@@ -473,7 +473,7 @@ export function Board<T extends { id: string }>({
                 onKeyDown={(event) => onCardKey(event, card, column, index)}
                 onPointerDown={(event) => grab(event, card, column, index)}
               >
-                {renderCard(card, { lifted, pending, selected: card.id === selectedId, menu: moveMenu(card, column, index) })}
+                {renderCard(card, { lifted, busy: pending, selected: card.id === selectedId, menu: moveMenu(card, column, index) })}
               </li>,
             );
           });
@@ -504,7 +504,7 @@ export function Board<T extends { id: string }>({
       </div>
       {pointer && flying && (
         <Shadow ref={overlay} drag={pointer}>
-          {renderCard(flying, { lifted: true, pending: false, selected: flying.id === selectedId, menu: null })}
+          {renderCard(flying, { lifted: true, busy: false, selected: flying.id === selectedId, menu: null })}
         </Shadow>
       )}
       <LiveRegion message={message} />
@@ -624,7 +624,7 @@ export function TaskBoard({ density, now, renderAssignee, ...board }: TaskBoardP
           density={density}
           now={now}
           selected={state.selected}
-          pending={state.pending}
+          busy={state.busy}
           lifted={state.lifted}
           onOpen={board.onOpen}
           actions={state.menu}

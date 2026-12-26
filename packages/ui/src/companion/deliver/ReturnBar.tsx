@@ -21,7 +21,7 @@ export interface ReturnBarProps {
   onLocate?: () => void;
   /** 还不能放回去的原因，例如正在写。 */
   disabledReason?: string;
-  extra?: ReactNode;
+  end?: ReactNode;
   className?: string;
 }
 
@@ -33,7 +33,7 @@ export function deliveryState(target: SourceApp | undefined, delivery: ReturnDel
 }
 
 /** 把结果放回来源应用。成功、冲突、失败都以宿主报告为准；放不回去时总还能复制。 */
-export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLocate, disabledReason, extra, className }: ReturnBarProps) {
+export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLocate, disabledReason, end, className }: ReturnBarProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const state = deliveryState(target, delivery, ways.length);
@@ -48,7 +48,7 @@ export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLo
   const [main, ...others] = ways;
   const run = (way: string, force = false) => { void acting.run(way, () => (force ? onReturn(way, { force }) : onReturn(way))); };
   const entries = (list: readonly ReturnWay[]): MenuEntryList => list.map((way) => ({
-    id: way.id, label: way.label, icon: way.icon, description: way.unavailable ?? way.detail, shortcut: way.shortcut, disabled: way.unavailable !== undefined, onSelect: () => run(way.id),
+    id: way.id, label: way.label, icon: way.icon, description: way.unavailable ?? way.description, shortcut: way.shortcut, disabled: way.unavailable !== undefined, onSelect: () => run(way.id),
   }));
   const copy = <CopyButton value={text} variant="outline">{words.copy}</CopyButton>;
   const locate = onLocate && target?.state !== "gone" && <Button size="sm" variant="ghost" icon="arrowUpRight" onClick={onLocate}>{words.deliver.locate}</Button>;
@@ -82,20 +82,20 @@ export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLo
   } else if (state === "unavailable") {
     body = (
       <>
-        <InlineMessage tone="warning" className="du-companion-return-say">{delivery?.problem ?? (target?.state === "gone" ? words.deliver.gone : target?.state === "readonly" ? words.deliver.readonly : words.deliver.unavailable)}</InlineMessage>
+        <InlineMessage tone="warning" className="du-companion-return-say">{delivery?.error ?? (target?.state === "gone" ? words.deliver.gone : target?.state === "readonly" ? words.deliver.readonly : words.deliver.unavailable)}</InlineMessage>
         {copy}{locate}
       </>
     );
   } else {
     body = (
       <>
-        {state === "failed" && <InlineMessage tone="danger" className="du-companion-return-say">{delivery?.problem ?? words.deliver.failed}</InlineMessage>}
-        {target && state !== "failed" && <SourceChip app={target} size="sm" onPress={onLocate} />}
+        {state === "failed" && <InlineMessage tone="danger" className="du-companion-return-say">{delivery?.error ?? words.deliver.failed}</InlineMessage>}
+        {target && state !== "failed" && <SourceChip app={target} size="sm" onClick={onLocate} />}
         <span className="du-companion-return-spring" />
         {copy}
         {main && (
           <div role="group" aria-label={words.deliver.to(name)} className="du-companion-return-main">
-            <Button size="sm" variant="solid" icon={state === "failed" ? "refresh" : main.icon} busy={going} disabledReason={disabledReason ?? main.unavailable} hint={main.detail} shortcut={main.shortcut} onClick={() => run(main.id)}>
+            <Button size="sm" variant="solid" icon={state === "failed" ? "refresh" : main.icon} busy={going} disabledReason={disabledReason ?? main.unavailable} hint={main.description} shortcut={main.shortcut} onClick={() => run(main.id)}>
               {state === "failed" ? words.retry : main.label}
             </Button>
             {others.length > 0 && <Menu entries={entries(others)} label={words.deliver.ways} align="end" side="top" trigger={<IconButton size="sm" variant="solid" icon="chevronDown" label={words.deliver.ways} disabledReason={disabledReason} />} />}
@@ -106,8 +106,8 @@ export function ReturnBar({ target, ways, delivery, text, onReturn, onUndo, onLo
   }
   return (
     <div ref={bar} role="group" aria-label={words.deliver.group} data-state={state} className={cx("du-companion-return", className)}>
-      {body}{extra}
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {body}{end}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
     </div>
   );
 }

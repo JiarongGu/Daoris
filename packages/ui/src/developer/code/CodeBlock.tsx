@@ -28,7 +28,7 @@ export interface CodeBlockProps {
   highlights?: readonly LineRange[];
   /** 超过这么多行先收起，默认 24；传 Infinity 不收。 */
   collapseAfter?: number;
-  defaultExpanded?: boolean;
+  defaultOpen?: boolean;
   /** 还在往外写：末尾有光标，也不收起。 */
   streaming?: boolean;
   defaultWrap?: boolean;
@@ -41,15 +41,15 @@ export interface CodeBlockProps {
 const READER = 600;
 
 export function CodeBlock({
-  value, language: given, path, title, size = "medium", lineNumbers = false, firstLine = 1, highlights, collapseAfter = 24,
-  defaultExpanded = false, streaming, defaultWrap = false, onOpen, actions, className,
+  value, language: given, path, title, size = "md", lineNumbers = false, firstLine = 1, highlights, collapseAfter = 24,
+  defaultOpen = false, streaming, defaultWrap = false, onOpen, actions, className,
 }: CodeBlockProps) {
   const words = useWords();
   const languageName = useLanguageName();
   const language = given ? normalLanguage(given) : languageOf(path, value);
   const lines = useMemo(() => value === "" ? [] : splitLines(value), [value]);
   const tokensAt = useHighlighter(lines, language);
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [expanded, setExpanded] = useState(defaultOpen);
   const [wrap, setWrap] = useState(defaultWrap);
   // 只多出两三行时，收起省不了地方，还要人多点一下。
   const long = !streaming && lines.length > collapseAfter + 3;

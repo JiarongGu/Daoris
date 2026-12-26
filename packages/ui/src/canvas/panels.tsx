@@ -26,7 +26,7 @@ export function CanvasPanel({ position, className, ...rest }: CanvasPanelProps) 
 
 export interface CanvasToolbarProps {
   orientation?: "horizontal" | "vertical";
-  size?: "regular" | "compact";
+  size?: "sm" | "md";
   /** 带上撤回和重做。画布接了 history 才会出现。 */
   showHistory?: boolean;
   /** 接在后面的自己的按钮，用 ToolButton。 */
@@ -34,7 +34,7 @@ export interface CanvasToolbarProps {
 }
 
 /** 单击换工具，双击连续使用。 */
-export function CanvasToolbar({ orientation = "horizontal", size = "regular", showHistory = true, children }: CanvasToolbarProps) {
+export function CanvasToolbar({ orientation = "horizontal", size = "md", showHistory = true, children }: CanvasToolbarProps) {
   const { tools, tool, toolStays, history, editable, text, actions } = useCanvas();
   return (
     <ToolStrip label={text.tools} orientation={orientation} data-size={size}>
@@ -44,7 +44,7 @@ export function CanvasToolbar({ orientation = "horizontal", size = "regular", sh
           <Fragment key={item.id}>
             {index > 0 && item.group !== tools[index - 1].group && <StripRule />}
             <ToolButton icon={item.icon} label={[labelIn(item.label, text), active && toolStays && text.toolStays].filter(Boolean).join(" · ")} shortcut={item.shortcut}
-              pressed={active} stays={active && toolStays} onPress={() => actions.setTool(item.id)}
+              pressed={active} stays={active && toolStays} onClick={() => actions.setTool(item.id)}
               onDoublePress={item.behavior === "select" || item.behavior === "pan" ? undefined : () => actions.setTool(item.id, true)} />
           </Fragment>
         );
@@ -52,9 +52,9 @@ export function CanvasToolbar({ orientation = "horizontal", size = "regular", sh
       {showHistory && history && editable && (
         <>
           <StripRule />
-          <ToolButton icon={<Icon name="undo" size="lg" />} shortcut="mod+z" disabled={!history.canUndo} onPress={actions.undo}
+          <ToolButton icon={<Icon name="undo" size="lg" />} shortcut="mod+z" disabled={!history.canUndo} onClick={actions.undo}
             label={history.canUndo && history.undoLabel ? text.undoWhat(history.undoLabel) : text.undo} />
-          <ToolButton icon={<Icon name="redo" size="lg" />} shortcut="mod+shift+z" disabled={!history.canRedo} onPress={actions.redo}
+          <ToolButton icon={<Icon name="redo" size="lg" />} shortcut="mod+shift+z" disabled={!history.canRedo} onClick={actions.redo}
             label={history.canRedo && history.redoLabel ? text.redoWhat(history.redoLabel) : text.redo} />
         </>
       )}
@@ -70,15 +70,15 @@ export function ZoomControls({ orientation = "horizontal" }: { orientation?: "ho
   const picked = selection.filter((id) => rects.has(id));
   const percent = `${Math.round(viewport.zoom * 100)}%`;
   return (
-    <ToolStrip label={text.zoom} orientation={orientation} data-size="compact">
+    <ToolStrip label={text.zoom} orientation={orientation} data-size="sm">
       <ToolButton icon={<Icon name="minus" size="md" />} label={text.zoomOut} shortcut="mod+-" disabled={viewport.zoom <= minZoom + 0.001}
-        onPress={() => actions.zoomBy(0.8)} />
+        onClick={() => actions.zoomBy(0.8)} />
       <ToolButton icon={<span className="du-canvas-percent">{percent}</span>} label={`${percent}，${text.zoomReset}`} shortcut="mod+0"
-        onPress={() => actions.zoomTo(1)} />
+        onClick={() => actions.zoomTo(1)} />
       <ToolButton icon={<Icon name="plus" size="md" />} label={text.zoomIn} shortcut="mod+plus" disabled={viewport.zoom >= maxZoom - 0.001}
-        onPress={() => actions.zoomBy(1.25)} />
+        onClick={() => actions.zoomBy(1.25)} />
       <ToolButton icon={<Icon name="fit" size="md" />} label={picked.length > 0 ? text.fitSelection : text.fit}
-        shortcut={picked.length > 0 ? "shift+2" : "shift+1"} onPress={() => actions.fit(picked.length > 0 ? picked : undefined)} />
+        shortcut={picked.length > 0 ? "shift+2" : "shift+1"} onClick={() => actions.fit(picked.length > 0 ? picked : undefined)} />
     </ToolStrip>
   );
 }
@@ -206,19 +206,19 @@ export interface ToneButtonsProps {
   value: CanvasTone | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPick: (tone: CanvasTone) => void;
+  onSelect: (tone: CanvasTone) => void;
 }
 
 /** 一枚色块，按下后在原处展开成一排。 */
-export function ToneButtons({ tones, value, open, onOpenChange, onPick }: ToneButtonsProps) {
+export function ToneButtons({ tones, value, open, onOpenChange, onSelect }: ToneButtonsProps) {
   const { text } = useCanvas();
   return (
     <>
-      <ToolButton icon={<span className="du-canvas-swatch" data-tone={value ?? "neutral"} />} label={text.color} expanded={open}
-        onPress={() => onOpenChange(!open)} />
+      <ToolButton icon={<span className="du-canvas-swatch" data-tone={value ?? "neutral"} />} label={text.color} open={open}
+        onClick={() => onOpenChange(!open)} />
       {open && tones.map((tone) => (
         <ToolButton key={tone} icon={<span className="du-canvas-swatch" data-tone={tone} />} label={text.tone[tone]} pressed={tone === value}
-          onPress={() => onPick(tone)} />
+          onClick={() => onSelect(tone)} />
       ))}
     </>
   );
@@ -315,23 +315,23 @@ function Bar({ tones = canvasTones, children }: SelectionBarProps) {
         actions.focus();
       }
     }}>
-      <ToolStrip ref={strip} label={text.selectionBar} data-size="compact">
+      <ToolStrip ref={strip} label={text.selectionBar} data-size="sm">
         {locked ? (
-          <ToolButton icon={<Icon name="unlock" size="md" />} label={text.unlock} onPress={() => lock(false)} />
+          <ToolButton icon={<Icon name="unlock" size="md" />} label={text.unlock} onClick={() => lock(false)} />
         ) : (
           <>
-            {colorable && <ToneButtons tones={tones} value={toneNow} open={coloring} onOpenChange={setColoring} onPick={paint} />}
+            {colorable && <ToneButtons tones={tones} value={toneNow} open={coloring} onOpenChange={setColoring} onSelect={paint} />}
             {!coloring && picked.length > 1 && (
               <>
                 {colorable && <StripRule />}
                 {aligns.map(({ how, icon, words }) => (
-                  <ToolButton key={how} icon={<CanvasIcon name={icon} />} label={text[words]} onPress={() => actions.align(how)} />
+                  <ToolButton key={how} icon={<CanvasIcon name={icon} />} label={text[words]} onClick={() => actions.align(how)} />
                 ))}
                 {picked.length > 2 && (
                   <>
                     <StripRule />
-                    <ToolButton icon={<CanvasIcon name="distributeX" />} label={text.distributeX} onPress={() => actions.distribute("x")} />
-                    <ToolButton icon={<CanvasIcon name="distributeY" />} label={text.distributeY} onPress={() => actions.distribute("y")} />
+                    <ToolButton icon={<CanvasIcon name="distributeX" />} label={text.distributeX} onClick={() => actions.distribute("x")} />
+                    <ToolButton icon={<CanvasIcon name="distributeY" />} label={text.distributeY} onClick={() => actions.distribute("y")} />
                   </>
                 )}
                 <StripRule />
@@ -342,34 +342,34 @@ function Bar({ tones = canvasTones, children }: SelectionBarProps) {
                 {picked.length === 1 && (
                   <>
                     {colorable && <StripRule />}
-                    <ToolButton icon={<CanvasIcon name="front" />} label={text.toFront} shortcut="]" onPress={() => actions.order("front")} />
-                    <ToolButton icon={<CanvasIcon name="back" />} label={text.toBack} shortcut="[" onPress={() => actions.order("back")} />
+                    <ToolButton icon={<CanvasIcon name="front" />} label={text.toFront} shortcut="]" onClick={() => actions.order("front")} />
+                    <ToolButton icon={<CanvasIcon name="back" />} label={text.toBack} shortcut="[" onClick={() => actions.order("back")} />
                   </>
                 )}
-                <ToolButton icon={<Icon name="copy" size="md" />} label={text.duplicate} shortcut="mod+d" onPress={() => actions.duplicate()} />
-                <ToolButton icon={<Icon name="lock" size="md" />} label={text.lock} onPress={() => lock(true)} />
+                <ToolButton icon={<Icon name="copy" size="md" />} label={text.duplicate} shortcut="mod+d" onClick={() => actions.duplicate()} />
+                <ToolButton icon={<Icon name="lock" size="md" />} label={text.lock} onClick={() => lock(true)} />
               </>
             )}
             {!coloring && picked.length === 0 && edges.length > 0 && (
               <>
                 {colorable && <StripRule />}
                 {(["curve", "step", "straight"] as const satisfies readonly EdgeShape[]).map((item) => (
-                  <ToolButton key={item} icon={<CanvasIcon name={item} />} label={text[item]} pressed={shape === item} onPress={() => restyle({ shape: item })} />
+                  <ToolButton key={item} icon={<CanvasIcon name={item} />} label={text[item]} pressed={shape === item} onClick={() => restyle({ shape: item })} />
                 ))}
                 <StripRule />
                 <ToolButton icon={<Icon name="arrowRight" size="md" />} label={text.arrow} pressed={arrow !== "none"}
-                  onPress={() => restyle({ arrow: arrow === "none" ? "end" : "none" })} />
+                  onClick={() => restyle({ arrow: arrow === "none" ? "end" : "none" })} />
                 <ToolButton icon={<CanvasIcon name="dashed" />} label={text.dashed} pressed={edges[0].dashed === true}
-                  onPress={() => restyle({ dashed: edges[0].dashed ? undefined : true })} />
-                <ToolButton icon={<Icon name="swap" size="md" />} label={text.reverse} onPress={reverse} />
+                  onClick={() => restyle({ dashed: edges[0].dashed ? undefined : true })} />
+                <ToolButton icon={<Icon name="swap" size="md" />} label={text.reverse} onClick={reverse} />
                 {edges.length === 1 && (
-                  <ToolButton icon={<Icon name="text" size="md" />} label={text.editLabel} shortcut="enter" onPress={() => actions.startEditing(edges[0].id)} />
+                  <ToolButton icon={<Icon name="text" size="md" />} label={text.editLabel} shortcut="enter" onClick={() => actions.startEditing(edges[0].id)} />
                 )}
               </>
             )}
             {!coloring && extra && <><StripRule />{extra}</>}
             {!coloring && (
-              <><StripRule /><ToolButton icon={<Icon name="trash" size="md" />} label={text.remove} shortcut="delete" danger onPress={() => actions.remove()} /></>
+              <><StripRule /><ToolButton icon={<Icon name="trash" size="md" />} label={text.remove} shortcut="delete" danger onClick={() => actions.remove()} /></>
             )}
           </>
         )}
@@ -447,8 +447,8 @@ export function CanvasFinder({ wordsOf, limit = 8 }: CanvasFinderProps) {
 
   if (!open) {
     return (
-      <ToolStrip label={text.finder} data-size="compact">
-        <ToolButton icon={<Icon name="search" size="md" />} label={text.finder} shortcut="mod+f" onPress={() => setOpen(true)} />
+      <ToolStrip label={text.finder} data-size="sm">
+        <ToolButton icon={<Icon name="search" size="md" />} label={text.finder} shortcut="mod+f" onClick={() => setOpen(true)} />
       </ToolStrip>
     );
   }
@@ -525,8 +525,8 @@ export function CanvasHelp({ groups: own }: CanvasHelpProps) {
           ))}
         </section>
       )}
-      <ToolStrip label={text.help} data-size="compact">
-        <ToolButton icon={<Icon name="keyboard" size="md" />} label={text.help} shortcut="?" expanded={open} onPress={() => setOpen((was) => !was)} />
+      <ToolStrip label={text.help} data-size="sm">
+        <ToolButton icon={<Icon name="keyboard" size="md" />} label={text.help} shortcut="?" open={open} onClick={() => setOpen((was) => !was)} />
       </ToolStrip>
     </div>
   );

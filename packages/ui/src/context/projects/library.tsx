@@ -12,7 +12,7 @@ import { useWords } from "../../foundation/words.tsx";
 import { useTask } from "../core/hooks.ts";
 import { matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
+import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorMark, Load, Meta } from "../parts/basics.tsx";
 import type { Project } from "./types.ts";
@@ -114,7 +114,7 @@ export function ProjectCard({ project, view = "grid", query, current, className,
 
 export interface ProjectLibraryProps extends RootProps, ProjectActions {
   projects: readonly Project[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onCreate?: () => void;
@@ -131,7 +131,7 @@ export interface ProjectLibraryProps extends RootProps, ProjectActions {
 
 /** 项目库：搜索、范围、排序、卡片与列表两种摆法。置顶的总在前面。 */
 export function ProjectLibrary({
-  projects, status = "ready", error, onRetry, onCreate, currentId, view, defaultView = "grid", onViewChange, sort, defaultSort = "recent", onSortChange, actions, className, id, ...handlers
+  projects, loading, error, onRetry, onCreate, currentId, view, defaultView = "grid", onViewChange, sort, defaultSort = "recent", onSortChange, actions, className, id, ...handlers
 }: ProjectLibraryProps) {
   const { project: w, common } = useContextWords();
   const { locale } = useWords();
@@ -163,7 +163,7 @@ export function ProjectLibrary({
         <ChoiceMenu label={common.sort} value={order} onChange={setOrder} size="md" options={(["recent", "name", "created"] as const).map((value) => ({ value, label: w.sort[value] }))} align="end" />
         <Segments label={common.view} value={look} onChange={setLook} iconOnly options={[{ value: "grid", label: common.grid, icon: "grid" }, { value: "list", label: common.list, icon: "list" }]} />
       </div>
-      <Load status={status} filled={projects.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={projects.length > 0} error={error} onRetry={onRetry}>
         {shown.length > 0 ? (
           <div ref={list} role="list" className={look === "grid" ? "du-context-project-grid" : "du-context-lines"}>
             {shown.map((project) => <div role="listitem" key={project.id}><ProjectCard {...handlers} project={project} view={look} query={query} current={project.id === currentId} /></div>)}

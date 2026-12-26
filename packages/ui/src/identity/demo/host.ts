@@ -33,7 +33,7 @@ const letters = "BCDFGHJKMNPQRTVWXY346789";
 const code = (length: number) => Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
 const edit = <T extends { id: string }>(list: readonly T[], id: string, change: Partial<T>): T[] => list.map((one) => (one.id === id ? { ...one, ...change } : one));
 const drop = <T extends { id: string }>(list: readonly T[], id: string): T[] => list.filter((one) => one.id !== id);
-const healed = { state: "ready", problem: undefined, waiting: undefined, expiresAt: undefined } as const;
+const healed = { state: "ready", error: undefined, waiting: undefined, expiresAt: undefined } as const;
 
 export function useHost(failing: boolean) {
   const [world, setWorld] = useState<World>(() => seed(Date.now())), [round, setRound] = useState(0);
@@ -71,13 +71,13 @@ export function useHost(failing: boolean) {
       const who = kind === "secret" || kind === "form" ? { name: `${name} ${kind === "secret" ? "密钥" : "连接"}` } : { name: slot === "account" ? `${name} 新账号` : "林未", handle: "lin.new@example.com", plan: slot === "account" ? "专业版" : undefined };
       const done = () => step(slot, id, 1100, { phase: "done", account: who, message: undefined }, () => finished(slot, method, who));
       const check = (ms: number, message?: string) => step(slot, id, ms, { phase: "checking", message }, broken.current
-        ? () => step(slot, id, 900, { phase: "failed", message: undefined, problem: { title: "没有连上。", detail: "示例里的服务没有回应，稍后再试。", raw: "connect ETIMEDOUT identity.example.com:443" } })
-        : provider === "songyan" && kind === "device" ? () => step(slot, id, 900, { phase: "choosing", message: undefined, choices: [{ id: "solo", title: "个人", detail: "专业版" }, { id: "team", title: "北窗工作室", detail: "团队版 · 5 人" }, { id: "old", title: "旧工作区", unavailable: "已经停用" }] })
+        ? () => step(slot, id, 900, { phase: "failed", message: undefined, error: { title: "没有连上。", description: "示例里的服务没有回应，稍后再试。", raw: "connect ETIMEDOUT identity.example.com:443" } })
+        : provider === "songyan" && kind === "device" ? () => step(slot, id, 900, { phase: "choosing", message: undefined, choices: [{ id: "solo", title: "个人", description: "专业版" }, { id: "team", title: "北窗工作室", description: "团队版 · 5 人" }, { id: "old", title: "旧工作区", unavailable: "已经停用" }] })
         : done);
       put((was) => ({ attempts: { ...was.attempts, [slot]: { id, provider, method: methodId, phase: "starting" } } }));
       if (kind === "secret") {
         const good = String(values?.secret ?? "").startsWith("sy-");
-        step(slot, id, 300, { phase: "checking" }, good ? done : () => step(slot, id, 900, { phase: "failed", problem: { title: "松烟不认这个密钥。", detail: "可能复制时漏了几位，或已经停用。示例里以 sy- 开头的都能通过。" } }));
+        step(slot, id, 300, { phase: "checking" }, good ? done : () => step(slot, id, 900, { phase: "failed", error: { title: "松烟不认这个密钥。", description: "可能复制时漏了几位，或已经停用。示例里以 sy- 开头的都能通过。" } }));
       } else if (kind === "device") {
         const given = code(8), url = "https://login.example.com/device";
         step(slot, id, 700, { phase: "waiting", code: given, url, fullUrl: `${url}?code=${given}`, expiresAt: Date.now() + 3 * MINUTE }, () => check(7000));
@@ -124,7 +124,7 @@ export function useHost(failing: boolean) {
       switch (event.type) {
         case "add": return openLogin(event.provider ?? null);
         case "sign-in": return openLogin(one!.provider, event.account);
-        case "sign-out": return act((was) => ({ accounts: edit(was.accounts, event.account, { state: "signed-out", using: undefined, problem: undefined }), records: note(was, `退出了“${one?.name}”`, "账号", "logout") }));
+        case "sign-out": return act((was) => ({ accounts: edit(was.accounts, event.account, { state: "signed-out", using: undefined, error: undefined }), records: note(was, `退出了“${one?.name}”`, "账号", "logout") }));
         case "check": return act((was) => ({ accounts: edit(was.accounts, event.account, { checkedAt: Date.now(), ...(one?.state === "failed" || one?.state === "unreachable" ? healed : {}) }) }), 900);
         case "enable": return act((was) => ({ accounts: edit(was.accounts, event.account, { enabled: event.on }) }), 250);
         case "rename": return act((was) => ({ accounts: edit(was.accounts, event.account, { name: event.name }) }), 300);
@@ -141,21 +141,21 @@ export function useHost(failing: boolean) {
       const slot = which === "library" ? "libraryCheck" : "ticketsCheck";
       switch (event.type) {
         case "sign-in": return run("library", "browser", "library", now.current.library?.methods ?? []);
-        case "sign-out": return act((was) => ({ library: was.library && { ...was.library, state: "signed-out", account: undefined, problem: undefined } }));
+        case "sign-out": return act((was) => ({ library: was.library && { ...was.library, state: "signed-out", account: undefined, error: undefined } }));
         case "remove": return act((was) => ({ library: undefined, records: note(was, "移除了北窗资料库", "授权", "trash") }));
         case "save": return act((was) => (which === "library"
           // 新密钥存进钥匙串之后，只留结尾给界面看。
           ? { library: typeof event.draft.values.secret === "string" ? { ...was.library!, fields: edit(was.library!.fields!, "secret", { saved: `····${event.draft.values.secret.slice(-4)}` }) } : was.library, libraryDraft: { ...event.draft, values: { ...event.draft.values, secret: undefined } }, records: note(was, "改了北窗资料库的配置", "授权", "sliders") }
           : { ticketsDone: true, records: note(was, "接入了票务台", "授权", "plug") }), 800);
-        case "fix": put((was) => ({ [slot]: { ...was[slot], steps: edit(was[slot].steps, event.step, { state: "passed", detail: "已补上", fix: undefined }) } })); return undefined;
+        case "fix": put((was) => ({ [slot]: { ...was[slot], steps: edit(was[slot].steps, event.step, { state: "passed", description: "已补上", fix: undefined }) } })); return undefined;
         case "check": {
-          put(() => ({ [slot]: { steps: edit(checkSteps, "reach", { state: "running" }), running: true } }));
+          put(() => ({ [slot]: { steps: edit(checkSteps, "reach", { state: "running" }), busy: true } }));
           const lacks = which === "library" && !event.draft.scopes.includes("search");
           checkSteps.forEach((one, at) => after(500 * (at + 1), () => put((was) => {
             const next = checkSteps[at + 1], last = !next;
-            let steps = edit(was[slot].steps, one.id, one.id === "scopes" && lacks ? { state: "warned", detail: "搜索用不了，其他都可以。", fix: { id: "ignore", label: "知道了" } } : one.id === "reach" && broken.current ? { state: "failed", detail: "没有回应。看看地址对不对，或稍后再试。" } : { state: was[slot].steps[0]?.state === "failed" ? "skipped" : "passed", took: 40 + at * 65 });
+            let steps = edit(was[slot].steps, one.id, one.id === "scopes" && lacks ? { state: "warned", description: "搜索用不了，其他都可以。", fix: { id: "ignore", label: "知道了" } } : one.id === "reach" && broken.current ? { state: "failed", description: "没有回应。看看地址对不对，或稍后再试。" } : { state: was[slot].steps[0]?.state === "failed" ? "skipped" : "passed", took: 40 + at * 65 });
             if (next) steps = edit(steps, next.id, { state: "running" });
-            return { [slot]: { steps, running: !last, ...(last ? { at: Date.now() } : {}) } };
+            return { [slot]: { steps, busy: !last, ...(last ? { at: Date.now() } : {}) } };
           })));
           return undefined;
         }
@@ -225,7 +225,7 @@ export function useHost(failing: boolean) {
         case "join": return event.code.startsWith("X") ? new Promise<void>((_, fail) => after(600, () => fail(new Error("没有这个代码。示例里不以 X 开头的都行。")))) : start("join");
         case "match": return event.same
           ? walk(event.attempt, 400, { phase: "granting" }, () => { if (now.current.pair?.side === "join") walk(event.attempt, 3000, { phase: "done" }); })
-          : walk(event.attempt, 200, { phase: "failed", problem: { title: "已经中断，没有给出任何权限。", detail: "数字不一样，说明连上的不是你手里的那台。换个网络再试。" } });
+          : walk(event.attempt, 200, { phase: "failed", error: { title: "已经中断，没有给出任何权限。", description: "数字不一样，说明连上的不是你手里的那台。换个网络再试。" } });
         case "grant": return act((was) => ({
           pair: { ...was.pair!, phase: "done", device: { ...guest, name: event.name } },
           devices: [...was.devices, { id: fresh("d"), ...guest, name: event.name, state: "online", seenAt: Date.now(), addedAt: Date.now(), abilities: event.abilities.length > 1 ? ["查看", "回复"] : ["查看"] }],
@@ -283,9 +283,9 @@ export function brokenLinks({ accounts: list, library: shelf }: World): BrokenLi
   const ready = (provider: string) => list.filter((one) => one.provider === provider && one.state === "ready").map((one) => ({ id: one.id, name: one.name, detail: one.plan }));
   return [
     ...list.filter((one) => one.enabled !== false && !["ready", "signed-out"].includes(one.state)).map((one): BrokenLink => ({
-      id: one.id, name: one.name, kind: "账号", hue: providers.find((each) => each.id === one.provider)?.hue, state: one.state, since: one.checkedAt, freeAt: one.freeAt, expiresAt: one.expiresAt, problem: one.problem, waiting: one.waiting,
+      id: one.id, name: one.name, kind: "账号", hue: providers.find((each) => each.id === one.provider)?.hue, state: one.state, since: one.checkedAt, freeAt: one.freeAt, expiresAt: one.expiresAt, error: one.error, waiting: one.waiting,
       instead: one.provider === "kestrel" ? ready("songyan") : ready(one.provider),
     })),
-    ...(shelf && shelf.state !== "ready" ? [{ id: shelf.id, name: shelf.name, kind: "连接器", icon: shelf.icon, hue: shelf.hue, state: shelf.state, since: shelf.checkedAt, problem: shelf.problem } satisfies BrokenLink] : []),
+    ...(shelf && shelf.state !== "ready" ? [{ id: shelf.id, name: shelf.name, kind: "连接器", icon: shelf.icon, hue: shelf.hue, state: shelf.state, since: shelf.checkedAt, error: shelf.error } satisfies BrokenLink] : []),
   ];
 }

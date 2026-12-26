@@ -37,7 +37,7 @@ export interface ConflictViewProps {
 }
 
 export function ConflictView({
-  value, path, language: given, size = "medium", choices: held, defaultChoices, onChoicesChange, onResolve, context = 4, className,
+  value, path, language: given, size = "md", choices: held, defaultChoices, onChoicesChange, onResolve, context = 4, className,
 }: ConflictViewProps) {
   const words = useWords();
   const language = given ? normalLanguage(given) : languageOf(path);
@@ -48,7 +48,7 @@ export function ConflictView({
   const [at, setAt] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const result = useMemo(() => resolveConflicts(parts, choices), [parts, choices]);
-  const { busy, problem, run } = useTask();
+  const { busy, error, run } = useTask();
 
   const go = (index: number) => {
     const next = (index + conflicts.length) % conflicts.length;
@@ -100,7 +100,7 @@ export function ConflictView({
           )}
         </div>
       </header>
-      {problem && <div className="du-developer-notice" data-tone="danger" role="alert">{problem}</div>}
+      {error && <div className="du-developer-notice" data-tone="danger" role="alert">{error}</div>}
       {view === "result" ? <CodeView className="du-developer-conflict-result" variant="bare" value={result.text} path={path} language={language} size={size} /> : (
         <div ref={root} className="du-developer-scroller du-developer-conflict-list">
           {parts.map((part, index) => part.kind === "text" ? (
@@ -108,7 +108,7 @@ export function ConflictView({
           ) : (
             <ConflictCard
               key={part.id} part={part} index={conflicts.indexOf(part)} count={conflicts.length} choice={choices[part.id]} current={conflicts[at] === part}
-              language={language} onChoose={(choice) => choose(part, choice)} onFocus={() => setAt(conflicts.indexOf(part))}
+              language={language} onSelect={(choice) => choose(part, choice)} onFocus={() => setAt(conflicts.indexOf(part))}
             />
           ))}
         </div>
@@ -152,9 +152,9 @@ function Between({ lines, line, context, first, last, language }: {
   );
 }
 
-function ConflictCard({ part, index, count, choice, current, language, onChoose, onFocus }: {
+function ConflictCard({ part, index, count, choice, current, language, onSelect, onFocus }: {
   part: Conflict; index: number; count: number; choice: ConflictChoice | undefined; current: boolean; language: string;
-  onChoose: (choice: ConflictChoice | undefined) => void; onFocus: () => void;
+  onSelect: (choice: ConflictChoice | undefined) => void; onFocus: () => void;
 }) {
   const words = useWords();
   const [writing, setWriting] = useState<string | null>(null);
@@ -166,7 +166,7 @@ function ConflictCard({ part, index, count, choice, current, language, onChoose,
     <div className="du-developer-conflict-side" data-side={side} data-kept={choice === undefined ? undefined : has(side)}>
       <header>
         <strong>{title}</strong>{data.label && <code title={data.label}>{data.label}</code>}
-        <Button size="xs" icon={name === side ? "check" : undefined} aria-pressed={name === side} onClick={() => onChoose(name === side ? undefined : side)}>
+        <Button size="xs" icon={name === side ? "check" : undefined} aria-pressed={name === side} onClick={() => onSelect(name === side ? undefined : side)}>
           {side === "ours" ? words.keepOurs : words.keepTheirs}
         </Button>
       </header>
@@ -183,7 +183,7 @@ function ConflictCard({ part, index, count, choice, current, language, onChoose,
         <span>{words.lineAt(part.line)}</span>
         <span className="du-developer-tools">
           {part.base && <Button size="xs" variant="ghost" aria-pressed={base} onClick={() => setBase(!base)}>{words.showBase}</Button>}
-          <Button size="xs" variant="ghost" aria-pressed={name === "both"} onClick={() => onChoose(name === "both" ? "both-reversed" : name === "both-reversed" ? undefined : "both")}>
+          <Button size="xs" variant="ghost" aria-pressed={name === "both"} onClick={() => onSelect(name === "both" ? "both-reversed" : name === "both-reversed" ? undefined : "both")}>
             {name === "both-reversed" ? words.bothReversed : words.keepBoth}
           </Button>
           <Button size="xs" variant="ghost" icon="edit" onClick={() => setWriting((kept ?? [...part.ours.lines, ...part.theirs.lines]).join("\n"))}>{words.writeOwn}</Button>
@@ -200,7 +200,7 @@ function ConflictCard({ part, index, count, choice, current, language, onChoose,
             <div className="du-developer-conflict-kept">
               <header>
                 <Icon name="check" size="sm" /><strong>{name === "own" ? words.ownVersion : words.willKeep}</strong>
-                <Button size="xs" variant="ghost" icon="undo" onClick={() => onChoose(undefined)}>{words.takeBack}</Button>
+                <Button size="xs" variant="ghost" icon="undo" onClick={() => onSelect(undefined)}>{words.takeBack}</Button>
               </header>
               {(name === "own" || name === "both" || name === "both-reversed") && <Lines lines={kept} language={language} empty={words.nothingKept} />}
             </div>
@@ -208,7 +208,7 @@ function ConflictCard({ part, index, count, choice, current, language, onChoose,
         </>
       ) : (
         <form
-          className="du-developer-conflict-own" onSubmit={(event) => { event.preventDefault(); onChoose({ lines: writing === "" ? [] : splitLines(writing) }); setWriting(null); }}
+          className="du-developer-conflict-own" onSubmit={(event) => { event.preventDefault(); onSelect({ lines: writing === "" ? [] : splitLines(writing) }); setWriting(null); }}
           onKeyDown={(event) => {
             if (isComposing(event)) return;
             event.stopPropagation();

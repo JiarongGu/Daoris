@@ -18,7 +18,7 @@ export interface AudioPlayerProps {
   /** 还没准备好时不给，播放器保持等待的样子。 */
   src?: string;
   title: string;
-  subtitle?: ReactNode;
+  description?: ReactNode;
   /** 封面图地址；不给就用一个音符。 */
   artwork?: string;
   /** 自带一台播放机，好让字幕稿、标记列表和它同步。 */
@@ -46,7 +46,7 @@ export interface AudioPlayerProps {
 
 /** 音频播放器。同一页里一次只响一个。 */
 export function AudioPlayer({
-  src, title, subtitle, artwork, deck: given, peaks, duration = 0, layout = "full", chapters, markers, onMarkerMove, onMarkerAdd,
+  src, title, description, artwork, deck: given, peaks, duration = 0, layout = "full", chapters, markers, onMarkerMove, onMarkerAdd,
   sectionable = false, onSectionChange, actions, onEnded, className, style,
 }: AudioPlayerProps) {
   const words = useMediaWords();
@@ -56,7 +56,7 @@ export function AudioPlayer({
   useDeckSource(deck, src);
   const [selection, setSelection] = useState<Span | null>(null);
   const compact = layout === "compact";
-  const broken = state.problem !== null && state.problem !== "blocked";
+  const broken = state.error !== null && state.error !== "blocked";
   const disabled = !src || broken;
   const looping = state.section !== null;
 
@@ -72,7 +72,7 @@ export function AudioPlayer({
 
   const track = peaks ? (
     <Waveform peaks={peaks} deck={deck} duration={duration} disabled={disabled} height={compact ? 30 : 76} markers={compact ? undefined : markers}
-      onMarkerMove={onMarkerMove} selection={selection} onSelectionChange={sectionable && !compact ? select : undefined} maxZoom={compact ? 1 : undefined}
+      onMarkerMove={onMarkerMove} selected={selection} onSelectedChange={sectionable && !compact ? select : undefined} maxZoom={compact ? 1 : undefined}
       label={`${title}，${words.progress}`} />
   ) : (
     <SeekBar deck={deck} duration={duration} disabled={disabled} chapters={chapters} markers={markers} label={`${title}，${words.progress}`} />
@@ -97,7 +97,7 @@ export function AudioPlayer({
             <span className="du-media-audio-art" aria-hidden="true">{artwork ? <img src={artwork} alt="" draggable={false} /> : <Icon name="music" size="xl" />}</span>
             <div>
               <h3>{title}</h3>
-              <p aria-live="polite">{waiting ?? subtitle}</p>
+              <p aria-live="polite">{waiting ?? description}</p>
             </div>
             {actions && <div className="du-media-audio-acts">{actions}</div>}
           </header>

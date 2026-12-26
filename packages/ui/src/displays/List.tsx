@@ -112,7 +112,7 @@ export function DisplayList({ displays, label, open, defaultOpen = "first", onOp
       style={layout === "grid" ? { gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${length(minWidth)}), 1fr))` } : undefined}>
       {displays.map((display) => (
         <div key={display.id} className="du-displays-item" {...watch(display.id)}>
-          <DisplayPanel {...extras?.(display)} display={display} look={layout === "grid" ? "card" : "line"} level={level}
+          <DisplayPanel {...extras?.(display)} display={display} variant={layout === "grid" ? "card" : "line"} level={level}
             open={isOpen(display.id)} onOpenChange={(on, reason) => set(display.id, on, reason)} />
         </div>
       ))}
@@ -155,7 +155,7 @@ export function DisplayTabs({ displays, label, value, defaultValue, onChange: on
         })} />
         {displays.map((display) => (
           <TabPanel key={display.id} id={display.id} keep>
-            <div {...watch(display.id)}><DisplayPanel {...extras?.(display)} display={display} look="bare" /></div>
+            <div {...watch(display.id)}><DisplayPanel {...extras?.(display)} display={display} variant="bare" /></div>
           </TabPanel>
         ))}
       </Tabs>
@@ -208,7 +208,7 @@ export function DisplayStrip({ displays, label, open: given, onOpenChange, side 
           <DisplayBoundary inline title={words.panelThrew(display.id)} resetOn={[display]}>
             <Popover open={open === display.id} onOpenChange={(on) => set(on ? display.id : null)} side={side} title={display.title} closable className="du-displays-pop"
               trigger={<Chip className="du-displays-chip"><Summary display={display} /></Chip>}>
-              <div className="du-displays-pop-body"><DisplayPanel {...extras?.(display)} display={display} look="bare" /></div>
+              <div className="du-displays-pop-body"><DisplayPanel {...extras?.(display)} display={display} variant="bare" /></div>
             </Popover>
           </DisplayBoundary>
         </span>

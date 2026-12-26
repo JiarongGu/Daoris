@@ -116,7 +116,7 @@ export function ChartFrame({ label, plot: [width, plotRef], height, blank, legen
       onPointerMove={(event) => onPointerMove?.(event, ...spot(event))} onPointerDown={(event) => { if (event.target instanceof Element && event.target.closest("button")) return; onPointerDown?.(event, ...spot(event)); }}
       onClick={onPress && ((event) => { if (event.target instanceof Element && event.target.closest("button")) return; onPress(event, ...spot(event)); })}
       onPointerLeave={onLeave} onBlur={onLeave}>
-      {blank ? <DataNotice kind="empty" small note="" title={w.noData} /> : width > 0 && <svg width={width} height={height} aria-hidden="true">{children}</svg>}
+      {blank ? <DataNotice kind="empty" small description="" title={w.noData} /> : width > 0 && <svg width={width} height={height} aria-hidden="true">{children}</svg>}
       {!blank && width > 0 && overlay}
     </div>
     <Say>{said}</Say>

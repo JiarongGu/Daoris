@@ -23,11 +23,11 @@ export interface TreeNode<T = unknown> {
 }
 
 /** What has come, or not come, for a branch whose children are asked for. */
-export type Lazy<T = unknown> = { state: "loading" } | { state: "failed"; problem: string } | { state: "here"; children: readonly TreeNode<T>[] };
+export type Lazy<T = unknown> = { state: "loading" } | { state: "failed"; error: string } | { state: "here"; children: readonly TreeNode<T>[] };
 
 export type TreeRow<T = unknown> =
   | { kind: "node"; id: string; node: TreeNode<T>; depth: number; parent: string | null; at: number; size: number; branch: boolean; open: boolean }
-  | { kind: "loading" | "failed" | "empty"; id: string; depth: number; parent: string; problem?: string };
+  | { kind: "loading" | "failed" | "empty"; id: string; depth: number; parent: string; error?: string };
 
 export const isBranch = (node: TreeNode) => !!node.branch || node.children !== undefined;
 export const childrenOf = <T>(node: TreeNode<T>, lazy?: ReadonlyMap<string, Lazy<T>>): readonly TreeNode<T>[] | undefined => {
@@ -46,7 +46,7 @@ export function flatten<T>(nodes: readonly TreeNode<T>[], open: ReadonlySet<stri
     const inner = childrenOf(node, lazy), got = lazy?.get(node.id);
     if (inner?.length) walk(inner, depth + 1, node.id);
     else if (inner) rows.push({ kind: "empty", id: node.id + "\0empty", depth: depth + 1, parent: node.id });
-    else if (got?.state === "failed") rows.push({ kind: "failed", id: node.id + "\0failed", depth: depth + 1, parent: node.id, problem: got.problem });
+    else if (got?.state === "failed") rows.push({ kind: "failed", id: node.id + "\0failed", depth: depth + 1, parent: node.id, error: got.error });
     else rows.push({ kind: "loading", id: node.id + "\0loading", depth: depth + 1, parent: node.id });
   });
   walk(nodes, 0, null);

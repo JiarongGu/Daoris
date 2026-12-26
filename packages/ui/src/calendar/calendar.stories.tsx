@@ -152,7 +152,7 @@ function TimelineDemo() {
     <Section title="人员排期" about="横着拖改日期，竖着拖换人，两头拖改长短，空白处拖出新的一段。下面“还没排”的可以直接拖上去。红色虚线表示后一件排在了前一件完成之前，红色底线表示这个人那天排得太满。">
       <Toggle checked={readOnly} onChange={setReadOnly}>只读</Toggle>
       <Timeline rows={PEOPLE} items={items} readOnly={readOnly} onChange={(change) => setItems((list) => applyTimelineChange(list, change))} />
-      <Timeline rows={[]} items={[]} emptyText="没有成员时是这样。" />
+      <Timeline rows={[]} items={[]} empty="没有成员时是这样。" />
     </Section>
   );
 }

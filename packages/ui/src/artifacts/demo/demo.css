@@ -68,13 +68,13 @@
 .du-artifacts-demo-page ul { display: grid; gap: var(--du-space-3h); margin: 0; padding-inline-start: 1.1em; }
 .du-artifacts-demo-page li::marker { color: #b4583a; }
 .du-artifacts-demo-page > footer { position: absolute; inset: auto 108px 40px; display: flex; justify-content: space-between; color: #a59c8f; font-size: var(--du-text-xl); }
-.du-artifacts-demo-page:is([data-look="cover"], [data-look="end"]) { background: #b4583a; color: #fff; }
-.du-artifacts-demo-page:is([data-look="cover"], [data-look="end"]) :is(p, footer) { color: #f4ddd3; }
-.du-artifacts-demo-page[data-look="cover"] h1 { font-size: 104px; }
-.du-artifacts-demo-page[data-look="quote"] { background: #38322c; color: #f6f0e6; }
-.du-artifacts-demo-page[data-look="quote"] h1 { color: #b9ad9d; font-size: var(--du-text-3xl); font-weight: var(--du-weight-normal); }
-.du-artifacts-demo-page[data-look="quote"] p { color: inherit; font-size: 54px; line-height: var(--du-leading-normal); }
-.du-artifacts-demo-page:is([data-look="points"], [data-look="chart"]) { justify-content: flex-start; }
+.du-artifacts-demo-page:is([data-variant="cover"], [data-variant="end"]) { background: #b4583a; color: #fff; }
+.du-artifacts-demo-page:is([data-variant="cover"], [data-variant="end"]) :is(p, footer) { color: #f4ddd3; }
+.du-artifacts-demo-page[data-variant="cover"] h1 { font-size: 104px; }
+.du-artifacts-demo-page[data-variant="quote"] { background: #38322c; color: #f6f0e6; }
+.du-artifacts-demo-page[data-variant="quote"] h1 { color: #b9ad9d; font-size: var(--du-text-3xl); font-weight: var(--du-weight-normal); }
+.du-artifacts-demo-page[data-variant="quote"] p { color: inherit; font-size: 54px; line-height: var(--du-leading-normal); }
+.du-artifacts-demo-page:is([data-variant="points"], [data-variant="chart"]) { justify-content: flex-start; }
 .du-artifacts-demo-bars { display: flex; flex: 1; align-items: stretch; gap: var(--du-space-10); min-height: 0; margin-bottom: var(--du-space-12); }
 .du-artifacts-demo-bars > span { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--du-space-1h); min-height: 0; }
 .du-artifacts-demo-bars i { width: 100%; height: calc(var(--_h) * 0.66); border-radius: var(--du-radius) var(--du-radius) 0 0; background: #cf8a70; }

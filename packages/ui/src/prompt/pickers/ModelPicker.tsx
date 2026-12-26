@@ -10,12 +10,12 @@ import { effortsOf, modelOn } from "./run.ts";
 
 type Listed = Omit<ModelCatalogueProps, "open" | "onOpenChange" | "start">;
 
-function CatalogueChip({ catalogue, disabled, spoken, icon, extra }: { catalogue: Listed; disabled?: boolean | undefined; spoken?: string; icon?: IconSource | undefined; extra?: ReactNode }) {
+function CatalogueChip({ catalogue, disabled, spoken, icon, end }: { catalogue: Listed; disabled?: boolean | undefined; spoken?: string; icon?: IconSource | undefined; end?: ReactNode }) {
   const words = usePromptWords(), [open, setOpen] = useState(false), anchor = useRef<HTMLButtonElement>(null);
   const { models, value: { model: id } } = catalogue, name = models.find(model => model.id === id)?.name, missing = !!id && name === undefined;
   return (
     <>
-      <PromptChip ref={anchor} opens disabled={disabled} tone={name === undefined ? "warning" : "neutral"} hint={missing ? words.model.missing : words.model.title} icon={icon} extra={extra}
+      <PromptChip ref={anchor} opens disabled={disabled} tone={name === undefined ? "warning" : "neutral"} hint={missing ? words.model.missing : words.model.title} icon={icon} end={end}
         aria-haspopup="dialog" aria-expanded={open} aria-label={spoken ?? (id ? words.model.current(name ?? id) : words.model.choose)} onClick={() => setOpen(true)}
         onKeyDown={event => { if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } }}>
         {name ?? (id || words.model.choose)}
@@ -48,5 +48,5 @@ export function RunPicker({ disabled, ...catalogue }: RunPickerProps) {
   const fixed = model && effortsOf(modelOn(model, value.account), efforts ?? [])?.length === 0;
   const effort = efforts && value.effort !== undefined && !fixed ? effortName(words, efforts, value.effort) : undefined;
   const spoken = [words.model.current(model?.name ?? (value.model || words.none)), effort && words.effort.current(effort), account && words.account.current(account.name)].filter((word): word is string => !!word);
-  return <CatalogueChip disabled={disabled} catalogue={catalogue} spoken={words.list(spoken)} icon={tiers?.find(item => item.id === value.tier)?.icon} extra={[effort, account?.name].filter(Boolean).join(" · ")} />;
+  return <CatalogueChip disabled={disabled} catalogue={catalogue} spoken={words.list(spoken)} icon={tiers?.find(item => item.id === value.tier)?.icon} end={[effort, account?.name].filter(Boolean).join(" · ")} />;
 }

@@ -23,13 +23,13 @@ export interface ReadingHeadProps {
   /** 回哪里去。清单就在旁边时不显示。 */
   back?: { label: string; onBack: () => void } | undefined;
   /** 名字后面的小字：时间、大小、第几稿。 */
-  detail?: ReactNode;
+  description?: ReactNode;
   /** 在一串里前后翻。放在 ShelfSplit 里时，Alt+↑ 和 Alt+↓ 也能翻。 */
   steps?: { at: number; total: number; onStep: (by: 1 | -1) => void } | false | undefined;
-  acts?: ShelfActList;
+  actions?: ShelfActList;
 }
 
-export function ReadingHead({ name, crumbs, icon, title = name, back, detail, steps, acts = [] }: ReadingHeadProps) {
+export function ReadingHead({ name, crumbs, icon, title = name, back, description, steps, actions = [] }: ReadingHeadProps) {
   const words = useWords(), acting = useShelfActs(), beside = useBesideShelf();
   const root = useRef<HTMLElement>(null), turning = useLatestRef(steps), width = useWidth(root);
   // 翻页和能做的事要排得进一行，放不下的几件收进“更多”，正文上面最多两行。
@@ -50,14 +50,14 @@ export function ReadingHead({ name, crumbs, icon, title = name, back, detail, st
       {back && !beside && <IconButton size="sm" icon="arrowLeft" label={back.label} onClick={back.onBack} />}
       {crumbs ? <div className="du-outputs-head-words"><Breadcrumbs size="sm" items={crumbs} /></div> : <>
         <span className="du-outputs-head-icon"><Icon name={icon ?? fileIcon(name)} size="md" /></span>
-        <div className="du-outputs-head-words"><h2 title={title}><FileName>{name}</FileName></h2>{detail && <span className="du-outputs-head-detail">{detail}</span>}</div>
+        <div className="du-outputs-head-words"><h2 title={title}><FileName>{name}</FileName></h2>{description && <span className="du-outputs-head-detail">{description}</span>}</div>
       </>}
       {turns && <span className="du-outputs-step">
         <IconButton size="sm" icon="chevronUp" label={words.previous} disabled={steps.at <= 1} onClick={() => steps.onStep(-1)} />
         <span className="du-outputs-quiet">{words.position(steps.at, steps.total)}</span>
         <IconButton size="sm" icon="chevronDown" label={words.next} disabled={steps.at >= steps.total} onClick={() => steps.onStep(1)} />
       </span>}
-      <ShelfActs acts={acts} acting={acting} size="sm" most={most} />
+      <ShelfActs actions={actions} acting={acting} size="sm" most={most} />
       <ShelfTold acting={acting} className="du-outputs-head-said" />
     </header>
   );

@@ -27,6 +27,6 @@ export function SessionSwitch({ sessions, value, onChange, disabled }: SessionSw
   ];
   return (
     <Menu label={words.window.session} entries={entries}
-      trigger={<Button variant="ghost" size="xs" trailing="chevronDown" disabled={disabled} aria-label={`${words.window.session}，${now?.title ?? words.window.fresh}`} className="du-companion-session">{now?.title ?? words.window.fresh}</Button>} />
+      trigger={<Button variant="ghost" size="xs" end="chevronDown" disabled={disabled} aria-label={`${words.window.session}，${now?.title ?? words.window.fresh}`} className="du-companion-session">{now?.title ?? words.window.fresh}</Button>} />
   );
 }

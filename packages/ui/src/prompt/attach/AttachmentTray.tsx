@@ -16,9 +16,9 @@ import "../styles/attach.css";
 const icons: Partial<Record<AttachmentForm, IconName>> = { link: "globe", selection: "quote", paste: "clipboard", conversation: "chat", branch: "branch", document: "fileText", screenshot: "image", image: "image" };
 
 /** 交给对话目录显示时用它，多出来的字段收起，种类归到那边认识的四种。 */
-export function asAttachment({ id, name, size, kind, preview, loadPreview, state, problem }: PromptAttachment): Attachment {
+export function asAttachment({ id, name, size, kind, preview, loadPreview, state, error }: PromptAttachment): Attachment {
   const known: Attachment["kind"] = kind === "image" || kind === "screenshot" ? "image" : kind === "link" ? "link" : kind === "text" || kind === "paste" || kind === "selection" ? "text" : "file";
-  return { id, name, kind: known, ...(size === undefined ? {} : { size }), ...(preview === undefined ? {} : { preview }), ...(loadPreview === undefined ? {} : { loadPreview }), ...(state === undefined ? {} : { state }), ...(problem === undefined ? {} : { problem }) };
+  return { id, name, kind: known, ...(size === undefined ? {} : { size }), ...(preview === undefined ? {} : { preview }), ...(loadPreview === undefined ? {} : { loadPreview }), ...(state === undefined ? {} : { state }), ...(error === undefined ? {} : { error }) };
 }
 
 export interface AttachmentCardProps {
@@ -30,15 +30,15 @@ export interface AttachmentCardProps {
   onUnpack?: ((id: string) => void) | undefined;
 }
 
-type Act = NonNullable<PromptAttachment["acts"]>[number];
-const can = ({ acts }: PromptAttachment, act: Act) => !acts || acts.includes(act);
+type Act = NonNullable<PromptAttachment["actions"]>[number];
+const can = ({ actions }: PromptAttachment, act: Act) => !actions || actions.includes(act);
 const isPicture = ({ kind }: PromptAttachment) => kind === "image" || kind === "screenshot";
 
 /** 名字下面的一行：是什么、有多大，或者停在哪里。 */
-function factsOf({ name, kind = "file", state = "ready", problem, progress, detail, lines, size }: PromptAttachment, words: PromptWords): string {
-  if (state === "failed") return problem ?? words.attach.failed;
+function factsOf({ name, kind = "file", state = "ready", error, progress, description, lines, size }: PromptAttachment, words: PromptWords): string {
+  if (state === "failed") return error ?? words.attach.failed;
   if (state === "loading") return progress === undefined ? words.attach.loading : `${words.attach.loading} ${words.percent(progress)}`;
-  return [detail ?? (kind === "file" ? splitName(name).extension.replace(".", "").toUpperCase() : words.attach.forms[kind]), lines ? words.attach.lines(lines) : "", size === undefined ? "" : formatBytes(size)].filter(Boolean).join(" · ");
+  return [description ?? (kind === "file" ? splitName(name).extension.replace(".", "").toUpperCase() : words.attach.forms[kind]), lines ? words.attach.lines(lines) : "", size === undefined ? "" : formatBytes(size)].filter(Boolean).join(" · ");
 }
 
 export function AttachmentCard({ item, onRemove: remove, onOpen: open, onRetry: retry, onUnpack: unpack }: AttachmentCardProps) {
@@ -123,7 +123,7 @@ export function AttachmentTray({ items, limit = 6, onClear, onRetryAll, classNam
       {listed ? (
         <FileRows files={sorted} label={words.attach.tray} onRemove={onRemove && (id => { if (can(items.find(item => item.id === id)!, "remove")) onRemove(id); })}
           facts={item => item.state === "failed" ? { note: factsOf(item, words), tone: "danger", end: "" } : item.state === "loading" ? { end: factsOf(item, words) }
-            : { note: item.caution ?? item.detail, tone: item.caution ? "warning" : undefined, end: item.size === undefined ? item.lines ? words.attach.lines(item.lines) : "" : formatBytes(item.size) }}
+            : { note: item.caution ?? item.description, tone: item.caution ? "warning" : undefined, end: item.size === undefined ? item.lines ? words.attach.lines(item.lines) : "" : formatBytes(item.size) }}
           onOpen={(onOpen ?? onRetry) && (item => { if (item.state === "failed") { if (can(item, "retry")) onRetry?.(item.id); } else if (item.state !== "loading" && can(item, "open")) onOpen?.(item.id); })}
           actions={item => <>
             {item.state === "failed" && onRetry && can(item, "retry") && <IconButton size="xs" tabIndex={-1} icon="refresh" label={words.attach.retry(item.name)} hint={words.retry} onClick={() => onRetry(item.id)} />}

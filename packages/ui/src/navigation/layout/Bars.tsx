@@ -13,10 +13,10 @@ export interface TitleBarProps {
   /** `windows` draws the three window buttons; `mac` leaves room for the system's own; `web` does neither. */
   platform?: "windows" | "mac" | "web";
   title?: ReactNode;
-  leading?: ReactNode;
+  start?: ReactNode;
   /** In the middle in place of the title: a search box, for one. */
   center?: ReactNode;
-  trailing?: ReactNode;
+  end?: ReactNode;
   /** False when another window has the focus. */
   active?: boolean;
   maximized?: boolean;
@@ -27,13 +27,13 @@ export interface TitleBarProps {
 }
 
 /** The window's own top edge. It is held to move the window, everywhere but on the controls in it. */
-export function TitleBar({ platform = isMac() ? "mac" : "windows", title, leading, center, trailing, active = true, maximized = false, onMinimize, onMaximize, onClose, className }: TitleBarProps) {
+export function TitleBar({ platform = isMac() ? "mac" : "windows", title, start, center, end, active = true, maximized = false, onMinimize, onMaximize, onClose, className }: TitleBarProps) {
   const labels = useLabels();
   return <header className={cx("du-navigation-scope du-navigation-titlebar", className)} data-platform={platform} data-idle={active ? undefined : ""} aria-label={labels.titleBar}
     onDoubleClick={event => { if (!(event.target as Element).closest("button, a, input, [data-no-drag]")) onMaximize?.(); }}>
-    <div className="du-navigation-titlebar-part">{leading}</div>
+    <div className="du-navigation-titlebar-part">{start}</div>
     <div className="du-navigation-titlebar-middle">{center ?? <span className="du-navigation-titlebar-title">{title}</span>}</div>
-    <div className="du-navigation-titlebar-end"><div className="du-navigation-titlebar-part">{trailing}</div>
+    <div className="du-navigation-titlebar-end"><div className="du-navigation-titlebar-part">{end}</div>
     {platform === "windows" && (onMinimize || onMaximize || onClose) && <div className="du-navigation-window-buttons">
       {onMinimize && <WindowButton label={labels.minimize} onClick={onMinimize}><path d="M0 5.5h10" /></WindowButton>}
       {onMaximize && <WindowButton label={maximized ? labels.restore : labels.maximize} onClick={onMaximize}>
@@ -55,19 +55,19 @@ export interface HistoryButtonsProps {
   /** Where one has been, oldest first, and which of them is shown. */
   places: readonly HistoryPlace[];
   index: number;
-  onGo: (index: number) => void;
+  onNavigate: (index: number) => void;
 }
 
 /** Back and forward. The second button, or Shift F10, lists the places on that side. The keys it names are the caller's to listen for. */
-export function HistoryButtons({ places, index, onGo }: HistoryButtonsProps) {
+export function HistoryButtons({ places, index, onNavigate }: HistoryButtonsProps) {
   const labels = useLabels();
   const side = (way: -1 | 1) => {
     const list = (way < 0 ? places.slice(0, index).reverse() : places.slice(index + 1)).slice(0, 12), label = way < 0 ? labels.back : labels.forward;
-    const entries = list.map<MenuEntry>(place => ({ id: place.id + places.indexOf(place), label: place.label, icon: place.icon, onSelect: () => onGo(places.indexOf(place)) }));
+    const entries = list.map<MenuEntry>(place => ({ id: place.id + places.indexOf(place), label: place.label, icon: place.icon, onSelect: () => onNavigate(places.indexOf(place)) }));
     return <ContextMenu label={labels.history} disabled={!list.length} entries={entries}>
       <span style={{ display: "contents" }}>
         <IconButton size="sm" icon={way < 0 ? "arrowLeft" : "arrowRight"} label={label} hintSide="bottom" shortcut={isMac() ? way < 0 ? "Mod+[" : "Mod+]" : way < 0 ? "Alt+Left" : "Alt+Right"}
-          aria-disabled={!list.length || undefined} onClick={() => onGo(index + way)} />
+          aria-disabled={!list.length || undefined} onClick={() => onNavigate(index + way)} />
       </span>
     </ContextMenu>;
   };
@@ -80,10 +80,10 @@ export function StatusBar({ start, end, className }: { start?: ReactNode; end?: 
   </footer>;
 }
 
-export interface StatusItemProps extends ButtonHTMLAttributes<HTMLButtonElement> { icon?: IconLike; tone?: "plain" | "accent" | "danger"; ref?: Ref<HTMLButtonElement> }
+export interface StatusItemProps extends ButtonHTMLAttributes<HTMLButtonElement> { icon?: IconLike; tone?: "neutral" | "accent" | "danger"; ref?: Ref<HTMLButtonElement> }
 
 /** A fact in the status bar. With something to do on a press it is a button, and otherwise only words. */
-export function StatusItem({ icon, tone = "plain", children, className, onClick, ref, ...rest }: StatusItemProps) {
+export function StatusItem({ icon, tone = "neutral", children, className, onClick, ref, ...rest }: StatusItemProps) {
   const acts = onClick || rest["aria-haspopup"], shared = { className: cx("du-navigation-statusbar-item", className), "data-tone": tone }, body = <>{drawIcon(icon)}{children != null && <span>{children}</span>}</>;
   return acts ? <button type="button" {...rest} {...shared} ref={ref} onClick={onClick}>{body}</button> : <span {...shared} title={rest.title}>{body}</span>;
 }
@@ -157,7 +157,7 @@ export function Toolbar({ label, items, orientation = "horizontal", size, classN
         tabIndex: item.id === stop ? 0 : -1, onFocus: () => setNear(item.id), onClick: item.entries ? undefined : item.onSelect } as const, side = across ? "bottom" : "right";
       // An act that came without an icon is known by its words, whatever was asked for.
       const told = !item.words && item.icon ? <IconButton {...shared} icon={item.icon} label={item.label} shortcut={item.shortcut} hintSide={side} />
-        : item.shortcut ? <Hint content={item.label} shortcut={item.shortcut} side={side}><Button {...shared} icon={item.icon || undefined} trailing={item.entries && "chevronDown"}>{item.label}</Button></Hint> : <Button {...shared} icon={item.icon || undefined} trailing={item.entries && "chevronDown"}>{item.label}</Button>;
+        : item.shortcut ? <Hint content={item.label} shortcut={item.shortcut} side={side}><Button {...shared} icon={item.icon || undefined} end={item.entries && "chevronDown"}>{item.label}</Button></Hint> : <Button {...shared} icon={item.icon || undefined} end={item.entries && "chevronDown"}>{item.label}</Button>;
       return <span key={key} data-tool={key} className="du-navigation-toolbar-item">{item.entries && !item.disabled ? <Menu trigger={told} label={item.label} size={own}><MenuEntries entries={item.entries} /></Menu> : told}</span>;
     })}
     {rest.some(item => item.type !== "separator") && <Menu align="end" label={labels.more} size={own}

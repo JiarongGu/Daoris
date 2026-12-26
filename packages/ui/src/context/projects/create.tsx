@@ -57,7 +57,7 @@ export function ProjectDialog({ project, starts, isNameFree, onSubmit, onClose }
     <Dialog open className="du-context" title={project ? w.edit : w.create} onOpenChange={onClose} dirty={dirty} busy={task.pending} error={task.error} onSubmit={submit}
       footer={<><Button onClick={onClose} disabled={task.pending}>{common.cancel}</Button><Button type="submit" variant="solid" busy={task.pending}>{project ? w.saveIt : w.createIt}</Button></>}>
       <div className="du-context-stack du-context-stack-loose">
-        <Field label={w.name} error={tried && !name.trim() && common.required} hint={taken ? w.nameTaken : undefined}>
+        <Field label={w.name} error={tried && !name.trim() && common.required} help={taken ? w.nameTaken : undefined}>
           {(field) => (
             <div className="du-context-row">
               <ProjectMark project={{ id: project?.id ?? "new", name: name || "·", hue }} />
@@ -124,7 +124,7 @@ export function ProjectPicker({ projects, value, onChange, onCreate, allowNone =
   };
   return (
     <span id={id} className={cx("du-context", className)}>
-      <Button ref={anchor} size="sm" variant="ghost" icon={now ? <ProjectMark project={now} size="xs" /> : "folder"} trailing="chevronDown" disabled={disabled} busy={task.pending} aria-haspopup="dialog" aria-expanded={open}
+      <Button ref={anchor} size="sm" variant="ghost" icon={now ? <ProjectMark project={now} size="xs" /> : "folder"} end="chevronDown" disabled={disabled} busy={task.pending} aria-haspopup="dialog" aria-expanded={open}
         aria-label={`${w.current}：${now?.name ?? w.none}`} onClick={() => { setOpen(!open); setAt(Math.max(0, rows.findIndex((row) => row.kind === "project" ? row.project.id === value : row.kind === "none" && !value))); }}>
         {now?.name ?? w.none}
       </Button>

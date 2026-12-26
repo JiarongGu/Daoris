@@ -38,12 +38,12 @@ export interface OutputReaderProps {
   /** 接在“更多”后面的，例如浮起和收起。 */
   more?: MenuEntryList;
   /** 标题右边另外的按钮，例如关闭。 */
-  extras?: ReactNode;
+  end?: ReactNode;
 }
 
 const upward = new Set(["ArrowUp", "PageUp", "Home", " "]);
 
-export function OutputReader({ item, active = true, onBack, steps, tight, more = [], extras }: OutputReaderProps) {
+export function OutputReader({ item, active = true, onBack, steps, tight, more = [], end }: OutputReaderProps) {
   const words = useWords();
   const { locale } = useSharedWords();
   const { store, handlers, all, allTurns } = useOutputParts();
@@ -69,10 +69,10 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
 
   // 内容自己带着一排动作时，那一排放到标题右边，这里的取回、带回和复制位置就不再重复。
   const root = useRef<HTMLElement>(null), width = useWidth(root);
-  const [acts, setActs] = useState<HTMLElement | null>(null), [said, setSaid] = useState<HTMLElement | null>(null), [taken, setTaken] = useState(0);
+  const [actions, setActions] = useState<HTMLElement | null>(null), [said, setSaid] = useState<HTMLElement | null>(null), [taken, setTaken] = useState(0);
   const take = useCallback(() => { setTaken((n) => n + 1); return () => setTaken((n) => n - 1); }, []);
   const most = tight || width > 0 && width < 420 ? 1 : width > 0 && width < 560 ? 3 : undefined;
-  const slot = useMemo(() => ({ acts, said, most, more: [...handlers.menu?.(item) ?? [], { type: "separator" as const }, ...more], take }), [acts, said, most, handlers, item, more, take]);
+  const slot = useMemo(() => ({ actions, said, most, more: [...handlers.menu?.(item) ?? [], { type: "separator" as const }, ...more], take }), [actions, said, most, handlers, item, more, take]);
 
   // 从末尾一截换成完整的，前面忽然多出几千行：按离末尾多远还原，眼前的行不动。
   const spot = useRef<{ node: HTMLElement; left: number } | null>(null);
@@ -108,15 +108,15 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
         </div>
         <div className="du-outputs-reader-acts">
           {versions.length > 1 && !tight && <Menu label={words.versions} align="end" entries={versions.map((one, n) => ({ id: one.id, label: words.version(one.version ?? n + 1), checked: one.id === item.id, description: one.note, onSelect: () => open(one.id) })).reverse()}
-            trigger={<Button size="xs" variant="soft" trailing="chevronDown" aria-label={words.versions}>{words.version(item.version ?? versions.indexOf(item) + 1)}</Button>} />}
+            trigger={<Button size="xs" variant="soft" end="chevronDown" aria-label={words.versions}>{words.version(item.version ?? versions.indexOf(item) + 1)}</Button>} />}
           <OutputActs acting={acting} reveal={!ask || !!tight} whole={!taken} more={taken ? [] : more} />
-          <span ref={setActs} className="du-outputs-reader-own" />
-          {extras}
+          <span ref={setActions} className="du-outputs-reader-own" />
+          {end}
         </div>
       </header>
       {!tight && item.address && live && (
         <div className="du-outputs-reader-from">
-          {handlers.onOpenUrl ? <TextButton icon="globe" hint={words.openAddress} onClick={() => handlers.onOpenUrl?.(item.address!, item)}><span className="du-outputs-path">{item.address}</span></TextButton> : <span className="du-outputs-path">{item.address}</span>}
+          {handlers.onOpenLink ? <TextButton icon="globe" hint={words.openAddress} onClick={() => handlers.onOpenLink?.(item.address!, item)}><span className="du-outputs-path">{item.address}</span></TextButton> : <span className="du-outputs-path">{item.address}</span>}
         </div>
       )}
       <ActProblem acting={acting} />
@@ -126,16 +126,16 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
       </div>
       <footer className="du-outputs-reader-foot">
         {piece && isTrouble(item) && item.state !== "gone" && (
-          <div className="du-outputs-verdict" role="status"><Icon name="alert" size="md" /><span>{item.problem ?? words.failedTitle}{item.exitCode !== undefined && `（${words.exit(item.exitCode)}）`}</span>
+          <div className="du-outputs-verdict" role="status"><Icon name="alert" size="md" /><span>{item.error ?? words.failedTitle}{item.exitCode !== undefined && `（${words.exit(item.exitCode)}）`}</span>
             {can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
         )}
         {piece && item.state === "stopped" && (
-          <div className="du-outputs-verdict" data-calm><Icon name="circleStop" size="md" /><span>{item.problem ?? words.stoppedNote}</span>{can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
+          <div className="du-outputs-verdict" data-calm><Icon name="circleStop" size="md" /><span>{item.error ?? words.stoppedNote}</span>{can.retry && <Button size="xs" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{words.retry}</Button>}</div>
         )}
         <div className="du-outputs-reader-line">
           {item.state !== "gone" && item.state !== "queued" && <ExtentNote extent={plain ? undefined : extent} place={tight || plain && folderOf(item) !== undefined ? undefined : item.place} live={live} onOpenPlace={can.place ? run.place : undefined} busy={reading.refreshing}
-            problem={piece ? reading.problem : undefined} onWhole={reading.canWhole ? () => reading.load("whole") : undefined} />}
-          {(newer || elsewhere) && <Button size="xs" variant="soft" tone="accent" trailing="arrowRight" className="du-outputs-newer" onClick={follow}>{newer ? words.ahead(ahead) : words.elsewhere}</Button>}
+            error={piece ? reading.error : undefined} onWhole={reading.canWhole ? () => reading.load("whole") : undefined} />}
+          {(newer || elsewhere) && <Button size="xs" variant="soft" tone="accent" end="arrowRight" className="du-outputs-newer" onClick={follow}>{newer ? words.ahead(ahead) : words.elsewhere}</Button>}
           {view.following && active && <span className="du-outputs-following" title={words.following}><i aria-hidden="true" />{words.follow}</span>}
           {!tight && steps && steps.total > 1 && (
             <span className="du-outputs-step">

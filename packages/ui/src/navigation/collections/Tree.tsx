@@ -45,15 +45,15 @@ export interface TreeDrops<T = unknown> {
 export interface TreeProps<T = unknown> {
   nodes: readonly TreeNode<T>[];
   label: string;
-  expanded?: readonly string[];
-  defaultExpanded?: readonly string[];
-  onExpandedChange?: (expanded: string[]) => void;
+  open?: readonly string[];
+  defaultOpen?: readonly string[];
+  onOpenChange?: (expanded: string[]) => void;
   selectionMode?: SelectionMode;
   selected?: readonly string[];
   defaultSelected?: readonly string[];
   onSelectedChange?: (selected: string[]) => void;
   /** Enter, or a second press. */
-  onActivate?: (node: TreeNode<T>) => void;
+  onOpen?: (node: TreeNode<T>) => void;
   /** A press on a branch's name opens and folds it. False keeps that to its arrow. */
   toggleOnPress?: boolean;
   /** Asked when a node with `branch` and no children is opened. */
@@ -73,15 +73,15 @@ export interface TreeProps<T = unknown> {
   canMove?: (ids: readonly string[], target: TreeTarget) => boolean | string;
   drops?: TreeDrops<T>;
   /** Boxes to tick. The ids of the ends of the tree. */
-  ticked?: readonly string[];
-  onTickedChange?: (ticked: string[]) => void;
+  checked?: readonly string[];
+  onCheckedChange?: (ticked: string[]) => void;
   menu?: (node: TreeNode<T>, ids: readonly string[]) => MenuEntryList;
   actions?: (node: TreeNode<T>) => ReactNode;
   /** Lines that show how deep a row lies. */
   guides?: boolean;
   size?: Size;
   loading?: boolean;
-  problem?: ReactNode;
+  error?: ReactNode;
   onRetry?: () => void;
   empty?: ReactNode;
   className?: string;
@@ -94,11 +94,11 @@ interface Drop { target: TreeTarget; line: number | null; into: string | null; d
 
 /** Things inside things. Only the rows in sight are drawn, so a tree of a hundred thousand files opens as fast as one of ten. */
 export function Tree<T = unknown>({
-  nodes, label, expanded: heldOpen, defaultExpanded = [], onExpandedChange, selectionMode = "single", selected: heldSelected, defaultSelected = [], onSelectedChange, onActivate, toggleOnPress = true,
-  loadChildren, filter = "", onRename, renaming: heldRenaming, onRenamingChange, onRenameCancel, checkName, onMove, canMove, drops, ticked, onTickedChange, menu, actions, guides = true, size, loading, problem, onRetry, empty, className, style, ref,
+  nodes, label, open: heldOpen, defaultOpen = [], onOpenChange, selectionMode = "single", selected: heldSelected, defaultSelected = [], onSelectedChange, onOpen, toggleOnPress = true,
+  loadChildren, filter = "", onRename, renaming: heldRenaming, onRenamingChange, onRenameCancel, checkName, onMove, canMove, drops, checked, onCheckedChange, menu, actions, guides = true, size, loading, error: problem, onRetry, empty, className, style, ref,
 }: TreeProps<T>) {
   const labels = useLabels(), own = useSize(size), id = useId(), box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useControlled<readonly string[]>(heldOpen, defaultExpanded, next => onExpandedChange?.([...next]));
+  const [open, setOpen] = useControlled<readonly string[]>(heldOpen, defaultOpen, next => onOpenChange?.([...next]));
   const [selected, setSelected] = useControlled<readonly string[]>(heldSelected, defaultSelected, next => onSelectedChange?.([...next]));
   const [lazy, setLazy] = useState<ReadonlyMap<string, Lazy<T>>>(new Map()), asking = useRef(new Map<string, AbortController>());
   const [renaming, setRenaming] = useControlled<string | null>(heldRenaming, null, onRenamingChange), [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean; node: TreeNode<T> } | null>(null);
@@ -112,7 +112,7 @@ export function Tree<T = unknown>({
     return flatten(found?.nodes ?? nodes, shown, lazy);
   }, [found, nodes, open, shut, lazy]);
   const lines = useMemo(() => rows.filter(row => row.kind === "node"), [rows]), keys = useMemo(() => lines.map(row => row.id), [lines]), rowOf = useMemo(() => new Map(lines.map(row => [row.id, row])), [lines]);
-  const ticks = useMemo(() => ticked && new Set(ticked), [ticked]);
+  const ticks = useMemo(() => checked && new Set(checked), [checked]);
 
   const height = rowHeights[own], estimate = useCallback(() => height, [height]), keyOf = useCallback((index: number) => rows[index]!.id, [rows]);
   const view = useVirtual({ count: rows.length, estimate, keyOf, scroll: box, all: rows.length <= 60 });
@@ -130,7 +130,7 @@ export function Tree<T = unknown>({
     asking.current.set(node.id, stop);
     const put = (value: Lazy<T>) => { if (!stop.signal.aborted) setLazy(before => new Map(before).set(node.id, value)); };
     put({ state: "loading" });
-    loadChildren(node, stop.signal).then(children => put({ state: "here", children }), (error: unknown) => put({ state: "failed", problem: error instanceof Error ? error.message : "" }));
+    loadChildren(node, stop.signal).then(children => put({ state: "here", children }), (error: unknown) => put({ state: "failed", error: error instanceof Error ? error.message : "" }));
   });
   const toggle = useEvent((row: TreeRow<T> | undefined, to?: boolean) => {
     if (row?.kind !== "node" || !row.branch || row.node.disabled) return;
@@ -196,7 +196,7 @@ export function Tree<T = unknown>({
       if (event.key === "Enter") {
         event.preventDefault();
         if (row.node.disabled) return;
-        if (onActivate && !(row.branch && toggleOnPress && !row.node.data)) { if (selectionMode !== "none") setSelected([row.id]); onActivate(row.node); } else toggle(row);
+        if (onOpen && !(row.branch && toggleOnPress && !row.node.data)) { if (selectionMode !== "none") setSelected([row.id]); onOpen(row.node); } else toggle(row);
         return;
       }
       if (event.key === "F2" && onRename && !row.node.fixed) { event.preventDefault(); setRenaming(row.id); return; }
@@ -207,7 +207,7 @@ export function Tree<T = unknown>({
         setOpen([...open, ...same.map(other => other.id)]);
         return;
       }
-      if (event.key === " " && ticks && onTickedChange) { event.preventDefault(); onTickedChange(tick(row.node, ticks)); return; }
+      if (event.key === " " && ticks && onCheckedChange) { event.preventDefault(); onCheckedChange(tick(row.node, ticks)); return; }
     }
     if (row && menu && (event.key === "ContextMenu" || event.shiftKey && event.key === "F10")) { event.preventDefault(); ask(row, { at: rowNode(row.id) ?? box.current, keyed: true }); return; }
     if (move(event)) event.stopPropagation();
@@ -283,7 +283,7 @@ export function Tree<T = unknown>({
   live.current = { aim, put, rowOf };
 
   if (loading || problem || !nodes.length) return <div className={cx("du-navigation-scope du-navigation-rows", className)} style={style} data-size={own} role="tree" aria-label={label} aria-busy={loading || undefined}>
-    {loading ? <State kind="loading" /> : problem ? <State kind="failed" detail={problem} action={onRetry && <Button size="sm" icon="refresh" action={onRetry}>{labels.retry}</Button>} /> : typeof empty === "string" || !empty ? <State kind="empty" title={empty} /> : empty}
+    {loading ? <State kind="loading" /> : problem ? <State kind="failed" description={problem} actions={onRetry && <Button size="sm" icon="refresh" action={onRetry}>{labels.retry}</Button>} /> : typeof empty === "string" || !empty ? <State kind="empty" title={empty} /> : empty}
   </div>;
 
   const drop = carried?.drop;
@@ -302,7 +302,7 @@ export function Tree<T = unknown>({
           const index = view.first + i, depth = { "--depth": row.depth } as CSSProperties;
           if (row.kind !== "node") return <div key={row.id} ref={view.measure} data-index={index} className="du-navigation-row" data-aside={row.kind} style={depth} role="presentation">
             <Guides depth={row.depth} />
-            <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size="xs" />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.problem || labels.failed}</span>
+            <span className="du-navigation-row-aside" role={row.kind === "failed" ? "alert" : undefined}>{row.kind === "loading" ? <><Spinner size="xs" />{labels.loading}</> : row.kind === "empty" ? labels.emptyBranch : row.error || labels.failed}</span>
             {row.kind === "failed" && <button type="button" className="du-navigation-row-retry" tabIndex={-1} onClick={() => { const above = rowOf.get(row.parent); if (above) load(above.node); }}>{labels.retry}</button>}
           </div>;
           const { node } = row, on = selected.includes(row.id), ranges = found?.found.get(row.id), icon = typeof node.icon === "function" ? node.icon(row.open) : node.icon, mark = ticks && tickOf(node, ticks);
@@ -315,7 +315,7 @@ export function Tree<T = unknown>({
               click(event, row.id);
               if (toggleOnPress && row.branch && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail < 2) toggle(row);
             }}
-            onDoubleClick={event => { if (!node.disabled && event.currentTarget.contains(event.target as Node) && !(row.branch && toggleOnPress && !node.data)) onActivate?.(node); }}
+            onDoubleClick={event => { if (!node.disabled && event.currentTarget.contains(event.target as Node) && !(row.branch && toggleOnPress && !node.data)) onOpen?.(node); }}
             onPointerDown={event => { if (event.currentTarget.contains(event.target as Node)) grab(event, row); }}
             onContextMenu={event => {
               if (!menu || !event.currentTarget.contains(event.target as Node) || renaming) return;
@@ -325,7 +325,7 @@ export function Tree<T = unknown>({
             <Guides depth={row.depth} />
             <span className="du-navigation-row-turn" data-open={row.open ? "" : undefined} data-branch={row.branch ? "" : undefined} onClick={row.branch ? event => { event.stopPropagation(); setActive(row.id); toggle(row); } : undefined}
               onDoubleClick={event => event.stopPropagation()} aria-hidden="true">{row.branch && <Icon name="chevronRight" />}</span>
-            {ticks && <Tick on={mark ?? false} disabled={node.disabled} onPress={() => onTickedChange?.(tick(node, ticks))} />}
+            {ticks && <Tick checked={mark ?? false} disabled={node.disabled} onPress={() => onCheckedChange?.(tick(node, ticks))} />}
             {icon && <span className="du-navigation-row-icon">{drawIcon(icon)}</span>}
             {renaming === row.id ? <InlineField value={node.label} label={labels.rename} stem={!row.branch && !node.draft} fresh={node.draft} check={name => checkName?.(node, name)} onCommit={name => onRename?.(node, name)}
               onClose={(byKey, saved) => { setRenaming(null); if (!saved) onRenameCancel?.(node); if (byKey) box.current?.focus({ preventScroll: true }); }} />
@@ -352,6 +352,6 @@ export function Tree<T = unknown>({
 
 const Guides = ({ depth }: { depth: number }) => <>{Array.from({ length: depth }, (_, at) => <span key={at} className="du-navigation-row-guide" style={{ "--at": at } as CSSProperties} aria-hidden="true" />)}</>;
 
-export const Tick = ({ on, disabled, onPress }: { on: boolean | "mixed"; disabled?: boolean; onPress: (event: { shiftKey: boolean }) => void }) =>
-  <span className="du-navigation-tick" data-on={on ? "" : undefined} data-disabled={disabled ? "" : undefined} aria-hidden="true" onPointerDown={event => event.stopPropagation()}
-    onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); if (!disabled) onPress(event); }}>{on === "mixed" ? <Icon name="minus" /> : on ? <Icon name="check" /> : null}</span>;
+export const Tick = ({ checked, disabled, onPress }: { checked: boolean | "mixed"; disabled?: boolean; onPress: (event: { shiftKey: boolean }) => void }) =>
+  <span className="du-navigation-tick" data-on={checked ? "" : undefined} data-disabled={disabled ? "" : undefined} aria-hidden="true" onPointerDown={event => event.stopPropagation()}
+    onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); if (!disabled) onPress(event); }}>{checked === "mixed" ? <Icon name="minus" /> : checked ? <Icon name="check" /> : null}</span>;

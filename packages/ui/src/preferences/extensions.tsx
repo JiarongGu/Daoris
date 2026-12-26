@@ -22,7 +22,7 @@ export interface Contribution {
   hint?: string;
   enabled?: boolean;
   onChange?: (enabled: boolean) => void;
-  detail?: ReactNode;
+  description?: ReactNode;
 }
 
 export interface ExtensionAction {
@@ -74,11 +74,11 @@ export interface ExtensionActionsProps {
   title: string;
   actions: readonly ExtensionAction[];
   onAction: (action: string) => void;
-  look?: "ghost" | "outline";
+  variant?: "ghost" | "outline";
 }
 
 /** 一排操作。要确认的先在原处展开说明，Esc 或取消后焦点回到原来的按钮。 */
-export function ExtensionActions({ title, actions, onAction, look = "ghost" }: ExtensionActionsProps) {
+export function ExtensionActions({ title, actions, onAction, variant = "ghost" }: ExtensionActionsProps) {
   const [asking, ask] = useState<string>();
   const question = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null), from = useRef<string>(undefined);
   const words = useWords(), asked = actions.find(action => action.id === asking && action.confirm);
@@ -100,7 +100,7 @@ export function ExtensionActions({ title, actions, onAction, look = "ghost" }: E
     </div>
   </div>;
   return <div ref={row} className="du-preferences-actions">{actions.map(action =>
-    <Button key={action.id} data-action={action.id} size="sm" variant={action.primary ? "solid" : look} hint={action.hint} disabled={action.disabled} busy={action.busy}
+    <Button key={action.id} data-action={action.id} size="sm" variant={action.primary ? "solid" : variant} hint={action.hint} disabled={action.disabled} busy={action.busy}
       aria-label={`${action.label} ${title}`} onClick={() => action.confirm ? ask(action.id) : onAction(action.id)}>{action.label}</Button>)}
   </div>;
 }
@@ -151,7 +151,7 @@ export function ExtensionCard({ item, onAction, details, initialOpen, open: give
           <span>{entry.title}{entry.hint && <span className="du-preferences-sub">{entry.hint}</span>}</span>
           {entry.enabled !== undefined && <Switch aria-label={entry.title} checked={entry.enabled} disabled={!entry.onChange} onChange={entry.onChange} />}
         </div>
-        {entry.detail}
+        {entry.description}
       </div>)}
       {details}
     </div>}

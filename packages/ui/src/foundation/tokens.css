@@ -300,15 +300,15 @@
   --du-tighten: 2px;
 }
 
-[data-text-size="small"] {
+[data-text-size="sm"] {
   --du-scale: 0.93;
 }
 
-[data-text-size="medium"] {
+[data-text-size="md"] {
   --du-scale: 1;
 }
 
-[data-text-size="large"] {
+[data-text-size="lg"] {
   --du-scale: 1.13;
 }
 

@@ -34,18 +34,18 @@ export interface Trigger {
   options?: readonly Option<string>[];
   load?: Loader<string>;
   /** 选中之后做什么。默认的提及和命令由 mentionTrigger、commandTrigger 给出 */
-  onPick: (option: Option<string>, context: TriggerContext) => void;
+  onSelect: (option: Option<string>, context: TriggerContext) => void;
 }
 
 /** @ 提到人、文件、任务。kind 会原样写进内容里。 */
-export function mentionTrigger(options: Omit<Trigger, "char" | "onPick" | "label"> & { kind: string; char?: string; label?: string }): Trigger {
+export function mentionTrigger(options: Omit<Trigger, "char" | "onSelect" | "label"> & { kind: string; char?: string; label?: string }): Trigger {
   const { kind, char = "@", label, ...rest } = options;
   return {
     also: char === "@" ? ["＠"] : [],
     ...rest,
     char,
     label,
-    onPick: (option, { store, from }) => store.mention({ kind, id: option.value, label: option.label }, from),
+    onSelect: (option, { store, from }) => store.mention({ kind, id: option.value, label: option.label }, from),
   };
 }
 
@@ -61,7 +61,7 @@ export function commandTrigger(commands: readonly Command[], label?: string): Tr
     at: "start",
     label,
     options: commands,
-    onPick: (option, context) => {
+    onSelect: (option, context) => {
       context.store.eat(context.from);
       commands.find((command) => command.value === option.value)?.run(context);
     },
@@ -145,7 +145,7 @@ export function useSuggest(store: RichStore, state: RichState, triggers: readonl
   // 没有合适的就让开，不挡着继续写
   const open = live && (rows.length > 0 || (source.state === "loading" && query.length < 12) || source.state === "failed");
   const pick = (option: Option<string>) => {
-    if (found && !option.disabled) found.trigger.onPick(option, { store, from: found.from, query });
+    if (found && !option.disabled) found.trigger.onSelect(option, { store, from: found.from, query });
     store.takeFocus?.();
   };
   return {
@@ -170,7 +170,7 @@ export function useSuggest(store: RichStore, state: RichState, triggers: readonl
           query={query}
           label={found.trigger.label || (found.trigger.char === "/" ? words.commands : found.trigger.char === "@" ? words.mention : words.suggestions)}
           picked={() => false}
-          onPick={(row) => {
+          onSelect={(row) => {
             if (row.kind === "option") pick(row.option);
           }}
         />

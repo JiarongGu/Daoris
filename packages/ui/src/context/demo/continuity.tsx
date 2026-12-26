@@ -71,7 +71,7 @@ export function ContinuityDemo() {
         )}
       </Piece>
       <Piece wide name="DecisionLog" note="同一议题的旧决定收在新的下面；“需要你看”只留待定和有疑问的">
-        <DecisionLog decisions={stage === "ready" ? decisions : []} status={status} error="决定簿暂时读不到。" onRetry={retry} onAdd={() => say("onAdd()")} onChange={(each) => say(`onChange(${each.topic})`)} onQuestion={(each) => change(each.id, { status: "questioned", question: "想再确认一下" })} onConfirm={async (each) => { await act("onConfirm()", 300); change(each.id, { status: "standing", question: undefined }); }} onWithdraw={async (each) => { await act("onWithdraw()"); change(each.id, { status: "withdrawn" }); }} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)} />
+        <DecisionLog decisions={stage === "ready" ? decisions : []} loading={status === "loading"} error={status === "error" ? "决定簿暂时读不到。" : undefined} onRetry={retry} onAdd={() => say("onAdd()")} onChange={(each) => say(`onChange(${each.topic})`)} onQuestion={(each) => change(each.id, { status: "questioned", question: "想再确认一下" })} onConfirm={async (each) => { await act("onConfirm()", 300); change(each.id, { status: "standing", question: undefined }); }} onWithdraw={async (each) => { await act("onWithdraw()"); change(each.id, { status: "withdrawn" }); }} onOpenOrigin={(origin) => say(`onOpenOrigin(${origin.title})`)} />
       </Piece>
       <Piece wide name="RecallSearch" note="试试“三十度”“翠鸟”，或者一个找不到的词；Ctrl+回车带进对话">
         <RecallSearch acrossProjects defaultQuery="三十度" onOpen={(hit) => say(`onOpen(${hit.title})`)} onUse={async (hit) => { await act(`onUse(${hit.title})`, 300); setUsed((old) => [...old, hit.id]); }}

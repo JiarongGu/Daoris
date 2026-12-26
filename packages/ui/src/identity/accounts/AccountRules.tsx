@@ -26,11 +26,11 @@ export function AccountRules({ providers, accounts, places, rules, onEvent, refu
   const above = (at: number, provider: string) => { for (let up = at - 1; up >= 0; up -= 1) { const rule = find(places[up]!.id, provider); if (rule && rule.use !== "inherit") return rule; } return undefined; };
   const shown = providers.filter((provider) => accounts.some((account) => account.provider === provider.id));
   return (
-    <Panel title={words.title} detail={words.detail}>
+    <Panel title={words.title} description={words.detail}>
       <ul className="du-identity-list">
         {places.map((place, at) => (
           <li key={place.id} className="du-identity-rule">
-            <div className="du-identity-rule-place">{renderIcon(place.icon ?? "folder", "md")}<span><strong>{place.name}</strong>{place.detail && <small>{place.detail}</small>}</span></div>
+            <div className="du-identity-rule-place">{renderIcon(place.icon ?? "folder", "md")}<span><strong>{place.name}</strong>{place.description && <small>{place.description}</small>}</span></div>
             <div className="du-identity-rule-picks">
               {shown.map((provider) => {
                 const rule = find(place.id, provider.id), key = `${place.id}\n${provider.id}`;

@@ -73,14 +73,14 @@ export interface SettingsEntryProps extends Omit<ComponentPropsWithRef<"section"
   /** 收起时也看得见的一行。 */
   summary?: ReactNode;
   /** 不用展开就能按的控件，例如开关。 */
-  aside?: ReactNode;
+  actions?: ReactNode;
   open: boolean;
   /** 不给就一直是现在的样子，例如搜索替人打开的。 */
   onOpenChange?: (open: boolean) => void;
 }
 
 /** 一项里有好几条设置，就地展开。收起时里面的内容不画。 */
-export function SettingsEntry({ title, mark, summary, aside, open, onOpenChange, className, children, ...rest }: SettingsEntryProps) {
+export function SettingsEntry({ title, mark, summary, actions, open, onOpenChange, className, children, ...rest }: SettingsEntryProps) {
   const id = useId();
   const words = <><span className="du-preferences-item-title">{title}</span>{summary && <span className="du-preferences-entry-summary">{summary}</span>}</>;
   return <section tabIndex={-1} aria-labelledby={id} {...rest} data-open={open || undefined} className={cx("du-preferences-entry", className)}>
@@ -90,7 +90,7 @@ export function SettingsEntry({ title, mark, summary, aside, open, onOpenChange,
         ? <button type="button" aria-expanded={open} aria-controls={open ? id + "-body" : undefined} onClick={() => onOpenChange(!open)}>
           {mark}<span className="du-preferences-entry-label">{words}</span><Icon name="chevronRight" size="md" /></button>
         : <span>{words}</span>}</h4>
-      {aside && <div className="du-preferences-acts">{aside}</div>}
+      {actions && <div className="du-preferences-acts">{actions}</div>}
     </div>
     {open && <div id={id + "-body"} className="du-preferences-entry-body">{children}</div>}
   </section>;

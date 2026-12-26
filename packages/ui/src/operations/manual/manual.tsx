@@ -24,11 +24,11 @@ export interface TakeoverBarProps {
   onGiveBack?: () => Handled;
   /** 不接，让对方跳过这一步。 */
   onDecline?: () => Handled;
-  extra?: ReactNode;
+  end?: ReactNode;
 }
 
 /** 贴在画面或终端上方的一条，让人始终知道现在是谁在动手。 */
-export function TakeoverBar({ state, agent, task, holder, since, until, onTake, onGiveBack, onDecline, extra }: TakeoverBarProps) {
+export function TakeoverBar({ state, agent, task, holder, since, until, onTake, onGiveBack, onDecline, end }: TakeoverBarProps) {
   const words = useWords(), w = words.manual, act = useAct();
   const title = state === "asked" ? w.asked(agent.name) : state === "mine" ? w.mine : state === "elsewhere" ? w.elsewhere(holder ?? w.someone) : w.returning(agent.name);
   return (
@@ -39,12 +39,12 @@ export function TakeoverBar({ state, agent, task, holder, since, until, onTake, 
         <span>{task ?? (state === "mine" ? w.mineDetail(agent.name) : state === "elsewhere" ? w.elsewhereDetail : "")}{state === "asked" && until !== undefined && <> · <Countdown to={until} prefix={w.waits} /></>}</span>
       </div>
       <div className="du-operations-acts">
-        {extra}
+        {end}
         {state === "asked" && onDecline && <Button size="sm" variant="ghost" busy={act.busy === "no"} disabled={act.busy === "take"} onClick={() => act.run("no", onDecline)}>{w.decline}</Button>}
         {(state === "asked" || state === "elsewhere") && onTake && <Button size="sm" variant="solid" icon="keyboard" busy={act.busy === "take"} disabled={act.busy === "no"} onClick={() => act.run("take", onTake)}>{state === "asked" ? w.take : w.takeHere}</Button>}
         {state === "mine" && onGiveBack && <Button size="sm" variant="solid" icon="undo" busy={act.busy === "back"} onClick={() => act.run("back", onGiveBack)}>{w.giveBack}</Button>}
       </div>
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </div>
   );
 }
@@ -63,7 +63,7 @@ export interface GiveBackDialogProps {
   onOpenChange: (open: boolean) => void;
   agent: Participant;
   /** 人接手期间发生的事，由宿主看出来：改了哪些文件、跑了哪些命令、打开过哪些页面。 */
-  done?: readonly { id: string; label: string; detail?: string }[];
+  done?: readonly { id: string; label: string; description?: string }[];
   onGiveBack: (draft: GiveBackDraft) => Handled;
 }
 
@@ -79,12 +79,12 @@ export function GiveBackDialog({ open, onOpenChange, agent, done = [], onGiveBac
         {done.length > 0 && (
           <fieldset className="du-operations-fieldset">
             <legend>{w.changed}</legend>
-            {done.map((one) => <Checkbox key={one.id} checked={!left.includes(one.id)} label={one.label} description={one.detail} onChange={(on: boolean) => setLeft(on ? left.filter((id) => id !== one.id) : [...left, one.id])} />)}
+            {done.map((one) => <Checkbox key={one.id} checked={!left.includes(one.id)} label={one.label} description={one.description} onChange={(on: boolean) => setLeft(on ? left.filter((id) => id !== one.id) : [...left, one.id])} />)}
           </fieldset>
         )}
         <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={8} placeholder={w.noteHint} data-autofocus="" /></Field>
         <Field label={w.next} group><RadioGroup<GiveBackNext> value={next} onChange={setNext} options={(["go-on", "check", "wait"] as const).map((value) => ({ value, label: w.nexts[value], description: w.nextDetails[value] }))} /></Field>
-        <Problem>{act.problem}</Problem>
+        <Problem>{act.error}</Problem>
       </div>
     </Dialog>
   );

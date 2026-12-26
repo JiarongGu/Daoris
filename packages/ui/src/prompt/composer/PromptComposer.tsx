@@ -69,7 +69,7 @@ export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pi
   send?: SendControlProps;
   queue?: PromptQueueProps;
   /** 上下键翻旧话，Ctrl+R 打开整个列表。 */
-  history?: Omit<PromptHistoryProps, "onPick">;
+  history?: Omit<PromptHistoryProps, "onSelect">;
   library?: Omit<PromptLibraryProps, "onUse">;
   /** Ctrl+/ 看快捷键，默认有。 */
   shortcuts?: boolean;
@@ -81,8 +81,8 @@ export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pi
   /** 加在右边、发送前面的几枚：交给谁做。 */
   end?: ReactNode;
   /** 文字上面再放一行，例如任务字段。 */
-  head?: ReactNode;
-  foot?: ReactNode;
+  header?: ReactNode;
+  footer?: ReactNode;
   /** 跟在 foot 后面的说明，放不下另起一行，总是写全。 */
   footNote?: ReactNode;
   footEnd?: ReactNode;
@@ -91,7 +91,7 @@ export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pi
 type Panel = "history" | "library" | "shortcuts";
 
 function Inside(props: PromptComposerProps) {
-  const { attach, quote, to, tools, run, budget, permission, context, dictation, call, onCall, send, queue, history, library, shortcuts = true, notice, start, end, head, foot, footNote, footEnd, placeholder, sources, ghost, onGhostAccept, autoFocus, onTokenPress, onLongText, longText } = props;
+  const { attach, quote, to, tools, run, budget, permission, context, dictation, call, onCall, send, queue, history, library, shortcuts = true, notice, start, end, header, footer, footNote, footEnd, placeholder, sources, ghost, onGhostAccept, autoFocus, onTokenPress, onLongText, longText } = props;
   const words = usePromptWords();
   const composer = useComposer();
   const { variant, attachments, quotes, disabled, pickFiles, editor, box, mode } = composer;
@@ -116,20 +116,20 @@ function Inside(props: PromptComposerProps) {
   const given = tools ?? [];
   const entries: ToolEntry[] = [...own, ...given, ...(extra.length && (own.length || given.length) ? [{ type: "line", id: "du-line" } as const] : []), ...extra];
   const shut = () => { setPanel(undefined); editor.current?.focus(); };
-  const shelf = !!to || !!head || quotes.length > 0 || attachments.length > 0 || !!mode;
+  const shelf = !!to || !!header || quotes.length > 0 || attachments.length > 0 || !!mode;
   const compactStart = !start || (isValidElement<PromptChipProps>(start) && start.type === PromptChip && start.props.bare);
 
   return (
     <>
       {notice}
       {queue && <PromptQueue {...queue} />}
-      {calling && <div className="du-prompt-call-slot"><VoiceCall look="bar" {...call} /></div>}
+      {calling && <div className="du-prompt-call-slot"><VoiceCall variant="bar" {...call} /></div>}
       <ComposerBox data-speaking={speaking || undefined}
         data-line={variant === "dock" && !speaking && !long && !tall && compactStart && !permission && !budget && !run && !end || undefined}>
         {shelf && (
           <ComposerShelf>
             {to && <RecipientLine {...to} />}
-            {head}
+            {header}
             {quotes.length > 0 && <QuoteStrip quotes={quotes} {...quote} />}
             {attachments.length > 0 && <AttachmentTray items={attachments} {...attach} />}
             <ComposerMode />
@@ -154,18 +154,18 @@ function Inside(props: PromptComposerProps) {
         {speaking && <DictationPanel state={dictation.state} {...(dictation.levels ? { levels: dictation.levels } : {})} onDiscard={dictation.onDiscard} onAccept={text => { editor.current?.insert(text, "voice"); dictation.onAccept(text); }}
           {...(dictation.onPause ? { onPause: dictation.onPause } : {})} {...(dictation.onResume ? { onResume: dictation.onResume } : {})} {...(dictation.onFinish ? { onFinish: dictation.onFinish } : {})} {...(dictation.onRetry ? { onRetry: dictation.onRetry } : {})} />}
         <Layer open={panel !== undefined} onClose={() => setPanel(undefined)} anchor={box} label={panel ? words[panel].title : ""} width="anchor" maxHeight={420}>
-          {panel === "history" && history ? <PromptHistory {...history} onPick={draft => { composer.setDraft(draft, "recall"); shut(); }} />
+          {panel === "history" && history ? <PromptHistory {...history} onSelect={draft => { composer.setDraft(draft, "recall"); shut(); }} />
             : panel === "library" && library ? <PromptLibrary {...library} onUse={text => { editor.current?.insert(text); shut(); }} />
             : panel === "shortcuts" ? <ShortcutSheet sendKey={composer.sendKey} has={{ sources: (sources ?? []).map(source => source.trigger), history: !!history, permission: !!permission, stop: !!composer.stop }} /> : null}
         </Layer>
       </ComposerBox>
-      <ComposerFoot note={footNote} end={footEnd}>{foot}</ComposerFoot>
+      <ComposerFoot description={footNote} end={footEnd}>{footer}</ComposerFoot>
     </>
   );
 }
 
 export function PromptComposer(props: PromptComposerProps) {
-  const { request, requestKey, attach, quote, to, tools, run, budget, permission, context, dictation, call, onCall, send, queue, history, library, shortcuts, notice, start, end, head, foot, footNote, footEnd, placeholder, sources, ghost, onGhostAccept, autoFocus, onTokenPress, onLongText, longText, ...composer } = props;
+  const { request, requestKey, attach, quote, to, tools, run, budget, permission, context, dictation, call, onCall, send, queue, history, library, shortcuts, notice, start, end, header, footer, footNote, footEnd, placeholder, sources, ghost, onGhostAccept, autoFocus, onTokenPress, onLongText, longText, ...composer } = props;
   const whole = <Composer {...composer}><Inside {...props} /></Composer>;
   return <ComposerSwitch request={request} {...(requestKey === undefined ? {} : { requestKey })}>{whole}</ComposerSwitch>;
 }

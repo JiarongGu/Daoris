@@ -12,10 +12,10 @@ function useSay() {
   const words = useAccessWords(), w = words.reconnect;
   return {
     words, w,
-    title: (link: BrokenLink) => (link.problem ? words.common.about(link.name, link.problem.title) : w.titles[link.state]?.(link.name) ?? words.common.about(link.name, words.states[link.state])),
+    title: (link: BrokenLink) => (link.error ? words.common.about(link.name, link.error.title) : w.titles[link.state]?.(link.name) ?? words.common.about(link.name, words.states[link.state])),
     detail: (link: BrokenLink): ReactNode => (
       <>
-        {link.problem?.detail && link.problem.detail + (link.waiting ? gap(link.problem.detail) : "")}
+        {link.error?.description && link.error.description + (link.waiting ? gap(link.error.description) : "")}
         {link.state === "limited" && link.freeAt !== undefined && <>{words.accounts.freeAt} <Timestamp at={link.freeAt} />{w.stop}</>}
         {link.state === "expiring" && link.expiresAt !== undefined && <>{words.accounts.expiresAt} <Timestamp at={link.expiresAt} />{w.stop}</>}
         {link.waiting ? w.resumes(link.waiting) : null}
@@ -31,8 +31,8 @@ function Acts({ link, report, solid, onLater }: { link: BrokenLink; report: Repo
     <>
       {main && <Button size="sm" variant={solid ? "solid" : "outline"} busy={busy} onClick={() => report.send(main, link.id)}>{words.next[step]}</Button>}
       {others.length === 1 && <Button size="sm" variant={main ? "ghost" : "outline"} disabled={busy} onClick={() => report.send({ type: "switch", link: link.id, to: others[0]!.id }, link.id)}>{w.useInstead(others[0]!.name)}</Button>}
-      {others.length > 1 && <Menu label={w.instead} align="end" trigger={<Button size="sm" variant={main ? "ghost" : "outline"} trailing="chevronDown" disabled={busy}>{w.instead}</Button>}
-        entries={others.map((one) => ({ id: one.id, label: one.name, description: one.detail, onSelect: () => report.send({ type: "switch", link: link.id, to: one.id }, link.id) }))} />}
+      {others.length > 1 && <Menu label={w.instead} align="end" trigger={<Button size="sm" variant={main ? "ghost" : "outline"} end="chevronDown" disabled={busy}>{w.instead}</Button>}
+        entries={others.map((one) => ({ id: one.id, label: one.name, description: one.description, onSelect: () => report.send({ type: "switch", link: link.id, to: one.id }, link.id) }))} />}
       {onLater && <Button size="sm" variant="ghost" disabled={busy} onClick={() => report.send({ type: "later", link: link.id }, link.id)}>{w.later}</Button>}
     </>
   );
@@ -42,19 +42,19 @@ export interface ReconnectNoticeProps {
   link: BrokenLink;
   onEvent: Report<ReconnectEvent>;
   /** banner 横在窗口顶上，callout 放在对话或任务里，line 只有一行。 */
-  look?: "banner" | "callout" | "line";
+  variant?: "banner" | "callout" | "line";
   /** 可以先放着。 */
   deferrable?: boolean;
 }
 
 /** 就地提醒一条断开的连接。连好之后什么都不画，不用宿主自己收。 */
-export function ReconnectNotice({ link, onEvent, look = "callout", deferrable }: ReconnectNoticeProps) {
+export function ReconnectNotice({ link, onEvent, variant = "callout", deferrable }: ReconnectNoticeProps) {
   const { title, detail } = useSay(), report = useReport(onEvent), { state } = link;
   if (state === "ready" || state === "off" || state === "unchecked") return null;
-  const { tone, icon, moving } = linkLook[state], acts = <Acts link={link} report={report} solid={look !== "line"} onLater={deferrable} />;
+  const { tone, icon, moving } = linkLook[state], acts = <Acts link={link} report={report} solid={variant !== "line"} onLater={deferrable} />;
   if (moving) return <div className="du-identity-waiting"><LinkStatus state={state} size="sm" /><span>{link.name}</span></div>;
-  if (look === "banner") return <Banner className="du-identity-banner" tone={tone} icon={icon} actions={<>{acts}<Trouble of={report} at={link.id} /></>}><strong>{title(link)}</strong>{gap(title(link))}{detail(link)}</Banner>;
-  if (look === "line") return <div className="du-identity-line" data-tone={tone}><Icon name={icon} size="md" /><span>{title(link)}</span>{acts}<Trouble of={report} at={link.id} /></div>;
+  if (variant === "banner") return <Banner className="du-identity-banner" tone={tone} icon={icon} actions={<>{acts}<Trouble of={report} at={link.id} /></>}><strong>{title(link)}</strong>{gap(title(link))}{detail(link)}</Banner>;
+  if (variant === "line") return <div className="du-identity-line" data-tone={tone}><Icon name={icon} size="md" /><span>{title(link)}</span>{acts}<Trouble of={report} at={link.id} /></div>;
   return <Callout tone={tone} icon={icon} title={title(link)} live actions={<>{acts}<Trouble of={report} at={link.id} /></>}>{detail(link)}</Callout>;
 }
 
@@ -68,13 +68,13 @@ export function ReconnectList({ links, onEvent }: ReconnectListProps) {
   const { words, w, detail } = useSay(), report = useReport(onEvent), list = byUrgency(links.filter((link) => link.state !== "ready" && link.state !== "off"));
   const mine = list.filter((link) => needsPerson(link.state) || link.state === "signed-out" || link.state === "unchecked"), waiting = mine.reduce((sum, link) => sum + (link.waiting ?? 0), 0);
   return (
-    <Panel title={w.title} detail={list.length ? [mine.length ? w.needYou(mine.length) : w.noneNeedYou, waiting ? w.waiting(waiting) : ""].filter(Boolean).join("，") : undefined}>
-      {list.length === 0 ? <Empty size="line" title={w.allGood} /> : (
+    <Panel title={w.title} description={list.length ? [mine.length ? w.needYou(mine.length) : w.noneNeedYou, waiting ? w.waiting(waiting) : ""].filter(Boolean).join("，") : undefined}>
+      {list.length === 0 ? <Empty layout="line" title={w.allGood} /> : (
         <ul className="du-identity-list">
           {list.map((link) => (
             <Item key={link.id} mark={<Emblem name={link.name} icon={link.icon} hue={link.hue} />} title={<span>{link.name}</span>} tags={<LinkStatus state={link.state} size="sm" />}
-              detail={[link.kind, link.since !== undefined && <>{w.since} <Timestamp at={link.since} /></>]}
-              below={<>{link.problem && <ProblemText problem={{ ...link.problem, detail: undefined }} tone={problemTone(link.state)} />}<span className="du-identity-note">{detail(link)}</span><Trouble of={report} at={link.id} /></>}
+              description={[link.kind, link.since !== undefined && <>{w.since} <Timestamp at={link.since} /></>]}
+              below={<>{link.error && <ProblemText error={{ ...link.error, description: undefined }} tone={problemTone(link.state)} />}<span className="du-identity-note">{detail(link)}</span><Trouble of={report} at={link.id} /></>}
               side={linkLook[link.state].moving ? <span className="du-identity-note">{words.states[link.state]}</span> : <Acts link={link} report={report} solid={mine[0] === link} />} />
           ))}
         </ul>

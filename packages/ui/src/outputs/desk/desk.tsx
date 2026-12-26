@@ -26,7 +26,7 @@ export interface OutputDeskProps {
   /** 够这么宽就清单和阅读区并排。 */
   splitAt?: number;
   /** 右上角的按钮，例如关闭。 */
-  extras?: ReactNode;
+  end?: ReactNode;
   /** 接在“更多”里的，例如浮起、收起。 */
   arrange?: MenuEntryList;
   /** 一项都没有时显示什么。 */
@@ -35,7 +35,7 @@ export interface OutputDeskProps {
   onLeave?: () => void;
 }
 
-export function OutputDesk({ tight = false, splitAt = 780, extras, arrange = [], empty, onLeave }: OutputDeskProps) {
+export function OutputDesk({ tight = false, splitAt = 780, end, arrange = [], empty, onLeave }: OutputDeskProps) {
   const words = useWords();
   const { all } = useOutputParts();
   const { items, turns, view, current, latest, open, list, follow, hold, change } = useOutputs();
@@ -90,7 +90,7 @@ export function OutputDesk({ tight = false, splitAt = 780, extras, arrange = [],
           <h2>{words.outputs}</h2>
           {items.length > 0 && <IconButton size="sm" icon="search" label={words.search} shortcut="mod+f" pressed={finding} onClick={() => { if (finding) stopSearch(); else search(); }} />}
           {more.some((entry) => entry && entry.type !== "separator") && <Menu label={words.arrange} align="end" entries={more} trigger={<IconButton size="sm" icon="more" label={words.arrange} />} />}
-          {!split && extras}
+          {!split && end}
         </header>
         {finding && <div className="du-outputs-sift"><SearchField size="sm" value={view.query} onChange={(query) => change({ query })} placeholder={words.searchHint} aria-label={words.search} autoFocus /></div>}
         <div className="du-outputs-lists-room"><Reading value={reading === undefined ? undefined : split ? "beside" : "over"}><OutputList empty={empty} /></Reading></div>
@@ -99,10 +99,10 @@ export function OutputDesk({ tight = false, splitAt = 780, extras, arrange = [],
         {kept.map((key) => {
           const active = key === reading, item = active ? current : byKey.get(key);
           return item && <div key={key} data-outputs-pane inert={!active} data-away={!active || undefined}>
-            <OutputReader item={item} active={active} tight={tight} steps={active && run ? { at: at + 1, total: run.length, onStep: turn } : undefined} onBack={split ? undefined : () => list()} more={more} extras={extras} />
+            <OutputReader item={item} active={active} tight={tight} steps={active && run ? { at: at + 1, total: run.length, onStep: turn } : undefined} onBack={split ? undefined : () => list()} more={more} end={end} />
           </div>;
         })}
-        {split && !reading && <div data-outputs-pane><header className="du-outputs-desk-head"><h2 />{extras}</header><Empty art="folder" title={words.choose} /></div>}
+        {split && !reading && <div data-outputs-pane><header className="du-outputs-desk-head"><h2 />{end}</header><Empty art="folder" title={words.choose} /></div>}
       </div>
     </div>
   );

@@ -7,9 +7,9 @@ export interface FileSelectionOptions {
   /** 屏幕上的先后。范围选择按它取。 */
   order: readonly string[];
   mode?: FileSelectionMode;
-  selectedIds?: readonly string[];
-  defaultSelectedIds?: readonly string[];
-  onSelectionChange?: (ids: readonly string[]) => void;
+  selected?: readonly string[];
+  defaultSelected?: readonly string[];
+  onSelectedChange?: (ids: readonly string[]) => void;
 }
 
 export interface FileSelection {
@@ -28,8 +28,8 @@ export interface FileSelection {
 
 /** 桌面习惯的选择：单击换选，Ctrl 加减，Shift 取一段，起点记在最后一次非 Shift 的位置。 */
 export function useFileSelection(options: FileSelectionOptions): FileSelection {
-  const { order, mode = "multiple", selectedIds, defaultSelectedIds, onSelectionChange } = options;
-  const [ids, setIds] = useControlled<readonly string[]>(selectedIds, defaultSelectedIds ?? [], onSelectionChange);
+  const { order, mode = "multiple", selected, defaultSelected, onSelectedChange } = options;
+  const [ids, setIds] = useControlled<readonly string[]>(selected, defaultSelected ?? [], onSelectedChange);
   const anchor = useRef<string | null>(null);
   const set = useMemo(() => new Set(ids), [ids]);
 

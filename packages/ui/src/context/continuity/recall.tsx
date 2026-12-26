@@ -54,7 +54,7 @@ export function ContinuityBrief({ away, text, needs = [], done = [], changed = [
       <header className="du-context-row du-context-wrap">
         <div className="du-context-grow"><h2>{w.title}</h2>{away !== undefined && <p className="du-context-note">{w.away(gone)}</p>}</div>
         {onSeen && <Button size="sm" variant="ghost" onClick={onSeen}>{w.seen}</Button>}
-        {onResume && <Button size="sm" variant="solid" trailing="arrowRight" action={() => task.run(onResume)}>{w.resume}</Button>}
+        {onResume && <Button size="sm" variant="solid" end="arrowRight" action={() => task.run(onResume)}>{w.resume}</Button>}
       </header>
       {text && <p className="du-context-brief-text">{text}</p>}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}

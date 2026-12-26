@@ -61,7 +61,7 @@ export function QuickReply({ label, placeholder, suggestions, suggest = "send", 
           onKeyDown={keys} disabled={disabled} readOnly={busy} autoFocus={autoFocus} enterKeyHint="send" />
         <IconButton size="sm" variant="solid" icon="arrowUp" label={words.notice.send} shortcut="enter" busy={busy} disabled={disabled || !text.trim()} onClick={() => send(text)} />
       </div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
     </div>
   );
 }

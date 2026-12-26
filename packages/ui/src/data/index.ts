@@ -4,7 +4,7 @@ export { BulkBar, DataPager, DataTableTools, type BulkBarProps, type DataPagerPr
 export { BarCell, StatusCell, TagsCell, TitleCell, type BarCellProps, type StatusCellProps, type TagsCellProps, type TitleCellProps } from "./table/cells.tsx";
 export { emptyView as emptyTableView } from "./table/layout.ts";
 export { toCsv } from "./table/csv.ts";
-export type { CellContext, CellEditor, CellValue, DataColumn, DataTableHandle, DataTableView, Density, MoreRows, PinSide, SortDirection, SortRule } from "./table/types.ts";
+export type { CellContext, CellEditor, CellValue, DataColumn, DataTableHandle, DataTableView, RowHeight, MoreRows, PinSide, SortDirection, SortRule } from "./table/types.ts";
 
 // 筛选
 export { FilterBar, ViewTabs, type FilterBarProps, type SavedView, type ViewTabsProps } from "./filter/FilterBar.tsx";

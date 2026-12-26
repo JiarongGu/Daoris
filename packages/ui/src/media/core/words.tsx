@@ -93,7 +93,7 @@ export interface MediaWords {
   floating: string;
   captions: string;
   captionSize: string;
-  captionSizes: Record<"small" | "medium" | "large", string>;
+  captionSizes: Record<"sm" | "md" | "lg", string>;
 
   markers: string;
   markerAdd: string;
@@ -237,7 +237,7 @@ const mediaChinese: MediaWords = {
   floating: "小窗播放",
   captions: "字幕",
   captionSize: "字幕大小",
-  captionSizes: { small: "小", medium: "中", large: "大" },
+  captionSizes: { sm: "小", md: "中", lg: "大" },
 
   markers: "标记",
   markerAdd: "在此处标记",
@@ -373,7 +373,7 @@ const mediaEnglish: MediaWords = {
   floating: "Picture in picture",
   captions: "Captions",
   captionSize: "Caption size",
-  captionSizes: { small: "Small", medium: "Medium", large: "Large" },
+  captionSizes: { sm: "Small", md: "Medium", lg: "Large" },
 
   markers: "Markers",
   markerAdd: "Mark here",

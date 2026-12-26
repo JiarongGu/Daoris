@@ -60,7 +60,7 @@ export function RateMenu({ deck, size = "md", disabled, rates = defaultRates }: 
   const words = useMediaWords();
   const { rate } = useDeckState(deck);
   return (
-    <MenuButton label={words.rate} size={size} variant="ghost" trailing={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
+    <MenuButton label={words.rate} size={size} variant="ghost" end={false} side="top" align="center" disabled={disabled} tone={rate === 1 ? undefined : "accent"} entries={[{
       type: "choice",
       id: "rate",
       label: words.rate,
@@ -139,12 +139,12 @@ export function handleDeckKey(event: KeyboardEvent, deck: MediaDeck, { onFullscr
 /** 播放出错时的一句话和重试。 */
 export function DeckTrouble({ deck, className }: { deck: MediaDeck; className?: string }) {
   const words = useMediaWords();
-  const { problem } = useDeckState(deck);
-  if (!problem) return null;
+  const { error } = useDeckState(deck);
+  if (!error) return null;
   return (
     <div className={cx("du-media-deck-trouble", className)} role="alert">
-      <span>{words.playerProblem[problem]}</span>
-      {problem === "blocked"
+      <span>{words.playerProblem[error]}</span>
+      {error === "blocked"
         ? <Button size="sm" onClick={deck.play}>{words.play}</Button>
         : <Button size="sm" onClick={deck.retry}>{words.retry}</Button>}
     </div>

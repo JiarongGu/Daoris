@@ -18,7 +18,7 @@ function useTriggers(): Trigger[] {
         return [...people.map((one) => ({ ...one, group: "成员" })), ...files.map((one) => ({ ...one, group: "文件" }))]
           .filter((one) => !query || one.label.toLowerCase().includes(query.toLowerCase()) || one.keywords?.some((word) => word.startsWith(query.toLowerCase())));
       },
-      onPick: (option, { store, from }) => store.mention({ kind: option.value.includes(".") ? "file" : "person", id: option.value, label: option.label }, from),
+      onSelect: (option, { store, from }) => store.mention({ kind: option.value.includes(".") ? "file" : "person", id: option.value, label: option.label }, from),
     },
     commandTrigger([
       { value: "review", label: "审阅改动", description: "逐个文件看一遍", group: "命令", keywords: ["review"], run: ({ store }) => store.insert("请审阅当前的改动：") },

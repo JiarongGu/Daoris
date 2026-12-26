@@ -40,7 +40,7 @@ export interface Problem {
   /** 发生了什么，一句话。 */
   title: string;
   /** 接下来能做什么。 */
-  detail?: string;
+  description?: string;
   /** 错误原文，默认收起。宿主应先去掉密钥。 */
   raw?: string;
 }
@@ -69,7 +69,7 @@ export interface FieldSpec {
   label: string;
   /** 默认 text。内置以外的名字由 renderers 画。 */
   kind?: FieldKind | (string & {});
-  detail?: string;
+  description?: string;
   hint?: string;
   placeholder?: string;
   required?: boolean;
@@ -106,7 +106,7 @@ export interface SignInMethod {
    */
   kind: SignInKind | (string & {});
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   /** 怎么计费之类的一小句，例如“用订阅额度”。由宿主给出，这里不推断。 */
   note?: string;
@@ -127,7 +127,7 @@ export interface Provider {
   icon?: IconSource;
   /** 记号的颜色，是基础层 --du-hue-1 到 --du-hue-8 的编号。不写就按名字挑。 */
   hue?: number;
-  detail?: string;
+  description?: string;
   /** 挑选时归到哪一组。 */
   group?: string;
   /** 搜得到但不显示的别名。 */
@@ -139,7 +139,7 @@ export interface Provider {
 export interface SignInChoice {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   unavailable?: string;
 }
@@ -163,7 +163,7 @@ export interface SignInAttempt {
   choices?: readonly SignInChoice[];
   /** 正在做什么，代替默认的话。 */
   message?: string;
-  problem?: Problem;
+  error?: Problem;
   /** 连上的是谁。 */
   account?: { id?: string; name: string; handle?: string; plan?: string };
 }
@@ -199,7 +199,7 @@ export interface Account {
   /** 额度恢复的时刻，limited 时用。 */
   freeAt?: Moment;
   checkedAt?: Moment;
-  problem?: Problem;
+  error?: Problem;
   /** 正在用它的工作有几件。 */
   using?: number;
   /** 因为它不能用而停下的工作有几件。 */
@@ -224,7 +224,7 @@ export type AccountEvent =
 export interface Place {
   id: string;
   name: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   unavailable?: string;
 }
@@ -255,7 +255,7 @@ export interface Credential {
   usedAt?: Moment;
   expiresAt?: Moment;
   usedBy?: readonly string[];
-  problem?: Problem;
+  error?: Problem;
   managed?: Managed;
   can?: readonly CredentialEvent["type"][];
 }
@@ -359,7 +359,7 @@ export type ProfileEvent =
 export interface LinkedMethod {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   handle?: string;
   addedAt?: Moment;
@@ -376,7 +376,7 @@ export type ScopeRisk = "read" | "write" | "admin";
 export interface AccessScope {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   risk?: ScopeRisk;
   group?: string;
   /** 少了它就连不上。 */
@@ -397,7 +397,7 @@ export type ToolRule = "allow" | "ask" | "deny";
 export interface ConnectorTool {
   id: string;
   name: string;
-  detail?: string;
+  description?: string;
   /** 只看不改，还是会改东西。 */
   effect?: "read" | "write";
   /** 需要这些授权范围。没给就用不了。 */
@@ -409,7 +409,7 @@ export interface CheckStep {
   id: string;
   title: string;
   state: "waiting" | "running" | "passed" | "warned" | "failed" | "skipped";
-  detail?: string;
+  description?: string;
   /** 用了多少毫秒。 */
   took?: number;
   /** 能让人直接去修的地方。 */
@@ -422,9 +422,9 @@ export interface Connector {
   icon?: IconSource;
   hue?: number;
   by?: string;
-  detail?: string;
+  description?: string;
   state: LinkState;
-  problem?: Problem;
+  error?: Problem;
   account?: { name: string; handle?: string };
   expiresAt?: Moment;
   checkedAt?: Moment;
@@ -503,7 +503,7 @@ export interface PairAttempt {
   /** 两边都显示的数字。 */
   match?: string;
   device?: { name: string; kind: DeviceKind; system?: string; place?: string };
-  problem?: Problem;
+  error?: Problem;
 }
 
 export type PairEvent =
@@ -530,11 +530,11 @@ export interface BrokenLink {
   since?: Moment;
   expiresAt?: Moment;
   freeAt?: Moment;
-  problem?: Problem;
+  error?: Problem;
   /** 停下来等它的工作。 */
   waiting?: number;
   /** 可以先改用谁。 */
-  instead?: readonly { id: string; name: string; detail?: string }[];
+  instead?: readonly { id: string; name: string; description?: string }[];
 }
 
 export type ReconnectEvent =
@@ -547,7 +547,7 @@ export interface AccessRecord {
   id: string;
   at: Moment;
   title: string;
-  detail?: string;
+  description?: string;
   /** 归到哪一类，筛选用。 */
   kind?: string;
   tone?: Tone;

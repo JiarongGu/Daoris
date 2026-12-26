@@ -5,7 +5,7 @@ import { Button, CopyButton } from "../../foundation/button.tsx";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
-import type { Actor, Awaitable, LoadStatus, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, Origin, RootProps, Scope, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, ScopeTag, scopeIcon, Section } from "../parts/basics.tsx";
 import "../parts/parts.css";
@@ -23,7 +23,7 @@ export interface MemorySummarySection { id: string; title: string; text: string;
 
 export interface MemorySummaryProps extends RootProps {
   sections: readonly MemorySummarySection[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   updatedAt?: TimeInput;
@@ -36,7 +36,7 @@ export interface MemorySummaryProps extends RootProps {
 }
 
 /** 对一个人的了解，写成几段话。不满意就直接说，不用一条条翻。 */
-export function MemorySummary({ sections, status = "ready", error, onRetry, updatedAt, behind = 0, onAsk, onRefresh, onOpenSection, className, id }: MemorySummaryProps) {
+export function MemorySummary({ sections, loading, error, onRetry, updatedAt, behind = 0, onAsk, onRefresh, onOpenSection, className, id }: MemorySummaryProps) {
   const { summary: w } = useContextWords();
   const [text, setText] = useState("");
   const ask = useTask();
@@ -46,7 +46,7 @@ export function MemorySummary({ sections, status = "ready", error, onRetry, upda
     <Section id={id} className={className} title={w.title} description={w.hint} actions={onRefresh && <Button size="sm" variant="ghost" icon="refresh" busyLabel={w.refreshing} action={() => refresh.run(onRefresh)}>{w.refresh}</Button>}>
       {behind > 0 && <Callout size="sm" tone="info">{w.stale(behind)}</Callout>}
       {refresh.error && <Callout size="sm" tone="danger" live>{refresh.error}</Callout>}
-      <Load status={status} filled={sections.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={sections.length > 0} error={error} onRetry={onRetry}>
         {sections.length === 0 ? <Empty art={<Icon name="person" size="xl" />} title={w.empty} description={w.emptyHint} /> : (
           <div className="du-context-panel du-context-about" aria-busy={ask.pending || refresh.pending || undefined}>
             {sections.map((section) => (
@@ -101,7 +101,7 @@ export function MemoryControls({ settings, onChange, onImport, onExport, onReset
   const [asking, setAsking] = useState(false);
   const task = useTask();
   const row = (key: keyof MemorySettings, label: string, hint: string) => settings[key] !== undefined && (
-    <Switch key={key} trailing label={label} description={locked[key] ?? hint} checked={Boolean(settings[key])} disabled={Boolean(locked[key]) || (key !== "enabled" && !settings.enabled)} onChange={(on) => void task.run(() => onChange({ [key]: on }))} />
+    <Switch key={key} side label={label} description={locked[key] ?? hint} checked={Boolean(settings[key])} disabled={Boolean(locked[key]) || (key !== "enabled" && !settings.enabled)} onChange={(on) => void task.run(() => onChange({ [key]: on }))} />
   );
   return (
     <Section id={id} className={className} title={w.title}>

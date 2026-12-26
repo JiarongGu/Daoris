@@ -10,7 +10,7 @@ const money = (value: number) => formatMoney(value);
 const most = Math.max(...sessions.map((row) => row.duration));
 
 const columns: DataColumn<Session>[] = [
-  { key: "title", title: "任务", width: 230, grow: 2, pin: "left", hideable: false, card: "title", render: (row) => <TitleCell title={row.title} note={row.note || row.id} />, edit: { kind: "text", check: (draft) => draft.trim() ? null : "任务要有个名字" } },
+  { key: "title", title: "任务", width: 230, grow: 2, pin: "left", hideable: false, card: "title", render: (row) => <TitleCell title={row.title} description={row.note || row.id} />, edit: { kind: "text", check: (draft) => draft.trim() ? null : "任务要有个名字" } },
   { key: "state", title: "状态", width: 116, groupable: true, card: "lead", format: (value) => stateOf(String(value)).label, render: (row) => <StatusCell tone={stateOf(row.state).tone} live={row.state === "running"}>{stateOf(row.state).label}</StatusCell> },
   { key: "project", title: "项目", width: 124, groupable: true, edit: { kind: "choice", options: projects.map((value) => ({ value, label: value })) } },
   { key: "model", title: "模型", width: 132, groupable: true, format: (value) => modelOf(String(value)).label },
@@ -58,7 +58,7 @@ function Workbench() {
   const costRule = rules.find((rule) => rule.field === "cost" && rule.op === "between");
   const costs = useMemo(() => filters.values("cost"), [filters]);
 
-  return <DataPanel flush title="会话" note="双击任务、项目或预算可以直接改；右键一行有更多动作。" actions={<Button size="sm" variant="ghost" icon="sliders" aria-pressed={side} onClick={() => setSide(!side)}>分面</Button>}>
+  return <DataPanel flush title="会话" description="双击任务、项目或预算可以直接改；右键一行有更多动作。" actions={<Button size="sm" variant="ghost" icon="sliders" aria-pressed={side} onClick={() => setSide(!side)}>分面</Button>}>
     <div className="du-data-demo-tools">
       <ViewTabs views={views} current={current} changed={changed} onSelect={show}
         onSave={(name) => { const id = `v${views.length}${name}`; setViews([...views, { id, name, state: { rules, view } }]); setCurrent(id); report("onSave", name); }}
@@ -68,7 +68,7 @@ function Workbench() {
     </div>
     <div className="du-data-demo-tools"><FilterBar fields={fields} rules={rules} onRulesChange={setRules} query={query} onQueryChange={setQuery} placeholder="搜索任务、项目、发起人" facet={filters.facet} count={filters.rows.length} total={rows.length} /></div>
     <div className="du-data-demo-split" data-side={side || undefined}>
-      {side && <aside><FacetList title="状态" values={filters.facet("state")} chosen={choiceOf(rules, "state")} onChange={(next) => setRules(setRule(rules, fields[1]!, "any", next))} /><FacetList title="项目" values={filters.facet("project")} chosen={choiceOf(rules, "project")} onChange={(next) => setRules(setRule(rules, fields[2]!, "any", next))} /><FacetList title="标签" values={filters.facet("tags")} chosen={choiceOf(rules, "tags")} onChange={(next) => setRules(setRule(rules, fields[5]!, "any", next))} />
+      {side && <aside><FacetList title="状态" values={filters.facet("state")} selected={choiceOf(rules, "state")} onChange={(next) => setRules(setRule(rules, fields[1]!, "any", next))} /><FacetList title="项目" values={filters.facet("project")} selected={choiceOf(rules, "project")} onChange={(next) => setRules(setRule(rules, fields[2]!, "any", next))} /><FacetList title="标签" values={filters.facet("tags")} selected={choiceOf(rules, "tags")} onChange={(next) => setRules(setRule(rules, fields[5]!, "any", next))} />
         <RangeHistogram title="花费" values={costs} domain={[0, 40]} bins={24} format={(value) => formatMoney(value, "CNY", { digits: 0 })} range={(costRule?.value as NumberRange | undefined) ?? [null, null]} onChange={(next) => setRules(setRule(rules, fields[7]!, "between", next))} /></aside>}
       <div>
         <DataTable ref={table} label="会话" columns={columns} rows={filters.rows} rowKey={(row) => row.id} view={view} onViewChange={setView} height={520} narrow="cards"
@@ -89,8 +89,8 @@ function Huge() {
   const [rows, setRows] = useState<Session[]>([]);
   const [took, setTook] = useState("");
   const make = () => { const from = performance.now(); setRows(makeSessions(100_000, 11, 900)); setTook(`生成用了 ${Math.round(performance.now() - from)} 毫秒`); };
-  return <DataPanel flush title="十万行，三十五列" note={took || "行和列都只画看得见的部分。"} actions={<Button size="sm" onClick={make} disabled={rows.length > 0}>{rows.length ? "已生成" : "生成数据"}</Button>}>
-    <DataTable label="十万行" columns={wide} rows={rows} rowKey={(row) => row.id} height={360} defaultView={{ density: "compact" }} />
+  return <DataPanel flush title="十万行，三十五列" description={took || "行和列都只画看得见的部分。"} actions={<Button size="sm" onClick={make} disabled={rows.length > 0}>{rows.length ? "已生成" : "生成数据"}</Button>}>
+    <DataTable label="十万行" columns={wide} rows={rows} rowKey={(row) => row.id} height={360} defaultView={{ rowHeight: "sm" }} />
   </DataPanel>;
 }
 
@@ -107,15 +107,15 @@ function Paged() {
   const [page, setPage] = useState(1), [size, setSize] = useState(10), [status, setStatus] = useState<"ready" | "refreshing">("ready");
   useEffect(() => { setStatus("refreshing"); const timer = setTimeout(() => setStatus("ready"), 500); return () => clearTimeout(timer); }, [page, size]);
   const rows = useMemo(() => sessions.slice((page - 1) * size, page * size), [page, size]);
-  return <div className="du-data-demo-stack"><DataTable label="分页" columns={columns.slice(0, 4)} rows={rows} rowKey={(row) => row.id} height={420} status={status} defaultView={{ density: "compact" }} /><DataPager page={page} pageSize={size} total={sessions.length} onPageChange={setPage} pageSizes={[10, 20, 50]} onPageSizeChange={(next) => { setSize(next); setPage(1); }} /></div>;
+  return <div className="du-data-demo-stack"><DataTable label="分页" columns={columns.slice(0, 4)} rows={rows} rowKey={(row) => row.id} height={420} status={status} defaultView={{ rowHeight: "sm" }} /><DataPager page={page} pageSize={size} total={sessions.length} onPageChange={setPage} pageSizes={[10, 20, 50]} onPageSizeChange={(next) => { setSize(next); setPage(1); }} /></div>;
 }
 
 export function Tables() {
   return <Chapter title="数据表格" note="Tab 进入后用方向键走格子，空格勾选，回车打开，F2 编辑，Shift+F10 打开菜单。表头上 Shift 加方向键调列宽，再加 Ctrl 挪列。">
     <Workbench />
     <div className="du-data-demo-grid">
-      <DataPanel flush className="du-data-demo-wide" title="树形" note="左右方向键收起和展开"><DataTable label="文件" columns={fileColumns} rows={files} rowKey={(row) => row.path} childRows={(row) => row.files} defaultOpenRows={new Set(["/素材"])} height={330} /></DataPanel>
-      <DataPanel flush title="滚动加载" note="第二次会失败，可以重试"><Endless /></DataPanel>
+      <DataPanel flush className="du-data-demo-wide" title="树形" description="左右方向键收起和展开"><DataTable label="文件" columns={fileColumns} rows={files} rowKey={(row) => row.path} childRows={(row) => row.files} defaultOpen={new Set(["/素材"])} height={330} /></DataPanel>
+      <DataPanel flush title="滚动加载" description="第二次会失败，可以重试"><Endless /></DataPanel>
     </div>
     <Huge />
     <DataPanel title="分页"><Paged /></DataPanel>

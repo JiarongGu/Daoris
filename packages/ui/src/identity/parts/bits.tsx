@@ -67,7 +67,7 @@ export function TimeLeft({ to, say, onEnd }: TimeLeftProps) {
 
 /** 刚才那件事没办成。写在按下的地方旁边，可以关掉。 */
 export function Trouble<E>({ of, at }: { of: Reporting<E>; at: string }) {
-  const problem = of.problem(at);
+  const problem = of.error(at);
   if (!problem) return null;
   return <Callout size="sm" tone="danger" live onDismiss={() => of.clear(at)}>{problem}</Callout>;
 }
@@ -79,31 +79,31 @@ export const gap = (before: string) => (/[\u3001-\u303f\uff01-\uff65\u201d]$/u.t
 export const problemTone = (state: LinkState) => (linkLook[state].tone === "danger" ? "danger" as const : "warning" as const);
 
 /** 宿主说的问题：先说发生了什么，再说怎么办，原文收着。 */
-export function ProblemText({ problem, tone = "danger" }: { problem: Problem; tone?: "danger" | "warning" }) {
+export function ProblemText({ error, tone = "danger" }: { error: Problem; tone?: "danger" | "warning" }) {
   const words = useAccessWords();
   return (
     <div className="du-identity-problem" data-tone={tone}>
-      <span><strong>{problem.title}</strong>{problem.detail && gap(problem.title) + problem.detail}</span>
-      {problem.raw && <details><summary>{words.common.raw}</summary><pre>{problem.raw}</pre></details>}
+      <span><strong>{error.title}</strong>{error.description && gap(error.title) + error.description}</span>
+      {error.raw && <details><summary>{words.common.raw}</summary><pre>{error.raw}</pre></details>}
     </div>
   );
 }
 
 export interface PanelProps extends Omit<ComponentPropsWithRef<"section">, "title"> {
   title?: ReactNode;
-  detail?: ReactNode;
+  description?: ReactNode;
   /** 标题右边的操作。 */
-  aside?: ReactNode;
+  actions?: ReactNode;
   level?: 2 | 3 | 4;
 }
 
 /** 有标题的一块。这个目录里成块的东西都是它，窄了自己换行。 */
-export function Panel({ title, detail, aside, level = 3, className, children, ...rest }: PanelProps) {
+export function Panel({ title, description, actions, level = 3, className, children, ...rest }: PanelProps) {
   const id = useId();
   return (
     <section {...(title ? { "aria-labelledby": id } : {})} {...rest} className={cx("du-identity du-identity-panel", className)}>
-      {(title || aside) && (
-        <SectionHead level={level} id={id} title={title} description={detail} actions={aside} />
+      {(title || actions) && (
+        <SectionHead level={level} id={id} title={title} description={description} actions={actions} />
       )}
       {children}
     </section>
@@ -112,12 +112,12 @@ export function Panel({ title, detail, aside, level = 3, className, children, ..
 
 export interface ItemProps extends Omit<ComponentPropsWithRef<"li">, "title"> {
   /** 最前面，例如拖动的把手。 */
-  lead?: ReactNode;
+  start?: ReactNode;
   mark?: ReactNode;
   title: ReactNode;
   tags?: ReactNode;
   /** 名字下面一行，用间隔号隔开。空的略过。 */
-  detail?: readonly ReactNode[];
+  description?: readonly ReactNode[];
   /** 再下面：问题、说明、展开的内容。 */
   below?: ReactNode;
   /** 右边：处境与操作。窄了移到下面。 */
@@ -126,11 +126,11 @@ export interface ItemProps extends Omit<ComponentPropsWithRef<"li">, "title"> {
 }
 
 /** 列表里的一行。 */
-export function Item({ lead, mark, title, tags, detail, below, side, quiet, className, ...rest }: ItemProps) {
-  const parts = (detail ?? []).filter((part) => part !== undefined && part !== null && part !== false && part !== "");
+export function Item({ start, mark, title, tags, description, below, side, quiet, className, ...rest }: ItemProps) {
+  const parts = (description ?? []).filter((part) => part !== undefined && part !== null && part !== false && part !== "");
   return (
     <li {...rest} data-quiet={quiet || undefined} className={cx("du-identity-item", className)}>
-      {lead}
+      {start}
       {mark && <span className="du-identity-item-mark">{mark}</span>}
       <div className="du-identity-item-main">
         <div className="du-identity-item-title">{title}{tags}</div>

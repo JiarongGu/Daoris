@@ -28,13 +28,13 @@ export function KnowledgeDemo() {
         {now ? (
           <KnowledgeDetail item={now} onBack={() => setOpened(undefined)} onUseChange={async (use) => { await act(`onUseChange(${use})`, 200); change([now.id], { use }); }} onOpenSource={() => say("onOpenSource()")} onOpenUse={(origin) => say(`onOpenUse(${origin.title})`)}
             details={now.status === "failed" ? undefined : { passages: [{ id: "1", locator: "第 1 页", text: "春季展览以“早晨”为线索，从湿地走到山林，再回到城市的窗台。" }, { id: "2", locator: "第 3 页", text: "目标观众是六到十岁的孩子和陪同的大人。每个单元留一个可以动手找的问题。" }, { id: "3", locator: "第 7 页", text: "第二单元“湿地的早晨”以翠鸟捕鱼收尾，孩子可以在水族箱前找到同一种小鱼。" }, { id: "4", locator: "第 9 页", text: "展厅光线偏暗，手册字号不小于十二点。" }], usedIn: now.cited ? [{ id: "u1", kind: "conversation", title: "第二章开头怎么写才不像说明书", quote: "策划案里说这一单元以翠鸟收尾", at: ago(8) }, { id: "u2", kind: "task", title: "核对开放时间与票价", at: ago(day) }] : [] }}
-            status={now.status === "failed" ? "error" : "ready"} error={now.problem} onRetry={() => say("onRetry()")} />
+            error={now.status === "failed" ? now.error ?? "" : undefined} onRetry={() => say("onRetry()")} />
         ) : (
-          <KnowledgeLibrary items={stage === "ready" ? items : []} status={status} error="读取资料列表时断开了。" onRetryLoad={retry} onOpen={(item) => { say(`onOpen(${item.title})`); setOpened(item.id); }} onAddNote={() => setNoting(true)}
+          <KnowledgeLibrary items={stage === "ready" ? items : []} loading={status === "loading"} error={status === "error" ? "读取资料列表时断开了。" : undefined} onRetry={retry} onOpen={(item) => { say(`onOpen(${item.title})`); setOpened(item.id); }} onAddNote={() => setNoting(true)}
             sources={[{ id: "url", label: "网址", icon: "globe", hint: "定期检查有没有更新", onSelect: () => say("网址") }, { id: "drive", label: "共享盘", icon: "cloud", onSelect: () => say("共享盘") }]}
             onAddFiles={async (files) => { await act(`onAddFiles(${files.length} 个)`, 300); setItems((old) => [...files.map((file) => ({ id: crypto.randomUUID(), kind: "file" as const, title: file.name, source: "从电脑上传", bytes: file.size, status: "ready" as const, use: "search" as const, updatedAt: Date.now(), by: me })), ...old]); }}
             onUseChange={async (list, use) => { await act(`onUseChange(${list.length} 份, ${use})`, 200); change(list.map((each) => each.id), { use }); }}
-            onRefresh={async (list) => { change(list.map((each) => each.id), { status: "syncing", progress: undefined, problem: undefined }); await act(`onRefresh(${list.length} 份)`, 1500).catch((error: Error) => { change(list.map((each) => each.id), { status: "failed", problem: error.message }); throw error; }); change(list.map((each) => each.id), { status: "ready", updatedAt: Date.now() }); }}
+            onRefresh={async (list) => { change(list.map((each) => each.id), { status: "syncing", progress: undefined, error: undefined }); await act(`onRefresh(${list.length} 份)`, 1500).catch((error: Error) => { change(list.map((each) => each.id), { status: "failed", error: error.message }); throw error; }); change(list.map((each) => each.id), { status: "ready", updatedAt: Date.now() }); }}
             onRemove={async (list) => { await act(`onRemove(${list.length} 份)`); setItems((old) => old.filter((each) => !list.includes(each))); }}>
             {stage === "ready" && capacity}
           </KnowledgeLibrary>

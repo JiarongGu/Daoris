@@ -191,8 +191,8 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
                 nodes={nodes}
                 selected={here}
                 onSelect={(node) => visit(node.id)}
-                expanded={["root", ...expanded]}
-                onExpandedChange={(ids) => setExpanded(ids.filter((id) => id !== "root"))}
+                open={["root", ...expanded]}
+                onOpenChange={(ids) => setExpanded(ids.filter((id) => id !== "root"))}
                 onMove={move}
                 canDrop={canDrop}
                 onReceive={receive}
@@ -365,8 +365,8 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
             columns={columns}
             columnChoices={["name", "modified", "created", "size", "kind", "owner", "tags", "status"]}
             onColumnsChange={(ids) => setColumns(ids as readonly FileColumnId[])}
-            selectedIds={selected}
-            onSelectionChange={setSelected}
+            selected={selected}
+            onSelectedChange={setSelected}
             onOpen={open}
             onFavorite={(entry, favorite) => shelf.patch([entry.id], () => ({ favorite }))}
             onRename={(entry, name) => tell(shelf.rename(entry.id, name))}

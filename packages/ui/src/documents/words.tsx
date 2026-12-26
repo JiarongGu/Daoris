@@ -183,7 +183,7 @@ export interface DocumentWords {
   updated: (when: string) => string;
   loadingDocument: string;
   emptyTitle: string;
-  emptyText: string;
+  empty: string;
   failedTitle: string;
   failedText: string;
   missingTitle: string;
@@ -363,7 +363,7 @@ const documentChinese: DocumentWords = {
   updated: (when) => `${when}更新`,
   loadingDocument: "正在打开文档",
   emptyTitle: "这篇还没有内容",
-  emptyText: "写下第一段之后，会显示在这里。",
+  empty: "写下第一段之后，会显示在这里。",
   failedTitle: "文档没能打开",
   failedText: "可能是连接中断，也可能是文件正在被占用。",
   missingTitle: "找不到这篇文档",
@@ -545,7 +545,7 @@ const documentEnglish: DocumentWords = {
   updated: (when) => `Updated ${when}`,
   loadingDocument: "Opening the document",
   emptyTitle: "Nothing here yet",
-  emptyText: "The first paragraph will appear here.",
+  empty: "The first paragraph will appear here.",
   failedTitle: "The document could not be opened",
   failedText: "The connection may have dropped, or the file is in use.",
   missingTitle: "This document was not found",

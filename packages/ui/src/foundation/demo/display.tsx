@@ -23,7 +23,7 @@ export function DisplayChapter() {
       <Chapter id="foundation-status" title="身份与状态" description="人是圆的，智能体和项目是方的。状态靠形状区分，颜色只是帮忙。">
         <Sample title="头像" note="没有图片时用名字里的字；图片坏了也会退回文字。">
           {people.slice(0, 4).map((name) => <Avatar key={name} name={name} size="lg" />)}
-          <Avatar name="图片坏了" src="data:image/png;base64,broken" size="lg" /><Avatar name="代码助手" shape="square" icon="agent" size="lg" hue={4} /><Avatar name="整理助手" shape="square" icon="sparkle" size="lg" hue={1} working />
+          <Avatar name="图片坏了" src="data:image/png;base64,broken" size="lg" /><Avatar name="代码助手" shape="square" icon="agent" size="lg" hue={4} /><Avatar name="整理助手" shape="square" icon="sparkle" size="lg" hue={1} busy />
         </Sample>
         <Sample title="大小与在线">{(["xs", "sm", "md", "lg", "xl"] as const).map((size, at) => <Avatar key={size} name="苏眠" size={size} presence={presences[at % 4]} />)}</Sample>
         <Sample title="一群人"><AvatarGroup label="参与者" size="md" max={4} hiddenNames={people.slice(4)}>{people.map((name) => <Avatar key={name} name={name} size="md" />)}</AvatarGroup></Sample>
@@ -57,13 +57,13 @@ export function DisplayChapter() {
         <Sample title="名字与值" note="没有值写作一横；悬停一行出现复制。" stack>
           <Facts items={[{ term: "状态", value: <StateMark state="done" /> }, { term: "位置", value: "D:/项目/道衍/src/Daoris.UI/src/foundation/tokens.css", copy: true }, { term: "负责人", value: <Row gap={2}><Avatar name="林知远" size="xs" decorative />林知远</Row> }, { term: "备注", value: "" }, { term: "已用时间", value: <Duration since={start} /> }]} />
         </Sample>
-        <Sample title="数字" stack><Grid min={140} gap={4}><Stat label="完成的任务" value="128" change="12%" trend="up" tone="success" note="与上周相比" /><Stat label="平均等待" value="3.2" unit="分钟" change="8%" trend="down" tone="success" /><Stat label="失败" value="4" change="2" trend="up" tone="danger" /></Grid></Sample>
+        <Sample title="数字" stack><Grid min={140} gap={4}><Stat label="完成的任务" value="128" change="12%" trend="up" tone="success" description="与上周相比" /><Stat label="平均等待" value="3.2" unit="分钟" change="8%" trend="down" tone="success" /><Stat label="失败" value="4" change="2" trend="up" tone="danger" /></Grid></Sample>
         <Sample title="时间" note="相对时间自己会变，悬停看完整时间。">{[20_000, 5 * 60_000, 3 * 3_600_000, 26 * 3_600_000, 4 * 86_400_000, 40 * 86_400_000].map((ago) => <Text key={ago} size="sm"><Timestamp at={start - ago} /></Text>)}</Sample>
         <Sample title="展开与收起" note="上下方向键在标题之间走。收起的内容不会被 Tab 走到。" stack>
           <DisclosureGroup defaultValue={["where"]}>
-            <Disclosure id="where" look="boxed" title="内容放在哪里" icon="folder" aside="3 项">都在这台电脑上，换电脑前先导出。</Disclosure>
-            <Disclosure id="who" look="boxed" title="谁能看到" icon="people" description="默认只有你自己"><Stack gap={2} align="start"><Text>可以把单独一段会话分享出去。</Text><Button size="sm">管理分享</Button></Stack></Disclosure>
-            <Disclosure id="off" look="boxed" title="团队设置" icon="lock" disabled>看不到</Disclosure>
+            <Disclosure id="where" variant="boxed" title="内容放在哪里" icon="folder" end="3 项">都在这台电脑上，换电脑前先导出。</Disclosure>
+            <Disclosure id="who" variant="boxed" title="谁能看到" icon="people" description="默认只有你自己"><Stack gap={2} align="start"><Text>可以把单独一段会话分享出去。</Text><Button size="sm">管理分享</Button></Stack></Disclosure>
+            <Disclosure id="off" variant="boxed" title="团队设置" icon="lock" disabled>看不到</Disclosure>
           </DisclosureGroup>
           <Disclosure title="单独一条，没有边框">适合放在消息里，例如思考过程。</Disclosure>
           <Divider label="今天" gap={2} />

@@ -6,7 +6,7 @@ import { Icon, type IconName } from "../../foundation/icon.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { LayerKind } from "./words.ts";
@@ -61,7 +61,7 @@ function split(layer: InstructionLayer): { text: string; by?: string }[] {
 export interface InstructionStackProps extends RootProps {
   /** 从最宽到最具体。顺序就是生效的次序，由宿主决定。 */
   layers: readonly InstructionLayer[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onToggle?: (layer: InstructionLayer, enabled: boolean) => Awaitable;
@@ -70,7 +70,7 @@ export interface InstructionStackProps extends RootProps {
 }
 
 /** 现在生效的指令由哪几层合成，每句来自哪里，哪句被更具体的说法取代了。 */
-export function InstructionStack({ layers, status = "ready", error, onRetry, onToggle, onEdit, onAdd, className, id }: InstructionStackProps) {
+export function InstructionStack({ layers, loading, error, onRetry, onToggle, onEdit, onAdd, className, id }: InstructionStackProps) {
   const { layers: w, common } = useContextWords();
   const [merged, setMerged] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -95,7 +95,7 @@ export function InstructionStack({ layers, status = "ready", error, onRetry, onT
       </>
     )}>
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
-      <Load status={status} filled={layers.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={layers.length > 0} error={error} onRetry={onRetry}>
         {layers.length === 0 ? <Empty art={<Icon name="text" size="xl" />} title={w.empty} description={w.emptyHint} /> : merged ? (
           <div className="du-context-panel du-context-merged">
             {active.filter((layer) => layer.text.trim()).map((layer) => (

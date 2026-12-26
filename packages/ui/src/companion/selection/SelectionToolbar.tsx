@@ -30,7 +30,7 @@ export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, 
   const press = (action: SelectionAction) => { if (!action.unavailable) void acting.run(action.id, () => onAction(action)); };
   const shown = actions.slice(0, limit);
   const rest: MenuEntry[] = actions.slice(limit).map((action) => ({
-    id: action.id, label: action.label, icon: action.icon, description: action.unavailable ?? action.detail, shortcut: action.shortcut, disabled: action.unavailable !== undefined, onSelect: () => press(action),
+    id: action.id, label: action.label, icon: action.icon, description: action.unavailable ?? action.description, shortcut: action.shortcut, disabled: action.unavailable !== undefined, onSelect: () => press(action),
   }));
   if (source && onMute) rest.push({ type: "separator" }, { id: ":mute", label: words.selection.mute(source.name), icon: "eyeOff", onSelect: () => onMute(source) });
   const keys = (event: KeyboardEvent<HTMLElement>) => {
@@ -52,14 +52,14 @@ export function SelectionToolbar({ actions, onAction, limit = 4, onAsk, source, 
     <div className={cx("du-companion-selection", className)}>
       <div role="toolbar" aria-label={words.selection.toolbar} className="du-companion-selection-bar" onKeyDown={keys}>
         {shown.map((action, at) => (
-          <Button key={action.id} size="sm" variant="ghost" icon={action.icon} busy={acting.busy === action.id} disabledReason={action.unavailable} hint={action.detail} aria-keyshortcuts={String(at + 1)}
+          <Button key={action.id} size="sm" variant="ghost" icon={action.icon} busy={acting.busy === action.id} disabledReason={action.unavailable} hint={action.description} aria-keyshortcuts={String(at + 1)}
             onClick={() => press(action)}>{action.label}</Button>
         ))}
         {onAsk && <Button size="sm" variant="ghost" icon="chat" onClick={() => setAsking(true)}>{words.selection.ask}</Button>}
         {rest.length > 0 && <Menu entries={rest} label={words.selection.more} align="end" trigger={<IconButton size="sm" icon="more" label={words.selection.more} />} />}
         {onDismiss && <IconButton size="sm" icon="close" label={words.selection.dismiss} onClick={onDismiss} />}
       </div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
     </div>
   );
 }

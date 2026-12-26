@@ -72,7 +72,7 @@ export function RailDemo() {
     <>
       <Piece name="ContextRail" note="上下键走过每一行；按住 Alt 点标题一起收起。切到“空的”，没有资料的组就不出现">
         <div style={{ maxWidth: 300 }}>
-          <ContextRail label="概览" folded={folded} onFoldedChange={fold}>
+          <ContextRail label="概览" closed={folded} onClosedChange={fold}>
             {environment}
             {full && <RailSection id="progress" title="进度" count="2 / 5" summary="写“湿地的早晨”">
               <RailRows ordered>{steps.map(([label, state]) => <RailRow key={label} mark={<StateMark state={state} iconOnly />} label={label} current={state === "running"} />)}</RailRows>

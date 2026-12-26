@@ -11,7 +11,7 @@ import "../styles/shelf.css";
 
 export interface LineProps extends RowToldProps {
   id: string;
-  look: "delivery" | "process";
+  variant: "delivery" | "process";
   state?: string | undefined;
   /** 正开着的，和刚读过的。 */
   current?: boolean | undefined;
@@ -30,11 +30,11 @@ export interface LineProps extends RowToldProps {
   /** 放不下时悬停看到的全文。 */
   title?: string | undefined;
   /** 行尾的一小句，写在时间前面。 */
-  note?: string | undefined;
+  description?: string | undefined;
   time?: ReactNode;
   /** 改了几行、先前有几份。 */
   marks?: ReactNode;
-  acts?: ReactNode;
+  actions?: ReactNode;
   /** 能做的事一直露着，不和时间换位置。 */
   still?: boolean | undefined;
   onOpen: () => void;
@@ -42,13 +42,13 @@ export interface LineProps extends RowToldProps {
   children?: ReactNode;
 }
 
-export function Line({ id, look, state, current, last, under, peek: source, icon, name, badge, second, title, note, time, marks, acts, still, onOpen, children, told, says, below, ...rest }: LineProps) {
+export function Line({ id, variant, state, current, last, under, peek: source, icon, name, badge, second, title, description, time, marks, actions, still, onOpen, children, told, says, below, ...rest }: LineProps) {
   const spot = useRef<HTMLLIElement>(null), reading = useReadingShelf(), here = current || undefined;
   const { peek, waiting, onBroken } = usePeek(source, spot, reading !== undefined);
   const card = reading !== "beside" && (peek !== undefined || waiting);
-  const end = !card && (note || time) && <span className="du-outputs-row-time">{note}{note && time && " · "}{time}</span>;
+  const end = !card && (description || time) && <span className="du-outputs-row-time">{description}{description && time && " · "}{time}</span>;
   return (
-    <li ref={spot} className="du-outputs-row" data-look={look} data-state={state} data-current={here} data-last={last || undefined} data-card={card || undefined} data-under={under && !card || undefined}>
+    <li ref={spot} className="du-outputs-row" data-variant={variant} data-state={state} data-current={here} data-last={last || undefined} data-card={card || undefined} data-under={under && !card || undefined}>
       <div className="du-outputs-row-line">
         {card && <PeekView peek={peek} onBroken={onBroken} />}
         <button type="button" className="du-outputs-row-open" data-outputs-stop data-outputs-item={id} aria-current={here} title={title} onClick={onOpen}>
@@ -56,14 +56,14 @@ export function Line({ id, look, state, current, last, under, peek: source, icon
           <span className="du-outputs-row-words">
             <span className="du-outputs-row-title">
               {name}{badge}
-              <RowTold {...rest} told={card && !rest.trouble ? [told, note].filter(Boolean).join(" · ") : told} says={card ? undefined : says} below={below && !card} />
+              <RowTold {...rest} told={card && !rest.trouble ? [told, description].filter(Boolean).join(" · ") : told} says={card ? undefined : says} below={below && !card} />
               {card && time && <small>{time}</small>}
             </span>
             {second}
           </span>
         </button>
         {marks}
-        {still ? <>{end}{acts}</> : <span className="du-outputs-shelf-end">{end}{acts}</span>}
+        {still ? <>{end}{actions}</> : <span className="du-outputs-shelf-end">{end}{actions}</span>}
       </div>
       {children}
     </li>

@@ -50,19 +50,19 @@ export function BrowserTabs({ tabs, value, onChange, onClose, onAdd, menuFor }: 
   return (
     <div className="du-artifacts-browser-tabs">
       <div ref={row} role="tablist" aria-label={t.browser.tabs}>
-        {tabs.map((tab, index) => <TabItem key={tab.id} tab={tab} on={tab.id === value} onPick={() => onChange(tab.id)} onClose={onClose && (() => onClose(tab.id))} entries={menuFor?.(tab) ?? []} onKeyDown={(event) => step(event, index)} />)}
+        {tabs.map((tab, index) => <TabItem key={tab.id} tab={tab} on={tab.id === value} onSelect={() => onChange(tab.id)} onClose={onClose && (() => onClose(tab.id))} entries={menuFor?.(tab) ?? []} onKeyDown={(event) => step(event, index)} />)}
       </div>
       {onAdd && <IconButton icon="plus" label={t.browser.newTab} size="xs" onClick={onAdd} />}
     </div>
   );
 }
 
-function TabItem({ tab, on, entries, onPick, onClose, onKeyDown }: { tab: BrowserTab; on: boolean; entries: MenuEntryList; onPick: () => void; onClose: (() => void) | undefined; onKeyDown: (event: KeyboardEvent) => void }) {
+function TabItem({ tab, on, entries, onSelect, onClose, onKeyDown }: { tab: BrowserTab; on: boolean; entries: MenuEntryList; onSelect: () => void; onClose: (() => void) | undefined; onKeyDown: (event: KeyboardEvent) => void }) {
   const t = useArtifactWords();
   const context = useContextMenu(tab.title, () => entries);
   return (
     <div role="presentation" data-on={on || undefined} data-controlled={tab.controlled || undefined} data-pinned={tab.pinned || undefined} onContextMenu={context.onContextMenu} onAuxClick={(event) => { if (event.button === 1 && onClose) { event.preventDefault(); onClose(); } }}>
-      <button type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} title={`${tab.title}\n${tab.address}`} onClick={onPick} onKeyDown={onKeyDown}>
+      <button type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} title={`${tab.title}\n${tab.address}`} onClick={onSelect} onKeyDown={onKeyDown}>
         {tab.loading ? <Spinner size="sm" /> : renderIcon(tab.icon ?? "globe", "sm")}
         <span>{tab.title || t.browser.untitled}</span>
         {tab.controlled && <span className="du-foundation-hidden">（{t.browser.controlled}）</span>}

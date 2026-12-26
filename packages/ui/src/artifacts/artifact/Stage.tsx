@@ -14,7 +14,7 @@ export interface StageProblem {
   title?: string;
   message: string;
   /** 完整的报错，折起来放，可以复制。 */
-  detail?: string;
+  description?: string;
 }
 
 export interface ArtifactStageProps {
@@ -22,7 +22,7 @@ export interface ArtifactStageProps {
   /** 决定骨架画成什么样。 */
   kind?: ArtifactKind | undefined;
   progress?: GenerationProgress | undefined;
-  problem?: StageProblem | undefined;
+  error?: StageProblem | undefined;
   /** 正在换版本或重新载入。内容留在原处，只压暗一点。 */
   loading?: boolean | undefined;
   /** 边写边显示的内容，例如正在流出的源代码。没有就画骨架。 */
@@ -45,7 +45,7 @@ export interface ArtifactStageProps {
 
 /** 内容的舞台。正常时只显示内容；正在写、没做成、停下、被拦时各有说法和去路。 */
 export function ArtifactStage({
-  status = "ready", kind, progress, problem, loading, live, onStop, onRetry, onResume, onRepair, onFallback, fallbackLabel, blockedActions, children, className,
+  status = "ready", kind, progress, error, loading, live, onStop, onRetry, onResume, onRepair, onFallback, fallbackLabel, blockedActions, children, className,
 }: ArtifactStageProps) {
   const t = useArtifactWords();
   const act = useAct((work: () => unknown) => work());
@@ -56,22 +56,22 @@ export function ArtifactStage({
   if (status === "generating") body = live ?? (has ? children : <StageSkeleton kind={kind} />);
   else if (status === "failed") {
     body = (
-      <Empty fill tone="danger" icon="alert" title={problem?.title ?? t.stage.failed}
+      <Empty fill tone="danger" icon="alert" title={error?.title ?? t.stage.failed}
         actions={<>
           {onRetry && <Button variant={onRepair ? "outline" : "solid"} icon="refresh" busy={act.busy} onClick={() => void act.run(onRetry)}>{t.stage.retry}</Button>}
           {onFallback && <Button variant="ghost" icon="history" onClick={() => void act.run(onFallback)}>{fallbackLabel ?? t.stage.fallback}</Button>}
-        </>} description={<><p>{act.problem ?? problem?.message ?? t.stage.failedText}</p>
-        {problem?.detail && <ProblemDetail text={problem.detail} />}
+        </>} description={<><p>{act.error ?? error?.message ?? t.stage.failedText}</p>
+        {error?.description && <ProblemDetail text={error.description} />}
         {onRepair && <RepairBox onRepair={onRepair} />}</>} />
     );
   } else if (status === "blocked") {
-    body = <Empty fill icon="shield" title={problem?.title ?? t.stage.blocked} actions={blockedActions} description={<p>{problem?.message ?? t.stage.blockedText}</p>} />;
+    body = <Empty fill icon="shield" title={error?.title ?? t.stage.blocked} actions={blockedActions} description={<p>{error?.message ?? t.stage.blockedText}</p>} />;
   } else if (status === "stopped" && !has) {
     body = (
       <Empty fill icon="circlePause" title={t.stage.stopped} actions={<>
         {onResume && <Button variant="solid" icon="play" busy={act.busy} onClick={() => void act.run(onResume)}>{t.stage.resume}</Button>}
         {onRetry && <Button icon="refresh" onClick={() => void act.run(onRetry)}>{t.stage.retry}</Button>}
-      </>} description={<p>{act.problem ?? t.stage.stoppedText}</p>} />
+      </>} description={<p>{act.error ?? t.stage.stoppedText}</p>} />
     );
   } else if (!has) {
     body = <Empty fill icon="eye" title={t.stage.empty} description={<p>{t.stage.emptyText}</p>} />;
@@ -85,13 +85,13 @@ export function ArtifactStage({
         <div role="status" className="du-artifacts-stage-chip">
           <Icon name="sparkle" size="sm" />
           <span className="du-artifacts-shimmer">{progress?.label ?? t.card.generating}</span>
-          {progress?.detail && <small>{progress.detail}</small>}
+          {progress?.description && <small>{progress.description}</small>}
           {onStop && <Button size="xs" variant="soft" icon="stop" busy={act.busy} onClick={() => void act.run(onStop)}>{t.card.stop}</Button>}
         </div>
       )}
       {status === "stopped" && has && (
         <div role="status" className="du-artifacts-stage-chip">
-          <Icon name="circlePause" size="sm" /><span>{act.problem ?? t.stage.partial}</span>
+          <Icon name="circlePause" size="sm" /><span>{act.error ?? t.stage.partial}</span>
           {onResume && <Button size="xs" variant="soft" busy={act.busy} onClick={() => void act.run(onResume)}>{t.stage.resume}</Button>}
         </div>
       )}
@@ -127,7 +127,7 @@ export function RepairBox({ onRepair, label, compact }: { onRepair: (note: strin
       <Input value={note} aria-label={t.stage.repairNote} placeholder={t.stage.repairNote} onChange={setNote}
         onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void send(); } }} />
       <Button variant="solid" size={compact ? "sm" : "md"} icon="sparkle" busy={act.busy} onClick={() => void send()}>{label ?? t.stage.repair}</Button>
-      {act.problem && <p role="alert">{act.problem}</p>}
+      {act.error && <p role="alert">{act.error}</p>}
     </div>
   );
 }

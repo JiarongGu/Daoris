@@ -17,7 +17,7 @@ export interface ConversationPanel {
   icon?: IconSource;
   state?: RunState;
   /** 标题旁的一句，例如最近一行输出。 */
-  detail?: string;
+  description?: string;
   /** 缩小后的样子。只看不点，点了就放大。 */
   preview?: ReactNode;
 }
@@ -64,9 +64,9 @@ export function MinimizedPanels({ panels, onRestore, onClose, floating, corner: 
   };
   return <section ref={root} className="du-conversation du-conversation-panels" data-size={scale} data-floating={floating || undefined} data-corner={floating ? corner : undefined} data-pulled={pulled ? true : undefined} aria-label={say.panels}
     style={pulled && { transform: `translate(${pulled.dx}px, ${pulled.dy}px)` }}>
-    {panels.map(({ id, title, icon = "panelBottom", state, detail, preview }, n) => <article key={id} className="du-conversation-panel" aria-label={title}>
+    {panels.map(({ id, title, icon = "panelBottom", state, description, preview }, n) => <article key={id} className="du-conversation-panel" aria-label={title}>
       <header onPointerDown={grab}>
-        {renderIcon(icon, "sm")}<span className="du-conversation-panel-title" title={detail ? `${title}\n${detail}` : title}>{title}{detail && <small>{detail}</small>}</span>{state && state !== "idle" && <StateMark state={state} label size="sm" />}
+        {renderIcon(icon, "sm")}<span className="du-conversation-panel-title" title={description ? `${title}\n${description}` : title}>{title}{description && <small>{description}</small>}</span>{state && state !== "idle" && <StateMark state={state} label size="sm" />}
         {floating && n === 0 && <IconButton size="xs" icon="drag" data-grip="" label={say.movePanels} hint={say.moveHint} onKeyDown={keyed} onClick={() => setCorner(corner === "bottom-right" ? "bottom-left" : corner === "bottom-left" ? "top-left" : corner === "top-left" ? "top-right" : "bottom-right")} />}
         <IconButton size="xs" icon="expand" label={say.restore(title)} onClick={() => onRestore(id)} />
         {onClose && <IconButton size="xs" icon="close" label={say.shut(title)} onClick={() => onClose(id)} />}

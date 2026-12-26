@@ -105,7 +105,7 @@ function Window() {
     { id: "archive", label: "归档", icon: "archive", onSelect: () => { drop(chat.id); say("已归档"); } },
     { id: "delete", label: "删除", icon: "trash", danger: true, onSelect: () => void ask({ title: "删除这段对话？", description: `「${chat.title}」和其中的附件会一起删除，不能恢复。`, confirmLabel: "删除", tone: "danger", onConfirm: async () => { await wait(900); if (chat.id === "c4") throw new Error("对话还在运行，没有删除。先停止它再试。"); } }).then(yes => { if (yes) { drop(chat.id); say("已删除"); } }) },
   ];
-  const row = (chat: Chat) => <SidebarItem key={chat.id} label={chat.title} icon="chat" meta={chat.when} state={chat.state} stateLabel={chat.told} active={now === chat.id} menu={() => itemMenu(chat)} onSelect={() => go(chat.id)}
+  const row = (chat: Chat) => <SidebarItem key={chat.id} label={chat.title} icon="chat" meta={chat.when} state={chat.state} stateLabel={chat.told} current={now === chat.id} menu={() => itemMenu(chat)} onSelect={() => go(chat.id)}
     renaming={renaming === chat.id} onRenameStart={() => setRenaming(chat.id)} onRenameEnd={() => setRenaming(null)} onRename={title => setChats(all => all.map(other => other.id === chat.id ? { ...other, title } : other))}
     checkName={name => chats.some(other => other.id !== chat.id && other.title === name) ? "已经有同名的对话" : null} />;
 
@@ -113,9 +113,9 @@ function Window() {
     footer={<Menu side="top" matchWidth label="账户" trigger={<button type="button" className="du-navigation-demo-account"><span>周</span><b>周宁</b><Icon name="chevronUpDown" /></button>}
       entries={[{ type: "label", label: "本机工作区" }, { id: "set", label: "设置", icon: "settings", onSelect: () => go("keys") }, { type: "separator" }, { id: "out", label: "退出登录", onSelect: () => say("示例没有账号可退出") }]} />}>
     <SidebarSection label="固定" collapsible>{chats.filter(chat => chat.pinned).map(row)}</SidebarSection>
-    <SidebarSection label="项目" collapsible action={<IconButton size="sm" icon="plus" label="新建项目" onClick={() => say("新建项目")} />}>
-      <SidebarItem label="客户访谈" icon="folder" defaultOpen><SidebarItem label="整理稿.md" icon="file" active={now === "file:n1"} onSelect={() => go("file:n1")} /><SidebarItem label="要点摘录.md" icon="file" active={now === "file:n2"} onSelect={() => go("file:n2")} /></SidebarItem>
-      <SidebarItem label="改版方案" icon="folder"><SidebarItem label="第三季度改版方案.docx" icon="file" active={now === "file:p1"} onSelect={() => go("file:p1")} /></SidebarItem>
+    <SidebarSection label="项目" collapsible actions={<IconButton size="sm" icon="plus" label="新建项目" onClick={() => say("新建项目")} />}>
+      <SidebarItem label="客户访谈" icon="folder" defaultOpen><SidebarItem label="整理稿.md" icon="file" current={now === "file:n1"} onSelect={() => go("file:n1")} /><SidebarItem label="要点摘录.md" icon="file" current={now === "file:n2"} onSelect={() => go("file:n2")} /></SidebarItem>
+      <SidebarItem label="改版方案" icon="folder"><SidebarItem label="第三季度改版方案.docx" icon="file" current={now === "file:p1"} onSelect={() => go("file:p1")} /></SidebarItem>
     </SidebarSection>
     <SidebarSection label="最近" collapsible count={chats.filter(chat => !chat.pinned).length}>{chats.filter(chat => !chat.pinned).map(row)}</SidebarSection>
   </Sidebar>;
@@ -130,20 +130,20 @@ function Window() {
     <div className="du-navigation-demo-window" data-room={room} data-big={big ? "" : undefined}>
       <Workspace sidebarOpen={side} onSidebarOpenChange={setSide} inspectorOpen={info} onInspectorOpenChange={setInfo} rail={52} sidebarRoom={{ default: 252, min: 204, max: 380 }} inspectorRoom={{ default: 260, min: 220, max: 420 }}
         titleBar={<TitleBar platform="windows" maximized={big} onMinimize={() => say("最小化")} onMaximize={() => setBig(!big)} onClose={() => say("关闭窗口")}
-          leading={<><SideButton /><HistoryButtons places={trail.places.map(id => ({ id, label: nameOf(id) }))} index={trail.at} onGo={at => { const id = trail.places[at]; if (!id) return; setTrail({ ...trail, at }); setDock(openTab(dock, id)); }} />
+          start={<><SideButton /><HistoryButtons places={trail.places.map(id => ({ id, label: nameOf(id) }))} index={trail.at} onNavigate={at => { const id = trail.places[at]; if (!id) return; setTrail({ ...trail, at }); setDock(openTab(dock, id)); }} />
             <span className="du-navigation-demo-menus"><Menubar label="窗口菜单" size="sm">
               {menus.map(menu => <MenubarMenu key={menu.id} label={menu.label} letter={menu.letter} entries={menu.entries} />)}
             </Menubar></span>
             <span className="du-navigation-demo-compact"><Menu label="窗口菜单" entries={menus} trigger={<IconButton size="sm" icon="menu" label="窗口菜单" />} /></span>
           </>}
           center={<button type="button" className="du-navigation-demo-search" aria-label="搜索或执行" onClick={() => setOpen(true)}><Icon name="search" /><span>搜索或执行</span><kbd>Ctrl K</kbd></button>}
-          trailing={<InfoButton />} />}
+          end={<InfoButton />} />}
         banner={offline && <div className="du-navigation-demo-offline" role="status"><Icon name="warning" />与服务的连接断开，正在重试。已写的内容留在本机。<button type="button" onClick={() => setOffline(false)}>知道了</button></div>}
         sidebar={sidebar}
         inspector={<div className="du-navigation-demo-info"><TabStrip variant="soft" size="sm" label="详情" value={tab} onChange={setTab} items={[{ id: "steps", label: "进度" }, { id: "files", label: "文件", badge: 6 }]} />
           {tab === "steps" ? <Steps label="任务进度" orientation="vertical" size="sm" current="write" items={[{ id: "read", label: "读取材料", description: "3 份访谈" }, { id: "mark", label: "标出原话", description: "17 处" }, { id: "write", label: "撰写初稿", busy: true, description: "约剩两段" }, { id: "check", label: "核对引用", optional: "可跳过" }]} />
-            : <div className="du-navigation-demo-fill"><Tree label="项目文件" size="sm" nodes={files} defaultExpanded={["interview", "remote"]} onActivate={node => go("file:" + node.id)} loadChildren={async (node, signal) => { await wait(800, signal); if (node.id === "broken") throw new Error("服务器没有回应"); return [{ id: node.id + "-1", label: "共享资料.pdf", icon: "file" }]; }} /></div>}</div>}
-        statusBar={<StatusBar start={<><StatusItem icon="folder" title="当前项目">客户访谈</StatusItem><StatusItem icon={offline ? "cloudOff" : "cloud"} tone={offline ? "danger" : "plain"} onClick={() => setOffline(!offline)}>{offline ? "未连接" : "已连接"}</StatusItem></>}
+            : <div className="du-navigation-demo-fill"><Tree label="项目文件" size="sm" nodes={files} defaultOpen={["interview", "remote"]} onOpen={node => go("file:" + node.id)} loadChildren={async (node, signal) => { await wait(800, signal); if (node.id === "broken") throw new Error("服务器没有回应"); return [{ id: node.id + "-1", label: "共享资料.pdf", icon: "file" }]; }} /></div>}</div>}
+        statusBar={<StatusBar start={<><StatusItem icon="folder" title="当前项目">客户访谈</StatusItem><StatusItem icon={offline ? "cloudOff" : "cloud"} tone={offline ? "danger" : "neutral"} onClick={() => setOffline(!offline)}>{offline ? "未连接" : "已连接"}</StatusItem></>}
           end={<><StatusItem tone="accent">1 项等你答复</StatusItem><StatusItem icon="keyboard" onClick={() => setKeys(true)}>快捷键</StatusItem></>} />}>
         <Dock label="打开的内容" state={dock} onStateChange={visit} render={page} beforeClose={mayClose} onAdd={() => create()} empty={<div className="du-navigation-demo-none"><p>没有打开的内容</p><Button size="sm" variant="solid" icon="plus" onClick={create}>新建对话</Button></div>}
           tab={id => { const chat = chats.find(chat => chat.id === id); return { label: nameOf(id), title: nameOf(id), icon: id === "keys" ? "keyboard" : id.startsWith("file:") ? "file" : "chat", busy: chat?.state === "busy", dirty: drafts.includes(id) }; }} />

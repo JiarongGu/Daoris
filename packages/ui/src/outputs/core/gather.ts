@@ -139,7 +139,7 @@ export function groupByTurn(items: readonly OutputItem[], turns: readonly Output
 }
 
 export const outputText = (item: OutputItem, ask?: string) =>
-  [item.title, item.command, item.from, item.place, item.note, item.problem, ask, ...(item.changes ?? []).map(change => change.path)].filter(Boolean).join("\n");
+  [item.title, item.command, item.from, item.place, item.note, item.error, ask, ...(item.changes ?? []).map(change => change.path)].filter(Boolean).join("\n");
 
 /** 每个空格隔开的词都要在文字里，或者在名字的拼音首字母里。没有要找的词就没有它。 */
 export function textFinder(query: string): ((text: string, name: string) => boolean) | undefined {

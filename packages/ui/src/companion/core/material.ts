@@ -9,7 +9,7 @@ const lineCount = (text: string): number => text.split("\n").length;
 
 /** 换成输入栏认识的附件，直接交给已有的附件条。来源写进说明，过期与读取失败照样看得见。 */
 export function materialAttachment(material: Material, staleText: string): PromptAttachment {
-  const { id, kind, name, from, text, preview, scope, state = "ready", problem, progress, follow, caution, files } = material;
+  const { id, kind, name, from, text, preview, scope, state = "ready", error, progress, follow, caution, files } = material;
   const detail = [from && sourceName(from), scope].filter(Boolean).join(" · ");
   const only = files?.length === 1 ? files[0] : undefined;
   const warning = state === "stale" ? staleText : caution;
@@ -17,11 +17,11 @@ export function materialAttachment(material: Material, staleText: string): Promp
     id, name,
     kind: kind === "clipboard" ? "paste" : kind === "window" ? (preview ? "screenshot" : "document") : kind === "app" ? "document" : kind === "files" ? "file" : kind,
     state: state === "reading" ? "loading" : state === "failed" ? "failed" : "ready",
-    ...(detail ? { detail } : {}),
+    ...(detail ? { description: detail } : {}),
     ...(text ? { excerpt: text.slice(0, 240), lines: lineCount(text) } : {}),
     ...(preview ? { preview } : {}),
     ...(only?.size === undefined ? {} : { size: only.size }),
-    ...(problem ? { problem } : {}),
+    ...(error ? { error } : {}),
     ...(progress === undefined ? {} : { progress }),
     ...(follow ? { kept: true } : {}),
     ...(warning ? { caution: warning } : {}),

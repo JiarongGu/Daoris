@@ -70,6 +70,6 @@ export function FileRows<T extends Filed>({ files, label, facts, onOpen, onRemov
     if (row) { event.preventDefault(); onRemove(row.dataset.row!); }
   }}>
     <List ref={list} label={label} size="md" selectionMode="none" items={files.map(file => ({ id: file.id, label: file.name, data: file }))}
-      activateOnPress onActivate={onOpen && (({ data }) => onOpen(data!))} actions={actions && (({ data }) => actions(data!))} render={({ data }) => <FileRow file={data!} facts={facts} />} />
+      activateOnPress onOpen={onOpen && (({ data }) => onOpen(data!))} actions={actions && (({ data }) => actions(data!))} render={({ data }) => <FileRow file={data!} facts={facts} />} />
   </div>;
 }

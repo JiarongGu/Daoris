@@ -45,7 +45,7 @@ export interface CropperProps {
   /** 显示旋转、翻转和校正。默认显示。 */
   adjust?: boolean;
   /** 放在底部左边的内容。 */
-  extra?: ReactNode;
+  end?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -59,7 +59,7 @@ const edge = 20;
 /** 裁剪：拖框、拖角、定比例、转向、校正倾斜，或直接写宽高。 */
 export function Cropper({
   src, alt, ratios, defaultRatio, value, defaultValue, onChange, round, whole, smallest = 16, output, onApply, onKeep, onCancel,
-  adjust = true, extra, className, style,
+  adjust = true, end, className, style,
 }: CropperProps) {
   const words = useMediaWords();
   const hint = useId();
@@ -229,7 +229,7 @@ export function Cropper({
           <Measure label={words.width} value={crop?.width} disabled={busy} onCommit={(amount) => measure("width", amount)} />
           <span aria-hidden="true">×</span>
           <Measure label={words.height} value={crop?.height} disabled={busy} onCommit={(amount) => measure("height", amount)} />
-          {extra}
+          {end}
         </div>
         <div className="du-media-crop-acts">
           <Button variant="ghost" disabled={!natural || busy} onClick={reset}>{words.reset}</Button>

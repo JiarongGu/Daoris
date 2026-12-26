@@ -50,7 +50,7 @@ export function IdentitySwitcher({ identities, current, onEvent, invitations = [
               report.send(target?.blocked ? { type: "verify", identity } : { type: "switch", identity }, "switch");
             }}>
               {list.map((one) => <MenuRadioItem key={one.id} value={one.id} icon={<IdentityMark identity={one} size="xs" />} description={one.blocked ?? say(one)}
-                trailing={one.blocked ? <Icon name="lock" /> : one.unread ? <Counter value={one.unread} label={w.unread(one.unread)} /> : undefined}>{one.name}</MenuRadioItem>)}
+                end={one.blocked ? <Icon name="lock" /> : one.unread ? <Counter value={one.unread} label={w.unread(one.unread)} /> : undefined}>{one.name}</MenuRadioItem>)}
             </MenuRadioGroup>
           );
         })}

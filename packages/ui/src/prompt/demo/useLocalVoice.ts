@@ -47,7 +47,7 @@ export function useLocalVoice() {
     later(8200, () => send({ type: "listen", at: Date.now() }));
   }, [clear, later, send]);
 
-  const fail = useCallback((problem: VoiceProblem) => { clear(); send({ type: "fail", problem, at: Date.now() }); }, [clear, send]);
+  const fail = useCallback((problem: VoiceProblem) => { clear(); send({ type: "fail", error: problem, at: Date.now() }); }, [clear, send]);
   const pause = useCallback(() => { clear(); send({ type: "pause", at: Date.now() }); }, [clear, send]);
   const resume = useCallback(() => { send({ type: "listen", at: Date.now() }); talk(2); }, [send, talk]);
   const reset = useCallback(() => { clear(); send({ type: "reset" }); }, [clear, send]);

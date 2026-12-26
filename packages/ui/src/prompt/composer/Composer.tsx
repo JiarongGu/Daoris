@@ -150,7 +150,7 @@ export function Composer({
   const { open: pickFiles, input: picker } = useFilePick(list => { onFiles?.(list, "pick"); editor.current?.focus(); });
 
   const value = useMemo<ComposerValue>(() => ({
-    draft, setDraft, editor, box, variant, disabled, activity, sending, attachments, quotes, filled, blocked, problem, dismiss: () => { setProblem(""); setStuck(false); },
+    draft, setDraft, editor, box, variant, disabled, activity, sending, attachments, quotes, filled, blocked, error: problem, dismiss: () => { setProblem(""); setStuck(false); },
     how: running ? whileRunning : "send", alternate, submit, stop: onStop ? () => { stop(); } : undefined, escapeStops, sendKey, length, limit, mode, setMode, modes,
     pickFiles: canFiles ? pickFiles : undefined, takeFiles: canFiles ? (list, via) => { files(list, via); } : undefined, keys,
   }), [draft, setDraft, variant, disabled, activity, sending, attachments, quotes, filled, blocked, problem, running, whileRunning, alternate, submit, onStop === undefined, stop, escapeStops, sendKey, length, limit, mode, setMode, modes, canFiles, pickFiles, files]);
@@ -265,31 +265,31 @@ export function ComposerMode() {
   );
 }
 
-export interface ComposerFootProps { children?: ReactNode; /** 左边那几枚后面的说明，放不下另起一行，总是写全。 */ note?: ReactNode; end?: ReactNode }
+export interface ComposerFootProps { children?: ReactNode; /** 左边那几枚后面的说明，放不下另起一行，总是写全。 */ description?: ReactNode; end?: ReactNode }
 
 /** 那一行的样子。输入框换成别的、或者根本没有输入框时，也能单独放在同一个位置。 */
-export function FootLine({ children, note, end }: ComposerFootProps) {
+export function FootLine({ children, description, end }: ComposerFootProps) {
   return <div className="du-prompt-foot">
-    <div className="du-prompt-foot-start">{typeof children === "string" ? <span className="du-prompt-foot-label" title={children}>{children}</span> : children}{note && <span className="du-prompt-foot-note">{note}</span>}</div>
+    <div className="du-prompt-foot-start">{typeof children === "string" ? <span className="du-prompt-foot-label" title={children}>{children}</span> : children}{description && <span className="du-prompt-foot-note">{description}</span>}</div>
     <div className="du-prompt-foot-end">{end}</div>
   </div>;
 }
 
 /** 外框下面的一行：出了问题说问题，平常放提示。 */
-export function ComposerFoot({ children, note, end }: ComposerFootProps) {
-  const { problem, dismiss, length, limit } = useComposer();
+export function ComposerFoot({ children, description, end }: ComposerFootProps) {
+  const { error, dismiss, length, limit } = useComposer();
   const words = usePromptWords();
   const over = limit === undefined ? 0 : length - limit;
   const near = limit !== undefined && length > limit * 0.9;
-  if (!problem && !near && !children && !note && !end) return null;
-  const wrong = problem && <span className="du-prompt-foot-problem"><Icon name="alert" size="sm" /><span>{problem}</span><button type="button" aria-label={words.close} onClick={dismiss}><Icon name="close" size="xs" /></button></span>;
+  if (!error && !near && !children && !description && !end) return null;
+  const wrong = error && <span className="du-prompt-foot-problem"><Icon name="alert" size="sm" /><span>{error}</span><button type="button" aria-label={words.close} onClick={dismiss}><Icon name="close" size="xs" /></button></span>;
   // 有说明的一行里，左边是能选的东西，出了问题也留着，问题写在说明的位置。
   return (
-    <FootLine note={note && wrong || note} end={<>
+    <FootLine description={description && wrong || description} end={<>
       {near && <span className="du-prompt-foot-count" data-over={over > 0 || undefined}>{over > 0 ? words.editor.tooLong(over) : `${length} / ${limit}`}</span>}
       {end}
     </>}>
-      {!note && wrong || children}
+      {!description && wrong || children}
     </FootLine>
   );
 }

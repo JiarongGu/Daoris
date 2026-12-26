@@ -57,8 +57,8 @@ export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes
   sendKey?: CommentComposerProps["sendKey"];
   /** 说的是什么，写在最上面。没有钉在文字上的讨论用它。 */
   title?: ReactNode;
-  active?: boolean | undefined;
-  onActivate?: ((id: string) => void) | undefined;
+  current?: boolean | undefined;
+  onCurrentChange?: ((id: string) => void) | undefined;
   /** 原文已经找不到了。 */
   lost?: boolean | undefined;
   /** 显示原话。侧栏列表里要，正文旁边不用。 */
@@ -66,7 +66,7 @@ export interface CommentThreadProps extends CommentHandlers, Omit<HTMLAttributes
 }
 
 export function CommentThread({
-  annotation, me, people, sendKey, title, active, onActivate, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ...rest
+  annotation, me, people, sendKey, title, current, onCurrentChange, lost, quote, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, className, onKeyDown, ...rest
 }: CommentThreadProps) {
   const words = useDocumentWords();
   const name = useId();
@@ -76,15 +76,15 @@ export function CommentThread({
   const others = useMemo(() => people?.filter((person) => person.id !== me), [people, me]);
   const everyone = useMemo(() => [...new Map([...(people ?? []), ...comments.map((comment) => comment.author)].map((person) => [person.id, person])).values()], [people, comments]);
   // 没在看的长讨论只露开头和最新一条
-  const folds = !active && !allReplies && comments.length > 3;
+  const folds = !current && !allReplies && comments.length > 3;
   const shown = folds ? [comments[0], comments[comments.length - 1]] : comments;
   return (
-    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-thread", className)} data-active={active || undefined} data-resolved={resolved ? "" : undefined} data-tone={annotation.tone ?? "yellow"}
-      onClick={() => { if (!active) onActivate?.(id); }}
+    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-thread", className)} data-active={current || undefined} data-resolved={resolved ? "" : undefined} data-tone={annotation.tone ?? "yellow"}
+      onClick={() => { if (!current) onCurrentChange?.(id); }}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
         if (event.target !== event.currentTarget || event.defaultPrevented) return;
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onActivate?.(id); }
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onCurrentChange?.(id); }
       }}>
       <span id={name} className="du-foundation-hidden">{comments[0] ? words.commentBy(comments[0].author.name) : words.highlight}{annotation.anchor && `：${annotation.anchor.quote.slice(0, 40)}`}</span>
       {title && <div className="du-documents-thread-title">{title}</div>}
@@ -116,7 +116,7 @@ export function CommentThread({
         ))}
       </div>
       {resolved && <p className="du-documents-thread-resolved">{words.resolvedBy(resolved.by.name)}</p>}
-      {onReply && !resolved && (active || comments.length === 0) && (
+      {onReply && !resolved && (current || comments.length === 0) && (
         <CommentComposer people={others} sendKey={sendKey} folded={comments.length > 0} placeholder={comments.length > 0 ? words.replyPlaceholder : words.commentPlaceholder} submitLabel={comments.length > 0 ? words.reply : words.send} onSubmit={(text, mentions) => onReply(id, text, mentions)} />
       )}
     </section>
@@ -150,7 +150,7 @@ function CommentItem({ comment, people, sendKey, mine, onEdit, onDelete, onRetry
       </header>
       {editing ? (
         <CommentComposer initial={comment.text} people={people} sendKey={sendKey} autoFocus submitLabel={words.save} onCancel={() => setEditing(false)}
-          extra={onDelete && <ConfirmButton size="xs" variant="ghost" confirmLabel={words.deleteConfirm} onConfirm={onDelete}>{words.deleteComment}</ConfirmButton>}
+          end={onDelete && <ConfirmButton size="xs" variant="ghost" confirmLabel={words.deleteConfirm} onConfirm={onDelete}>{words.deleteComment}</ConfirmButton>}
           onSubmit={(text) => {
             const result = onEdit?.(text);
             if (result instanceof Promise) return result.then(() => setEditing(false));
@@ -203,16 +203,16 @@ export interface MarginNotesProps extends HTMLAttributes<HTMLDivElement> {
   notes: readonly MarginNote[];
   /** 正文。与旁注放在同一个滚动区里，一起滚。 */
   root: RefObject<HTMLElement | null>;
-  active?: string | undefined;
+  current?: string | undefined;
   version?: unknown;
 }
 
 /** 正文旁的一列批注，跟着各自那一行走。 */
-export function MarginNotes({ notes, root, active, version, className, ...rest }: MarginNotesProps) {
+export function MarginNotes({ notes, root, current, version, className, ...rest }: MarginNotesProps) {
   const host = useRef<HTMLDivElement>(null);
-  const latest = useRef({ notes, active });
+  const latest = useRef({ notes, active: current });
   const order = notes.map((note) => note.id).join(" ");
-  useLayoutEffect(() => { latest.current = { notes, active }; });
+  useLayoutEffect(() => { latest.current = { notes, active: current }; });
   useLayoutEffect(() => {
     const column = host.current;
     const text = root.current;
@@ -241,10 +241,10 @@ export function MarginNotes({ notes, root, active, version, className, ...rest }
     observer.observe(text);
     [...column.children].forEach((card) => observer.observe(card));
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [root, order, active, version]);
+  }, [root, order, current, version]);
   return (
     <div ref={host} {...rest} className={cx("du-documents-margin", className)}>
-      {notes.map((note) => <div key={note.id} data-note={note.id} className="du-documents-margin-note" data-active={note.id === active || undefined}>{note.content}</div>)}
+      {notes.map((note) => <div key={note.id} data-note={note.id} className="du-documents-margin-note" data-active={note.id === current || undefined}>{note.content}</div>)}
     </div>
   );
 }
@@ -259,14 +259,14 @@ export interface CommentPanelProps extends CommentHandlers, Omit<HTMLAttributes<
   places?: ReadonlyMap<string, ResolvedAnchor> | undefined;
   me?: string | undefined;
   people?: readonly Person[] | undefined;
-  active?: string | undefined;
-  onActivate?: ((id: string) => void) | undefined;
+  current?: string | undefined;
+  onCurrentChange?: ((id: string) => void) | undefined;
   /** 只有划线、没有话的也列出来。 */
   highlights?: boolean;
 }
 
 /** 全部批注，按正文先后排，可以只看没解决的。原文找不到的归在最后。 */
-export function CommentPanel({ annotations, places, me, people, active, onActivate, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ...rest }: CommentPanelProps) {
+export function CommentPanel({ annotations, places, me, people, current, onCurrentChange, highlights = true, className, onReply, onEdit, onDelete, onResolve, onRetry, onShow, onTone, onRemove, ...rest }: CommentPanelProps) {
   const words = useDocumentWords();
   const list = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<CommentFilter>("open");
@@ -282,8 +282,8 @@ export function CommentPanel({ annotations, places, me, people, active, onActiva
     };
   }, [annotations, places, highlights, filter]);
   useEffect(() => {
-    if (active) list.current?.querySelector(`[data-thread="${CSS.escape(active)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active]);
+    if (current) list.current?.querySelector(`[data-thread="${CSS.escape(current)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [current]);
   return (
     <section aria-label={words.comments} {...rest} className={cx("du-documents-comments", className)}>
       {total > 0 && (
@@ -298,7 +298,7 @@ export function CommentPanel({ annotations, places, me, people, active, onActiva
       ) : (
         <div ref={list} className="du-documents-comments-list">
           {shown.map((annotation) => (
-            <CommentThread key={annotation.id} data-thread={annotation.id} annotation={annotation} quote me={me} people={people} active={annotation.id === active} onActivate={onActivate} lost={places ? !places.has(annotation.id) : false}
+            <CommentThread key={annotation.id} data-thread={annotation.id} annotation={annotation} quote me={me} people={people} current={annotation.id === current} onCurrentChange={onCurrentChange} lost={places ? !places.has(annotation.id) : false}
               onReply={onReply} onEdit={onEdit} onDelete={onDelete} onResolve={onResolve} onRetry={onRetry} onShow={onShow} onTone={onTone} onRemove={onRemove} />
           ))}
         </div>

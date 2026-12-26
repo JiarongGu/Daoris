@@ -17,8 +17,8 @@ export interface AnnotationLayerProps {
   annotations: readonly Annotation[];
   /** 每条批注此刻的位置，0 到 1。跟踪网页元素时由 PreviewFrame 报来；不给就用 target.area。 */
   areas?: Readonly<Record<string, Area | undefined>> | undefined;
-  activeId?: string | null | undefined;
-  onActivate: (id: string | null) => void;
+  current?: string | null | undefined;
+  onCurrentChange: (id: string | null) => void;
   /** 正在写的新批注指着哪里。 */
   draft?: ContentTarget | undefined;
   draftArea?: Area | undefined;
@@ -39,7 +39,7 @@ const boxStyle = (area: Area): CSSProperties => ({ left: `${area.x * 100}%`, top
 const pinStyle = (area: Area): CSSProperties => ({ left: `clamp(14px, ${(area.x + area.width) * 100}%, calc(100% - 14px))`, top: `clamp(14px, ${area.y * 100}%, calc(100% - 14px))` });
 
 /** 盖在内容上的批注：编号图钉、所指的区域、点开的讨论。放进一个 position: relative 的容器里。 */
-export function AnnotationLayer({ annotations, areas, activeId, onActivate, draft, draftArea, onSubmitDraft, onCancelDraft, onReply, onResolve, onDelete, onSend, showResolved }: AnnotationLayerProps) {
+export function AnnotationLayer({ annotations, areas, current, onCurrentChange, draft, draftArea, onSubmitDraft, onCancelDraft, onReply, onResolve, onDelete, onSend, showResolved }: AnnotationLayerProps) {
   const t = useArtifactWords();
   const pins = useRef(new Map<string, HTMLElement>());
   const draftPin = useRef<HTMLSpanElement>(null);
@@ -48,18 +48,18 @@ export function AnnotationLayer({ annotations, areas, activeId, onActivate, draf
     <div className="du-artifacts-notes" role="group" aria-label={t.note.title}>
       {annotations.map((annotation, index) => {
         const area = areas?.[annotation.id] ?? (areas && annotation.target.kind === "element" ? undefined : annotation.target.area);
-        const active = annotation.id === activeId;
+        const active = annotation.id === current;
         const resolved = annotation.status === "resolved";
         if (!inside(area) || (resolved && !showResolved && !active)) return null;
         return (
           <div key={annotation.id} data-status={annotation.status ?? "open"}>
             {active && <span aria-hidden="true" className="du-artifacts-notes-area" style={boxStyle(area)} />}
             <button ref={(node) => { if (node) pins.current.set(annotation.id, node); return () => { pins.current.delete(annotation.id); }; }} type="button" className="du-artifacts-pin" style={pinStyle(area)} data-on={active || undefined}
-              aria-label={t.note.pin(index + 1, annotation.text)} aria-expanded={active} onClick={() => onActivate(active ? null : annotation.id)}>
+              aria-label={t.note.pin(index + 1, annotation.text)} aria-expanded={active} onClick={() => onCurrentChange(active ? null : annotation.id)}>
               {resolved ? <Icon name="check" size="sm" /> : index + 1}
             </button>
             {active && (
-              <Floating anchor={() => pins.current.get(annotation.id)} side="right" align="start" gap={10} label={t.note.thread} className="du-artifacts-thread" onClose={() => onActivate(null)}>
+              <Floating anchor={() => pins.current.get(annotation.id)} side="right" align="start" gap={10} label={t.note.thread} className="du-artifacts-thread" onClose={() => onCurrentChange(null)}>
                 <AnnotationThread annotation={annotation} onReply={onReply} onResolve={onResolve} onDelete={onDelete} onSend={onSend} />
               </Floating>
             )}
@@ -88,7 +88,7 @@ function NoteBox({ label, placeholder, submit, onSubmit, onCancel, autoFocus = t
     <div className="du-foundation-field du-artifacts-notebox" data-stack>
       <TextBox bare size="sm" value={text} aria-label={label} placeholder={placeholder} {...(autoFocus ? { "data-autofocus": true } : {})} readOnly={act.busy} onChange={setText}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); void send(); } }} />
-      {act.problem && <p role="alert">{act.problem}</p>}
+      {act.error && <p role="alert">{act.error}</p>}
       <div>
         {onCancel && <Button size="xs" variant="ghost" onClick={onCancel}>{t.common.cancel}</Button>}
         <Button size="xs" variant="solid" busy={act.busy} disabled={!text.trim()} onClick={() => void send()}>{submit}</Button>
@@ -127,7 +127,7 @@ export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onS
           <p>{reply.text}</p>
         </div>
       ))}
-      {act.problem && <p role="alert" className="du-artifacts-note-problem">{act.problem}</p>}
+      {act.error && <p role="alert" className="du-artifacts-note-problem">{act.error}</p>}
       {annotation.status === "sent" && <p className="du-artifacts-note-sent"><Icon name="sparkle" size="sm" />{t.note.sent}</p>}
       {onSend && (annotation.status ?? "open") === "open" && <Button size="sm" variant="soft" tone="accent" icon="sparkle" block busy={act.busy} onClick={() => void act.run(() => onSend([annotation]))}>{t.note.sendOne}</Button>}
       {onReply && !resolved && <NoteBox autoFocus={false} label={t.note.reply} placeholder={t.note.reply} submit={t.note.replySubmit} onSubmit={(text) => onReply(annotation, text)} />}
@@ -137,8 +137,8 @@ export function AnnotationThread({ annotation, onReply, onResolve, onDelete, onS
 
 export interface AnnotationListProps {
   annotations: readonly Annotation[];
-  activeId?: string | null | undefined;
-  onActivate: (id: string) => void;
+  current?: string | null | undefined;
+  onCurrentChange: (id: string) => void;
   onResolve?: ((annotation: Annotation, resolved: boolean) => unknown) | undefined;
   onDelete?: ((annotation: Annotation) => unknown) | undefined;
   /** 勾选几条，一起交给助手。 */
@@ -148,7 +148,7 @@ export interface AnnotationListProps {
 }
 
 /** 侧栏里的批注清单。可以挑几条合成一次修改请求，不必一条条来。 */
-export function AnnotationList({ annotations, activeId, onActivate, onResolve, onDelete, onSend, empty, className }: AnnotationListProps) {
+export function AnnotationList({ annotations, current, onCurrentChange, onResolve, onDelete, onSend, empty, className }: AnnotationListProps) {
   const t = useArtifactWords();
   const [show, setShow] = useState<"open" | "done">("open");
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
@@ -169,12 +169,12 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
           const number = annotations.indexOf(annotation) + 1;
           const status = annotation.status ?? "open";
           return (
-            <li key={annotation.id} data-on={annotation.id === activeId || undefined} data-status={status}>
+            <li key={annotation.id} data-on={annotation.id === current || undefined} data-status={status}>
               {onSend && status === "open"
                 ? <label className="du-artifacts-notelist-check"><CheckInput checked={!skipped.has(annotation.id)} aria-label={t.note.include(number)} onChange={() => flip(annotation.id)} /></label>
                 : <span className="du-artifacts-notelist-check">{status === "sent" ? <Icon name="sparkle" size="sm" /> : status === "resolved" ? <Icon name="check" size="sm" /> : status === "lost" ? <Icon name="help" size="sm" /> : null}</span>}
               <div>
-                <button type="button" onClick={() => onActivate(annotation.id)}><b>{number}</b>{annotation.target.label}</button>
+                <button type="button" onClick={() => onCurrentChange(annotation.id)}><b>{number}</b>{annotation.target.label}</button>
                 <p>{annotation.text}</p>
                 {status === "lost" && <small>{t.note.lost}</small>}
                 <footer>
@@ -191,7 +191,7 @@ export function AnnotationList({ annotations, activeId, onActivate, onResolve, o
           );
         })}
       </ol>
-      {act.problem && <p role="alert" className="du-artifacts-note-problem">{act.problem}</p>}
+      {act.error && <p role="alert" className="du-artifacts-note-problem">{act.error}</p>}
       {onSend && show === "open" && ready.length > 0 && (
         <Button variant="solid" icon="sparkle" block busy={act.busy} disabled={chosen.length === 0} onClick={() => void act.run(() => onSend(chosen))}>{t.note.sendAll(chosen.length)}</Button>
       )}

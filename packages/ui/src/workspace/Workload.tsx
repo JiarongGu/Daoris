@@ -59,7 +59,7 @@ export function Workload({
             const sum = active + waiting;
             const body = (
               <>
-                <PersonLine person={person} size="sm" note={entry.note} />
+                <PersonLine person={person} size="sm" description={entry.note} />
                 <span className="du-workspace-load">
                   {sum === 0 ? <span className="du-workspace-hint">{w.free}</span> : <LoadBar load={{ busy: active, waiting }} />}
                   {capacity !== undefined && sum > capacity && <Badge size="sm" tone="danger">{w.over}{" "} {sum - capacity} {unit}</Badge>}

@@ -19,7 +19,7 @@ export interface PromptToken {
   label: string;
   /** 交出去的原文，例如 @src/app.ts。 */
   text: string;
-  detail?: string;
+  description?: string;
   icon?: IconName;
   /** 指的东西已经不在了：标记变成警示色，仍可发送。 */
   missing?: string;
@@ -50,7 +50,7 @@ export interface PromptAttachment extends Omit<Attachment, "kind"> {
   /** 0 到 1。只在 state 为 loading 且知道进度时给。 */
   progress?: number;
   /** 名字下面的一行：第 12–40 行、main 分支、来自云盘。 */
-  detail?: string;
+  description?: string;
   /** 粘贴与选区的开头几行，直接显示在卡片里。 */
   excerpt?: string;
   lines?: number;
@@ -61,7 +61,7 @@ export interface PromptAttachment extends Omit<Attachment, "kind"> {
   /** 每一轮都带着，不随这次发送离开。 */
   kept?: boolean;
   /** 这一张能做哪几样。不写时，给了回调的都能做。例如原文件已经不在手上的，只写 remove。 */
-  acts?: readonly ("open" | "retry" | "unpack" | "remove")[];
+  actions?: readonly ("open" | "retry" | "unpack" | "remove")[];
 }
 
 export interface PromptQuote extends Quote {
@@ -75,7 +75,7 @@ export interface PromptQuote extends Quote {
 export interface SuggestItem {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   /** 行尾的浅字：快捷键、来源、时间。 */
   hint?: string;
@@ -125,7 +125,7 @@ export interface PromptSource {
 
 /** 一个模型能做什么。没有写的一项是没有报告，不是没有。 */
 export interface ModelFacts {
-  detail?: string | undefined;
+  description?: string | undefined;
   /** 上下文大小，令牌数。 */
   context?: number | undefined;
   /** 模型在调整设置、预留空间前所支持的上限。 */
@@ -178,14 +178,14 @@ export interface ModelMaker {
 export interface EffortOption {
   id: string;
   name: string;
-  detail?: string;
+  description?: string;
 }
 
 /** 速度档：同一个模型的不同服务档。 */
 export interface TierOption {
   id: string;
   name: string;
-  detail?: string;
+  description?: string;
   icon?: IconName;
   unavailable?: string;
 }
@@ -254,18 +254,18 @@ export type BudgetValue = { unit: string; limit: number } | null;
 export interface PermissionMode {
   id: string;
   name: string;
-  detail: string;
+  description: string;
   icon?: IconName;
   tone?: "neutral" | "accent" | "warning" | "danger";
   /** 切过去之前再问一次。Shift+Tab 轮换时会跳过它。 */
-  confirm?: { title: string; detail: string; action: string };
+  confirm?: { title: string; description: string; action: string };
   unavailable?: string;
 }
 
 export interface SwitchOption {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconName;
   on: boolean;
   unavailable?: string;
@@ -274,7 +274,7 @@ export interface SwitchOption {
 export interface PlaceOption {
   id: string;
   name: string;
-  detail?: string;
+  description?: string;
   /** 所在的路径。名字右边浅浅地写到上一级，整条都搜得到，停在上面能看全。 */
   path?: string;
   /** 选着这一项等于还没选：按钮上改写这句，请人来选。读屏仍读出现在是什么。 */
@@ -322,7 +322,7 @@ export interface PromptMode {
   code?: boolean;
 }
 
-export interface SendLater { id: string; label: string; at: number; detail?: string }
+export interface SendLater { id: string; label: string; at: number; description?: string }
 
 export interface QueuedPrompt {
   id: string;
@@ -331,7 +331,7 @@ export interface QueuedPrompt {
   to?: Participant;
   /** waiting 按次序等；steering 已递过去、还没读到；held 有原因停着。 */
   state: "waiting" | "steering" | "sending" | "held" | "failed";
-  problem?: string;
+  error?: string;
   at?: Moment;
   /** 定时发送。 */
   due?: Moment;
@@ -347,7 +347,7 @@ export interface Delivery {
   stage: DeliveryStage | "none";
   at?: Partial<Record<DeliveryStage, Moment>>;
   /** 停在这一步的原因。 */
-  problem?: string;
+  error?: string;
   /** 对方收下时回的话。 */
   reply?: string;
 }
@@ -357,7 +357,7 @@ export interface Delivery {
 export interface StarterPrompt {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   category?: string;
   /** 点了以后填进草稿的内容，不写就用标题。 */
@@ -376,7 +376,7 @@ export interface PromptRecord {
 export interface PromptTemplate {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   /** 空格用 {{名称}}，带默认值 {{名称=默认}}，给选项 {{名称:甲|乙}}。 */
   body: string;
   category?: string;
@@ -403,7 +403,7 @@ export interface VoiceState {
   partial: string;
   muted: boolean;
   captions: readonly VoiceCaption[];
-  problem?: VoiceProblem;
+  error?: VoiceProblem;
   problemText?: string;
   /** 之前累计的毫秒数，暂停时不走。 */
   spent: number;
@@ -426,7 +426,7 @@ export type VoiceEvent =
   | { type: "mute"; muted: boolean }
   | { type: "reconnect" }
   | { type: "end"; at: number }
-  | { type: "fail"; problem: VoiceProblem; text?: string; at?: number }
+  | { type: "fail"; error: VoiceProblem; text?: string; at?: number }
   | { type: "reset" };
 
 /** 音量 0 到 1。走订阅，不经过 React 状态，每秒几十次也不会重画界面。 */
@@ -434,14 +434,14 @@ export interface LevelSource {
   subscribe: (listener: (level: number) => void) => () => void;
 }
 
-export interface VoiceDevice { id: string; name: string; detail?: string }
+export interface VoiceDevice { id: string; name: string; description?: string }
 
 /* ---------------------------------------------------------------- 菜单 */
 
 interface EntryBase {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   unavailable?: string;
 }
@@ -449,7 +449,7 @@ interface EntryBase {
 export type ToolEntry =
   | (EntryBase & { type?: "action"; shortcut?: string; danger?: boolean; onSelect: () => void })
   | (EntryBase & { type: "switch"; on: boolean; onChange: (on: boolean) => void })
-  | (EntryBase & { type: "choice"; value: string; options: readonly { id: string; label: string; detail?: string; unavailable?: string }[]; onChange: (value: string) => void })
+  | (EntryBase & { type: "choice"; value: string; options: readonly { id: string; label: string; description?: string; unavailable?: string }[]; onChange: (value: string) => void })
   | (EntryBase & { type: "menu"; entries: readonly ToolEntry[]; badge?: ReactNode })
   | { type: "line"; id: string }
   | { type: "heading"; id: string; label: string };

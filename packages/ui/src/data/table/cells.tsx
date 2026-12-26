@@ -13,11 +13,11 @@ export function StatusCell({ tone, live, children }: StatusCellProps) {
   return <span className="du-data-status"><StatusDot tone={tone} live={live} size="sm" /><span>{children}</span></span>;
 }
 
-export interface TitleCellProps { title: ReactNode; note?: ReactNode; icon?: ReactNode }
+export interface TitleCellProps { title: ReactNode; description?: ReactNode; icon?: ReactNode }
 
 /** 主列常见的样子：标题在前，次要说明跟在后面或下面，看行高而定。 */
-export function TitleCell({ title, note, icon }: TitleCellProps) {
-  return <span className="du-data-title-cell">{icon}<span className="du-data-title-words"><span className="du-data-cell-text du-data-title-main">{title}</span>{note && <span className="du-data-cell-text du-data-title-note">{note}</span>}</span></span>;
+export function TitleCell({ title, description, icon }: TitleCellProps) {
+  return <span className="du-data-title-cell">{icon}<span className="du-data-title-words"><span className="du-data-cell-text du-data-title-main">{title}</span>{description && <span className="du-data-cell-text du-data-title-note">{description}</span>}</span></span>;
 }
 
 export interface BarCellProps { value: number | null; max: number; children: ReactNode; color?: DataColor; tone?: Tone }

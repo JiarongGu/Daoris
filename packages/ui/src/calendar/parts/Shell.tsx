@@ -31,7 +31,7 @@ export type ShellProps = FieldProps & {
   icon?: IconName;
   children: ReactNode;
   /** 组件自己发现的问题 */
-  problem?: ReactNode;
+  found?: ReactNode;
   /** 不是错误的提醒 */
   notice?: ReactNode;
   filled?: boolean;
@@ -52,9 +52,9 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
   const w = useCalendarWords();
   const {
     ids, label, hideLabel, help, error, size = "md", disabled, readOnly, required, clearable = true, name, className = "",
-    boxRef, icon, children, problem, notice, filled, onClear, trigger, formValue, popover, after,
+    boxRef, icon, children, found, notice, filled, onClear, trigger, formValue, popover, after,
   } = props;
-  const wrong = error ?? problem;
+  const wrong = error ?? found;
   const note = wrong ?? notice ?? help;
   const land = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target as Element;

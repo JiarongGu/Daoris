@@ -92,7 +92,7 @@ function marksOf(content: DocumentContent, annotations: readonly Annotation[], r
   for (const annotation of shown) {
     const first = annotation.comments?.[0];
     places.get(annotation.id)?.spans.forEach((span, at) => add(span.block, {
-      id: annotation.id, look: first ? "comment" : "highlight", start: span.start, end: span.end, tone: annotation.tone ?? "yellow",
+      id: annotation.id, variant: first ? "comment" : "highlight", start: span.start, end: span.end, tone: annotation.tone ?? "yellow",
       active: annotation.id === active, press, head: at === 0,
       label: first ? `${words.commentBy(first.author.name)}：${first.text}` : words.markHint,
     }));
@@ -103,9 +103,9 @@ function marksOf(content: DocumentContent, annotations: readonly Annotation[], r
     const kind = kindOfRevision(revision);
     const label = `${words.revisionKind[kind]}${revision.insert ? `：${revision.insert}` : ""}`;
     place.spans.forEach((span, at) => add(span.block, {
-      id: revision.id, look: kind === "insert" ? "added" : "removed", start: span.start, end: span.end,
+      id: revision.id, variant: kind === "insert" ? "added" : "removed", start: span.start, end: span.end,
       active: revision.id === active, press, head: at === 0, label,
-      ...(revision.insert && at === place.spans.length - 1 ? { ghost: { look: "added" as const, text: revision.insert } } : {}),
+      ...(revision.insert && at === place.spans.length - 1 ? { ghost: { variant: "added" as const, text: revision.insert } } : {}),
     }));
   }
   return map;
@@ -120,9 +120,9 @@ export interface ArticleProps extends Omit<HTMLAttributes<HTMLElement>, "content
   revisions?: readonly Revision[] | undefined;
   revisionView?: RevisionView | undefined;
   /** 正在看的那条标注或建议。 */
-  activeMark?: string | undefined;
+  currentMark?: string | undefined;
   /** 按了一条标注，或按在空处（undefined）。给了它标注才可以按。 */
-  onActiveMarkChange?: ((id: string | undefined) => void) | undefined;
+  onCurrentMarkChange?: ((id: string | undefined) => void) | undefined;
   onMarkHover?: ((id: string | undefined) => void) | undefined;
   /** 换掉某种内容的画法。放在组件外面，别每次新建。 */
   parts?: ArticleParts | undefined;
@@ -138,7 +138,7 @@ export interface ArticleProps extends Omit<HTMLAttributes<HTMLElement>, "content
   /** 点了文内链接。返回 false 就由外面来走。 */
   onNavigate?: ((id: string) => boolean | void) | undefined;
   /** 点了网址或文件。要自己打开就 preventDefault。 */
-  onLink?: ((href: string, event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
+  onOpenLink?: ((href: string, event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   /** 勾选待办。给了它复选框才可以按。 */
   onTask?: ((itemId: string, checked: boolean) => void) | undefined;
   onImage?: ((figure: FigureBlock) => void) | undefined;
@@ -170,9 +170,9 @@ export function headingNumbers(content: DocumentContent | readonly Block[]): Map
 }
 
 export function Article({
-  content: given, sources = none, annotations = none, revisions = none, revisionView = "marks", activeMark, onActiveMarkChange, onMarkHover,
+  content: given, sources = none, annotations = none, revisions = none, revisionView = "marks", currentMark, onCurrentMarkChange, onMarkHover,
   parts = noParts, numbered, headingShift = 0, citations = "number", sourceList = true, prefix: givenPrefix,
-  scale, measure, typeface, leading, indent, justify, titles, onNavigate, onLink, onTask, onImage, onHeadingLink, before, after, writing,
+  scale, measure, typeface, leading, indent, justify, titles, onNavigate, onOpenLink, onTask, onImage, onHeadingLink, before, after, writing,
   className, style, ref, onClick, onKeyDown, onPointerOver, onPointerLeave, ...rest
 }: ArticleProps) {
   const words = useDocumentWords();
@@ -183,10 +183,10 @@ export function Article({
   const cameFrom = useRef(new Map<string, Element>());
 
   const content = useMemo(() => contentInView(given, revisions, revisionView), [given, revisions, revisionView]);
-  const pressable = onActiveMarkChange !== undefined;
+  const pressable = onCurrentMarkChange !== undefined;
   const marks = useMemo(
-    () => marksOf(content, annotations, revisionView === "marks" ? revisions.filter(ongoing) : none, activeMark, pressable, words),
-    [content, annotations, revisions, revisionView, activeMark, pressable, words],
+    () => marksOf(content, annotations, revisionView === "marks" ? revisions.filter(ongoing) : none, currentMark, pressable, words),
+    [content, annotations, revisions, revisionView, currentMark, pressable, words],
   );
 
   const references = useMemo(() => referencesOf(content.blocks), [content]);
@@ -219,7 +219,7 @@ export function Article({
     const target = last?.isConnected ? last : root.current?.querySelector(`[data-du-note="${CSS.escape(id)}"]`);
     if (target) reveal(target, { at: 0.4, flash: true, focus: true });
   });
-  const link = useLatest(onLink);
+  const link = useLatest(onOpenLink);
   const task = useLatest(onTask);
   const image = useLatest(onImage);
   const headingLink = useLatest(onHeadingLink);
@@ -235,8 +235,8 @@ export function Article({
   };
   const press = (ids: string[]) => {
     // 几条叠在一处时，再按一次轮到下一条
-    const at = activeMark ? ids.indexOf(activeMark) : -1;
-    onActiveMarkChange?.(ids[(at + 1) % ids.length]);
+    const at = currentMark ? ids.indexOf(currentMark) : -1;
+    onCurrentMarkChange?.(ids[(at + 1) % ids.length]);
   };
 
   const look = lookProps({ scale, measure, typeface, leading, indent, justify, titles });
@@ -244,15 +244,15 @@ export function Article({
     <article ref={setRoot} {...rest} {...look} style={{ ...look.style, ...style }} className={cx("du-documents-prose", "du-documents-article", className)} data-writing={writing || undefined}
       onClick={(event) => {
         onClick?.(event);
-        if (event.defaultPrevented || !onActiveMarkChange || !(event.target instanceof Element) || !root.current?.contains(event.target)) return;
+        if (event.defaultPrevented || !onCurrentMarkChange || !(event.target instanceof Element) || !root.current?.contains(event.target)) return;
         if (event.target.closest("a[href], button, input, summary") || window.getSelection()?.isCollapsed === false) return;
         const ids = markAt(event.target);
         if (ids.length > 0) press(ids);
-        else if (activeMark !== undefined) onActiveMarkChange(undefined);
+        else if (currentMark !== undefined) onCurrentMarkChange(undefined);
       }}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
-        if (event.defaultPrevented || !onActiveMarkChange || (event.key !== "Enter" && event.key !== " ")) return;
+        if (event.defaultPrevented || !onCurrentMarkChange || (event.key !== "Enter" && event.key !== " ")) return;
         if (!(event.target instanceof Element) || !event.target.hasAttribute("data-du-mark")) return;
         event.preventDefault();
         press(markAt(event.target));

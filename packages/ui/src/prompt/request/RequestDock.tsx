@@ -62,14 +62,14 @@ function useQuiet(key: string) {
   return () => performance.now() - since.current < QUIET;
 }
 
-function Choice({ index, label, detail, icon, chosen, multiple, busy, disabled, danger, tag, onPress }: {
-  index: number; label: string; detail?: string | undefined; icon?: IconName | undefined; chosen?: boolean | undefined; multiple?: boolean | undefined; busy?: boolean; disabled?: boolean; danger?: boolean; tag?: string | undefined; onPress: () => void;
+function Choice({ index, label, description, icon, chosen, multiple, busy, disabled, danger, tag, onPress }: {
+  index: number; label: string; description?: string | undefined; icon?: IconName | undefined; chosen?: boolean | undefined; multiple?: boolean | undefined; busy?: boolean; disabled?: boolean; danger?: boolean; tag?: string | undefined; onPress: () => void;
 }) {
   const role = chosen === undefined ? {} : { role: multiple ? "checkbox" : "radio", "aria-checked": chosen };
   return (
     <button type="button" {...role} data-choice="" data-danger={danger || undefined} aria-disabled={disabled || undefined} aria-busy={busy || undefined} className="du-prompt-choice" onClick={() => { if (!disabled) onPress(); }}>
       <kbd aria-hidden="true">{busy ? <Spinner size="xs" /> : chosen ? <Icon name="check" size="sm" /> : index < 10 ? index : ""}</kbd>
-      <span><span>{label}{tag && <Badge size="sm" tone="accent">{tag}</Badge>}</span>{detail && <small>{detail}</small>}</span>
+      <span><span>{label}{tag && <Badge size="sm" tone="accent">{tag}</Badge>}</span>{description && <small>{description}</small>}</span>
       {icon && <Icon name={icon} size="md" />}
     </button>
   );
@@ -101,7 +101,7 @@ export interface RequestCardProps {
   from: Participant;
   title: string;
   /** 标题上面的小字。不写就是「某某请你决定」。 */
-  lead?: ReactNode;
+  start?: ReactNode;
   /** 属于哪件事、从这里回到哪里，接在小字后面。 */
   about?: ReactNode;
   /** 后面还有几件。 */
@@ -114,7 +114,7 @@ export interface RequestCardProps {
 }
 
 /** 等人决定的一件事：谁、什么事、还有多久。依据、选项和写回复的地方放在里面。 */
-export function RequestCard({ from, title, lead, about, waiting, deadline, risky, children, ref, onKeyDown }: RequestCardProps) {
+export function RequestCard({ from, title, start, about, waiting, deadline, risky, children, ref, onKeyDown }: RequestCardProps) {
   const words = usePromptWords(), id = useId();
   const until = deadline === undefined ? undefined : timeOf(deadline);
   const now = useNow(until === undefined ? 0 : 1000);
@@ -122,7 +122,7 @@ export function RequestCard({ from, title, lead, about, waiting, deadline, risky
     <section ref={ref} data-request="" tabIndex={-1} aria-labelledby={id} className="du-prompt-request" data-risk={risky ? "high" : undefined} onKeyDown={onKeyDown}>
       <header>
         <ParticipantMark who={from} size="sm" />
-        <div><small>{lead ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id} data-part="title">{title}</h3></div>
+        <div><small>{start ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id} data-part="title">{title}</h3></div>
         {risky && <Badge tone="danger" icon="warning">{words.request.risk}</Badge>}
         {until !== undefined && until > now && <time>{words.request.expires(clockText(until - now, words))}</time>}
       </header>
@@ -134,18 +134,18 @@ export function RequestCard({ from, title, lead, about, waiting, deadline, risky
 export interface RequestChoicesProps {
   /** 这组选项答的是什么，读屏时念。 */
   label: string;
-  choices: readonly { id: string; label: string; detail?: string | undefined; recommended?: boolean | undefined }[];
+  choices: readonly { id: string; label: string; description?: string | undefined; recommended?: boolean | undefined }[];
   /** 答复已经交出、还没有结果，或现在送不出去。 */
   disabled?: boolean;
-  onPick: (id: string) => void;
+  onSelect: (id: string) => void;
 }
 
 /** 放在 RequestCard 里的一组选项，按一下就是答复。按键由卡片的 `useChoiceKeys` 接。 */
-export function RequestChoices({ label, choices, disabled, onPick }: RequestChoicesProps) {
+export function RequestChoices({ label, choices, disabled, onSelect }: RequestChoicesProps) {
   const words = usePromptWords();
   return <div className="du-prompt-choices" role="group" aria-label={label}>
-    {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} detail={choice.detail} tag={choice.recommended ? words.request.recommended : undefined} disabled={disabled ?? false}
-      onPress={() => onPick(choice.id)} />)}
+    {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} tag={choice.recommended ? words.request.recommended : undefined} disabled={disabled ?? false}
+      onPress={() => onSelect(choice.id)} />)}
   </div>;
 }
 
@@ -179,7 +179,7 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
   const note = given ?? own;
   const setNote = (next: string) => { setOwn(next); onNoteChange?.(next); };
   const [open, setOpen] = useControlled(shown, false, onOpenChange);
-  const { pending: pressed, problem, run } = useAct();
+  const { pending: pressed, error, run } = useAct();
   const pending = pressed || (answering ?? "");
   const keys = useChoiceKeys(permission.id);
   useEffect(() => { if (overComposer) announce(`${words.request.from(from.name)}：${title}`, "assertive"); }, [permission.id]);
@@ -194,9 +194,9 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
       {reason && <p data-part="reason">{reason}</p>}
       {target && <div className="du-prompt-request-target">{call && <Icon name={kinds[call.kind]} size="md" />}<code tabIndex={0} data-part="call/asked">{target}</code></div>}
       {risk === "high" && warning && <p className="du-prompt-request-warning" data-part="warning">{warning}</p>}
-      {details && <><TextButton tone="neutral" trailing={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => setOpen(!open)} className="du-prompt-link">{open ? words.collapse : words.request.details}</TextButton>{open && <div className="du-prompt-request-details" tabIndex={0}>{details}</div>}</>}
+      {details && <><TextButton tone="neutral" end={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => setOpen(!open)} className="du-prompt-link">{open ? words.collapse : words.request.details}</TextButton>{open && <div className="du-prompt-request-details" tabIndex={0}>{details}</div>}</>}
       {onAnswer && <div className="du-prompt-choices" role="group" aria-label={title}>
-        {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} detail={choice.detail} danger={choice.effect === "allow" && risk === "high"} busy={pending === choice.id} disabled={pending !== ""} onPress={() => answer(choice)} />)}
+        {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} danger={choice.effect === "allow" && risk === "high"} busy={pending === choice.id} disabled={pending !== ""} onPress={() => answer(choice)} />)}
       </div>}
       {onAnswer && refusal && (
         <label className="du-prompt-request-note"><Icon name="chat" size="sm" />
@@ -205,7 +205,7 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
           {note.trim() && <TextButton tone="neutral" onClick={() => answer(refusal)} className="du-prompt-link">{refusal.label}<kbd>↵</kbd></TextButton>}
         </label>
       )}
-      {onAnswer && <footer>{problem ? <span role="alert">{problem}</span> : <span data-keys="">{words.request.keys}</span>}{overComposer && <span>{words.request.draftKept}</span>}</footer>}
+      {onAnswer && <footer>{error ? <span role="alert">{error}</span> : <span data-keys="">{words.request.keys}</span>}{overComposer && <span>{words.request.draftKept}</span>}</footer>}
     </RequestCard>
   );
 }
@@ -228,7 +228,7 @@ export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) =
   const words = usePromptWords();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
-  const { pending, problem, run } = useAct();
+  const { pending, error, run } = useAct();
   const at = Math.min(step, questions.length - 1);
   const question = questions[at];
   const keys = useChoiceKeys(questions[0]?.id ?? "");
@@ -256,9 +256,9 @@ export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) =
   const allDone = questions.every(item => answered(answers[item.id]));
   return (
     <RequestCard ref={root} from={question.from} title={question.title} onKeyDown={keys}>
-      {question.detail && <div className="du-prompt-request-detail">{renderDetail(question.detail)}</div>}
+      {question.description && <div className="du-prompt-request-detail">{renderDetail(question.description)}</div>}
       <div className="du-prompt-choices" role={question.multiple ? "group" : "radiogroup"} aria-label={question.title}>
-        {question.options.map((option, i) => <Choice key={option.id} index={i + 1} label={option.label} detail={option.disabled ?? option.detail} disabled={!!option.disabled || pending !== "" || !onSubmit} chosen={answer.options.includes(option.id)} multiple={question.multiple} tag={option.recommended ? words.request.recommended : undefined} onPress={() => pick(option.id)} />)}
+        {question.options.map((option, i) => <Choice key={option.id} index={i + 1} label={option.label} description={option.disabled ?? option.description} disabled={!!option.disabled || pending !== "" || !onSubmit} chosen={answer.options.includes(option.id)} multiple={question.multiple} tag={option.recommended ? words.request.recommended : undefined} onPress={() => pick(option.id)} />)}
         {question.delegable && <Choice index={question.options.length + 1} label={words.request.decide} disabled={pending !== "" || !onSubmit} chosen={!!answer.delegated} multiple={question.multiple} onPress={() => { const all = set({ options: [], delegated: true }); if (!last) forward(all); }} />}
       </div>
       {onSubmit && question.open && (
@@ -269,7 +269,7 @@ export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) =
         </label>
       )}
       {onSubmit && <footer>
-        <span>{problem ? <span role="alert">{problem}</span> : question.multiple ? words.request.many : <span data-keys="">{words.request.keys}</span>}</span>
+        <span>{error ? <span role="alert">{error}</span> : question.multiple ? words.request.many : <span data-keys="">{words.request.keys}</span>}</span>
         <div>
           {questions.length > 1 && <><span className="du-prompt-request-step">{words.request.step(at + 1, questions.length)}</span>{at > 0 && <Button size="sm" variant="ghost" onClick={() => go(at - 1)}>{words.request.previous}</Button>}</>}
           {last ? <Button size="sm" variant="solid" busy={pending !== ""} disabled={!allDone && questions.length === 1} onClick={() => submit(answers)}>{words.request.submit}</Button>

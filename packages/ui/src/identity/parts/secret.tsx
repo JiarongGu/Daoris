@@ -55,17 +55,17 @@ export interface SecretOnceProps {
   /** 刚发出来的密钥。关掉之后宿主就不该再给出它。 */
   secret: string;
   title?: ReactNode;
-  detail?: ReactNode;
+  description?: ReactNode;
   onDone: () => void;
 }
 
 /** 只显示这一次的密钥。复制过或说一声已经存好，才让关掉。 */
-export function SecretOnce({ secret, title, detail, onDone }: SecretOnceProps) {
+export function SecretOnce({ secret, title, description, onDone }: SecretOnceProps) {
   const words = useAccessWords().secret, [safe, setSafe] = useState(false);
   return (
     <div className="du-identity du-identity-once">
       <strong>{title ?? words.onceTitle}</strong>
-      <p>{detail ?? words.onceDetail}</p>
+      <p>{description ?? words.onceDetail}</p>
       <div className="du-identity-once-value"><code>{secret}</code><CopyButton value={secret} variant="outline" onCopied={() => setSafe(true)}>{words.copy}</CopyButton></div>
       <div className="du-identity-acts">
         <Checkbox label={words.saved} checked={safe} onChange={setSafe} />

@@ -45,7 +45,7 @@ export function ZonePicker(props: ZonePickerProps) {
         <Icon name="chevronDown" size="sm" />
       </button>
       <Popover open={open} anchor={button} onClose={() => setOpen(false)} label={label} className="du-calendar-zone-pop">
-        <ZoneList value={value} favorites={favorites} instant={instant} clock={clock} onPick={(zone) => { setOpen(false); if (zone !== value) setValue(zone); }} />
+        <ZoneList value={value} favorites={favorites} instant={instant} clock={clock} onSelect={(zone) => { setOpen(false); if (zone !== value) setValue(zone); }} />
       </Popover>
       {(error ?? help) && <span id={ids.note} className="du-calendar-note" data-tone={error ? "danger" : undefined}>{error ?? help}</span>}
       {name && <input type="hidden" name={name} value={value} />}
@@ -53,9 +53,9 @@ export function ZonePicker(props: ZonePickerProps) {
   );
 }
 
-type ZoneListProps = { value: string; favorites: readonly string[]; instant: number; clock: Clock; onPick: (zone: string) => void };
+type ZoneListProps = { value: string; favorites: readonly string[]; instant: number; clock: Clock; onSelect: (zone: string) => void };
 
-function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
+function ZoneList({ value, favorites, instant, clock, onSelect }: ZoneListProps) {
   const w = useCalendarWords();
   const id = useId();
   const settings = useCalendarSettings();
@@ -82,7 +82,7 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
     return (
       <div key={entry.zone} id={`${id}-${index}`} role="option" aria-selected={entry.zone === canonicalZone(value)} data-active={index === active ? "" : undefined}
         data-last-front={index === front - 1 ? "" : undefined} className="du-calendar-option du-calendar-zone-option"
-        onPointerMove={() => { if (index !== active) setActive(index); }} onPointerDown={(event) => event.preventDefault()} onClick={() => onPick(entry.zone)}>
+        onPointerMove={() => { if (index !== active) setActive(index); }} onPointerDown={(event) => event.preventDefault()} onClick={() => onSelect(entry.zone)}>
         <span className="du-calendar-zone-text"><strong>{entry.city}</strong><span>{entry.title}</span></span>
         <span className="du-calendar-zone-time">{day}{formatTime(w, timeOf(wall), clock)}<span>{offsetLabel(entry.offset)}</span></span>
       </div>
@@ -99,7 +99,7 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
             if (isComposing(event)) return;
             const moves: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + 8, PageUp: active - 8 };
             if (event.key in moves) { event.preventDefault(); move(moves[event.key]); }
-            else if (event.key === "Enter" && items[active]) { event.preventDefault(); onPick(items[active].zone); }
+            else if (event.key === "Enter" && items[active]) { event.preventDefault(); onSelect(items[active].zone); }
           }} />
       </div>
       <div ref={list} role="listbox" id={`${id}-list`} aria-label={w.zone} className="du-calendar-options du-calendar-zone-list">{items.map(row)}</div>

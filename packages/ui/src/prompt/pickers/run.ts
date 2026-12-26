@@ -5,8 +5,8 @@ import type { AccountOption, EffortOption, ModelFacts, ModelOption, RunChoice, R
 export function modelOn(model: ModelOption, account: string | null | undefined): ModelOption {
   const own = account == null ? undefined : model.byAccount?.[account];
   if (!own) return model;
-  const { detail = model.detail, context, maxContext, accepts, features, efforts, defaultEffort } = own;
-  return { ...model, detail, context, maxContext, accepts, features, efforts, defaultEffort, byAccount: undefined };
+  const { description = model.description, context, maxContext, accepts, features, efforts, defaultEffort } = own;
+  return { ...model, description, context, maxContext, accepts, features, efforts, defaultEffort, byAccount: undefined };
 }
 
 /** 各账号对这一项说得不一样。没有报告的不算不同。 */

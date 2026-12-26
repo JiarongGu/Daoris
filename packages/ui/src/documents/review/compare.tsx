@@ -42,8 +42,8 @@ function marksFrom(changes: Map<string, LeafChange[]>, gone: boolean): MarkMap {
   for (const [leaf, list] of changes) {
     map.set(leaf, list.flatMap((change, at): LeafMark[] => {
       const id = `${leaf}:${at}`;
-      if (change.type !== "gone") return [{ id, look: change.type, start: change.start, end: change.end }];
-      return gone ? [{ id, look: "removed", start: change.start, end: change.start, ghost: { look: "removed", text: change.text } }] : [];
+      if (change.type !== "gone") return [{ id, variant: change.type, start: change.start, end: change.end }];
+      return gone ? [{ id, variant: "removed", start: change.start, end: change.start, ghost: { variant: "removed", text: change.text } }] : [];
     }));
   }
   return map;

@@ -48,9 +48,9 @@ export function DataState({ status, skeleton, message, onRetry, onClearFilters, 
   const w = useDataWords();
   const has = children !== undefined && children !== null && children !== false;
   if (status === "loading") return skeleton ?? <DataSkeleton />;
-  if (status === "empty" || status === "filtered" || status === "denied") return <DataNotice kind={status} note={message} onAction={status === "filtered" ? onClearFilters : undefined} />;
-  if (status === "error" && !has) return <DataNotice kind="error" note={message} onAction={onRetry} />;
-  if (status === "offline" && !has) return <DataNotice kind="offline" note={message} onAction={onRetry} />;
+  if (status === "empty" || status === "filtered" || status === "denied") return <DataNotice kind={status} description={message} onAction={status === "filtered" ? onClearFilters : undefined} />;
+  if (status === "error" && !has) return <DataNotice kind="error" description={message} onAction={onRetry} />;
+  if (status === "offline" && !has) return <DataNotice kind="offline" description={message} onAction={onRetry} />;
   const strip = status === "error" || status === "offline" || status === "stale";
   return <div className="du-data-state" data-status={status} aria-busy={status === "refreshing" || undefined}>
     {strip && <div className="du-data-strip" data-kind={status} role={status === "error" ? "alert" : "status"}><Icon name={status === "error" ? "alert" : status === "offline" ? "cloud" : "clock"} size="md" /><span>{message ?? (status === "error" ? w.failed : status === "offline" ? w.offline : w.stale)}</span>{onRetry && status !== "offline" && <Button size="xs" variant="outline" onClick={onRetry}>{status === "error" ? w.retry : w.refresh}</Button>}</div>}
@@ -73,7 +73,7 @@ export function Freshness({ at, now = Date.now(), busy, staleAfter, onRefresh }:
 export interface DataPanelProps {
   title: ReactNode;
   /** 一句话说清这张图在讲什么。 */
-  note?: ReactNode;
+  description?: ReactNode;
   hint?: ReactNode;
   actions?: ReactNode;
   /** 右上角可以把图换成表格。 */
@@ -91,14 +91,14 @@ export interface DataPanelProps {
 }
 
 /** 装一张图或一张表的面板：标题、说明、动作、状态、脚注都有固定的位置。 */
-export function DataPanel({ title, note, hint, actions, switchable, status = "ready", skeleton, message, onRetry, onClearFilters, footer, flush, children, className }: DataPanelProps) {
+export function DataPanel({ title, description, hint, actions, switchable, status = "ready", skeleton, message, onRetry, onClearFilters, footer, flush, children, className }: DataPanelProps) {
   const w = useDataWords();
   const id = useId();
   const [view, setView] = useState<"chart" | "table">("chart");
   const busy = useDelayed(status === "refreshing");
   return <section className={cx("du-data-panel", className)} aria-labelledby={id} data-flush={flush || undefined}>
     {busy && <span className="du-data-progress" aria-hidden="true" />}
-    <header><div><h3 id={id}>{title}{hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</h3>{note && <p>{note}</p>}</div>
+    <header><div><h3 id={id}>{title}{hint && <Hint content={hint}><span className="du-data-hint" tabIndex={0} role="note" aria-label={typeof hint === "string" ? hint : undefined}><Icon name="info" size="sm" /></span></Hint>}</h3>{description && <p>{description}</p>}</div>
       <div className="du-data-panel-acts">{actions}{switchable && <IconButton size="xs" pressed={view === "table"} icon={view === "chart" ? "table" : "chart"} label={view === "chart" ? w.asTable : w.asChart} onClick={() => setView(view === "chart" ? "table" : "chart")} />}</div></header>
     <div className="du-data-panel-body"><ChartViewContext value={view}><DataState status={status} skeleton={skeleton} message={message} onRetry={onRetry} onClearFilters={onClearFilters}>{children}</DataState></ChartViewContext></div>
     {footer && <footer>{footer}</footer>}

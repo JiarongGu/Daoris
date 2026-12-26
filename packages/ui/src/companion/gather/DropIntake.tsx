@@ -21,13 +21,13 @@ export interface DropIntakeProps {
   /** cover 包住内容，拖着东西时才出现；panel 平时就是一块虚线框。 */
   variant?: "cover" | "panel";
   title?: ReactNode;
-  hint?: ReactNode;
+  description?: ReactNode;
   children?: ReactNode;
   className?: string;
 }
 
 /** 接住从桌面拖来的应用、窗口、文件、文字和网页。途中就说收不收，松手之后才处理。 */
-export function DropIntake({ incoming, onDropped, accepts = everything, refuse, variant = "cover", title, hint, children, className }: DropIntakeProps) {
+export function DropIntake({ incoming, onDropped, accepts = everything, refuse, variant = "cover", title, description, children, className }: DropIntakeProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
   const judge = (glance: IncomingDrag): IncomingDrag => {
@@ -56,7 +56,7 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
     <>
       <span className="du-companion-drop-icon">{acting.busy ? <Spinner size="xl" /> : drag ? renderIcon(drag.refused ? "ban" : drag.icon ?? icons[drag.kind], "xl") : <Icon name="download" size="xl" />}</span>
       <b>{say || (title ?? words.drop.title)}</b>
-      {!drag && <span>{hint ?? words.drop.hint}</span>}
+      {!drag && <span>{description ?? words.drop.hint}</span>}
     </>
   );
   return (
@@ -65,7 +65,7 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
       {children}
       {variant === "cover" && (drag || acting.busy) && <div className="du-companion-drop-cover">{face}</div>}
       <span role="status" className="du-foundation-hidden">{say || ""}</span>
-      {acting.problem && <InlineMessage tone="danger" className="du-companion-drop-problem">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger" className="du-companion-drop-problem">{acting.error}</InlineMessage>}
     </div>
   );
 }
@@ -73,14 +73,14 @@ export function DropIntake({ incoming, onDropped, accepts = everything, refuse, 
 export interface AppShelfProps {
   apps: readonly SourceApp[];
   /** 按下就连上，和拖过去是同一件事。键盘和触摸屏走这条路。 */
-  onPick: (app: SourceApp) => void;
+  onSelect: (app: SourceApp) => void;
   /** 已经连着的应用编号。 */
   linked?: readonly string[];
   className?: string;
 }
 
 /** 打开着的应用，可以拖到小窗上，也可以直接按。 */
-export function AppShelf({ apps, onPick, linked = [], className }: AppShelfProps) {
+export function AppShelf({ apps, onSelect, linked = [], className }: AppShelfProps) {
   const words = useCompanionWords();
   const move = useRoving({ selector: "button" });
   return (
@@ -89,7 +89,7 @@ export function AppShelf({ apps, onPick, linked = [], className }: AppShelfProps
         const on = linked.includes(app.id);
         return (
           <button key={app.id} type="button" draggable={app.state !== "gone"} aria-pressed={on} disabled={app.state === "gone"} title={sourceName(app)} aria-label={[sourceName(app), on && words.drop.linked].filter(Boolean).join("，")}
-            onDragStart={(event) => beginAppDrag(event.dataTransfer, app)} onClick={() => onPick(app)}>
+            onDragStart={(event) => beginAppDrag(event.dataTransfer, app)} onClick={() => onSelect(app)}>
             <AppMark app={app} size="md" /><span>{app.name}</span>
           </button>
         );

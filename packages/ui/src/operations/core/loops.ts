@@ -10,7 +10,7 @@ export interface Attempt {
   sign?: string;
   /** 做完之后还剩几个问题。 */
   open?: number;
-  detail?: string;
+  description?: string;
 }
 
 /** 宿主看出来的一种原地打转。 */

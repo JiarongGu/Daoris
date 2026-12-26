@@ -46,8 +46,8 @@ function nearest(text: Element, x: number): number {
 
 const MOVES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
 
-export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, onOpenUrl }: {
-  reading: TerminalReading; label: string; lineNumbers: boolean; times: boolean; onOpenFile?: (place: FilePlace) => void; onOpenUrl?: (url: string) => void;
+export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, onOpenLink }: {
+  reading: TerminalReading; label: string; lineNumbers: boolean; times: boolean; onOpenFile?: (place: FilePlace) => void; onOpenLink?: (url: string) => void;
 }) {
   const words = useWords();
   const { copied, copyFailed } = useSharedWords();
@@ -61,7 +61,7 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
   const [menu, setMenu] = useState<{ anchor: MenuPlace; place: TerminalPlace } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const turn = useCallback((line: number) => reading.turn(line), [reading]);
-  const { room, rows, buffer, wrap, expanded } = reading;
+  const { room, rows, buffer, wrap, open } = reading;
   const digits = lineNumbers ? Math.max(2, String(buffer.end).length) : 0;
 
   /* ---------- 大小与位置 ---------- */
@@ -88,7 +88,7 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
     watch.observe(probe.current!.lastElementChild!.firstElementChild!);
     return () => watch.disconnect();
   }, [reading, measure]);
-  useLayoutEffect(measure, [measure, digits, times, expanded]);
+  useLayoutEffect(measure, [measure, digits, times, open]);
   // 新写的画好以后，再贴到底，或留在原处。
   useLayoutEffect(() => {
     const el = area.current!;
@@ -267,7 +267,7 @@ export function TerminalText({ reading, label, lineNumbers, times, onOpenFile, o
                   key={number} row={number} at={row.line} line={line} edition={line.edition} from={row.from} to={row.to} marks={reading.marks(row)} spacing={spacing}
                   through={!!span && row.to >= line.text.length && span.from.line <= row.line && span.to.line > row.line} aimed={reading.aimed === row.line}
                   number={lineNumbers ? row.line + 1 : undefined} times={times} group={group?.title} closed={group && reading.isClosed(row.line)}
-                  count={group && Math.min(group.end, buffer.end) - row.line - 1} onTurn={turn} onOpen={onOpenFile} onUrl={onOpenUrl}
+                  count={group && Math.min(group.end, buffer.end) - row.line - 1} onTurn={turn} onOpen={onOpenFile} onUrl={onOpenLink}
                 />
               );
             })}

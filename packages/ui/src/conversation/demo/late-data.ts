@@ -4,7 +4,7 @@ import { ago, critic, lead, me, site, writer } from "./data";
 
 const say = (id: string, from: Participant, text: string, minutes: number, quote?: Quote): ConversationEntry => ({ id, kind: "message", at: ago(minutes), message: { id, from, text, quote } });
 const hand = (id: string, to: Participant, title: string, outcome: string, minutes: number, took: number): ConversationEntry =>
-  ({ id, kind: "handoff", at: ago(minutes), handoff: { id, from: lead, to, title, state: "returned", outcome, at: ago(minutes), endedAt: ago(minutes - took), acts: ["open"] } });
+  ({ id, kind: "handoff", at: ago(minutes), handoff: { id, from: lead, to, title, state: "returned", outcome, at: ago(minutes), endedAt: ago(minutes - took), actions: ["open"] } });
 /** `answers` 写它回的是哪张卡片；`null` 是知道它是回信，却说不准回的是哪一件。 */
 const back = (id: string, from: Participant, answers: string | null, about: string | undefined, text: string, minutes: number): ConversationEntry =>
   ({ id, kind: "message", at: ago(minutes), message: { id, from, text, given: { as: "交回结果", answers, about } } });

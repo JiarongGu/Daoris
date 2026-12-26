@@ -104,8 +104,8 @@ function Work({ onRestart }: { onRestart: () => void }) {
       <div className="desk">
         <TracingContext value={tracing}>
           <Workspace sidebarRoom={{ default: 256 }}
-            titleBar={<TitleBar platform="web" title="南塘图书馆，延时开放试点" leading={<><SidebarButton /><HistoryButtons places={trail.stops.map(stop => ({ id: stop.talk, label: talkOf(desk, stop.talk).title || "新对话", icon: "chat" }))} index={trail.at} onGo={step} /></>}
-              trailing={<IconButton size="sm" icon="refresh" label="从头再看一遍" hintSide="bottom" onClick={onRestart} />} />}
+            titleBar={<TitleBar platform="web" title="南塘图书馆，延时开放试点" start={<><SidebarButton /><HistoryButtons places={trail.stops.map(stop => ({ id: stop.talk, label: talkOf(desk, stop.talk).title || "新对话", icon: "chat" }))} index={trail.at} onNavigate={step} /></>}
+              end={<IconButton size="sm" icon="refresh" label="从头再看一遍" hintSide="bottom" onClick={onRestart} />} />}
             sidebar={<Talks items={talks.map(one => rowOf(desk, one))} current={here} preview="active" sections={sections} query={query} onQueryChange={setQuery} hits={hits} onOpen={(id, { entry }) => go(id, entry)}
               onCreate={() => { const { desk: next, id } = create(desk); setDesk(next); go(id); }}
               onRename={(id, title) => setDesk(now => change(now, id, one => ({ ...one, title })))} onPin={(id, pinned) => setDesk(now => change(now, id, one => ({ ...one, pinned })))}

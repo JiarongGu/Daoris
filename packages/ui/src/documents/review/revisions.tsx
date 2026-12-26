@@ -33,24 +33,24 @@ export interface RevisionHandlers {
 
 export interface RevisionCardProps extends RevisionHandlers, Omit<HTMLAttributes<HTMLElement>, "id"> {
   revision: Revision;
-  active?: boolean | undefined;
-  onActivate?: ((id: string) => void) | undefined;
+  current?: boolean | undefined;
+  onCurrentChange?: ((id: string) => void) | undefined;
   /** 原文已经找不到，只能看，不能接受。 */
   lost?: boolean | undefined;
 }
 
-export function RevisionCard({ revision, active, onActivate, lost, onAccept, onReject, onUndo, className, onKeyDown, ...rest }: RevisionCardProps) {
+export function RevisionCard({ revision, current, onCurrentChange, lost, onAccept, onReject, onUndo, className, onKeyDown, ...rest }: RevisionCardProps) {
   const words = useDocumentWords();
   const name = useId();
   const { id, anchor, insert, reason, author, at, state = "open" } = revision;
   const kind = kindOfRevision(revision);
   return (
-    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-revision", className)} data-kind={kind} data-state={state} data-active={active || undefined}
-      onClick={() => { if (!active) onActivate?.(id); }}
+    <section aria-labelledby={name} tabIndex={0} {...rest} className={cx("du-documents-revision", className)} data-kind={kind} data-state={state} data-active={current || undefined}
+      onClick={() => { if (!current) onCurrentChange?.(id); }}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(event);
         if (event.target !== event.currentTarget || event.defaultPrevented) return;
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onActivate?.(id); }
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onCurrentChange?.(id); }
       }}>
       <header>
         <Byline person={author} at={at} />
@@ -78,7 +78,7 @@ export interface RevisionBarProps extends Omit<HTMLAttributes<HTMLDivElement>, "
   revisions: readonly Revision[];
   /** 用来排先后、跳过找不到原文的。 */
   places?: ReadonlyMap<string, ResolvedAnchor> | undefined;
-  active?: string | undefined;
+  current?: string | undefined;
   /** 走到上一处、下一处。 */
   onSelect: (id: string) => void;
   view?: RevisionView | undefined;
@@ -96,10 +96,10 @@ export function pendingRevisions(revisions: readonly Revision[], places?: Readon
 }
 
 /** 校阅时的横条：还剩几条、前后走动、换显示方式、一并处理。 */
-export function RevisionBar({ revisions, places, active, onSelect, view, onViewChange, onAcceptAll, onRejectAll, children, className, ...rest }: RevisionBarProps) {
+export function RevisionBar({ revisions, places, current, onSelect, view, onViewChange, onAcceptAll, onRejectAll, children, className, ...rest }: RevisionBarProps) {
   const words = useDocumentWords();
   const open = useMemo(() => pendingRevisions(revisions, places), [revisions, places]);
-  const at = open.findIndex((revision) => revision.id === active);
+  const at = open.findIndex((revision) => revision.id === current);
   const total = open.length;
   const move = (by: number) => {
     const next = open[at < 0 ? (by > 0 ? 0 : total - 1) : (at + by + total) % total];

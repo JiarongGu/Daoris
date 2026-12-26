@@ -40,7 +40,7 @@ export interface ChecklistProps {
   currentUserId?: string;
   defaultHideDone?: boolean;
   loading?: boolean;
-  emptyText?: string;
+  empty?: string;
   now?: TimeInput;
 }
 
@@ -53,7 +53,7 @@ const NONE: readonly ChecklistItem[] = [];
 
 export function Checklist({
   items, defaultItems = NONE, onChange, title: ownTitle, readOnly = false, fixed = false, people, currentUserId,
-  defaultHideDone = false, loading = false, emptyText: ownEmptyText, now,
+  defaultHideDone = false, loading = false, empty: ownEmptyText, now,
 }: ChecklistProps) {
   const w = useWorkspaceWords(), { locale } = useWords();
   const title = ownTitle ?? w.checklist;
@@ -252,7 +252,7 @@ export function Checklist({
                     )}
                     {(people || item.assignee) && (
                       <AssigneePicker
-                        appearance="avatar"
+                        variant="avatar"
                         size="sm"
                         label={w.assigneeOf(item.text)}
                         options={people ?? []}

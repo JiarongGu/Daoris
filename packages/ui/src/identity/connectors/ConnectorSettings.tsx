@@ -39,7 +39,7 @@ export function PlacePicker({ places, value, onChange, disabled }: PlacePickerPr
       <RadioGroup aria-label={w.places} layout="inline" disabled={disabled} value={value === null ? "all" : "some"} options={[{ value: "all", label: w.everywhere }, { value: "some", label: w.onlyIn }]} onChange={(next: string) => onChange(next === "all" ? null : [])} />
       {value !== null && (
         <ul>
-          {places.map((place) => <li key={place.id}><Checkbox label={<span className="du-identity-scope-name">{renderIcon(place.icon ?? "folder", "md")}{place.name}</span>} description={place.unavailable ?? place.detail} disabled={disabled || !!place.unavailable} checked={value.includes(place.id)}
+          {places.map((place) => <li key={place.id}><Checkbox label={<span className="du-identity-scope-name">{renderIcon(place.icon ?? "folder", "md")}{place.name}</span>} description={place.unavailable ?? place.description} disabled={disabled || !!place.unavailable} checked={value.includes(place.id)}
             onChange={(on: boolean) => onChange(places.filter((one) => (one.id === place.id ? on : value.includes(one.id))).map((one) => one.id))} /></li>)}
           {value.length === 0 && <li className="du-identity-note" data-tone="warning">{w.nowhere}</li>}
         </ul>
@@ -93,19 +93,19 @@ export function ConnectorSettings({ connector, saved, onEvent, check, recognize,
           {entries.length > 1 && <Menu label={w.more(connector.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(connector.name)} />} />}
         </div>
       </div>
-      {connector.problem && <ProblemText problem={connector.problem} tone={problemTone(connector.state)} />}
+      {connector.error && <ProblemText error={connector.error} tone={problemTone(connector.state)} />}
       <Trouble of={report} at="link" />
-      {fields.length > 0 && <Disclosure look="boxed" icon="sliders" title={w.fields} defaultOpen={Object.keys(form.problems).length > 0}><ConfigFields form={form} disabled={locked} recognize={recognize} renderers={fieldRenderers} /></Disclosure>}
-      {scopes.length > 0 && <Disclosure look="boxed" icon="shieldCheck" title={words.scopes.title} description={<ScopeSummary scopes={scopes} value={draft.scopes} />}>
+      {fields.length > 0 && <Disclosure variant="boxed" icon="sliders" title={w.fields} defaultOpen={Object.keys(form.problems).length > 0}><ConfigFields form={form} disabled={locked} recognize={recognize} renderers={fieldRenderers} /></Disclosure>}
+      {scopes.length > 0 && <Disclosure variant="boxed" icon="shieldCheck" title={words.scopes.title} description={<ScopeSummary scopes={scopes} value={draft.scopes} />}>
         <ScopePicker scopes={scopes} presets={connector.presets} value={draft.scopes} granted={saved.scopes} disabled={locked} onChange={(next) => setDraft({ ...draft, scopes: next })} />
       </Disclosure>}
-      {tools.length > 0 && <Disclosure look="boxed" icon="tool" title={words.tools.title} description={words.tools.count(tools.length)}>
+      {tools.length > 0 && <Disclosure variant="boxed" icon="tool" title={words.tools.title} description={words.tools.count(tools.length)}>
         <ToolAccess tools={tools} value={draft.tools} scopes={scopes} granted={scopes.length ? draft.scopes : undefined} onChange={locked ? undefined : (next) => setDraft({ ...draft, tools: next })} />
       </Disclosure>}
-      {places.length > 0 && <Disclosure look="boxed" icon="folder" title={w.places} description={draft.places === null ? w.everywhere : words.common.list(places.filter((place) => draft.places!.includes(place.id)).map((place) => place.name)) || w.nowhereShort}>
+      {places.length > 0 && <Disclosure variant="boxed" icon="folder" title={w.places} description={draft.places === null ? w.everywhere : words.common.list(places.filter((place) => draft.places!.includes(place.id)).map((place) => place.name)) || w.nowhereShort}>
         <PlacePicker places={places} value={draft.places} disabled={locked} onChange={(next) => setDraft({ ...draft, places: next })} />
       </Disclosure>}
-      {check && <ConnectionCheck steps={check.steps} running={check.running || report.busy("check")} checkedAt={check.at} onRun={() => report.send({ type: "check", connector: id, draft }, "check")} onFix={(at, fix) => report.send({ type: "fix", connector: id, step: at, fix }, "check")} />}
+      {check && <ConnectionCheck steps={check.steps} busy={check.running || report.busy("check")} checkedAt={check.at} onRun={() => report.send({ type: "check", connector: id, draft }, "check")} onFix={(at, fix) => report.send({ type: "fix", connector: id, step: at, fix }, "check")} />}
       <Trouble of={report} at="check" />
       {children}
       {changed.length > 0 && (
@@ -149,14 +149,14 @@ export function ConnectorSetup({ connector, initial = emptyDraft, onEvent, attem
         {stage === "fields" && <ConfigFields form={form} recognize={recognize} renderers={fieldRenderers} />}
         {stage === "access" && <>
           {scopes.length > 0 && <ScopePicker scopes={scopes} presets={connector.presets} value={draft.scopes} onChange={(value) => setDraft({ ...draft, scopes: value })} />}
-          {tools.length > 0 && <Disclosure look="boxed" icon="tool" title={words.tools.title} description={words.tools.count(tools.length)}><ToolAccess tools={tools} scopes={scopes} value={draft.tools} granted={scopes.length ? draft.scopes : undefined} onChange={(value) => setDraft({ ...draft, tools: value })} /></Disclosure>}
+          {tools.length > 0 && <Disclosure variant="boxed" icon="tool" title={words.tools.title} description={words.tools.count(tools.length)}><ToolAccess tools={tools} scopes={scopes} value={draft.tools} granted={scopes.length ? draft.scopes : undefined} onChange={(value) => setDraft({ ...draft, tools: value })} /></Disclosure>}
           {places.length > 0 && <section><h4>{w.places}</h4><PlacePicker places={places} value={draft.places} onChange={(value) => setDraft({ ...draft, places: value })} /></section>}
         </>}
         {stage === "sign-in" && (signedIn && !attempt
           ? <p className="du-identity-waiting"><Icon name="success" size="md" />{w.signedInAs(connector.account?.name ?? connector.name)}</p>
           : <SignIn provider={{ id, name: connector.name, icon: connector.icon, hue: connector.hue, methods }} attempt={attempt} hideHeader recognize={recognize} finishLabel={w.next}
             onEvent={(event) => { const answer = onSignIn(event); if (event.type === "finish") go(1); return answer; }} />)}
-        {stage === "check" && <ConnectionCheck steps={check?.steps ?? []} running={check?.running || report.busy("check")} checkedAt={check?.at} onRun={run} onFix={(step, fix) => report.send({ type: "fix", connector: id, step, fix }, "check")} />}
+        {stage === "check" && <ConnectionCheck steps={check?.steps ?? []} busy={check?.running || report.busy("check")} checkedAt={check?.at} onRun={run} onFix={(step, fix) => report.send({ type: "fix", connector: id, step, fix }, "check")} />}
       </div>
       <Trouble of={report} at="check" /><Trouble of={report} at="save" />
       <footer className="du-identity-acts">

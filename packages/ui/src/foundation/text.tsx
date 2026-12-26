@@ -129,16 +129,16 @@ export function Truncate({ children, at = "end", keep, className, ...rest }: Tru
 export interface ClampProps extends HTMLAttributes<HTMLDivElement> {
   /** 收起时露出几行。 */
   lines?: number;
-  expanded?: boolean;
-  defaultExpanded?: boolean;
-  onExpandedChange?: (expanded: boolean) => void;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (expanded: boolean) => void;
 }
 
 /** 长文先露几行。内容没超出就没有展开按钮。 */
-export function Clamp({ lines = 3, expanded, defaultExpanded = false, onExpandedChange, className, children, ...rest }: ClampProps) {
+export function Clamp({ lines = 3, open: expanded, defaultOpen = false, onOpenChange, className, children, ...rest }: ClampProps) {
   const words = useWords();
   const body = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useControlled(expanded, defaultExpanded, onExpandedChange);
+  const [open, setOpen] = useControlled(expanded, defaultOpen, onOpenChange);
   const [over, setOver] = useState(false);
   useLayoutEffect(() => {
     const node = body.current;

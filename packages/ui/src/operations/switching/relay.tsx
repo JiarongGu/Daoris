@@ -16,11 +16,11 @@ export interface RelayNext {
   /** `ready` 账号可用；`same` 就是现在这个；`off` 现在接不了；`unknown` 没有读到。 */
   state: "ready" | "same" | "off" | "unknown";
   /** 为什么，或什么时候能用。 */
-  detail?: string;
+  description?: string;
 }
 
 /** 跟着走的，或者不跟着走的一样东西。 */
-export interface RelayItem { id: string; label: string; detail?: string; icon: IconName; onOpen?: () => void }
+export interface RelayItem { id: string; label: string; description?: string; icon: IconName; onOpen?: () => void }
 
 export interface RelayStep {
   id: string;
@@ -29,13 +29,13 @@ export interface RelayStep {
   to: string;
   state: "opening" | "done" | "failed";
   /** 谁要换的，或者为什么没接成。 */
-  detail?: string;
+  description?: string;
   at?: Moment;
   onOpen?: () => void;
 }
 
 /** 看着像、其实是另一回事的几条路。 */
-export interface RelayWay { id: string; label: string; detail: string; icon: IconName; onSelect: () => void }
+export interface RelayWay { id: string; label: string; description: string; icon: IconName; onSelect: () => void }
 
 export interface RelayPanelProps {
   /** 一直没变的这一位。 */
@@ -64,8 +64,8 @@ function Items({ label, items }: { label: string; items: readonly RelayItem[] })
   return (
     <section aria-labelledby={id}>
       <h4 id={id}>{label}</h4>
-      <ul>{items.map(({ id, label, detail, icon, onOpen }) => {
-        const inner = <><Icon name={icon} size="md" /><span><span>{label}</span>{detail && <small>{detail}</small>}</span></>;
+      <ul>{items.map(({ id, label, description, icon, onOpen }) => {
+        const inner = <><Icon name={icon} size="md" /><span><span>{label}</span>{description && <small>{description}</small>}</span></>;
         return <li key={id}>{onOpen ? <button type="button" onClick={onOpen}>{inner}</button> : <div>{inner}</div>}</li>;
       })}</ul>
     </section>
@@ -86,10 +86,10 @@ export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps 
         <h4 id={`${id}-next`}>{w.next}</h4>
         {next?.length ? <>
           <p>{w.order}</p>
-          <ol>{next.map(({ id, name, state, detail }) => (
+          <ol>{next.map(({ id, name, state, description }) => (
             <li key={id} data-state={state} data-tone={nextTones[state]}>
               <span>{name}</span>
-              <span><Icon name={nextIcons[state]} size="sm" />{detail ?? w.standing[state]}</span>
+              <span><Icon name={nextIcons[state]} size="sm" />{description ?? w.standing[state]}</span>
             </li>
           ))}</ol>
         </> : <p>{next ? w.none : unread ?? w.reading}</p>}
@@ -97,8 +97,8 @@ export function RelayPanel({ who, now, said, next, unread, keeps, leaves, steps 
       <div className="du-operations-relay-goes"><Items label={w.keeps} items={keeps} /><Items label={w.leaves} items={leaves} /></div>
       <section aria-labelledby={`${id}-steps`}>
         <h4 id={`${id}-steps`}>{w.steps}</h4>
-        {steps.length ? <ol className="du-operations-relay-steps">{steps.map(({ id, from, to, state, detail, at, onOpen }) => {
-          const inner = <><Icon name={stepIcons[state]} size="md" /><span><span>{w.way(from, to)}</span><small>{[w.stepStates[state], detail].filter(Boolean).join(" · ")}</small></span>{at !== undefined && <When at={at} />}</>;
+        {steps.length ? <ol className="du-operations-relay-steps">{steps.map(({ id, from, to, state, description, at, onOpen }) => {
+          const inner = <><Icon name={stepIcons[state]} size="md" /><span><span>{w.way(from, to)}</span><small>{[w.stepStates[state], description].filter(Boolean).join(" · ")}</small></span>{at !== undefined && <When at={at} />}</>;
           return <li key={id} data-tone={stepTones[state]}>{onOpen ? <button type="button" onClick={onOpen}>{inner}</button> : <div>{inner}</div>}</li>;
         })}</ol> : <p>{w.noSteps}</p>}
       </section>
@@ -123,7 +123,7 @@ export interface RelayDialogProps {
 export function RelayDialog({ open, onOpenChange, onRelay, blocked, first, panel }: RelayDialogProps) {
   const words = useWords(), w = words.relay, act = useAct(), { name } = panel.who;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} width="lg" title={w.title(name)} description={w.detail(name)} busy={!!act.busy} footerStart={act.problem ? <Problem>{act.problem}</Problem> : blocked ?? w.goesOn}
+    <Dialog open={open} onOpenChange={onOpenChange} width="lg" title={w.title(name)} description={w.detail(name)} busy={!!act.busy} footerStart={act.error ? <Problem>{act.error}</Problem> : blocked ?? w.goesOn}
       footer={<>
         <DialogClose><Button disabled={!!act.busy}>{words.close}</Button></DialogClose>
         {first && <Button busy={act.busy === "first"} disabled={!!act.busy} onClick={() => act.run("first", first.run)}>{first.label}</Button>}

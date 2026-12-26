@@ -27,7 +27,7 @@ export interface Slide {
   /** 从这一页开始的新章节。 */
   section?: string;
   status?: ArtifactStatus;
-  problem?: string;
+  error?: string;
 }
 
 export interface SlideRenderContext {
@@ -115,14 +115,14 @@ export function SlideDeck({ title, slides, renderSlide, width = 1280, height = 7
         event.preventDefault();
       }}>
       <Thumbnails slides={slides} index={index} width={width} height={height} overview={layout === "overview"} render={(item, at) => renderSlide(item, context(at, "thumbnail"))} entriesFor={entriesFor}
-        onPick={go} onOpen={() => setLayout("page")} onMove={onReorder && place} onAdd={onAdd && (() => void act.run(() => onAdd(slides[slides.length - 1])))} />
+        onSelect={go} onOpen={() => setLayout("page")} onMove={onReorder && place} onAdd={onAdd && (() => void act.run(() => onAdd(slides[slides.length - 1])))} />
       {layout === "page" && (
         <div className="du-artifacts-deck-main">
-          {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+          {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
           <div className="du-artifacts-deck-stage">
             <SlideFit width={width} height={height}>
               {slide.status === "generating" ? <div className="du-artifacts-deck-wait"><span className="du-artifacts-shimmer">{t.slides.making(index + 1)}</span></div>
-                : slide.status === "failed" ? <Empty fill tone="danger" icon="alert" title={t.slides.failed} actions={onRetry && <Button busy={act.busy} icon="refresh" onClick={() => void act.run(() => onRetry(slide))}>{t.common.retry}</Button>} description={slide.problem} />
+                : slide.status === "failed" ? <Empty fill tone="danger" icon="alert" title={t.slides.failed} actions={onRetry && <Button busy={act.busy} icon="refresh" onClick={() => void act.run(() => onRetry(slide))}>{t.common.retry}</Button>} description={slide.error} />
                   : renderSlide(slide, context(index, "stage"))}
             </SlideFit>
             {overlay && slide.status !== "generating" && slide.status !== "failed" && <OverlayFit width={width} height={height}>{overlay(slide)}</OverlayFit>}
@@ -194,13 +194,13 @@ interface ThumbnailsProps {
   overview: boolean;
   render: (slide: Slide, index: number) => ReactNode;
   entriesFor: (slide: Slide) => MenuEntryList;
-  onPick: (index: number) => void;
+  onSelect: (index: number) => void;
   onOpen: () => void;
   onMove: ((from: number, to: number) => void) | undefined;
   onAdd: (() => void) | undefined;
 }
 
-function Thumbnails({ slides, index, width, height, overview, render, entriesFor, onPick, onOpen, onMove, onAdd }: ThumbnailsProps) {
+function Thumbnails({ slides, index, width, height, overview, render, entriesFor, onSelect, onOpen, onMove, onAdd }: ThumbnailsProps) {
   const t = useArtifactWords();
   const order = useReorder<HTMLOListElement>({ count: slides.length, grid: true, disabled: !onMove, name: (at) => slides[at]?.title ?? "", onMove: (from, to) => onMove?.(from, to) }), list = order.box.ref;
   const refocus = useRef(false);
@@ -228,13 +228,13 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
     event.preventDefault();
     event.stopPropagation();
     refocus.current = true;
-    onPick(to);
+    onSelect(to);
   };
   return (
     <ol {...order.box} aria-label={t.slides.all} className="du-artifacts-thumbs" onKeyDown={keyed}>
       {slides.map((slide, at) => (
         <Thumbnail key={slide.id} slide={slide} number={at + 1} current={at === index} width={width} height={height} entries={() => entriesFor(slide)} item={order.item(at)} grab={order.grab(at)}
-          onPick={() => onPick(at)} onOpen={overview ? onOpen : undefined}>
+          onSelect={() => onSelect(at)} onOpen={overview ? onOpen : undefined}>
           {render(slide, at)}
         </Thumbnail>
       ))}
@@ -243,16 +243,16 @@ function Thumbnails({ slides, index, width, height, overview, render, entriesFor
   );
 }
 
-function Thumbnail({ slide, number, current, width, height, entries, item, grab, onPick, onOpen, children }: {
+function Thumbnail({ slide, number, current, width, height, entries, item, grab, onSelect, onOpen, children }: {
   slide: Slide; number: number; current: boolean; width: number; height: number; entries: () => MenuEntryList; item: ComponentPropsWithRef<"li">; grab: (event: PointerEvent<HTMLElement>) => void;
-  onPick: () => void; onOpen: (() => void) | undefined; children: ReactNode;
+  onSelect: () => void; onOpen: (() => void) | undefined; children: ReactNode;
 }) {
   const t = useArtifactWords();
   const context = useContextMenu(t.common.actionsOf(slide.title), entries);
   return (
     <li {...item} data-hidden={slide.hidden || undefined} onContextMenu={context.onContextMenu} onPointerDown={grab}>
       {slide.section && <span className="du-artifacts-thumb-section">{slide.section}</span>}
-      <button type="button" className="du-artifacts-thumb" aria-current={current} tabIndex={current ? 0 : -1} aria-label={t.slides.pageOf(number, slide.title, Boolean(slide.hidden))} onClick={onPick} onDoubleClick={onOpen}>
+      <button type="button" className="du-artifacts-thumb" aria-current={current} tabIndex={current ? 0 : -1} aria-label={t.slides.pageOf(number, slide.title, Boolean(slide.hidden))} onClick={onSelect} onDoubleClick={onOpen}>
         <span aria-hidden="true" className="du-artifacts-thumb-number">{number}</span>
         <span aria-hidden="true" inert className="du-artifacts-thumb-face" style={{ aspectRatio: `${width} / ${height}` }}>
           {slide.status === "generating" ? <i className="du-artifacts-thumb-wait" /> : slide.status === "failed" ? <Icon name="alert" size="lg" /> : <SlideFit width={width} height={height}>{children}</SlideFit>}
@@ -274,7 +274,7 @@ function Notes({ slide, height, onChange }: { slide: Slide; height: number; onCh
       {onChange
         ? <textarea value={text} aria-label={t.slides.notes} placeholder={t.slides.notesPlaceholder} onChange={(event) => setText(event.target.value)} onBlur={save} />
         : <p tabIndex={0}>{slide.notes || <span>{t.slides.noNotes}</span>}</p>}
-      {act.problem && <small role="alert">{act.problem}</small>}
+      {act.error && <small role="alert">{act.error}</small>}
     </div>
   );
 }

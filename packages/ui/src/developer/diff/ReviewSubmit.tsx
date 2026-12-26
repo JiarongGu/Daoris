@@ -33,7 +33,7 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
   const id = useId();
   const [verdict, setVerdict] = useState<ReviewVerdict>(verdicts[0]);
   const [summary, setSummary] = useState("");
-  const { busy, problem, run } = useTask();
+  const { busy, error, run } = useTask();
   // 要人改，却一句话、一条评论都没有，对方无从下手。
   const missing = verdict !== "approve" && !summary.trim() && !drafts && !(verdict === "request-changes" && open);
   const submit = async () => {
@@ -62,7 +62,7 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
       </fieldset>
       <Area size="sm" value={summary} minRows={3} readOnly={busy} placeholder={words.summaryPlaceholder} aria-label={words.summary} onChange={setSummary} />
       {notes.length > 0 && <ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul>}
-      {problem && <p className="du-developer-composer-problem" role="alert">{words.notSent}：{problem}</p>}
+      {error && <p className="du-developer-composer-problem" role="alert">{words.notSent}：{error}</p>}
       <footer>
         <span>{missing ? words.sayWhy : ""}</span>
         <Button size="sm" variant="solid" type="submit" busy={busy} disabled={missing} shortcut="mod+enter">{words.submitReview}</Button>

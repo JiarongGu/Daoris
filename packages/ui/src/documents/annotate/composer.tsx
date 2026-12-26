@@ -33,14 +33,14 @@ export interface CommentComposerProps extends Omit<FormHTMLAttributes<HTMLFormEl
   /** 哪个键发出。用回车发时，Shift 加回车换行。 */
   sendKey?: "enter" | "mod+enter" | undefined;
   /** 与按钮同一行、靠另一边的动作，例如删除。 */
-  extra?: ReactNode;
+  end?: ReactNode;
 }
 
 const nobody: readonly Person[] = [];
 
 /** 写批注、回复和建议的小输入框。Ctrl 加回车发出，Escape 收起。 */
 export function CommentComposer({
-  onSubmit, onCancel, value, onChange, initial = "", placeholder, submitLabel, autoFocus, folded, allowEmpty, blocked, children, people = nobody, sendKey = "mod+enter", extra, className, ...rest
+  onSubmit, onCancel, value, onChange, initial = "", placeholder, submitLabel, autoFocus, folded, allowEmpty, blocked, children, people = nobody, sendKey = "mod+enter", end, className, ...rest
 }: CommentComposerProps) {
   const words = useDocumentWords();
   const common = useWords();
@@ -89,7 +89,7 @@ export function CommentComposer({
       {state === "failed" && <p id={problem} role="alert" className="du-documents-composer-problem">{words.sendFailed}</p>}
       {shown && (
         <div className="du-documents-composer-acts">
-          {extra && <span>{extra}</span>}
+          {end && <span>{end}</span>}
           {(onCancel || folded) && <Button type="button" size="xs" variant="ghost" onClick={cancel}>{common.cancel}</Button>}
           <Button type="submit" size="xs" variant="solid" shortcut={sendKey} busy={state === "sending"} disabled={!ready && state !== "sending"}>{submitLabel ?? words.send}</Button>
         </div>

@@ -4,7 +4,7 @@ import { createContext, use, type ReactNode } from "react";
 import { Button } from "../../foundation/button.tsx";
 import type { DeveloperSize } from "../core/text.ts";
 
-export const SizeContext = createContext<DeveloperSize>("medium");
+export const SizeContext = createContext<DeveloperSize>("md");
 export const ReportContext = createContext<(text: string) => void>(() => {});
 export const useSize = () => use(SizeContext);
 export const useReport = () => use(ReportContext);

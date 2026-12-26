@@ -67,9 +67,9 @@ export const layers: InstructionLayer[] = [
 
 export const knowledge: KnowledgeItem[] = [
   { id: "k1", kind: "file", title: "春季展览策划案.docx", source: "从电脑上传", status: "ready", use: "always", tokens: 9400, cited: 12, updatedAt: ago(5 * day), by: me },
-  { id: "k2", kind: "link", title: "开放时间与票价公告", source: "nature-museum.example/notice", status: "stale", problem: "官网在 2 小时前更新了票价，这里还是旧的", use: "always", tokens: 1200, cited: 7, updatedAt: ago(9 * day) },
+  { id: "k2", kind: "link", title: "开放时间与票价公告", source: "nature-museum.example/notice", status: "stale", error: "官网在 2 小时前更新了票价，这里还是旧的", use: "always", tokens: 1200, cited: 7, updatedAt: ago(9 * day) },
   { id: "k3", kind: "folder", title: "馆藏图片说明", source: "共享盘 / 馆藏 / 图片", status: "syncing", progress: 0.62, use: "search", children: 214, tokens: 88_000, cited: 23, updatedAt: ago(20) },
-  { id: "k4", kind: "file", title: "2019 年留言簿扫描.pdf", source: "从电脑上传", status: "failed", problem: "这份是图片扫描，没有认出文字。可以换成带文字层的版本再试。", use: "search", bytes: 48_300_000, updatedAt: ago(2 * day), by: su },
+  { id: "k4", kind: "file", title: "2019 年留言簿扫描.pdf", source: "从电脑上传", status: "failed", error: "这份是图片扫描，没有认出文字。可以换成带文字层的版本再试。", use: "search", bytes: 48_300_000, updatedAt: ago(2 * day), by: su },
   { id: "k5", kind: "file", title: "鸟类图鉴（内部校订）.pdf", source: "从电脑上传", status: "reading", progress: 0.28, use: "search", bytes: 126_000_000, updatedAt: ago(3), by: me },
   { id: "k6", kind: "note", title: "插画师交代的几件事", status: "ready", use: "always", tokens: 380, cited: 2, updatedAt: ago(8 * day), by: me },
   { id: "k7", kind: "conversation", title: "和印厂确认纸张", source: "对话", status: "ready", use: "search", tokens: 3100, cited: 1, updatedAt: ago(11 * day) },
@@ -82,11 +82,11 @@ export const usage: ContextUsage = {
   deferred: [{ id: "later", label: "共享盘的其余 16 个操作", tokens: 48_000 }],
   shares: [
     { id: "system", label: "固定说明", tokens: 6200, hue: 6, description: "身份、日期和工作方式" },
-    { id: "tools", label: "工具", tokens: 14_800, hue: 5, description: "读写文件、查资料和连接器", parts: [{ id: "t1", label: "读写文件", tokens: 5100 }, { id: "t2", label: "共享盘连接器", tokens: 6900, detail: "18 个操作，这次只用过 2 个" }, { id: "t3", label: "搜索", tokens: 2800 }] },
+    { id: "tools", label: "工具", tokens: 14_800, hue: 5, description: "读写文件、查资料和连接器", parts: [{ id: "t1", label: "读写文件", tokens: 5100 }, { id: "t2", label: "共享盘连接器", tokens: 6900, description: "18 个操作，这次只用过 2 个" }, { id: "t3", label: "搜索", tokens: 2800 }] },
     { id: "rules", label: "指令", tokens: 2300, hue: 2, description: "四层合成", parts: [{ id: "r1", label: "春季导览手册", tokens: 1500 }, { id: "r2", label: "图注规则", tokens: 420 }, { id: "r3", label: "我的习惯", tokens: 380 }] },
     { id: "memory", label: "记忆", tokens: 1900, hue: 1, description: "每次都带的 9 条" },
     { id: "knowledge", label: "知识", tokens: 24_600, hue: 3, description: "全文带上的 3 份，加上取用的 11 段", parts: [{ id: "k1", label: "春季展览策划案.docx", tokens: 9400 }, { id: "k3", label: "馆藏图片说明，11 段", tokens: 13_600 }, { id: "k2", label: "开放时间与票价公告", tokens: 1600 }] },
-    { id: "messages", label: "对话", tokens: 71_400, hue: 7, description: "38 轮", parts: [{ id: "m1", label: "你说的", tokens: 6200 }, { id: "m2", label: "松萝的回答", tokens: 27_800 }, { id: "m3", label: "工具返回的内容", tokens: 37_400, detail: "其中三次读整份图片说明占了 29k" }] },
+    { id: "messages", label: "对话", tokens: 71_400, hue: 7, description: "38 轮", parts: [{ id: "m1", label: "你说的", tokens: 6200 }, { id: "m2", label: "松萝的回答", tokens: 27_800 }, { id: "m3", label: "工具返回的内容", tokens: 37_400, description: "其中三次读整份图片说明占了 29k" }] },
   ],
 };
 

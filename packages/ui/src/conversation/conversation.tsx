@@ -22,7 +22,7 @@ import "./conversation.css";
 export interface ConversationHeaderProps {
   title: string;
   /** 标题下面的一行小字，例如项目或文件夹。 */
-  detail?: ReactNode;
+  description?: ReactNode;
   /** 这次是和谁聊，脸画在标题前面。一位就是一张，几位叠在一起。 */
   people?: Participant[];
   state?: RunState;
@@ -36,7 +36,7 @@ export interface ConversationHeaderProps {
   size?: ConversationSize;
 }
 
-export function ConversationHeader({ title, detail, people = [], state, onRename, onBack, menu = [], children, size }: ConversationHeaderProps) {
+export function ConversationHeader({ title, description, people = [], state, onRename, onBack, menu = [], children, size }: ConversationHeaderProps) {
   const words = useWords(), scale = useSize(size), say = words.header, [naming, setNaming] = useState(false), name = useRef<HTMLButtonElement>(null), back = useRef(false), shown = title || say.untitled, mark = state === "idle" || state === "done" ? undefined : state;
   useEffect(() => { if (!naming && back.current) { back.current = false; name.current?.focus(); } }, [naming]);
   const entries: MenuEntryList = [...onRename ? [{ id: "rename", label: say.rename, icon: "edit" as const, shortcut: "F2", onSelect: () => setNaming(true) }] : [], ...menu];
@@ -46,7 +46,7 @@ export function ConversationHeader({ title, detail, people = [], state, onRename
     <div className="du-conversation-header-words" data-marked={mark !== undefined && !naming || undefined}>
       {naming && onRename ? <InlineField value={title} label={say.renameLabel} onCommit={onRename} onClose={() => { back.current = true; setNaming(false); }} />
         : <h2>{mark && <StateMark state={mark} label />}{onRename ? <button ref={name} type="button" title={say.rename} onClick={() => setNaming(true)}>{shown}</button> : <span title={shown}>{shown}</span>}</h2>}
-      {detail && <div className="du-conversation-header-detail">{detail}</div>}
+      {description && <div className="du-conversation-header-detail">{description}</div>}
     </div>
     <div className="du-conversation-header-acts">{children}<MenuButton entries={entries} /></div>
   </header>;

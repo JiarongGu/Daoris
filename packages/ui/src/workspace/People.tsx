@@ -52,12 +52,12 @@ export interface PersonLineProps {
   /** 名字后的小标记，例如「你」。 */
   tag?: string;
   /** 代替职责的第二行，例如「正在看第三段」。 */
-  note?: ReactNode;
+  description?: ReactNode;
   showPresence?: boolean;
 }
 
 /** 头像、名字、职责排成一行。 */
-export function PersonLine({ person, size = "md", tag, note, showPresence = true }: PersonLineProps) {
+export function PersonLine({ person, size = "md", tag, description, showPresence = true }: PersonLineProps) {
   const w = useWorkspaceWords();
   return (
     <NameLine className="du-workspace-root du-workspace-person" name={person.name} avatar={<Avatar person={person} size={size} decorative showPresence={showPresence} />}
@@ -66,7 +66,7 @@ export function PersonLine({ person, size = "md", tag, note, showPresence = true
         {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
         {showPresence && person.presence && <span className="du-foundation-hidden">{w.presence[person.presence]}</span>}
       </>}
-      description={note ?? person.role} />
+      description={description ?? person.role} />
   );
 }
 

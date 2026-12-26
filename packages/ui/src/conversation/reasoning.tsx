@@ -19,10 +19,10 @@ export interface ReasoningProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   size?: ConversationSize;
-  onLink?: ConversationHandlers["onLink"];
+  onOpenLink?: ConversationHandlers["onOpenLink"];
 }
 
-export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt }, open: held, defaultOpen = false, onOpenChange, size, onLink }: ReasoningProps) {
+export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt }, open: held, defaultOpen = false, onOpenChange, size, onOpenLink }: ReasoningProps) {
   const words = useWords(), scale = useSize(size), [open, turn] = useFoldable("text", ({ part }) => part === "text", held, defaultOpen, onOpenChange), id = useId(), body = useRef<HTMLDivElement>(null), foot = useRef(true);
   const live = state === "running", took = elapsed(startedAt, endedAt, 0), has = !!text.trim();
   useEffect(() => { const node = body.current; if (live && open && node && foot.current) node.scrollTop = node.scrollHeight; }, [text, live, open]);
@@ -37,6 +37,6 @@ export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt },
       : <p className="du-conversation-reasoning-line">{line}</p>}
     {peek && <p className="du-conversation-reasoning-peek" aria-hidden="true"><span>{peek}</span></p>}
     {has && <Fold open={open} id={id}><Part id="text" ref={body as Ref<HTMLElement | null>} className="du-conversation-reasoning-body" tabIndex={0} role="group" aria-label={words.reasoning.doneUntimed}
-      onScroll={(event: UIEvent<HTMLElement>) => { const node = event.currentTarget; foot.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}><Prose text={text} onLink={onLink} size={scale} /></Part></Fold>}
+      onScroll={(event: UIEvent<HTMLElement>) => { const node = event.currentTarget; foot.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}><Prose text={text} onOpenLink={onOpenLink} size={scale} /></Part></Fold>}
   </div>;
 }

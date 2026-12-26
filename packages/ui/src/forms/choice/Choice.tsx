@@ -77,13 +77,13 @@ export interface SwitchProps extends ControlProps {
   /** 现在不能拨的原因，写在说明的位置 */
   disabledReason?: ReactNode;
   /** 开关放在文字右边（设置页的一行） */
-  trailing?: boolean;
+  side?: boolean;
   className?: string;
 }
 
 /** 拨一下就生效的开关。要一起提交的用 Checkbox。 */
 export function Switch(props: SwitchProps) {
-  const { checked, defaultChecked = false, onChange: onCheckedChange, label, icon, disabledReason, description = disabledReason, trailing, className, ...rest } = props;
+  const { checked, defaultChecked = false, onChange: onCheckedChange, label, icon, disabledReason, description = disabledReason, side, className, ...rest } = props;
   const about = useId();
   const control = useControl({
     ...rest, disabled: disabledReason ? true : rest.disabled, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
@@ -107,10 +107,10 @@ export function Switch(props: SwitchProps) {
   });
   return (
     <label
-      className={cx("du-forms-option-line is-switch", trailing && "is-trailing", control.disabled && "is-disabled", className)}
+      className={cx("du-forms-option-line is-switch", side && "is-trailing", control.disabled && "is-disabled", className)}
       data-size={control.size}
     >
-      <SwitchMark on={now} busy={ahead !== null}>
+      <SwitchMark checked={now} busy={ahead !== null}>
         <input
           {...control.native}
           type="checkbox"

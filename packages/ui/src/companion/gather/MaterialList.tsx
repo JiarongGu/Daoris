@@ -27,13 +27,13 @@ export interface MaterialCardProps extends MaterialActs {
 export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, onLocate, onOpen, className }: MaterialCardProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
-  const { kind, name, from, text, preview, previewAlt, files, scope, state = "ready", problem, progress, takenAt, follow, caution } = material;
+  const { kind, name, from, text, preview, previewAlt, files, scope, state = "ready", error, progress, takenAt, follow, caution } = material;
   const reading = state === "reading" || acting.busy === "refresh";
   const old = state === "stale" || state === "failed";
   const refresh = onRefresh && (() => { void acting.run("refresh", () => onRefresh(material)); });
   const size = materialSize(material, words, words.locale);
   const facts = [words.gather.kinds[kind], scope, size].filter(Boolean).join(" · ");
-  const trouble = acting.problem ?? (state === "failed" ? problem ?? words.gather.failed : state === "stale" ? words.gather.stale : undefined);
+  const trouble = acting.error ?? (state === "failed" ? error ?? words.gather.failed : state === "stale" ? words.gather.stale : undefined);
   const entries: (MenuEntry | false)[] = [
     !!refresh && { id: "refresh", label: words.gather.refresh, icon: <Icon name="refresh" />, disabled: reading, onSelect: refresh },
     !!onFollowChange && { id: "follow", label: words.gather.follow, description: words.gather.followed, checked: follow ?? false, onSelect: () => onFollowChange(material, !follow) },
@@ -62,7 +62,7 @@ export function MaterialCard({ material, onRemove, onRefresh, onFollowChange, on
           <span className="du-companion-material-facts">
             {reading ? `${words.gather.reading}${progress === undefined ? "" : ` ${Math.round(progress * 100)}%`}` : <>{from && <span>{from.title === name ? from.name : sourceName(from)}</span>}<span>{facts}</span>{follow && <span>{words.gather.follow}</span>}</>}
           </span>
-          {trouble && !reading && <InlineMessage tone={state === "failed" || acting.problem ? "danger" : "warning"} className="du-companion-material-note">
+          {trouble && !reading && <InlineMessage tone={state === "failed" || acting.error ? "danger" : "warning"} className="du-companion-material-note">
             {trouble}{state === "stale" && takenAt !== undefined && <> · <Timestamp at={takenAt} /></>}
           </InlineMessage>}
           {caution && !trouble && !reading && <InlineMessage tone="info" live={false} className="du-companion-material-note">{caution}</InlineMessage>}

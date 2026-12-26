@@ -17,7 +17,7 @@ export interface ExportFormat {
   label: string;
   /** 扩展名，不带点。 */
   extension: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   /** 这种格式自己的选项：纸张、清晰度、要不要带备注。 */
   options?: readonly Control[];
@@ -28,7 +28,7 @@ export interface ExportPlace {
   id: string;
   label: string;
   icon?: IconSource;
-  detail?: string;
+  description?: string;
   disabledReason?: string;
 }
 
@@ -44,7 +44,7 @@ export interface ExportRequest {
 export type ExportJob =
   | { status: "running"; label?: string; value?: number }
   | { status: "done"; file: string; bytes?: number; note?: string }
-  | { status: "failed"; problem: string };
+  | { status: "failed"; error: string };
 
 export interface ExportDialogProps {
   open: boolean;
@@ -85,7 +85,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
   }), [format, chosen]);
   const running = job?.status === "running" || act.busy;
   const clean = safeFileName(file);
-  const problem = act.problem ?? (job?.status === "failed" ? job.problem : undefined);
+  const problem = act.error ?? (job?.status === "failed" ? job.error : undefined);
 
   const start = () => {
     if (!format) return;
@@ -114,7 +114,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
         <div>
           {problem && <Callout size="sm" tone="danger">{problem}</Callout>}
           <RadioGroup layout="cards" size="sm" aria-label={t.export.format} value={formatId} disabled={running} onChange={(id) => { setFormat(id); setChecked(false); }}
-            options={formats.map((item) => ({ value: item.id, label: item.label, description: item.detail ?? `.${item.extension}`, icon: item.icon ?? "file", disabledReason: item.disabledReason }))} />
+            options={formats.map((item) => ({ value: item.id, label: item.label, description: item.description ?? `.${item.extension}`, icon: item.icon ?? "file", disabledReason: item.disabledReason }))} />
         </div>
         <div>
           <div className="du-artifacts-control">
@@ -130,7 +130,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
             <div className="du-artifacts-control">
               <span>{t.export.place}</span>
               <NativeSelect block label={t.export.place} value={placeId ?? ""} disabled={running} options={places.filter((place) => !place.disabledReason).map((place) => ({ value: place.id, label: place.label }))} onChange={setPlace} />
-              {places.find((place) => place.id === placeId)?.detail && <p className="du-artifacts-control-help">{places.find((place) => place.id === placeId)?.detail}</p>}
+              {places.find((place) => place.id === placeId)?.description && <p className="du-artifacts-control-help">{places.find((place) => place.id === placeId)?.description}</p>}
             </div>
           )}
           {format?.options && <ControlList controls={format.options} values={options} disabled={running} showMissing={checked}
@@ -145,7 +145,7 @@ export function ExportDialog({ open, onClose, name, formats, places = [], defaul
 export interface SavePlace {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   /** 层级，画成缩进。 */
   depth?: number;
@@ -209,7 +209,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
       footer={<><Button variant="ghost" disabled={act.busy} onClick={onClose}>{t.common.cancel}</Button>
         <Button variant="solid" tone={existing !== undefined && answer === "replace" ? "danger" : "accent"} busy={act.busy} disabled={!clean || !place} onClick={() => void save()}>{existing !== undefined && answer === "replace" ? t.saveAs.replace : t.common.save}</Button></>}>
       <div className="du-artifacts-controls">
-        {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
+        {act.error && <Callout size="sm" tone="danger">{act.error}</Callout>}
         <div className="du-artifacts-control">
           <label htmlFor={id}>{t.export.name}</label>
           <span className="du-artifacts-suffix">
@@ -234,7 +234,7 @@ export function SaveAsDialog({ open, onClose, name, extension, places, defaultPl
               {places.map((item) => (
                 <button key={item.id} type="button" role="radio" data-place={item.id} aria-checked={item.id === place} disabled={act.busy || Boolean(item.disabledReason)} tabIndex={item.id === place ? 0 : -1} title={item.disabledReason}
                   style={{ paddingInlineStart: 8 + (item.depth ?? 0) * 16 }} onClick={() => setPlace(item.id)}>
-                  {renderIcon(item.icon ?? (item.id === place ? "folderOpen" : "folder"), "md")}<span>{item.label}</span>{(item.disabledReason ?? item.detail) && <small>{item.disabledReason ?? item.detail}</small>}
+                  {renderIcon(item.icon ?? (item.id === place ? "folderOpen" : "folder"), "md")}<span>{item.label}</span>{(item.disabledReason ?? item.description) && <small>{item.disabledReason ?? item.description}</small>}
                 </button>
               ))}
             </div>

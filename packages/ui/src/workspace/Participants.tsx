@@ -106,7 +106,7 @@ export function Participants({
             const busy = action.pending === person.id;
             return (
               <li key={person.id} className="du-workspace-participant" aria-busy={busy || undefined}>
-                <PersonLine person={person} tag={person.id === currentUserId ? w.you : undefined} note={person.activity} />
+                <PersonLine person={person} tag={person.id === currentUserId ? w.you : undefined} description={person.activity} />
                 {!readOnly && onDutyChange && duties.length > 0 ? (
                   <MenuButton label={w.dutyOf(person.name, duty?.label ?? w.undecided)} variant="ghost" disabled={busy} entries={duties.map((item) => ({
                       id: item.value,

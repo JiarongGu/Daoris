@@ -20,7 +20,7 @@ export interface CrewWork {
 
 export interface CrewBoardProps {
   title?: string;
-  note?: string;
+  description?: string;
   roles: readonly CrewRole[];
   agents: readonly CrewAgent[];
   /** 排得不妥的地方，写在对应的职责旁边。 */
@@ -38,7 +38,7 @@ export interface CrewBoardProps {
 const replace = (list: readonly string[] | undefined, at: number, id: string) => (list ?? []).map((one, own) => (own === at ? id : one));
 
 /** 一个职责一行：担任者、依次的顶替者、此刻实际在做的人。排得不妥的地方就写在那一行。 */
-export function CrewBoard({ title, note, roles, agents, issues = [], work = [], onChange, onOpenAgent }: CrewBoardProps) {
+export function CrewBoard({ title, description, roles, agents, issues = [], work = [], onChange, onOpenAgent }: CrewBoardProps) {
   const words = useWords(), w = words.crew, act = useAct();
   const [ahead, setAhead] = useState<readonly CrewRole[]>(), shown = act.busy && ahead ? ahead : roles;
   const by = useMemo(() => new Map(agents.map((agent) => [agent.who.id, agent])), [agents]);
@@ -57,14 +57,14 @@ export function CrewBoard({ title, note, roles, agents, issues = [], work = [], 
   const choose = (role: CrewRole, taken: readonly string[], pick: (id: string) => void): MenuEntryList => {
     const line = (agent: CrewAgent): MenuEntry => ({
       id: agent.who.id, label: agent.who.name, disabled: taken.includes(agent.who.id), icon: <ParticipantMark who={agent.who} size="xs" />,
-      description: [agent.who.maker, agent.who.model, agent.limit === "spent" ? words.limits.spent : agent.state === "off" ? w.states.off : agent.detail].filter(Boolean).join(" · "), onSelect: () => pick(agent.who.id),
+      description: [agent.who.maker, agent.who.model, agent.limit === "spent" ? words.limits.spent : agent.state === "off" ? w.states.off : agent.description].filter(Boolean).join(" · "), onSelect: () => pick(agent.who.id),
     });
     const suited = agents.filter((agent) => agent.suits?.includes(role.id)), others = agents.filter((agent) => !suited.includes(agent));
     return [...(suited.length ? [{ type: "label" as const, label: w.suited }, ...suited.map(line)] : []), ...(others.length ? [{ type: "label" as const, label: suited.length ? w.others : w.everyone }, ...others.map(line)] : [])];
   };
 
   return (
-    <Card title={title ?? w.title} note={note} icon="people" flush aside={issues.some((issue) => issue.weight === "must") ? <Badge tone="danger" icon="alert">{w.notReady}</Badge> : <Badge tone="success" icon="check">{w.ready}</Badge>}>
+    <Card title={title ?? w.title} description={description} icon="people" flush actions={issues.some((issue) => issue.weight === "must") ? <Badge tone="danger" icon="alert">{w.notReady}</Badge> : <Badge tone="success" icon="check">{w.ready}</Badge>}>
       {!roles.length ? <Empty art={<Icon name="people" size="xl" />} title={w.none} description={w.noneDetail} /> : (
         <ul className="du-operations-crew">
           {shown.map((role) => {
@@ -116,7 +116,7 @@ export function CrewBoard({ title, note, roles, agents, issues = [], work = [], 
           })}
         </ul>
       )}
-      {act.problem && <div className="du-operations-crew-problem"><Problem onClose={act.clear}>{act.problem}</Problem></div>}
+      {act.error && <div className="du-operations-crew-problem"><Problem onClose={act.clear}>{act.error}</Problem></div>}
     </Card>
   );
 }

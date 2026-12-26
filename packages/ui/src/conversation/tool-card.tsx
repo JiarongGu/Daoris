@@ -43,17 +43,17 @@ export function ToolInput({ input, size }: { input: string | Record<string, unkn
 
 type OnTarget = (target: string) => void;
 
-export function ToolOutputView({ output, live, command, commandPart, size, onOpenTarget, onLink }: { output: ToolOutput; live?: boolean; command?: string; /** 命令那一行是哪一部分，查找靠它找过来。 */ commandPart?: string; size?: ConversationSize; onOpenTarget?: OnTarget; onLink?: ConversationHandlers["onLink"] }): ReactNode {
+export function ToolOutputView({ output, live, command, commandPart, size, onOpenTarget, onOpenLink }: { output: ToolOutput; live?: boolean; command?: string; /** 命令那一行是哪一部分，查找靠它找过来。 */ commandPart?: string; size?: ConversationSize; onOpenTarget?: OnTarget; onOpenLink?: ConversationHandlers["onOpenLink"] }): ReactNode {
   const words = useWords();
   switch (output.type) {
     case "text": return output.text ? <>{(output.omitted ?? 0) > 0 && <p className="du-conversation-tool-note">{words.omitted(output.omitted!)}</p>}<CodeBlock code={output.text} language={output.language} path={output.path} most={18} live={live} size={size} /></>
       : <p className="du-conversation-tool-note">{words.tools.noOutput}</p>;
-    case "terminal": return <TerminalView text={output.text} command={command} commandPart={commandPart} live={live} omitted={output.omitted} size={size} onLink={onLink} />;
+    case "terminal": return <TerminalView text={output.text} command={command} commandPart={commandPart} live={live} omitted={output.omitted} size={size} onOpenLink={onOpenLink} />;
     case "diff": return <DiffView diff={output} size={size} onOpen={onOpenTarget} />;
     case "image": return <img className="du-conversation-tool-picture" src={output.src} alt={output.alt} loading="lazy" />;
     case "custom": return output.render();
     case "links": return <ul className="du-conversation-tool-links">{output.links.map((link, n) => /^https?:/i.test(link.url) && <li key={n}>
-      <a href={link.url} target="_blank" rel="noreferrer noopener" onClick={event => { if (onLink) { event.preventDefault(); onLink(link.url); } }}><b>{link.title}</b><small>{link.url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</small></a>{link.text && <p>{link.text}</p>}
+      <a href={link.url} target="_blank" rel="noreferrer noopener" onClick={event => { if (onOpenLink) { event.preventDefault(); onOpenLink(link.url); } }}><b>{link.title}</b><small>{link.url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</small></a>{link.text && <p>{link.text}</p>}
     </li>)}</ul>;
     case "matches": {
       const files = new Map<string, typeof output.matches>();
@@ -67,10 +67,10 @@ export function ToolOutputView({ output, live, command, commandPart, size, onOpe
   }
 }
 
-export interface ToolCardProps extends Pick<ConversationHandlers, "onStopCall" | "onRetryCall" | "onOpenTarget" | "onLink"> {
+export interface ToolCardProps extends Pick<ConversationHandlers, "onStopCall" | "onRetryCall" | "onOpenTarget" | "onOpenLink"> {
   call: ToolCallData;
   /** `line` 是一组里的一行，`brief` 是会话流里单独的一行小字。这两种没有自己的边框。 */
-  look?: "card" | "line" | "brief";
+  variant?: "card" | "line" | "brief";
   /** `brief` 也写出改了几行。别处不会再说这个文件时用。 */
   counted?: boolean;
   open?: boolean;
@@ -95,23 +95,23 @@ function yieldOf(call: ToolCallData, words: ConversationWords, reading: ReadingW
   }
 }
 
-export const ToolCard = memo(function ToolCard({ call, look = "card", counted, open: held, defaultOpen = false, onOpenChange, size, onStopCall, onRetryCall, onOpenTarget, onLink }: ToolCardProps) {
+export const ToolCard = memo(function ToolCard({ call, variant = "card", counted, open: held, defaultOpen = false, onOpenChange, size, onStopCall, onRetryCall, onOpenTarget, onOpenLink }: ToolCardProps) {
   const words = useWords(), reading = useReadingWords(), scale = useSize(size), id = useId(), own = `call/${call.id}`, stop = useAction(onStopCall), retry = useAction(onRetryCall);
-  const { kind, target, state, problem, exitCode, delta, startedAt, endedAt, input } = call, live = state === "running", out = outputs(call), command = kind === "command";
+  const { kind, target, state, error, exitCode, delta, startedAt, endedAt, input } = call, live = state === "running", out = outputs(call), command = kind === "command";
   // Its name and what went wrong are read without opening it. Gone to as a whole, it opens.
   const [open, turn] = useFoldable(own, ({ part, text }) => part === own ? !text : part !== `${own}/problem` && ofCall(part, call.id), held, defaultOpen, onOpenChange);
   // A command stands over its own output, so it is not said again as an input.
   const said = input !== undefined && !(command && out.some(({ type }) => type === "terminal")) && !(typeof input === "object" && !Object.keys(input).length);
-  const more = said || out.length > 0 || state === "failed" && !!problem && problem.length > 120, failure = problem ?? (state === "failed" && exitCode !== undefined ? words.tools.exit(exitCode) : state === "refused" ? words.tools.refused : undefined);
+  const more = said || out.length > 0 || state === "failed" && !!error && error.length > 120, failure = error ?? (state === "failed" && exitCode !== undefined ? words.tools.exit(exitCode) : state === "refused" ? words.tools.refused : undefined);
   const got = yieldOf(call, words, reading);
   const line = <>
-    {(look !== "brief" || state !== "done" && state !== "queued" && !live) && <span className="du-conversation-tool-icon">{look === "card" || state === "done" || state === "queued" ? <Icon name={icons[kind]} /> : <StateMark state={state} size="md" />}</span>}
+    {(variant !== "brief" || state !== "done" && state !== "queued" && !live) && <span className="du-conversation-tool-icon">{variant === "card" || state === "done" || state === "queued" ? <Icon name={icons[kind]} /> : <StateMark state={state} size="md" />}</span>}
     <span className="du-conversation-tool-words" data-part={own}><span className={live ? "du-conversation-shimmer" : undefined}>{actWords(call, words)}</span><Target call={call} /></span>
-    {got && <span className="du-conversation-tool-got">{got}</span>}{delta && (look !== "brief" || counted) && <Delta {...delta} />}{(look !== "brief" || live) && <Elapsed from={startedAt} to={endedAt} live={live} />}
-    {look === "card" && state !== "done" && <StateMark state={state} />}
+    {got && <span className="du-conversation-tool-got">{got}</span>}{delta && (variant !== "brief" || counted) && <Delta {...delta} />}{(variant !== "brief" || live) && <Elapsed from={startedAt} to={endedAt} live={live} />}
+    {variant === "card" && state !== "done" && <StateMark state={state} />}
   </>;
-  const brief = look === "brief" || undefined;
-  return <div className="du-conversation du-conversation-tool" data-look={look} data-state={state} data-size={scale} data-open={open && more || undefined}>
+  const brief = variant === "brief" || undefined;
+  return <div className="du-conversation du-conversation-tool" data-variant={variant} data-state={state} data-size={scale} data-open={open && more || undefined}>
     <div className="du-conversation-tool-head">
       {more ? <button type="button" className="du-conversation-tool-line" data-brief={brief} aria-expanded={open} aria-controls={id} aria-label={words.list([actWords(call, words), ...target ? [target] : [], ...state === "done" ? [] : [state === "refused" ? words.tools.refused : words.states[state]]])}
         onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <div className="du-conversation-tool-line" data-brief={brief}>{line}</div>}
@@ -120,11 +120,11 @@ export const ToolCard = memo(function ToolCard({ call, look = "card", counted, o
       {target && onOpenTarget && !command && kind !== "search" && kind !== "agent" && state === "done" && kind !== "delete" && <IconButton size="xs" icon={kind === "web" ? "link" : "eye"} label={kind === "web" ? words.open : words.tools.file} className="du-conversation-tool-open" onClick={() => onOpenTarget(target, call.id)} />}
     </div>
     {failure && (state === "failed" || state === "refused" || state === "stopped") && <p className="du-conversation-tool-failure" data-part={`${own}/problem`} data-open={open || undefined}>{failure}</p>}
-    <Problem>{stop.problem ?? retry.problem}</Problem>
+    <Problem>{stop.error ?? retry.error}</Problem>
     {more && <Fold open={open} id={id}><div className="du-conversation-tool-body">
       {said && <section><h5 data-du-skip>{words.tools.input}<CopyButton size="xs" value={() => typeof input === "string" ? input : JSON.stringify(input, null, 2)} /></h5><Part id={`${own}/input`}><ToolInput input={input!} size={scale} /></Part></section>}
       {out.map((output, n) => <Part as="section" id={`${own}/output/${n}`} key={n}>{said && n === 0 && <h5 data-du-skip>{words.tools.output}</h5>}
-        <ToolOutputView output={output} size={scale} live={live && n === out.length - 1} command={command && output.type === "terminal" ? typeof input === "string" ? input : target : undefined} commandPart={`${own}/input`} onOpenTarget={onOpenTarget && (path => onOpenTarget(path, call.id))} onLink={onLink} /></Part>)}
+        <ToolOutputView output={output} size={scale} live={live && n === out.length - 1} command={command && output.type === "terminal" ? typeof input === "string" ? input : target : undefined} commandPart={`${own}/input`} onOpenTarget={onOpenTarget && (path => onOpenTarget(path, call.id))} onOpenLink={onOpenLink} /></Part>)}
     </div></Fold>}
   </div>;
 });
@@ -164,7 +164,7 @@ export function WorkLine({ said, failed = 0, open, controls, onTurn, children }:
   </button>;
 }
 
-export interface ToolGroupProps extends Pick<ToolCardProps, "open" | "defaultOpen" | "size" | "onStopCall" | "onRetryCall" | "onOpenTarget" | "onLink"> { work: WorkData; /** 外面已经有一行说过它做了什么，只列出每一次。 */ bare?: boolean;
+export interface ToolGroupProps extends Pick<ToolCardProps, "open" | "defaultOpen" | "size" | "onStopCall" | "onRetryCall" | "onOpenTarget" | "onOpenLink"> { work: WorkData; /** 外面已经有一行说过它做了什么，只列出每一次。 */ bare?: boolean;
   /** 收起时，改过的文件也各占一行，点开就地看改动。回复末尾已经列出文件时关掉。 */
   files?: boolean;
   /** 这一轮还在进行，而且后面还没有别的内容。 */
@@ -174,7 +174,7 @@ export interface ToolGroupProps extends Pick<ToolCardProps, "open" | "defaultOpe
   /** 审阅一个文件的改动。 */
   onOpenChange?: ConversationHandlers["onOpenChange"] }
 
-type Acts = Pick<ToolCardProps, "onStopCall" | "onRetryCall" | "onOpenTarget" | "onLink">;
+type Acts = Pick<ToolCardProps, "onStopCall" | "onRetryCall" | "onOpenTarget" | "onOpenLink">;
 
 const most = 40, alike = 4;
 const looking = new Set<ToolKind>(["read", "search", "web"]);
@@ -196,11 +196,11 @@ const shortName = (target: string) => target.split(/[\\/]/).filter(Boolean).at(-
 
 function Bundle({ calls, size, ...acts }: Acts & { calls: ToolCallData[]; size: ConversationSize }) {
   const words = useWords(), id = useId(), [open, turn] = useFoldable(`bundle/${calls[0]!.id}`, ({ part }) => calls.some(({ id }) => ofCall(part, id))), names = [...new Set(calls.flatMap(({ target }) => target ? [shortName(target)] : []))];
-  return <div className="du-conversation-tool" data-look="line" data-bundle data-open={open || undefined}>
+  return <div className="du-conversation-tool" data-variant="line" data-bundle data-open={open || undefined}>
     <div className="du-conversation-tool-head"><button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>
       <span className="du-conversation-tool-icon"><Icon name={icons[calls[0]!.kind]} /></span><span className="du-conversation-tool-words"><span>{workSummary(calls, words)}</span>{!open && names.length > 0 && <span title={names.join("\n")}>{words.list(names)}</span>}</span>
       <span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button></div>
-    <Fold open={open} id={id}><div className="du-conversation-work-lines">{calls.map(call => <ToolCard key={call.id} call={call} look="line" size={size} {...acts} />)}</div></Fold>
+    <Fold open={open} id={id}><div className="du-conversation-work-lines">{calls.map(call => <ToolCard key={call.id} call={call} variant="line" size={size} {...acts} />)}</div></Fold>
   </div>;
 }
 
@@ -222,20 +222,20 @@ function touchedIn(calls: readonly ToolCallData[]): Touched[] {
 const never = () => false, nameOfFile = (path: string) => `file/${path}`;
 
 /** 改过的一个文件：点开就地看这几次改动，右边的按钮到旁边去审阅。 */
-function FileLine({ file: { path, calls, added, removed }, size, onOpenTarget, onOpenChange, onLink }: { file: Touched; size: ConversationSize } & Pick<ToolGroupProps, "onOpenTarget" | "onOpenChange" | "onLink">) {
+function FileLine({ file: { path, calls, added, removed }, size, onOpenTarget, onOpenChange, onOpenLink }: { file: Touched; size: ConversationSize } & Pick<ToolGroupProps, "onOpenTarget" | "onOpenChange" | "onOpenLink">) {
   const words = useWords(), reading = useReadingWords(), id = useId(), [open, turn] = useFoldable(nameOfFile(path), never), last = calls.at(-1)!, name = shortName(path), folder = path.slice(0, path.length - name.length).replace(/[\\/]$/, "");
   const shown = calls.flatMap(call => outputs(call).map((output, n) => ({ key: `${call.id}/${n}`, call, output }))), more = shown.length > 0, review = onOpenChange && (() => onOpenChange(path, last.id)), several = Math.max(...calls.map(({ files = 1 }) => files));
   const line = <><span className="du-conversation-tool-icon"><Icon name={icons[last.kind === "delete" ? "delete" : calls[0]!.kind]} /></span>
     <span className="du-conversation-tool-words" title={path}><span>{name}</span>{folder && <span>{folder}</span>}</span>{several > 1 && <span className="du-conversation-tool-got">{reading.among(several)}</span>}<Delta added={added} removed={removed} /></>;
-  return <li className="du-conversation-tool" data-look="line" data-file data-open={open && more || undefined}>
+  return <li className="du-conversation-tool" data-variant="line" data-file data-open={open && more || undefined}>
     <div className="du-conversation-tool-head">{more ? <button type="button" className="du-conversation-tool-line" aria-expanded={open} aria-controls={id} onClick={turn}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button>
       : review ? <button type="button" className="du-conversation-tool-line" onClick={review}>{line}</button> : <div className="du-conversation-tool-line">{line}</div>}
       {more && review && <IconButton size="xs" icon="diff" label={words.list([reading.review, name])} hint={reading.review} onClick={review} />}</div>
-    {more && <Fold open={open} id={id}><div className="du-conversation-tool-body">{shown.map(({ key, call, output }) => <ToolOutputView key={key} output={output} size={size} onOpenTarget={onOpenTarget && (target => onOpenTarget(target, call.id))} onLink={onLink} />)}</div></Fold>}
+    {more && <Fold open={open} id={id}><div className="du-conversation-tool-body">{shown.map(({ key, call, output }) => <ToolOutputView key={key} output={output} size={size} onOpenTarget={onOpenTarget && (target => onOpenTarget(target, call.id))} onOpenLink={onOpenLink} />)}</div></Fold>}
   </li>;
 }
 
-function FileLines({ files, size, ...acts }: { files: Touched[]; size: ConversationSize } & Pick<ToolGroupProps, "onOpenTarget" | "onOpenChange" | "onLink">) {
+function FileLines({ files, size, ...acts }: { files: Touched[]; size: ConversationSize } & Pick<ToolGroupProps, "onOpenTarget" | "onOpenChange" | "onOpenLink">) {
   const words = useWords(), reading = useReadingWords(), [all, showAll] = useFoldable("files", never), shown = all || files.length <= touchedMost + 1 ? files : files.slice(0, touchedMost);
   return <ul className="du-conversation-work-files" aria-label={reading.changed}>{shown.map(file => <FileLine key={file.path} file={file} size={size} {...acts} />)}
     {shown.length < files.length && <li><button type="button" className="du-conversation-work-more" onClick={showAll}>{words.showMore(files.length - shown.length)}</button></li>}</ul>;
@@ -262,14 +262,14 @@ export function ToolGroup({ work: { calls }, bare, files, going, open: held, def
   const roving = useRoving({ selector: "button.du-conversation-tool-line:not([inert] *)", orientation: "vertical", loop: false });
   if (!calls.length) return null;
   // Opened while it was the only one, it is still being read when the next one begins, so the line that then stands for all of them is open as well.
-  if (calls.length === 1) return <ToolCard call={calls[0]!} look={bare ? "line" : "brief"} counted={files} size={scale} open={held} defaultOpen={defaultOpen} onOpenChange={next => { if (next !== open) turn(); }} {...acts} />;
+  if (calls.length === 1) return <ToolCard call={calls[0]!} variant={bare ? "line" : "brief"} counted={files} size={scale} open={held} defaultOpen={defaultOpen} onOpenChange={next => { if (next !== open) turn(); }} {...acts} />;
   const shown = all ? calls : calls.slice(-most), lines = <div className="du-conversation-work-lines">
     {shown.length < calls.length && <button type="button" className="du-conversation-work-more" onClick={showAll}>{words.showMore(calls.length - shown.length)}</button>}
-    {bundled(shown, left).map(one => Array.isArray(one) ? <Bundle key={`bundle/${one[0]!.id}`} calls={one} size={scale} {...acts} /> : <ToolCard key={one.id} call={one} look="line" size={scale} {...acts} />)}
+    {bundled(shown, left).map(one => Array.isArray(one) ? <Bundle key={`bundle/${one[0]!.id}`} calls={one} size={scale} {...acts} /> : <ToolCard key={one.id} call={one} variant="line" size={scale} {...acts} />)}
   </div>;
   if (bare) return <div className="du-conversation du-conversation-work" data-size={scale} data-bare onKeyDown={roving}>{lines}</div>;
   // One whose effect nobody knows stays in sight as well, whatever was done after it.
-  const { standing } = troubleIn(calls), wrong = calls.filter(call => standing.includes(call) || call.state === "stopped" && !!call.problem), done = workSummary(calls, words);
+  const { standing } = troubleIn(calls), wrong = calls.filter(call => standing.includes(call) || call.state === "stopped" && !!call.error), done = workSummary(calls, words);
   // A change that is open for reading stays where it is when the reply takes over the list of its files.
   const touched = touchedIn(calls).filter(({ path }) => files || left(nameOfFile(path)));
   return <div className="du-conversation du-conversation-work" data-size={scale} data-live={running ? true : undefined} data-open={open || undefined} onKeyDown={roving}>
@@ -279,8 +279,8 @@ export function ToolGroup({ work: { calls }, bare, files, going, open: held, def
       <span className="du-conversation-tool-got">{done || reading.step(calls.length)}</span><Elapsed from={calls[0]!.startedAt} live />
     </>}</WorkLine>
     {/* What went wrong and still stands is not hidden by a fold. */}
-    {!open && wrong.length > 0 && <div className="du-conversation-work-lines">{wrong.slice(-3).map(call => <ToolCard key={call.id} call={call} look="line" size={scale} {...acts} />)}</div>}
-    {!open && touched.length > 0 && <FileLines files={touched} size={scale} onOpenChange={onOpenChange} onOpenTarget={acts.onOpenTarget} onLink={acts.onLink} />}
+    {!open && wrong.length > 0 && <div className="du-conversation-work-lines">{wrong.slice(-3).map(call => <ToolCard key={call.id} call={call} variant="line" size={scale} {...acts} />)}</div>}
+    {!open && touched.length > 0 && <FileLines files={touched} size={scale} onOpenChange={onOpenChange} onOpenTarget={acts.onOpenTarget} onOpenLink={acts.onOpenLink} />}
     <Fold open={open} id={id}>{lines}</Fold>
   </div>;
 }

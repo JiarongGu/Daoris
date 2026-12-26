@@ -25,12 +25,12 @@ export const usualRule = (tool: ConnectorTool): ToolRule => (tool.effect === "wr
 export function ToolAccess({ tools, value, onChange, fallback = usualRule, granted, scopes = [] }: ToolAccessProps) {
   const w = useAccessWords().tools, [query, setQuery] = useState(""), text = query.trim().toLocaleLowerCase();
   const ruleOf = (tool: ConnectorTool) => value[tool.id] ?? fallback(tool);
-  const shown = tools.filter((tool) => !text || `${tool.name} ${tool.detail ?? ""}`.toLocaleLowerCase().includes(text));
+  const shown = tools.filter((tool) => !text || `${tool.name} ${tool.description ?? ""}`.toLocaleLowerCase().includes(text));
   const options = rules.map((rule) => ({ value: rule, label: w[rule] }));
   return (
     <div className="du-identity-tools">
       {tools.length > 8 && <SearchField label={w.search} value={query} onChange={setQuery} />}
-      {shown.length === 0 && <Empty size="line" title={w.none} />}
+      {shown.length === 0 && <Empty layout="line" title={w.none} />}
       {(["read", "write"] as const).map((effect) => {
         const list = shown.filter((tool) => (tool.effect ?? "read") === effect), free = list.filter((tool) => !tool.managed), found = new Set(free.map(ruleOf));
         return list.length > 0 && (
@@ -46,7 +46,7 @@ export function ToolAccess({ tools, value, onChange, fallback = usualRule, grant
                 const lack = granted && tool.scopes?.filter((id) => !granted.includes(id));
                 return (
                   <li key={tool.id}>
-                    <div><span>{tool.name}</span>{tool.detail && <small>{tool.detail}</small>}{!!lack?.length && <small data-tone="warning">{w.lacks(lack.map((id) => scopes.find((scope) => scope.id === id)?.title ?? id))}</small>}</div>
+                    <div><span>{tool.name}</span>{tool.description && <small>{tool.description}</small>}{!!lack?.length && <small data-tone="warning">{w.lacks(lack.map((id) => scopes.find((scope) => scope.id === id)?.title ?? id))}</small>}</div>
                     {tool.managed && <ManagedMark managed={tool.managed} />}
                     <Segmented size="sm" aria-label={w.ruleOf(tool.name)} value={ruleOf(tool)} options={options} disabled={!onChange || !!tool.managed} onChange={(rule: ToolRule) => onChange?.({ ...value, [tool.id]: rule })} />
                   </li>

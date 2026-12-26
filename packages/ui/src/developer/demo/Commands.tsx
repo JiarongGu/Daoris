@@ -82,7 +82,7 @@ export function Commands() {
   const shell = useShell(() => [past("git status", "On branch feature/keep-progress\nnothing to commit, working tree clean", 0, 90), past("pnpm test", testLog, 1, 3410)]);
   const fresh = useShell(() => []);
   const shared = {
-    size: size === "large" ? "medium" as const : "small" as const, cwd: "/work/shelf",
+    size: size === "lg" ? "md" as const : "sm" as const, cwd: "/work/shelf",
     onOpenFile: (place: Parameters<typeof placeText>[0]) => report(`打开 ${placeText(place)}`),
     onExpand: (run: CommandRun) => { setWhole(run); report(`单独看 ${run.command} 的输出`); },
   };
@@ -125,7 +125,7 @@ const states: { state: CommandState; command: string; purpose?: string; output?:
   { state: "done", command: "for name in src/*/; do\n  echo \"$name\"\n  wc -l \"$name\"*.ts | tail -1\ndone", purpose: "数一数每个目录多少行", output: "src/reader/\n  412 total\nsrc/shelf/\n  655 total", took: 140 },
 ];
 
-function Cards({ size, onOpenFile }: { size: "small" | "medium"; onOpenFile: (place: Parameters<typeof placeText>[0]) => void }) {
+function Cards({ size, onOpenFile }: { size: "sm" | "md"; onOpenFile: (place: Parameters<typeof placeText>[0]) => void }) {
   const report = useReport();
   const [now] = useState(() => Date.now());
   const [over, setOver] = useState<Readonly<Record<number, CommandState>>>({});

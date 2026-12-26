@@ -122,8 +122,8 @@ const writing = (entry: string, version: number, facts: Facts, since: number, pa
 const closings: Record<string, string> = { early: "21:50 停止服务，22:00 关门", full: "22:00 停止服务并关门" };
 const askClosing: Beat = expand("proposal", desk => desk.facts.closing || talkOf(desk, "proposal").entries.some(({ id }) => id === "p-q") ? [] : [
   put("proposal", { id: "p-q", kind: "question", question: {
-    id: "p-q", from: writer, title: "闭馆时间写几点？", state: "waiting", open: true, delegable: true, detail: "十点整关门，走到车站是 22:08，赶不上 22:05 的末班车。",
-    options: [{ id: "early", label: closings.early!, detail: "收拾好就走，22:03 能到车站", recommended: true }, { id: "full", label: closings.full!, detail: "时间好记，末班车另外和公交公司商量" }],
+    id: "p-q", from: writer, title: "闭馆时间写几点？", state: "waiting", open: true, delegable: true, description: "十点整关门，走到车站是 22:08，赶不上 22:05 的末班车。",
+    options: [{ id: "early", label: closings.early!, description: "收拾好就走，22:03 能到车站", recommended: true }, { id: "full", label: closings.full!, description: "时间好记，末班车另外和公交公司商量" }],
   } }),
   tell("proposal", "建议书有一处要你定", "闭馆时间写几点", "建议书/闭馆"),
 ]);
@@ -298,12 +298,12 @@ export function firstDesk(): Desk {
 
   const proposal = [
     at(96, message("p-1", me, "试点下周到期，周四要给馆长一页建议：晚上十点还开不开，开哪几天。客流、访谈、费用都有人在做，你来汇总。每个数都要能点回出处。")),
-    at(95, { id: "p-h1", kind: "handoff", handoff: { id: "p-h1", from: writer, to: counter, title: "核对十一周的闸机客流", state: "returned", at: ago(95), endedAt: ago(61), items: [{ id: "1", kind: "file", label: "客流/汇总 第 1 版", detail: "55 晚，按晚上和时段分" }], outcome: `55 晚都对过。九点后还在馆的人里，[周五、周六占 ${share}](客流/汇总@1)。第六周东门离线，还在补。` } }),
+    at(95, { id: "p-h1", kind: "handoff", handoff: { id: "p-h1", from: writer, to: counter, title: "核对十一周的闸机客流", state: "returned", at: ago(95), endedAt: ago(61), items: [{ id: "1", kind: "file", label: "客流/汇总 第 1 版", description: "55 晚，按晚上和时段分" }], outcome: `55 晚都对过。九点后还在馆的人里，[周五、周六占 ${share}](客流/汇总@1)。第六周东门离线，还在补。` } }),
     at(94, { id: "p-h2", kind: "handoff", handoff: { id: "p-h2", from: writer, to: listener, title: `访谈 ${readers.length} 位夜间读者`, state: "returned", at: ago(94), endedAt: ago(48), items: [{ id: "1", kind: "file", label: "访谈/原话" }, { id: "2", kind: "file", label: "访谈/名单" }], outcome: "都整理好了。最要紧的四段[一字不改地摘了出来](访谈/原话)，标着谁、什么时候、在哪里说的。" } }),
     at(44, work("p-w1", writer, [read("p-r1", "客流/汇总 第 1 版", `九点后平均每晚 ${whole(flowFacts(1).average)} 人，周五、周六占 ${share}`, ago(44)), read("p-r2", "访谈/原话", voices.map(voice => `${readerName(voice.id)}：${voice.text}`).join("\n"), ago(43)), { ...writeCall(1, one, ago(42)), endedAt: ago(40) }])),
     at(40, message("p-a1", writer, `第 1 版写好了。我的建议是**周五、周六继续开到十点，其余三晚恢复九点闭馆**：\n\n- 九点以后还在馆里的人，[${share} 集中在这两晚](客流/汇总@1)。\n- 上班的人和带孩子的家长只有这时候来得了，比如[读者 07](访谈/07)。\n- 费用还没有数，那一节先空着。`)),
     at(3, message("p-2", me, "费用也要写进去。读者那一节别转述，直接用原话，写清楚是谁、什么时候说的。")),
-    at(3, { id: "p-h3", kind: "handoff", handoff: { id: "p-h3", from: writer, to: teller, title: "算一年要花多少", state: "working", at: ago(3), reason: "五晚全开和只开两晚都算，再摊到每人次。", items: [{ id: "1", kind: "file", label: "客流/汇总 第 1 版" }, { id: "2", kind: "open", label: "九点以后由谁值守", detail: "算筹在那边等你回答" }] } }),
+    at(3, { id: "p-h3", kind: "handoff", handoff: { id: "p-h3", from: writer, to: teller, title: "算一年要花多少", state: "working", at: ago(3), reason: "五晚全开和只开两晚都算，再摊到每人次。", items: [{ id: "1", kind: "file", label: "客流/汇总 第 1 版" }, { id: "2", kind: "open", label: "九点以后由谁值守", description: "算筹在那边等你回答" }] } }),
     at(0.4, work("p-w2", writer, [read("p-r3", "访谈/原话", voices.map(voice => `${readerName(voice.id)}：${voice.text}`).join("\n"), since - 3000), read("p-r4", "访谈/名单", `${readers.length} 位，其中 ${endsReaders} 位常在周五或周六来`, since - 1500), writeCall(2, two, since, half)])),
   ];
   const flow = [
@@ -328,7 +328,7 @@ export function firstDesk(): Desk {
   const cost = [
     at(3, message("c-1", me, "按试点的开法算一年要花多少。五晚全开和只开周五、周六都算，再摊到每人次。")),
     at(2.8, work("c-w", teller, [read("c-r1", "客流/汇总 第 1 版", `九点后平均每晚 ${tenth(flowFacts(1).average)} 人`, ago(2.8)), read("c-r2", "值班单价/今年.csv", "项目,每晚\n馆员晚班,180 元\n外包保安,128 元\n保洁,60 元\n照明和空调,95 元", ago(2.7))])),
-    at(2.5, { id: "c-q", kind: "question", question: { id: "c-q", from: teller, title: "九点以后由谁值守？", state: "waiting", delegable: true, detail: "费用的大头是人，三种做法差得不少。保洁和水电都已经算在里面。", options: ways.map(({ id, label, detail }, n) => ({ id, label, detail, recommended: n === 0 })) } }),
+    at(2.5, { id: "c-q", kind: "question", question: { id: "c-q", from: teller, title: "九点以后由谁值守？", state: "waiting", delegable: true, description: "费用的大头是人，三种做法差得不少。保洁和水电都已经算在里面。", options: ways.map(({ id, label, detail }, n) => ({ id, label, description: detail, recommended: n === 0 })) } }),
   ];
   const brief = (id: string, lead: Participant, minutes: number, ask: string, done: string) => [at(minutes + 6, message(`${id}-1`, me, ask)), at(minutes, message(`${id}-2`, lead, done))];
 

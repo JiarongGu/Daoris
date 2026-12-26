@@ -87,7 +87,7 @@ function Reply({ group, latest }: { group: OutputGroup; latest: boolean }) {
         {turn && handlers.onReveal && <span className="du-outputs-acts"><IconButton size="xs" icon="chat" label={words.reveal} busy={act.busy === "reveal"}
           onClick={() => void act.run("reveal", async () => { if (!await reveal({ ...first, entry: turn.id, call: undefined })) throw new Error(words.notLoaded); })} /></span>}</span>
       </div>
-      {act.problem && <InlineMessage tone="danger" className="du-outputs-problem">{act.problem}</InlineMessage>}
+      {act.error && <InlineMessage tone="danger" className="du-outputs-problem">{act.error}</InlineMessage>}
       {open && <OutputRows of={process} most={STEPS} last />}
     </li>
   );

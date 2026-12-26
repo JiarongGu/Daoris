@@ -113,7 +113,7 @@ test("a search keeps up with new lines, starts from what is being read and can l
   read.open(0);
   assert.equal(read.rows.count, 57);
   read.ask({ text: "(", regex: true });
-  assert.ok(read.finder.problem);
+  assert.ok(read.finder.error);
   read.find(false);
   assert.equal(read.rows.count, 102);
 });

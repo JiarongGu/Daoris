@@ -20,16 +20,16 @@ export interface LineAction {
   onSelect: (lines: readonly LineRange[], text: string) => void;
 }
 
-export function PickedBar({ count, missed, copied, actions, onAct, onClear }: {
+export function PickedBar({ count, missed, copied, actions, onAction, onClear }: {
   count: number; /** 选区跨过、但没有内容可带的行。 */ missed?: { count?: number };
-  copied: () => string; actions: readonly LineAction[]; onAct: (action: LineAction) => void; onClear: () => void;
+  copied: () => string; actions: readonly LineAction[]; onAction: (action: LineAction) => void; onClear: () => void;
 }) {
   const words = useWords();
   return (
     <div className="du-developer-picked" role="toolbar" aria-label={words.pickedActions}>
       <span role="status">{words.pickedCount(count)}{missed && <>{" "}<small>{words.pickedMissed(missed.count)}</small></>}</span>
       <CopyButton size="xs" value={copied} label={words.copySelected} />
-      {actions.map((action) => <Button key={action.id} size="xs" variant="soft" icon={action.icon} disabled={action.disabled} onClick={() => onAct(action)}>{action.label}</Button>)}
+      {actions.map((action) => <Button key={action.id} size="xs" variant="soft" icon={action.icon} disabled={action.disabled} onClick={() => onAction(action)}>{action.label}</Button>)}
       <IconButton size="xs" icon="close" label={words.clearPicked} onClick={onClear} />
     </div>
   );

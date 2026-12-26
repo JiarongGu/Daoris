@@ -13,7 +13,7 @@
 
 /* ---- 控制 ---- */
 .du-operations-controls { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--du-space-2); }
-.du-operations-controls[data-look="compact"] { flex-wrap: nowrap; gap: 0; }
+.du-operations-controls[data-variant="compact"] { flex-wrap: nowrap; gap: 0; }
 
 /* ---- 列表 ---- */
 .du-operations-runs { container: du-operations-runs / inline-size; position: relative; }

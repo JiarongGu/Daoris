@@ -74,7 +74,7 @@ export interface DictationPanelProps {
 /** 听写时占住输入框里文字的位置。 */
 export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, onResume, onFinish, onRetry, autoFocus = true }: DictationPanelProps) {
   const words = usePromptWords();
-  const { phase, text, partial, problem, problemText } = state;
+  const { phase, text, partial, error, problemText } = state;
   const live = phase === "listening";
   const now = useNow(state.since === undefined ? 0 : 250);
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +99,7 @@ export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, on
     <div ref={root} role="group" tabIndex={-1} aria-label={words.voice.dictate} className="du-prompt-dictation" data-phase={phase} onKeyDown={keys}>
       <div ref={script} className="du-prompt-dictation-text" aria-live="polite">
         {all ? <><span>{text}</span>{partial && <span data-partial="">{joinSpeech(text, partial).slice(text.length)}</span>}</> : phase === "failed" ? null : <span data-partial="">{live ? words.voice.listening : words.voice.phases[phase]}</span>}
-        {phase === "failed" && <p role="alert"><Icon name="alert" size="md" />{problemText ?? words.voice.problems[problem ?? "other"]}</p>}
+        {phase === "failed" && <p role="alert"><Icon name="alert" size="md" />{problemText ?? words.voice.problems[error ?? "other"]}</p>}
       </div>
       <div className="du-prompt-dictation-bar">
         <IconButton size="sm" icon="close" label={words.voice.discard} shortcut="esc" onClick={onDiscard} />

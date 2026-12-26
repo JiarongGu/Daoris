@@ -45,7 +45,7 @@ export function ReplyOutputs({ turn, most = 4 }: ReplyOutputsProps) {
             <ChangeCount named added={changed.reduce((sum, { added }) => sum + added, 0)} removed={changed.reduce((sum, { removed }) => sum + removed, 0)} onReview={() => open(review.id)} /></header>
         )}
         <ul><Few all={lines} most={most} keep={({ item }) => isLive(item) || isTrouble(item)} beside={<TextButton tone="neutral" icon="panelRight" onClick={() => list({ turn, section: "delivery" })}>{words.allBeside(lines.length)}</TextButton>}>
-          {(one) => <OutputRow key={bundleKey(one)} of={one} look="reply" apart={apart.get(bundleKey(one))} onSteps={steps ? () => list({ turn, section: "process" }) : undefined} />}
+          {(one) => <OutputRow key={bundleKey(one)} of={one} variant="reply" apart={apart.get(bundleKey(one))} onSteps={steps ? () => list({ turn, section: "process" }) : undefined} />}
         </Few></ul>
       </div>
     </section>

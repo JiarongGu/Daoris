@@ -51,7 +51,7 @@ type Words = NonNullable<ReturnType<typeof words>>;
 
 function Writing({ value, inline, visit, leads }: DisplayDrawing<Words>) {
   if (inline) return <InlineMarkdown text={value.text} />;
-  return <Markdown text={value.text} scale={0.875} measure="full" headingShift={3} onLink={(href, event) => { if (leads(href)) { event.preventDefault(); visit(href); } }} />;
+  return <Markdown text={value.text} scale={0.875} measure="full" headingShift={3} onOpenLink={(href, event) => { if (leads(href)) { event.preventDefault(); visit(href); } }} />;
 }
 
 function Patch({ value }: DisplayDrawing<Words>) {
@@ -59,7 +59,7 @@ function Patch({ value }: DisplayDrawing<Words>) {
     const found = parsePatch(value.text);
     return found.length > 0 || !value.file ? found : parsePatch(`--- a/${value.file}\n+++ b/${value.file}\n${value.text}`);
   }, [value]);
-  return <Stack gap={3}>{files.map((file) => <DiffFile key={file.id} file={file} size="small" />)}</Stack>;
+  return <Stack gap={3}>{files.map((file) => <DiffFile key={file.id} file={file} size="sm" />)}</Stack>;
 }
 
 interface Line { key: string; cells: DisplayCell[]; to?: string }
@@ -106,7 +106,7 @@ function Branches({ value, visit, leads }: DisplayDrawing<Twig[]>) {
     });
     return { nodes: grow(value, ""), open: unfolded };
   }, [value]);
-  return <Tree label="层级" nodes={nodes} defaultExpanded={open} selectionMode="none" size="sm" guides onActivate={(node) => { if (leads(node.data?.to)) visit(node.data.to); }} />;
+  return <Tree label="层级" nodes={nodes} defaultOpen={open} selectionMode="none" size="sm" guides onOpen={(node) => { if (leads(node.data?.to)) visit(node.data.to); }} />;
 }
 
 interface Moment { at: string; title: string; text?: string; tone: Tone; to?: string }
@@ -126,17 +126,17 @@ function Items({ value, visit, leads }: DisplayDrawing<Entry[]>) {
     leading: entry.tone === "neutral" ? undefined : <Badge size="sm" dot tone={entry.tone}>{entry.tone === "success" ? "好" : entry.tone === "danger" ? "急" : "留意"}</Badge>,
     meta: entry.aside === undefined ? undefined : <DisplayValue value={entry.aside} />,
   }));
-  return <List label="清单" items={items} selectionMode="none" activateOnPress onActivate={(item) => { if (leads(item.data?.to)) visit(item.data.to); }} />;
+  return <List label="清单" items={items} selectionMode="none" activateOnPress onOpen={(item) => { if (leads(item.data?.to)) visit(item.data.to); }} />;
 }
 
 /* ---------- 种类到画法。放在模块里，引用不变 ---------- */
 
 export const standard: Record<string, DisplayRenderer<any>> = {
   text: draw({ read: words, Draw: Writing }),
-  document: draw({ read: words, Draw: (drawing) => /\.(?:md|markdown)$/iu.test(drawing.value.file ?? "") ? <Writing {...drawing} /> : <CodeBlock value={drawing.value.text} path={drawing.value.file} lineNumbers size="small" /> }),
-  code: draw({ read: words, Draw: ({ value }) => <CodeBlock value={value.text} language={value.language} title={value.title} size="small" /> }),
+  document: draw({ read: words, Draw: (drawing) => /\.(?:md|markdown)$/iu.test(drawing.value.file ?? "") ? <Writing {...drawing} /> : <CodeBlock value={drawing.value.text} path={drawing.value.file} lineNumbers size="sm" /> }),
+  code: draw({ read: words, Draw: ({ value }) => <CodeBlock value={value.text} language={value.language} title={value.title} size="sm" /> }),
   diff: draw({ read: words, Draw: Patch }),
-  log: draw({ read: words, Draw: ({ value }) => <TerminalView text={value.text} title={value.title} fit={10} size="small" /> }),
+  log: draw({ read: words, Draw: ({ value }) => <TerminalView text={value.text} title={value.title} fit={10} size="sm" /> }),
   notice: draw({
     read: (data) => { const { title, text: said, tone: how } = fields(data); return text(title) === undefined ? undefined : { title: text(title)!, said: text(said), tone: tone(how) }; },
     Draw: ({ value }) => <Callout tone={value.tone} title={value.title}>{value.said && <InlineMarkdown text={value.said} />}</Callout>,
@@ -149,7 +149,7 @@ export const standard: Record<string, DisplayRenderer<any>> = {
   stats: draw({
     read: (data) => every(fields(data).stats, (stat) => text(stat.label) === undefined ? undefined
       : { label: text(stat.label)!, value: stat.value as DisplayCell, note: text(stat.note), tone: tone(stat.tone), trend: Array.isArray(stat.trend) ? readings(stat.trend) : undefined }),
-    Draw: ({ value }) => <MetricGroup label="数字" minWidth={130} joined>{value.map((stat) => <Metric key={stat.label} size="sm" label={stat.label} value={<DisplayValue value={stat.value} />} note={stat.note}
+    Draw: ({ value }) => <MetricGroup label="数字" minWidth={130} joined>{value.map((stat) => <Metric key={stat.label} size="sm" label={stat.label} value={<DisplayValue value={stat.value} />} description={stat.note}
       tone={stat.tone === "neutral" ? undefined : stat.tone} trend={stat.trend} />)}</MetricGroup>,
   }),
   table: draw({ read: readSheet, Draw: Table }),
@@ -208,7 +208,7 @@ export const standard: Record<string, DisplayRenderer<any>> = {
   columns: { Draw: ({ block }) => <DisplayBlocks blocks={block.items} layout="columns" /> },
   section: draw({
     read: (data) => { const it = fields(data); return text(it.title) === undefined ? undefined : { title: text(it.title)!, folded: it.folded === true }; },
-    Draw: ({ value, block }) => <Disclosure title={value.title} defaultOpen={!value.folded} look="boxed" lazy><DisplayBlocks blocks={block.items} /></Disclosure>,
+    Draw: ({ value, block }) => <Disclosure title={value.title} defaultOpen={!value.folded} variant="boxed" lazy><DisplayBlocks blocks={block.items} /></Disclosure>,
   }),
   tabs: draw({
     read: (data, block) => { const { titles } = fields(data); return Array.isArray(titles) && titles.length > 0 && titles.length === block.items?.length ? titles.map(String) : undefined; },

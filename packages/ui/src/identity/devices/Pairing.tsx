@@ -25,7 +25,7 @@ export interface PairingProps {
   /** 先替人选上的。 */
   usual?: readonly string[];
   /** 附近找到的设备，不用输代码。 */
-  nearby?: readonly { id: string; name: string; kind: DeviceKind; detail?: string }[];
+  nearby?: readonly { id: string; name: string; kind: DeviceKind; description?: string }[];
   /** 代码有几位，默认 8。 */
   codeLength?: number;
 }
@@ -94,7 +94,7 @@ function Join({ report, nearby, length }: { report: Reporting<PairEvent>; nearby
         <section aria-label={w.nearby}>
           <h4>{w.nearby}</h4>
           <ul className="du-identity-list">
-            {nearby.map((one) => <li key={one.id}><button type="button" className="du-identity-near" disabled={report.busy("join")} onClick={() => report.send({ type: "pick", device: one.id }, "join")}><DeviceMark kind={one.kind} /><span>{one.name}{one.detail && <small>{one.detail}</small>}</span><Icon name="chevronRight" size="md" /></button></li>)}
+            {nearby.map((one) => <li key={one.id}><button type="button" className="du-identity-near" disabled={report.busy("join")} onClick={() => report.send({ type: "pick", device: one.id }, "join")}><DeviceMark kind={one.kind} /><span>{one.name}{one.description && <small>{one.description}</small>}</span><Icon name="chevronRight" size="md" /></button></li>)}
           </ul>
         </section>
       )}
@@ -132,7 +132,7 @@ function Failed({ attempt, report }: StageProps) {
   const w = useAccessWords().pairing;
   return (
     <div className="du-identity-stopped">
-      <ProblemText problem={attempt.problem ?? { title: w.phases[attempt.phase === "expired" ? "expired" : "failed"] }} />
+      <ProblemText error={attempt.error ?? { title: w.phases[attempt.phase === "expired" ? "expired" : "failed"] }} />
       <div className="du-identity-acts"><Button variant="solid" icon="refresh" data-start="" busy={report.busy("renew")} onClick={() => report.send({ type: "renew", attempt: attempt.id }, "renew")}>{w.again}</Button><Button variant="ghost" onClick={() => report.send({ type: "cancel", attempt: attempt.id }, "cancel")}>{w.cancel}</Button></div>
     </div>
   );

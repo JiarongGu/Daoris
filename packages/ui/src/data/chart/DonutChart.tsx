@@ -43,7 +43,7 @@ export function DonutChart({ label, slices, size = 168, format, center, centerLa
   const total = parts.reduce((sum, slice) => sum + slice.value, 0);
   const say = (value: number) => format?.(value) ?? formatNumber(value, {}, w.locale);
   const share = (value: number) => formatPercent(value / total, { digits: value / total < 0.1 ? 1 : 0 }, w.locale);
-  if (!total) return <DataNotice kind="empty" small note="" title={w.noData} />;
+  if (!total) return <DataNotice kind="empty" small description="" title={w.noData} />;
   if (view === "table") return <ChartTable label={label} data={{ head: [w.category, w.values, w.share], rows: parts.map((slice) => [slice.name, say(slice.value), share(slice.value)]) }} />;
 
   const radius = size / 2 - 3, hole = radius * 0.68, gap = parts.length > 1 ? 1.6 / radius : 0;

@@ -67,7 +67,7 @@ export function Citation({ items: given, onOpen, onLocate }: CitationProps) {
               {items.length > 1 && <><IconButton size="xs" icon="chevronLeft" label={w.previous} onClick={() => step(-1)} /><span className="du-context-count">{Math.min(at, items.length - 1) + 1} / {items.length}</span><IconButton size="xs" icon="chevronRight" label={w.next} onClick={() => step(1)} /></>}
               <span className="du-context-grow" />
               {source && onLocate && <Button size="xs" variant="ghost" onClick={() => { setOpen(undefined); onLocate(source); }}>{w.inList}</Button>}
-              {source && onOpen && (source.url || source.kind !== "web") && <Button size="xs" trailing="external" onClick={() => onOpen(source)}>{w.openSource}</Button>}
+              {source && onOpen && (source.url || source.kind !== "web") && <Button size="xs" end="external" onClick={() => onOpen(source)}>{w.openSource}</Button>}
             </div>
           </div>
         </Floating>

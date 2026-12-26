@@ -36,7 +36,7 @@ export interface ConversationFindProps {
   onReach?: (hit: ConversationHit) => Handled;
   /** 与 `ConversationFlow` 相同。前面还有没载入的内容时，找到头了可以接着载入再找。 */
   earlier?: "none" | "more" | "loading" | "failed";
-  onEarlier?: () => void;
+  onLoadEarlier?: () => void;
   /** 改到所有对话里找同样的字。 */
   onWiden?: (query: string) => void;
   /** 一打开就列出每一处。 */
@@ -47,7 +47,7 @@ export interface ConversationFindProps {
 const nearby = 300;
 
 /** 在一段对话里查找：说过的话、思考、工具的来去、附件、交付和各种卡片，收起的也找得到。 */
-export function ConversationFind({ flow, entries, onClose, query: held, defaultQuery = "", onQueryChange, asked, beyond, searching, onReach, earlier = "none", onEarlier, onWiden, defaultListed = false, size }: ConversationFindProps) {
+export function ConversationFind({ flow, entries, onClose, query: held, defaultQuery = "", onQueryChange, asked, beyond, searching, onReach, earlier = "none", onLoadEarlier, onWiden, defaultListed = false, size }: ConversationFindProps) {
   const words = useWords(), say = words.find, scale = useSize(size), frame = use(FrameContext), list = useId(), field = useRef<HTMLInputElement>(null), results = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useControlled(held, defaultQuery, onQueryChange), wanted = useDeferredValue(query.trim()), [listed, setListed] = useState(defaultListed);
 
@@ -133,7 +133,7 @@ export function ConversationFind({ flow, entries, onClose, query: held, defaultQ
     const older = ask.key === undefined ? matches.at(-1) : matches[matches.findIndex(({ key }) => key === ask.key) - 1];
     if (older) show(older); else if (ask.loading || earlier !== "more") asking.current = undefined;
   }, [earlier, matches, show]);
-  const loadMore = onEarlier && (() => { asking.current = { key: current?.key, loading: false }; onEarlier(); });
+  const loadMore = onLoadEarlier && (() => { asking.current = { key: current?.key, loading: false }; onLoadEarlier(); });
 
   const visible = () => {
     const view = flow.current?.room(), row = current && view?.querySelector(`[data-entry="${CSS.escape(current.entry)}"]`), box = row?.getBoundingClientRect(), frame = view?.getBoundingClientRect();
@@ -164,10 +164,10 @@ export function ConversationFind({ flow, entries, onClose, query: held, defaultQ
   };
 
   const opener = inside !== undefined && inside === current?.key ? frame?.openerOf(placeOf(current)) : undefined, none = !!wanted && !matches.length;
-  const atEnd = !!wanted && n <= 0, more = atEnd && earlier !== "none" && !!onEarlier && !before.length;
+  const atEnd = !!wanted && n <= 0, more = atEnd && earlier !== "none" && !!onLoadEarlier && !before.length;
   let note: ReactNode;
   if (reaching && reach.busy) note = <><Spinner size="sm" /><span>{say.reaching}</span></>;
-  else if (reach.problem || lost) note = <Problem>{reach.problem ?? say.reached}</Problem>;
+  else if (reach.error || lost) note = <Problem>{reach.error ?? say.reached}</Problem>;
   else if (inside !== undefined && inside === current?.key) note = <><span>{say.within(current?.piece.about?.split(/[\\/]/).at(-1) ?? "")}</span>{opener && <Button size="xs" variant="ghost" onClick={opener}>{say.open}</Button>}</>;
   else if (atEnd && searching) note = <><Spinner size="sm" /><span>{say.searching}</span></>;
   else if (more && earlier === "loading") note = <><Spinner size="sm" /><span>{say.loadingMore}</span></>;

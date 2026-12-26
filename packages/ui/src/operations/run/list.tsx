@@ -16,25 +16,25 @@ interface RowProps extends RunHandlers {
   run: RunData;
   current?: boolean;
   tab?: boolean;
-  picked?: boolean;
+  selected?: boolean;
   selectable?: boolean;
-  onPick?: (how: "one" | "range") => void;
+  onSelect?: (how: "one" | "range") => void;
   onFocus?: () => void;
 }
 
 /** 列表里的一行，也可以单独放在别处。 */
-export function RunRow({ run, current, tab = true, picked = false, selectable, onPick, onFocus, ...on }: RowProps) {
+export function RunRow({ run, current, tab = true, selected = false, selectable, onSelect, onFocus, ...on }: RowProps) {
   const words = useWords(), act = useAct(), live = isLive(run.phase), { progress, hold } = run;
   const press = (event: MouseEvent) => {
-    if (selectable && (event.ctrlKey || event.metaKey || event.shiftKey)) onPick?.(event.shiftKey ? "range" : "one");
+    if (selectable && (event.ctrlKey || event.metaKey || event.shiftKey)) onSelect?.(event.shiftKey ? "range" : "one");
     else on.onOpen?.(run.id);
   };
   const key = (event: KeyboardEvent) => {
-    if (selectable && event.key === " ") { event.preventDefault(); onPick?.(event.shiftKey ? "range" : "one"); }
+    if (selectable && event.key === " ") { event.preventDefault(); onSelect?.(event.shiftKey ? "range" : "one"); }
   };
   return (
-    <li className="du-operations-run" data-group={groupOf(run.phase)} data-current={current || undefined} data-picked={picked || undefined}>
-      {selectable && <span className="du-operations-run-pick"><Checkbox aria-label={words.pick(run.title)} checked={picked} onChange={() => onPick?.("one")} /></span>}
+    <li className="du-operations-run" data-group={groupOf(run.phase)} data-current={current || undefined} data-picked={selected || undefined}>
+      {selectable && <span className="du-operations-run-pick"><Checkbox aria-label={words.pick(run.title)} checked={selected} onChange={() => onSelect?.("one")} /></span>}
       <button type="button" className="du-operations-run-open" tabIndex={tab ? 0 : -1} aria-current={current || undefined} onClick={press} onKeyDown={key} onFocus={onFocus}>
         <PhaseMark phase={run.phase} label />
         <span className="du-operations-run-words">
@@ -43,8 +43,8 @@ export function RunRow({ run, current, tab = true, picked = false, selectable, o
             {run.unread && <i className="du-operations-dot" role="img" aria-label={words.unread} />}
           </span>
           <span className="du-operations-run-now" data-bad={run.phase === "failed" || undefined}>
-            {run.problem ?? hold?.text ?? run.now ?? run.project ?? words.phases[run.phase]}
-            {!run.problem && hold?.until !== undefined && <> · <Countdown to={hold.until} prefix={words.goesOnIn} /></>}
+            {run.error ?? hold?.text ?? run.now ?? run.project ?? words.phases[run.phase]}
+            {!run.error && hold?.until !== undefined && <> · <Countdown to={hold.until} prefix={words.goesOnIn} /></>}
           </span>
         </span>
         <span className="du-operations-run-side">
@@ -58,8 +58,8 @@ export function RunRow({ run, current, tab = true, picked = false, selectable, o
           <Hint content={[run.who.name, run.who.maker, run.who.model].filter(Boolean).join(" · ")}><span><ParticipantMark who={run.who} size="xs" label /></span></Hint>
         </span>
       </button>
-      <div className="du-operations-run-acts"><RunControls run={run} look="compact" acting={act} {...on} /></div>
-      {act.problem && <div className="du-operations-run-problem"><Problem onClose={act.clear}>{act.problem}</Problem></div>}
+      <div className="du-operations-run-acts"><RunControls run={run} variant="compact" acting={act} {...on} /></div>
+      {act.error && <div className="du-operations-run-problem"><Problem onClose={act.clear}>{act.error}</Problem></div>}
     </li>
   );
 }
@@ -73,12 +73,12 @@ export interface RunListProps extends RunHandlers {
   /** 按处境分组。关掉就是一条平的列表。 */
   grouped?: boolean;
   /** 收起的组。默认收起已结束的。 */
-  folded?: readonly PhaseGroup[];
-  onFoldedChange?: (folded: PhaseGroup[]) => void;
+  closed?: readonly PhaseGroup[];
+  onClosedChange?: (folded: PhaseGroup[]) => void;
   /** 能不能几个一起选。 */
   selectable?: boolean;
-  picked?: readonly string[];
-  onPickedChange?: (picked: string[]) => void;
+  selected?: readonly string[];
+  onSelectedChange?: (picked: string[]) => void;
   /** 带一个搜索框，找标题、项目和正在做的事。 */
   searchable?: boolean;
   loading?: boolean;
@@ -89,11 +89,11 @@ export interface RunListProps extends RunHandlers {
 const batch: readonly RunAct[] = ["resume", "pause", "stop", "archive"];
 const defaultFolded: readonly PhaseGroup[] = ["finished"];
 
-export function RunList({ runs, current, label, grouped = true, folded, onFoldedChange, selectable, picked, onPickedChange, searchable, loading, empty, ...on }: RunListProps) {
+export function RunList({ runs, current, label, grouped = true, closed: folded, onClosedChange, selectable, selected, onSelectedChange, searchable, loading, empty, ...on }: RunListProps) {
   const words = useWords(), act = useAct();
   const [query, setQuery] = useState(""), [here, setHere] = useState<string>();
-  const [closed, setClosed] = useControlled<readonly PhaseGroup[]>(folded, defaultFolded, (next) => onFoldedChange?.([...next]));
-  const [chosen, setChosen] = useControlled<readonly string[]>(picked, [], (next) => onPickedChange?.([...next]));
+  const [closed, setClosed] = useControlled<readonly PhaseGroup[]>(folded, defaultFolded, (next) => onClosedChange?.([...next]));
+  const [chosen, setChosen] = useControlled<readonly string[]>(selected, [], (next) => onSelectedChange?.([...next]));
   const from = useRef<string>(undefined);
   const move = useRoving({ selector: ".du-operations-run-open", orientation: "vertical", loop: false });
 
@@ -137,7 +137,7 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
               const rows = (
                 <ul aria-label={group ? words.groups[group] : undefined}>
                   {own.map((run) => <RunRow key={run.id} run={run} current={run.id === current} tab={run.id === stop} onFocus={() => setHere(run.id)}
-                    {...(selectable ? { selectable, picked: live.includes(run.id), onPick: (how: "one" | "range") => pick(run.id, how) } : {})} {...on} />)}
+                    {...(selectable ? { selectable, selected: live.includes(run.id), onSelect: (how: "one" | "range") => pick(run.id, how) } : {})} {...on} />)}
                 </ul>
               );
               if (!group) return <div key="all">{rows}</div>;
@@ -157,11 +157,11 @@ export function RunList({ runs, current, label, grouped = true, folded, onFolded
         <div className="du-operations-batch" role="toolbar" aria-label={words.batch}>
           <strong>{words.picked(live.length)}</strong>
           {batch.map((one) => {
-            const ids = live.filter((id) => handler[one] && (runs.find((run) => run.id === id)!.acts?.includes(one) ?? true));
+            const ids = live.filter((id) => handler[one] && (runs.find((run) => run.id === id)!.actions?.includes(one) ?? true));
             return ids.length > 0 && <Button key={one} size="sm" tone={one === "stop" ? "danger" : "neutral"} busy={act.busy === one} disabled={!!act.busy && act.busy !== one} onClick={() => together(one, ids)}>{words.acts[one]}{ids.length < live.length && ` ${ids.length}`}</Button>;
           })}
           <Button size="sm" variant="ghost" shortcut="esc" onClick={() => setChosen([])}>{words.unpick}</Button>
-          {act.problem && <Problem onClose={act.clear}>{act.problem}</Problem>}
+          {act.error && <Problem onClose={act.clear}>{act.error}</Problem>}
         </div>
       )}
     </div>

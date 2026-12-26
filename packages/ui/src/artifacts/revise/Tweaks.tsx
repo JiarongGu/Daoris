@@ -16,7 +16,7 @@ export interface TweakPanelProps {
   onSave?: ((values: ControlValues) => unknown) | undefined;
   /** 请助手再给几个可以调的量。 */
   onAskMore?: (() => unknown) | undefined;
-  note?: ReactNode;
+  description?: ReactNode;
   className?: string | undefined;
 }
 
@@ -24,7 +24,7 @@ export const tweakChanges = (initial: ControlValues, values: ControlValues): str
   Object.keys(values).filter((id) => initial[id] !== undefined && initial[id] !== values[id]);
 
 /** 微调：颜色、间距、字号这类小改动直接拖，不用每次都写一句话等一轮。 */
-export function TweakPanel({ controls, values, initial, onChange, onSave, onAskMore, note, className }: TweakPanelProps) {
+export function TweakPanel({ controls, values, initial, onChange, onSave, onAskMore, description, className }: TweakPanelProps) {
   const t = useArtifactWords();
   const save = useAct(onSave);
   const ask = useAct(onAskMore);
@@ -32,12 +32,12 @@ export function TweakPanel({ controls, values, initial, onChange, onSave, onAskM
   const set = (id: string, value: ControlValue) => { save.clear(); onChange({ ...values, [id]: value }); };
   return (
     <div className={cx("du-artifacts-tweaks", className)}>
-      {note && <p className="du-artifacts-tweaks-note">{note}</p>}
+      {description && <p className="du-artifacts-tweaks-note">{description}</p>}
       <ControlList controls={controls} values={values} initial={initial} onChange={set} disabled={save.busy} />
-      {onAskMore && <Button size="sm" variant="ghost" icon="plus" busy={ask.busy} onClick={() => void ask.run()}>{ask.problem ?? t.tweak.askMore}</Button>}
+      {onAskMore && <Button size="sm" variant="ghost" icon="plus" busy={ask.busy} onClick={() => void ask.run()}>{ask.error ?? t.tweak.askMore}</Button>}
       {changed > 0 && (
         <footer>
-          <span role={save.problem ? "alert" : "status"} data-problem={Boolean(save.problem) || undefined}>{save.problem ?? t.tweak.changed(changed)}</span>
+          <span role={save.error ? "alert" : "status"} data-problem={Boolean(save.error) || undefined}>{save.error ?? t.tweak.changed(changed)}</span>
           <Button size="sm" variant="ghost" disabled={save.busy} onClick={() => onChange({ ...values, ...initial })}>{t.tweak.reset}</Button>
           {onSave && <Button size="sm" variant="solid" busy={save.busy} onClick={() => void save.run(values)}>{t.tweak.save}</Button>}
         </footer>

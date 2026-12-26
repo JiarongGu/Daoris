@@ -14,7 +14,7 @@ export interface StackTraceProps {
   value: string;
   onOpen?: OpenFile;
   /** 一开始就把依赖的帧也列出来。 */
-  defaultExpanded?: boolean;
+  defaultOpen?: boolean;
   className?: string;
 }
 
@@ -30,7 +30,7 @@ function grouped(frames: readonly StackFrame[]): Group[] {
   return groups;
 }
 
-export function StackTrace({ value, onOpen, defaultExpanded = false, className }: StackTraceProps) {
+export function StackTrace({ value, onOpen, defaultOpen = false, className }: StackTraceProps) {
   const words = useWords();
   const sections = useMemo(() => parseStack(value), [value]);
   const [raw, setRaw] = useState(false);
@@ -54,7 +54,7 @@ export function StackTrace({ value, onOpen, defaultExpanded = false, className }
           <ol>
             {grouped(section.frames).map((group) => {
               const key = `${index}:${group.key}`;
-              const shown = !group.external || defaultExpanded !== open.has(key);
+              const shown = !group.external || defaultOpen !== open.has(key);
               return shown ? (
                 <li key={key}>
                   {group.external && (

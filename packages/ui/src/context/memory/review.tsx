@@ -122,7 +122,7 @@ export function MemoryReview({ suggestions, scopes = [], onAnswer, onAcceptAll, 
           </div>
           <footer className="du-context-review-foot">
             {options.length > 1
-              ? <ChoiceMenu label={common.scope[scope.kind]} variant="ghost" value={keyOf(scope)} onChange={(next) => setDraft({ ...own, id: now.memory.id, scope: next })} options={options.map((each) => ({ value: keyOf(each), label: each.label ?? common.scope[each.kind], hint: each.label && common.scope[each.kind], icon: scopeIcon[each.kind] }))} />
+              ? <ChoiceMenu label={common.scope[scope.kind]} variant="ghost" value={keyOf(scope)} onChange={(next) => setDraft({ ...own, id: now.memory.id, scope: next })} options={options.map((each) => ({ value: keyOf(each), label: each.label ?? common.scope[each.kind], description: each.label && common.scope[each.kind], icon: scopeIcon[each.kind] }))} />
               : <Badge icon={scopeIcon[scope.kind]}>{scope.label ?? common.scope[scope.kind]}</Badge>}
             <span className="du-context-grow" />
             {suggestions.length > 1 && !editing && <Button variant="ghost" onClick={() => setSkipped([...skipped.filter((each) => each !== now.memory.id), now.memory.id])}>{w.later}</Button>}

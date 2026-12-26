@@ -81,8 +81,8 @@ export function Comparing() {
       </div>
     );
     if (scene === "patch") return <DiffFile key={scene} {...shared} file={full ? syncChange : special.patch} onRequestContext={async () => { await later(700); setFull(true); }} />;
-    if (scene === "loading") return <DiffFile key={scene} {...shared} file={syncChange} status="loading" />;
-    if (scene === "failed") return <DiffFile key={scene} {...shared} file={syncChange} status="failed" problem="原来的那个版本已经被清理了" onRetry={() => { setScene("loading"); void later(900).then(() => setScene("patch")); }} />;
+    if (scene === "loading") return <DiffFile key={scene} {...shared} file={syncChange} loading />;
+    if (scene === "failed") return <DiffFile key={scene} {...shared} file={syncChange} error="原来的那个版本已经被清理了" onRetry={() => { setScene("loading"); void later(900).then(() => setScene("patch")); }} />;
     const file = huge ?? plain[scene];
     return file && <DiffFile key={scene} {...shared} file={file} />;
   };

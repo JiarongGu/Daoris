@@ -22,7 +22,7 @@ function Composer({ quote, onDrop, onSend, busy, hint }: { quote: Quote | undefi
 
 export interface TalkProps {
   title: string;
-  detail: string;
+  description: string;
   hint: string;
   entries: readonly ConversationEntry[];
   activity: ActivityData | undefined;
@@ -34,15 +34,15 @@ export interface TalkProps {
   onSay: (words: string) => void;
 }
 
-export function Talk({ title, detail, hint, entries, activity, flow, quote, onQuote, onSend, onStop, onSay }: TalkProps) {
+export function Talk({ title, description, hint, entries, activity, flow, quote, onQuote, onSend, onStop, onSay }: TalkProps) {
   const { items, open } = useOutputs();
   const shown = useMemo(() => withReplyOutputs(entries, { items }), [entries, items]);
   return (
     <Conversation
-      header={<ConversationHeader title={title} detail={detail} {...(activity ? { state: "running" as const } : {})}><OutputButton /></ConversationHeader>}
+      header={<ConversationHeader title={title} description={description} {...(activity ? { state: "running" as const } : {})}><OutputButton /></ConversationHeader>}
       dock={<><OutputTasks />{activity && <ActivityBar activity={activity} onStop={onStop} />}<Composer quote={quote} busy={!!activity} hint={hint} onDrop={() => onQuote(undefined)} onSend={(text) => { onSend(text); onQuote(undefined); }} /></>}
     >
-      <ConversationFlow ref={flow} entries={shown} onQuote={onQuote} onLink={(href) => onSay(`链接指向 ${href}`)}
+      <ConversationFlow ref={flow} entries={shown} onQuote={onQuote} onOpenLink={(href) => onSay(`链接指向 ${href}`)}
         onOpenTarget={(target, call) => { const item = outputOfCall(items, call); if (item) open(item.id, target); else onSay(`打开 ${target}`); }} />
     </Conversation>
   );

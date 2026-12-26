@@ -18,18 +18,18 @@ export interface Action<A extends unknown[]> {
   /** Resolves to whether it went through. A second press while one is on its way does nothing. */
   run: (...args: A) => Promise<boolean>;
   busy: boolean;
-  problem?: string;
+  error?: string;
   clear: Acting["clear"];
 }
 
 /** Runs a callback that may take its time and may fail, for one control. */
 export function useAction<A extends unknown[]>(handler: ((...args: A) => Handled) | undefined): Action<A> {
-  const words = useWords(), { busy, problem, run: act, clear } = useActing(words.failed), latest = useLatestRef(handler);
+  const words = useWords(), { busy, error, run: act, clear } = useActing(words.failed), latest = useLatestRef(handler);
   const run = useCallback((...args: A) => {
     const work = latest.current;
     return work ? act("press", () => work(...args)) : Promise.resolve(false);
   }, [act, latest]);
-  return { run, busy: busy !== undefined, problem, clear };
+  return { run, busy: busy !== undefined, error, clear };
 }
 
 /** Whether what is inside is taller than `limit` pixels. It follows the width, because the same words take more lines in a narrow window. `again` changes when the element was drawn anew. */

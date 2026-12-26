@@ -158,9 +158,9 @@ export function pluginItem(plugin: PluginPair, words: ServiceWords = serviceWord
     id: plugin.name, title: plugin.name, version: entry.version, installed: isListed(plugin), enabled: startsNext(plugin),
     kinds: [...new Set(entry.layers.map(({ contract }) => words.contracts[contract] ?? contract))],
     status: { label: words.phases[phase], tone: tone in cardTone ? cardTone[tone as keyof typeof cardTone] : "neutral" },
-    error: plugin.now?.problem ?? plugin.next?.problem,
+    error: plugin.now?.error ?? plugin.next?.error,
     contributions: layersOf(entry).map(([id, layer]) => ({
-      id, title: layerTitle(words, layer), hint: plugin.now ? sayWork(words, [layer], workOf(layer)) : words.pending, detail: <ServiceStands layer={layer} />,
+      id, title: layerTitle(words, layer), hint: plugin.now ? sayWork(words, [layer], workOf(layer)) : words.pending, description: <ServiceStands layer={layer} />,
     })),
     actions: [],
   };

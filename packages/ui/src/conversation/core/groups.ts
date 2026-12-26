@@ -30,7 +30,7 @@ export interface ConversationProject {
   id: string;
   title: string;
   /** 停在名字上时补一句，例如完整路径。 */
-  detail?: string;
+  description?: string;
   /** 不写就是文件夹。 */
   icon?: IconName;
   /** 这是某个项目里的房间，写那个项目的 `id`，`title` 只写房间自己的名字。它缩进一层，排在那个项目自己的对话后面。只有这一层。 */
@@ -77,7 +77,7 @@ export interface ConversationGroup {
   quiet?: boolean;
   /** The section or the project it stands for. */
   of?: string;
-  detail?: string;
+  description?: string;
   icon?: IconName;
   /** The group this one stands inside, as a room does in its project. */
   within?: string;
@@ -157,10 +157,10 @@ export function group(items: ConversationListItem[], by: ConversationGrouping, n
   };
   // A room is made with its project before it, so the two stand where the latest work in either puts them.
   const lineOf = (of: string): ConversationGroup => {
-    const { title = of || say.noProject, detail, icon, within } = places.get(of) ?? {}, id = `project/${of}`;
+    const { title = of || say.noProject, description, icon, within } = places.get(of) ?? {}, id = `project/${of}`;
     if (within !== undefined) lineOf(within);
     let found = groups.get(id);
-    if (!found) groups.set(id, found = { id, title, kind: "project", items: [], of, detail, icon, within: within === undefined ? undefined : `project/${within}` });
+    if (!found) groups.set(id, found = { id, title, kind: "project", items: [], of, description, icon, within: within === undefined ? undefined : `project/${within}` });
     return found;
   };
   // A section stands there while it is empty too: it is a place to put things.

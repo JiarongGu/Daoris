@@ -53,7 +53,7 @@ export interface GenerationProgress {
   label?: string;
   value?: number;
   /** 已经写了多少，例如“128 行”。 */
-  detail?: string;
+  description?: string;
 }
 
 /** 预览里跑出来的问题。 */
@@ -112,7 +112,7 @@ export interface Revision extends RevisionRequest {
   at?: When;
   /** 助手对这次修改的回话。 */
   reply?: string;
-  problem?: string;
+  error?: string;
   /** 做成了哪一版。 */
   versionId?: string;
 }

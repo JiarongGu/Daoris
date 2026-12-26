@@ -37,7 +37,7 @@ export function ControlBanner({ state, actor, doing, onTakeOver, onHandBack, onS
     <div className="du-artifacts-control-banner" data-state={state}>
       <Icon name={state === "handed" ? "person" : state === "waiting" ? "circlePause" : state === "done" ? "check" : "sparkle"} size="md" />
       <span role="status"><b>{t.agent.states[state](name)}</b>{doing && <span className={state === "working" ? "du-artifacts-shimmer" : undefined}>{doing}</span>}</span>
-      {act.problem && <span role="alert">{act.problem}</span>}
+      {act.error && <span role="alert">{act.error}</span>}
       {(state === "working" || state === "waiting") && onTakeOver && <Button size="xs" onClick={() => void act.run(onTakeOver)}>{t.agent.takeOver}</Button>}
       {state === "handed" && onHandBack && <Button size="xs" variant="solid" onClick={() => void act.run(onHandBack)}>{t.agent.handBack}</Button>}
       {(state === "working" || state === "waiting") && onStop && <IconButton icon="stop" label={t.agent.stop} size="xs" busy={act.busy} onClick={() => void act.run(onStop)} />}
@@ -79,7 +79,7 @@ export interface BrowserAction {
   status?: "running" | "done" | "failed" | "waiting" | "denied";
   address?: string;
   at?: When;
-  problem?: string;
+  error?: string;
   /** 当时的画面。 */
   shot?: ReactNode;
 }
@@ -107,7 +107,7 @@ export function BrowserActivity({ actions, onOpenShot, className }: { actions: r
                 <p className={status === "running" ? "du-artifacts-shimmer" : undefined}>{action.text}</p>
                 {status === "waiting" && <small>{t.agent.waiting}</small>}
                 {status === "denied" && <small>{t.agent.denied}</small>}
-                {action.problem && <small data-problem>{action.problem}</small>}
+                {action.error && <small data-problem>{action.error}</small>}
                 {action.shot && <button type="button" aria-label={t.agent.openShot} disabled={!onOpenShot} onClick={() => onOpenShot?.(action)}>{action.shot}</button>}
               </div>
               {action.at !== undefined && <Timestamp at={action.at} />}
@@ -236,7 +236,7 @@ function SiteDecision({ action, onAllow, onDeny, allowances, preview, onTakeOver
       {allowance && high && (
         <label className="du-artifacts-site-check"><CheckInput checked={checked} onChange={setChecked} />{t.site.checked[action.kind === "purchase" ? "purchase" : action.kind === "delete" ? "delete" : "other"]}</label>
       )}
-      {act.problem && <p role="alert" className="du-artifacts-site-problem">{act.problem}</p>}
+      {act.error && <p role="alert" className="du-artifacts-site-problem">{act.error}</p>}
       {saying ? (
         <div className="du-artifacts-site-say">
           <Input autoFocus value={reason} aria-label={t.site.why} placeholder={t.site.why} onChange={setReason}
@@ -293,7 +293,7 @@ export function SitePlanRequest({ plan, onApprove, onDeny, onEdit }: { plan: Sit
         ))}
       </div>
       {plan.avoids?.length ? <div><h4>{t.site.planAvoids}</h4><ul>{plan.avoids.map((item) => <li key={item}><Icon name="ban" size="sm" />{item}</li>)}</ul></div> : null}
-      {act.problem && <p role="alert" className="du-artifacts-site-problem">{act.problem}</p>}
+      {act.error && <p role="alert" className="du-artifacts-site-problem">{act.error}</p>}
       <footer>
         <Button size="sm" variant="solid" busy={act.busy} disabled={kept.length === 0} onClick={() => void act.run(() => onApprove(kept.map((site) => site.address)))}>{t.site.planApprove}</Button>
         <Button size="sm" disabled={act.busy} onClick={() => void act.run(onDeny)}>{t.site.deny}</Button>
@@ -334,7 +334,7 @@ export function SiteRuleList({ rules, onChange, onRemove, onAdd }: { rules: read
           <Button disabled={!text.trim()} busy={act.busy} onClick={() => void add()}>{t.site.addSite}</Button>
         </div>
       )}
-      {act.problem && <p role="alert">{act.problem}</p>}
+      {act.error && <p role="alert">{act.error}</p>}
       {rules.length === 0 ? <p className="du-artifacts-quiet">{t.site.noRules}</p> : (
         <ul>
           {rules.map((rule) => (

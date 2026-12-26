@@ -26,7 +26,7 @@ export interface BarChartProps {
   series: readonly BarSeries[];
   /** 并排、叠起来、按占比叠满。 */
   mode?: "group" | "stack" | "share";
-  direction?: "vertical" | "horizontal";
+  orientation?: "vertical" | "horizontal";
   /** 横向时默认按类别数算高度。 */
   height?: number;
   format?: (value: number) => string;
@@ -43,14 +43,14 @@ export interface BarChartProps {
 interface Bar { category: number; series: BarSeries; from: number; to: number; slot: number; slots: number; end: boolean; value: number }
 
 /** 类别之间的比较：竖柱或横条，分组、堆叠、占比，允许负值。 */
-export function BarChart({ label, categories, series, mode = "group", direction = "vertical", height: givenHeight, format, formatAxis, legend = series.length > 1, values, limits = [], selected = [], onBarOpen }: BarChartProps) {
+export function BarChart({ label, categories, series, mode = "group", orientation = "vertical", height: givenHeight, format, formatAxis, legend = series.length > 1, values, limits = [], selected = [], onBarOpen }: BarChartProps) {
   const w = useDataWords();
   const plot = useChartWidth(), width = plot[0];
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [hover, setHover] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const [said, say] = useState("");
-  const flat = direction === "horizontal";
+  const flat = orientation === "horizontal";
   const hatch = `${useId()}-hatch`;
   const names = useMemo(() => categories.map((item): BarCategory => typeof item === "string" ? { key: item, label: item } : item), [categories]);
   const height = givenHeight ?? (flat ? names.length * 34 + 30 : 240);

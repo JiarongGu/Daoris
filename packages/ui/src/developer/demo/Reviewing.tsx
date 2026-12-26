@@ -38,12 +38,12 @@ export function Reviewing() {
     change(id, (thread) => ({ ...thread, comments: thread.comments.map((item) => item.id === comment ? { ...item, ...part } : item) }));
 
   const deliver = async (thread: ReviewThread, comment: string) => {
-    changeComment(thread.id, comment, { state: "sending", problem: undefined });
+    changeComment(thread.id, comment, { state: "sending", error: undefined });
     try {
       await send(800);
       changeComment(thread.id, comment, { state: "sent", time: Date.now() });
     } catch (error) {
-      changeComment(thread.id, comment, { state: "failed", problem: (error as Error).message });
+      changeComment(thread.id, comment, { state: "failed", error: (error as Error).message });
     }
   };
 
@@ -84,26 +84,26 @@ export function Reviewing() {
   const shared = { size };
   const view = () => {
     switch (scene) {
-      case "many": return <ChangeReview key={scene} {...shared} files={many} title="把词条索引换成共用的写法" subtitle="小满 · 自动改写" onSubmit={submit} onOpenFile={(file) => report(`打开 ${file.path}`)} />;
+      case "many": return <ChangeReview key={scene} {...shared} files={many} title="把词条索引换成共用的写法" description="小满 · 自动改写" onSubmit={submit} onOpenFile={(file) => report(`打开 ${file.path}`)} />;
       case "partly": return (
         <ChangeReview
-          key={scene} {...shared} files={reviewFiles.slice(0, 4)} title="写失败时重试" subtitle="文件一份份到"
-          fileProps={(file) => file.path.endsWith("store.ts") ? { status: "loading" }
-            : file.path.endsWith("progress.ts") && !arrived ? { status: "failed", problem: "连接超时", onRetry: () => { setArrived(true); report("重新取到了 progress.ts"); } }
+          key={scene} {...shared} files={reviewFiles.slice(0, 4)} title="写失败时重试" description="文件一份份到"
+          fileProps={(file) => file.path.endsWith("store.ts") ? { loading: true }
+            : file.path.endsWith("progress.ts") && !arrived ? { error: "连接超时", onRetry: () => { setArrived(true); report("重新取到了 progress.ts"); } }
               : undefined}
         />
       );
       case "none": return <ChangeReview key={scene} {...shared} files={[]} title="没有要看的" />;
-      case "loading": return <ChangeReview key={scene} {...shared} files={[]} title="写失败时重试" status="loading" />;
+      case "loading": return <ChangeReview key={scene} {...shared} files={[]} title="写失败时重试" loading />;
       case "failed": return (
         <ChangeReview
-          key={scene} {...shared} files={[]} title="写失败时重试" status="failed" problem="找不到这次改动所在的分支，可能已经合并后删掉了"
+          key={scene} {...shared} files={[]} title="写失败时重试" error="找不到这次改动所在的分支，可能已经合并后删掉了"
           onRetry={() => { setScene("loading"); void later(900).then(() => setScene("review")); }}
         />
       );
       default: return (
         <ChangeReview
-          key={scene} {...shared} files={files} title="写失败时重试，切到后台前先存" subtitle="小满 · feature/keep-progress → main"
+          key={scene} {...shared} files={files} title="写失败时重试，切到后台前先存" description="小满 · feature/keep-progress → main"
           defaultViewed={NONE} threads={threads} drafts
           decisions={deciding ? decisions : undefined}
           onDecide={deciding ? (file, hunk, decision) => {

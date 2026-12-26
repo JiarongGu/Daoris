@@ -89,7 +89,7 @@ export interface ButtonProps extends NativeButton, ButtonLook, PressState {
   children: ReactNode;
   icon?: IconSource | undefined;
   /** 尾部图标，例如下拉箭头。 */
-  trailing?: IconSource | undefined;
+  end?: IconSource | undefined;
   /** 进行中换成这句话。两句话占同一个位置，按钮不会变宽变窄。 */
   busyLabel?: ReactNode;
   /** 占满一行。 */
@@ -101,7 +101,7 @@ export interface ButtonProps extends NativeButton, ButtonLook, PressState {
 }
 
 export function Button({
-  variant, tone, size, icon, trailing, busy, busyLabel, action, disabledReason, block, shortcut, hint,
+  variant, tone, size, icon, end, busy, busyLabel, action, disabledReason, block, shortcut, hint,
   className, children, disabled, onClick, type = "button", ...rest
 }: ButtonProps) {
   const group = use(GroupContext);
@@ -120,7 +120,7 @@ export function Button({
         </span>
       ) : <span className="du-foundation-button-label">{children}</span>}
       {shortcut && <Shortcut keys={shortcut} plain className="du-foundation-button-shortcut" />}
-      {trailing && <span className="du-foundation-button-trailing">{renderIcon(trailing, glyph)}</span>}
+      {end && <span className="du-foundation-button-trailing">{renderIcon(end, glyph)}</span>}
       {covering && <span className="du-foundation-button-cover"><Spinner size={glyph} /></span>}
     </button>
   );
@@ -131,7 +131,7 @@ export function Button({
 export interface TextButtonProps extends NativeButton, PressState {
   children: ReactNode;
   icon?: IconSource | undefined;
-  trailing?: IconSource | undefined;
+  end?: IconSource | undefined;
   /** accent 是默认；neutral 用在一串说明的尾巴上，不抢正文。 */
   tone?: ButtonTone | undefined;
   hint?: ReactNode;
@@ -139,14 +139,14 @@ export interface TextButtonProps extends NativeButton, PressState {
 
 /** 夹在句子里、跟在说明后面的文字按钮。字号跟着旁边的字走，不占控件的高度。 */
 export function TextButton({
-  tone = "accent", icon, trailing, busy, action, disabledReason, hint, className, children, disabled, onClick, type = "button", ...rest
+  tone = "accent", icon, end, busy, action, disabledReason, hint, className, children, disabled, onClick, type = "button", ...rest
 }: TextButtonProps) {
   const { working, props } = usePress({ busy, action, disabledReason, disabled, onClick, "aria-disabled": rest["aria-disabled"] });
   const button = (
     <button {...rest} {...props} type={type} className={cx("du-foundation-text-button", `du-foundation-text-button-${tone}`, className)}>
       {working ? <Spinner size="1em" /> : renderIcon(icon, "1em")}
       {children}
-      {renderIcon(trailing, "1em")}
+      {renderIcon(end, "1em")}
     </button>
   );
   const say = disabledReason ?? hint;
@@ -157,18 +157,18 @@ export interface ButtonLinkProps extends Omit<ComponentPropsWithRef<"a">, "child
   href: string;
   children: ReactNode;
   icon?: IconSource;
-  trailing?: IconSource;
+  end?: IconSource;
   block?: boolean;
   /** 在外面的浏览器打开。 */
   external?: boolean;
 }
 
 /** 样子是按钮，本质是去某个地址，所以能用中键和右键。 */
-export function ButtonLink({ variant, tone, size, icon, trailing, block, external, className, children, ...rest }: ButtonLinkProps) {
+export function ButtonLink({ variant, tone, size, icon, end, block, external, className, children, ...rest }: ButtonLinkProps) {
   const group = use(GroupContext);
   const words = useWords();
   const own = size ?? group.size ?? "md";
-  const tail = trailing ?? (external ? "external" : undefined);
+  const tail = end ?? (external ? "external" : undefined);
   return (
     <a {...(external ? { target: "_blank", rel: "noreferrer" } : {})} {...rest}
       className={buttonClass({ variant: variant ?? group.variant, tone: tone ?? group.tone, size: own }, block && "du-foundation-button-block", className)}>
@@ -220,14 +220,14 @@ export interface ButtonGroupProps extends ComponentPropsWithRef<"div">, ButtonLo
   label: string;
   /** 拼成一体；false 时只是排在一起，共用尺寸和样式。 */
   attached?: boolean;
-  vertical?: boolean;
+  orientation?: "horizontal" | "vertical";
   disabled?: boolean;
 }
 
-export function ButtonGroup({ label, attached = true, vertical, variant, tone, size, disabled, className, children, ...rest }: ButtonGroupProps) {
+export function ButtonGroup({ label, attached = true, orientation = "horizontal", variant, tone, size, disabled, className, children, ...rest }: ButtonGroupProps) {
   return (
     <div role="group" aria-label={label} {...rest}
-      className={cx("du-foundation-group", attached && "du-foundation-group-attached", vertical && "du-foundation-group-vertical", className)}>
+      className={cx("du-foundation-group", attached && "du-foundation-group-attached", orientation === "vertical" && "du-foundation-group-vertical", className)}>
       <GroupContext value={{ variant: variant ?? (attached ? "outline" : undefined), tone, size, disabled }}>{children}</GroupContext>
     </div>
   );

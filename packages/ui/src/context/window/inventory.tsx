@@ -6,7 +6,7 @@ import { Icon, type IconName } from "../../foundation/icon.tsx";
 import type { Tone } from "../../foundation/utils.ts";
 import { useSelection, useTask } from "../core/hooks.ts";
 import { compactNumber, matches } from "../core/text.ts";
-import type { Awaitable, LoadStatus, Origin, RootProps } from "../core/types.ts";
+import type { Awaitable, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
 import type { ContextEntry, ContextPart, EntryState } from "./types.ts";
@@ -26,7 +26,7 @@ export interface ContextInventoryProps extends RootProps {
   /** 几段，按人会问的次序排。 */
   parts: readonly ContextPart[];
   entries: readonly ContextEntry[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onPin?: (entries: ContextEntry[], pinned: boolean) => Awaitable;
@@ -42,7 +42,7 @@ export interface ContextInventoryProps extends RootProps {
 }
 
 /** 智能体面前到底有什么：要做的事、做事的规矩、学过的、说过的、做到哪里。每一条都知道为什么在、从哪来、去哪改。 */
-export function ContextInventory({ parts, entries, status = "ready", error, onRetry, onPin, onExclude, onUpdate, onOpen, renderAfter, children, className, id }: ContextInventoryProps) {
+export function ContextInventory({ parts, entries, loading, error, onRetry, onPin, onExclude, onUpdate, onOpen, renderAfter, children, className, id }: ContextInventoryProps) {
   const { inventory: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const [state, setState] = useState<EntryState | "all">("all");
@@ -72,7 +72,7 @@ export function ContextInventory({ parts, entries, status = "ready", error, onRe
           <Button size="sm" variant="ghost" onClick={selection.clear}>{common.selectNone}</Button>
         </div>
       )}
-      <Load status={status} filled={entries.length > 0} error={error} onRetry={onRetry}>
+      <Load loading={loading} filled={entries.length > 0} error={error} onRetry={onRetry}>
         {parts.map((part, at) => {
           const own = shown.filter((entry) => entry.part === part.id);
           const after = !query && renderAfter?.(part);

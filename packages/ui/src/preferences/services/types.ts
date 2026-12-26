@@ -50,7 +50,7 @@ export interface PluginEntry {
   version: string;
   state: PluginState;
   layers: readonly PluginLayer[];
-  problem?: string;
+  error?: string;
 }
 
 /** 同一个插件的两条合在一起。 */

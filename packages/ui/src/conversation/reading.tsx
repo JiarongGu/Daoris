@@ -53,7 +53,7 @@ interface AskedProps {
   /** 滚出去以后停在顶上。关掉时只剩键盘能用。 */
   shown: boolean;
   /** 去一段问答的开头。 */
-  onGo: (stop: string) => void;
+  onNavigate: (stop: string) => void;
   onSection: (heading: Element) => void;
   ref?: Ref<AskedHandle>;
 }
@@ -63,10 +63,10 @@ interface Reading { stop: string; known: boolean; who?: string; section?: string
 const alike = (a: Reading, b: Reading) => a.stop === b.stop && a.known === b.known && a.who === b.who && a.section === b.section && a.hidden === b.hidden && a.led === b.led;
 
 /** 正在看的这一段答的是哪一问，长回答还写明看到了哪一节。提问还看得见时它不出现，说不准答的是哪一问时也不出现。 */
-export function AskedBar({ rows, matterOf, room, list, shown, onGo, onSection, ref }: AskedProps) {
+export function AskedBar({ rows, matterOf, room, list, shown, onNavigate, onSection, ref }: AskedProps) {
   const words = useReadingWords(), say = useWords(), bar = useRef<HTMLDivElement>(null), [at, setAt] = useState<Reading>(), heading = useRef<HTMLElement>(undefined), aimed = useRef<{ stop: string; keep: boolean }>(undefined);
   const stops = useMemo(() => stopsOf(rows), [rows]), asked = useMemo(() => stops.filter(({ at }) => rows[at]!.asking).length, [stops, rows]);
-  const latest = useLatestRef({ rows, stops, onGo });
+  const latest = useLatestRef({ rows, stops, onGo: onNavigate });
 
   const read = useCallback(() => {
     const view = room.current, children = list.current?.children, { rows, stops } = latest.current;
@@ -136,20 +136,20 @@ const passed = (row: Element, line: number) => { const own = row.querySelector("
 /** How many speak in a stretch. */
 const voicesIn = (rows: FlowRow[], { at }: Stop, stops: Stop[]) => new Set(rows.slice(at, stops.find(stop => stop.at > at)?.at).flatMap(({ who }) => who?.id ?? [])).size;
 
-interface LateLineProps { of: readonly string[]; matterOf: (id: string) => Matter; marked: boolean; onGo: (id: string) => void }
+interface LateLineProps { of: readonly string[]; matterOf: (id: string) => Matter; marked: boolean; onNavigate: (id: string) => void }
 
 /** 回信来的时候，中间已经问过别的了。这一行写明下面接着的是前面哪一问，点它过去。 */
-export function LateLine({ of, matterOf, marked, onGo }: LateLineProps) {
+export function LateLine({ of, matterOf, marked, onNavigate }: LateLineProps) {
   const words = useReadingWords(), matters = of.map(matterOf).filter(({ text }) => text), [first] = matters;
   if (!first) return null;
   return <div className="du-conversation-late" data-late="" data-marked={marked || undefined}><span>{matters.length > 1 ? words.lateOf(matters.length) : first.n === undefined ? words.lateSent : words.late}</span>
-    {matters.map(({ id, text, title }) => <button key={id} type="button" title={title} aria-label={words.toAsk(text)} onClick={() => onGo(id)}><Icon name="reply" size="sm" /><span>{text}</span></button>)}</div>;
+    {matters.map(({ id, text, title }) => <button key={id} type="button" title={title} aria-label={words.toAsk(text)} onClick={() => onNavigate(id)}><Icon name="reply" size="sm" /><span>{text}</span></button>)}</div>;
 }
 
 /** 这一问在下面又有了回答。画在它先停下来的那一轮的末行里，不多占一行。 */
-export function LaterPress({ gist, onPress }: { gist: string; onPress: () => void }) {
+export function LaterPress({ gist, onClick }: { gist: string; onClick: () => void }) {
   const words = useReadingWords();
-  return <button type="button" className="du-conversation-later" title={gist || words.later} aria-label={gist ? words.toLater(gist) : words.later} onClick={onPress}><span>{words.later}</span><Icon name="arrowDown" size="sm" /></button>;
+  return <button type="button" className="du-conversation-later" title={gist || words.later} aria-label={gist ? words.toLater(gist) : words.later} onClick={onClick}><span>{words.later}</span><Icon name="arrowDown" size="sm" /></button>;
 }
 
 /** 提问写成一行，连着发的几句接在一起。只带了附件时说附件的名字。 */
@@ -200,7 +200,7 @@ export function Ways({ room, following, away, unseen, waiting, find, back, onLat
   useEffect(() => { if (gone) left.current = true; else if (left.current && key) { left.current = false; returned.current(); } }, [gone, key, returned]);
   return <div className="du-conversation-flow-ways">
     <Button size="sm" variant="raised" icon="undo" className="du-conversation-flow-way" data-shown={gone ? true : undefined} inert={!gone} onClick={onBack}>{words.back}</Button>
-    <Button size="sm" variant="raised" icon={<StateMark state="needs-you" size="xs" />} trailing={asks === "above" ? "arrowUp" : "arrowDown"} className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}>{say.states["needs-you"]}</Button>
+    <Button size="sm" variant="raised" icon={<StateMark state="needs-you" size="xs" />} end={asks === "above" ? "arrowUp" : "arrowDown"} className="du-conversation-flow-way" data-waits data-shown={asks ? true : undefined} inert={!asks} onClick={() => waiting && onWaiting(waiting.id)}>{say.states["needs-you"]}</Button>
     <Button size="sm" variant="raised" icon="arrowDown" className="du-conversation-flow-way du-conversation-flow-latest" data-shown={latest || undefined} inert={!latest} onClick={onLatest}>{unseen > 0 ? say.flow.unseen(unseen) : <span className="du-foundation-hidden">{say.flow.latest}</span>}</Button>
   </div>;
 }

@@ -110,13 +110,13 @@ function Reading({ talk, onTalk, onSay }: { talk: keyof typeof talks; onTalk: (t
       <div role="group" aria-label="宽窄">{widths.map(([id, name]) => <Button key={id} size="xs" variant={width === id ? "soft" : "ghost"} aria-pressed={width === id} onClick={() => setWidth(id)}>{name}</Button>)}</div>
       <label><CheckInput checked={open} onChange={setOpen} />过程总是摊开</label><label><CheckInput checked={foot} onChange={setFoot} />跟着最末一行</label>
       {talk === "asked" && <><Button size="xs" variant="ghost" onClick={() => flow.current?.toEntry("a1")}>跳到座位那一答</Button><Button size="xs" variant="ghost" onClick={() => flow.current?.toEntry("w2")}>跳进收起的过程</Button></>}<Button size="xs" variant="ghost" onClick={lengthen}>前面接上一千条</Button></div>
-    <div className="du-conversation-demo-stage"><Conversation header={<ConversationHeader title={title} detail={detail} state={activity ? "running" : undefined}><IconButton size="sm" icon="search" label="在对话里找" shortcut="Ctrl+F" pressed={finding.open} onClick={() => { if (finding.open) finding.hide(); else finding.show(); }} /></ConversationHeader>}
+    <div className="du-conversation-demo-stage"><Conversation header={<ConversationHeader title={title} description={detail} state={activity ? "running" : undefined}><IconButton size="sm" icon="search" label="在对话里找" shortcut="Ctrl+F" pressed={finding.open} onClick={() => { if (finding.open) finding.hide(); else finding.show(); }} /></ConversationHeader>}
       dock={<>{activity && <ActivityBar activity={activity} onStop={stop} onShow={() => { const now = entries.at(-1); if (now) flow.current?.toEntry(now.id); }} />}
         <div className="du-conversation-demo-reply">{quote && <div><QuotedPassage quote={quote} onOpen={quote.message ? () => flow.current?.toEntry(quote.message!) : undefined} /><IconButton size="sm" icon="close" label="不引用了" onClick={() => setQuote(undefined)} /></div>}
           <textarea ref={field} rows={1} value={text} aria-label="写消息" placeholder="接着问，发出去会演一轮" onChange={event => setText(event.target.value)} onKeyDown={keyed} />
           <Button size="sm" variant="solid" disabled={!text.trim()} disabledReason={activity ? "这一轮结束后再发" : undefined} onClick={give}>发送</Button></div></>}>
       <ConversationFlow ref={flow} entries={entries} trails={open ? "open" : "folded"} sentTo={foot ? "foot" : "top"} onQuote={cite} onBranch={branch} onRetry={again} onPermission={permit}
-        onOpenTarget={target => onSay(`打开 ${target}`)} onOpenChange={path => onSay(`查看 ${path} 的改动`)} onOpenAttachment={({ name }) => onSay(`打开 ${name}`)} onLink={href => onSay(`链接指向 ${href}`)}>
+        onOpenTarget={target => onSay(`打开 ${target}`)} onOpenChange={path => onSay(`查看 ${path} 的改动`)} onOpenAttachment={({ name }) => onSay(`打开 ${name}`)} onOpenLink={href => onSay(`链接指向 ${href}`)}>
         {finding.open && <ConversationFind {...finding.bar} entries={entries} />}<ConversationOutline flow={flow} entries={entries} />
       </ConversationFlow></Conversation></div>
   </div>;

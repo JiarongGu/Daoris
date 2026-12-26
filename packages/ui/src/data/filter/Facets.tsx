@@ -20,7 +20,7 @@ import "../styles/filter.css";
 export interface FacetListProps {
   title: string;
   values: readonly FacetValue[];
-  chosen: readonly string[];
+  selected: readonly string[];
   onChange: (chosen: string[]) => void;
   /** 先显示几个，其余收起。 */
   limit?: number;
@@ -28,23 +28,23 @@ export interface FacetListProps {
 }
 
 /** 分面：取值、条数和长度排成一列。点文字只看这一个，点方框多选。 */
-export function FacetList({ title, values, chosen, onChange, limit = 6, className }: FacetListProps) {
+export function FacetList({ title, values, selected, onChange, limit = 6, className }: FacetListProps) {
   const w = useDataWords();
   const id = useId();
   const [open, setOpen] = useState(true), [all, setAll] = useState(false), [query, setQuery] = useState("");
   const most = Math.max(1, ...values.map((value) => value.count));
   const found = values.filter((value) => value.label.toLowerCase().includes(query.trim().toLowerCase()));
   // 已选的即使排在后面也不会被收起。
-  const shown = all || query ? found : found.filter((value, index) => index < limit || chosen.includes(value.value));
-  const toggle = (value: string) => onChange(chosen.includes(value) ? chosen.filter((item) => item !== value) : [...chosen, value]);
+  const shown = all || query ? found : found.filter((value, index) => index < limit || selected.includes(value.value));
+  const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
   return <section className={cx("du-data-facet", className)}>
-    <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size="xs" /><strong>{title}</strong>{chosen.length > 0 && <span className="du-data-count">{chosen.length}</span>}</button>
-      {chosen.length > 0 && <Button size="xs" variant="ghost" onClick={() => onChange([])}>{w.clear}</Button>}</header>
+    <header><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevronRight" size="xs" /><strong>{title}</strong>{selected.length > 0 && <span className="du-data-count">{selected.length}</span>}</button>
+      {selected.length > 0 && <Button size="xs" variant="ghost" onClick={() => onChange([])}>{w.clear}</Button>}</header>
     {open && <div id={id}>
       {values.length > 10 && <SearchField size="sm" value={query} onChange={setQuery} label={w.searchValues} />}
-      <ul>{shown.map((value) => <li key={value.value} data-chosen={chosen.includes(value.value) || undefined} data-none={value.count === 0 || undefined}>
-        <CheckInput checked={chosen.includes(value.value)} aria-label={value.label} onChange={() => toggle(value.value)} />
-        <button type="button" onClick={() => onChange(chosen.length === 1 && chosen[0] === value.value ? [] : [value.value])}>
+      <ul>{shown.map((value) => <li key={value.value} data-chosen={selected.includes(value.value) || undefined} data-none={value.count === 0 || undefined}>
+        <CheckInput checked={selected.includes(value.value)} aria-label={value.label} onChange={() => toggle(value.value)} />
+        <button type="button" onClick={() => onChange(selected.length === 1 && selected[0] === value.value ? [] : [value.value])}>
           <i className="du-data-facet-bar" style={{ width: `${(value.count / most) * 100}%`, background: value.color !== undefined ? colorOf(value.color) : undefined }} />
           {renderIcon(value.icon, "sm")}<span>{value.label}</span><small>{value.count.toLocaleString(w.locale)}</small>
         </button>

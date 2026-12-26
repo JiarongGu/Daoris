@@ -116,13 +116,13 @@ export type EventButtonProps = {
   /** 前面或后面被裁掉了 */
   before?: boolean;
   after?: boolean;
-  size?: "tiny" | "short" | "tall";
+  size?: "xs" | "sm" | "md";
   onPress?: (event: PointerEvent<HTMLElement>) => void;
   onResize?: (event: PointerEvent<HTMLElement>, side: "start" | "end") => void;
 };
 
 /** 日程在画面上的样子。按下由外面的视图接手，好区分点一下和拖动。 */
-export function EventButton({ occurrence, shape, className = "", style, dragging, before, after, size = "tall", onPress, onResize }: EventButtonProps) {
+export function EventButton({ occurrence, shape, className = "", style, dragging, before, after, size = "md", onPress, onResize }: EventButtonProps) {
   const w = useCalendarWords();
   const context = useScheduleContext();
   const { clock, active, pending, nowAt, readOnly, renderEvent } = context;
@@ -149,8 +149,8 @@ export function EventButton({ occurrence, shape, className = "", style, dragging
           <>
             {shape !== "block" && time && <span className="du-calendar-event-time">{time}</span>}
             <span className="du-calendar-event-title">{eventTitle(w, event)}</span>
-            {shape === "block" && size !== "tiny" && <span className="du-calendar-event-time">{size === "short" ? time : `${time} – ${until}`}</span>}
-            {shape === "block" && size === "tall" && event.place && <span className="du-calendar-event-place">{event.place}</span>}
+            {shape === "block" && size !== "xs" && <span className="du-calendar-event-time">{size === "sm" ? time : `${time} – ${until}`}</span>}
+            {shape === "block" && size === "md" && event.place && <span className="du-calendar-event-place">{event.place}</span>}
           </>
         )}
       </span>

@@ -33,7 +33,7 @@ export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, cl
   const shown = sources.slice(0, limit);
   const rest = sources.slice(limit).map((source): MenuEntry => ({
     id: source.id, label: source.label, icon: source.icon ?? materialIcon[source.kind], shortcut: source.shortcut,
-    description: source.state === "permission" || source.state === "unavailable" ? why(source) : source.detail,
+    description: source.state === "permission" || source.state === "unavailable" ? why(source) : source.description,
     disabled: source.state === "unavailable" || source.state === "busy", onSelect: () => press(source),
   }));
   return (
@@ -43,14 +43,14 @@ export function GatherBar({ sources, onGather, onGrant, limit = 4, iconsOnly, cl
           const locked = source.state === "permission";
           return (
             <Button key={source.id} size="sm" variant="ghost" icon={source.icon ?? materialIcon[source.kind]} busy={source.state === "busy" || acting.busy === source.id}
-              aria-label={[source.label, locked && why(source)].filter(Boolean).join("，")} hint={locked ? `${why(source)}，${words.gather.permission}` : source.detail ?? (iconsOnly ? source.label : undefined)}
-              disabledReason={source.state === "unavailable" ? why(source) ?? source.label : undefined} trailing={locked ? <Icon name="lock" size="sm" /> : undefined}
+              aria-label={[source.label, locked && why(source)].filter(Boolean).join("，")} hint={locked ? `${why(source)}，${words.gather.permission}` : source.description ?? (iconsOnly ? source.label : undefined)}
+              disabledReason={source.state === "unavailable" ? why(source) ?? source.label : undefined} end={locked ? <Icon name="lock" size="sm" /> : undefined}
               onClick={() => press(source)}>{source.label}</Button>
           );
         })}
         {rest.length > 0 && <Menu entries={rest} label={words.gather.title} trigger={<Button size="sm" variant="ghost" icon="more" aria-label={words.more}>{words.more}</Button>} />}
       </div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
     </div>
   );
 }

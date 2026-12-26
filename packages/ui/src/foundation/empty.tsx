@@ -26,15 +26,15 @@ export interface EmptyProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"
   /** 主操作放第一个。 */
   actions?: ReactNode;
   /** page 占一整页；panel 放在侧栏或卡片里；line 只有一行。 */
-  size?: "page" | "panel" | "line";
+  layout?: "page" | "panel" | "line";
 }
 
-export function Empty({ title, description, art, icon, tone = "neutral", busy, fill, actions, size = "panel", className, children, ...rest }: EmptyProps) {
+export function Empty({ title, description, art, icon, tone = "neutral", busy, fill, actions, layout = "panel", className, children, ...rest }: EmptyProps) {
   const id = useId();
   return (
-    <div {...(tone === "danger" ? { role: "alert" } : busy ? { role: "status" } : { role: "group", "aria-labelledby": id })} aria-busy={busy} {...rest} data-tone={tone} data-fill={fill || undefined} className={cx("du-foundation-empty", `du-foundation-empty-${size}`, className)}>
-      {busy ? <Spinner size={size === "line" ? "sm" : "lg"} /> : icon && (size === "line" ? renderIcon(icon, "md") : <span className="du-foundation-empty-icon">{renderIcon(icon, "xl")}</span>)}
-      {size !== "line" && (typeof art === "string" ? <Illustration name={art} size={size === "page" ? 128 : 92} /> : art)}
+    <div {...(tone === "danger" ? { role: "alert" } : busy ? { role: "status" } : { role: "group", "aria-labelledby": id })} aria-busy={busy} {...rest} data-tone={tone} data-fill={fill || undefined} className={cx("du-foundation-empty", `du-foundation-empty-${layout}`, className)}>
+      {busy ? <Spinner size={layout === "line" ? "sm" : "lg"} /> : icon && (layout === "line" ? renderIcon(icon, "md") : <span className="du-foundation-empty-icon">{renderIcon(icon, "xl")}</span>)}
+      {layout !== "line" && (typeof art === "string" ? <Illustration name={art} size={layout === "page" ? 128 : 92} /> : art)}
       <div className="du-foundation-empty-words">
         <p id={id} className="du-foundation-empty-title">{title}</p>
         {description && <div className="du-foundation-empty-description">{description}</div>}

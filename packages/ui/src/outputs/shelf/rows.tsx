@@ -31,7 +31,7 @@ export interface ShelfItem {
   /** 跟着上一件来的，缩进一级排在它下面，从哪里来由上一件说。找东西时各自独立，不缩进。 */
   under?: boolean | undefined;
   /** 再后面的一句：写过几次、第几轮。地方不够时先收它。 */
-  detail?: string | undefined;
+  description?: string | undefined;
   /** 它自己说的话，给全文。平时露出开头一行，找东西时也在里面找，露出对上的那一行。 */
   says?: string | undefined;
   /** 它已经不是该用的那一份，一句原因。写在最前面，窄了也看得见。 */
@@ -51,7 +51,7 @@ export interface ShelfItem {
   at?: Moment | undefined;
   /** 名字和说明写不下时悬停看到的全文，一般是完整路径。 */
   title?: string | undefined;
-  acts?: ShelfActList;
+  actions?: ShelfActList;
   /** 打开之前能先看到的开头。每组最前面有得看的几件会做成卡片；只在光看名字认不出时给。 */
   peek?: ShelfPeekSource | undefined;
   onOpen: () => void;
@@ -65,15 +65,15 @@ function Mark({ mark: { label, title, added = 0, removed = 0, onOpen } }: { mark
 }
 
 export function Row({ item, apart, opens, current, last, query = "", lead }: { item: ShelfItem; /** 同名的几件里，靠这一截文件夹分清。 */ apart?: string | undefined; /** 开头和别的一样时，从哪里露起。 */ opens?: string | undefined; current: boolean; /** 刚读过的那一件。 */ last?: boolean; query?: string; /** 排在最前，有得看就画成卡片。 */ lead?: boolean }) {
-  const { id, name, icon, place, from, under, detail, says, outdated, trouble, mark, note, bytes, at, title, acts, onOpen } = item;
+  const { id, name, icon, place, from, under, description, says, outdated, trouble, mark, note, bytes, at, title, actions, onOpen } = item;
   const acting = useShelfActs(), { locale } = useSharedWords(), big = bytes === undefined ? undefined : formatBytes(bytes, locale), timed = at !== undefined;
   // 缩进的那几件，从哪里来已经写在上面那一行。
   const source = under && !query ? undefined : sourceBeside(from, name);
   return (
-    <Line id={id} look="delivery" current={current} last={last} under={under && !query} title={title} onOpen={onOpen} peek={lead ? item.peek : undefined}
+    <Line id={id} variant="delivery" current={current} last={last} under={under && !query} title={title} onOpen={onOpen} peek={lead ? item.peek : undefined}
       icon={() => <Icon name={icon ?? fileIcon(name)} size="md" />} name={<FileName query={query}>{name}</FileName>}
-      apart={apart} told={trouble || [outdated, apart === undefined && whereFrom(source, place), detail, timed && big].filter(Boolean).join(" · ")} trouble={!!trouble} says={says} opens={opens} query={query} below={apart !== undefined || !!source || !!says}
-      note={[note, !timed && big].filter(Boolean).join(" · ") || undefined} time={timed && <Timestamp at={at} hint={false} />} marks={mark && <Mark mark={mark} />} acts={acts && <ShelfActs acts={acts} acting={acting} />}>
+      apart={apart} told={trouble || [outdated, apart === undefined && whereFrom(source, place), description, timed && big].filter(Boolean).join(" · ")} trouble={!!trouble} says={says} opens={opens} query={query} below={apart !== undefined || !!source || !!says}
+      description={[note, !timed && big].filter(Boolean).join(" · ") || undefined} time={timed && <Timestamp at={at} hint={false} />} marks={mark && <Mark mark={mark} />} actions={actions && <ShelfActs actions={actions} acting={acting} />}>
       <ShelfTold acting={acting} />
     </Line>
   );

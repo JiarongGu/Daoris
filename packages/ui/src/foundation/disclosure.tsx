@@ -30,7 +30,7 @@ export interface DisclosureProps extends Omit<ComponentPropsWithRef<"div">, "tit
   description?: ReactNode;
   icon?: IconSource;
   /** 标题右侧的补充，例如数量或状态。 */
-  aside?: ReactNode;
+  end?: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -39,12 +39,12 @@ export interface DisclosureProps extends Omit<ComponentPropsWithRef<"div">, "tit
   disabled?: boolean;
   lazy?: boolean;
   /** plain 只有一行字；boxed 有边框，单独放时更像一个物件。 */
-  look?: "plain" | "boxed";
+  variant?: "plain" | "boxed";
   /** 标题的大纲级别；不给就只是按钮。 */
   level?: 2 | 3 | 4 | 5 | 6;
 }
 
-export function Disclosure({ title, description, icon, aside, open, defaultOpen = false, onOpenChange, id, disabled, lazy, look = "plain", level, className, children, ...rest }: DisclosureProps) {
+export function Disclosure({ title, description, icon, end, open, defaultOpen = false, onOpenChange, id, disabled, lazy, variant = "plain", level, className, children, ...rest }: DisclosureProps) {
   const auto = useId();
   const own = id ?? auto;
   const group = use(DisclosureContext);
@@ -59,12 +59,12 @@ export function Disclosure({ title, description, icon, aside, open, defaultOpen 
         <span className="du-foundation-disclosure-title">{title}</span>
         {description && <span className="du-foundation-disclosure-description">{description}</span>}
       </span>
-      {aside && <span className="du-foundation-disclosure-aside">{aside}</span>}
+      {end && <span className="du-foundation-disclosure-aside">{end}</span>}
     </button>
   );
   const Tag = level ? (`h${level}` as const) : undefined;
   return (
-    <div {...rest} data-open={shown || undefined} className={cx("du-foundation-disclosure", `du-foundation-disclosure-${look}`, className)}>
+    <div {...rest} data-open={shown || undefined} className={cx("du-foundation-disclosure", `du-foundation-disclosure-${variant}`, className)}>
       {Tag ? <Tag className="du-foundation-disclosure-heading">{head}</Tag> : head}
       <Collapse open={shown} {...(lazy ? { lazy } : {})} id={`${own}-body`} role="region" aria-labelledby={`${own}-head`}>
         <div className="du-foundation-disclosure-body">{children}</div>

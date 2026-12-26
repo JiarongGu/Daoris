@@ -94,17 +94,17 @@ export function Spacer() {
 }
 
 export interface DividerProps extends Omit<ComponentPropsWithRef<"div">, "children"> {
-  vertical?: boolean;
+  orientation?: "horizontal" | "vertical";
   /** 线中间的字，例如“今天”。 */
   label?: ReactNode;
   /** 上下（或左右）留多少。 */
   gap?: Space;
 }
 
-export function Divider({ vertical, label, gap = 0, className, style, ...rest }: DividerProps) {
-  const spacing = vertical ? { marginInline: space(gap) } : { marginBlock: space(gap) };
+export function Divider({ orientation = "horizontal", label, gap = 0, className, style, ...rest }: DividerProps) {
+  const vertical = orientation === "vertical", spacing = vertical ? { marginInline: space(gap) } : { marginBlock: space(gap) };
   return (
-    <div role="separator" aria-orientation={vertical ? "vertical" : "horizontal"} {...rest} style={{ ...spacing, ...style }}
+    <div role="separator" aria-orientation={orientation} {...rest} style={{ ...spacing, ...style }}
       className={cx("du-foundation-divider", vertical && "du-foundation-divider-vertical", label !== undefined && "du-foundation-divider-labelled", className)}>
       {label !== undefined && <span>{label}</span>}
     </div>

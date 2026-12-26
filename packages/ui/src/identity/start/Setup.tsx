@@ -12,14 +12,14 @@ import "../styles/start.css";
 export interface StartChoice {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   unavailable?: string;
 }
 
 export interface StartPageProps {
   title: ReactNode;
-  detail?: ReactNode;
+  description?: ReactNode;
   art?: ReactNode;
   /** 几条不同的开头：连一个账号、从另一台设备搬来、先看看。第一条是推荐的。 */
   choices: readonly StartChoice[];
@@ -28,15 +28,15 @@ export interface StartPageProps {
 }
 
 /** 欢迎页。 */
-export function StartPage({ title, detail, art, choices, onEvent, footer }: StartPageProps) {
+export function StartPage({ title, description, art, choices, onEvent, footer }: StartPageProps) {
   const report = useReport(onEvent);
   return (
     <section className="du-identity du-identity-welcome">
       {art}
       <h2>{title}</h2>
-      {detail && <p>{detail}</p>}
+      {description && <p>{description}</p>}
       <div className="du-identity-welcome-choices" aria-busy={choices.some((one) => report.busy(one.id)) || undefined}>
-        {choices.map((one) => <Card key={one.id} icon={one.icon} title={one.title} description={one.unavailable ?? one.detail} disabled={!!one.unavailable} onPress={() => report.send({ type: "start", choice: one.id }, one.id)} footer={report.problem(one.id) && <Trouble of={report} at={one.id} />} />)}
+        {choices.map((one) => <Card key={one.id} icon={one.icon} title={one.title} description={one.unavailable ?? one.description} disabled={!!one.unavailable} onPress={() => report.send({ type: "start", choice: one.id }, one.id)} footer={report.error(one.id) && <Trouble of={report} at={one.id} />} />)}
       </div>
       {footer && <footer>{footer}</footer>}
     </section>
@@ -46,7 +46,7 @@ export function StartPage({ title, detail, art, choices, onEvent, footer }: Star
 export interface SetupStep {
   id: string;
   title: string;
-  detail?: ReactNode;
+  description?: ReactNode;
   content: ReactNode;
   /** 可以先跳过。 */
   optional?: boolean;
@@ -84,7 +84,7 @@ export function SetupFlow({ steps, current, onEvent, title, finishLabel, leavabl
       <div>
         <aside><Steps label={title ?? w.title} orientation="vertical" size="sm" current={current} onSelect={(to: string) => go(steps.findIndex((one) => one.id === to))} items={steps.map((one) => ({ id: one.id, label: one.title, state: one.state, optional: one.optional ? w.optional : undefined }))} /></aside>
         <div {...box} className="du-identity-flow-page" role="group" aria-labelledby={id}>
-          <header><small>{w.progress(at + 1, steps.length)}</small><h3 id={id}>{step.title}</h3>{step.detail && <p>{step.detail}</p>}</header>
+          <header><small>{w.progress(at + 1, steps.length)}</small><h3 id={id}>{step.title}</h3>{step.description && <p>{step.description}</p>}</header>
           <div className="du-identity-flow-content">{step.content}</div>
           <Trouble of={report} at="go" />
           <footer className="du-identity-acts">
@@ -103,7 +103,7 @@ export function SetupFlow({ steps, current, onEvent, title, finishLabel, leavabl
 export interface ChecklistItem {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   done?: boolean;
   /** 按钮上的字。 */
   label?: string;
@@ -124,13 +124,13 @@ export function SetupChecklist({ items, onEvent, title, defaultOpen = true }: Se
   const ready = items.every((item) => item.done || item.optional);
   return (
     <div className="du-identity du-identity-todo">
-      <Disclosure look="boxed" defaultOpen={defaultOpen} title={title ?? w.todo} description={ready ? w.ready : first && w.nextUp(first.title)}
-        aside={<ProgressRing value={done} max={items.length} label={w.progressLabel} valueText={w.doneOf(done, items.length)} size={22} tone={done === items.length ? "success" : "accent"} />}>
+      <Disclosure variant="boxed" defaultOpen={defaultOpen} title={title ?? w.todo} description={ready ? w.ready : first && w.nextUp(first.title)}
+        end={<ProgressRing value={done} max={items.length} label={w.progressLabel} valueText={w.doneOf(done, items.length)} size={22} tone={done === items.length ? "success" : "accent"} />}>
         <ul className="du-identity-todo-list">
           {items.map((item) => (
             <li key={item.id} data-done={item.done || undefined}>
               <Icon name={item.done ? "success" : "circleDashed"} size="lg" label={item.done ? w.done : w.notDone} />
-              <div><span>{item.title}{item.optional && !item.done && <small>{w.optional}</small>}</span>{item.detail && !item.done && <small>{item.detail}</small>}<Trouble of={report} at={item.id} /></div>
+              <div><span>{item.title}{item.optional && !item.done && <small>{w.optional}</small>}</span>{item.description && !item.done && <small>{item.description}</small>}<Trouble of={report} at={item.id} /></div>
               {!item.done && <Button size="sm" variant={item === first ? "solid" : "outline"} busy={report.busy(item.id)} disabledReason={item.blocked} onClick={() => report.send({ type: "do", item: item.id }, item.id)}>{item.label ?? w.go}</Button>}
             </li>
           ))}

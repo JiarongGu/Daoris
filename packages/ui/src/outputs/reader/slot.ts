@@ -4,7 +4,7 @@ import type { MenuEntryList } from "../../navigation/overlay/Menu";
 
 export interface ReaderSlot {
   /** 按钮放在哪里，做完说的那句放在哪里。还没挂上时是空的。 */
-  acts: HTMLElement | null;
+  actions: HTMLElement | null;
   said: HTMLElement | null;
   /** 这么宽最多直接露几个，其余收进“更多”。 */
   most: number | undefined;

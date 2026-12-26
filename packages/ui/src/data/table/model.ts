@@ -39,15 +39,15 @@ export interface DataTableProps<Row> {
 
   /** 行下面展开的详情，高度不限。 */
   detail?: (row: Row) => ReactNode;
-  expanded?: ReadonlySet<string>;
-  defaultExpanded?: ReadonlySet<string>;
-  onExpandedChange?: (expanded: ReadonlySet<string>) => void;
+  openDetails?: ReadonlySet<string>;
+  defaultOpenDetails?: ReadonlySet<string>;
+  onOpenDetailsChange?: (expanded: ReadonlySet<string>) => void;
 
   /** 有下级的行显示成树。 */
   childRows?: (row: Row) => readonly Row[] | undefined;
-  openRows?: ReadonlySet<string>;
-  defaultOpenRows?: ReadonlySet<string>;
-  onOpenRowsChange?: (open: ReadonlySet<string>) => void;
+  open?: ReadonlySet<string>;
+  defaultOpen?: ReadonlySet<string>;
+  onOpenChange?: (open: ReadonlySet<string>) => void;
 
   /** 返回 Promise 时格子显示正在保存；失败会带着原来输入的内容回到编辑。 */
   onCellEdit?: (row: Row, key: string, value: string | number | null) => void | Promise<void>;
@@ -74,8 +74,8 @@ export function useTableModel<Row>(props: DataTableProps<Row>) {
   const [partial, setPartial] = useControlled<Partial<DataTableView>>(props.view, props.defaultView ?? emptyView, props.onViewChange as ((view: Partial<DataTableView>) => void) | undefined);
   const view = useMemo<DataTableView>(() => ({ ...emptyView, ...partial }), [partial]);
   const [selected, setSelected] = useControlled(props.selected, props.defaultSelected ?? nothing, props.onSelectedChange);
-  const [expanded, setExpanded] = useControlled(props.expanded, props.defaultExpanded ?? nothing, props.onExpandedChange);
-  const [openBranches, setOpenBranches] = useControlled(props.openRows, props.defaultOpenRows ?? nothing, props.onOpenRowsChange);
+  const [expanded, setExpanded] = useControlled(props.openDetails, props.defaultOpenDetails ?? nothing, props.onOpenDetailsChange);
+  const [openBranches, setOpenBranches] = useControlled(props.open, props.defaultOpen ?? nothing, props.onOpenChange);
   const [closedGroups, setClosedGroups] = useState(nothing);
   const [said, say] = useState("");
 

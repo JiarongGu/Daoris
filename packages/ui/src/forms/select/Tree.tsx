@@ -72,7 +72,7 @@ export interface TreeListProps {
   leavesOnly?: boolean;
   query?: string;
   loadChildren?: (node: TreeNode) => Promise<readonly TreeNode[]>;
-  defaultExpanded?: readonly string[];
+  defaultOpen?: readonly string[];
   disabled?: boolean;
   id?: string;
   "aria-label"?: string;
@@ -86,14 +86,14 @@ export interface TreeListProps {
 /** 可展开的多级列表。多选时勾上级等于勾齐下级；搜索时只留下命中的枝。 */
 export function TreeList(props: TreeListProps) {
   const {
-    nodes, value, onChange: onValueChange, multiple, leavesOnly, query = "", loadChildren, defaultExpanded, disabled, id, keys, onActive, className, ...names
+    nodes, value, onChange: onValueChange, multiple, leavesOnly, query = "", loadChildren, defaultOpen, disabled, id, keys, onActive, className, ...names
   } = props;
   const words = useWords();
   const own = useId();
   const base = id ?? own;
   const picked = useMemo(() => new Set(value), [value]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
-    const start = new Set(defaultExpanded ?? []);
+    const start = new Set(defaultOpen ?? []);
     // 已选的那几项一打开就看得见
     const walk = (list: readonly TreeNode[]): boolean =>
       list.reduce((any, node) => {
@@ -323,7 +323,7 @@ export interface TreeSelectProps extends ControlProps {
   /** 单选时把上级也写出来：“华东 / 上海” */
   showPath?: boolean;
   loadChildren?: TreeListProps["loadChildren"];
-  defaultExpanded?: readonly string[];
+  defaultOpen?: readonly string[];
   className?: string;
 }
 
@@ -380,7 +380,7 @@ export function TreeSelect(props: TreeSelectProps) {
   const { list: listed } = useCommonWords();
   const {
     nodes, value, defaultValue, onChange: onValueChange, multiple, leavesOnly, searchable = true, clearable, placeholder, showPath, loadChildren,
-    defaultExpanded, className, ...rest
+    defaultOpen, className, ...rest
   } = props;
   const words = useWords();
   const control = useControl(rest);
@@ -447,7 +447,7 @@ export function TreeSelect(props: TreeSelectProps) {
           multiple={multiple}
           leavesOnly={leavesOnly}
           loadChildren={loadChildren}
-          defaultExpanded={defaultExpanded}
+          defaultOpen={defaultOpen}
           keys={searchable ? keys : undefined}
           onActive={setActive}
           aria-label={rest["aria-label"] ?? words.choose}

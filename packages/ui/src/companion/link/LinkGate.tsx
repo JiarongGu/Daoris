@@ -84,7 +84,7 @@ export function LinkGate({ reading, state = "ask", session, place, onOpen, onNew
         </div>
       )}
       <div className="du-companion-link-acts">{acts}</div>
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
     </section>
   );
 }

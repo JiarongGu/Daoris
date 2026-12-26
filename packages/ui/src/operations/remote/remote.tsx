@@ -33,7 +33,7 @@ export function LinkBanner({ link, onRetry, onLocal }: LinkBannerProps) {
       <Icon name={link.state === "offline" ? "alert" : "refresh"} size="md" spin={link.state !== "offline"} />
       <span>
         <strong>{w.links[link.state]}</strong>
-        {link.problem ? <span>{link.problem}</span> : link.attempt ? <span>{w.attempt(link.attempt)}</span> : null}
+        {link.error ? <span>{link.error}</span> : link.attempt ? <span>{w.attempt(link.attempt)}</span> : null}
         {link.nextAt !== undefined && <span><Countdown to={link.nextAt} prefix={w.again} /></span>}
         {link.state === "offline" && link.since !== undefined && <span>{w.since} <Elapsed from={link.since} to={now} /></span>}
         {!!link.queued && <span>{w.queued(link.queued)}</span>}
@@ -42,7 +42,7 @@ export function LinkBanner({ link, onRetry, onLocal }: LinkBannerProps) {
         {onLocal && link.state === "offline" && <Button size="sm" busy={act.busy === "local"} onClick={() => act.run("local", onLocal)}>{w.local}</Button>}
         {onRetry && link.state !== "connecting" && <Button size="sm" busy={act.busy === "retry"} onClick={() => act.run("retry", onRetry)}>{w.retryNow}</Button>}
       </div>
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function PairingCard({ pairing, picture, onRenew }: PairingCardProps) {
           {pairing.expiresAt !== undefined && <span className="du-operations-quiet">{expired ? w.expired : <Countdown key={pairing.code} to={pairing.expiresAt} prefix={w.expires} onDone={() => setOld(pairing.code)} />}</span>}
           {onRenew && <Button size="sm" variant={expired ? "solid" : "ghost"} icon="refresh" busy={act.busy === "renew"} onClick={() => act.run("renew", onRenew)}>{w.renew}</Button>}
         </div>
-        <Problem onClose={act.clear}>{act.problem}</Problem>
+        <Problem onClose={act.clear}>{act.error}</Problem>
       </div>
     </div>
   );
@@ -93,8 +93,8 @@ export interface RemotePanelProps {
 export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, onPair, onReach, onRemove }: RemotePanelProps) {
   const words = useWords(), w = words.remote, act = useAct();
   return (
-    <Card title={w.title} note={on ? w.on(devices.filter((one) => !one.own && one.state !== "offline").length) : w.off} icon="link"
-      aside={onToggle && <Switch aria-label={w.title} checked={on} onChange={(next: boolean) => {
+    <Card title={w.title} description={on ? w.on(devices.filter((one) => !one.own && one.state !== "offline").length) : w.off} icon="link"
+      actions={onToggle && <Switch aria-label={w.title} checked={on} onChange={(next: boolean) => {
         const answer = onToggle(next);
         if (!(answer instanceof Promise)) return undefined;
         act.run("toggle", () => answer);
@@ -109,10 +109,10 @@ export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, 
                 <span className="du-operations-device-mark"><DeviceIcon kind={device.kind} /><i title={w.states[device.state]} /></span>
                 <span className="du-operations-device-words">
                   <span>{device.name}{device.own && <Badge>{w.own}</Badge>}</span>
-                  <small>{w.kinds[device.kind]} · {device.state === "active" ? w.states.active : device.seenAt !== undefined ? <>{w.seen} <When at={device.seenAt} /></> : w.states[device.state]}{device.detail && ` · ${device.detail}`}</small>
+                  <small>{w.kinds[device.kind]} · {device.state === "active" ? w.states.active : device.seenAt !== undefined ? <>{w.seen} <When at={device.seenAt} /></> : w.states[device.state]}{device.description && ` · ${device.description}`}</small>
                 </span>
                 {device.own ? null : onReach || onRemove ? (
-                  <Menu label={w.reachOf(device.name)} align="end" trigger={<Button size="sm" variant="ghost" trailing="chevronDown" busy={act.busy === device.id}>{w.reaches[device.reach]}</Button>} entries={[
+                  <Menu label={w.reachOf(device.name)} align="end" trigger={<Button size="sm" variant="ghost" end="chevronDown" busy={act.busy === device.id}>{w.reaches[device.reach]}</Button>} entries={[
                     ...(onReach ? reaches.map((reach) => ({ id: reach, label: w.reaches[reach], description: w.reachDetails[reach], checked: device.reach === reach, onSelect: () => { if (reach !== device.reach) act.run(device.id, () => onReach(device.id, reach)); } })) : []),
                     { type: "separator" as const },
                     ...(onRemove ? [{ id: "remove", label: w.remove, icon: <Icon name="logout" />, danger: true, onSelect: () => act.run(device.id, () => onRemove(device.id)) }] : []),
@@ -124,7 +124,7 @@ export function RemotePanel({ on, onToggle, devices, pairing, picture, onRenew, 
         )}
         {on && !pairing && onPair && <div><Button size="sm" icon="plus" busy={act.busy === "pair"} onClick={() => act.run("pair", onPair)}>{w.pair}</Button></div>}
         {!on && <p className="du-operations-quiet">{w.offDetail}</p>}
-        <Problem onClose={act.clear}>{act.problem}</Problem>
+        <Problem onClose={act.clear}>{act.error}</Problem>
       </div>
     </Card>
   );

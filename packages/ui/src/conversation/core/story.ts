@@ -182,7 +182,7 @@ function onTheWay(turn: FlowRow[], late: boolean): boolean[] {
 }
 
 /** Cut off, with something to say of it: nobody knows what it did, so it is not put away with what went well. */
-const unknown = ({ state, problem }: ToolCallData) => state === "stopped" && !!problem;
+const unknown = ({ state, error }: ToolCallData) => state === "stopped" && !!error;
 const quiet = (entry: ConversationEntry) => entry.kind === "reasoning" ? entry.reasoning.state !== "running" : entry.kind === "work" ? !entry.work.calls.some(call => going(call) || unknown(call)) : true;
 const worthReading = (entry: ConversationEntry) => isSaid(entry) || entry.kind === "custom" || entry.kind === "question" || apart.has(entry.kind) && entry.kind !== "step";
 

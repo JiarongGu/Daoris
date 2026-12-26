@@ -29,8 +29,8 @@ export interface WaveformProps {
   /** 给了就可以拖动标记，也可以用 Alt 加方向键微调。 */
   onMarkerMove?: (marker: Marker, time: number) => void;
   /** 选中的一段。给了 onSelectionChange 就可以在波形上拖选。 */
-  selection?: Span | null;
-  onSelectionChange?: (selection: Span | null) => void;
+  selected?: Span | null;
+  onSelectedChange?: (selection: Span | null) => void;
   /** 横向放大几倍，1 是正好铺满。按住 Ctrl 滚动也能改。 */
   zoom?: number;
   defaultZoom?: number;
@@ -45,7 +45,7 @@ export interface WaveformProps {
 /** 声音的样子：点哪里播哪里，可以拖选一段、放大、拖动标记。 */
 export function Waveform({
   peaks, deck, time: givenTime, duration: givenDuration, playing: givenPlaying, onSeek, height = 72, bar = 2, gap = 2,
-  markers = [], onMarkerPick, onMarkerMove, selection = null, onSelectionChange, zoom, defaultZoom = 1, maxZoom = 24, onZoomChange,
+  markers = [], onMarkerPick, onMarkerMove, selected = null, onSelectedChange, zoom, defaultZoom = 1, maxZoom = 24, onZoomChange,
   label, disabled = false, className, style,
 }: WaveformProps) {
   const words = useMediaWords();
@@ -118,7 +118,7 @@ export function Waveform({
     start: (event) => {
       if (!usable) return null;
       const at = timeUnder(event);
-      if (!onSelectionChange) {
+      if (!onSelectedChange) {
         setScrubbing(true);
         seek(at);
       }
@@ -126,14 +126,14 @@ export function Waveform({
     },
     move: (from, _dx, _dy, event) => {
       const at = timeUnder(event);
-      if (onSelectionChange) onSelectionChange({ start: Math.min(from, at), end: Math.max(from, at) });
+      if (onSelectedChange) onSelectedChange({ start: Math.min(from, at), end: Math.max(from, at) });
       else seek(at);
     },
     end: (from, { moved, cancelled }) => {
       setScrubbing(false);
-      if (onSelectionChange && !moved && !cancelled) seek(from);
+      if (onSelectedChange && !moved && !cancelled) seek(from);
     },
-    slop: onSelectionChange ? 4 : 0,
+    slop: onSelectedChange ? 4 : 0,
   });
   const playhead = useDrag<true>({
     start: () => {
@@ -157,9 +157,9 @@ export function Waveform({
     else if (key === "Home") seek(0);
     else if (key === "End") seek(duration);
     else if (key === "+" || key === "=" || key === "-") zoomBy(key === "-" ? 1 / 1.5 : 1.5, head - (frame.node.current?.scrollLeft ?? 0));
-    else if (onSelectionChange && key === "[") onSelectionChange({ start: time, end: selection && selection.end > time ? selection.end : duration });
-    else if (onSelectionChange && key === "]" && time > 0) onSelectionChange({ start: selection && selection.start < time ? selection.start : 0, end: time });
-    else if (onSelectionChange && key === "Escape" && selection) onSelectionChange(null);
+    else if (onSelectedChange && key === "[") onSelectedChange({ start: time, end: selected && selected.end > time ? selected.end : duration });
+    else if (onSelectedChange && key === "]" && time > 0) onSelectedChange({ start: selected && selected.start < time ? selected.start : 0, end: time });
+    else if (onSelectedChange && key === "Escape" && selected) onSelectedChange(null);
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -184,11 +184,11 @@ export function Waveform({
             {strip("rest")}
             <div className="du-media-wave-played" style={{ width: head }}>{strip("played")}</div>
           </div>
-          {selection && duration > 0 && (
-            <div className="du-media-wave-selection" style={{ left: toX(selection.start), width: toX(selection.end) - toX(selection.start), height }}>
+          {selected && duration > 0 && (
+            <div className="du-media-wave-selection" style={{ left: toX(selected.start), width: toX(selected.end) - toX(selected.start), height }}>
               {(["start", "end"] as const).map((side) => (
-                <SelectionEdge key={side} side={side} selection={selection} duration={duration} timeUnder={timeUnder}
-                  onChange={onSelectionChange} />
+                <SelectionEdge key={side} side={side} selection={selected} duration={duration} timeUnder={timeUnder}
+                  onChange={onSelectedChange} />
               ))}
             </div>
           )}
@@ -201,7 +201,7 @@ export function Waveform({
           {duration > 0 && markers.map((marker) => (
             <MarkerPin key={marker.id} marker={marker} x={toX(marker.time)} width={marker.end === undefined ? 0 : toX(marker.end) - toX(marker.time)}
               flip={toX(marker.time) > inner - 150} duration={duration} timeUnder={timeUnder} onMove={onMarkerMove}
-              onPick={() => (onMarkerPick ? onMarkerPick(marker) : seek(marker.time))} />
+              onSelect={() => (onMarkerPick ? onMarkerPick(marker) : seek(marker.time))} />
           ))}
         </div>
       </div>
@@ -236,8 +236,8 @@ function SelectionEdge({ side, selection, duration, timeUnder, onChange }: {
   );
 }
 
-function MarkerPin({ marker, x, width, flip, duration, timeUnder, onPick, onMove }: {
-  marker: Marker; x: number; width: number; flip: boolean; duration: number; timeUnder: TimeUnder; onPick: () => void; onMove?: (marker: Marker, time: number) => void;
+function MarkerPin({ marker, x, width, flip, duration, timeUnder, onSelect, onMove }: {
+  marker: Marker; x: number; width: number; flip: boolean; duration: number; timeUnder: TimeUnder; onSelect: () => void; onMove?: (marker: Marker, time: number) => void;
 }) {
   const dragged = useRef(false);
   const drag = useDrag<true>({
@@ -258,7 +258,7 @@ function MarkerPin({ marker, x, width, flip, duration, timeUnder, onPick, onMove
         aria-label={`${formatTime(marker.time)} ${marker.label}`} {...drag}
         onClick={() => {
           // 拖完松手也会来一次 click，那不是点它
-          if (!dragged.current) onPick();
+          if (!dragged.current) onSelect();
           dragged.current = false;
         }}
         onKeyDown={(event) => {

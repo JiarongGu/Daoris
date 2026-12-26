@@ -31,16 +31,16 @@
 .du-prompt-starter-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .du-prompt-starter-text small { color: var(--du-subtle); font-size: var(--du-text-sm); }
 
-@container du-prompt-starters (min-width: 560px) { .du-prompt-starters[data-look="cards"] > ul { grid-template-columns: 1fr 1fr; } }
+@container du-prompt-starters (min-width: 560px) { .du-prompt-starters[data-variant="cards"] > ul { grid-template-columns: 1fr 1fr; } }
 
-.du-prompt-starters[data-look="chips"] > ul { display: flex; flex-wrap: wrap; justify-content: center; }
-.du-prompt-starters[data-look="chips"] li > button { align-items: center; gap: var(--du-space-2); min-height: var(--du-control-md); padding: 0 var(--du-space-3); border-radius: var(--du-radius-full); font-size: var(--du-text-sm); }
-.du-prompt-starters[data-look="chips"] .du-prompt-starter-icon { color: var(--du-subtle); }
-.du-prompt-starters[data-look="lines"] > ul { gap: 0; }
-.du-prompt-starters[data-look="lines"] li + li { border-top: 1px solid var(--du-line); }
-.du-prompt-starters[data-look="lines"] li > button { align-items: center; padding: var(--du-space-3) var(--du-space-2); border: 0; border-radius: var(--du-radius-md); background: none; }
-.du-prompt-starters[data-look="lines"] li > button:hover { background-color: var(--du-hover); }
-.du-prompt-starters[data-look="lines"] li > button > svg { flex: none; color: var(--du-faint); }
+.du-prompt-starters[data-variant="chips"] > ul { display: flex; flex-wrap: wrap; justify-content: center; }
+.du-prompt-starters[data-variant="chips"] li > button { align-items: center; gap: var(--du-space-2); min-height: var(--du-control-md); padding: 0 var(--du-space-3); border-radius: var(--du-radius-full); font-size: var(--du-text-sm); }
+.du-prompt-starters[data-variant="chips"] .du-prompt-starter-icon { color: var(--du-subtle); }
+.du-prompt-starters[data-variant="lines"] > ul { gap: 0; }
+.du-prompt-starters[data-variant="lines"] li + li { border-top: 1px solid var(--du-line); }
+.du-prompt-starters[data-variant="lines"] li > button { align-items: center; padding: var(--du-space-3) var(--du-space-2); border: 0; border-radius: var(--du-radius-md); background: none; }
+.du-prompt-starters[data-variant="lines"] li > button:hover { background-color: var(--du-hover); }
+.du-prompt-starters[data-variant="lines"] li > button > svg { flex: none; color: var(--du-faint); }
 
 /* ---- 接着问 ---- */
 .du-prompt-follow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--du-space-1h); font-family: var(--du-font); }

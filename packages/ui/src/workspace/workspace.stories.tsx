@@ -157,7 +157,7 @@ function BoardDemo() {
           label="市集筹备"
           columns={visible}
           density={compact ? "compact" : "comfortable"}
-          selectedId={selected}
+          current={selected}
           onOpen={setSelected}
           onMove={readOnly ? undefined : onMove}
           canMove={canMove}
@@ -170,7 +170,7 @@ function BoardDemo() {
             { type: "separator" }, { id: "clear", label: "清空这一列", danger: true, disabled: column.cards.length === 0, onSelect: () => setColumns((all) => all.map((item) => (item.id === column.id ? { ...item, cards: [] } : item))) },
           ])}
           renderAssignee={readOnly ? undefined : (task) => (
-            <AssigneePicker appearance="avatar" size="sm" multiple options={options} people={everyone} currentUserId="lin" value={task.assignees?.map((person) => person.id) ?? []} onChange={(ids) => assign(task.id, ids)} />
+            <AssigneePicker variant="avatar" size="sm" multiple options={options} people={everyone} currentUserId="lin" value={task.assignees?.map((person) => person.id) ?? []} onChange={(ids) => assign(task.id, ids)} />
           )}
         />
       </div>
@@ -201,10 +201,10 @@ function CardDemo() {
           task={{ id: "c1", title: "给每个摊位写一段四十字的介绍", reference: "文字", summary: "先说人，再说器物，最后说能不能用来喝茶。", priority, due: ago(-2 * HOUR), checklist: { done: 12, total: 40 }, comments: 3, attachments: 2, completed: status === "done" }}
           selected={selected}
           onOpen={() => setSelected(!selected)}
-          assignee={<AssigneePicker appearance="avatar" size="sm" multiple options={options} value={owners} onChange={setOwners} currentUserId="lin" />}
+          assignee={<AssigneePicker variant="avatar" size="sm" multiple options={options} value={owners} onChange={setOwners} currentUserId="lin" />}
           footer={<div className="du-workspace-row"><StatusPicker options={statuses} value={status} onChange={setStatus} /><PriorityPicker value={priority} onChange={setPriority} /></div>}
         />
-        <TaskCard task={{ id: "c2", title: "正在保存的卡片", assignees: [ink], due: ago(-4 * DAY) }} pending />
+        <TaskCard task={{ id: "c2", title: "正在保存的卡片", assignees: [ink], due: ago(-4 * DAY) }} busy />
         <TaskCard density="compact" task={{ id: "c3", title: "标题很长的紧凑卡片，写到第二行也不会撑破，末尾这个编号同样会折行：RIVERSIDE-LAWN-2026-04-11-MORNING", priority: "urgent", due: ago(3 * DAY), assignees: everyone, comments: 128 }} />
       </div>
     </Section>
@@ -277,7 +277,7 @@ function PeopleDemo() {
           <div className="du-workspace-demo-field"><span>远程搜索，输入「错」看失败</span><AssigneePicker label="联系人" options={remote.list} people={everyone} loading={remote.loading} error={remote.error} onSearch={(query) => void search(query)} onRetry={() => void search("")} value={remoteValue} onChange={setRemoteValue} /></div>
         </div>
         <div className="du-workspace-demo-stack">
-          <div className="du-workspace-row"><AssigneePicker appearance="chip" options={options} currentUserId="lin" /><AssigneePicker appearance="avatar" options={options} multiple defaultValue={["lin", "ink"]} /></div>
+          <div className="du-workspace-row"><AssigneePicker variant="chip" options={options} currentUserId="lin" /><AssigneePicker variant="avatar" options={options} multiple defaultValue={["lin", "ink"]} /></div>
           <div className="du-workspace-row"><AssigneePicker options={options} defaultValue={["zhou"]} disabled /></div>
           <div className="du-workspace-row"><AssigneePicker options={options} defaultValue={["ink"]} readOnly /></div>
           <div className="du-workspace-row"><AssigneePicker options={options} invalid placeholder="必须指派一个人" /></div>
@@ -319,7 +319,7 @@ function ChecklistDemo() {
     >
       <div className="du-workspace-demo-grid" data-wide="">
         <Checklist title="开场前" items={items} onChange={change} fixed={mode === "tick"} readOnly={mode === "read"} loading={mode === "loading"} people={options} currentUserId="lin" />
-        <Checklist title="收摊后" defaultItems={[]} emptyText="还没写。想到什么就先记下" />
+        <Checklist title="收摊后" defaultItems={[]} empty="还没写。想到什么就先记下" />
       </div>
     </Section>
   );
@@ -464,7 +464,7 @@ function TimelineDemo() {
           earlier={earlier === "done" ? undefined : { state: earlier, load: () => { setEarlier("loading"); fault.pass().then(() => setEarlier("done"), () => setEarlier("error")); } }}
           events={[
             { key: "e1", ...by(zhou), title: "改了场地安排", at: ago(20 * 60_000), changes: [{ field: "时段", from: "周六全天", to: "周六上午" }, { field: "备注", to: "下午让给合唱团" }] },
-            { key: "e2", ...by(abacus), title: "核对了预算", at: ago(2 * HOUR), tone: "success", detail: "各项合计与分项一致，备用金占 12%。" },
+            { key: "e2", ...by(abacus), title: "核对了预算", at: ago(2 * HOUR), tone: "success", description: "各项合计与分项一致，备用金占 12%。" },
             { key: "e3", title: "回信截止日前三天，已提醒 6 位没有回信的摊主", at: ago(5 * HOUR), tone: "info" },
             { key: "e4", ...by(he), title: "退回了预算第二版", at: ago(27 * HOUR), tone: "warning", note: "漏了雨天的帐篷。" },
             { key: "e5", ...by(lin), title: "把摊位数从三十加到四十", at: ago(3 * DAY), changes: [{ field: "摊位", from: "30", to: "40" }] },

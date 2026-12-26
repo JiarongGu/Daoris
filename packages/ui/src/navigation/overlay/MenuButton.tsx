@@ -12,7 +12,7 @@ export interface MenuButtonProps extends ButtonLook, Pick<MenuProps, "side" | "a
   children?: ReactNode;
   icon?: IconSource;
   /** What stands behind the words. */
-  trailing?: IconSource | false;
+  end?: IconSource | false;
   hint?: string;
   disabled?: boolean;
   busy?: boolean;
@@ -21,15 +21,15 @@ export interface MenuButtonProps extends ButtonLook, Pick<MenuProps, "side" | "a
 }
 
 /** A button and its menu. With nothing in it that can be done, there is no button either. */
-export function MenuButton({ label, entries, children, icon, trailing = "chevronDown", size = "sm", side, align = children === undefined ? "end" : "start", open, onOpenChange, ...button }: MenuButtonProps) {
+export function MenuButton({ label, entries, children, icon, end = "chevronDown", size = "sm", side, align = children === undefined ? "end" : "start", open, onOpenChange, ...button }: MenuButtonProps) {
   const labels = useLabels(), name = label ?? labels.more;
   if (!hasActions(entries)) return null;
   return <Menu label={name} entries={entries} side={side} align={align} open={open} onOpenChange={onOpenChange} trigger={children === undefined
     ? <IconButton {...button} size={size} icon={icon ?? "more"} label={name} />
-    : <Button {...button} size={size} icon={icon} trailing={trailing || undefined} aria-label={typeof children === "string" && children !== name ? name + ": " + children : name}>{children}</Button>} />;
+    : <Button {...button} size={size} icon={icon} end={end || undefined} aria-label={typeof children === "string" && children !== name ? name + ": " + children : name}>{children}</Button>} />;
 }
 
-export interface ChoiceMenuProps<T extends string> extends Omit<MenuButtonProps, "entries" | "children" | "label" | "icon" | "trailing"> {
+export interface ChoiceMenuProps<T extends string> extends Omit<MenuButtonProps, "entries" | "children" | "label" | "icon" | "end"> {
   label: string;
   value: T;
   options: readonly MenuOption<T>[];
@@ -43,7 +43,7 @@ export function ChoiceMenu<T extends string>({ label, value, options, onChange, 
   const now = options.find(option => option.value === value), entries: MenuEntryList = [{ type: "choice", id: "choice", value, options, onChange: next => onChange(next as T) }];
   return iconOnly
     ? <MenuButton {...rest} label={now ? label + ": " + now.label : label} icon={iconOnly} variant={variant} align={rest.align ?? "start"} entries={entries} />
-    : <MenuButton {...rest} label={label} icon={now?.icon || undefined} variant={variant} trailing="chevronUpDown" entries={entries}>{now?.label ?? label}</MenuButton>;
+    : <MenuButton {...rest} label={label} icon={now?.icon || undefined} variant={variant} end="chevronUpDown" entries={entries}>{now?.label ?? label}</MenuButton>;
 }
 
 /** The menu of a row in a list: give the row `onContextMenu` and draw `menu` beside it. The second button, Shift F10 and a long press ask for it. */

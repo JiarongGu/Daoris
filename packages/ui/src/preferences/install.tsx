@@ -31,7 +31,7 @@ export interface ExtensionReviewProps {
   /** 检查、选择、安装等动作均由调用者决定。此处可以只有来源和检查状态。 */
   source: ReactNode;
   summary?: ReactNode;
-  programs?: readonly { id: string; name: string; detail?: ReactNode }[];
+  programs?: readonly { id: string; name: string; description?: ReactNode }[];
   candidates: readonly ExtensionItem[];
   onAction: ExtensionCardProps["onAction"];
   details?: (item: ExtensionItem) => ReactNode;
@@ -53,7 +53,7 @@ export function ExtensionReview({ source, summary, programs, candidates, onActio
     {!!programs?.length && <div className="du-preferences-programs">
       <strong>{words.programs}</strong>
       <ul>{programs.map(program => <li key={program.id}>
-        <code>{program.name}</code> {program.detail}
+        <code>{program.name}</code> {program.description}
       </li>)}</ul>
     </div>}
     {actions && <div className="du-preferences-actions">{actions}</div>}

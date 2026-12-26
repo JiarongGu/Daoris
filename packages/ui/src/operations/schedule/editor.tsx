@@ -100,7 +100,7 @@ export function RuleField({ value, onChange, zone, events, disabled }: RuleField
         </div>
       )}
       {value.kind === "once" && <DateTimeField hideLabel label={w.moment} zone={zone} value={value.at || null} disabled={disabled} onChange={(at) => onChange({ kind: "once", at: at ?? "" })} />}
-      {value.kind === "event" && events && <Select aria-label={w.event} value={value.event || null} disabled={disabled} onPick={(one) => onChange({ kind: "event", event: one.value, label: one.label })} options={events.map((one) => ({ value: one.id, label: one.label }))} />}
+      {value.kind === "event" && events && <Select aria-label={w.event} value={value.event || null} disabled={disabled} onSelect={(one) => onChange({ kind: "event", event: one.value, label: one.label })} options={events.map((one) => ({ value: one.id, label: one.label }))} />}
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
   return (
     <form ref={form} className="du-operations du-operations-editor" onSubmit={send} noValidate aria-busy={!!act.busy || undefined}>
       <Field label={w.name} required error={tried && !draft.title.trim() ? w.needName : undefined}><TextField value={draft.title} onChange={(title: string) => set({ title })} placeholder={w.nameHint} /></Field>
-      <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} hint={w.promptDetail}><TextArea value={draft.prompt} onChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
+      <Field label={w.prompt} required error={tried && !draft.prompt.trim() ? w.needPrompt : undefined} help={w.promptDetail}><TextArea value={draft.prompt} onChange={(prompt: string) => set({ prompt })} minRows={3} maxRows={12} placeholder={w.promptHint} /></Field>
       <div data-wrong={wrong ? "" : undefined}>
         <Field label={w.when} group error={wrong && (tried || dirty) ? wrong : undefined} warning={warning}><RuleField value={rule} zone={zone} onChange={(next) => set({ rule: next })} {...(events ? { events } : {})} /></Field>
       </div>
@@ -162,12 +162,12 @@ export function ScheduleEditor({ value, agents = [], places = [], events, zones,
         </div>
       )}
       <div className="du-operations-pair">
-        {agents.length > 0 && <Field label={w.who}><Select value={draft.who ?? null} onPick={(one) => set({ who: one.value })} options={agents.map((one) => ({ value: one.id, label: one.name, ...(one.model ? { description: one.model } : {}) }))} /></Field>}
-        {places.length > 0 && <Field label={w.where}><Select value={draft.place ?? null} onPick={(one) => set({ place: one.value })} options={places.map((one) => ({ value: one.id, label: one.name, ...(one.blocked ? { disabled: one.blocked } : {}) }))} /></Field>}
-        <Field label={w.overlap}><Select<Overlap> value={draft.overlap} onPick={(one) => set({ overlap: one.value })} options={(["skip", "queue", "replace"] as const).map((one) => ({ value: one, label: w.overlaps[one] }))} /></Field>
-        <Field label={w.missed}><Select<Missed> value={draft.missed} onPick={(one) => set({ missed: one.value })} options={(["run-once", "skip"] as const).map((one) => ({ value: one, label: w.misses[one] }))} /></Field>
+        {agents.length > 0 && <Field label={w.who}><Select value={draft.who ?? null} onSelect={(one) => set({ who: one.value })} options={agents.map((one) => ({ value: one.id, label: one.name, ...(one.model ? { description: one.model } : {}) }))} /></Field>}
+        {places.length > 0 && <Field label={w.where}><Select value={draft.place ?? null} onSelect={(one) => set({ place: one.value })} options={places.map((one) => ({ value: one.id, label: one.name, ...(one.blocked ? { disabled: one.blocked } : {}) }))} /></Field>}
+        <Field label={w.overlap}><Select<Overlap> value={draft.overlap} onSelect={(one) => set({ overlap: one.value })} options={(["skip", "queue", "replace"] as const).map((one) => ({ value: one, label: w.overlaps[one] }))} /></Field>
+        <Field label={w.missed}><Select<Missed> value={draft.missed} onSelect={(one) => set({ missed: one.value })} options={(["run-once", "skip"] as const).map((one) => ({ value: one, label: w.misses[one] }))} /></Field>
       </div>
-      <Problem>{act.problem}</Problem>
+      <Problem>{act.error}</Problem>
       <footer className="du-operations-editor-foot"><div>{footer}</div>{onCancel && <Button disabled={!!act.busy} onClick={onCancel}>{words.cancel}</Button>}<Button type="submit" variant="solid" busy={!!act.busy}>{words.save}</Button></footer>
     </form>
   );

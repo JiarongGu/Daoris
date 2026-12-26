@@ -28,14 +28,14 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   hue?: number | "ink" | "neutral" | undefined;
   presence?: Presence | undefined;
   /** 正在做事：外圈有一段弧在走。 */
-  working?: boolean | undefined;
+  busy?: boolean | undefined;
   /** 右下角另放一个小记号，例如这个智能体此刻的状态。它的意思要写进读屏名字里。 */
   badge?: ReactNode;
   /** 旁边已经写了名字时设为 true，读屏不重复念。 */
   decorative?: boolean;
 }
 
-export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, working, badge, decorative, className, style, ...rest }: AvatarProps) {
+export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, busy, badge, decorative, className, style, ...rest }: AvatarProps) {
   const words = useWords();
   const [broken, setBroken] = useState<string>();
   const tint = typeof hue === "string" ? inks[hue] : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
@@ -51,7 +51,7 @@ export function Avatar({ name, src, icon, size = "md", kind, shape = kind === un
           ? <img src={src} alt="" draggable={false} onError={() => setBroken(src)} />
           : icon ? renderIcon(icon) : <span className="du-foundation-avatar-letters" data-count={letters.length}>{letters}</span>}
       </span>
-      {working && (
+      {busy && (
         <svg className="du-foundation-avatar-orbit" viewBox="0 0 40 40" aria-hidden="true">
           {shape === "circle" ? <circle cx="20" cy="20" r="18.6" pathLength="100" /> : <rect x="1.4" y="1.4" width="37.2" height="37.2" rx="11" pathLength="100" />}
         </svg>

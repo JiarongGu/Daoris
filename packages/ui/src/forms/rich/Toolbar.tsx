@@ -17,16 +17,16 @@ export interface ToolProps {
   label: string;
   icon: FormIconName;
   keys?: string;
-  on?: boolean;
+  pressed?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  onClick: () => void;
 }
 
 /** 工具栏上的一个键。按下不抢正文的焦点；不能用时仍留在方向键的次序里。 */
-export function Tool({ label, icon, keys, on, disabled, onPress }: ToolProps) {
+export function Tool({ label, icon, keys, pressed, disabled, onClick }: ToolProps) {
   return (
-    <IconButton size="sm" tone={on ? "accent" : undefined} icon={<Icon name={icon} />} label={label} shortcut={keys} pressed={on} aria-disabled={disabled || undefined}
-      onMouseDown={(event) => event.preventDefault()} onClick={onPress} />
+    <IconButton size="sm" tone={pressed ? "accent" : undefined} icon={<Icon name={icon} />} label={label} shortcut={keys} pressed={pressed} aria-disabled={disabled || undefined}
+      onMouseDown={(event) => event.preventDefault()} onClick={onClick} />
   );
 }
 
@@ -87,10 +87,10 @@ export function MarkTools({ store, onLink, plain }: { store: RichStore; onLink?:
   return (
     <>
       {marks.filter(([mark]) => !plain || mark !== "underline").map(([mark, label, icon, keys]) => (
-        <Tool key={mark} icon={icon} label={words[label]} keys={keys} on={!code && active.includes(mark)} disabled={code || store.readOnly} onPress={() => store.toggle(mark)} />
+        <Tool key={mark} icon={icon} label={words[label]} keys={keys} pressed={!code && active.includes(mark)} disabled={code || store.readOnly} onClick={() => store.toggle(mark)} />
       ))}
       {onLink ? (
-        <Tool icon="link" label={words.link} keys="Mod+K" on={store.linkHere() !== null} disabled={code || store.readOnly} onPress={onLink} />
+        <Tool icon="link" label={words.link} keys="Mod+K" pressed={store.linkHere() !== null} disabled={code || store.readOnly} onClick={onLink} />
       ) : null}
     </>
   );
@@ -128,12 +128,12 @@ export function RichToolbar({ store, onLink, compact, className, children }: Ric
     <ToolRow label={words.toolbar} onLeave={() => store.takeFocus?.()} className={className}>
       {compact ? null : (
         <>
-          <Tool icon="undo" label={words.undo} keys="Mod+Z" disabled={!state.canUndo} onPress={() => store.undo()} />
-          <Tool icon="redo" label={words.redo} keys={isMac ? "Mod+Shift+Z" : "Mod+Y"} disabled={!state.canRedo} onPress={() => store.redo()} />
+          <Tool icon="undo" label={words.undo} keys="Mod+Z" disabled={!state.canUndo} onClick={() => store.undo()} />
+          <Tool icon="redo" label={words.redo} keys={isMac ? "Mod+Shift+Z" : "Mod+Y"} disabled={!state.canRedo} onClick={() => store.redo()} />
           <i className="du-forms-tools-line" />
           <Select<BlockType>
             aria-label={words.blockType}
-            look="quiet"
+            variant="quiet"
             size="sm"
             listWidth={220}
             searchable={false}
@@ -153,9 +153,9 @@ export function RichToolbar({ store, onLink, compact, className, children }: Ric
       <MarkTools store={store} onLink={onLink} plain={compact} />
       <i className="du-forms-tools-line" />
       {direct.map(([value, label, icon, keys]) => (
-        <Tool key={value} icon={icon} label={words[label]} keys={keys} on={type === value} disabled={store.readOnly} onPress={() => store.setType(value)} />
+        <Tool key={value} icon={icon} label={words[label]} keys={keys} pressed={type === value} disabled={store.readOnly} onClick={() => store.setType(value)} />
       ))}
-      {compact ? null : <Tool icon="rule" label={words.divider} disabled={store.readOnly || !isCaret(state.span)} onPress={() => store.divider()} />}
+      {compact ? null : <Tool icon="rule" label={words.divider} disabled={store.readOnly || !isCaret(state.span)} onClick={() => store.divider()} />}
       {children ? <span className="du-forms-tools-end">{children}</span> : null}
     </ToolRow>
   );

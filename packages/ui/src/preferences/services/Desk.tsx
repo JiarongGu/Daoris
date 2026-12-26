@@ -88,7 +88,7 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings 
     node?.focus({ preventScroll: true });
   }, [kindJump]);
 
-  if (!plugins.length) return <div className={cx("du-preferences-services", className)}><Empty size="panel" title={words.none} /></div>;
+  if (!plugins.length) return <div className={cx("du-preferences-services", className)}><Empty layout="panel" title={words.none} /></div>;
 
   const watched = isWatched(entries) !== false, plugin = plugins.find(({ name }) => name === at.plugin);
   const shownPlugins = plugins.filter(({ name, now, next }) => matchesPreference(query, [name, ...[now, next].flatMap((entry) => entry?.layers.flatMap((layer) =>
@@ -104,7 +104,7 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings 
           {asked === undefined && <SearchField size="sm" label={words.search} value={query} onChange={setQuery} />}
           <Segmented size="sm" block aria-label={words.desk} value={view} onChange={setView} options={[{ value: "plugins", label: words.byPlugin }, { value: "kinds", label: words.byKind }]} />
         </div>
-        {!matched && <Empty size="line" title={query ? words.noMatch : words.unseenNote} actions={typed && <Button size="xs" onClick={() => setQuery("")}>{words.clear}</Button>} />}
+        {!matched && <Empty layout="line" title={query ? words.noMatch : words.unseenNote} actions={typed && <Button size="xs" onClick={() => setQuery("")}>{words.clear}</Button>} />}
         {view === "plugins" ? <nav aria-label={words.plugins} onKeyDown={roving}>{shownPlugins.map((item) => {
           const here = item.name === plugin?.name;
           return <section key={item.name} data-current={here || undefined}>
@@ -122,9 +122,9 @@ export function ServiceDesk({ plugins: entries, log, events = nothing, findings 
       <div ref={inspector} className="du-preferences-inspector" tabIndex={-1} role="region" aria-label={at.plugin}>
         <Button className="du-preferences-services-back" size="xs" variant="ghost" icon="arrowUp" onClick={back}>{words.back}</Button>
         {plugin ? <Inspect key={plugin.name} plugin={plugin} at={at} log={log} onOpenKind={openKind}
-          actions={onAction && actions && <ExtensionActions title={plugin.name} look="outline" actions={actions(plugin)} onAction={(action) => onAction(plugin.name, action)} />}
+          actions={onAction && actions && <ExtensionActions title={plugin.name} variant="outline" actions={actions(plugin)} onAction={(action) => onAction(plugin.name, action)} />}
           layerActions={layerActions} details={details?.(plugin)} />
-          : <Empty size="panel" title={`${at.plugin} · ${words.change.unlisted}`} />}
+          : <Empty layout="panel" title={`${at.plugin} · ${words.change.unlisted}`} />}
         {(log || events.length > 0) && <ServiceChanges changes={changes} since={log?.since} onMark={log?.mark} plugin={at.plugin} onLocate={locate} />}
       </div>
     </div>
@@ -148,7 +148,7 @@ interface InspectProps {
 }
 
 function Inspect({ plugin, at, log, onOpenKind, actions, layerActions, details }: InspectProps) {
-  const words = useServiceWords(), entry = shownEntry(plugin), problem = plugin.now?.problem ?? plugin.next?.problem;
+  const words = useServiceWords(), entry = shownEntry(plugin), problem = plugin.now?.error ?? plugin.next?.error;
   const layers = layersOf(entry), aimed = layers.find(([key]) => key === at.layer)?.[1];
   // 没有读数时说不出那一处还在不在。
   const lost = at.layer !== undefined && (!aimed || at.stand !== undefined && !!aimed.now && !standsOf(aimed).some(([key]) => key === at.stand));

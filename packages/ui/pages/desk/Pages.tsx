@@ -43,9 +43,9 @@ function Flow({ version }: { version: FlowVersion }) {
     <Page label="客流汇总">
       <UsedIn path="客流/汇总" />
       <MetricGroup label="九点以后" joined minWidth={120}>
-        <Metric size="sm" label="平均每晚在馆" value={whole(average)} unit="人" note="21–22 点" />
-        <Metric size="sm" label="周五、周六占" value={percent(share)} note={version === 2 ? `补录前是 ${percent(before)}` : "第六周偏低"} />
-        <Metric size="sm" label="对过的晚上" value={55} unit="晚" note="11 周，每周 5 晚" />
+        <Metric size="sm" label="平均每晚在馆" value={whole(average)} unit="人" description="21–22 点" />
+        <Metric size="sm" label="周五、周六占" value={percent(share)} description={version === 2 ? `补录前是 ${percent(before)}` : "第六周偏低"} />
+        <Metric size="sm" label="对过的晚上" value={55} unit="晚" description="11 周，每周 5 晚" />
       </MetricGroup>
       <TrendChart label="九点后平均每晚在馆人数" x={weeks} height={208} zero marks={[{ at: 5, label: version === 1 ? "东门离线" : "已补录", tone: version === 1 ? "warning" : undefined }]} format={people} formatAxis={String} formatX={(_, at) => String(at + 1)}
         series={[{ key: "ends", name: "周五、周六", values: weeklyEnds(version) }, { key: "rest", name: "周二至周四", values: weeklyRest }]} />
@@ -86,9 +86,9 @@ function Cost({ way, flow }: { way: string; flow: FlowVersion }) {
     <Page label="费用测算">
       <UsedIn path="费用/测算" />
       <MetricGroup label="选定的做法" joined minWidth={120}>
-        <Metric size="sm" label="五晚全开，一年" value={whole(chosen.five)} unit="元" note={`每人次 ${tenth(chosen.eachFive)} 元`} />
-        <Metric size="sm" label="只开周五、周六" value={whole(chosen.two)} unit="元" note={`每人次 ${tenth(chosen.eachTwo)} 元`} />
-        <Metric size="sm" label="两晚是五晚的" value="四成" note={`每晚 ${whole(chosen.night)} 元`} />
+        <Metric size="sm" label="五晚全开，一年" value={whole(chosen.five)} unit="元" description={`每人次 ${tenth(chosen.eachFive)} 元`} />
+        <Metric size="sm" label="只开周五、周六" value={whole(chosen.two)} unit="元" description={`每人次 ${tenth(chosen.eachTwo)} 元`} />
+        <Metric size="sm" label="两晚是五晚的" value="四成" description={`每晚 ${whole(chosen.night)} 元`} />
       </MetricGroup>
       <DataTable<CostRow> label="三种值守的费用" columns={costColumns} rows={rows} rowKey={row => row.id} currentRow={way} />
       <p className="desk-note">已选“{wayOf(way).label}”，一年按开馆 50 周算。每人次用的是<TextButton onClick={() => visit(`客流/汇总@${flow}`)}>客流汇总第 {flow} 版</TextButton>。</p>

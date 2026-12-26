@@ -51,7 +51,7 @@ export interface BackgroundRowProps extends BackgroundHandlers {
 export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, onOpen, onStop, onRestart, onDismiss, onAddress, onOutput }: BackgroundRowProps) {
   const words = useWords(), w = words.background, act = useAct(), live = isLive(item.phase), { progress } = item;
   const detail = !!(item.tail || item.command || renderOutput || item.load || item.who);
-  const said = item.problem ?? item.now ?? (item.exitCode !== undefined && !live ? w.exit(item.exitCode) : item.command) ?? words.phases[item.phase];
+  const said = item.error ?? item.now ?? (item.exitCode !== undefined && !live ? w.exit(item.exitCode) : item.command) ?? words.phases[item.phase];
   return (
     <li className="du-operations-job" data-phase={item.phase} data-open={open || undefined}>
       <div className="du-operations-job-line">
@@ -59,7 +59,7 @@ export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, 
           <PhaseMark phase={item.phase} label />
           <span className="du-operations-job-words">
             <span>{item.title}{item.unread && <i className="du-operations-dot" role="img" aria-label={words.unread} />}</span>
-            <small data-bad={!!item.problem || undefined}><Icon name={kindIcon[item.kind]} size="xs" label={w.kinds[item.kind]} /><span>{said}</span></small>
+            <small data-bad={!!item.error || undefined}><Icon name={kindIcon[item.kind]} size="xs" label={w.kinds[item.kind]} /><span>{said}</span></small>
           </span>
           <span className="du-operations-job-side">
             {progress && live && <span className="du-operations-job-meter"><MeterTrack share={progress.done / Math.max(1, progress.total)} label={words.progress} text={words.of(progress.done, progress.total)} tone="accent" /></span>}
@@ -86,11 +86,11 @@ export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, 
             {(item.who || item.load) && <div className="du-operations-line du-operations-quiet">{item.who && <Who who={item.who} maker />}{item.load?.cpu !== undefined && <span>{w.cpu(item.load.cpu)}</span>}{item.load?.memory && <span>{w.memory(item.load.memory)}</span>}</div>}
             {item.command && <code className="du-operations-job-command">{item.command}<CopyButton size="xs" value={item.command} label={w.copyCommand} /></code>}
             {renderOutput ? renderOutput(item) : item.tail && <OutputTail lines={item.tail} omitted={item.omitted} label={w.outputOf(item.title)} {...(onOutput ? { onAll: () => onOutput(item.id) } : {})} />}
-            {onOpen && <div><Button size="sm" trailing="arrowRight" onClick={() => onOpen(item.id)}>{item.kind === "agent" ? w.openTalk : w.openItem}</Button></div>}
+            {onOpen && <div><Button size="sm" end="arrowRight" onClick={() => onOpen(item.id)}>{item.kind === "agent" ? w.openTalk : w.openItem}</Button></div>}
           </div>
         </Collapse>
       )}
-      {act.problem && <Problem onClose={act.clear}>{act.problem}</Problem>}
+      {act.error && <Problem onClose={act.clear}>{act.error}</Problem>}
     </li>
   );
 }
@@ -98,20 +98,20 @@ export function BackgroundRow({ item, open = false, onOpenChange, renderOutput, 
 export interface BackgroundListProps extends BackgroundHandlers {
   items: readonly BackgroundItem[];
   /** 展开的几项。默认展开出错的和等人的。 */
-  opened?: readonly string[];
-  onOpenedChange?: (opened: string[]) => void;
+  open?: readonly string[];
+  onOpenChange?: (opened: string[]) => void;
   onStopAll?: () => unknown;
   onClear?: () => unknown;
   renderOutput?: (item: BackgroundItem) => ReactNode;
 }
 
-export function BackgroundList({ items, opened, onOpenedChange, onStopAll, onClear, renderOutput, ...on }: BackgroundListProps) {
+export function BackgroundList({ items, open, onOpenChange, onStopAll, onClear, renderOutput, ...on }: BackgroundListProps) {
   const words = useWords(), w = words.background, act = useAct();
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
-  const isOpen = (item: BackgroundItem) => opened?.includes(item.id) ?? flipped[item.id] ?? (item.phase === "failed" || item.phase === "needs-you");
+  const isOpen = (item: BackgroundItem) => open?.includes(item.id) ?? flipped[item.id] ?? (item.phase === "failed" || item.phase === "needs-you");
   const change = (item: BackgroundItem, next: boolean) => {
     setFlipped((was) => ({ ...was, [item.id]: next }));
-    onOpenedChange?.(items.filter((one) => (one.id === item.id ? next : isOpen(one))).map((one) => one.id));
+    onOpenChange?.(items.filter((one) => (one.id === item.id ? next : isOpen(one))).map((one) => one.id));
   };
   const live = items.filter((item) => isLive(item.phase) || item.phase === "queued" || item.phase === "needs-you"), over = items.filter((item) => !live.includes(item));
   const part = (title: string, own: BackgroundItem[], act2: ReactNode) => own.length > 0 && (
@@ -125,7 +125,7 @@ export function BackgroundList({ items, opened, onOpenedChange, onStopAll, onCle
       {!items.length && <Empty art={<Icon name="layers" size="xl" />} title={w.none} description={w.noneDetail} />}
       {part(w.live, live, onStopAll && live.length > 1 && <Button size="xs" variant="ghost" busy={act.busy === "all"} onClick={() => act.run("all", onStopAll)}>{w.stopAll}</Button>)}
       {part(w.over, over, onClear && <Button size="xs" variant="ghost" busy={act.busy === "clear"} onClick={() => act.run("clear", onClear)}>{w.clear}</Button>)}
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </div>
   );
 }

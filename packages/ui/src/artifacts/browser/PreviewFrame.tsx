@@ -138,11 +138,11 @@ export function PreviewFrame({ html, src, title, sandbox = "allow-scripts", toke
         case "escape": emit({ type: "escape" }); break;
         case "call": {
           const id = count(data.id);
-          const reply = (outcome: { value?: unknown; problem?: string }) => { if (frame.current === node) send({ type: "answer", id, ...outcome }); };
-          if (!callable) { reply({ problem: refused() }); break; }
+          const reply = (outcome: { value?: unknown; error?: string }) => { if (frame.current === node) send({ type: "answer", id, ...outcome }); };
+          if (!callable) { reply({ error: refused() }); break; }
           // 结果传不过去（例如里面有函数）也算没办成，页面不会一直等着。
           void Promise.resolve().then(() => answer(text(data.name), data.input)).then((value) => reply({ value }))
-            .catch((problem: unknown) => reply({ problem: (problem instanceof Error ? problem.message : String(problem)) || refused() }));
+            .catch((problem: unknown) => reply({ error: (problem instanceof Error ? problem.message : String(problem)) || refused() }));
           break;
         }
         case "height": emit({ type: "height", height: count(data.height) }); break;

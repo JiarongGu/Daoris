@@ -35,7 +35,7 @@ export function ProfileCard({ profile, onEvent, children }: ProfileCardProps) {
         }} />
         <div>
           <strong className="du-identity-profile-name">{managed ? profile.name : <InlineEdit value={profile.name} label={w.name} check={(next: string) => (next ? undefined : w.needName)} onCommit={(name: string) => report.send({ type: "rename", name }, "name")} />}</strong>
-          <span className="du-identity-item-detail">{profile.handle && <Handle>{profile.handle}</Handle>}{profile.joinedAt !== undefined && <span>{w.joined} <Timestamp at={profile.joinedAt} look="date" hint={false} /></span>}{managed && <ManagedMark managed={managed} />}</span>
+          <span className="du-identity-item-detail">{profile.handle && <Handle>{profile.handle}</Handle>}{profile.joinedAt !== undefined && <span>{w.joined} <Timestamp at={profile.joinedAt} format="date" hint={false} /></span>}{managed && <ManagedMark managed={managed} />}</span>
         </div>
       </div>
       <Trouble of={report} at="name" /><Trouble of={report} at="picture" />
@@ -47,21 +47,21 @@ export function ProfileCard({ profile, onEvent, children }: ProfileCardProps) {
 export interface LinkedMethodsProps {
   methods: readonly LinkedMethod[];
   /** 还能添上哪些，例如通行密钥。 */
-  options?: readonly { id: string; title: string; detail?: string; icon?: IconName; unavailable?: string }[];
+  options?: readonly { id: string; title: string; description?: string; icon?: IconName; unavailable?: string }[];
   onEvent: Report<LinkedMethodEvent>;
 }
 
 /** 能用哪些办法登录自己这个身份。最后一种移不掉，否则就再也进不来了。 */
 export function LinkedMethods({ methods, options = [], onEvent }: LinkedMethodsProps) {
   const w = useAccessWords().profile, report = useReport(onEvent), [ask, question] = useConfirm();
-  const entries: MenuEntry[] = options.map((one) => ({ id: one.id, label: one.title, description: one.unavailable ?? one.detail, icon: <Icon name={one.icon ?? "key"} />, disabled: !!one.unavailable, onSelect: () => report.send({ type: "link", option: one.id }, "link") }));
+  const entries: MenuEntry[] = options.map((one) => ({ id: one.id, label: one.title, description: one.unavailable ?? one.description, icon: <Icon name={one.icon ?? "key"} />, disabled: !!one.unavailable, onSelect: () => report.send({ type: "link", option: one.id }, "link") }));
   return (
-    <Panel title={w.methods} detail={w.methodsDetail} aside={entries.length > 0 && <Menu label={w.addMethod} align="end" entries={entries} trigger={<Button size="sm" icon="plus" busy={report.busy("link")}>{w.addMethod}</Button>} />}>
+    <Panel title={w.methods} description={w.methodsDetail} actions={entries.length > 0 && <Menu label={w.addMethod} align="end" entries={entries} trigger={<Button size="sm" icon="plus" busy={report.busy("link")}>{w.addMethod}</Button>} />}>
       <Trouble of={report} at="link" />
       <ul className="du-identity-list">
         {methods.map((one) => (
           <Item key={one.id} mark={<span className="du-identity-glyph">{renderIcon(one.icon ?? "key", "md")}</span>} title={<span>{one.title}</span>} tags={one.managed && <ManagedMark managed={one.managed} />}
-            detail={[one.handle && <Handle>{one.handle}</Handle>, one.detail, one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : one.addedAt !== undefined && <>{w.added} <Timestamp at={one.addedAt} look="date" /></>]}
+            description={[one.handle && <Handle>{one.handle}</Handle>, one.description, one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : one.addedAt !== undefined && <>{w.added} <Timestamp at={one.addedAt} format="date" /></>]}
             below={<Trouble of={report} at={one.id} />}
             side={!one.managed && <Button size="sm" variant="ghost" busy={report.busy(one.id)} disabledReason={methods.length < 2 ? w.lastMethod : undefined}
               onClick={() => void ask({ title: w.removeMethodAsk(one.title), description: w.removeMethodDetail, confirmLabel: w.removeMethod, tone: "danger", onConfirm: () => report.send({ type: "unlink", method: one.id }, one.id) })}>{w.removeMethod}</Button>} />
@@ -75,11 +75,11 @@ export function LinkedMethods({ methods, options = [], onEvent }: LinkedMethodsP
 export interface GraveAct {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   /** 按钮上的字。 */
   label: string;
   /** 再问一次时的话。不写就用 title 与 detail。 */
-  ask?: { title: string; detail?: string };
+  ask?: { title: string; description?: string };
   /** 要照着打一遍的字，只给收不回来的事。 */
   word?: string;
   /** 现在不能做的原因。 */
@@ -100,9 +100,9 @@ export function DangerZone({ title, items, onEvent }: DangerZoneProps) {
     <Panel title={title ?? w.danger}>
       <ul className="du-identity-list">
         {items.map((one) => (
-          <Item key={one.id} title={<span>{one.title}</span>} detail={[one.detail]} below={<Trouble of={report} at={one.id} />}
+          <Item key={one.id} title={<span>{one.title}</span>} description={[one.description]} below={<Trouble of={report} at={one.id} />}
             side={<Button size="sm" tone={one.tone === "neutral" ? "neutral" : "danger"} busy={report.busy(one.id)} disabledReason={one.blocked}
-              onClick={() => void ask({ title: one.ask?.title ?? one.title, description: one.ask?.detail ?? one.detail, confirmLabel: one.label, word: one.word, tone: one.tone === "neutral" ? "accent" : "danger", onConfirm: () => report.send({ type: one.id }, one.id) })}>{one.label}</Button>} />
+              onClick={() => void ask({ title: one.ask?.title ?? one.title, description: one.ask?.description ?? one.description, confirmLabel: one.label, word: one.word, tone: one.tone === "neutral" ? "accent" : "danger", onConfirm: () => report.send({ type: one.id }, one.id) })}>{one.label}</Button>} />
         ))}
       </ul>
       {question}

@@ -35,7 +35,7 @@ const requests = (address: string): NetworkEntry[] => [
   { id: newId("net"), method: "GET", address, status: 200, kind: "文档", bytes: 4210, milliseconds: 38 },
   { id: newId("net"), method: "GET", address: new URL("/style.css", address).href, status: 200, kind: "样式", bytes: 1840, milliseconds: 21 },
   { id: newId("net"), method: "GET", address: new URL("/api/stock", address).href, status: 503, kind: "数据", bytes: 96, milliseconds: 420 },
-  { id: newId("net"), method: "GET", address: "https://fonts.example/tea.woff2", kind: "字体", problem: "被预览的策略拦下" },
+  { id: newId("net"), method: "GET", address: "https://fonts.example/tea.woff2", kind: "字体", error: "被预览的策略拦下" },
 ];
 
 export function BrowserScene() {
@@ -53,7 +53,7 @@ export function BrowserScene() {
   const [network, setNetwork] = useState<readonly NetworkEntry[]>(() => requests(home));
   const [servers, setServers] = useState<readonly PreviewServer[]>([
     { id: "shop", name: "小店", command: "npm run dev", address: home, status: "running" },
-    { id: "mail", name: "寄信服务", command: "npm run mail", status: "failed", problem: "端口 5174 已经被占用。" },
+    { id: "mail", name: "寄信服务", command: "npm run mail", status: "failed", error: "端口 5174 已经被占用。" },
   ]);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<{ target: ContentTarget; facts: ElementFacts }>();
@@ -164,7 +164,7 @@ export function BrowserScene() {
     setActions((old) => [...old, { id: action.id, kind: "submit", text: action.title, status: "denied", address: supplies, at: Date.now() }]);
     setPhase("done");
   };
-  const stop = () => { log("onStop"); setActions((old) => old.map((item) => (item.status === "running" ? { ...item, status: "failed", problem: "你让它停下了" } : item))); setPhase("idle"); };
+  const stop = () => { log("onStop"); setActions((old) => old.map((item) => (item.status === "running" ? { ...item, status: "failed", error: "你让它停下了" } : item))); setPhase("idle"); };
   const pending = phase === "submit" || phase === "pay" ? asks[phase] : undefined;
 
   const pageNotes = notes.filter((note) => note.page === address);
@@ -269,7 +269,7 @@ export function BrowserScene() {
                 <RevisionList revisions={asked} onCancel={(revision) => setAsked((old) => old.map((item) => (item.id === revision.id ? { ...item, status: "cancelled" } : item)))} />
               </>
             )}
-            {side === "notes" && <AnnotationList annotations={pageNotes} activeId={activeNote} onActivate={(id) => { setActiveNote(id); const locator = pageNotes.find((note) => note.id === id)?.target.locator; if (locator) frame.current?.reveal(locator); }} {...noteActs} />}
+            {side === "notes" && <AnnotationList annotations={pageNotes} current={activeNote} onCurrentChange={(id) => { setActiveNote(id); const locator = pageNotes.find((note) => note.id === id)?.target.locator; if (locator) frame.current?.reveal(locator); }} {...noteActs} />}
             {side === "rules" && (
               <SiteRuleList rules={rules} onChange={(rule, next) => { log("onChange", `${rule.host}：${next}`); setRules((old) => old.map((item) => (item.id === rule.id ? { ...item, rule: next } : item))); }} onRemove={(rule) => { log("onRemove", rule.host); setRules((old) => old.filter((item) => item.id !== rule.id)); }}
                 onAdd={(name) => { log("onAdd", name); if (rules.some((rule) => rule.host === name)) throw new Error(`${name}已经在里面了`); setRules((old) => [...old, { id: newId("rule"), host: name, rule: "ask" }]); }} />
@@ -279,7 +279,7 @@ export function BrowserScene() {
         <ViewportFrame size={size} onSizeChange={setSize} zoom={zoom} controlled={driven && phase === "working"}
           overlay={(
             <>
-              <AnnotationLayer annotations={pageNotes} areas={areas} activeId={activeNote} onActivate={setActiveNote} draft={draft} draftArea={areas.draft} onCancelDraft={() => setDraft(undefined)}
+              <AnnotationLayer annotations={pageNotes} areas={areas} current={activeNote} onCurrentChange={setActiveNote} draft={draft} draftArea={areas.draft} onCancelDraft={() => setDraft(undefined)}
                 onSubmitDraft={(target, text) => { log("onSubmitDraft", text); setNotes((old) => [...old, { id: newId("bn"), page: address, target, text, by: me, at: Date.now(), status: "open" }]); setDraft(undefined); }}
                 onReply={(note, text) => { log("onReply", text); setNote(note.id, { replies: [...(note.replies ?? []), { id: newId("r"), by: me, at: Date.now(), text }] }); }} {...noteActs} />
               {driven && <AgentPointer name={helper.name} clicks={clicks} typing={phase === "working" ? now?.typing : undefined} at={spot ? { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 } : { x: 0.5, y: 0.4 }} />}

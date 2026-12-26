@@ -25,14 +25,14 @@ export interface ThreadCardProps extends ReviewHandlers {
   language?: string;
   original?: readonly string[];
   /** 正被「下一条评论」走到。 */
-  active?: boolean;
+  current?: boolean;
   /** 位置的说法；在代码行下面时不用给。 */
   place?: ReactNode;
   className?: string;
 }
 
 export function ThreadCard(props: ThreadCardProps) {
-  const { thread, language, original, active, place, className, onReply, onResolve, onEdit, onDelete, onResend, onApplySuggestion } = props;
+  const { thread, language, original, current, place, className, onReply, onResolve, onEdit, onDelete, onResend, onApplySuggestion } = props;
   const words = useWords();
   const { copy } = useCopy();
   const store = use(DraftContext);
@@ -42,7 +42,7 @@ export function ThreadCard(props: ThreadCardProps) {
   const [opened, setOpened] = useState(false);
   const settle = useTask();
   const act = useTask();
-  const folded = !!thread.resolved && !opened && !active;
+  const folded = !!thread.resolved && !opened && !current;
   const first = thread.comments[0];
   const last = thread.comments[thread.comments.length - 1];
   const draft = thread.comments.every((comment) => comment.state === "draft");
@@ -68,7 +68,7 @@ export function ThreadCard(props: ThreadCardProps) {
   ];
 
   return (
-    <article className={cx("du-developer-thread", className)} data-thread={thread.id} data-active={active || undefined} data-resolved={thread.resolved || undefined} data-draft={draft || undefined} aria-label={words.threadBy(first?.author.name ?? "")}>
+    <article className={cx("du-developer-thread", className)} data-thread={thread.id} data-active={current || undefined} data-resolved={thread.resolved || undefined} data-draft={draft || undefined} aria-label={words.threadBy(first?.author.name ?? "")}>
       {(place || thread.outdated || thread.resolved || draft) && (
         <header>
           {place && <span className="du-developer-thread-place">{place}</span>}
@@ -107,7 +107,7 @@ export function ThreadCard(props: ThreadCardProps) {
               )}
               {comment.state === "failed" && (
                 <p className="du-developer-comment-failed" role="alert">
-                  <Icon name="alert" size="sm" />{words.notSent}{comment.problem && `：${comment.problem}`}
+                  <Icon name="alert" size="sm" />{words.notSent}{comment.error && `：${comment.error}`}
                   {onResend && <Button size="xs" variant="ghost" onClick={() => void act.run(() => onResend(thread, comment))}>{words.resend}</Button>}
                 </p>
               )}
@@ -115,7 +115,7 @@ export function ThreadCard(props: ThreadCardProps) {
           </li>
         ))}
       </ol>
-      {(act.problem || settle.problem) && <p className="du-developer-comment-failed" role="alert"><Icon name="alert" size="sm" />{act.problem ?? settle.problem}</p>}
+      {(act.error || settle.error) && <p className="du-developer-comment-failed" role="alert"><Icon name="alert" size="sm" />{act.error ?? settle.error}</p>}
       {(onReply || onResolve) && last && (
         <footer>
           {replying && onReply ? (

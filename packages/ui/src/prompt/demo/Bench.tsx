@@ -37,7 +37,7 @@ export function Bench() {
   const [run, setRun] = useState<RunChoice>({ model: "yuan-l", effort: "high", account: null, tier: "standard" });
   const [budget, setBudget] = useState<BudgetValue>(null);
   const [permission, setPermission] = useState("ask");
-  const [switches, setSwitches] = useState<SwitchOption[]>([{ id: "web", label: "访问网络", icon: "globe", on: true }, { id: "outside", label: "写到文件夹以外", icon: "folder", on: false, detail: "下载目录、桌面等" }]);
+  const [switches, setSwitches] = useState<SwitchOption[]>([{ id: "web", label: "访问网络", icon: "globe", on: true }, { id: "outside", label: "写到文件夹以外", icon: "folder", on: false, description: "下载目录、桌面等" }]);
   const [tools, setTools] = useState({ web: true, study: false, mail: true, disk: false, tone: "plain" });
   const [context, setContext] = useState(sample.contextUse), [compacting, setCompacting] = useState(false);
   const [records, setRecords] = useState(sample.records);
@@ -57,15 +57,15 @@ export function Bench() {
     // 示例只读本地文件的名字和大小，图片在页面里预览，不上传。
     setAttachments(all => [...all, { id, name: file.name, size: file.size, state: "loading", progress: 0.2, ...(image ? { kind: "image" as const, preview: URL.createObjectURL(file) } : {}) }]);
     setTimeout(() => setAttachments(all => all.map(item => item.id === id ? { ...item, progress: 0.75 } : item)), 400);
-    setTimeout(() => setAttachments(all => all.map(item => { if (item.id !== id) return item; const { progress: _, ...rest } = item; return file.size > 100_000_000 ? { ...rest, state: "failed" as const, problem: "超过 100 MB" } : { ...rest, state: "ready" as const }; })), 900);
+    setTimeout(() => setAttachments(all => all.map(item => { if (item.id !== id) return item; const { progress: _, ...rest } = item; return file.size > 100_000_000 ? { ...rest, state: "failed" as const, error: "超过 100 MB" } : { ...rest, state: "ready" as const }; })), 900);
   });
   const pasted = useRef(new Map<string, string>());
   const entries: ToolEntry[] = [
     { id: "shot", label: "截图（放一张示例图）", icon: "monitor", onSelect: () => setAttachments(all => [...all, { id: fresh(), name: "截图.png", kind: "screenshot", preview: sample.scenery[1]!, size: 312_000 }]) },
     { id: "quote", label: "引用上一条回答", icon: "quote", onSelect: () => setQuotes(all => [...all, { id: fresh(), from: "墨言", text: "报名表的备注丢失，是因为连接在写入之前就关闭了。" }]) },
     { type: "line", id: "l1" },
-    { type: "switch", id: "web", label: "搜索网页", icon: "globe", on: tools.web, onChange: web => setTools({ ...tools, web }) }, { type: "switch", id: "study", label: "深入研究", detail: "多花些时间，附上来源", icon: "book", on: tools.study, onChange: study => setTools({ ...tools, study }) },
-    { type: "choice", id: "tone", label: "语气", icon: "edit", value: tools.tone, options: [{ id: "plain", label: "平常" }, { id: "short", label: "简短" }, { id: "teach", label: "讲解", detail: "多说为什么" }], onChange: tone => setTools({ ...tools, tone }) },
+    { type: "switch", id: "web", label: "搜索网页", icon: "globe", on: tools.web, onChange: web => setTools({ ...tools, web }) }, { type: "switch", id: "study", label: "深入研究", description: "多花些时间，附上来源", icon: "book", on: tools.study, onChange: study => setTools({ ...tools, study }) },
+    { type: "choice", id: "tone", label: "语气", icon: "edit", value: tools.tone, options: [{ id: "plain", label: "平常" }, { id: "short", label: "简短" }, { id: "teach", label: "讲解", description: "多说为什么" }], onChange: tone => setTools({ ...tools, tone }) },
     { type: "menu", id: "links", label: "连接器", icon: "plug", entries: [{ type: "switch", id: "mail", label: "邮件", icon: "mail", on: tools.mail, onChange: mail => setTools({ ...tools, mail }) }, { type: "switch", id: "disk", label: "云盘", icon: "cloud", on: tools.disk, onChange: disk => setTools({ ...tools, disk }) }, { type: "switch", id: "board", label: "看板", icon: "grid", on: false, unavailable: "登录已过期", onChange: () => undefined }] },
   ];
   const window5h = { id: "5h", label: "五小时额度", resets: Date.now() + 47 * sample.minute };
@@ -92,7 +92,7 @@ export function Bench() {
             </div>
           ))}
           {running && <p className="du-prompt-demo-working" role="status">墨言正在做事…</p>}
-          {!running && follow && agent.said.length > 0 && <FollowUps items={[{ id: "f1", text: "先修好它" }, { id: "f2", text: "再补一个测试" }, { id: "f3", text: "还有别的地方会这样吗？" }]} onDismiss={() => setFollow(false)} onPick={(text, send) => { if (send) agent.run([text]); else { setDraft([text]); editor.current?.focus("end"); } }} />}
+          {!running && follow && agent.said.length > 0 && <FollowUps items={[{ id: "f1", text: "先修好它" }, { id: "f2", text: "再补一个测试" }, { id: "f3", text: "还有别的地方会这样吗？" }]} onDismiss={() => setFollow(false)} onSelect={(text, send) => { if (send) agent.run([text]); else { setDraft([text]); editor.current?.focus("end"); } }} />}
         </div>
         <PromptComposer editorRef={editor} draft={draft} onDraftChange={setDraft} activity={scene === "offline" ? "offline" : agent.activity} attachments={attachments} quotes={quotes} sendKey={sendKey} limit={4000}
           modes={[{ id: "shell", prefix: "!", name: "直接运行命令", icon: "terminal", placeholder: "输入命令，回车运行（示例不会真的运行）", code: true }, { id: "note", prefix: "#", name: "记一笔", icon: "book", placeholder: "写下以后都要记得的事" }]}
@@ -107,7 +107,7 @@ export function Bench() {
           onStop={agent.stop} onFiles={add} sources={sources} ghost={draft.length === 0 && agent.said.length === 1 && follow ? "先修好它，再补一个测试" : undefined}
           onLongText={text => { const id = fresh(); pasted.current.set(id, text); setAttachments(all => [...all, { id, name: "粘贴的内容", kind: "paste", excerpt: text.slice(0, 280), lines: text.split("\n").length, size: new Blob([text]).size }]); }}
           attach={{ onRemove: id => setAttachments(all => all.filter(item => item.id !== id)), onRetry: id => setAttachments(all => all.map(item => item.id === id ? { ...item, state: "ready" } : item)), onOpen: () => undefined, onClear: () => setAttachments([]), onUnpack: id => { setAttachments(all => all.filter(item => item.id !== id)); editor.current?.insert(pasted.current.get(id) ?? sample.paste, "paste"); } }}
-          quote={{ onRemove: id => setQuotes(all => all.filter(item => item.id !== id)), onNote: (id, note) => setQuotes(all => all.map(item => item.id === id ? { ...item, note } : item)), onGo: () => { flow.current?.scrollTo({ top: 0, behavior: "smooth" }); } }}
+          quote={{ onRemove: id => setQuotes(all => all.filter(item => item.id !== id)), onNote: (id, note) => setQuotes(all => all.map(item => item.id === id ? { ...item, note } : item)), onNavigate: () => { flow.current?.scrollTo({ top: 0, behavior: "smooth" }); } }}
           to={{ people: sample.people.map((who, i) => ({ who, ...(i === 1 ? { note: "正在审阅另一处改动" } : i === 2 ? { unavailable: "今天已经收工" } : {}) })), value: to, onChange: setTo, everyone: "墨言（主笔）" }}
           tools={entries} permission={{ modes: sample.permissionModes, value: permission, onChange: setPermission, switches, onSwitch: (id, on) => setSwitches(all => all.map(item => item.id === id ? { ...item, on } : item)), onManage: () => undefined }}
           budget={{ units: sample.budgetUnits, value: budget, onChange: setBudget, ...(budget?.unit === "turns" ? { used: 4 } : {}) }}
@@ -121,11 +121,11 @@ export function Bench() {
             onSendNow: id => { const item = agent.queue.find(one => one.id === id); if (item) { agent.setQueue(all => all.filter(one => one.id !== id)); agent.run([item.text]); } },
             onSteer: id => { agent.setQueue(all => all.map(one => one.id === id ? { ...one, state: "steering" } : one)); setTimeout(() => agent.setQueue(all => all.filter(one => one.id !== id)), 2200); } }}
           history={{ records, onPin: (id, pinned) => setRecords(all => all.map(item => item.id === id ? { ...item, pinned } : item)), onRemove: id => setRecords(all => all.filter(item => item.id !== id)) }} library={{ templates: sample.templates, onManage: () => undefined }}
-          notice={scene === "near" ? <LimitNotice window={{ ...window5h, used: 0.88 }} acts={<Button size="xs" onClick={() => setRun({ ...run, model: "yuan-m", effort: "medium" })}>换成远山 中</Button>} onDismiss={() => setScene("plain")} />
-            : scene === "limit" ? <LimitNotice window={{ ...window5h, used: 1 }} resumes={resumes} onResumesChange={setResumes} acts={<Button size="xs" onClick={() => { setRun({ model: "tai-9", effort: "high", account: null }); setScene("plain"); }}>改用云台 九</Button>} />
-            : scene === "offline" ? <ComposerNotice tone="danger" icon="globe" detail="草稿照常保存，连上以后就能发送">连接断开了</ComposerNotice> : undefined}
+          notice={scene === "near" ? <LimitNotice window={{ ...window5h, used: 0.88 }} actions={<Button size="xs" onClick={() => setRun({ ...run, model: "yuan-m", effort: "medium" })}>换成远山 中</Button>} onDismiss={() => setScene("plain")} />
+            : scene === "limit" ? <LimitNotice window={{ ...window5h, used: 1 }} resumes={resumes} onResumesChange={setResumes} actions={<Button size="xs" onClick={() => { setRun({ model: "tai-9", effort: "high", account: null }); setScene("plain"); }}>改用云台 九</Button>} />
+            : scene === "offline" ? <ComposerNotice tone="danger" icon="globe" description="草稿照常保存，连上以后就能发送">连接断开了</ComposerNotice> : undefined}
           blocked={scene === "limit" && !resumes ? "五小时额度已达限额，换一个账号或模型，或打开自动继续" : undefined} request={request} requestKey={scene}
-          foot={<span>示例只在这个页面里运行，不连接模型，也不使用麦克风</span>}
+          footer={<span>示例只在这个页面里运行，不连接模型，也不使用麦克风</span>}
           footEnd={agent.said.length > 2 && !running ? <RunReadout wanted={run} models={sample.models} efforts={sample.efforts} accounts={sample.accounts} tiers={sample.tiers} ran={run.model === "yuan-l" ? { model: "yuan-m", effort: "high", account: "a1", reason: "远山 大 的额度已用完，这一轮改用了远山 中。" } : { model: run.model }} /> : undefined} />
       </div>
     </div>

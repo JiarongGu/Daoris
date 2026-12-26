@@ -52,7 +52,7 @@ export function MemoryDemo() {
           onUndo={async () => { await act("onUndo()", 150); if (undo.current) { setQueue(undo.current.queue); setList(undo.current.list); } }} />
       </Piece>
       <Piece wide name="MemoryLibrary" note="点一条展开来龙去脉和修订；撤回的收在最后，可以恢复">
-        <MemoryLibrary memories={stage === "ready" ? list : []} scopes={scopes} status={status} error="记忆暂时读不到，已经带进对话的不受影响。" onRetry={retry} onAdd={() => say("onAdd()")} notice={!settings.enabled && <Callout size="sm" tone="warning">记忆已关闭。这里的内容不会用到新的对话里。</Callout>}
+        <MemoryLibrary memories={stage === "ready" ? list : []} scopes={scopes} loading={status === "loading"} error={status === "error" ? "记忆暂时读不到，已经带进对话的不受影响。" : undefined} onRetry={retry} onAdd={() => say("onAdd()")} notice={!settings.enabled && <Callout size="sm" tone="warning">记忆已关闭。这里的内容不会用到新的对话里。</Callout>}
           onCorrect={async (memory, next) => { await act(`onCorrect(${memory.id})`); change(memory.id, { text: next.text, updatedAt: Date.now(), status: "active", revisions: revise(memory, { text: next.text, action: "corrected", by: me, reason: next.reason || undefined }) }); }}
           onWithdraw={async (chosen, reason) => { await act(`onWithdraw(${chosen.length} 条)`); chosen.forEach((memory) => change(memory.id, { status: "withdrawn", updatedAt: Date.now(), revisions: revise(memory, { text: "", action: "withdrawn", by: me, reason: reason || undefined }) })); }}
           onRestore={async (memory, revision) => { await act(`onRestore(${memory.id})`); const text = revision?.text ?? memory.text; change(memory.id, { text, status: "active", updatedAt: Date.now(), revisions: revise(memory, { text, action: "restored", by: me }) }); }}
@@ -64,7 +64,7 @@ export function MemoryDemo() {
             onRecheck={async (chosen) => { const ids = chosen.map((each) => each.origin.id); const set = (state: ImpactedWork["state"], note?: string) => setWorks((old) => old.map((each) => (ids.includes(each.origin.id) ? { ...each, state, note } : each))); set("checking"); await act(`onRecheck(${ids.length} 项)`, 1400).catch((error: Error) => { set("unknown"); throw error; }); set("wrong", "落款还是“风过松枝”，已经开了一件修改的任务"); }} />} />
       </Piece>
       <Piece wide name="MemorySummary" note="直接说要改什么；失败时写好的话还在">
-        <MemorySummary updatedAt={ago(3 * 60)} behind={2} status={status} error="概要没有读到。" onRetry={retry} onAsk={(text) => act(`onAsk(${text})`, 900)} onRefresh={() => act("onRefresh()", 1200)} onOpenSection={(section) => say(`onOpenSection(${section.title})`)}
+        <MemorySummary updatedAt={ago(3 * 60)} behind={2} loading={status === "loading"} error={status === "error" ? "概要没有读到。" : undefined} onRetry={retry} onAsk={(text) => act(`onAsk(${text})`, 900)} onRefresh={() => act("onRefresh()", 1200)} onOpenSection={(section) => say(`onOpenSection(${section.title})`)}
           sections={stage === "ready" ? [{ id: "1", title: "在做的事", text: "在自然馆负责春季展览。最要紧的是三月中旬付印的导览手册，同时在给新展柜定照明标准。", sources: 6 }, { id: "2", title: "怎么合作", text: "喜欢先听结论。改动要标出来。拿不准的地方希望一次问清楚，不要分几次来问。", sources: 9 }, { id: "3", title: "文字上的习惯", text: "写给孩子，句子短。先写能看见的，再写为什么。图注先写动作。", sources: 8 }] : []} />
       </Piece>
       <Piece name="SelfRuleReview" note="目的 9：智能体把一句话用过了头，能看见也能收回">

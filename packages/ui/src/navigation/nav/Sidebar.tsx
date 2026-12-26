@@ -75,11 +75,11 @@ export interface SidebarSectionProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Beside the name: a button that makes one more. */
-  action?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 }
 
-export function SidebarSection({ label, count, collapsible, open: held, defaultOpen = true, onOpenChange, action, children }: SidebarSectionProps) {
+export function SidebarSection({ label, count, collapsible, open: held, defaultOpen = true, onOpenChange, actions, children }: SidebarSectionProps) {
   const { railed, stop, setStop } = useContext(Within), id = useId(), [open, setOpen] = useControlled(held, defaultOpen, onOpenChange);
   const words = <><span className="du-navigation-sidebar-label-words">{label}</span>{count !== undefined && <span className="du-navigation-sidebar-count">{count}</span>}</>;
   return <section className="du-navigation-sidebar-section" aria-labelledby={id}>
@@ -90,7 +90,7 @@ export function SidebarSection({ label, count, collapsible, open: held, defaultO
               if (event.key === "ArrowRight" && !open || event.key === "ArrowLeft" && open) { event.preventDefault(); setOpen(!open); }
             }}>{words}<Icon name="chevronRight" className="du-navigation-sidebar-turn" /></button>
         : words}
-      {!railed && action && <span className="du-navigation-sidebar-action">{action}</span>}
+      {!railed && actions && <span className="du-navigation-sidebar-action">{actions}</span>}
     </div>
     {(open || railed || !collapsible) && <ul className="du-navigation-sidebar-items">{children}</ul>}
   </section>;
@@ -106,7 +106,7 @@ export interface SidebarItemProps {
   /** How the thing itself stands. Said in words as well as with its mark. */
   state?: "busy" | "attention" | "failed" | "unread";
   stateLabel?: string;
-  active?: boolean;
+  current?: boolean;
   disabled?: boolean;
   href?: string;
   onSelect?: (event: MouseEvent) => void;
@@ -132,7 +132,7 @@ const Status = ({ state, label }: { state: NonNullable<SidebarItemProps["state"]
   {state === "busy" ? <Spinner size="xs" /> : null}{label && <span className="du-foundation-hidden">{label}</span>}</span>;
 
 export function SidebarItem({
-  label, icon, description, meta, state, stateLabel, active = false, disabled, href, onSelect, menu, actions, renaming, onRenameStart, onRename, onRenameEnd, checkName, open: held, defaultOpen = false, onOpenChange, children,
+  label, icon, description, meta, state, stateLabel, current = false, disabled, href, onSelect, menu, actions, renaming, onRenameStart, onRename, onRenameEnd, checkName, open: held, defaultOpen = false, onOpenChange, children,
 }: SidebarItemProps) {
   const labels = useLabels(), { railed, stop, setStop, size, leave } = useContext(Within), depth = useContext(Depth), id = useId(), node = useRef<HTMLElement>(null);
   const [open, setOpen] = useControlled(held, defaultOpen, onOpenChange), [asked, setAsked] = useState<{ at: Box | Element; keyed: boolean } | null>(null), again = useRef(false);
@@ -146,7 +146,7 @@ export function SidebarItem({
   }, [renaming]);
 
   const shared = {
-    className: "du-navigation-sidebar-item", "data-du-nav-side": id, tabIndex: stop === id ? 0 : -1, "aria-current": active ? "page" as const : undefined, "aria-disabled": disabled || undefined,
+    className: "du-navigation-sidebar-item", "data-du-nav-side": id, tabIndex: stop === id ? 0 : -1, "aria-current": current ? "page" as const : undefined, "aria-disabled": disabled || undefined,
     "aria-expanded": branch && !railed ? open : undefined, "data-railed": railed ? "" : undefined, onFocus: () => setStop(id), onDoubleClick: onRenameStart,
     onClick: (event: MouseEvent) => {
       if (disabled) { event.preventDefault(); return; }
@@ -172,14 +172,14 @@ export function SidebarItem({
     ? <a {...shared} {...extra} ref={node as RefObject<HTMLAnchorElement | null>} href={disabled ? undefined : href}>{body}</a>
     : <button type="button" {...shared} {...extra} ref={node as RefObject<HTMLButtonElement | null>}>{body}</button>;
 
-  if (railed) return <li className="du-navigation-sidebar-row" data-active={active ? "" : undefined}>
+  if (railed) return <li className="du-navigation-sidebar-row" data-active={current ? "" : undefined}>
     {branch ? <Popover side="right" align="start" label={label} flush className="du-navigation-sidebar-flyout" trigger={<Hint content={label} side="right">{make({ onClick: undefined })}</Hint>}>
       {close => <Within value={{ railed: false, stop, setStop, size, leave: () => { close(); leave(); } }}><div className="du-navigation-sidebar-label">{label}</div><ul className="du-navigation-sidebar-items">{children}</ul></Within>}
     </Popover> : <Hint content={label} side="right">{make()}</Hint>}
   </li>;
 
   return <li className="du-navigation-sidebar-row">
-    <div className="du-navigation-sidebar-line" data-active={active ? "" : undefined} data-asked={asked ? "" : undefined} style={{ "--depth": depth } as CSSProperties}
+    <div className="du-navigation-sidebar-line" data-active={current ? "" : undefined} data-asked={asked ? "" : undefined} style={{ "--depth": depth } as CSSProperties}
       onContextMenu={event => {
         if (!menu || !event.currentTarget.contains(event.target as Node) || renaming) return;
         event.preventDefault();

@@ -256,7 +256,7 @@ export interface MenuItemProps {
   icon?: IconLike;
   description?: ReactNode;
   shortcut?: string;
-  trailing?: ReactNode;
+  end?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   /** Why it cannot be used now. It is told in place of the description, and the keyboard still comes by. */
@@ -294,14 +294,14 @@ function useItem(off: boolean | undefined, reason?: string) {
   };
 }
 
-const Body = ({ mark, icon, children, description, trailing }: { mark?: ReactNode; icon?: IconLike; children: ReactNode; description?: ReactNode; trailing?: ReactNode }) => <>
+const Body = ({ mark, icon, children, description, end }: { mark?: ReactNode; icon?: IconLike; children: ReactNode; description?: ReactNode; end?: ReactNode }) => <>
   {mark !== undefined && <span className="du-navigation-menu-mark">{mark}</span>}
   {icon && <span className="du-navigation-menu-icon">{drawIcon(icon)}</span>}
   <span className="du-navigation-menu-text"><span data-du-nav-words="">{children}</span>{description && <span className="du-navigation-menu-detail">{description}</span>}</span>
-  {trailing && <span className="du-navigation-menu-trailing">{trailing}</span>}
+  {end && <span className="du-navigation-menu-trailing">{end}</span>}
 </>;
 
-export function MenuItem({ children, icon, description, shortcut, trailing, danger, disabledReason, disabled = !!disabledReason, href, keepOpen, onSelect, className }: MenuItemProps) {
+export function MenuItem({ children, icon, description, shortcut, end, danger, disabledReason, disabled = !!disabledReason, href, keepOpen, onSelect, className }: MenuItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason);
   const shared = {
     ...pointer, role: "menuitem", tabIndex: -1, "data-du-nav-item": "", "data-danger": danger ? "" : undefined, "aria-disabled": disabled || undefined, "data-reason": disabledReason ? "" : undefined,
@@ -312,7 +312,7 @@ export function MenuItem({ children, icon, description, shortcut, trailing, dang
       if (!keepOpen && (href || !event.defaultPrevented)) level.close("select");
     },
   };
-  const body = <Body icon={icon} description={disabledReason ?? description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>;
+  const body = <Body icon={icon} description={disabledReason ?? description} end={end ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>;
   return href ? <a {...shared} href={disabled ? undefined : href}>{body}</a> : <button type="button" {...shared}>{body}</button>;
 }
 
@@ -321,13 +321,13 @@ export interface MenuCheckItemProps extends Omit<MenuItemProps, "onSelect" | "hr
   onChange?: (checked: boolean) => void;
 }
 
-export function MenuCheckItem({ checked, onChange: onCheckedChange, children, icon, description, shortcut, trailing, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuCheckItemProps) {
+export function MenuCheckItem({ checked, onChange: onCheckedChange, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuCheckItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason);
   return <button type="button" {...pointer} role="menuitemcheckbox" tabIndex={-1} data-du-nav-item="" aria-checked={checked} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)}
     onClick={() => { if (disabled) return; onCheckedChange?.(checked !== true); if (!keepOpen) level.close("select"); }}>
     <Body mark={checked === "mixed" ? <Icon name="minus" /> : checked && <Icon name="check" />} icon={icon} description={disabledReason ?? description}
-      trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
+      end={end ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
   </button>;
 }
 
@@ -345,11 +345,11 @@ export function MenuRadioGroup({ label, value, onChange, children }: MenuRadioGr
 
 export interface MenuRadioItemProps extends Omit<MenuItemProps, "onSelect" | "href" | "danger"> { value: string }
 
-export function MenuRadioItem({ value, children, icon, description, shortcut, trailing, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuRadioItemProps) {
+export function MenuRadioItem({ value, children, icon, description, shortcut, end, disabledReason, disabled = !!disabledReason, keepOpen, className }: MenuRadioItemProps) {
   const { level, pointer } = useItem(disabled, disabledReason), group = useContext(Choice), on = group.value === value;
   return <button type="button" {...pointer} role="menuitemradio" tabIndex={-1} data-du-nav-item="" data-current={on ? "" : undefined} aria-checked={on} aria-disabled={disabled || undefined} data-reason={disabledReason ? "" : undefined}
     className={cx("du-navigation-menu-item", className)} onClick={() => { if (disabled) return; group.choose(value); if (!keepOpen) level.close("select"); }}>
-    <Body mark={on && <Icon name="check" />} icon={icon} description={disabledReason ?? description} trailing={trailing ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
+    <Body mark={on && <Icon name="check" />} icon={icon} description={disabledReason ?? description} end={end ?? (shortcut && <Shortcut keys={shortcut} plain />)}>{children}</Body>
   </button>;
 }
 
@@ -398,7 +398,7 @@ export function MenuSub({ label, icon, description, disabled, children, entries 
       }}
       onClick={event => { if (disabled) return; if (event.detail) { clearTimeout(wait.current); wait.current = undefined; setEntering("panel"); level.open(id); } else enter(); }}
       onKeyDown={event => { if (event.key === "ArrowRight" && !disabled && !composing(event)) { event.preventDefault(); enter(); } }}>
-      <Body icon={icon} description={description} trailing={<Icon name="chevronRight" />}>{label}</Body>
+      <Body icon={icon} description={description} end={<Icon name="chevronRight" />}>{label}</Body>
     </button>
     <MenuPanel open={open} close={shut} root={level.close} back={shut} aside={level.aside ? by => { if (by > 0) level.aside?.(by); } : undefined} entering={entering}
       anchor={() => item.current} anchors={() => [item.current]} returnTo={() => item.current} panel={panel} id={id} label={typeof label === "string" ? label : undefined}

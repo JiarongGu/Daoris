@@ -1,9 +1,9 @@
-import type { DataColumn, DataTableView, Density, PinSide } from "./types.ts";
+import type { DataColumn, DataTableView, RowHeight, PinSide } from "./types.ts";
 
-export const rowHeights: Record<Density, number> = { compact: 30, cozy: 38, roomy: 50 };
+export const rowHeights: Record<RowHeight, number> = { sm: 30, md: 38, lg: 50 };
 export const headHeight = 36;
 
-export const emptyView: DataTableView = { sort: [], order: [], hidden: [], widths: {}, pins: {}, groupBy: null, density: "cozy" };
+export const emptyView: DataTableView = { sort: [], order: [], hidden: [], widths: {}, pins: {}, groupBy: null, rowHeight: "md" };
 
 /** 表格自己加的列：勾选、展开、行操作。 */
 export type Special = "select" | "expand" | "actions";

@@ -90,7 +90,7 @@ export type TimelineProps = {
   readOnly?: boolean;
   actions?: ReactNode;
   label?: string;
-  emptyText?: string;
+  empty?: string;
 };
 
 const WIDTHS: Record<TimelineZoom, number> = { day: 44, week: 24, month: 9 };
@@ -106,7 +106,7 @@ export function Timeline(props: TimelineProps) {
   const w = useCalendarWords();
   const settings = useCalendarSettings();
   const today = useToday();
-  const { rows, items, onChange, onOpen, renderDetails, marks = settings.marks, actions, label = w.plan, emptyText = w.noOneToPlan } = props;
+  const { rows, items, onChange, onOpen, renderDetails, marks = settings.marks, actions, label = w.plan, empty = w.noOneToPlan } = props;
   const readOnly = props.readOnly || !onChange;
   const [zoom, setZoom] = useControlled<TimelineZoom>(props.zoom, props.defaultZoom ?? "week", props.onZoomChange);
   const width = WIDTHS[zoom];
@@ -281,7 +281,7 @@ export function Timeline(props: TimelineProps) {
   const current = items.find((item) => item.id === open);
   const style = { "--day": `${width}px`, "--days": dates.length } as CSSProperties;
 
-  if (!rows.length) return <p className="du-calendar-empty">{emptyText}</p>;
+  if (!rows.length) return <p className="du-calendar-empty">{empty}</p>;
   return (
     <div className="du-calendar-timeline" role="region" aria-label={label} data-zoom={zoom} data-dragging={ghost ? "" : undefined}>
       <div className="du-calendar-toolbar">

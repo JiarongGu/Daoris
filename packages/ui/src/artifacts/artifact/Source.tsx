@@ -33,7 +33,7 @@ export interface SourcePaneProps {
   render?: ((file: SourceFile, context: SourceRenderContext) => ReactNode) | undefined;
   selection?: LineRange | undefined;
   /** 选中了几行，可以拿去请求修改。 */
-  onSelectionChange?: ((file: SourceFile, range: LineRange | undefined) => void) | undefined;
+  onSelectedChange?: ((file: SourceFile, range: LineRange | undefined) => void) | undefined;
   /** 给了它就能直接改源代码；保存通常会产生新版本。 */
   onSave?: ((file: SourceFile, text: string) => unknown) | undefined;
   /** 有没保存的改动时告诉外面，好在离开前提醒。 */
@@ -44,7 +44,7 @@ export interface SourcePaneProps {
 }
 
 /** 源代码。一个文件时没有文件栏；可以按行选、复制、换行显示，也可以直接改。 */
-export function SourcePane({ files, path, defaultPath, onPathChange, render, selection, onSelectionChange, onSave, onDirtyChange, selectionActions, className }: SourcePaneProps) {
+export function SourcePane({ files, path, defaultPath, onPathChange, render, selection, onSelectedChange, onSave, onDirtyChange, selectionActions, className }: SourcePaneProps) {
   const t = useArtifactWords();
   const [current, setPath] = useControlled(path, defaultPath ?? files[0]?.path ?? "", onPathChange);
   const file = files.find((item) => item.path === current) ?? files[0];
@@ -52,7 +52,7 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
   const [own, setOwn] = useState<LineRange>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
-  const selected = onSelectionChange && selection !== undefined ? selection : own;
+  const selected = onSelectedChange && selection !== undefined ? selection : own;
   const save = useAct(onSave);
   const draft = file ? drafts[file.path] : undefined;
   const dirty = Boolean(file && draft !== undefined && draft !== file.text);
@@ -63,7 +63,7 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
 
   if (!file) return <Empty fill icon="code" title={t.source.empty} description={<p>{t.source.emptyText}</p>} />;
 
-  const select = (range: LineRange | undefined) => { setOwn(range); onSelectionChange?.(file, range); };
+  const select = (range: LineRange | undefined) => { setOwn(range); onSelectedChange?.(file, range); };
   const drop = () => { setDrafts((old) => { const next = { ...old }; delete next[file.path]; return next; }); save.clear(); };
   const keep = async () => { if (draft !== undefined && await save.run(file, draft)) { drop(); setEditing(false); } };
 
@@ -99,9 +99,9 @@ export function SourcePane({ files, path, defaultPath, onPathChange, render, sel
           <IconButton icon="close" label={t.source.clearLines} size="xs" onClick={() => select(undefined)} />
         </footer>
       )}
-      {(dirty || save.problem) && (
-        <footer className="du-artifacts-source-bar" data-tone={save.problem ? "danger" : undefined}>
-          <span role={save.problem ? "alert" : "status"}>{save.problem ?? t.source.unsaved}</span>
+      {(dirty || save.error) && (
+        <footer className="du-artifacts-source-bar" data-tone={save.error ? "danger" : undefined}>
+          <span role={save.error ? "alert" : "status"}>{save.error ?? t.source.unsaved}</span>
           <Button size="sm" variant="ghost" disabled={save.busy} onClick={drop}>{t.source.discard}</Button>
           <Button size="sm" variant="solid" shortcut="mod+s" busy={save.busy} onClick={() => void keep()}>{t.source.save}</Button>
         </footer>

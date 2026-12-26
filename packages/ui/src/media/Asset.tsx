@@ -39,11 +39,11 @@ function Name({ name }: { name: string }) {
 /** 名字下面的一行：尺寸或时长，再加大小。 */
 function useSummary(asset: MediaAsset): string {
   const words = useMediaWords();
-  const { status = "ready", kind, width, height, duration, bytes, progress = 0, problem } = asset;
+  const { status = "ready", kind, width, height, duration, bytes, progress = 0, error } = asset;
   if (status === "loading") return words.assetLoading;
   if (status === "uploading") return words.assetUploading(Math.round(progress * 100));
-  if (status === "failed") return problem ?? words.assetFailed;
-  if (status === "missing") return problem ?? words.assetMissing;
+  if (status === "failed") return error ?? words.assetFailed;
+  if (status === "missing") return error ?? words.assetMissing;
   const facts = [
     duration !== undefined && formatTime(duration),
     width && height && kind === "image" && `${width} × ${height}`,
@@ -154,7 +154,7 @@ export function AssetPreview({ asset, deck, paint, actions, facts = [], details 
     if (status === "loading") return <Waiting label={words.assetLoading} />;
     if (status === "failed" || status === "missing") {
       return (
-        <Empty icon={<Icon name={status === "missing" ? "broken" : "warning"} size="xl" />} tone="danger" actions={onRetry && <Button size="sm" onClick={() => onRetry(asset)}>{words.retry}</Button>} title={asset.problem ?? (status === "missing" ? words.assetMissing : words.assetFailed)} />
+        <Empty icon={<Icon name={status === "missing" ? "broken" : "warning"} size="xl" />} tone="danger" actions={onRetry && <Button size="sm" onClick={() => onRetry(asset)}>{words.retry}</Button>} title={asset.error ?? (status === "missing" ? words.assetMissing : words.assetFailed)} />
       );
     }
     // 换素材时整个换新，缩放和进度不会串到下一份上

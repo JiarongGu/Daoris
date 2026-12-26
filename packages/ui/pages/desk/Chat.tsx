@@ -86,7 +86,7 @@ export function Chat({ desk, talk, flow, landing, origin, onReturn, onOpen, onCa
   return (
     <Conversation
       header={<>
-        <ConversationHeader title={talk.title || "新对话"} detail={talk.entries.length ? `${talk.lead.name}，${talk.lead.role}` : "离线示例"} state={state} onRename={title => edit(now => ({ ...now, title }))}>
+        <ConversationHeader title={talk.title || "新对话"} description={talk.entries.length ? `${talk.lead.name}，${talk.lead.role}` : "离线示例"} state={state} onRename={title => edit(now => ({ ...now, title }))}>
           {talk.section && <Team desk={desk} onOpen={onOpen} />}<OutputButton />
         </ConversationHeader>
         {origin && <Banner tone="neutral" icon="link" actions={<Button size="xs" icon="arrowLeft" onClick={onReturn}>回去接着看</Button>}>从“{talkOf(desk, origin.talk).title}”来，看的是{origin.name}</Banner>}
@@ -98,7 +98,7 @@ export function Chat({ desk, talk, flow, landing, origin, onReturn, onOpen, onCa
         {state === "stopped" && <Callout live icon="circlePause" title="已经停下" actions={<Button size="sm" variant="solid" icon="play" onClick={() => onChange(now => resume(now, talk.id))}>接着做</Button>}>做到一半的都留着。也可以直接说新的要求，它会先把手上的做完。</Callout>}
         <PromptQueue items={talk.queue.map(({ id, text }) => ({ id, text, state: "waiting" }))} onRemove={id => edit(now => ({ ...now, queue: now.queue.filter(one => one.id !== id) }))}
           onEdit={id => edit(now => ({ ...now, words: [...now.words, now.queue.find(one => one.id === id)?.text ?? ""], queue: now.queue.filter(one => one.id !== id) }))} />
-        {isBlank(talk.words) && !talk.quotes.length && <FollowUps items={next} onPick={(text, now) => { if (now) say(text); else { edit(one => ({ ...one, words: [text] })); editor.current?.focus("end"); } }} />}
+        {isBlank(talk.words) && !talk.quotes.length && <FollowUps items={next} onSelect={(text, now) => { if (now) say(text); else { edit(one => ({ ...one, words: [text] })); editor.current?.focus("end"); } }} />}
         <Composer key={talk.id} editorRef={editor} draft={talk.words} onDraftChange={words => edit(now => ({ ...now, words }))} quotes={talk.quotes} activity={state === "running" ? "running" : "idle"} onStop={() => onChange(now => pause(now, talk.id))}
           onSubmit={({ text, quotes, how }) => {
             const [first] = quotes, words = { text: text || "看看引用的这一段", quote: first && { text: first.text, from: first.from } };
@@ -106,14 +106,14 @@ export function Chat({ desk, talk, flow, landing, origin, onReturn, onOpen, onCa
           }}>
           <ComposerBox>
             {talk.quotes.length > 0 && <ComposerShelf><QuoteStrip quotes={talk.quotes} onRemove={id => edit(now => ({ ...now, quotes: now.quotes.filter(one => one.id !== id) }))}
-              onGo={one => { if (placeOf(one.id)) visit(one.id); else if (one.message) flow.current?.toEntry(one.message, { mark: true, focus: true }); }} /></ComposerShelf>}
+              onNavigate={one => { if (placeOf(one.id)) visit(one.id); else if (one.message) flow.current?.toEntry(one.message, { mark: true, focus: true }); }} /></ComposerShelf>}
             <ComposerEditor placeholder={main ? "接着说，例如“把不同意见也写进去”" : "接着说"} />
-            <ComposerBar start={<ToolMenu label="带上访谈里的原话" entries={voices.map(voice => ({ id: voice.id, label: readerName(voice.id), detail: voice.text, icon: "quote" as const, onSelect: () => quote({ id: `访谈/${voice.id}`, text: voice.text, from: readerName(voice.id) }) }))} />}
+            <ComposerBar start={<ToolMenu label="带上访谈里的原话" entries={voices.map(voice => ({ id: voice.id, label: readerName(voice.id), description: voice.text, icon: "quote" as const, onSelect: () => quote({ id: `访谈/${voice.id}`, text: voice.text, from: readerName(voice.id) }) }))} />}
               end={<SendControl ways={["queue"]} />} />
           </ComposerBox>
         </Composer>
       </>}>
-      <ConversationFlow key={talk.id} ref={flow} entries={entries} unreadFrom={talk.unreadFrom} menu={menu} onLink={visit}
+      <ConversationFlow key={talk.id} ref={flow} entries={entries} unreadFrom={talk.unreadFrom} menu={menu} onOpenLink={visit}
         onQuote={one => quote({ ...one, id: newId("quote") })}
         onOpenTarget={(target, call) => { const item = outputOfCall(items, call); if (placeOf(target)) visit(target); else if (item) open(item.id); }}
         onAnswer={(id, given) => onChange(now => answer(now, id, given))}
@@ -122,7 +122,7 @@ export function Chat({ desk, talk, flow, landing, origin, onReturn, onOpen, onCa
           else if (act === "reassign") onSay("示例里只有算筹会算费用，可以再交一次");
           else if (act === "recall" || act === "retry") onChange(now => handoff(now, act));
         }}
-        empty={<ConversationEmpty title="想接着做什么？" detail="这是离线示例，新对话只会回一句说明。要看材料怎么追，去“延时开放试点”里的四段对话。" />} />
+        empty={<ConversationEmpty title="想接着做什么？" description="这是离线示例，新对话只会回一句说明。要看材料怎么追，去“延时开放试点”里的四段对话。" />} />
     </Conversation>
   );
 }

@@ -26,7 +26,7 @@ export interface MediaAsset {
   /** 上传进度，0 到 1。 */
   progress?: number;
   /** 出错的原因，说给人听；不给就用一句默认的话。 */
-  problem?: string;
+  error?: string;
   /** 添加时间，已经写成给人看的样子。 */
   added?: string;
 }

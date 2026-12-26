@@ -78,7 +78,7 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
         aria-disabled={off ? true : undefined} {...(entry.type === "switch" ? { "aria-checked": entry.on } : {})} {...(nested(entry) ? { "aria-haspopup": "menu" as const } : {})}
         onPointerMove={event => { if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); }} onClick={press}>
         <span className="du-prompt-menu-icon">{renderIcon(entry.icon, "md")}</span>
-        <span className="du-prompt-menu-text"><span>{entry.label}</span>{(off ?? entry.detail) && <small>{off ?? entry.detail}</small>}</span>
+        <span className="du-prompt-menu-text"><span>{entry.label}</span>{(off ?? entry.description) && <small>{off ?? entry.description}</small>}</span>
         {"shortcut" in entry && entry.shortcut && <Shortcut keys={entry.shortcut} plain />}
         {(chosen ?? inner) !== undefined && <span className="du-prompt-menu-value">{chosen ?? inner}</span>}
         {entry.type === "switch" && <span className="du-prompt-switch" aria-hidden="true" />}
@@ -99,7 +99,7 @@ export function EntryMenu({ label, entries, onClose }: EntryMenuProps) {
           onPointerMove={event => { if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); }}
           onClick={() => { if (option.unavailable) return; parent.onChange(option.id); leave(); }}>
           <span className="du-prompt-menu-icon">{option.id === parent.value && <Icon name="check" size="md" />}</span>
-          <span className="du-prompt-menu-text"><span>{option.label}</span>{(option.unavailable ?? option.detail) && <small>{option.unavailable ?? option.detail}</small>}</span>
+          <span className="du-prompt-menu-text"><span>{option.label}</span>{(option.unavailable ?? option.description) && <small>{option.unavailable ?? option.description}</small>}</span>
         </button>
       )) : here.map(entry => entry.type === "line" ? <div key={entry.id} role="separator" className="du-prompt-menu-line" />
         : entry.type === "heading" ? <div key={entry.id} role="presentation" className="du-prompt-menu-heading">{entry.label}</div>

@@ -104,7 +104,7 @@ export interface OptionListProps<V extends OptionValue> {
   source: Source<V>;
   query: string;
   picked: (value: V) => boolean;
-  onPick: (row: Row<V>) => void;
+  onSelect: (row: Row<V>) => void;
   multiple?: boolean;
   label?: string;
   minQuery?: number;
@@ -114,7 +114,7 @@ export interface OptionListProps<V extends OptionValue> {
 
 const many = 100;
 
-export function OptionList<V extends OptionValue>({ walk, source, query, picked, onPick, multiple, label, minQuery = 0, empty }: OptionListProps<V>) {
+export function OptionList<V extends OptionValue>({ walk, source, query, picked, onSelect, multiple, label, minQuery = 0, empty }: OptionListProps<V>) {
   const { id, rows } = walk;
   const words = useWords();
   const box = useRef<HTMLDivElement>(null);
@@ -210,7 +210,7 @@ export function OptionList<V extends OptionValue>({ walk, source, query, picked,
     } as const;
     if (row.kind === "create") {
       return (
-        <div key={row.key} {...shared} aria-selected={false} className={cx("du-forms-item is-create", active && "is-active")} onClick={() => onPick(row)}>
+        <div key={row.key} {...shared} aria-selected={false} className={cx("du-forms-item is-create", active && "is-active")} onClick={() => onSelect(row)}>
           <span className="du-forms-slot"><Icon name="plus" /></span>
           <span className="du-forms-item-label">{words.create(row.text)}</span>
         </div>
@@ -229,7 +229,7 @@ export function OptionList<V extends OptionValue>({ walk, source, query, picked,
         aria-posinset={tops ? at + 1 : undefined}
         className={cx("du-forms-item", active && "is-active", on && "is-picked", option.disabled && "is-disabled")}
         onClick={() => {
-          if (!option.disabled) onPick(row);
+          if (!option.disabled) onSelect(row);
         }}
       >
         {multiple ? <CheckMark checked={on} /> : null}

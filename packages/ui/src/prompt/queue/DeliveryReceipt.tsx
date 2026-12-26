@@ -18,7 +18,7 @@ const rank = (stage: Delivery["stage"]) => stage === "none" ? -1 : deliveryStage
 
 /** 几位收件人里走得最慢的一步，只有每一位都到了才算到。停住的不参与。 */
 export function slowestStage(deliveries: readonly Delivery[]): Delivery["stage"] {
-  const going = deliveries.filter(item => !item.problem);
+  const going = deliveries.filter(item => !item.error);
   return (going.length ? going : deliveries).reduce<Delivery["stage"]>((least, item) => rank(item.stage) < rank(least) ? item.stage : least, "accepted");
 }
 
@@ -43,14 +43,14 @@ export interface DeliveryTrailProps {
 export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge }: DeliveryTrailProps) {
   const words = usePromptWords();
   const now = useNow(0);
-  const { id, to, stage, at = {}, problem, reply } = delivery;
+  const { id, to, stage, at = {}, error, reply } = delivery;
   const reached = rank(stage);
   return (
     <div className="du-prompt-trail">
       <div className="du-prompt-trail-who"><ParticipantMark who={to} size="xs" /><b>{to.name}</b></div>
       <ol>
         {deliveryStages.map((step, i) => {
-          const done = i <= reached, stuck = !!problem && i === reached + 1;
+          const done = i <= reached, stuck = !!error && i === reached + 1;
           return (
             <li key={step} data-done={done || undefined} data-stuck={stuck || undefined} aria-current={i === reached ? "step" : undefined}>
               <span className="du-prompt-trail-dot">{stuck ? <Icon name="close" size="xs" /> : done ? <Icon name="check" size="xs" /> : null}</span>
@@ -60,12 +60,12 @@ export function DeliveryTrail({ delivery, onRetry, onWithdraw, onNudge }: Delive
         })}
       </ol>
       {reply && <p className="du-prompt-trail-reply">{reply}</p>}
-      {problem && <p className="du-prompt-trail-problem">{problem}</p>}
-      {(problem && onRetry) || (reached < 2 && onWithdraw) || (reached >= 1 && reached < 3 && !problem && onNudge) ? (
+      {error && <p className="du-prompt-trail-problem">{error}</p>}
+      {(error && onRetry) || (reached < 2 && onWithdraw) || (reached >= 1 && reached < 3 && !error && onNudge) ? (
         <div className="du-prompt-trail-acts">
           {reached < 2 && onWithdraw && <Button size="xs" variant="ghost" action={() => onWithdraw(id)}>{words.delivery.withdraw}</Button>}
-          {reached >= 1 && reached < 3 && !problem && onNudge && <Button size="xs" action={() => onNudge(id)}>{words.delivery.nudge}</Button>}
-          {problem && onRetry && <Button size="xs" action={() => onRetry(id)}>{words.delivery.retry}</Button>}
+          {reached >= 1 && reached < 3 && !error && onNudge && <Button size="xs" action={() => onNudge(id)}>{words.delivery.nudge}</Button>}
+          {error && onRetry && <Button size="xs" action={() => onRetry(id)}>{words.delivery.retry}</Button>}
         </div>
       ) : null}
     </div>
@@ -78,12 +78,12 @@ export interface DeliveryReceiptProps extends Omit<DeliveryTrailProps, "delivery
 export function DeliveryReceipt({ deliveries, ...acts }: DeliveryReceiptProps) {
   const words = usePromptWords();
   if (deliveries.length === 0) return null;
-  const failed = deliveries.filter(item => item.problem).length;
+  const failed = deliveries.filter(item => item.error).length;
   const stage = slowestStage(deliveries);
   // 有几位走得更远时，说最远的那一步有几位到了。
   const far = deliveries.reduce<Delivery["stage"]>((most, item) => rank(item.stage) > rank(most) ? item.stage : most, "none");
   const count = deliveries.filter(item => item.stage === far).length;
-  const text = failed ? deliveries.length > 1 ? words.delivery.trouble(failed) : deliveries[0]!.problem! : far === "none" ? words.delivery.none : words.delivery.summary(words.delivery.stages[far], count, deliveries.length);
+  const text = failed ? deliveries.length > 1 ? words.delivery.trouble(failed) : deliveries[0]!.error! : far === "none" ? words.delivery.none : words.delivery.summary(words.delivery.stages[far], count, deliveries.length);
   return (
     <PickerChip className="du-prompt-receipt" icon={<Ticks stage={failed ? stage : far} failed={failed > 0} />} tone={failed ? "danger" : "neutral"} arrow={false} title={words.delivery.trail} width={300} align="end" aria-label={`${words.delivery.trail}：${text}`}
       panel={() => <div className="du-prompt-panel">{deliveries.map(item => <div key={item.id} className="du-prompt-panel-section"><DeliveryTrail delivery={item} {...acts} /></div>)}</div>}>

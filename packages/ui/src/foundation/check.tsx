@@ -28,8 +28,8 @@ export function CheckInput({ type = "checkbox", mixed = false, ref, className, o
 }
 
 /** 开关的样子。能按的那一层自己说 role="switch"。 */
-export const SwitchMark = ({ on, busy, children }: { on: boolean; busy?: boolean; children?: ComponentPropsWithRef<"span">["children"] }) => (
-  <span className="du-foundation-switch" data-on={on || undefined} data-busy={busy || undefined}>
+export const SwitchMark = ({ checked, busy, children }: { checked: boolean; busy?: boolean; children?: ComponentPropsWithRef<"span">["children"] }) => (
+  <span className="du-foundation-switch" data-on={checked || undefined} data-busy={busy || undefined}>
     {children}
     <i aria-hidden="true">{busy && <Spinner size="xs" />}</i>
   </span>

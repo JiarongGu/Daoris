@@ -49,7 +49,7 @@ export interface ShareDialogProps {
   /** 改了哪一项就报告哪一项。返回 Promise 时等它做完再显示成改好了。 */
   onChange: (change: Partial<ShareState>) => unknown;
   /** 有哪些范围可选，缺的不显示，给 disabledReason 的显示但不能选。 */
-  audiences?: readonly (ShareAudience | { value: ShareAudience; label?: string; detail?: string; disabledReason?: string })[] | undefined;
+  audiences?: readonly (ShareAudience | { value: ShareAudience; label?: string; description?: string; disabledReason?: string })[] | undefined;
   /** 最新是第几版。比分享的新时，会提醒要不要更新。 */
   latest?: number | undefined;
   onUpdate?: (() => unknown) | undefined;
@@ -84,7 +84,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
   };
   const options: Choice[] = audiences.map((entry) => {
     const own = typeof entry === "string" ? { value: entry } : entry;
-    return { icon: audienceIcons[own.value], label: t.share.audience[own.value], detail: t.share.about[own.value], ...own };
+    return { icon: audienceIcons[own.value], label: t.share.audience[own.value], description: t.share.about[own.value], ...own };
   });
 
   return (
@@ -92,7 +92,7 @@ export function ShareDialog({ open, onClose, title, value, onChange, audiences =
       footerStart={live && value.publishedAt !== undefined ? <>{t.share.since} <Timestamp at={value.publishedAt} /></> : undefined}
       footer={<Button variant={live ? "outline" : "ghost"} disabled={act.busy} onClick={onClose}>{t.common.done}</Button>}>
       <div className="du-artifacts-share-stack" aria-busy={act.busy}>
-        {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+        {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
         <RadioGroup layout="cards" size="sm" aria-label={t.share.who} value={pending ?? value.audience} options={options} disabled={act.busy} onChange={(audience) => void setAudience(audience)} />
         {warning && live && <Callout size="sm" tone="warning">{warning}</Callout>}
         {behind && (
@@ -163,11 +163,11 @@ function InviteRow({ roles, onInvite }: { roles: readonly { value: string; label
   const send = async () => { if (who.trim() && await act.run(who.trim(), role)) setWho(""); };
   return (
     <div className="du-artifacts-share-invite">
-      <Input value={who} aria-label={t.share.invitee} placeholder={t.share.invitee} aria-invalid={Boolean(act.problem) || undefined} onChange={(next) => { setWho(next); act.clear(); }}
+      <Input value={who} aria-label={t.share.invitee} placeholder={t.share.invitee} aria-invalid={Boolean(act.error) || undefined} onChange={(next) => { setWho(next); act.clear(); }}
         onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void send(); } }} />
       <NativeSelect label={t.share.role} value={role} options={roles} onChange={setRole} />
       <Button busy={act.busy} disabled={!who.trim()} onClick={() => void send()}>{t.share.invite}</Button>
-      {act.problem && <p role="alert">{act.problem}</p>}
+      {act.error && <p role="alert">{act.error}</p>}
     </div>
   );
 }
@@ -227,7 +227,7 @@ export function PublishedFrame({ title, by, at, about, onRemix, onReport, onOpen
         {onReport && <Button size="sm" variant="ghost" icon="flag" onClick={onReport}>{t.published.report}</Button>}
         {onRemix && <Button size="sm" variant="solid" icon="edit" busy={remix.busy} hint={t.published.remixHint} onClick={() => void remix.run()}>{t.published.remix}</Button>}
       </header>
-      {remix.problem && <Callout size="sm" tone="danger" onDismiss={remix.clear}>{remix.problem}</Callout>}
+      {remix.error && <Callout size="sm" tone="danger" onDismiss={remix.clear}>{remix.error}</Callout>}
       {unverified && !noted && <Callout size="sm" icon={<Icon name="info" size="md" />} onDismiss={() => setNoted(true)}>{t.published.unverified}</Callout>}
       <div>{children}</div>
     </section>

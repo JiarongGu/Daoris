@@ -108,14 +108,14 @@ export interface MeterProps {
   thresholds?: readonly [warning: number, danger: number] | null;
   tone?: Tone;
   /** 右侧文字，默认“已用 / 总量”。 */
-  detail?: ReactNode;
-  note?: ReactNode;
+  text?: ReactNode;
+  description?: ReactNode;
   size?: "sm" | "md";
   className?: string;
 }
 
 /** 用了多少、还剩多少。快满时颜色和文字一起变。 */
-export function Meter({ label, value, max, format, thresholds = [0.85, 0.95], tone, detail, note, size = "md", className }: MeterProps) {
+export function Meter({ label, value, max, format, thresholds = [0.85, 0.95], tone, text: detail, description, size = "md", className }: MeterProps) {
   const w = useDataWords();
   const say = (amount: number) => format?.(amount) ?? formatNumber(amount, {}, w.locale);
   const share = value === undefined || !max ? undefined : value / max;
@@ -124,7 +124,7 @@ export function Meter({ label, value, max, format, thresholds = [0.85, 0.95], to
   return <div className={cx("du-data-meter", className)} data-tone={state} data-size={size}>
     <div className="du-data-meter-head"><span>{label}</span><span>{detail ?? (value === undefined ? text : <><strong>{say(value)}</strong>{max !== undefined && <> / {say(max)}</>}</>)}</span></div>
     <MeterTrack label={typeof label === "string" ? label : text} share={share} text={text} tone={state} size={size} />
-    {note !== undefined && <div className="du-data-meter-note">{note}</div>}
+    {description !== undefined && <div className="du-data-meter-note">{description}</div>}
   </div>;
 }
 

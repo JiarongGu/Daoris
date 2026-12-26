@@ -47,8 +47,8 @@ export interface CommandPaletteProps {
   className?: string;
 }
 
-interface Got { query: string; items: readonly Command[]; busy: boolean; problem: string | null }
-interface Group { id: string; label: string; hits: Hit[]; busy?: boolean; problem?: string | null }
+interface Got { query: string; items: readonly Command[]; busy: boolean; error: string | null }
+interface Group { id: string; label: string; hits: Hit[]; busy?: boolean; error?: string | null }
 
 /**
  * Everything that can be done and everything that can be found, from one field. A command with more to choose opens a page of its own, and
@@ -86,15 +86,15 @@ function Panel({ open, close, registry, placeholder, sources, fallback, footer, 
   const ask = useEvent((signal: AbortSignal) => {
     for (const source of live) {
       if (!query && !source.always) continue;
-      const put = (next: Partial<Got>) => { if (!signal.aborted) setGot(before => ({ ...before, [source.id]: { ...(before[source.id] ?? { query, items: [], problem: null }), ...next, busy: next.busy ?? false } })); };
+      const put = (next: Partial<Got>) => { if (!signal.aborted) setGot(before => ({ ...before, [source.id]: { ...(before[source.id] ?? { query, items: [], error: null }), ...next, busy: next.busy ?? false } })); };
       const go = () => {
         if (signal.aborted) return;
         try {
           const found = source.search(query, signal);
-          if (!(found instanceof Promise)) { put({ items: found, query, problem: null }); return; }
+          if (!(found instanceof Promise)) { put({ items: found, query, error: null }); return; }
           put({ busy: true });
-          found.then(items => put({ items, query, problem: null }), (error: unknown) => put({ items: [], problem: reasonOf(error, labels.failed) }));
-        } catch (error) { put({ items: [], problem: reasonOf(error, labels.failed) }); }
+          found.then(items => put({ items, query, error: null }), (error: unknown) => put({ items: [], error: reasonOf(error, labels.failed) }));
+        } catch (error) { put({ items: [], error: reasonOf(error, labels.failed) }); }
       };
       if (source.delay === 0 || !query) go(); else { put({ busy: true }); setTimeout(go, source.delay ?? 120); }
     }
@@ -122,9 +122,9 @@ function Panel({ open, close, registry, placeholder, sources, fallback, footer, 
     for (const source of live) {
       const own = got[source.id];
       if (!own) { out.push({ id: "s:" + source.id, label: source.label, hits: [], busy: true }); continue; }
-      out.push({ id: "s:" + source.id, label: source.label, busy: own.busy, problem: own.problem, hits: own.items.map(command => ({ command, score: 0, ranges: ranked(query, [command])[0]?.ranges ?? [] })) });
+      out.push({ id: "s:" + source.id, label: source.label, busy: own.busy, error: own.error, hits: own.items.map(command => ({ command, score: 0, ranges: ranked(query, [command])[0]?.ranges ?? [] })) });
     }
-    return out.filter(group => group.hits.length || group.problem);
+    return out.filter(group => group.hits.length || group.error);
   }, [commands, recent, page, one, query, live, got, labels]);
 
   const busy = live.some(source => got[source.id]?.busy ?? true);
@@ -198,10 +198,10 @@ function Panel({ open, close, registry, placeholder, sources, fallback, footer, 
     <div ref={list} id={`${id}-list`} role="listbox" aria-label={labels.palette} aria-busy={busy || undefined} className="du-navigation-palette-list du-navigation-scroll">
       {groups.map(group => <div key={group.id} role="group" aria-label={group.label || undefined} className="du-navigation-palette-group">
         {group.label && <div className="du-navigation-palette-label" aria-hidden="true">{group.label}</div>}
-        {group.problem && <div className="du-navigation-palette-problem" role="alert"><Icon name="warning" /><span>{group.problem}</span><button type="button" className="du-navigation-palette-retry" onClick={() => { setAgain(again + 1); field.current?.focus(); }}>{labels.retry}</button></div>}
+        {group.error && <div className="du-navigation-palette-problem" role="alert"><Icon name="warning" /><span>{group.error}</span><button type="button" className="du-navigation-palette-retry" onClick={() => { setAgain(again + 1); field.current?.focus(); }}>{labels.retry}</button></div>}
         {group.hits.map(hit => row(`${group.id}/${hit.command.id}`, hit))}
       </div>)}
-      {!groups.length && (busy && live.length ? <State kind="loading" /> : <State kind="empty" title={query ? labels.noResult(query) : labels.empty} detail={query && !extra ? labels.noResultHint : undefined} />)}
+      {!groups.length && (busy && live.length ? <State kind="loading" /> : <State kind="empty" title={query ? labels.noResult(query) : labels.empty} description={query && !extra ? labels.noResultHint : undefined} />)}
       {extra && row("fallback", { command: extra, score: 0, ranges: [] })}
     </div>
     <div className="du-navigation-palette-foot">{footer ?? <>

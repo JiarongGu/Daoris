@@ -13,12 +13,12 @@ export function Timelines() {
   const load = () => { setEarlier("loading"); setTimeout(() => { if (!tried) { setTried(true); setEarlier("error"); return; } setEarlier("idle"); setEvents((old) => [...old, ...[6, 7, 9].map((day) => ({ key: `old${old.length}-${day}`, at: now - day * 86_400_000, actor: "协调员", title: "完成了一次例行整理" }))]); }, 800); };
   const chosen = spans.find((item) => item.key === span);
   return <Chapter title="时间线" note="上面看一段段持续的事如何重叠，下面看一件件发生过的事。">
-    <DataPanel title="这次协作的经过" note={chosen ? `选中：${chosen.name}` : "Ctrl 加滚轮缩放，拖动平移，下方总览里拖出一段"}><SpanTimeline label="协作经过" spans={spans} now={now} current={span} onSpanOpen={(key) => { setSpan(key); report("onSpanOpen", key); }} height={500} /></DataPanel>
+    <DataPanel title="这次协作的经过" description={chosen ? `选中：${chosen.name}` : "Ctrl 加滚轮缩放，拖动平移，下方总览里拖出一段"}><SpanTimeline label="协作经过" spans={spans} now={now} current={span} onSpanOpen={(key) => { setSpan(key); report("onSpanOpen", key); }} height={500} /></DataPanel>
     <div className="du-data-demo-grid">
       <DataPanel className="du-data-demo-wide" title="活动"><Timeline events={events} now={now} earlier={{ state: earlier, load }} /></DataPanel>
-      <DataPanel className="du-data-demo-wide" title="接下来" note="到点的自己退出"><UpcomingTimeline label="接下来" now={now} items={[
+      <DataPanel className="du-data-demo-wide" title="接下来" description="到点的自己退出"><UpcomingTimeline label="接下来" now={now} items={[
         { key: "reset", at: now + 48 * 60_000, title: "5 小时额度重置", note: "两个账号一起", tone: "warning" }, { key: "report", at: now + 5 * 3_600_000, title: "每日汇总" }, { key: "week", at: now + 52 * 3_600_000, title: "每周额度重置" }]} /></DataPanel>
-      <DataPanel title="紧凑" note="不分日，写相对时间"><Timeline size="sm" byDay={false} time="relative" now={now} events={makeEvents().slice(0, 9).map(({ icon: _, note: __, detail: ___, ...event }) => event)} onEventOpen={(key) => report("onEventOpen", key)} /></DataPanel>
+      <DataPanel title="紧凑" description="不分日，写相对时间"><Timeline size="sm" byDay={false} time="relative" now={now} events={makeEvents().slice(0, 9).map(({ icon: _, note: __, description: ___, ...event }) => event)} onEventOpen={(key) => report("onEventOpen", key)} /></DataPanel>
     </div>
   </Chapter>;
 }
@@ -54,12 +54,12 @@ export function Drills() {
   const at = rows.findIndex((row) => row.id === open), row = rows[at];
   return <Chapter title="钻取与详情" note="一层层往里看，回来时焦点和位置都还在。">
     <DataPanel title="项目 › 模型 › 会话"><div className="du-data-demo-stack"><DrillTrail drill={drill} /><DrillStage drill={drill}>{(step) => <Level step={step} />}</DrillStage></div></DataPanel>
-    <DataPanel flush title="列表与详情" note="中间的边可以拖；窄处详情会盖上来">
+    <DataPanel flush title="列表与详情" description="中间的边可以拖；窄处详情会盖上来">
       <div className="du-data-demo-pane"><DetailPane title={row?.title} detail={row ? <div className="du-data-demo-stack"><Facts facts={[{ key: "id", label: "编号", value: row.id, copy: row.id, mono: true }, { key: "state", label: "状态", value: <StatusCell tone={stateOf(row.state).tone}>{stateOf(row.state).label}</StatusCell> }, { key: "project", label: "项目", value: row.project }, { key: "started", label: "开始", value: formatDate(row.started, "full") }, { key: "cost", label: "花费", value: money(row.cost) }, { key: "note", label: "备注", value: row.note }]} /><TrendChart label="逐分钟用量" legend={false} height={130} kind="area" x={Array.from({ length: 12 }, (_, index) => `${index + 1} 分`)} series={[{ key: "t", name: "用量", values: Array.from({ length: 12 }, (_, index) => (row.tokens * (index + 5)) % 4000), color: 5 }]} /></div> : null}
         onClose={() => setOpen(null)} position={row && { at: at + 1, total: rows.length }} onStep={(step) => { const next = rows[at + step]; if (next) setOpen(next.id); }}>
         <DataTable label="会话列表" columns={short} rows={rows} rowKey={(item) => item.id} height="fill" currentRow={open} onRowOpen={(item) => { setOpen(item.id); report("onRowOpen", item.id); }} /></DetailPane></div>
     </DataPanel>
-    <div className="du-data-demo-grid"><DataPanel className="du-data-demo-wide" title="结构化内容" note="搜索会带出整条路径；左右键收起展开"><DataTree label="设置" value={settings} height={330} onPathOpen={(path) => report("onPathOpen", path)} /></DataPanel>
+    <div className="du-data-demo-grid"><DataPanel className="du-data-demo-wide" title="结构化内容" description="搜索会带出整条路径；左右键收起展开"><DataTree label="设置" value={settings} height={330} onPathOpen={(path) => report("onPathOpen", path)} /></DataPanel>
       <DataPanel title="字段"><Facts facts={[{ key: "path", label: "位置", value: "文稿/访谈/二月/整理后的纪要-最终.md", copy: "文稿/访谈/二月/整理后的纪要-最终.md", mono: true }, { key: "owner", label: "负责人", value: "沈知夏" }, { key: "size", label: "长度", value: "一万两千字" }, { key: "due", label: "截止", value: null }]} /></DataPanel></div>
   </Chapter>;
 }
@@ -77,7 +77,7 @@ export function States() {
     <MetricGroup label="指标的状态">{["花费", "会话", "平均用时"].map((label, index) => <Metric key={label} label={label} value={["¥286.40", "1,204", "18 分 20 秒"][index]} status={status === "loading" ? "loading" : status === "error" || status === "denied" ? "error" : none ? "empty" : "ready"} trend={daily(sessions, 30, (row) => index ? 1 : row.cost)} delta={{ value: 0.12 - index * 0.1, better: "none" }} />)}</MetricGroup>
     <div className="du-data-demo-grid">
       <DataPanel className="du-data-demo-wide" title="图表" status={status} onRetry={back} onClearFilters={() => setStatus("ready")} skeleton={<DataSkeleton shape="bars" height={220} />}>{has && <TrendChart label="花费" x={lastDays(30)} height={220} kind="area" format={money} series={[{ key: "c", name: "花费", values: daily(sessions, 30, (row) => row.cost), color: "var(--du-accent)" }]} />}</DataPanel>
-      <DataPanel title="第一次就失败" status={status === "ready" ? "ready" : "error"} message="连接超时，已等了 30 秒。" onRetry={back}>{status === "ready" && <DataNotice kind="empty" small title="现在好了" note="重试之后就会换回内容。" />}</DataPanel>
+      <DataPanel title="第一次就失败" status={status === "ready" ? "ready" : "error"} message="连接超时，已等了 30 秒。" onRetry={back}>{status === "ready" && <DataNotice kind="empty" small title="现在好了" description="重试之后就会换回内容。" />}</DataPanel>
       <DataPanel flush className="du-data-demo-wide" title="表格"><DataTable label="状态示例" columns={short} rows={none || status === "denied" ? [] : sessions.slice(0, 6)} rowKey={(row) => row.id} status={status === "loading" || status === "refreshing" || status === "error" ? status : "ready"} filtered={status === "filtered"} onClearFilters={() => setStatus("ready")} onRetry={() => void back()} height={300} empty={status === "denied" ? <DataNotice kind="denied" /> : undefined} /></DataPanel>
       <DataPanel title="骨架的几种形状"><div className="du-data-demo-stack"><DataSkeleton shape="donut" height={150} /><DataSkeleton shape="list" rows={3} /></div></DataPanel>
     </div>

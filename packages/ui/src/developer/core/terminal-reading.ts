@@ -60,7 +60,7 @@ export class TerminalReading {
   placed = -1;
   following: boolean;
   wrap: boolean;
-  expanded = false;
+  enlarged = false;
   finding = false;
   /** 每次要求查找都加一，查找条据此重新聚焦。 */
   asked = 0;
@@ -189,7 +189,7 @@ export class TerminalReading {
 
   /* ---------- 筛选与收起 ---------- */
 
-  get filtering(): boolean { return this.filter !== "all" || (this.finding && this.onlyMatches && !!this.finder.query.text && !this.finder.problem); }
+  get filtering(): boolean { return this.filter !== "all" || (this.finding && this.onlyMatches && !!this.finder.query.text && !this.finder.error); }
 
   private arrange(): void {
     const { buffer, filter, finder } = this;
@@ -201,7 +201,7 @@ export class TerminalReading {
       for (const group of groups) shape.fill(0, group.line + 1 - first, Math.min(group.end, end) - first);
       return this.rows.fold(shape);
     }
-    const found = this.finding && this.onlyMatches && finder.query.text && !finder.problem ? new Set(finder.matches.map(({ line }) => line)) : undefined;
+    const found = this.finding && this.onlyMatches && finder.query.text && !finder.error ? new Set(finder.matches.map(({ line }) => line)) : undefined;
     const shape = new Int32Array(end - first);
     for (let line = first; line < end; line++) {
       const { text, stream } = buffer.line(line)!;
@@ -329,7 +329,7 @@ export class TerminalReading {
     this.paint();
   }
   expand(expanded: boolean): void {
-    this.expanded = expanded;
+    this.enlarged = expanded;
     this.paint();
   }
 

@@ -92,7 +92,7 @@ function OpenLightbox({
       </header>
       <div className="du-media-lightbox-body">
         <div className="du-media-lightbox-stage">
-          <ZoomPane key={item.id} ref={pane} src={item.src} alt={item.alt} width={item.width} height={item.height} wheel="zoom" tone="stage" onSwipe={go} />
+          <ZoomPane key={item.id} ref={pane} src={item.src} alt={item.alt} width={item.width} height={item.height} wheel="zoom" variant="stage" onSwipe={go} />
           {items.length > 1 && <>
             <IconButton size="lg" icon="chevronLeft" label={words.previous} shortcut="left" round className="du-media-lightbox-side" data-side="left" disabled={!loop && now === 0} onClick={() => go(-1)} />
             <IconButton size="lg" icon="chevronRight" label={words.next} shortcut="right" round className="du-media-lightbox-side" data-side="right" disabled={!loop && now === items.length - 1} onClick={() => go(1)} />

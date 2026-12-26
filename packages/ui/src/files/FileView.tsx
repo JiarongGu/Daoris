@@ -60,9 +60,9 @@ export interface FileViewProps {
   onColumnsChange?: (ids: readonly string[]) => void;
 
   selectionMode?: FileSelectionMode;
-  selectedIds?: readonly string[];
-  defaultSelectedIds?: readonly string[];
-  onSelectionChange?: (ids: readonly string[]) => void;
+  selected?: readonly string[];
+  defaultSelected?: readonly string[];
+  onSelectedChange?: (ids: readonly string[]) => void;
 
   /** 双击或回车。alternate 表示按着 Ctrl 或用中键。 */
   onOpen?: (entries: readonly FileEntry[], how: { alternate: boolean }) => void;
@@ -343,9 +343,9 @@ export function FileView(props: FileViewProps) {
   const selection = useFileSelection({
     order,
     mode: selectionMode,
-    selectedIds: props.selectedIds,
-    defaultSelectedIds: props.defaultSelectedIds,
-    onSelectionChange: props.onSelectionChange,
+    selected: props.selected,
+    defaultSelected: props.defaultSelected,
+    onSelectedChange: props.onSelectedChange,
   });
   const many = selectionMode === "multiple";
   const pick = (ids: readonly string[]) => ids.map((one) => byId.get(one)).filter((entry): entry is FileEntry => entry !== undefined);

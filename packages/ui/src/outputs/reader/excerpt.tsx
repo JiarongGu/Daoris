@@ -34,9 +34,9 @@ export function OutputExcerpt({ item, lines = 10, head = true }: OutputExcerptPr
   return (
     <section className="du-outputs-excerpt" data-active={shown && current?.id === item.id || undefined} aria-label={item.title}>
       {head && <header><OutputMark item={item} /><strong className="du-outputs-ellipsis">{item.title}</strong><span className="du-outputs-quiet">{describe(item, words, locale, items)}</span><OutputActs acting={acting} size="xs" reveal={false} /></header>}
-      <div className="du-outputs-excerpt-body"><OutputBody item={item} reading={reading} acting={acting} look="excerpt" lines={lines} /></div>
+      <div className="du-outputs-excerpt-body"><OutputBody item={item} reading={reading} acting={acting} variant="excerpt" lines={lines} /></div>
       <footer>
-        <ExtentNote extent={extent} place={item.place} live={isLive(item)} busy={reading.refreshing} problem={reading.piece ? reading.problem : undefined} onOpenPlace={acting.can.place ? acting.run.place : undefined} onWhole={reading.canWhole ? () => reading.load("whole") : undefined} />
+        <ExtentNote extent={extent} place={item.place} live={isLive(item)} busy={reading.refreshing} error={reading.piece ? reading.error : undefined} onOpenPlace={acting.can.place ? acting.run.place : undefined} onWhole={reading.canWhole ? () => reading.load("whole") : undefined} />
         <Button size="xs" variant="ghost" icon="panelRight" onClick={() => open(item.id)}>{words.open}</Button>
       </footer>
       <ActProblem acting={acting} />

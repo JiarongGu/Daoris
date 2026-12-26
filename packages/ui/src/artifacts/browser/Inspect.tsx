@@ -54,7 +54,7 @@ export function ConsolePanel({ entries, onClear, onSend }: ConsolePanelProps) {
       <header>
         <NativeSelect size="xs" label={t.inspect.level} value={level} onChange={(value) => setLevel(value as typeof level)} options={[{ value: "all", label: t.inspect.all }, { value: "warn", label: t.inspect.warnings }, { value: "error", label: t.inspect.errors }]} />
         <SearchField size="sm" label={t.inspect.filter} value={query} onChange={setQuery} />
-        {onSend && errors.length > 0 && <Button size="xs" variant="soft" tone="accent" icon="sparkle" busy={act.busy} hint={act.problem} onClick={() => void act.run(errors)}>{t.inspect.sendErrors}</Button>}
+        {onSend && errors.length > 0 && <Button size="xs" variant="soft" tone="accent" icon="sparkle" busy={act.busy} hint={act.error} onClick={() => void act.run(errors)}>{t.inspect.sendErrors}</Button>}
         <CopyButton size="xs" label={t.inspect.copyAll} value={() => shown.map((entry) => `[${entry.level}] ${entry.text}`).join("\n")} />
         {onClear && <IconButton icon="ban" label={t.inspect.clear} size="xs" onClick={onClear} />}
       </header>
@@ -84,7 +84,7 @@ export interface NetworkEntry {
   bytes?: number;
   milliseconds?: number;
   /** 没到服务器就断了，或被策略拦下。 */
-  problem?: string;
+  error?: string;
 }
 
 export interface NetworkPanelProps {
@@ -102,7 +102,7 @@ export function NetworkPanel({ entries, onClear, renderDetail }: NetworkPanelPro
   const [only, setOnly] = useState(false);
   const [open, setOpen] = useState<string>();
   const slowest = useMemo(() => Math.max(1, ...entries.map((entry) => entry.milliseconds ?? 0)), [entries]);
-  const bad = (entry: NetworkEntry) => Boolean(entry.problem) || (entry.status ?? 0) >= 400;
+  const bad = (entry: NetworkEntry) => Boolean(entry.error) || (entry.status ?? 0) >= 400;
   const needle = query.trim().toLowerCase();
   const shown = entries.filter((entry) => (!only || bad(entry)) && (!needle || entry.address.toLowerCase().includes(needle)));
   const chosen = shown.find((entry) => entry.id === open);
@@ -121,7 +121,7 @@ export function NetworkPanel({ entries, onClear, renderDetail }: NetworkPanelPro
               {shown.map((entry) => (
                 <tr key={entry.id} data-bad={bad(entry) || undefined} data-on={entry.id === open || undefined} onClick={() => { if (renderDetail) setOpen(entry.id === open ? undefined : entry.id); }}>
                   <td>{renderDetail ? <button type="button" aria-expanded={entry.id === open} title={entry.address}><b>{entry.method}</b>{entry.address}</button> : <span title={entry.address}><b>{entry.method}</b>{entry.address}</span>}</td>
-                  <td>{entry.problem ? <span title={entry.problem}>{entry.problem}</span> : entry.status ?? <Spinner size="xs" label={t.inspect.pending} />}</td>
+                  <td>{entry.error ? <span title={entry.error}>{entry.error}</span> : entry.status ?? <Spinner size="xs" label={t.inspect.pending} />}</td>
                   <td>{entry.kind}</td>
                   <td>{entry.bytes === undefined ? "" : formatBytes(entry.bytes, locale)}</td>
                   <td>{entry.milliseconds !== undefined && <span className="du-artifacts-network-time"><i style={{ width: `${(entry.milliseconds / slowest) * 100}%` }} />{entry.milliseconds} ms</span>}</td>
@@ -195,7 +195,7 @@ export interface PreviewServer {
   command?: string;
   address?: string;
   status: "stopped" | "starting" | "running" | "failed" | "unhealthy";
-  problem?: string;
+  error?: string;
 }
 
 export interface ServerListProps {
@@ -215,7 +215,7 @@ export function ServerList({ servers, value, onOpen, onStart, onStop, onRestart,
   const act = useAct((work: () => unknown) => work());
   return (
     <div className="du-artifacts-servers">
-      {act.problem && <p role="alert">{act.problem}</p>}
+      {act.error && <p role="alert">{act.error}</p>}
       {servers.length === 0 && <p className="du-artifacts-quiet">{t.server.none}</p>}
       <ul>
         {servers.map((server) => {
@@ -226,7 +226,7 @@ export function ServerList({ servers, value, onOpen, onStart, onStop, onRestart,
               <div>
                 <span>{up && onOpen ? <button type="button" onClick={() => onOpen(server)}>{server.name}</button> : <b>{server.name}</b>}<small>{t.server[server.status]}</small></span>
                 <code>{up && server.address ? server.address : server.command}</code>
-                {server.problem && <small role="status" data-problem>{server.problem}</small>}
+                {server.error && <small role="status" data-problem>{server.error}</small>}
               </div>
               {(server.status === "stopped" || server.status === "failed") && onStart && <Button size="xs" icon="play" onClick={() => void act.run(() => onStart(server))}>{t.server.start}</Button>}
               {server.status === "starting" && <Spinner size="sm" />}

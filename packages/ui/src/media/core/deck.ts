@@ -25,7 +25,7 @@ export interface DeckState {
   section: Span | null;
   /** 文件里确实有画面。 */
   pictured: boolean;
-  problem: DeckProblem | null;
+  error: DeckProblem | null;
 }
 
 /**
@@ -93,7 +93,7 @@ class Deck implements MediaDeck {
     this.#exclusive = exclusive;
     this.#state = {
       playing: false, waiting: false, ended: false, ready: false, duration: 0, live: false, buffered: [],
-      volume: clamp(volume, 0, 1), muted, rate, repeat, section: null, pictured: false, problem: null,
+      volume: clamp(volume, 0, 1), muted, rate, repeat, section: null, pictured: false, error: null,
     };
   }
 
@@ -255,7 +255,7 @@ class Deck implements MediaDeck {
       muted: element.muted,
       rate: element.playbackRate,
       pictured: element instanceof HTMLVideoElement && element.videoWidth > 0,
-      problem,
+      error: problem,
     });
     this.#clock();
     if (playing && !this.#frame) this.#frame = requestAnimationFrame(this.#tick);

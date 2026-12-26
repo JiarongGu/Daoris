@@ -13,7 +13,7 @@ export function PathsPage() {
   return <Board>
     <Piece title="当前位置" note="放不下时中间收进菜单，当前项始终看得见。可以列出同级。拖右下角改变宽度。">
       <div className="du-navigation-demo-resize"><Breadcrumbs items={crumbs} /></div><Breadcrumbs items={crumbs.slice(0, 2)} size="sm" /><Breadcrumbs items={crumbs.slice(0, 1)} />
-      <Line label="前进与后退"><HistoryButtons places={chapters.map((label, i) => ({ id: "h" + i, label }))} index={at} onGo={setAt} /><span>{chapters[at]}</span><span className="du-navigation-demo-small">右键列出更多</span></Line>
+      <Line label="前进与后退"><HistoryButtons places={chapters.map((label, i) => ({ id: "h" + i, label }))} index={at} onNavigate={setAt} /><span>{chapters[at]}</span><span className="du-navigation-demo-small">右键列出更多</span></Line>
     </Piece>
     <Piece title="分页" note="翻页时按钮位置不动。超过十页可以直接跳。">
       <Pagination page={page} pageSize={20} total={386} busy={busy} onPageChange={go} /><Pagination compact size="sm" page={2} pageSize={10} total={35} onPageChange={next => say(`第 ${next} 页`)} /><Pagination page={1} pageSize={20} total={0} onPageChange={() => {}} />

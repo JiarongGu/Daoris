@@ -24,13 +24,13 @@ import "./displays.css";
 /** 宿主可以在一个面板里自己加的东西。 */
 export interface DisplayExtras {
   /** 标题前面，默认是显示自己的图标。 */
-  leading?: ReactNode;
+  start?: ReactNode;
   /** 标题右侧，在时间之前。 */
-  aside?: ReactNode;
+  end?: ReactNode;
   /** 内容上方，例如筛选。 */
-  before?: ReactNode;
+  header?: ReactNode;
   /** 内容下方，例如反馈。 */
-  after?: ReactNode;
+  footer?: ReactNode;
 }
 
 export interface DisplayPanelProps extends DisplayExtras {
@@ -39,7 +39,7 @@ export interface DisplayPanelProps extends DisplayExtras {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, reason: DisplayOpenReason) => void;
   /** line 是列表里的一行；card 有边框，可以单独放；bare 没有标题也不能收起，放在标签页、浮层里。 */
-  look?: "line" | "card" | "bare";
+  variant?: "line" | "card" | "bare";
   /** 标题在大纲里是第几级。 */
   level?: 2 | 3 | 4 | 5 | 6;
   className?: string;
@@ -126,7 +126,7 @@ function useStay() {
   return { ref: panel, tabIndex: -1, onFocus: (event: FocusEvent) => { last.current = event.target; }, onBlur: () => { last.current = undefined; } };
 }
 
-function Body({ display, drawn, hold, actions, acting, run, before, after }: Pick<DisplayExtras, "before" | "after"> & {
+function Body({ display, drawn, hold, actions, acting, run, header, footer: after }: Pick<DisplayExtras, "header" | "footer"> & {
   display: Display; drawn: readonly DisplayBlock[] | undefined; hold: Hold; actions: readonly DisplayAction[]; acting: Acting; run: Run;
 }) {
   const { words } = useHost();
@@ -137,7 +137,7 @@ function Body({ display, drawn, hold, actions, acting, run, before, after }: Pic
   const waiting = drawn === undefined && !own && (state === "live" || state === "idle" || state === undefined);
   return (
     <div className="du-displays-body">
-      {before}
+      {header}
       {(stopped || trouble) && (
         <Callout tone="warning" role="status" title={stopped ? words.states.stopped : words.trouble}
           actions={resume && <Button size="sm" icon={resume.icon} busy={acting.busy === resume.id} disabled={resume.disabled} onClick={() => run(resume)}>{resume.label}</Button>}>
@@ -148,14 +148,14 @@ function Body({ display, drawn, hold, actions, acting, run, before, after }: Pic
         <div className="du-displays-held">
           <Icon name="pause" size="sm" />
           <span className="du-displays-held-words">
-            {words.held}{hold.held.at !== undefined && <> · <Timestamp at={hold.held.at} look="time" /></>}
+            {words.held}{hold.held.at !== undefined && <> · <Timestamp at={hold.held.at} format="time" /></>}
             {hold.held.missed > 0 && <span className="du-displays-missed">{words.missed(hold.held.missed)}</span>}
           </span>
           <Button size="xs" variant="soft" onClick={hold.release}>{words.release}</Button>
         </div>
       )}
       {own && <DisplayBoundary resetOn={[content]}>{content}</DisplayBoundary>}
-      {waiting ? <Loading label={words.waiting} /> : drawn?.length ? <DisplayBlocks blocks={drawn} /> : !own && <Empty size="line" title={words.nothing} />}
+      {waiting ? <Loading label={words.waiting} /> : drawn?.length ? <DisplayBlocks blocks={drawn} /> : !own && <Empty layout="line" title={words.nothing} />}
       {(target || source) && (
         <footer className="du-displays-foot">
           {source && <span className="du-displays-source">{words.from} {source.to ? <DisplayLink to={source.to}>{source.name}</DisplayLink> : source.name}</span>}
@@ -167,7 +167,7 @@ function Body({ display, drawn, hold, actions, acting, run, before, after }: Pic
   );
 }
 
-function View({ display, open: given, defaultOpen = true, onOpenChange, look = "card", level = 3, leading, aside, before, after, className }: DisplayPanelProps) {
+function View({ display, open: given, defaultOpen = true, onOpenChange, variant = "card", level = 3, start, end, header, footer, className }: DisplayPanelProps) {
   const { act, words } = useHost();
   const id = useId();
   const head = useRef<HTMLButtonElement>(null);
@@ -179,7 +179,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
   const stay = useStay();
 
   const gone = display.state === "withdrawn";
-  const bare = look === "bare";
+  const bare = variant === "bare";
   const open = !gone && (bare || wanted);
   // 合上的面板停在合上时的样子，不为看不见的内容重画；打开的一刻换成最新。
   const seen = useRef(blocks);
@@ -198,7 +198,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
 
   const mark = display.tone && display.tone !== "neutral" && display.tone !== "accent"
     ? <span className={cx("du-displays-tone", `du-foundation-status-${display.tone}`)}><Icon name={toneIcon[display.tone]} size="sm" /></span> : null;
-  const icon = leading ?? renderIcon(display.icon, "md");
+  const icon = start ?? renderIcon(display.icon, "md");
   const canHold = open && (hold.held !== undefined || (display.state === "live" && Boolean(blocks?.length)));
   // 停了以后，“继续”写在说明旁边，不再占标题栏。
   const beside = open && display.state === "stopped" ? actions.filter((action) => action.id !== "resume") : actions;
@@ -208,9 +208,9 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
       <Actions actions={beside} acting={acting} run={run} />
     </span>
   );
-  const problem = acting.problem !== undefined && <Callout tone="danger" live onDismiss={acting.clear} className="du-displays-problem">{acting.problem}</Callout>;
-  const body = <Body display={display} drawn={drawn} hold={hold} actions={actions} acting={acting} run={run} before={before} after={after} />;
-  const shared = { ...stay, "data-look": look, "data-state": display.state ?? "idle", "data-open": open || undefined };
+  const problem = acting.error !== undefined && <Callout tone="danger" live onDismiss={acting.clear} className="du-displays-problem">{acting.error}</Callout>;
+  const body = <Body display={display} drawn={drawn} hold={hold} actions={actions} acting={acting} run={run} header={header} footer={footer} />;
+  const shared = { ...stay, "data-variant": variant, "data-state": display.state ?? "idle", "data-open": open || undefined };
 
   if (gone) {
     return (
@@ -230,7 +230,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
   if (bare) {
     return (
       <article {...shared} aria-label={display.title} className={cx("du-displays-panel", className)}>
-        <div className="du-displays-bar">{leading}{mark}{display.summary && <span className="du-displays-summary">{display.summary}</span>}{aside}<Stamp display={display} lively />{tools}</div>
+        <div className="du-displays-bar">{start}{mark}{display.summary && <span className="du-displays-summary">{display.summary}</span>}{end}<Stamp display={display} lively />{tools}</div>
         {problem}
         {body}
       </article>
@@ -250,7 +250,7 @@ function View({ display, open: given, defaultOpen = true, onOpenChange, look = "
             </span>
           </button>
         </Title>
-        {aside}
+        {end}
         <Stamp display={display} lively={open} />
         {tools}
       </div>

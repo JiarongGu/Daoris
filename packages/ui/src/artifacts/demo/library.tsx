@@ -73,7 +73,7 @@ export function LibraryScene() {
           { id: "diagram", label: "图示", about: "把关系画出来", icon: "chart" }, { id: "sheet", label: "表格", about: "算账和对比", icon: "table" },
         ]}
         kinds={[{ value: "auto", label: "由助手定", icon: "sparkle" }, { value: "document", label: "文档", icon: "fileText" }, { value: "app", label: "应用", icon: "puzzle" }, { value: "slides", label: "幻灯片", icon: "columns" }]}
-        onPick={(idea) => { log("onPick", idea.label); setTab("templates"); }}
+        onSelect={(idea) => { log("onPick", idea.label); setTab("templates"); }}
         onSubmit={async (text, kind) => { log("onSubmit", `${text}，${kind}`); await wait(300); create(text.length > 18 ? `${text.slice(0, 18)}…` : text, kind === "auto" ? "page" : kind, "刚才的请求"); }} />
 
       <div className="du-artifacts-demo-switch">
@@ -92,7 +92,7 @@ export function LibraryScene() {
       )}
 
       {tab === "mine" ? (
-        <ArtifactLibrary items={mood === "ready" ? items : []} loading={mood === "loading"} problem={mood === "problem" ? "连不上存放产物的地方。" : undefined}
+        <ArtifactLibrary items={mood === "ready" ? items : []} loading={mood === "loading"} error={mood === "problem" ? "连不上存放产物的地方。" : undefined}
           onRetry={async () => { log("onRetry"); await wait(700); setMood("ready"); }}
           onOpen={(entry) => log("onOpen", entry.title)} onCreate={() => { log("onCreate"); setTab("templates"); setMood("ready"); }}
           onRename={async (entry, title) => { log("onRename", title); await wait(300); if (items.some((other) => other.id !== entry.id && other.title === title)) throw new Error("已经有一个同名的产物了"); change(entry.id, { title }); }}
@@ -105,7 +105,7 @@ export function LibraryScene() {
           ]}
           onLoadMore={more && mood === "ready" ? async () => { log("onLoadMore"); await wait(700); setItems((old) => [...old, ...older]); setMore(false); } : undefined} />
       ) : (
-        <TemplateGallery templates={mood === "ready" ? templates : []} loading={mood === "loading"} problem={mood === "problem" ? "模板没有取来。" : undefined} onRetry={() => { log("onRetry"); setMood("ready"); }}
+        <TemplateGallery templates={mood === "ready" ? templates : []} loading={mood === "loading"} error={mood === "problem" ? "模板没有取来。" : undefined} onRetry={() => { log("onRetry"); setMood("ready"); }}
           onPreview={(template) => { log("onPreview", template.title); setChosen(template); }} onUse={(template) => { log("onUse", template.title); if (template.inputs) setChosen(template); else create(template.title, template.kind, "模板"); }}
           onBlank={() => { log("onBlank"); document.querySelector<HTMLTextAreaElement>(".du-artifacts-demo-stack textarea")?.focus(); }} />
       )}

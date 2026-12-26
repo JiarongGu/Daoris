@@ -1,19 +1,19 @@
-.du-conversation-tool[data-look="card"] { border-radius: var(--du-radius); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }
+.du-conversation-tool[data-variant="card"] { border-radius: var(--du-radius); background: var(--du-surface); box-shadow: inset 0 0 0 1px var(--du-line); }
 .du-conversation-tool-head { position: relative; display: flex; align-items: center; gap: var(--du-space-half); min-width: 0; padding-right: var(--du-space-1); }
-.du-conversation-tool[data-look="line"] > .du-conversation-tool-head { padding-right: 0; }
+.du-conversation-tool[data-variant="line"] > .du-conversation-tool-head { padding-right: 0; }
 .du-conversation-tool-line { flex: 1; display: flex; align-items: center; gap: var(--du-space-2); min-width: 0; min-height: var(--du-conversation-row); padding: var(--du-space-half) var(--du-space-1h); border-radius: var(--du-radius-md); color: var(--du-subtle); }
-.du-conversation-tool[data-look="card"] .du-conversation-tool-line { min-height: calc(var(--du-conversation-row) + 7px); padding-inline: var(--du-space-2h) var(--du-space-2); border-radius: var(--du-radius); }
+.du-conversation-tool[data-variant="card"] .du-conversation-tool-line { min-height: calc(var(--du-conversation-row) + 7px); padding-inline: var(--du-space-2h) var(--du-space-2); border-radius: var(--du-radius); }
 button.du-conversation-tool-line { transition: background var(--du-fast), color var(--du-fast); }
 button.du-conversation-tool-line:hover { background: var(--du-hover); color: var(--du-ink); }
-.du-conversation-tool[data-look="card"] button.du-conversation-tool-line:hover { background: none; }
+.du-conversation-tool[data-variant="card"] button.du-conversation-tool-line:hover { background: none; }
 /* A stretch of work told in one line: small words on the same edge as the answer, and the arrow right where they end. */
 .du-conversation-tool-line[data-brief] { flex: 0 1 auto; width: fit-content; max-width: calc(100% + 8.75px); min-height: 22.75px; padding: 0 var(--du-space-1); margin-inline: calc(var(--du-space-1) * -1); }
 button.du-conversation-tool-line[data-brief]:hover { background: none; }
 .du-conversation-tool-line[data-brief] > .du-conversation-tool-words { flex: 0 1 auto; }
 .du-conversation-tool-trouble { flex: none; font-size: var(--du-conversation-small); color: var(--du-danger-ink); white-space: nowrap; }
-.du-conversation-tool[data-look="brief"] > .du-conversation-tool-failure { padding: 0 0 var(--du-space-1); }
-.du-conversation-tool[data-look="brief"] .du-conversation-tool-open { position: static; margin-left: var(--du-space-half); background: none; box-shadow: none; }
-.du-conversation-tool[data-look="brief"] .du-conversation-tool-body { padding: var(--du-space-half) 0 var(--du-space-2); }
+.du-conversation-tool[data-variant="brief"] > .du-conversation-tool-failure { padding: 0 0 var(--du-space-1); }
+.du-conversation-tool[data-variant="brief"] .du-conversation-tool-open { position: static; margin-left: var(--du-space-half); background: none; box-shadow: none; }
+.du-conversation-tool[data-variant="brief"] .du-conversation-tool-body { padding: var(--du-space-half) 0 var(--du-space-2); }
 .du-conversation-tool-icon { flex: none; display: grid; place-items: center; width: var(--du-icon-md); color: var(--du-subtle); }
 .du-conversation-tool-words { flex: 1; display: flex; align-items: baseline; gap: var(--du-space-1h); min-width: 0; }
 .du-conversation-tool-words > :first-child { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -34,10 +34,10 @@ button.du-conversation-tool-line[data-brief]:hover { background: none; }
 .du-conversation-tool-failure { padding: 0 var(--du-space-2h) var(--du-space-2) var(--du-space-8); font-size: var(--du-conversation-small); line-height: var(--du-leading-normal); color: var(--du-danger-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .du-conversation-tool-failure[data-open] { display: block; white-space: pre-wrap; }
 .du-conversation-tool[data-state="refused"] > .du-conversation-tool-failure { color: var(--du-subtle); }
-.du-conversation-tool[data-look="line"] > .du-conversation-tool-failure { padding: 0 var(--du-space-1h) var(--du-space-1) var(--du-space-8); }
+.du-conversation-tool[data-variant="line"] > .du-conversation-tool-failure { padding: 0 var(--du-space-1h) var(--du-space-1) var(--du-space-8); }
 .du-conversation-tool > .du-conversation-problem { padding: 0 var(--du-space-2h) var(--du-space-2) var(--du-space-8); }
 .du-conversation-tool-body { display: grid; gap: var(--du-space-2h); min-width: 0; padding: var(--du-space-half) var(--du-space-2h) var(--du-space-2h); }
-.du-conversation-tool[data-look="line"] .du-conversation-tool-body { padding: var(--du-space-half) var(--du-space-1h) var(--du-space-2) var(--du-space-8); }
+.du-conversation-tool[data-variant="line"] .du-conversation-tool-body { padding: var(--du-space-half) var(--du-space-1h) var(--du-space-2) var(--du-space-8); }
 .du-conversation-tool-body > section { min-width: 0; display: grid; gap: var(--du-space-1); }
 .du-conversation-tool-body h5 { display: flex; align-items: center; gap: var(--du-space-1); min-height: 21px; font-size: var(--du-conversation-small); font-weight: var(--du-weight-medium); color: var(--du-subtle); }
 .du-conversation-tool-note { color: var(--du-subtle); font-size: var(--du-conversation-small); }
@@ -65,11 +65,11 @@ button.du-conversation-tool-line[data-brief]:hover { background: none; }
 .du-conversation-work[data-bare] > .du-conversation-work-lines { padding-left: 0; margin: 0; }
 .du-conversation-work[data-bare] > .du-conversation-work-lines::before { display: none; }
 /* The rule turns to the line that is open, so in a long chain it is plain which one the words below belong to. */
-.du-conversation-tool[data-look="line"][data-open]:not([data-bundle])::before { content: ""; position: absolute; left: -5.25px; top: 3.5px; bottom: 7px; width: 2px; border-radius: var(--du-radius-full); background: var(--du-line-strong); }
-.du-conversation-tool[data-look="line"] { position: relative; }
+.du-conversation-tool[data-variant="line"][data-open]:not([data-bundle])::before { content: ""; position: absolute; left: -5.25px; top: 3.5px; bottom: 7px; width: 2px; border-radius: var(--du-radius-full); background: var(--du-line-strong); }
+.du-conversation-tool[data-variant="line"] { position: relative; }
 .du-conversation-tool[data-bundle] .du-conversation-tool-words > :nth-child(2) { color: var(--du-subtle); }
 .du-conversation-tool[data-bundle] > .du-conversation-fold .du-conversation-work-lines { margin-left: var(--du-space-2); }
-.du-conversation-work .du-conversation-tool[data-look="line"][data-open] > .du-conversation-tool-head > .du-conversation-tool-line { color: var(--du-ink); }
+.du-conversation-work .du-conversation-tool[data-variant="line"][data-open] > .du-conversation-tool-head > .du-conversation-tool-line { color: var(--du-ink); }
 .du-conversation-work-lines::before { content: ""; position: absolute; left: 2.63px; top: 1.75px; bottom: 5.25px; width: 1px; background: var(--du-line); }
 /* The files a stretch of work changed, while nothing below it tells of them. They end where the words of an answer end, so the counts are near the names. */
 .du-conversation-work-files { display: grid; gap: var(--du-space-half); max-width: 476px; margin: var(--du-space-half) 0 var(--du-space-1); padding: 0; list-style: none; }

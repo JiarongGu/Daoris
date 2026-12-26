@@ -16,12 +16,12 @@ export interface SearchResult {
   /** 到上限就停，画面上写成「5000+」。 */
   capped: boolean;
   /** 正则写错时的原话。 */
-  problem?: string;
+  error?: string;
 }
 
 const NOTHING: SearchResult = { matches: [], byLine: new Map(), capped: false };
 
-export function compileSearch(query: SearchQuery): { pattern: RegExp | null; problem?: string } {
+export function compileSearch(query: SearchQuery): { pattern: RegExp | null; error?: string } {
   if (!query.text) return { pattern: null };
   let source = query.regex ? query.text : escapePattern(query.text);
   if (query.wholeWord) source = `(?<![\\w$])(?:${source})(?![\\w$])`;
@@ -30,15 +30,15 @@ export function compileSearch(query: SearchQuery): { pattern: RegExp | null; pro
   } catch (error) {
     // u 标志较严，例如多余的反斜杠；退一步再试。
     try { return { pattern: new RegExp(source, query.matchCase ? "g" : "gi") }; } catch { /* 两次都不成，报第一次的原话 */ }
-    return { pattern: null, problem: error instanceof Error ? error.message : String(error) };
+    return { pattern: null, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
 export function searchLines(
   count: number, textAt: (line: number) => string, query: SearchQuery, limit = 5000,
 ): SearchResult {
-  const { pattern, problem } = compileSearch(query);
-  if (!pattern) return problem ? { ...NOTHING, problem } : NOTHING;
+  const { pattern, error } = compileSearch(query);
+  if (!pattern) return error ? { ...NOTHING, error } : NOTHING;
   const matches: Match[] = [];
   const byLine = new Map<number, Match[]>();
   for (let line = 0; line < count; line++) {

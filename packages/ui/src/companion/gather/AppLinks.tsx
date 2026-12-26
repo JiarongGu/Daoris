@@ -22,7 +22,7 @@ export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onD
   return (
     <ul aria-label={words.links.list} className={cx("du-companion-links", className)}>
       {links.map((link) => {
-        const { app, state, scope, readAt, writable, problem } = link;
+        const { app, state, scope, readAt, writable, error } = link;
         const run = (act: string, work: () => Handled) => { void acting.run(`${app.id}:${act}`, work); };
         const going = state === "live" || state === "paused";
         return (
@@ -42,14 +42,14 @@ export function AppLinks({ links, onPausedChange, onWritableChange, onRetry, onD
                 {onDetach && state !== "ended" && <Button size="xs" variant="ghost" busy={acting.busy === `${app.id}:detach`} aria-label={`${words.links.detach} ${app.name}`} onClick={() => run("detach", () => onDetach(link))}>{words.links.detach}</Button>}
               </div>
             </div>
-            {problem && <InlineMessage tone="danger">{problem}</InlineMessage>}
+            {error && <InlineMessage tone="danger">{error}</InlineMessage>}
             {writable !== undefined && onWritableChange && state !== "ended" && (
-              <Switch size="sm" trailing checked={writable} onChange={(next) => onWritableChange(link, next)} label={words.links.write} description={words.links.writeDetail} />
+              <Switch size="sm" side checked={writable} onChange={(next) => onWritableChange(link, next)} label={words.links.write} description={words.links.writeDetail} />
             )}
           </li>
         );
       })}
-      {acting.problem && <li><InlineMessage tone="danger">{acting.problem}</InlineMessage></li>}
+      {acting.error && <li><InlineMessage tone="danger">{acting.error}</InlineMessage></li>}
     </ul>
   );
 }
@@ -74,7 +74,7 @@ export function SharingBar({ links, onStop, onOpen, className }: SharingBarProps
   return (
     <div role="status" className={cx("du-companion-sharing", className)}>
       {onOpen ? <button type="button" className="du-companion-sharing-say" onClick={onOpen}>{body}</button> : <span className="du-companion-sharing-say">{body}</span>}
-      {acting.problem && <InlineMessage tone="danger">{acting.problem}</InlineMessage>}
+      {acting.error && <InlineMessage tone="danger">{acting.error}</InlineMessage>}
       <Button size="xs" variant="ghost" busy={acting.busy === "stop"} onClick={() => { void acting.run("stop", onStop); }}>{live.length > 1 ? words.links.stopAll : words.links.detach}</Button>
     </div>
   );

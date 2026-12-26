@@ -86,7 +86,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
       )}
       {phase.kind === "review" && (
         <div className="du-context-stack">
-          <Field label={w.review} hint={w.reviewHint}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
+          <Field label={w.review} help={w.reviewHint}>{(field) => <Area {...field} minRows={6} maxRows={16} value={summary} onChange={(next) => setEdited({ from: phase.summary, text: next })} />}</Field>
           <div className="du-context-actions du-context-end">
             <Button size="sm" variant="ghost" icon="refresh" action={start}>{w.redo}</Button>
             {onApply && <Button size="sm" variant="solid" disabled={!summary.trim()} action={() => task.run(() => onApply(summary.trim()))}>{w.apply}</Button>}
@@ -117,7 +117,7 @@ export function CompactionPanel({ items, limit, phase, onFateChange, focus, onFo
       ))}
       {auto && (
         <div className="du-context-stack">
-          <Switch trailing label={w.auto} description={w.autoHint(percent(auto.at, 1))} checked={auto.enabled} disabled={!onAutoChange} onChange={(enabled) => void task.run(() => onAutoChange?.({ ...auto, enabled }))} />
+          <Switch side label={w.auto} description={w.autoHint(percent(auto.at, 1))} checked={auto.enabled} disabled={!onAutoChange} onChange={(enabled) => void task.run(() => onAutoChange?.({ ...auto, enabled }))} />
         {auto.enabled && onAutoChange && (
           <div className="du-context-row du-context-threshold">
             <label htmlFor={range} className="du-context-note">{w.threshold}</label>

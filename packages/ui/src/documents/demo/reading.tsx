@@ -29,14 +29,14 @@ export function Reading() {
         notice={news && (
           <DocumentNotice icon="refresh" actions={<><Button size="xs" variant="ghost" onClick={() => setNews(false)}>稍后</Button><Button size="xs" onClick={() => { setContent(later); setUpdated(Date.now()); setLatest(true); setNews(false); }}>载入新版本</Button></>}>苏砚刚刚存了新版本</DocumentNotice>
         )}
-        annotations={notes.annotations} comments={notes.handlers} activeMark={active} onActiveMarkChange={setActive}
+        annotations={notes.annotations} comments={notes.handlers} currentMark={active} onCurrentMarkChange={setActive}
         onAnnotate={async (draft) => { const id = await notes.annotate(draft); if (draft.text) setActive(id); }}
         onQuote={(selection) => report(`带到对话：“${selection.text.slice(0, 24)}”`)}
         selectionActions={[{ id: "speak", label: "朗读", icon: "speaker", onSelect: (selection) => report(`朗读 ${selection.text.length} 个字`) }]}
         article={{
           numbered: true,
           onTask: (id, checked) => setContent((old) => setTask(old, id, checked)),
-          onLink: (href, event) => { event.preventDefault(); report(`打开链接 ${href}`); },
+          onOpenLink: (href, event) => { event.preventDefault(); report(`打开链接 ${href}`); },
           onImage: (figure) => report(`查看大图：${figure.alt}`),
           onHeadingLink: ({ id, text }) => { void writeClipboard(`#${id}`).then((ok) => report(ok ? `已复制“${text}”的链接` : "没能复制")); },
         }}

@@ -44,7 +44,7 @@ export interface ZoomPaneProps {
   onSwipe?: (step: 1 | -1) => void;
   onZoomChange?: (zoom: number, fitted: boolean) => void;
   /** stage：深色底，专心看图；plain：跟随页面底色。 */
-  tone?: "stage" | "plain";
+  variant?: "stage" | "plain";
   ref?: Ref<ZoomPaneHandle>;
   className?: string;
   style?: CSSProperties;
@@ -53,7 +53,7 @@ export interface ZoomPaneProps {
 /** 看一张图的细节：滚轮、捏合、拖动、双击、键盘都能用。高度由外面给。 */
 export function ZoomPane({
   src, alt, width, height, maxZoom, wheel, inset = 16, toolbar = true, overview = true, actions, overlay, onSwipe,
-  onZoomChange, tone = "plain", ref, className, style,
+  onZoomChange, variant = "plain", ref, className, style,
 }: ZoomPaneProps) {
   const words = useMediaWords();
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +74,7 @@ export function ZoomPane({
   };
 
   return (
-    <div className={cx("du-media-zoom", className)} data-tone={tone} data-theme={tone === "stage" ? "dark" : undefined} style={style} onKeyDown={keys}>
+    <div className={cx("du-media-zoom", className)} data-tone={variant} data-theme={variant === "stage" ? "dark" : undefined} style={style} onKeyDown={keys}>
       <div ref={zoom.frame} className="du-media-zoom-frame" tabIndex={0} role="group" aria-label={alt} aria-description={words.zoomKeys}
         data-grab={zoom.fitted ? undefined : ""} data-held={zoom.held ? "" : undefined} {...zoom.handlers}
         style={{ touchAction: zoom.fitted && wheel !== "zoom" ? "pan-x pan-y" : "none" }}>

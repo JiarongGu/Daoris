@@ -74,22 +74,22 @@ export function FindBar({ find, result, onStep, onClose, placeholder, children }
       event.preventDefault();
     }
   };
-  const said = result.problem ? words.badPattern : !query.text ? "" : !count ? words.noMatches
+  const said = result.error ? words.badPattern : !query.text ? "" : !count ? words.noMatches
     : words.matchOf(Math.max(0, find.at) + 1, count, result.capped);
   return (
     <div className="du-developer-find" role="search" onKeyDown={press}>
-      <div className="du-foundation-field du-developer-find-field" data-size="xs" data-tone={result.problem ? "danger" : undefined}>
+      <div className="du-foundation-field du-developer-find-field" data-size="xs" data-tone={result.error ? "danger" : undefined}>
         <Icon name="search" size="sm" />
         <input
           ref={input} type="text" value={query.text} placeholder={placeholder ?? words.find} aria-label={placeholder ?? words.find}
-          aria-invalid={result.problem ? true : undefined} spellCheck={false} autoComplete="off"
+          aria-invalid={result.error ? true : undefined} spellCheck={false} autoComplete="off"
           onChange={(event) => change({ text: event.target.value })}
         />
         <IconButton size="xs" icon={<span className="du-developer-glyph" aria-hidden="true">Aa</span>} label={words.matchCase} shortcut="alt+c" pressed={!!query.matchCase} onClick={() => change({ matchCase: !query.matchCase })} />
         <IconButton size="xs" icon={<span className="du-developer-glyph" aria-hidden="true">{words.wholeWordMark}</span>} label={words.wholeWord} shortcut="alt+w" pressed={!!query.wholeWord} onClick={() => change({ wholeWord: !query.wholeWord })} />
         <IconButton size="xs" icon={<span className="du-developer-glyph" aria-hidden="true">.*</span>} label={words.regex} shortcut="alt+r" pressed={!!query.regex} onClick={() => change({ regex: !query.regex })} />
       </div>
-      <span className="du-developer-find-count" role="status" title={result.problem} data-problem={result.problem ? true : undefined}>{said}</span>
+      <span className="du-developer-find-count" role="status" title={result.error} data-problem={result.error ? true : undefined}>{said}</span>
       <IconButton size="xs" icon="arrowUp" label={words.previousMatch} shortcut="shift+enter" disabled={!count} onClick={() => onStep(-1)} />
       <IconButton size="xs" icon="arrowDown" label={words.nextMatch} shortcut="enter" disabled={!count} onClick={() => onStep(1)} />
       {children}
@@ -99,7 +99,7 @@ export function FindBar({ find, result, onStep, onClose, placeholder, children }
 }
 
 /** 「转到行」：输入 `120` 或 `120:8`。 */
-export function GotoBar({ count, onGo, onClose }: { count: number; onGo: (line: number) => void; onClose: () => void }) {
+export function GotoBar({ count, onNavigate, onClose }: { count: number; onNavigate: (line: number) => void; onClose: () => void }) {
   const words = useWords();
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -108,7 +108,7 @@ export function GotoBar({ count, onGo, onClose }: { count: number; onGo: (line: 
   const wrong = text.trim() !== "" && !(line >= 1 && line <= count);
   return (
     <form
-      className="du-developer-find" onSubmit={(event) => { event.preventDefault(); if (line >= 1 && line <= count) onGo(line); }}
+      className="du-developer-find" onSubmit={(event) => { event.preventDefault(); if (line >= 1 && line <= count) onNavigate(line); }}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape") { event.preventDefault(); onClose(); }

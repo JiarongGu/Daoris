@@ -21,7 +21,7 @@ export interface ReviewComment {
   edited?: boolean;
   /** `draft` 只有自己看得见，等提交审阅时一起发出。 */
   state?: "sent" | "sending" | "failed" | "draft";
-  problem?: string;
+  error?: string;
   /** 是自己写的，可以改和删。 */
   own?: boolean;
 }

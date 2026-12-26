@@ -12,11 +12,11 @@ export interface AccessHistoryProps {
   records: readonly AccessRecord[];
   onEvent: Report<RecordEvent>;
   /** 还有更早的。 */
-  onMore?: () => unknown;
+  onLoadMore?: () => unknown;
 }
 
 /** 登录、授权、换密钥、撤销，按天排。不像平时的那条请人认一下，说“不是我”时由宿主去收回。 */
-export function AccessHistory({ records, onEvent, onMore }: AccessHistoryProps) {
+export function AccessHistory({ records, onEvent, onLoadMore }: AccessHistoryProps) {
   const words = useAccessWords(), w = words.history, report = useReport(onEvent), now = useAccessClock(), [picked, pick] = useState<readonly string[]>([]);
   const kinds = [...new Set(records.map((one) => one.kind).filter((kind): kind is string => !!kind))], live = picked.filter((kind) => kinds.includes(kind));
   const shown = records.filter((one) => !live.length || one.kind && live.includes(one.kind)).toSorted((a, b) => (toTime(b.at) ?? 0) - (toTime(a.at) ?? 0));
@@ -25,23 +25,23 @@ export function AccessHistory({ records, onEvent, onMore }: AccessHistoryProps) 
     return back === 0 ? w.today : back === 1 ? w.yesterday : new Intl.DateTimeFormat(words.locale, { month: "long", day: "numeric", weekday: "short", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) }).format(date);
   };
   return (
-    <Panel title={w.title} detail={w.detail}>
+    <Panel title={w.title} description={w.detail}>
       {kinds.length > 1 && <Chips size="sm" aria-label={w.filter} value={live} onChange={pick} options={kinds.map((kind) => ({ value: kind, label: kind }))} />}
-      {shown.length === 0 && <Empty size="line" title={w.empty} />}
+      {shown.length === 0 && <Empty layout="line" title={w.empty} />}
       {groupBy(shown, (one) => day(toTime(one.at) ?? 0)).map(([name, list]) => (
         <section key={name} className="du-identity-group" aria-label={name}>
           <header><h4>{name}</h4></header>
           <ul className="du-identity-list">
             {list.map((one) => (
               <Item key={one.id} data-unusual={one.unusual || undefined} mark={<span className="du-identity-glyph" data-tone={one.unusual ? "warning" : one.tone}>{renderIcon(one.icon ?? (one.unusual ? "warning" : "key"), "md")}</span>} title={<span>{one.title}</span>}
-                detail={[<Timestamp key="at" at={one.at} look="time" />, one.by, one.device, one.place, one.detail]}
+                description={[<Timestamp key="at" at={one.at} format="time" />, one.by, one.device, one.place, one.description]}
                 below={<>{one.unusual && <span className="du-identity-note" data-tone="warning">{w.unusual}</span>}<Trouble of={report} at={one.id} /></>}
                 side={one.unusual && <><Button size="sm" disabled={report.busy(one.id)} onClick={() => report.send({ type: "mine", record: one.id }, one.id)}>{w.mine}</Button><Button size="sm" tone="danger" busy={report.busy(one.id)} onClick={() => report.send({ type: "not-mine", record: one.id }, one.id)}>{w.notMine}</Button></>} />
             ))}
           </ul>
         </section>
       ))}
-      {onMore && <Button size="sm" variant="ghost" action={onMore}>{w.more}</Button>}
+      {onLoadMore && <Button size="sm" variant="ghost" action={onLoadMore}>{w.more}</Button>}
     </Panel>
   );
 }

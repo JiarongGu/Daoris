@@ -12,7 +12,7 @@ import { useWords } from "../../foundation/words.tsx";
 import { useSelection, useTask } from "../core/hooks.ts";
 import { bytes, compactNumber, matches } from "../core/text.ts";
 import { toTime } from "../core/time.ts";
-import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
+import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Load, Meta, Section } from "../parts/basics.tsx";
 import type { KnowledgeItem, KnowledgeKind, KnowledgeStatus, KnowledgeUse } from "./types.ts";
@@ -37,9 +37,9 @@ export interface KnowledgeSource { id: string; label: string; hint?: string; ico
 
 export interface KnowledgeLibraryProps extends RootProps {
   items: readonly KnowledgeItem[];
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
-  onRetryLoad?: () => void;
+  onRetry?: () => void;
   /** 选文件或拖进来。给了才出现选择与拖放。 */
   onAddFiles?: (files: File[]) => Awaitable;
   /** 文件选择框的 accept。 */
@@ -58,7 +58,7 @@ export interface KnowledgeLibraryProps extends RootProps {
 
 /** 项目的资料。拖进来、分批处理、看清每份读到什么程度以及怎么用。 */
 export function KnowledgeLibrary({
-  items, status = "ready", error, onRetryLoad, onAddFiles, accept, onAddNote, sources = [], onOpen, onUseChange, onRefresh, onRemove, children, className, id,
+  items, loading, error, onRetry, onAddFiles, accept, onAddNote, sources = [], onOpen, onUseChange, onRefresh, onRemove, children, className, id,
 }: KnowledgeLibraryProps) {
   const { knowledge: w, common } = useContextWords();
   const { locale } = useWords();
@@ -114,7 +114,7 @@ export function KnowledgeLibrary({
             <Button size="sm" variant="ghost" onClick={selection.clear}>{common.selectNone}</Button>
           </div>
         )}
-        <Load status={status} filled={items.length > 0} error={error} onRetry={onRetryLoad}>
+        <Load loading={loading} filled={items.length > 0} error={error} onRetry={onRetry}>
           {shown.length > 0 ? (
             <ul className="du-context-lines" onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && canSelect) { event.preventDefault(); selection.all(); }
@@ -141,12 +141,12 @@ export function KnowledgeLibrary({
                         {item.updatedAt !== undefined && <Timestamp at={item.updatedAt} />}
                       </Meta>
                       {moving && <ProgressBar size="sm" max={1} label={`${item.title}，${w.states[state]}`} value={state === "queued" ? 0 : item.progress} />}
-                      {item.problem && <p className={cx("du-context-note", state === "failed" && "du-context-bad")}>{item.problem}</p>}
+                      {item.error && <p className={cx("du-context-note", state === "failed" && "du-context-bad")}>{item.error}</p>}
                     </div>
                     <div className="du-context-over du-context-row">
                       {(state === "failed" || state === "stale") && onRefresh && <Button size="xs" icon="refresh" action={() => task.run(() => onRefresh([item]))}>{state === "failed" ? common.retry : w.refresh}</Button>}
                       {onUseChange && !item.locked
-                        ? <ChoiceMenu className="du-context-knowledge-use" label={`${item.title}，${w.use}`} variant="ghost" align="end" value={use} onChange={(next) => void task.run(() => onUseChange([item], next))} options={uses.map((value) => ({ value, label: w.uses[value], hint: w.useHints[value], icon: useIcon[value] }))} />
+                        ? <ChoiceMenu className="du-context-knowledge-use" label={`${item.title}，${w.use}`} variant="ghost" align="end" value={use} onChange={(next) => void task.run(() => onUseChange([item], next))} options={uses.map((value) => ({ value, label: w.uses[value], description: w.useHints[value], icon: useIcon[value] }))} />
                         : <Badge icon={item.locked ? "lock" : useIcon[use]}>{w.uses[use]}</Badge>}
                       {!item.locked && <MenuButton label={`${item.title}，${common.more}`} entries={[
                         onOpen && { id: "open", label: common.details, icon: "eye", onSelect: () => onOpen(item) },

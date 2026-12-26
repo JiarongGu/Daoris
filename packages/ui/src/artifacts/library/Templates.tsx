@@ -42,7 +42,7 @@ export interface TemplateGalleryProps {
   onPreview?: ((template: ArtifactTemplate) => void) | undefined;
   onUse: (template: ArtifactTemplate) => unknown;
   loading?: boolean | undefined;
-  problem?: string | undefined;
+  error?: string | undefined;
   onRetry?: (() => void) | undefined;
   /** 不用模板，从一句话开始。 */
   onBlank?: (() => void) | undefined;
@@ -50,7 +50,7 @@ export interface TemplateGalleryProps {
 }
 
 /** 模板库：分类、搜索、推荐的排在最前。 */
-export function TemplateGallery({ templates, onPreview, onUse, loading, problem, onRetry, onBlank, className }: TemplateGalleryProps) {
+export function TemplateGallery({ templates, onPreview, onUse, loading, error, onRetry, onBlank, className }: TemplateGalleryProps) {
   const t = useArtifactWords();
   const [category, setCategory] = useState<string>("*");
   const [query, setQuery] = useState("");
@@ -72,13 +72,13 @@ export function TemplateGallery({ templates, onPreview, onUse, loading, problem,
       </div>
       {categories.length > 0 && (
         <div role="group" aria-label={t.template.category} className="du-artifacts-filters">
-          <FilterChip on={category === "*"} onClick={() => setCategory("*")}>{t.library.all}</FilterChip>
-          {templates.some((template) => template.own) && <FilterChip on={category === "own"} onClick={() => setCategory("own")}>{t.template.own}</FilterChip>}
-          {categories.map((name) => <FilterChip key={name} on={category === name} onClick={() => setCategory(category === name ? "*" : name)}>{name}</FilterChip>)}
+          <FilterChip selected={category === "*"} onClick={() => setCategory("*")}>{t.library.all}</FilterChip>
+          {templates.some((template) => template.own) && <FilterChip selected={category === "own"} onClick={() => setCategory("own")}>{t.template.own}</FilterChip>}
+          {categories.map((name) => <FilterChip key={name} selected={category === name} onClick={() => setCategory(category === name ? "*" : name)}>{name}</FilterChip>)}
         </div>
       )}
-      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
-      {problem ? <Empty tone="danger" icon="alert" title={t.template.failed} actions={onRetry && <Button icon="refresh" onClick={onRetry}>{t.common.retry}</Button>} description={<p>{problem}</p>} />
+      {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
+      {error ? <Empty tone="danger" icon="alert" title={t.template.failed} actions={onRetry && <Button icon="refresh" onClick={onRetry}>{t.common.retry}</Button>} description={<p>{error}</p>} />
         : loading && templates.length === 0 ? <ul className="du-artifacts-template-grid">{Array.from({ length: 6 }, (_, at) => <li key={at} className="du-artifacts-tile du-artifacts-tile-blank"><span /><b /><i /></li>)}</ul>
           : shown.length === 0 ? <Empty icon="search" title={t.template.noMatch} actions={onBlank && <Button icon="compose" onClick={onBlank}>{t.template.blank}</Button>} description={<p>{t.template.noMatchText}</p>} />
             : (
@@ -146,7 +146,7 @@ function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: Te
       <div className="du-artifacts-template-body">
         <div className="du-artifacts-template-view">{renderPreview?.(template, values) ?? template.thumbnail ?? <KindMark kind={template.kind} size="xl" />}</div>
         <div className="du-artifacts-template-side">
-          {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
+          {act.error && <Callout size="sm" tone="danger">{act.error}</Callout>}
           <dl>
             <div><dt>{t.library.kind}</dt><dd>{look.label}</dd></div>
             {template.by && <div><dt>{t.template.by}</dt><dd>{template.by.name}</dd></div>}
@@ -169,7 +169,7 @@ export interface StartIdea {
 export interface StartPanelProps {
   /** “你想做什么”下面的几类。 */
   ideas: readonly StartIdea[];
-  onPick: (idea: StartIdea) => void;
+  onSelect: (idea: StartIdea) => void;
   onSubmit: (text: string, kind: string) => unknown;
   /** 想要的形式，默认让助手自己定。 */
   kinds?: readonly { value: string; label: string; icon?: IconSource }[] | undefined;
@@ -178,7 +178,7 @@ export interface StartPanelProps {
 }
 
 /** 新建产物的第一屏：说一句，或者从几类里挑一个。 */
-export function StartPanel({ ideas, onPick, onSubmit, kinds, tools }: StartPanelProps) {
+export function StartPanel({ ideas, onSelect, onSubmit, kinds, tools }: StartPanelProps) {
   const t = useArtifactWords();
   const [text, setText] = useState("");
   const [kind, setKind] = useState(kinds?.[0]?.value ?? "");
@@ -190,17 +190,17 @@ export function StartPanel({ ideas, onPick, onSubmit, kinds, tools }: StartPanel
       <div className="du-artifacts-composer">
         <textarea rows={2} value={text} aria-label={t.template.startPlaceholder} placeholder={t.template.startPlaceholder} readOnly={act.busy} onChange={(event) => { setText(event.target.value); act.clear(); }}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) { event.preventDefault(); void send(); } }} />
-        {act.problem && <p role="alert">{act.problem}</p>}
+        {act.error && <p role="alert">{act.error}</p>}
         <div className="du-artifacts-composer-foot">
           {kinds && <Segments size="sm" label={t.template.form} value={kind} options={kinds} onChange={setKind} />}
           {tools}
-          <span className="du-artifacts-composer-end"><Button size="sm" variant="solid" trailing="arrowRight" busy={act.busy} disabled={!text.trim()} onClick={() => void send()}>{t.template.start}</Button></span>
+          <span className="du-artifacts-composer-end"><Button size="sm" variant="solid" end="arrowRight" busy={act.busy} disabled={!text.trim()} onClick={() => void send()}>{t.template.start}</Button></span>
         </div>
       </div>
       <ul>
         {ideas.map((idea) => (
           <li key={idea.id}>
-            <button type="button" onClick={() => onPick(idea)}>
+            <button type="button" onClick={() => onSelect(idea)}>
               {renderIcon(idea.icon, "lg")}<span>{idea.label}{idea.about && <small>{idea.about}</small>}</span><Icon name="arrowUpRight" size="sm" />
             </button>
           </li>

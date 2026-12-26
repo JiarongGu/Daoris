@@ -14,7 +14,7 @@ export interface Task {
 
 /** 宿主回调的进行中与失败。重复按下只算一次。 */
 export function useTask(): Task {
-  const { busy, problem: error, run: act, clear } = useActing(useContextWords().common.notDone);
+  const { busy, error, run: act, clear } = useActing(useContextWords().common.notDone);
   const pending = busy !== undefined;
   const run = useCallback((action: () => Awaitable<unknown>) => act("task", action), [act]);
   return useMemo(() => ({ pending, error, run, clear }), [pending, error, run, clear]);

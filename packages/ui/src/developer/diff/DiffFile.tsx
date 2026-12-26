@@ -22,8 +22,8 @@ import { Empty } from "../../foundation/empty.tsx";
 import "../styles/diff.css";
 
 export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"> {
-  status?: "ready" | "loading" | "failed";
-  problem?: string;
+  loading?: boolean;
+  error?: string;
   onRetry?: () => void;
   collapsed?: boolean;
   defaultCollapsed?: boolean;
@@ -40,7 +40,7 @@ export interface DiffFileProps extends Omit<DiffViewProps, "className" | "label"
   onOpenFile?: () => void;
   menu?: MenuEntryList;
   /** 页眉右侧自己的内容，例如是谁改的。 */
-  extras?: ReactNode;
+  end?: ReactNode;
   /** 外面已经写了是哪份文件，不再画自己的页眉和边框。 */
   bare?: boolean;
   /** 正在看的那一份。 */
@@ -55,8 +55,8 @@ export const FILE_HEADER = 44;
 
 export function DiffFile(props: DiffFileProps) {
   const {
-    status = "ready", problem, onRetry, viewed, onViewedChange, onModeChange, heavyAfter = 3000, opened, onOpenHeavy, onOpenFile,
-    menu, extras, bare, current, stickyHeader, style, className, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, ...diff
+    loading, error, onRetry, viewed, onViewedChange, onModeChange, heavyAfter = 3000, opened, onOpenHeavy, onOpenFile,
+    menu, end, bare, current, stickyHeader, style, className, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, ...diff
   } = props;
   const { file, mode = "unified" } = diff;
   const words = useWords();
@@ -87,8 +87,8 @@ export function DiffFile(props: DiffFileProps) {
   ];
 
   const body = () => {
-    if (status === "loading") return <CodeSkeleton rows={6} />;
-    if (status === "failed") return <Empty icon="failure" tone="danger" title={words.diffFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />;
+    if (loading) return <CodeSkeleton rows={6} />;
+    if (error !== undefined) return <Empty icon="failure" tone="danger" title={words.diffFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={error} />;
     if (file.binary) return <Empty icon="file" title={words.binaryFile} actions={onOpenFile && <Button size="sm" icon="external" onClick={onOpenFile}>{words.openFile}</Button>} />;
     if (!file.hunks.length) {
       return (
@@ -116,7 +116,7 @@ export function DiffFile(props: DiffFileProps) {
         <DiffStat additions={file.additions} deletions={file.deletions} bar />
         {comments > 0 && <span className="du-developer-count" title={words.openComments(comments)}><Icon name="chat" size="sm" />{comments}</span>}
         <span className="du-developer-tools">
-          {extras}
+          {end}
           {onModeChange && (
             <Segments size="sm"
               iconOnly label={words.diffMode} value={mode} onChange={onModeChange}
@@ -135,7 +135,7 @@ export function DiffFile(props: DiffFileProps) {
               <h4>{words.strayComments}</h4>
               {stray.map((thread) => (
                 <ThreadCard
-                  key={thread.id} thread={thread} active={thread.id === diff.activeThread} place={words.commentPlace(thread.anchor.side === "old", thread.anchor.startLine ?? thread.anchor.line, thread.anchor.line)}
+                  key={thread.id} thread={thread} current={thread.id === diff.activeThread} place={words.commentPlace(thread.anchor.side === "old", thread.anchor.startLine ?? thread.anchor.line, thread.anchor.line)}
                   onReply={diff.onReply} onResolve={diff.onResolve} onEdit={diff.onEdit} onDelete={diff.onDelete} onResend={diff.onResend}
                 />
               ))}

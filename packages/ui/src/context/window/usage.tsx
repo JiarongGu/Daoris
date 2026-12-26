@@ -19,7 +19,7 @@ export const tintOf = (share: ContextShare, at: number): CSSProperties => share.
 export const restOf = ({ split }: ContextUsage, w: ContextWords["contextWindow"]) => split === "provider" ? [w.unsorted, w.unsortedHint] as const : [w.rest, w.restHint] as const;
 
 /** 一条看完：各类占多少、留给回答的、还剩的，以及到哪里会自动整理。 */
-export function UsageBar({ usage, lit, onLit, onPick }: { usage: ContextUsage; lit?: string; onLit?: (id: string | undefined) => void; onPick?: (id: string) => void }) {
+export function UsageBar({ usage, lit, onLit, onSelect }: { usage: ContextUsage; lit?: string; onLit?: (id: string | undefined) => void; onSelect?: (id: string) => void }) {
   const { contextWindow: w } = useContextWords();
   const used = usedTokens(usage);
   const limit = Math.max(usage.limit ?? used, used, 1);
@@ -29,8 +29,8 @@ export function UsageBar({ usage, lit, onLit, onPick }: { usage: ContextUsage; l
     <div className="du-context-usage" onPointerLeave={() => onLit?.(undefined)}>
       <div className="du-context-usage-bar">
         {sharesOf(usage, restOf(usage, w)[0]).map((share, at) => share.tokens > 0 && (
-          <span key={share.id} title={`${share.label} ${compactNumber(share.tokens)}`} data-dim={(lit !== undefined && lit !== share.id) || undefined} data-pick={onPick ? true : undefined} style={{ ...tintOf(share, at), ...wide(share.tokens * fit) }}
-            onPointerEnter={() => onLit?.(share.id)} onClick={() => onPick?.(share.id)} />
+          <span key={share.id} title={`${share.label} ${compactNumber(share.tokens)}`} data-dim={(lit !== undefined && lit !== share.id) || undefined} data-pick={onSelect ? true : undefined} style={{ ...tintOf(share, at), ...wide(share.tokens * fit) }}
+            onPointerEnter={() => onLit?.(share.id)} onClick={() => onSelect?.(share.id)} />
         ))}
         {usage.reserved && usage.limit ? <span className="du-context-usage-reserved" title={`${w.reserved} ${compactNumber(usage.reserved)}`} style={wide(usage.reserved)} /> : null}
       </div>
@@ -72,7 +72,7 @@ export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, 
   cells.length = CELLS;
 
   const rows = share
-    ? (share.parts ?? []).map((part) => ({ id: part.id, label: part.label, note: part.detail, tokens: part.tokens, tint: tintOf(share, shares.indexOf(share)), of: share.tokens, open: onOpenPart ? () => onOpenPart(share.id, part.id) : undefined })).sort((a, b) => b.tokens - a.tokens)
+    ? (share.parts ?? []).map((part) => ({ id: part.id, label: part.label, note: part.description, tokens: part.tokens, tint: tintOf(share, shares.indexOf(share)), of: share.tokens, open: onOpenPart ? () => onOpenPart(share.id, part.id) : undefined })).sort((a, b) => b.tokens - a.tokens)
     : shares.map((each, at) => ({ id: each.id, label: each.label, note: each.id === REST ? restHint : each.description, tokens: each.tokens, tint: tintOf(each, at), of: limit, open: each.parts?.length ? () => setInside(each.id) : undefined }));
   return (
     <Section id={id} className={className} title={w.mapTitle} description={w.mapHint} actions={<>{actions}<Segments label={w.view} iconOnly value={view} onChange={setView} options={[{ value: "bar", label: w.asBar, icon: "minus" }, { value: "grid", label: w.asGrid, icon: "grid" }]} /></>}>
@@ -81,7 +81,7 @@ export function ContextMap({ usage, view: initial = "bar", onOpenPart, actions, 
         <span className="du-context-note">{usage.limit ? `/ ${common.tokens(compactNumber(usage.limit))}${read ? `（${percent(used, usage.limit)}）` : ""}` : common.tokens("")}</span>
         {usage.measured && <span className="du-context-faint du-context-small">{w.measured[usage.measured]}</span>}
       </div>
-      {view === "bar" ? <UsageBar usage={usage} lit={lit ?? inside} onLit={setLit} onPick={(each) => setInside(shares.find((one) => one.id === each)?.parts?.length ? each : undefined)} /> : (
+      {view === "bar" ? <UsageBar usage={usage} lit={lit ?? inside} onLit={setLit} onSelect={(each) => setInside(shares.find((one) => one.id === each)?.parts?.length ? each : undefined)} /> : (
         <div>
           <div className="du-context-cells" aria-hidden="true" onPointerLeave={() => setLit(undefined)}>
             {cells.map((cell, at) => <i key={at} data-kind={cell === "reserved" ? "reserved" : cell ? "used" : "free"} data-dim={(typeof cell === "object" && (lit ?? inside) !== undefined && (lit ?? inside) !== cell.id) || undefined} style={typeof cell === "object" ? tintOf(cell, shares.indexOf(cell)) : undefined} onPointerEnter={() => setLit(typeof cell === "object" ? cell.id : undefined)} />)}

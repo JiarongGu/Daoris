@@ -239,7 +239,7 @@ export function ArtifactWorkbench({
       </header>
       {narrow && (segments || (stepper && artifact.versions.length > 1)) && <div className="du-artifacts-workbench-second">{segments}{stepper}</div>}
       {!wide && tools && !cover && <div className="du-artifacts-workbench-second">{tools}</div>}
-      {act.problem && <Callout size="sm" tone="danger" className="du-artifacts-workbench-strip" onDismiss={act.clear}>{act.problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger" className="du-artifacts-workbench-strip" onDismiss={act.clear}>{act.error}</Callout>}
       {!cover && <VersionNotice versions={artifact.versions} value={spot.version?.id} onLatest={() => showVersion(null)} onRestore={onRestore}
         onCompare={onCompare && (() => { const latest = artifact.versions[artifact.versions.length - 1]; if (spot.version && latest) onCompare(spot.version, latest); })} />}
 

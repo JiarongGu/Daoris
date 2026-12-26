@@ -393,18 +393,18 @@
 .du-documents-mark[data-du-mark] { cursor: pointer; }
 
 /* 有话要说的那种：底色更淡，多一条线 */
-.du-documents-mark[data-look="comment"] {
+.du-documents-mark[data-variant="comment"] {
   background-color: color-mix(in srgb, var(--_tint) 38%, transparent);
   box-shadow: inset 0 -2px 0 var(--_edge);
 }
 
-.du-documents-mark[data-look="highlight"]:hover,
-.du-documents-mark[data-look="comment"]:hover { background-color: color-mix(in srgb, var(--_tint) 82%, transparent); }
+.du-documents-mark[data-variant="highlight"]:hover,
+.du-documents-mark[data-variant="comment"]:hover { background-color: color-mix(in srgb, var(--_tint) 82%, transparent); }
 
-.du-documents-mark[data-look="highlight"][data-active],
-.du-documents-mark[data-look="comment"][data-active] { background-color: var(--_tint); }
+.du-documents-mark[data-variant="highlight"][data-active],
+.du-documents-mark[data-variant="comment"][data-active] { background-color: var(--_tint); }
 
-.du-documents-mark[data-look="added"] {
+.du-documents-mark[data-variant="added"] {
   background-color: var(--du-added);
   color: var(--du-success-ink);
   text-decoration: underline;
@@ -412,15 +412,15 @@
   text-underline-offset: 0.2em;
 }
 
-.du-documents-mark[data-look="removed"] {
+.du-documents-mark[data-variant="removed"] {
   background-color: var(--du-removed);
   color: var(--du-danger-ink);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }
 
-.du-documents-mark[data-look="added"][data-active] { background-color: var(--du-added-strong); }
-.du-documents-mark[data-look="removed"][data-active] { background-color: var(--du-removed-strong); }
+.du-documents-mark[data-variant="added"][data-active] { background-color: var(--du-added-strong); }
+.du-documents-mark[data-variant="removed"][data-active] { background-color: var(--du-removed-strong); }
 .du-documents-mark[data-ghost] { user-select: none; }
 
 .du-documents-prose .du-documents-mark:focus-visible {

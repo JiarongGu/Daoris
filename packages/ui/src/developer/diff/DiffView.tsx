@@ -117,7 +117,7 @@ interface Gesture { base: DiffPicks; from: string; side: DiffSide; off?: boolean
 
 export function DiffView(props: DiffViewProps) {
   const {
-    file, mode = "unified", size = "medium", wrap = false, scroller, fit, inset = 0, threads = NO_THREADS, activeThread, decisions,
+    file, mode = "unified", size = "md", wrap = false, scroller, fit, inset = 0, threads = NO_THREADS, activeThread, decisions,
     onDecide, hunkActions, actions = NO_ACTIONS, onRequestContext, query, found, onEdge, label, className, ref,
     onComment, onReply, onResolve, onEdit, onDelete, onResend, onApplySuggestion, drafts: allowDrafts,
   } = props;
@@ -542,7 +542,7 @@ export function DiffView(props: DiffViewProps) {
         <div key={row.key} {...shared} ref={virtual.measure} role="row" className="du-developer-diff-note" data-side={mode === "split" ? row.side : undefined}>
           <div role="gridcell">
             {row.threads.map((thread) => (
-              <ThreadCard key={thread.id} thread={thread} {...handlers} language={language} original={originalOf(thread.anchor)} active={thread.id === activeThread} />
+              <ThreadCard key={thread.id} thread={thread} {...handlers} language={language} original={originalOf(thread.anchor)} current={thread.id === activeThread} />
             ))}
           </div>
         </div>,
@@ -601,7 +601,7 @@ export function DiffView(props: DiffViewProps) {
       {picked && (
         <PickedBar
           count={picked.lines.length} missed={picked.missed} copied={() => picked.lines.map((line) => line.text).join("\n")} actions={actions}
-          onAct={(action) => { root?.focus({ preventScroll: true }); act(action, picks); unpick(); }} onClear={() => { unpick(); root?.focus({ preventScroll: true }); }}
+          onAction={(action) => { root?.focus({ preventScroll: true }); act(action, picks); unpick(); }} onClear={() => { unpick(); root?.focus({ preventScroll: true }); }}
         />
       )}
       {!wrap && (

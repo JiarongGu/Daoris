@@ -25,7 +25,7 @@ export function Login({ host }: { host: Host }) {
 export function PairDialog({ host }: { host: Host }) {
   const { pairing, pair } = host.world;
   return <Dialog open={pairing} onOpenChange={(open) => { host.setPairing(open); if (!open) host.pair({ type: "cancel", attempt: pair?.id ?? "" }); }} title="添加设备" width="md">
-    <Pairing attempt={pair} onEvent={host.pair} abilities={abilities} usual={["reply"]} nearby={[{ id: "near", name: "工作室的电脑", kind: "desktop", detail: "在同一个网络里" }]} />
+    <Pairing attempt={pair} onEvent={host.pair} abilities={abilities} usual={["reply"]} nearby={[{ id: "near", name: "工作室的电脑", kind: "desktop", description: "在同一个网络里" }]} />
   </Dialog>;
 }
 
@@ -34,19 +34,19 @@ export function FirstRun({ host, onEnter }: { host: Host; onEnter: (page: "accou
   const [name, setName] = useState("书房的电脑"), [trusted, setTrusted] = useState(true), [who, setWho] = useState(world.current), [before] = useState(world.accounts.length), [hidden, setHidden] = useState(false);
   const linked = world.accounts.length > before;
   if (stage === "welcome") return (
-    <StartPage title="从哪里开始？" detail="连上一个账号就能用。账号留在这台电脑上，随时可以换。"
-      choices={[{ id: "account", title: "连一个账号", detail: "用订阅登录，或用自己的密钥。", icon: "plug" }, { id: "device", title: "从另一台设备接过来", detail: "那边已经登录过，配对就好。", icon: "monitor" }, { id: "look", title: "先随便看看", detail: "不登录，示例内容都能翻。", icon: "eye" }]}
+    <StartPage title="从哪里开始？" description="连上一个账号就能用。账号留在这台电脑上，随时可以换。"
+      choices={[{ id: "account", title: "连一个账号", description: "用订阅登录，或用自己的密钥。", icon: "plug" }, { id: "device", title: "从另一台设备接过来", description: "那边已经登录过，配对就好。", icon: "monitor" }, { id: "look", title: "先随便看看", description: "不登录，示例内容都能翻。", icon: "eye" }]}
       onEvent={({ choice }) => { if (choice === "device") host.setPairing(true); else setStage(choice === "look" ? "ready" : "steps"); }} footer="以后都能在设置里改。" />
   );
   if (stage === "steps") return (
     <SetupFlow current={step} leavable finishLabel="开始使用"
       onEvent={(event) => { if (event.type === "step") setStep(event.step); else if (event.type === "skip") setStep(event.step === "account" ? "identity" : "device"); else setStage(event.type === "leave" ? "welcome" : "ready"); }}
       steps={[
-        { id: "account", title: "连一个账号", detail: "回答问题的是它。以后可以再加别的。", optional: !linked, ownNext: !linked || !!world.attempts.account, state: linked ? "done" : undefined, content: linked && !world.attempts.account
+        { id: "account", title: "连一个账号", description: "回答问题的是它。以后可以再加别的。", optional: !linked, ownNext: !linked || !!world.attempts.account, state: linked ? "done" : undefined, content: linked && !world.attempts.account
           ? <InlineMessage tone="success">已经连上“{world.accounts.at(-1)?.name}”。</InlineMessage>
           : <ConnectAccount providers={providers} provider={provider} onProviderChange={setProvider} attempt={world.attempts.account} renderers={renderers} recognize={recognize} finishLabel="下一步" onEvent={(event) => { host.signIn("account")(event); if (event.type === "finish") setStep("identity"); }} /> },
-        { id: "identity", title: "用哪个身份", detail: "每个身份的对话和项目互相分开。", content: <RadioGroup layout="cards" aria-label="身份" value={who} onChange={setWho} options={world.identities.map((one) => ({ value: one.id, label: one.name, description: one.blocked ?? (one.kind === "personal" ? "只有你自己" : `${one.members} 位成员`), disabled: !!one.blocked }))} /> },
-        { id: "device", title: "这台电脑", detail: "别的设备上会看到这个名字。", content: <div className="du-identity-demo-stack"><TextField aria-label="这台电脑的名字" value={name} onChange={setName} /><Switch label="下次不用再确认" description="公用的电脑请关掉。" checked={trusted} onChange={setTrusted} trailing /></div>, blocked: name.trim() ? undefined : "先起个名字" },
+        { id: "identity", title: "用哪个身份", description: "每个身份的对话和项目互相分开。", content: <RadioGroup layout="cards" aria-label="身份" value={who} onChange={setWho} options={world.identities.map((one) => ({ value: one.id, label: one.name, description: one.blocked ?? (one.kind === "personal" ? "只有你自己" : `${one.members} 位成员`), disabled: !!one.blocked }))} /> },
+        { id: "device", title: "这台电脑", description: "别的设备上会看到这个名字。", content: <div className="du-identity-demo-stack"><TextField aria-label="这台电脑的名字" value={name} onChange={setName} /><Switch label="下次不用再确认" description="公用的电脑请关掉。" checked={trusted} onChange={setTrusted} side /></div>, blocked: name.trim() ? undefined : "先起个名字" },
       ]} />
   );
   return (
@@ -55,8 +55,8 @@ export function FirstRun({ host, onEnter }: { host: Host; onEnter: (page: "accou
         if (event.type === "dismiss") setHidden(true);
         else onEnter(event.item === "account" ? "accounts" : event.item === "tool" ? "connectors" : "devices");
       }} items={[
-        { id: "account", title: "连一个账号", detail: "没有账号，就只能看示例。", done: linked, label: "去连接" },
-        { id: "tool", title: "接上一个常用的工具", detail: "比如资料库或日历。", done: world.ticketsDone, optional: true },
+        { id: "account", title: "连一个账号", description: "没有账号，就只能看示例。", done: linked, label: "去连接" },
+        { id: "tool", title: "接上一个常用的工具", description: "比如资料库或日历。", done: world.ticketsDone, optional: true },
         { id: "device", title: "在手机上也能看", done: world.devices.length > 5, optional: true, label: "配对手机" },
       ]} />}
       <div><Button variant="ghost" icon="arrowLeft" onClick={() => setStage("welcome")}>回到欢迎页</Button></div>
@@ -73,10 +73,10 @@ export function People({ host }: { host: Host }) {
         ? <MemberList members={world.members} roles={roles} editable={here.role === "所有者"} seats={{ used: world.members.length, total: 8 }} checkHandle={(handle) => (/^\S+@\S+\.\S+$/u.test(handle) ? undefined : "不像邮箱")} onEvent={host.member} />
         : <>
           <ProfileCard profile={world.profile} onEvent={host.profile} />
-          <LinkedMethods methods={world.linked} onEvent={host.link} options={[{ id: "phone", title: "手机号", detail: "收一条短信", icon: "monitor" }, { id: "work", title: "公司统一登录", unavailable: "要由组织打开" }]} />
+          <LinkedMethods methods={world.linked} onEvent={host.link} options={[{ id: "phone", title: "手机号", description: "收一条短信", icon: "monitor" }, { id: "work", title: "公司统一登录", unavailable: "要由组织打开" }]} />
           <DangerZone onEvent={host.grave} items={[
-            { id: "export", title: "带走我的全部资料", detail: "整理好之后通知你来取。", label: "申请导出", tone: "neutral" },
-            { id: "delete", title: "删除账户", detail: "对话、项目和连接都会删除，收不回来。", label: "删除账户", word: "删除", blocked: world.identities.some((one) => one.soleOwner) ? "你还是北窗工作室唯一的所有者" : undefined },
+            { id: "export", title: "带走我的全部资料", description: "整理好之后通知你来取。", label: "申请导出", tone: "neutral" },
+            { id: "delete", title: "删除账户", description: "对话、项目和连接都会删除，收不回来。", label: "删除账户", word: "删除", blocked: world.identities.some((one) => one.soleOwner) ? "你还是北窗工作室唯一的所有者" : undefined },
           ]} />
         </>}
     </div>
@@ -129,7 +129,7 @@ export function Upkeep({ host }: { host: Host }) {
   return (
     <div className="du-identity-demo-stack">
       <ReconnectList links={brokenLinks(host.world)} onEvent={host.reconnect} />
-      <AccessHistory records={host.world.records} onEvent={host.record} onMore={host.moreRecords} />
+      <AccessHistory records={host.world.records} onEvent={host.record} onLoadMore={host.moreRecords} />
     </div>
   );
 }

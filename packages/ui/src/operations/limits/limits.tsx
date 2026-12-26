@@ -94,7 +94,7 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
         : account.windows.map((window) => <LimitMeter key={window.id} window={window} />)}
       {account.extra && !out && (
         <div className="du-operations-extra">
-          {onExtra ? <Switch size="sm" trailing label={w.extra} description={account.extra.figure ?? w.extraDetail} checked={account.extra.on} onChange={(on: boolean) => {
+          {onExtra ? <Switch size="sm" side label={w.extra} description={account.extra.figure ?? w.extraDetail} checked={account.extra.on} onChange={(on: boolean) => {
             const answer = onExtra(account.id, on);
             if (!(answer instanceof Promise)) return undefined;
             act.run("extra", () => answer);
@@ -104,7 +104,7 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
         </div>
       )}
       {account.checkedAt !== undefined && !out && <small className="du-operations-quiet">{w.checked} <When at={account.checkedAt} /></small>}
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </section>
   );
 }
@@ -112,14 +112,14 @@ export function AccountCard({ account, onRefresh, onSignIn, onExtra, onUsing }: 
 export interface LimitBoardProps extends AccountHandlers {
   /** 照给的次序排。 */
   accounts: readonly AccountData[];
-  aside?: ReactNode;
+  actions?: ReactNode;
 }
 
-export function LimitBoard({ accounts, aside, ...on }: LimitBoardProps) {
+export function LimitBoard({ accounts, actions, ...on }: LimitBoardProps) {
   const words = useWords(), w = words.limits, now = useClock();
   const free = accounts.filter((one) => ["clear", "close"].includes(accountLevel(one, now))).length;
   return (
-    <Card title={w.title} icon="bolt" note={accounts.length ? w.free(free, accounts.length) : undefined} aside={aside}>
+    <Card title={w.title} icon="bolt" description={accounts.length ? w.free(free, accounts.length) : undefined} actions={actions}>
       {!accounts.length ? <Empty art={<Icon name="bolt" size="xl" />} title={w.none} description={w.noneDetail} /> : <div className="du-operations-accounts">{accounts.map((one) => <AccountCard key={one.id} account={one} {...on} />)}</div>}
     </Card>
   );
@@ -128,7 +128,7 @@ export function LimitBoard({ accounts, aside, ...on }: LimitBoardProps) {
 export interface LimitChoice {
   id: string;
   title: string;
-  detail?: string;
+  description?: string;
   icon?: IconName;
   recommended?: boolean;
   disabled?: string;
@@ -140,12 +140,12 @@ export interface LimitNoticeProps {
   subject?: string;
   /** 可以怎么办：等重置、换人、换小一点的型号、用额外付费。由宿主给，这里不猜。 */
   choices: readonly LimitChoice[];
-  onChoose: (choice: string) => Handled;
+  onSelect: (choice: string) => Handled;
   onClose?: () => void;
 }
 
 /** 快用完或已经用完时出现。把什么时候恢复和能怎么办放在一起。 */
-export function LimitNotice({ account, subject, choices, onChoose, onClose }: LimitNoticeProps) {
+export function LimitNotice({ account, subject, choices, onSelect, onClose }: LimitNoticeProps) {
   const { words, zone, locale } = useOperationsSettings(), w = words.limits, act = useAct(), now = useClock();
   const level = accountLevel(account, now), free = freeAt(account, now), window = tightest(account, now);
   if (level !== "spent" && level !== "close") return null;
@@ -164,12 +164,12 @@ export function LimitNotice({ account, subject, choices, onChoose, onClose }: Li
         {choices.map((choice) => (
           <li key={choice.id}>
             {choice.icon && <Icon name={choice.icon} size="md" />}
-            <span><span>{choice.title}{choice.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(choice.disabled ?? choice.detail) && <small>{choice.disabled ?? choice.detail}</small>}</span>
-            <Button size="sm" variant={choice.recommended ? "solid" : "outline"} aria-label={w.choose(choice.title)} busy={act.busy === choice.id} disabled={!!act.busy && act.busy !== choice.id} disabledReason={choice.disabled} onClick={() => act.run(choice.id, () => onChoose(choice.id))}>{w.thisWay}</Button>
+            <span><span>{choice.title}{choice.recommended && <Badge tone="accent">{words.recommended}</Badge>}</span>{(choice.disabled ?? choice.description) && <small>{choice.disabled ?? choice.description}</small>}</span>
+            <Button size="sm" variant={choice.recommended ? "solid" : "outline"} aria-label={w.choose(choice.title)} busy={act.busy === choice.id} disabled={!!act.busy && act.busy !== choice.id} disabledReason={choice.disabled} onClick={() => act.run(choice.id, () => onSelect(choice.id))}>{w.thisWay}</Button>
           </li>
         ))}
       </ul>
-      <Problem onClose={act.clear}>{act.problem}</Problem>
+      <Problem onClose={act.clear}>{act.error}</Problem>
     </section>
   );
 }
@@ -199,7 +199,7 @@ export interface ResourcePanelProps {
 export function ResourcePanel({ resources = [], slots, onSlots, title, readAt }: ResourcePanelProps) {
   const { words, locale } = useOperationsSettings(), w = words.limits, act = useAct();
   return (
-    <Card title={title ?? w.machine} icon="cpu" aside={readAt !== undefined && <small className="du-operations-quiet"><When at={readAt} /></small>}>
+    <Card title={title ?? w.machine} icon="cpu" actions={readAt !== undefined && <small className="du-operations-quiet"><When at={readAt} /></small>}>
       <div className="du-operations-stack">
         {slots && (
           <div className="du-operations-slots">
@@ -214,7 +214,7 @@ export function ResourcePanel({ resources = [], slots, onSlots, title, readAt }:
           const said = one.figure ?? formatShare(one.used, locale, { empty: w.unread });
           return <div key={one.id} className="du-operations-limit"><div className="du-operations-limit-line"><span>{one.icon && <Icon name={one.icon} size="sm" />}{one.label}</span><small className="du-operations-quiet">{said}</small></div><MeterTrack label={one.label} share={one.used} text={said} tone={one.level && one.level !== "clear" ? levelTone[one.level] : "info"} /></div>;
         })}
-        <Problem onClose={act.clear}>{act.problem}</Problem>
+        <Problem onClose={act.clear}>{act.error}</Problem>
       </div>
     </Card>
   );

@@ -328,7 +328,7 @@ export function Scheduler(props: SchedulerProps) {
             {columns.length > 0 && <TimeGrid columns={columns} occurrences={occurrences} extraZones={extraZones} startHour={startHour} />}
             {view === "month" && <MonthGrid month={monthOf(date)} occurrences={occurrences} weekStart={weekStart} weekNumbers={weekNumbers}
               onMonthChange={(month) => setDate(date.slice(8) > lastOfMonth(month).slice(8) ? lastOfMonth(month) : `${firstOfMonth(month).slice(0, 8)}${date.slice(8)}`)} />}
-            {view === "agenda" && <Agenda range={range} occurrences={occurrences} onMore={() => setAgendaDays(agendaDays + 30)} />}
+            {view === "agenda" && <Agenda range={range} occurrences={occurrences} onLoadMore={() => setAgendaDays(agendaDays + 30)} />}
             {view === "year" && <YearGrid year={Number(date.slice(0, 4))} occurrences={occurrences} weekStart={weekStart} />}
           </div>
         )}
@@ -353,7 +353,7 @@ export function Scheduler(props: SchedulerProps) {
               onRemove={panel.occurrence ? () => context.onRemove(panel.occurrence!) : undefined} />
           )}
         </Popover>
-        {ask && <ScopeDialog change={ask} onCancel={() => setAsk(null)} onChoose={(scope) => { setAsk(null); void commit({ ...ask, scope } as ScheduleChange); }} />}
+        {ask && <ScopeDialog change={ask} onCancel={() => setAsk(null)} onSelect={(scope) => { setAsk(null); void commit({ ...ask, scope } as ScheduleChange); }} />}
         <span className="du-foundation-hidden" role="status">{spoken}</span>
       </div>
     </ScheduleContext>
@@ -362,9 +362,9 @@ export function Scheduler(props: SchedulerProps) {
 
 /* ---------- 周期日程改哪些 ---------- */
 
-export type ScopeDialogProps = { change: ScheduleChange; onChoose: (scope: ChangeScope) => void; onCancel: () => void };
+export type ScopeDialogProps = { change: ScheduleChange; onSelect: (scope: ChangeScope) => void; onCancel: () => void };
 
-export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
+export function ScopeDialog({ change, onSelect, onCancel }: ScopeDialogProps) {
   const w = useCalendarWords();
   const id = useId();
   const [scope, setScope] = useState<ChangeScope>("one");
@@ -373,22 +373,22 @@ export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
   const removing = change.kind === "remove";
   // 规则本身改了，只改一次说不通。
   const ruleChanged = change.kind === "update" && !sameRecurrence(change.event.repeat, change.before.repeat);
-  const options: { value: ChangeScope; label: string; detail: string }[] = [
-    { value: "one", label: w.onlyThis, detail: change.at ? formatDate(w, change.at, "full") : "" },
-    { value: "following", label: w.thisAndLater, detail: w.earlierStay },
-    { value: "all", label: w.all, detail: removing ? w.deleteSeries : w.changeSeries },
+  const options: { value: ChangeScope; label: string; description: string }[] = [
+    { value: "one", label: w.onlyThis, description: change.at ? formatDate(w, change.at, "full") : "" },
+    { value: "following", label: w.thisAndLater, description: w.earlierStay },
+    { value: "all", label: w.all, description: removing ? w.deleteSeries : w.changeSeries },
   ];
   const usable = ruleChanged ? options.slice(1) : options;
   const chosen = usable.some((option) => option.value === scope) ? scope : usable[0].value;
   return (
     <dialog {...modal} className="du-calendar-scope" aria-labelledby={id}>
-      <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onChoose(chosen); }}>
+      <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSelect(chosen); }}>
         <h3 id={id}>{removing ? w.delete : w.edit}{w.repeating(eventTitle(w, change.before))}</h3>
         <div role="radiogroup" aria-labelledby={id}>
           {usable.map((option, index) => (
             <label key={option.value}>
               <CheckInput type="radio" name={id} value={option.value} checked={chosen === option.value} data-autofocus={index === 0 ? "" : undefined} onChange={() => setScope(option.value)} />
-              <span><strong>{option.label}</strong><span>{option.detail}</span></span>
+              <span><strong>{option.label}</strong><span>{option.description}</span></span>
             </label>
           ))}
         </div>

@@ -13,7 +13,7 @@ const statuses: CompanionStatus[] = ["idle", "listening", "working", "needs-you"
 const taken: Material[] = [
   { id: "a", kind: "selection", name: "选中的一段", from: apps.writer, text: paragraphs[1]!.text, takenAt: Date.now() - 240_000, state: "stale" },
   { id: "b", kind: "window", name: "到店统计.xlsx", from: apps.sheet, preview: shots.sheet, scope: "看得见的部分", takenAt: Date.now() - 60_000, follow: true },
-  { id: "c", kind: "app", name: "收件箱", from: apps.mail, state: "failed", problem: "应用没有回应" },
+  { id: "c", kind: "app", name: "收件箱", from: apps.mail, state: "failed", error: "应用没有回应" },
   { id: "d", kind: "files", name: "照片", files: [{ name: "入口.jpg", size: 2_400_000 }, { name: "结账台.jpg", size: 1_900_000 }], state: "reading", progress: 0.4 },
 ];
 
@@ -23,7 +23,7 @@ const deliveries: Record<ReturnDelivery["state"], [string, ReturnDelivery]> = {
   sent: ["放好了", { state: "sent", undoable: true }],
   undone: ["撤回了", { state: "undone" }],
   conflict: ["原文改过", { state: "conflict", current: "下周先在河边店多开两个结账台，试七天。" }],
-  failed: ["没放成", { state: "failed", problem: "文稿正在保存，暂时不能写" }],
+  failed: ["没放成", { state: "failed", error: "文稿正在保存，暂时不能写" }],
   unavailable: ["放不回", { state: "unavailable" }],
 };
 
@@ -50,7 +50,7 @@ export function GatherStates() {
     <div className="du-companion-demo-grid">
       <Piece title="取来的内容" note="写着从哪里来、什么时候取的；来源变了就提醒重新取。">
         <MaterialList materials={list} limit={4} onRemove={(item) => setList((old) => old.filter((one) => one.id !== item.id))} onFollowChange={(item, follow) => setList((old) => old.map((one) => (one.id === item.id ? { ...one, follow } : one)))} onLocate={() => {}}
-          onRefresh={async (item) => { await wait(600); setList((old) => old.map(({ problem: _, ...one }) => (one.id === item.id ? { ...one, state: "ready" as const, takenAt: Date.now() } : one))); }} />
+          onRefresh={async (item) => { await wait(600); setList((old) => old.map(({ error: _, ...one }) => (one.id === item.id ? { ...one, state: "ready" as const, takenAt: Date.now() } : one))); }} />
       </Piece>
       <Piece title="窗口与范围" note="选一个或几个，再定取多大。受保护和最小化的照样列出来。">
         <Segmented size="sm" aria-label="窗口列表的情形" value={state} onChange={setState} options={[{ value: "ready", label: "列好了" }, { value: "loading", label: "正在找" }, { value: "failed", label: "没列出来" }, { value: "permission", label: "还没许可" }]} />
@@ -110,13 +110,13 @@ export function ReturnStates() {
           <SessionReturn session={sessions[0]!} places={["main", "here"]} onOpen={() => {}} />
         </Piece>
         <Piece title="桌面通知" note={held ? "指针或焦点在上面，先别自己消失。" : "同一处来的叠成一叠。上下键走动，R 回复，Delete 收起。"}>
-          <NoticeStack notices={list} speak={false} onHoldChange={setHeld} onDismiss={drop} snoozes={[{ id: "hour", label: "一小时后" }, { id: "tomorrow", label: "明天上午" }]} onSnooze={(notice) => drop([notice.id])} onOpen={() => {}} onAct={async (notice) => { await wait(400); drop([notice.id]); }}
+          <NoticeStack notices={list} speak={false} onHoldChange={setHeld} onDismiss={drop} snoozes={[{ id: "hour", label: "一小时后" }, { id: "tomorrow", label: "明天上午" }]} onSnooze={(notice) => drop([notice.id])} onOpen={() => {}} onAction={async (notice) => { await wait(400); drop([notice.id]); }}
             onReply={async (_, text) => { await wait(600); if (text.includes("失败")) throw new Error("没有送到，字还在"); }} />
           {list.length < notices.length && <Button size="sm" variant="ghost" icon="undo" onClick={() => setList(notices)}>重新放出来</Button>}
         </Piece>
         <Piece title="托盘" note="图标的形状各不相同，去掉颜色也分得清。">
           <ul className="du-companion-demo-marks">{statuses.map((status) => <li key={status}><TrayIcon status={status} size={20} decorative /><span>{(english ? companionWords.en : companionWords.zh).status[status]}</span></li>)}</ul>
-          <TrayPanel items={trayItems} shortcuts={trayKeys} onPausedChange={() => wait(400)} onOpen={() => {}} onAct={() => wait(400)} />
+          <TrayPanel items={trayItems} shortcuts={trayKeys} onPausedChange={() => wait(400)} onOpen={() => {}} onAction={() => wait(400)} />
         </Piece>
       </div>
       <Switch checked={english} onChange={setEnglish} label="换成英文" />

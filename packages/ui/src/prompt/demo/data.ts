@@ -15,29 +15,29 @@ export const people: Participant[] = [
 ];
 
 export const models: ModelOption[] = [
-  { id: "yuan-l", name: "远山 大", maker: "山海", detail: "最会处理复杂、耗时的工作", tags: ["推荐"], context: 400_000, accepts: ["image", "file"], efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "high", byAccount: { a2: { context: 200_000, accepts: ["image", "file"], efforts: ["low", "medium", "high"], defaultEffort: "medium" } } },
-  { id: "yuan-m", name: "远山 中", maker: "山海", detail: "日常工作，快而稳", context: 200_000, accepts: ["image", "file"], efforts: ["low", "medium", "high"] },
-  { id: "yuan-s", name: "远山 小", maker: "山海", detail: "简短的问答与整理", context: 200_000, efforts: [] },
-  { id: "tai-9", name: "云台 九", maker: "云台", detail: "擅长读长文档", context: 1_000_000, accepts: ["image", "audio", "file"], features: ["web-search", "fast"], efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium", tags: ["新"] },
-  { id: "tai-9-lite", name: "云台 九 轻", maker: "云台", detail: "便宜的批量处理", context: 128_000, efforts: ["low", "medium"] },
-  { id: "tai-8", name: "云台 八", maker: "云台", detail: "上一代", context: 128_000, minor: true },
-  { id: "yuan-3", name: "远山 三", maker: "山海", detail: "上一代", context: 200_000, minor: true },
-  { id: "local", name: "本机小模型", maker: "这台电脑", detail: "不联网也能用", context: 32_000, unavailable: "还没有下载，约 4.2 GB" },
+  { id: "yuan-l", name: "远山 大", maker: "山海", description: "最会处理复杂、耗时的工作", tags: ["推荐"], context: 400_000, accepts: ["image", "file"], efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "high", byAccount: { a2: { context: 200_000, accepts: ["image", "file"], efforts: ["low", "medium", "high"], defaultEffort: "medium" } } },
+  { id: "yuan-m", name: "远山 中", maker: "山海", description: "日常工作，快而稳", context: 200_000, accepts: ["image", "file"], efforts: ["low", "medium", "high"] },
+  { id: "yuan-s", name: "远山 小", maker: "山海", description: "简短的问答与整理", context: 200_000, efforts: [] },
+  { id: "tai-9", name: "云台 九", maker: "云台", description: "擅长读长文档", context: 1_000_000, accepts: ["image", "audio", "file"], features: ["web-search", "fast"], efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium", tags: ["新"] },
+  { id: "tai-9-lite", name: "云台 九 轻", maker: "云台", description: "便宜的批量处理", context: 128_000, efforts: ["low", "medium"] },
+  { id: "tai-8", name: "云台 八", maker: "云台", description: "上一代", context: 128_000, minor: true },
+  { id: "yuan-3", name: "远山 三", maker: "山海", description: "上一代", context: 200_000, minor: true },
+  { id: "local", name: "本机小模型", maker: "这台电脑", description: "不联网也能用", context: 32_000, unavailable: "还没有下载，约 4.2 GB" },
 ];
 
 /** 编出来的三百多个，用来看名单很长时找不找得到。 */
 export const manyModels: ModelOption[] = [...models, ...["山海", "云台", "松风", "竹里", "南屏", "听雨", "白石", "长亭"].flatMap((maker, m) => Array.from({ length: 40 }, (_, i): ModelOption => ({
-  id: `${m + 1}-${i + 1}`, name: `${maker} ${9 - Math.floor(i / 8)}.${i % 8 + 1}${["", " 轻", " 长文"][i % 3]}`, maker, detail: ["日常问答", "便宜的批量处理", "读长文档"][i % 3]!, context: [200_000, 128_000, 1_000_000][i % 3]!, minor: i > 23,
+  id: `${m + 1}-${i + 1}`, name: `${maker} ${9 - Math.floor(i / 8)}.${i % 8 + 1}${["", " 轻", " 长文"][i % 3]}`, maker, description: ["日常问答", "便宜的批量处理", "读长文档"][i % 3]!, context: [200_000, 128_000, 1_000_000][i % 3]!, minor: i > 23,
   ...(i % 4 === 3 ? { efforts: [] } : i % 4 === 2 ? {} : { efforts: ["low", "medium", "high"] }), ...(maker === "长亭" ? { unavailable: "没有登录" } : {}),
 })))];
 export const manyMakers: ModelMaker[] = [{ name: "山海", named: true }, { name: "云台" }];
 
 export const efforts: EffortOption[] = [
-  { id: "low", name: "轻", detail: "直接回答，几乎不停顿" }, { id: "medium", name: "中", detail: "适合大多数问题" }, { id: "high", name: "高", detail: "多想几步，会慢一些" }, { id: "xhigh", name: "很高", detail: "适合棘手的问题" }, { id: "max", name: "最高", detail: "不计时间，想到底" },
+  { id: "low", name: "轻", description: "直接回答，几乎不停顿" }, { id: "medium", name: "中", description: "适合大多数问题" }, { id: "high", name: "高", description: "多想几步，会慢一些" }, { id: "xhigh", name: "很高", description: "适合棘手的问题" }, { id: "max", name: "最高", description: "不计时间，想到底" },
 ];
 
 export const tiers: TierOption[] = [
-  { id: "standard", name: "标准" }, { id: "fast", name: "加快", icon: "bolt", detail: "同一个模型，出字更快，额度用得也更快" }, { id: "batch", name: "不着急", unavailable: "对话里不能用，只用于批量任务" },
+  { id: "standard", name: "标准" }, { id: "fast", name: "加快", icon: "bolt", description: "同一个模型，出字更快，额度用得也更快" }, { id: "batch", name: "不着急", unavailable: "对话里不能用，只用于批量任务" },
 ];
 
 export const accounts: AccountOption[] = [
@@ -55,31 +55,31 @@ export const budgetUnits: BudgetUnit[] = [
 ];
 
 export const permissionModes: PermissionMode[] = [
-  { id: "ask", name: "每次都问", detail: "改文件、运行命令之前先问你", icon: "shieldCheck" },
-  { id: "edit", name: "可以改文件", detail: "工作区里的文件直接改，命令仍会问", icon: "edit", tone: "accent" },
-  { id: "plan", name: "只做计划", detail: "只读，不改任何东西，先给你看方案", icon: "checklist" },
-  { id: "auto", name: "自动判断", detail: "低风险的直接做，拿不准的再问", icon: "sparkle", tone: "accent" },
-  { id: "free", name: "全部放开", detail: "不再询问，包括联网和删除", icon: "unlock", tone: "danger", confirm: { title: "真的要全部放开吗？", detail: "它可以在没有询问的情况下删除文件、运行任何命令和访问网络。只在可以随时丢掉的环境里这样做。", action: "全部放开" } },
+  { id: "ask", name: "每次都问", description: "改文件、运行命令之前先问你", icon: "shieldCheck" },
+  { id: "edit", name: "可以改文件", description: "工作区里的文件直接改，命令仍会问", icon: "edit", tone: "accent" },
+  { id: "plan", name: "只做计划", description: "只读，不改任何东西，先给你看方案", icon: "checklist" },
+  { id: "auto", name: "自动判断", description: "低风险的直接做，拿不准的再问", icon: "sparkle", tone: "accent" },
+  { id: "free", name: "全部放开", description: "不再询问，包括联网和删除", icon: "unlock", tone: "danger", confirm: { title: "真的要全部放开吗？", description: "它可以在没有询问的情况下删除文件、运行任何命令和访问网络。只在可以随时丢掉的环境里这样做。", action: "全部放开" } },
 ];
 
 export const folders: PlaceOption[] = [
-  { id: "book", name: "读书会网站", detail: "D:\\作品\\读书会网站" }, { id: "tide", name: "潮汐日历", detail: "D:\\作品\\潮汐日历" }, { id: "gone", name: "旧相册", detail: "E:\\旧相册", unavailable: "文件夹已不在原处" },
+  { id: "book", name: "读书会网站", description: "D:\\作品\\读书会网站" }, { id: "tide", name: "潮汐日历", description: "D:\\作品\\潮汐日历" }, { id: "gone", name: "旧相册", description: "E:\\旧相册", unavailable: "文件夹已不在原处" },
 ];
-export const branches: PlaceOption[] = [{ id: "main", name: "main", detail: "默认分支" }, { id: "spring", name: "春季改版", detail: "两小时前" }, { id: "fix", name: "修报名表", detail: "昨天" }];
+export const branches: PlaceOption[] = [{ id: "main", name: "main", description: "默认分支" }, { id: "spring", name: "春季改版", description: "两小时前" }, { id: "fix", name: "修报名表", description: "昨天" }];
 export const wheres: PlaceOption[] = [
-  { id: "here", name: "当前文件夹", detail: "直接在现有文件上改", icon: "folderOpen" }, { id: "copy", name: "独立副本", detail: "另开一份，互不影响", icon: "layers" }, { id: "cloud", name: "云端", detail: "关掉电脑也继续", icon: "cloud", unavailable: "这个文件夹还没有连接远端" },
+  { id: "here", name: "当前文件夹", description: "直接在现有文件上改", icon: "folderOpen" }, { id: "copy", name: "独立副本", description: "另开一份，互不影响", icon: "layers" }, { id: "cloud", name: "云端", description: "关掉电脑也继续", icon: "cloud", unavailable: "这个文件夹还没有连接远端" },
 ];
 
 const tree: Record<string, SuggestItem[]> = {
   "": [
-    { id: "src", label: "src", icon: "folder", more: true, detail: "12 个文件" }, { id: "docs", label: "文档", icon: "folder", more: true, detail: "4 个文件" },
-    { id: "readme", label: "说明.md", icon: "fileText", detail: "说明.md", token: { text: "@说明.md" } }, { id: "signup", label: "报名表.tsx", icon: "fileCode", detail: "src/页面/报名表.tsx", keywords: ["signup", "form"], token: { text: "@src/页面/报名表.tsx" } }, { id: "style", label: "主题.css", icon: "fileCode", detail: "src/样式/主题.css", keywords: ["theme"], token: { text: "@src/样式/主题.css" } },
+    { id: "src", label: "src", icon: "folder", more: true, description: "12 个文件" }, { id: "docs", label: "文档", icon: "folder", more: true, description: "4 个文件" },
+    { id: "readme", label: "说明.md", icon: "fileText", description: "说明.md", token: { text: "@说明.md" } }, { id: "signup", label: "报名表.tsx", icon: "fileCode", description: "src/页面/报名表.tsx", keywords: ["signup", "form"], token: { text: "@src/页面/报名表.tsx" } }, { id: "style", label: "主题.css", icon: "fileCode", description: "src/样式/主题.css", keywords: ["theme"], token: { text: "@src/样式/主题.css" } },
   ],
   src: [
-    { id: "pages", label: "页面", icon: "folder", more: true }, { id: "main", label: "入口.tsx", icon: "fileCode", detail: "src/入口.tsx", token: { text: "@src/入口.tsx" } }, { id: "style2", label: "主题.css", icon: "fileCode", detail: "src/样式/主题.css", token: { text: "@src/样式/主题.css" } },
+    { id: "pages", label: "页面", icon: "folder", more: true }, { id: "main", label: "入口.tsx", icon: "fileCode", description: "src/入口.tsx", token: { text: "@src/入口.tsx" } }, { id: "style2", label: "主题.css", icon: "fileCode", description: "src/样式/主题.css", token: { text: "@src/样式/主题.css" } },
   ],
-  pages: [{ id: "signup2", label: "报名表.tsx", icon: "fileCode", detail: "src/页面/报名表.tsx", token: { text: "@src/页面/报名表.tsx" } }, { id: "books", label: "书单.tsx", icon: "fileCode", detail: "src/页面/书单.tsx", token: { text: "@src/页面/书单.tsx" } }],
-  docs: [{ id: "plan", label: "春季计划.md", icon: "fileText", detail: "文档/春季计划.md", token: { text: "@文档/春季计划.md" } }, { id: "notes", label: "访谈记录.md", icon: "fileText", detail: "文档/访谈记录.md", token: { text: "@文档/访谈记录.md" } }],
+  pages: [{ id: "signup2", label: "报名表.tsx", icon: "fileCode", description: "src/页面/报名表.tsx", token: { text: "@src/页面/报名表.tsx" } }, { id: "books", label: "书单.tsx", icon: "fileCode", description: "src/页面/书单.tsx", token: { text: "@src/页面/书单.tsx" } }],
+  docs: [{ id: "plan", label: "春季计划.md", icon: "fileText", description: "文档/春季计划.md", token: { text: "@文档/春季计划.md" } }, { id: "notes", label: "访谈记录.md", icon: "fileText", description: "文档/访谈记录.md", token: { text: "@文档/访谈记录.md" } }],
 };
 
 let cloudTried = false;
@@ -92,10 +92,10 @@ export const sourcesWith = (acts: { onClear: () => void; onCompact: () => void; 
       await wait(180, signal);
       const here = tree[path.at(-1)?.id ?? ""] ?? [];
       const low = text.toLowerCase();
-      return low ? here.filter(item => [item.label, item.detail ?? "", ...item.keywords ?? []].join(" ").toLowerCase().includes(low)) : here;
+      return low ? here.filter(item => [item.label, item.description ?? "", ...item.keywords ?? []].join(" ").toLowerCase().includes(low)) : here;
     },
   },
-  { id: "agent", title: "成员", trigger: "@", items: people.map(person => ({ id: person.id, label: person.name, detail: person.role, icon: person.kind === "person" ? "person" as const : "agent" as const, token: { kind: person.kind === "person" ? "person" : "agent" } })) },
+  { id: "agent", title: "成员", trigger: "@", items: people.map(person => ({ id: person.id, label: person.name, description: person.role, icon: person.kind === "person" ? "person" as const : "agent" as const, token: { kind: person.kind === "person" ? "person" : "agent" } })) },
   { id: "conversation", title: "对话", trigger: "@", items: [{ id: "c1", label: "报名表为什么会丢数据", icon: "chat", hint: "昨天" }, { id: "c2", label: "春季活动的海报方向", icon: "chat", hint: "周一" }] },
   {
     id: "document", title: "云端文档", trigger: "@",
@@ -103,18 +103,18 @@ export const sourcesWith = (acts: { onClear: () => void; onCompact: () => void; 
       if (!text.includes("云")) return [];
       await wait(500, signal);
       if (!cloudTried) { cloudTried = true; throw new Error("连接超时"); }
-      return [{ id: "d1", label: "云端：活动预算", icon: "cloud", detail: "由小林共享", token: { label: "活动预算" } }];
+      return [{ id: "d1", label: "云端：活动预算", icon: "cloud", description: "由小林共享", token: { label: "活动预算" } }];
     },
   },
   {
     id: "command", title: "命令", trigger: "/",
     items: [
-      { id: "review", label: "审阅", detail: "检查当前的改动", icon: "checklist", args: "[分支或文件]", keywords: ["review"], token: { text: "/审阅" } }, { id: "plan", label: "先做计划", detail: "列出步骤，等你同意再动手", icon: "list", args: "[目标]", keywords: ["plan"], token: { text: "/先做计划" } },
-      { id: "compact", label: "压缩上下文", detail: "把前面的内容整理成摘要", icon: "shrink", keywords: ["compact"], run: acts.onCompact }, { id: "clear", label: "清空", detail: "从头开始一段新对话", icon: "refresh", keywords: ["clear", "new"], run: acts.onClear },
-      { id: "deploy", label: "发布", detail: "发布到线上", icon: "upload", keywords: ["deploy"], unavailable: "这个项目还没有设置发布地址" },
+      { id: "review", label: "审阅", description: "检查当前的改动", icon: "checklist", args: "[分支或文件]", keywords: ["review"], token: { text: "/审阅" } }, { id: "plan", label: "先做计划", description: "列出步骤，等你同意再动手", icon: "list", args: "[目标]", keywords: ["plan"], token: { text: "/先做计划" } },
+      { id: "compact", label: "压缩上下文", description: "把前面的内容整理成摘要", icon: "shrink", keywords: ["compact"], run: acts.onCompact }, { id: "clear", label: "清空", description: "从头开始一段新对话", icon: "refresh", keywords: ["clear", "new"], run: acts.onClear },
+      { id: "deploy", label: "发布", description: "发布到线上", icon: "upload", keywords: ["deploy"], unavailable: "这个项目还没有设置发布地址" },
     ],
   },
-  { id: "skill", title: "技能", trigger: "/", items: [{ id: "slides", label: "做一份演示", detail: "由“演示文稿”提供", icon: "sparkle", token: { text: "/做一份演示" } }, { id: "table", label: "整理成表格", detail: "由“表格助手”提供", icon: "sparkle", token: { text: "/整理成表格" } }] },
+  { id: "skill", title: "技能", trigger: "/", items: [{ id: "slides", label: "做一份演示", description: "由“演示文稿”提供", icon: "sparkle", token: { text: "/做一份演示" } }, { id: "table", label: "整理成表格", description: "由“表格助手”提供", icon: "sparkle", token: { text: "/整理成表格" } }] },
 ];
 
 export const paste = `错误：保存报名信息失败
@@ -125,16 +125,16 @@ export const paste = `错误：保存报名信息失败
 export const attachments: PromptAttachment[] = [
   { id: "p1", name: "春季海报.png", kind: "image", preview: scenery[0]!, size: 842_000 },
   { id: "p2", name: "报错记录", kind: "paste", excerpt: paste, lines: 128 },
-  { id: "p3", name: "春季计划.pdf", kind: "file", size: 2_310_000, detail: "18 页" },
+  { id: "p3", name: "春季计划.pdf", kind: "file", size: 2_310_000, description: "18 页" },
 ];
 
 export const attachmentStates: PromptAttachment[] = [
   ...attachments,
   { id: "s1", name: "正在上传的录音.m4a", state: "loading", progress: 0.42, size: 18_200_000 }, { id: "s2", name: "读取中的网页", kind: "link", state: "loading" },
-  { id: "s3", name: "三个月的日志.zip", state: "failed", problem: "超过 100 MB" }, { id: "s4", name: "现场.jpg", kind: "image", preview: scenery[1]!, caution: "当前模型不看图，会只交出文件名" },
+  { id: "s3", name: "三个月的日志.zip", state: "failed", error: "超过 100 MB" }, { id: "s4", name: "现场.jpg", kind: "image", preview: scenery[1]!, caution: "当前模型不看图，会只交出文件名" },
   { id: "s5", name: "正在上传.png", kind: "image", preview: scenery[2]!, state: "loading", progress: 0.7 },
-  { id: "s6", name: "src", kind: "folder", detail: "12 个文件", kept: true }, { id: "s7", name: "报名表.tsx", kind: "selection", excerpt: "async function 提交(信息) {\n  await 保存(信息);\n  关闭连接();\n}", lines: 14, detail: "第 80–93 行" },
-  { id: "s8", name: "活动场地介绍", kind: "link", detail: "example.com" }, { id: "s9", name: "春季改版", kind: "branch", detail: "领先 6 次提交" }, { id: "s10", name: "海报方向的讨论", kind: "conversation" },
+  { id: "s6", name: "src", kind: "folder", description: "12 个文件", kept: true }, { id: "s7", name: "报名表.tsx", kind: "selection", excerpt: "async function 提交(信息) {\n  await 保存(信息);\n  关闭连接();\n}", lines: 14, description: "第 80–93 行" },
+  { id: "s8", name: "活动场地介绍", kind: "link", description: "example.com" }, { id: "s9", name: "春季改版", kind: "branch", description: "领先 6 次提交" }, { id: "s10", name: "海报方向的讨论", kind: "conversation" },
 ];
 
 export const records: PromptRecord[] = [
@@ -150,9 +150,9 @@ export const templates: PromptTemplate[] = [
 ];
 
 export const starters: StarterPrompt[] = [
-  { id: "g1", title: "看看这个项目是做什么的", detail: "读一遍主要文件，写成半页说明", icon: "folderOpen", category: "了解" }, { id: "g2", title: "修一个小问题", detail: "描述现象，它会先找到原因再改", icon: "tool", category: "动手", draft: "帮我找出并修好这个问题：" },
-  { id: "g3", title: "写一份活动邀请", detail: "告诉它时间、地点和语气", icon: "mail", category: "写作" }, { id: "g4", title: "把资料整理成表格", detail: "拖进文件，说明要哪些列", icon: "table", category: "写作" },
-  { id: "g5", title: "比较两种做法", detail: "列出取舍，给一个建议", icon: "diff", category: "了解" }, { id: "g6", title: "给改动写测试", detail: "先补上最容易出错的几处", icon: "checklist", category: "动手" },
+  { id: "g1", title: "看看这个项目是做什么的", description: "读一遍主要文件，写成半页说明", icon: "folderOpen", category: "了解" }, { id: "g2", title: "修一个小问题", description: "描述现象，它会先找到原因再改", icon: "tool", category: "动手", draft: "帮我找出并修好这个问题：" },
+  { id: "g3", title: "写一份活动邀请", description: "告诉它时间、地点和语气", icon: "mail", category: "写作" }, { id: "g4", title: "把资料整理成表格", description: "拖进文件，说明要哪些列", icon: "table", category: "写作" },
+  { id: "g5", title: "比较两种做法", description: "列出取舍，给一个建议", icon: "diff", category: "了解" }, { id: "g6", title: "给改动写测试", description: "先补上最容易出错的几处", icon: "checklist", category: "动手" },
 ];
 
 export const contextUse: ContextUsage = {
@@ -165,6 +165,6 @@ export const permissionAsk: PermissionData = {
   call: { kind: "command", target: "Remove-Item -Recurse .\\数据\\报名-旧" },
 };
 export const questionAsk: QuestionData[] = [
-  { id: "q1", from: people[0]!, title: "报名人数满了以后怎么办？", options: [{ id: "wait", label: "进入候补名单", detail: "有人取消时按先后递补", recommended: true }, { id: "close", label: "直接关闭报名" }, { id: "over", label: "照常接收，人工处理" }], delegable: true, state: "waiting" },
+  { id: "q1", from: people[0]!, title: "报名人数满了以后怎么办？", options: [{ id: "wait", label: "进入候补名单", description: "有人取消时按先后递补", recommended: true }, { id: "close", label: "直接关闭报名" }, { id: "over", label: "照常接收，人工处理" }], delegable: true, state: "waiting" },
   { id: "q2", from: people[0]!, title: "提醒用哪几种方式？", options: [{ id: "mail", label: "邮件" }, { id: "sms", label: "短信", disabled: "还没有配置短信服务" }, { id: "cal", label: "日历邀请" }], multiple: true, open: true, state: "waiting" },
 ];

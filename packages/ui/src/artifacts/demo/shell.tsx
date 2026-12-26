@@ -9,13 +9,13 @@ export const wait = (milliseconds: number) => new Promise<void>((done) => { setT
 let serial = 0;
 export const newId = (prefix: string) => `${prefix}-${serial += 1}`;
 
-interface Call { id: number; name: string; detail: string }
+interface Call { id: number; name: string; description: string }
 interface CallLog { calls: readonly Call[]; log: (name: string, detail?: string) => void }
 const Calls = createContext<CallLog>({ calls: [], log: () => undefined });
 
 export function CallRecorder({ children }: { children: ReactNode }) {
   const [calls, setCalls] = useState<readonly Call[]>([]);
-  const log = useCallback((name: string, detail = "") => setCalls((old) => [{ id: serial += 1, name, detail }, ...old].slice(0, 40)), []);
+  const log = useCallback((name: string, detail = "") => setCalls((old) => [{ id: serial += 1, name, description: detail }, ...old].slice(0, 40)), []);
   return <Calls value={useMemo(() => ({ calls, log }), [calls, log])}>{children}</Calls>;
 }
 
@@ -30,12 +30,12 @@ export function CallStrip() {
     <footer className="du-artifacts-demo-calls">
       {open && (
         <ol aria-label="回调记录">
-          {calls.map((call) => <li key={call.id}><code>{call.name}</code><span>{call.detail}</span></li>)}
+          {calls.map((call) => <li key={call.id}><code>{call.name}</code><span>{call.description}</span></li>)}
         </ol>
       )}
       <button type="button" aria-expanded={open} disabled={!last} onClick={() => setOpen(!open)}>
         <span>最近的回调</span>
-        {last ? <><code>{last.name}</code><span>{last.detail}</span></> : <span>动一下上面的组件，这里会显示它报告了什么</span>}
+        {last ? <><code>{last.name}</code><span>{last.description}</span></> : <span>动一下上面的组件，这里会显示它报告了什么</span>}
       </button>
     </footer>
   );

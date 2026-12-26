@@ -258,7 +258,7 @@ export function readDuration(input: string): number | null {
   return Math.round(amount(match[1]) * DAY_MINUTES + (amount(match[2]) + half) * 60 + Number(match[5] ?? 0));
 }
 
-export type MomentSuggestion = { key: string; label: string; detail: string; moment: Moment };
+export type MomentSuggestion = { key: string; label: string; description: string; moment: Moment };
 
 export function describeMoment(w: CalendarWords, moment: Moment, now: DateTimeText, clock: Clock = 24): string {
   const today = now.slice(0, 10);
@@ -281,7 +281,7 @@ export function suggestMoments(w: CalendarWords, input: string, options: ReadOpt
   // 读得懂的是中文说法。别的语言下，候选直接写出读成了哪一刻。
   const make = (label: string, moment: Moment): MomentSuggestion => {
     const detail = describeMoment(w, moment, now, clock);
-    return { key: `${label}|${moment.date}|${moment.time}`, label: w.locale.startsWith("zh") ? label : detail, moment, detail };
+    return { key: `${label}|${moment.date}|${moment.time}`, label: w.locale.startsWith("zh") ? label : detail, moment, description: detail };
   };
   const common = ["今天", "明天", "后天", "这周五", "下周一", "月底", "下月初"];
   if (!query) {

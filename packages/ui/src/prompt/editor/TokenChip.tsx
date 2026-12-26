@@ -16,7 +16,7 @@ export function TokenChip({ token, plain }: { token: PromptToken; plain?: boolea
   const icon = tokenIcon(token);
   return (
     <span className="du-prompt-token" data-kind={token.kind} data-missing={token.missing ? "" : undefined} data-plain={plain || undefined}
-      title={token.missing ?? token.detail ?? token.text}>
+      title={token.missing ?? token.description ?? token.text}>
       {token.missing ? <Icon name="alert" size="sm" /> : icon ? <Icon name={icon} size="sm" /> : null}
       <span className="du-prompt-token-label">{token.label}</span>
       {token.missing && <span className="du-foundation-hidden">（{words.editor.missing}）</span>}

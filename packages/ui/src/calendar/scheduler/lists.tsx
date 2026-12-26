@@ -13,7 +13,7 @@ import { spokenEvent, useEventKeys, useScheduleContext } from "./shared.tsx";
 import "../styles/base.css";
 import "../styles/schedule.css";
 
-export function Agenda({ range, occurrences, onMore }: { range: DateRange; occurrences: readonly Occurrence[]; onMore?: () => void }) {
+export function Agenda({ range, occurrences, onLoadMore }: { range: DateRange; occurrences: readonly Occurrence[]; onLoadMore?: () => void }) {
   const w = useCalendarWords();
   const { today, lunar, marks, nowAt, onDay } = useScheduleContext();
   const days = useMemo(() => eachDate(range).map((date) => {
@@ -46,7 +46,7 @@ export function Agenda({ range, occurrences, onMore }: { range: DateRange; occur
         );
       })}
       {!days.some(({ items }) => items.length) && <p className="du-calendar-empty">{formatDate(w, range.start, "short")}{w.noEventsUntil(formatDate(w, range.end, "short"))}</p>}
-      {onMore && <Button size="sm" onClick={onMore} className="du-calendar-agenda-more">{w.next30Days}</Button>}
+      {onLoadMore && <Button size="sm" onClick={onLoadMore} className="du-calendar-agenda-more">{w.next30Days}</Button>}
     </div>
   );
 }

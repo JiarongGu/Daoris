@@ -220,7 +220,7 @@ export function TimeField(props: TimeFieldProps) {
   const problem = timeProblem(w, draft, left, min, max, clock);
   return (
     <div {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" problem={problem} filled={!isBlank(draft)}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" found={problem} filled={!isBlank(draft)}
         onClear={() => change({ hour: null, minute: null })} formValue={value}
         trigger={{ label: w.openList(label), open, onToggle: () => setOpen(!open) }}
         popover={(
@@ -291,7 +291,7 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
     ) : max && end && end > max ? w.notAfter(formatTime(w, max, clock)) : null);
   return (
     <div {...watch}>
-      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" problem={problem}
+      <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" found={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: timeDraft(null), end: timeDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}
         trigger={{ label: w.openList(label), open, onToggle: () => setOpen(!open) }}
@@ -367,7 +367,7 @@ export function DurationField(props: DurationFieldProps) {
   };
   const set = (minutes: number) => { const next = Math.max(min, Math.min(max, minutes)); setText(formatDuration(w, next)); setValue(next); };
   return (
-    <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} icon="clock" problem={problem} filled={!!text}
+    <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} icon="clock" found={problem} filled={!!text}
       onClear={() => { setText(""); setValue(null); }} formValue={value === null ? null : String(value)}
       after={presets.length > 0 && !readOnly && (
         <span className="du-calendar-chips" role="group" aria-label={w.usualDurations}>

@@ -22,7 +22,7 @@ export interface SwitchTarget {
   plan?: CarryPlan;
   limit?: LimitLevel;
   /** 适合在哪里，或者为什么推荐。 */
-  detail?: string;
+  description?: string;
   recommended?: boolean;
   /** 不能换过去的原因。 */
   blocked?: string;
@@ -61,7 +61,7 @@ export function CarryList({ items, plan, onChange, room, fitted, disabled }: Car
           return (
             <li key={item.id} data-way={way}>
               <span className="du-operations-carry-mark" data-hue={at % 8 + 1}><Icon name={itemIcon[item.kind]} size="sm" /></span>
-              <span className="du-operations-carry-words"><span>{item.label}</span><small>{[item.size !== undefined && words.size(sizeOf(item, plan)), item.detail].filter(Boolean).join(" · ")}</small></span>
+              <span className="du-operations-carry-words"><span>{item.label}</span><small>{[item.size !== undefined && words.size(sizeOf(item, plan)), item.description].filter(Boolean).join(" · ")}</small></span>
               {item.fixed ? <Badge icon="lock">{w.always}</Badge> : (
                 <Segmented<CarryWay> size="sm" aria-label={w.wayOf(item.label)} value={way} disabled={disabled} onChange={(next: CarryWay) => onChange({ ...plan, [item.id]: next })}
                   options={(["whole", "brief", "leave"] as const).filter((one) => one !== "brief" || item.brief !== undefined).map((one) => ({ value: one, label: w.ways[one] }))} />
@@ -124,12 +124,12 @@ function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormP
         <RadioGroup layout="cards" size="sm" aria-label={w.to} value={to ?? null} disabled={!!act.busy} onChange={take} options={shown.map((one) => ({
           value: one.who.id, disabledReason: one.blocked, icon: <ParticipantMark who={one.who} size="sm" />, note: one.recommended ? words.recommended : undefined,
           label: <>{one.who.name}{one.limit === "close" && <Badge size="sm" tone="warning">{words.limits.close}</Badge>}{one.limit === "spent" && <Badge size="sm" tone="danger">{words.limits.spent}</Badge>}</>,
-          description: [one.who.role, [one.who.maker, one.who.model].filter(Boolean).join(" "), one.window !== undefined && words.size(one.window), one.detail].filter(Boolean).join(" · "),
+          description: [one.who.role, [one.who.maker, one.who.model].filter(Boolean).join(" "), one.window !== undefined && words.size(one.window), one.description].filter(Boolean).join(" · "),
         }))} />
         {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
         {target && items.length > 0 && <CarryList items={items} plan={plan} room={room} fitted={target.plan} disabled={!!act.busy} onChange={setPlan} />}
         <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
-        <Problem>{act.problem}</Problem>
+        <Problem>{act.error}</Problem>
       </div>
     ),
   };

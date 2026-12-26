@@ -7,7 +7,7 @@ import type { HighlightTone } from "../core/people.ts";
 export interface LeafMark {
   /** 属于哪条标注或建议。不含空格。 */
   id: string;
-  look: "highlight" | "comment" | "added" | "removed";
+  variant: "highlight" | "comment" | "added" | "removed";
   start: number;
   end: number;
   tone?: HighlightTone;
@@ -18,7 +18,7 @@ export interface LeafMark {
   head?: boolean;
   label?: string;
   /** 正文里没有的字，画在 end 之后，不算进位置。 */
-  ghost?: { look: "added" | "removed"; text: string };
+  ghost?: { variant: "added" | "removed"; text: string };
 }
 
 /** 换掉某一种内容的画法。没给的照旧。 */

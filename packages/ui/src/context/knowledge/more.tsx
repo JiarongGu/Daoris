@@ -6,7 +6,7 @@ import { Icon } from "../../foundation/icon.tsx";
 import { cx, type Tone, isComposing } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber, matches, percent } from "../core/text.ts";
-import type { Awaitable, Hue, LoadStatus, Origin, RootProps } from "../core/types.ts";
+import type { Awaitable, Hue, Origin, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { hueStyle, Load, Meta, originIcon, Section } from "../parts/basics.tsx";
 import { kindIcon } from "./library.tsx";
@@ -94,7 +94,7 @@ export interface KnowledgeDetailProps extends RootProps {
   item: KnowledgeItem;
   /** 读出来的内容。还没到就先给状态。 */
   details?: KnowledgeDetails;
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   onBack?: () => void;
@@ -105,7 +105,7 @@ export interface KnowledgeDetailProps extends RootProps {
 }
 
 /** 一份资料：智能体实际读到了什么，用在了哪里。读漏了在这里就能看出来。 */
-export function KnowledgeDetail({ item, details, status = "ready", error, onRetry, onBack, onUseChange, onOpenSource, onOpenUse, onEdit, className, id }: KnowledgeDetailProps) {
+export function KnowledgeDetail({ item, details, loading, error, onRetry, onBack, onUseChange, onOpenSource, onOpenUse, onEdit, className, id }: KnowledgeDetailProps) {
   const { knowledge: w, common } = useContextWords();
   const [query, setQuery] = useState("");
   const task = useTask();
@@ -124,7 +124,7 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
           {onOpenSource && <Button size="sm" icon="external" onClick={onOpenSource}>{w.openSource}</Button>}
         </div>
       </header>
-      {item.problem && <Callout size="sm" tone={item.status === "failed" ? "danger" : "warning"}>{item.problem}</Callout>}
+      {item.error && <Callout size="sm" tone={item.status === "failed" ? "danger" : "warning"}>{item.error}</Callout>}
       {onUseChange && (
         <div className="du-context-row du-context-wrap">
           <Segments label={w.use} value={item.use ?? "search"} onChange={(use) => void task.run(() => onUseChange(use))} options={(["always", "search", "off"] as const).map((value) => ({ value, label: w.uses[value] }))} />
@@ -133,7 +133,7 @@ export function KnowledgeDetail({ item, details, status = "ready", error, onRetr
       )}
       {task.error && <Callout size="sm" tone="danger" live>{task.error}</Callout>}
       <Section level={3} title={w.text} description={w.textHint}>
-        <Load status={status} filled={Boolean(details)} error={error} onRetry={onRetry}>
+        <Load loading={loading} filled={Boolean(details)} error={error} onRetry={onRetry}>
           {details && details.passages.length > 3 && <SearchField label={w.search} value={query} onChange={setQuery} />}
           <div className="du-context-lines du-context-passages" tabIndex={0} role="region" aria-label={w.text}>
             {shown.map((each) => <div key={each.id} className="du-context-passage">{each.locator && <span className="du-context-label">{each.locator}</span>}<div className="du-context-text"><Highlight query={query}>{each.text}</Highlight></div></div>)}

@@ -10,16 +10,16 @@ import "../styles/suggest.css";
 
 export interface StarterPromptsProps {
   items: readonly StarterPrompt[];
-  onPick: (item: StarterPrompt, draft: string | PromptDraft) => void;
+  onSelect: (item: StarterPrompt, draft: string | PromptDraft) => void;
   /** cards 卡片，chips 一排小按钮，lines 一行一条。 */
-  look?: "cards" | "chips" | "lines";
+  variant?: "cards" | "chips" | "lines";
   /** 一次显示几条，多的可以换一批。 */
   count?: number;
   title?: string | false;
 }
 
 /** 空对话里的开头建议。点了是填进输入框，不直接发出去。 */
-export function StarterPrompts({ items, onPick, look = "cards", count = 4, title }: StarterPromptsProps) {
+export function StarterPrompts({ items, onSelect, variant = "cards", count = 4, title }: StarterPromptsProps) {
   const words = usePromptWords();
   const categories = useMemo(() => [...new Set(items.flatMap(item => item.category ? [item.category] : []))], [items]);
   const [category, setCategory] = useState("");
@@ -31,7 +31,7 @@ export function StarterPrompts({ items, onPick, look = "cards", count = 4, title
   const head = title === undefined ? words.starters.title : title;
   if (items.length === 0) return null;
   return (
-    <section className="du-prompt-starters" data-look={look} aria-label={head || words.starters.title}>
+    <section className="du-prompt-starters" data-variant={variant} aria-label={head || words.starters.title}>
       {(head || categories.length > 1 || pages > 1) && (
         <header>
           {categories.length > 1 ? <Segments size="sm" label={words.starters.title} value={category} options={[{ value: "", label: words.starters.all }, ...categories.map(id => ({ value: id, label: id }))]} onChange={id => { setCategory(id); setTurn(0); }} /> : <span>{head}</span>}
@@ -40,10 +40,10 @@ export function StarterPrompts({ items, onPick, look = "cards", count = 4, title
       )}
       <ul>
         {shown.map(item => (
-          <li key={item.id}><button type="button" onClick={() => onPick(item, item.draft ?? item.title)}>
-            {item.icon && <span className="du-prompt-starter-icon">{renderIcon(item.icon, look === "cards" ? "lg" : "md")}</span>}
-            <span className="du-prompt-starter-text"><span>{item.title}</span>{item.detail && look !== "chips" && <small>{item.detail}</small>}</span>
-            {look === "lines" && <Icon name="arrowUpRight" size="sm" />}
+          <li key={item.id}><button type="button" onClick={() => onSelect(item, item.draft ?? item.title)}>
+            {item.icon && <span className="du-prompt-starter-icon">{renderIcon(item.icon, variant === "cards" ? "lg" : "md")}</span>}
+            <span className="du-prompt-starter-text"><span>{item.title}</span>{item.description && variant !== "chips" && <small>{item.description}</small>}</span>
+            {variant === "lines" && <Icon name="arrowUpRight" size="sm" />}
           </button></li>
         ))}
       </ul>
@@ -54,19 +54,19 @@ export function StarterPrompts({ items, onPick, look = "cards", count = 4, title
 export interface FollowUpsProps {
   items: readonly { id: string; text: string }[];
   /** 点一下填进去；按住主修饰键点是直接发送。 */
-  onPick: (text: string, send: boolean) => void;
+  onSelect: (text: string, send: boolean) => void;
   onDismiss?: () => void;
   busy?: boolean;
 }
 
 /** 回答之后接着问什么。一排只占一个 Tab 位。 */
-export function FollowUps({ items, onPick, onDismiss, busy }: FollowUpsProps) {
+export function FollowUps({ items, onSelect, onDismiss, busy }: FollowUpsProps) {
   const words = usePromptWords();
   const roving = useRoving({ selector: "[data-follow]", loop: false });
   if (!items.length && !busy) return null;
   return (
     <div className="du-prompt-follow" role="group" aria-label={words.follow.title} aria-busy={busy || undefined} onKeyDown={roving}>
-      {busy && !items.length ? <><i /><i /><i /></> : items.map((item, i) => <button key={item.id} type="button" data-follow="" tabIndex={i === 0 ? 0 : -1} onClick={event => onPick(item.text, event.ctrlKey || event.metaKey)}><Icon name="arrowUpRight" size="sm" /><span>{item.text}</span></button>)}
+      {busy && !items.length ? <><i /><i /><i /></> : items.map((item, i) => <button key={item.id} type="button" data-follow="" tabIndex={i === 0 ? 0 : -1} onClick={event => onSelect(item.text, event.ctrlKey || event.metaKey)}><Icon name="arrowUpRight" size="sm" /><span>{item.text}</span></button>)}
       {onDismiss && items.length > 0 && <button type="button" data-follow="" tabIndex={-1} className="du-prompt-follow-close" aria-label={words.follow.dismiss} title={words.follow.dismiss} onClick={onDismiss}><Icon name="close" size="xs" /></button>}
     </div>
   );

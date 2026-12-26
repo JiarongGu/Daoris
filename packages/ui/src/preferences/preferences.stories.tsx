@@ -79,7 +79,7 @@ function InstallExample() {
   return <>
     <Button size="sm" onClick={() => open(true)}>从文件夹添加</Button>
     {opened && <ExtensionReview source="示例文件夹 · 潮汐观测台" summary="本地示例，文件夹内容和启动结果均为模拟。"
-      onClose={() => open(false)} programs={[{ id: "feed", name: "tide-reader", detail: "读取观测设备" }]}
+      onClose={() => open(false)} programs={[{ id: "feed", name: "tide-reader", description: "读取观测设备" }]}
       candidates={[packageInfo]} onAction={(_, action) => { if (action === "schedule") change("next"); }}
       details={() => <ExtensionVersions current={phase === "active" ? "2.2" : "2.1"}
         next={preview ? "2.1" : "2.2"} description={state}

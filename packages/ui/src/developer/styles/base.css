@@ -14,9 +14,9 @@
 :where([class*="du-developer-"]) :where(button:not([class*="du-foundation-"]), a, [tabindex="0"]):focus-visible,
 /* ---------- 尺寸 ---------- */
 
-[class*="du-developer-"][data-size="small"] { --du-developer-row: 18px; --du-developer-font: var(--du-text-xs); }
-[class*="du-developer-"][data-size="medium"] { --du-developer-row: 20px; --du-developer-font: var(--du-text-sm); }
-[class*="du-developer-"][data-size="large"] { --du-developer-row: 24px; --du-developer-font: calc(15px * var(--du-scale)); }
+[class*="du-developer-"][data-size="sm"] { --du-developer-row: 18px; --du-developer-font: var(--du-text-xs); }
+[class*="du-developer-"][data-size="md"] { --du-developer-row: 20px; --du-developer-font: var(--du-text-sm); }
+[class*="du-developer-"][data-size="lg"] { --du-developer-row: 24px; --du-developer-font: calc(15px * var(--du-scale)); }
 
 /* ---------- 外框 ---------- */
 

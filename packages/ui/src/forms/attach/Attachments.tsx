@@ -101,13 +101,13 @@ function TextEditor({ item, onClose, onSave }: { item: Attachment; onClose: () =
 export interface AttachmentPreviewProps {
   items: readonly Attachment[];
   current: string;
-  onCurrent: (id: string) => void;
+  onCurrentChange: (id: string) => void;
   onClose: () => void;
   onEdit?: (id: string) => void;
 }
 
 /** 看大图、读文本、听录音。左右键在几个之间走。 */
-export function AttachmentPreview({ items, current, onCurrent, onClose, onEdit }: AttachmentPreviewProps) {
+export function AttachmentPreview({ items, current, onCurrentChange, onClose, onEdit }: AttachmentPreviewProps) {
   const words = useWords();
   const at = items.findIndex((item) => item.id === current);
   const item = items[at];
@@ -115,7 +115,7 @@ export function AttachmentPreview({ items, current, onCurrent, onClose, onEdit }
   if (!item) return null;
   const go = (by: number) => {
     const next = items[at + by];
-    if (next) onCurrent(next.id);
+    if (next) onCurrentChange(next.id);
   };
   return (
     <Dialog
@@ -270,7 +270,7 @@ export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxF
       ) : null}
       {(still || !onAdd) && !items.length ? <p className="du-forms-attach-none">{words.noAttachments}</p> : null}
       {open && (shown?.mode === "view"
-        ? <AttachmentPreview items={items} current={open.id} onCurrent={(id) => setShown({ id, mode: "view" })} onClose={close} onEdit={editable(open) ? (id) => setShown({ id, mode: "edit" }) : undefined} />
+        ? <AttachmentPreview items={items} current={open.id} onCurrentChange={(id) => setShown({ id, mode: "view" })} onClose={close} onEdit={editable(open) ? (id) => setShown({ id, mode: "edit" }) : undefined} />
         : open.kind === "image"
           ? <ImageEditor open source={open.file ?? open.url ?? ""} name={open.name} onClose={close} onApply={(blob) => { onReplace?.(open.id, new File([blob], open.name, { type: blob.type })); close(); }} />
           : <TextEditor item={open} onClose={close} onSave={(text) => onReplace?.(open.id, new File([text], open.name, { type: open.type || "text/plain" }))} />)}

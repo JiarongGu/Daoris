@@ -35,7 +35,7 @@ export function TabsPage() {
       <Line><Button size="sm" onClick={() => split.current?.toggle("left")}>切换目录栏</Button><Button size="sm" onClick={() => split.current?.toggle("right")}>切换备注栏</Button><Button size="sm" variant="ghost" onClick={() => split.current?.reset()}>恢复默认</Button></Line>
       <Frame height={280}><Split ref={split} onLayoutChange={layout => say(!Object.keys(layout.sizes).length ? "布局已恢复默认" : "布局已更新：" + Object.entries(layout.sizes).map(([id, size]) => `${{ left: "目录", main: "正文", right: "备注" }[id] ?? id} ${layout.collapsed.includes(id) ? "收起" : Math.round(size)}`).join("，"))}>
         <SplitPanel id="left" label="目录" defaultSize={180} min={130} max={320} collapsible collapsedSize={0}><div className="du-navigation-demo-pane">目录</div></SplitPanel>
-        <SplitPanel id="main" label="正文" grow min={200}><Split direction="column"><SplitPanel id="top" label="正文" grow min={70}><div className="du-navigation-demo-pane">正文</div></SplitPanel><SplitPanel id="low" label="终端" defaultSize={90} min={60} collapsible collapsedSize={0}><div className="du-navigation-demo-pane">终端</div></SplitPanel></Split></SplitPanel>
+        <SplitPanel id="main" label="正文" grow min={200}><Split orientation="vertical"><SplitPanel id="top" label="正文" grow min={70}><div className="du-navigation-demo-pane">正文</div></SplitPanel><SplitPanel id="low" label="终端" defaultSize={90} min={60} collapsible collapsedSize={0}><div className="du-navigation-demo-pane">终端</div></SplitPanel></Split></SplitPanel>
         <SplitPanel id="right" label="备注" defaultSize={170} min={120} collapsible collapsedSize={0}><div className="du-navigation-demo-pane">备注</div></SplitPanel>
       </Split></Frame>
     </Piece>

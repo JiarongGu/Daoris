@@ -133,9 +133,9 @@ export function Dock({ state: held, defaultState, onStateChange, tab, render, la
   };
 
   const draw = (node: DockNode): ReactNode => {
-    if (node.kind === "branch") return <Split key={node.id} direction={node.direction} layout={{ sizes: { ...node.weights }, collapsed: [] }}
+    if (node.kind === "branch") return <Split key={node.id} orientation={node.orientation} layout={{ sizes: { ...node.weights }, collapsed: [] }}
       onLayoutChange={({ sizes }) => act(resizeDock(latest.current, node.id, Object.fromEntries(node.children.map(child => [child.id, sizes[child.id] ?? 1]))))}>
-      {node.children.map((child, at) => <SplitPanel key={child.id} id={child.id} label={labels.group(at + 1)} grow min={node.direction === "row" ? 160 : 100}>{draw(child)}</SplitPanel>)}
+      {node.children.map((child, at) => <SplitPanel key={child.id} id={child.id} label={labels.group(at + 1)} grow min={node.orientation === "horizontal" ? 160 : 100}>{draw(child)}</SplitPanel>)}
     </Split>;
     return group(node);
   };
@@ -147,7 +147,7 @@ export function Dock({ state: held, defaultState, onStateChange, tab, render, la
       {(node.tabs.length > 0 || onAdd) && <TabStrip variant="document" size={own} label={`${label} ${groups.length > 1 ? labels.group(at + 1) : ""}`.trim()} items={node.tabs.map(id => ({ ...tab(id), id }))} value={node.active}
         onChange={id => act(activateTab(latest.current, id))} onClose={id => void close([id])} onReorder={tabs => act(arrangeTabs(latest.current, node.id, tabs))} onAdd={onAdd && (() => onAdd(node.id))} menu={item => entries(item.id)}
         onGrab={(event, item) => grab(event, item.id)} marker={target && "at" in target ? target.at ?? null : null} tabId={id => `${base}-${id}-tab`} panelId={id => `${base}-${id}`}
-        trailing={<>{actions?.(node)}{groups.length > 1 && <IconButton size="xs" icon={state.zoomed ? "shrink" : "expand"} label={state.zoomed ? labels.restoreGroup : labels.maximizeGroup} onClick={() => act(zoomGroup(state, state.zoomed ? null : node.id))} />}</>} />}
+        end={<>{actions?.(node)}{groups.length > 1 && <IconButton size="xs" icon={state.zoomed ? "shrink" : "expand"} label={state.zoomed ? labels.restoreGroup : labels.maximizeGroup} onClick={() => act(zoomGroup(state, state.zoomed ? null : node.id))} />}</>} />}
       <div className="du-navigation-dock-body" role={node.active ? "tabpanel" : undefined} id={node.active ? `${base}-${node.active}` : undefined} aria-labelledby={node.active ? `${base}-${node.active}-tab` : undefined}>
         {node.active ? <Outlet key={node.active} keeper={keeper(node.active)} className="du-navigation-dock-outlet" /> : <div className="du-navigation-dock-empty">{empty ?? labels.emptyGroup}</div>}
         {edge && !refused && <div className="du-navigation-dock-drop" data-edge={edge} />}

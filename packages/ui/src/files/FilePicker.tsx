@@ -83,7 +83,7 @@ export interface FilePickerProps extends Pick<PathBarProps, "onSubmitPath" | "su
   /** 应用正在处理确定之后的事。 */
   busy?: boolean;
   /** 应用处理时出的错，写在底部。 */
-  problem?: string | null;
+  confirmError?: string | null;
   defaultLayout?: FileLayout;
   now?: FileTime;
   className?: string;
@@ -119,7 +119,7 @@ export function FilePicker(props: FilePickerProps) {
 
 function Body(props: FilePickerProps & { titleId: string; title: string }) {
   const w = useFileWords();
-  const { mode = "open", title, titleId, places = [], path, onNavigate, entries, loading, error, onRetry, filters = [], max, refuse, defaultName = "", onCreateFolder, onConfirm, onCancel, busy, problem, now } = props;
+  const { mode = "open", title, titleId, places = [], path, onNavigate, entries, loading, error, onRetry, filters = [], max, refuse, defaultName = "", onCreateFolder, onConfirm, onCancel, busy, confirmError, now } = props;
   const [filterId, setFilterId] = useControlled<string>(props.filterId, filters[0]?.id ?? "", props.onFilterChange);
   const [layout, setLayout] = useState<FileLayout>(props.defaultLayout ?? "details");
   const [sort, setSort] = useState<FileSort>({ key: "name", direction: "asc" });
@@ -231,7 +231,7 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
           query={query}
           onQueryChange={setQuery}
           found={listed.length}
-          trailing={onCreateFolder && <IconButton icon="folderPlus" label={w.newFolder} onClick={() => setCreating(true)} disabled={creating} />}
+          end={onCreateFolder && <IconButton icon="folderPlus" label={w.newFolder} onClick={() => setCreating(true)} disabled={creating} />}
         />
       </div>
       <div className="du-files-picker-body">
@@ -284,8 +284,8 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
             onSortChange={setSort}
             columns={["name", "modified", "size"]}
             selectionMode={many ? "multiple" : "single"}
-            selectedIds={picked}
-            onSelectionChange={(ids) => {
+            selected={picked}
+            onSelectedChange={(ids) => {
               setPicked(ids);
               const only = ids.length === 1 ? entries.find((entry) => entry.id === ids[0]) : undefined;
               if (save && only && kindOf(only) !== "folder") setName(only.name);
@@ -344,12 +344,12 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
             </div>
           ) : (
             <>
-              <p className="du-files-picker-state" data-tone={problem || (stop && (trimmed !== "" || !save)) ? "danger" : undefined} role={problem ? "alert" : "status"}>
-                {problem ??
+              <p className="du-files-picker-state" data-tone={confirmError || (stop && (trimmed !== "" || !save)) ? "danger" : undefined} role={confirmError ? "alert" : "status"}>
+                {confirmError ??
                   (stop && (trimmed !== "" || !save) ? stop : save ? (full !== trimmed ? w.savedAs(full) : w.saveTo(label)) : mode === "folder" ? `“${folder?.name ?? label}”` : chosen.length > 0 ? w.chosenWhat(describeSelection(w, chosen)) : hidden > 0 ? w.hiddenKinds(hidden) : w.itemCount(listed.length))}
               </p>
               {filters.length > 1 && filter && mode !== "folder" && (
-                <MenuButton label={save ? w.saveFormat : w.onlyKind} align="end" trailing="chevronDown" entries={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId, onSelect: () => setFilterId(one.id) }))}>
+                <MenuButton label={save ? w.saveFormat : w.onlyKind} align="end" end="chevronDown" entries={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId, onSelect: () => setFilterId(one.id) }))}>
                   {filter.label}
                 </MenuButton>
               )}

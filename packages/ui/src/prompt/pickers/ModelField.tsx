@@ -14,14 +14,14 @@ export interface ModelFieldProps extends ControlProps, Pick<ModelCatalogueProps,
   /** 眼下的强度。给了 `efforts`，目录里就能一起调。 */
   effort?: string | undefined;
   /** 定下来的模型，和已经按它理顺的强度。 */
-  onPick: (model: ModelOption, choice: RunChoice) => void;
+  onSelect: (model: ModelOption, choice: RunChoice) => void;
   /** 给了就能清空。 */
   onClear?: (() => void) | undefined;
   /** 没有选时格子里的字。 */
   placeholder?: string | undefined;
 }
 
-export function ModelField({ models, makers, recent, onName, efforts, value, effort, onPick, onClear, placeholder, ...rest }: ModelFieldProps) {
+export function ModelField({ models, makers, recent, onName, efforts, value, effort, onSelect, onClear, placeholder, ...rest }: ModelFieldProps) {
   const words = usePromptWords(), forms = useWords(), control = useControl(rest), text = useId(), anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false), [start, setStart] = useState("");
   const name = value === undefined ? undefined : models.find(({ id }) => id === value)?.name ?? value, still = control.disabled || control.readOnly;
@@ -46,7 +46,7 @@ export function ModelField({ models, makers, recent, onName, efforts, value, eff
         <span className="du-forms-select-arrow" aria-hidden="true"><Icon name="chevronUpDown" size="sm" /></span>
       </div>
       <ModelCatalogue open={open} onOpenChange={setOpen} start={start} models={models} makers={makers} recent={recent} onName={onName} efforts={efforts} value={{ model: value ?? "", ...(effort === undefined ? {} : { effort }) }}
-        onChange={choice => { const model = models.find(item => item.id === choice.model); if (model) onPick(model, choice); }} />
+        onChange={choice => { const model = models.find(item => item.id === choice.model); if (model) onSelect(model, choice); }} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import "./theme.css";
 export type Theme = "light" | "dark";
 export type ThemeMode = Theme | "system";
 export type Density = "comfortable" | "compact";
-export type TextSize = "small" | "medium" | "large";
+export type TextSize = "sm" | "md" | "lg";
 
 export interface Appearance {
   mode: ThemeMode;
@@ -24,13 +24,13 @@ export interface ThemeValue extends Appearance {
   set: (change: Partial<Appearance>) => void;
 }
 
-const initial: Appearance = { mode: "system", density: "comfortable", textSize: "medium" };
+const initial: Appearance = { mode: "system", density: "comfortable", textSize: "md" };
 const ThemeContext = createContext<ThemeValue>({ ...initial, theme: "light", set: () => undefined });
 
 const allowed = {
   mode: ["system", "light", "dark"],
   density: ["comfortable", "compact"],
-  textSize: ["small", "medium", "large"],
+  textSize: ["sm", "md", "lg"],
 } as const;
 
 function parse(text: string | null): Partial<Appearance> {
@@ -138,7 +138,7 @@ export function themeScript(storageKey: string): string {
   const key = JSON.stringify(storageKey).replace(/</gu, "\\u003c");
   return `(function(){var a={},r=document.documentElement;try{a=JSON.parse(localStorage.getItem(${key}))||{}}catch(e){}`
     + `r.dataset.theme=a.mode==="light"||a.mode==="dark"?a.mode:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";`
-    + `if(a.density==="compact")r.dataset.density=a.density;if(a.textSize==="small"||a.textSize==="large")r.dataset.textSize=a.textSize})()`;
+    + `if(a.density==="compact")r.dataset.density=a.density;if(a.textSize==="sm"||a.textSize==="lg")r.dataset.textSize=a.textSize})()`;
 }
 
 export interface ThemeSwitchProps extends Pick<SegmentsProps, "size" | "className"> {

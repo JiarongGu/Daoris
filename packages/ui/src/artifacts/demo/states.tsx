@@ -28,11 +28,11 @@ export function StatesScene() {
         <div className="du-artifacts-demo-grid">
           <ArtifactCard title="周末徒步计划" kind="app" format="HTML" version={3} onOpen={() => log("onOpen")} />
           <ArtifactCard title="行前说明" kind="document" format="文稿" version={1} outdated onOpen={() => log("onOpen")} />
-          <ArtifactCard title="项目周报" kind="document" status="generating" progress={{ label: "正在写第二节", value: 0.42, detail: "86 行" }} onOpen={() => log("onOpen")} onStop={() => log("onStop")} />
+          <ArtifactCard title="项目周报" kind="document" status="generating" progress={{ label: "正在写第二节", value: 0.42, description: "86 行" }} onOpen={() => log("onOpen")} onStop={() => log("onStop")} />
           <ArtifactCard title="预算表" kind="sheet" status="generating" progress={{ label: "正在核对数字" }} onStop={() => log("onStop")} />
           <ArtifactCard title="五页提案" kind="slides" status="stopped" onOpen={() => log("onOpen")} onResume={settle} />
-          <ArtifactCard title="旧书转让海报" kind="image" status="failed" problem="画图的服务没有回应。" onRetry={settle} />
-          <ArtifactCard title="借书登记" kind="app" status="blocked" problem="管理员关闭了应用预览。" onOpen={() => log("onOpen")} />
+          <ArtifactCard title="旧书转让海报" kind="image" status="failed" error="画图的服务没有回应。" onRetry={settle} />
+          <ArtifactCard title="借书登记" kind="app" status="blocked" error="管理员关闭了应用预览。" onOpen={() => log("onOpen")} />
           <ArtifactCard title="一个特别特别长的名字，长到卡片里怎么也放不下，只能在末尾省略" kind="code" format="TypeScript" size="sm" onOpen={() => log("onOpen")} />
         </div>
       </Part>
@@ -41,7 +41,7 @@ export function StatesScene() {
         tools={kinds.map((kind) => <Button key={kind} size="xs" variant={kind === bone ? "soft" : "ghost"} aria-pressed={kind === bone} onClick={() => setBone(kind)}>{{ document: "文档", code: "代码", page: "网页", slides: "幻灯片", sheet: "表格", diagram: "图示" }[kind as string]}</Button>)}>
         <div className="du-artifacts-demo-stages">
           <div><ArtifactStage status="generating" kind={bone} progress={{ label: "正在想怎么写" }} onStop={() => log("onStop")} /></div>
-          <div><ArtifactStage status="failed" problem={{ message: "页面打开时就报错了，什么都没有显示。", detail: "ReferenceError: chart is not defined\n    at render (index.html:42:7)\n    at index.html:58:1" }} onRetry={settle} onRepair={async (note) => { log("onRepair", note); await wait(500); }} onFallback={() => log("onFallback")} /></div>
+          <div><ArtifactStage status="failed" error={{ message: "页面打开时就报错了，什么都没有显示。", description: "ReferenceError: chart is not defined\n    at render (index.html:42:7)\n    at index.html:58:1" }} onRetry={settle} onRepair={async (note) => { log("onRepair", note); await wait(500); }} onFallback={() => log("onFallback")} /></div>
           <div><ArtifactStage status="stopped" onResume={() => log("onResume")} onRetry={() => log("onRetry")} /></div>
           <div><ArtifactStage /></div>
         </div>
@@ -79,7 +79,7 @@ export function StatesScene() {
           <div><BrowserActivity actions={[]} /></div>
           <div>
             <RevisionList onRetry={settle} onCancel={() => log("onCancel")} revisions={[
-              { id: "q1", text: "把标题改短一点", targets: [{ id: "q1t", kind: "element", label: "大标题", text: "周末徒步计划" }], status: "failed", problem: "助手没有回应。", at: ago(0.2) },
+              { id: "q1", text: "把标题改短一点", targets: [{ id: "q1t", kind: "element", label: "大标题", text: "周末徒步计划" }], status: "failed", error: "助手没有回应。", at: ago(0.2) },
               { id: "q2", text: "加一张地图", targets: [], status: "queued", at: ago(0.1) }, { id: "q3", text: "全部换成英文", targets: [], status: "cancelled", at: ago(0.3) },
             ]} />
           </div>

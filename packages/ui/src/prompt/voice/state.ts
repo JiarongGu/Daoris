@@ -33,7 +33,7 @@ export function reduceVoice(state: VoiceState, event: VoiceEvent): VoiceState {
     case "ask": return { ...quietVoice, phase: "asking" };
     case "connect": return over || state.phase === "off" ? { ...quietVoice, phase: "connecting" } : { ...state, phase: "connecting" };
     case "listen": {
-      const { problem: _, problemText: __, ...rest } = state;
+      const { error: _, problemText: __, ...rest } = state;
       return { ...rest, phase: "listening", since: state.since ?? event.at };
     }
     case "partial": return over ? state : { ...state, partial: event.text };
@@ -50,7 +50,7 @@ export function reduceVoice(state: VoiceState, event: VoiceEvent): VoiceState {
     case "reconnect": return over ? state : { ...state, phase: "reconnecting" };
     case "end": return over ? state : { ...halt(state, event.at), phase: "ended" };
     case "fail": return {
-      ...halt(state, event.at), phase: "failed", problem: event.problem,
+      ...halt(state, event.at), phase: "failed", error: event.error,
       // 还没定下来的字也留住，不让人白说。
       text: joinSpeech(state.text, state.partial), partial: "", ...(event.text === undefined ? {} : { problemText: event.text }),
     };

@@ -90,7 +90,7 @@ export function ConflictResolver({ claims, suggestion, affected, onSettle, onLat
           </div>
         </div>
         {suggestion && !choice && <Callout size="sm" tone="accent" title={`${w.suggest} ${letter(claims.findIndex((claim) => claim.id === suggestion.id))}`}>{suggestion.reason}</Callout>}
-        {choice === "@both" && claims.map((claim, at) => <Field key={claim.id} label={w.when(letter(at))} hint={claim.text}>{(field) => <Input {...field} autoFocus={at === 0} value={when[claim.id] ?? ""} placeholder={w.whenPlaceholder} onChange={(next) => setWhen({ ...when, [claim.id]: next })} />}</Field>)}
+        {choice === "@both" && claims.map((claim, at) => <Field key={claim.id} label={w.when(letter(at))} help={claim.text}>{(field) => <Input {...field} autoFocus={at === 0} value={when[claim.id] ?? ""} placeholder={w.whenPlaceholder} onChange={(next) => setWhen({ ...when, [claim.id]: next })} />}</Field>)}
         {choice === "@write" && <Field label={w.writeLabel}>{(field) => <Area {...field} autoFocus value={text} onChange={setText} />}</Field>}
         {choice && <Field label={w.why} optional>{(field) => <Area {...field} minRows={1} maxRows={5} value={reason} onChange={setReason} />}</Field>}
         {picked && <Callout size="sm" tone="success" title={w.result}>{picked.text}</Callout>}

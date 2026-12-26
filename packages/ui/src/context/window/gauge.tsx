@@ -7,7 +7,7 @@ import { Button } from "../../foundation/button.tsx";
 import { cx } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Awaitable, LoadStatus, RootProps } from "../core/types.ts";
+import type { Awaitable, RootProps } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { Floating } from "../parts/floating.tsx";
 import { UsageHead, UsageLists, useUsageReading } from "./breakdown.tsx";
@@ -27,7 +27,7 @@ export interface ContextAside {
 export interface ContextCompaction {
   state: "waiting" | "running" | "done" | "nothing" | "failed" | "stopped";
   text: string;
-  detail?: string;
+  description?: string;
   before?: number;
   after?: number;
 }
@@ -40,7 +40,7 @@ export interface ContextGaugeProps extends RootProps {
   /** 读数属于谁，通常是模型的名字。 */
   name?: string;
   /** 明细取得怎样了。 */
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   asides?: readonly ContextAside[];
@@ -56,7 +56,7 @@ export interface ContextGaugeProps extends RootProps {
   showText?: boolean;
 }
 
-export function ContextGauge({ usage, detail, name, status = "ready", error, onRetry, asides = [], open: given, onOpenChange, onCompact, compaction, onDetails, showText = true, className, id }: ContextGaugeProps) {
+export function ContextGauge({ usage, detail, name, loading, error, onRetry, asides = [], open: given, onOpenChange, onCompact, compaction, onDetails, showText = true, className, id }: ContextGaugeProps) {
   const { contextWindow: w } = useContextWords();
   const [own, setOwn] = useState(false);
   const open = given ?? own;
@@ -71,7 +71,7 @@ export function ContextGauge({ usage, detail, name, status = "ready", error, onR
   const part = Math.min(1, reading?.share ?? 0);
 
   // 收着时停一下看确数和来历。名字里已有的不重复。
-  const hint = !told ? w.unread : [reading?.detail ?? w.unread,
+  const hint = !told ? w.unread : [reading?.description ?? w.unread,
     read && told.measured && (told.measured === "estimate" && told.partial ? w.partial : w.measured[told.measured])].filter(Boolean).join(" · ");
 
   // Tab 走出浮窗就收起，焦点留在走到的地方。点浮窗里的空白时焦点落在浮窗自己身上，不算走出去。
@@ -89,7 +89,7 @@ export function ContextGauge({ usage, detail, name, status = "ready", error, onR
       </button>
       {open && (
         <Floating anchor={anchor} align="end" side="top" label={name ? `${w.title} · ${name}` : w.title} onClose={() => set(false)} className="du-context-gauge-card">
-          <Inside usage={detail ?? usage} {...{ name, status, error, onRetry, asides, onCompact, compaction }} filled={!!detail} onLeave={leave} onDetails={onDetails && (() => { set(false); onDetails(); })} />
+          <Inside usage={detail ?? usage} {...{ name, loading, error, onRetry, asides, onCompact, compaction }} filled={!!detail} onLeave={leave} onDetails={onDetails && (() => { set(false); onDetails(); })} />
         </Floating>
       )}
     </span>
@@ -98,7 +98,7 @@ export function ContextGauge({ usage, detail, name, status = "ready", error, onR
 
 const underway = (compaction?: ContextCompaction) => compaction?.state === "waiting" || compaction?.state === "running";
 
-function Inside({ usage, name, status, error, onRetry, asides, onCompact, compaction, onDetails, filled, onLeave }: Pick<ContextGaugeProps, "usage" | "name" | "status" | "error" | "onRetry" | "onCompact" | "compaction" | "onDetails"> & {
+function Inside({ usage, name, loading, error, onRetry, asides, onCompact, compaction, onDetails, filled, onLeave }: Pick<ContextGaugeProps, "usage" | "name" | "loading" | "error" | "onRetry" | "onCompact" | "compaction" | "onDetails"> & {
   asides: readonly ContextAside[]; filled: boolean; onLeave: (event: FocusEvent<HTMLDivElement>) => void;
 }) {
   const { contextWindow: w, common } = useContextWords();
@@ -140,12 +140,12 @@ function Inside({ usage, name, status, error, onRetry, asides, onCompact, compac
           <h3 ref={title} tabIndex={-1} data-autofocus="">{w.title}</h3>
           {name && <span className="du-context-faint du-context-small du-context-clip">{name}</span>}
         </div>
-        {usage ? <UsageHead usage={usage} lit={lit} onLit={setLit} /> : status !== "loading" && <p className="du-context-gauge-from">{w.unread}</p>}
+        {usage ? <UsageHead usage={usage} lit={lit} onLit={setLit} /> : !loading && <p className="du-context-gauge-from">{w.unread}</p>}
       </header>
       <div ref={body} className="du-context-gauge-body">
-        {status === "error" && <Callout size="sm" tone="danger" live title={common.failed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{common.retry}</Button>}>{error}</Callout>}
+        {error !== undefined && <Callout size="sm" tone="danger" live title={common.failed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{common.retry}</Button>}>{error}</Callout>}
         {usage && <UsageLists usage={usage} onLit={setLit} />}
-        {status === "loading" && !filled && <p className="du-context-gauge-from" role="status">{common.loading}</p>}
+        {loading && !filled && <p className="du-context-gauge-from" role="status">{common.loading}</p>}
         {asides.map(({ id, title, lines }) => lines.length > 0 && (
           <section key={id} className="du-context-gauge-aside" aria-label={title}>
             <h4>{title}</h4>
@@ -159,12 +159,12 @@ function Inside({ usage, name, status, error, onRetry, asides, onCompact, compac
         <footer className="du-context-gauge-foot">
           <div id={reason} className="du-context-gauge-told" role="status" data-state={told?.state}>
             {told && <>{told.text}{told.before !== undefined && told.after !== undefined && told.after < told.before && <span className="du-context-faint du-context-num">{w.went(compactNumber(told.before), compactNumber(told.after))}</span>}
-              {told.detail && <span className="du-context-faint">{told.detail}</span>}</>}
+              {told.description && <span className="du-context-faint">{told.description}</span>}</>}
           </div>
           <span className="du-context-num">{until}</span>
           {offered && <Button size="sm" variant={state === "tight" || state === "full" ? "solid" : "outline"} busy={task.pending || compaction?.state === "running"}
             aria-disabled={busy || undefined} aria-describedby={busy ? reason : undefined} onClick={() => onCompact && void task.run(onCompact)}>{w.compact}</Button>}
-          {onDetails && <Button size="sm" variant="ghost" trailing="arrowUpRight" onClick={onDetails}>{w.details}</Button>}
+          {onDetails && <Button size="sm" variant="ghost" end="arrowUpRight" onClick={onDetails}>{w.details}</Button>}
         </footer>
       )}
     </div>

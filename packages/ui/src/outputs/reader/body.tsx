@@ -22,7 +22,7 @@ interface BodyProps extends Omit<OutputContentViewProps, "content"> { item: Outp
 function Waiting({ item, compact }: { item: OutputItem; compact: boolean }) {
   const words = useWords();
   return (
-    <Empty size={compact ? "line" : "panel"} title={item.state === "waiting" ? words.waitsTitle : words.waitingOutput} description={item.now ?? (compact ? undefined : words.waitingHint)}
+    <Empty layout={compact ? "line" : "panel"} title={item.state === "waiting" ? words.waitsTitle : words.waitingOutput} description={item.now ?? (compact ? undefined : words.waitingHint)}
       art={<span className="du-outputs-waiting"><Spinner size="xl" />{item.startedAt !== undefined && <Duration since={item.startedAt} />}</span>} />
   );
 }
@@ -33,28 +33,28 @@ function Fetching({ compact }: { compact: boolean }) {
   return <div role="status" className="du-outputs-fetching">{shown && <><span className="du-foundation-hidden">{words.loading}</span><SkeletonText lines={compact ? 3 : 7} /></>}</div>;
 }
 
-export function OutputBody({ item, reading, acting, look = "reader", ...view }: BodyProps): ReactNode {
+export function OutputBody({ item, reading, acting, variant = "reader", ...view }: BodyProps): ReactNode {
   const words = useWords();
   const content = reading.piece?.content;
   // 缓冲从空变成有，要跟着换。
   useTerminalBuffer(content?.type === "terminal" ? content.buffer : undefined);
-  const compact = look === "excerpt", size = compact ? "line" as const : "panel" as const;
+  const compact = variant === "excerpt", size = compact ? "line" as const : "panel" as const;
   const { can, run, act } = acting;
   const again = (label: string) => can.retry ? <Button size="sm" icon="refresh" busy={act.busy === "retry"} onClick={() => void run.retry()}>{label}</Button> : undefined;
-  if (item.state === "gone") return <Empty size={size} art="broken" title={words.goneTitle} description={item.problem ?? words.goneHint} actions={again(words.redo)} />;
-  if (item.state === "queued") return <Empty size={size} art="inbox" title={words.queuedTitle} description={words.queuedHint} />;
-  if (content && !isBlank(content)) return <OutputContentView item={item} content={content} look={look} {...view} />;
+  if (item.state === "gone") return <Empty layout={size} art="broken" title={words.goneTitle} description={item.error ?? words.goneHint} actions={again(words.redo)} />;
+  if (item.state === "queued") return <Empty layout={size} art="inbox" title={words.queuedTitle} description={words.queuedHint} />;
+  if (content && !isBlank(content)) return <OutputContentView item={item} content={content} variant={variant} {...view} />;
   if (reading.loading) return <Fetching compact={compact} />;
-  if (reading.problem && !content) return <ErrorState size={size} title={words.loadFailed} description={reading.problem} onRetry={reading.retry} />;
+  if (reading.error && !content) return <ErrorState layout={size} title={words.loadFailed} description={reading.error} onRetry={reading.retry} />;
   if (isLive(item)) return <Waiting item={item} compact={compact} />;
-  if (item.state === "failed") return <Empty size={size} role="alert" art="broken" title={words.failedTitle} description={[item.problem, item.exitCode !== undefined && words.exit(item.exitCode)].filter(Boolean).join(" · ")} actions={again(words.retry)} />;
-  if (item.state === "stopped") return <Empty size={size} art="inbox" title={words.stoppedTitle} description={item.problem} actions={again(words.retry)} />;
+  if (item.state === "failed") return <Empty layout={size} role="alert" art="broken" title={words.failedTitle} description={[item.error, item.exitCode !== undefined && words.exit(item.exitCode)].filter(Boolean).join(" · ")} actions={again(words.retry)} />;
+  if (item.state === "stopped") return <Empty layout={size} art="inbox" title={words.stoppedTitle} description={item.error} actions={again(words.retry)} />;
   // 有内容、只是空的，和根本没有内容可看，是两回事。
   if (content || item.kind === "command" || item.kind === "task" || item.kind === "tool") {
     return (
-      <Empty size={size} art="done" title={words.noOutput}
+      <Empty layout={size} art="done" title={words.noOutput}
         description={<>{item.exitCode !== undefined && `${words.exit(item.exitCode)} · `}{item.endedAt !== undefined && item.startedAt !== undefined && <><Duration since={item.startedAt} until={item.endedAt} /> · </>}{item.endedAt !== undefined ? <Timestamp at={item.endedAt} /> : words.noOutputHint}</>} />
     );
   }
-  return <Empty size={size} art="folder" title={words.noContent} description={words.noContentHint} />;
+  return <Empty layout={size} art="folder" title={words.noContent} description={words.noContentHint} />;
 }

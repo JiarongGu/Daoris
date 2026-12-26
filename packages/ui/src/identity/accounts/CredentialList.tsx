@@ -28,8 +28,8 @@ export function CredentialList({ credentials, onEvent, providers = [], addFields
   const close = () => { setChanging(undefined); setSecret(undefined); };
   const add = addFields && <Button size="sm" icon="plus" onClick={() => setAdding(true)}>{w.add}</Button>;
   return (
-    <Panel title={w.title} detail={w.detail} aside={credentials.length > 0 && add}>
-      {credentials.length === 0 && <Empty size="line" title={w.empty} actions={add} />}
+    <Panel title={w.title} description={w.detail} actions={credentials.length > 0 && add}>
+      {credentials.length === 0 && <Empty layout="line" title={w.empty} actions={add} />}
       {credentials.length > 0 && (
         <ul className="du-identity-list">
           {credentials.map((one) => {
@@ -46,10 +46,10 @@ export function CredentialList({ credentials, onEvent, providers = [], addFields
               <Item key={id} mark={<Emblem name={from?.name ?? one.name} icon={from?.icon ?? "key"} hue={from?.hue} />}
                 title={may(one, "rename") ? <InlineEdit value={one.name} label={w.name} onCommit={(next: string) => (next ? report.send({ type: "rename", credential: id, name: next }, id) : false)} /> : <span>{one.name}</span>}
                 tags={one.managed && <ManagedMark managed={one.managed} />}
-                detail={[one.tail && <code className="du-identity-tail" aria-label={w.endsWith(one.tail)}>····{one.tail}</code>, one.kind, one.store && w.storedIn(one.store),
-                  one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : w.neverUsed, one.expiresAt !== undefined && <>{w.expires} <Timestamp at={one.expiresAt} look="date" /></>, !!one.usedBy?.length && w.usedBy(one.usedBy)]}
+                description={[one.tail && <code className="du-identity-tail" aria-label={w.endsWith(one.tail)}>····{one.tail}</code>, one.kind, one.store && w.storedIn(one.store),
+                  one.usedAt !== undefined ? <>{w.used} <Timestamp at={one.usedAt} /></> : w.neverUsed, one.expiresAt !== undefined && <>{w.expires} <Timestamp at={one.expiresAt} format="date" /></>, !!one.usedBy?.length && w.usedBy(one.usedBy)]}
                 below={<>
-                  {one.problem && <ProblemText problem={one.problem} />}
+                  {one.error && <ProblemText error={one.error} />}
                   {changing === id && (
                     <form className="du-identity-inline-form" onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); close(); } }}
                       onSubmit={(event) => { event.preventDefault(); if (secret) report.send({ type: "replace", credential: id, secret }, id, close); }}>
@@ -68,7 +68,7 @@ export function CredentialList({ credentials, onEvent, providers = [], addFields
           })}
         </ul>
       )}
-      {addFields && <FormDialog open={adding} onOpenChange={setAdding} title={w.addTitle} detail={store ? words.secret.storedIn(store) : undefined} fields={addFields} submitLabel={w.addSubmit} recognize={recognize} onSubmit={(values) => onEvent({ type: "add", values })} />}
+      {addFields && <FormDialog open={adding} onOpenChange={setAdding} title={w.addTitle} description={store ? words.secret.storedIn(store) : undefined} fields={addFields} submitLabel={w.addSubmit} recognize={recognize} onSubmit={(values) => onEvent({ type: "add", values })} />}
       {question}
     </Panel>
   );

@@ -38,7 +38,7 @@ function IconBoard() {
         {last && <Text size="sm" tone="subtle">已复制 <InlineCode>{last}</InlineCode></Text>}
       </Row>
       {found.length === 0
-        ? <Empty size="panel" art="search" title={`没有叫“${query}”的图标`} description="名字说的是画的是什么，例如 folder、branch、sparkle。" />
+        ? <Empty layout="panel" art="search" title={`没有叫“${query}”的图标`} description="名字说的是画的是什么，例如 folder、branch、sparkle。" />
         : (
           <ScrollArea label="全部图标" maxHeight={300}>
             <div className="du-foundation-demo-icons">

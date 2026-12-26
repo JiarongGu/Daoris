@@ -1,7 +1,6 @@
 import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "../../foundation/status.tsx";
 import { Button } from "../../foundation/button.tsx";
-import type { LoadStatus } from "../core/types.ts";
 import { Segments } from "../../foundation/segments.tsx";
 
 /* 示例自己的小工具：假装有一个宿主，会花一点时间，也会按要求失败一次。 */
@@ -9,7 +8,7 @@ export type Stage = "ready" | "loading" | "error" | "empty";
 
 interface Stand {
   stage: Stage;
-  status: LoadStatus;
+  status: "ready" | "loading" | "error";
   /** 模拟一次宿主操作：等一会儿，记到事件条上；打开“下一次失败”时拒绝。 */
   act: (event: string, wait?: number) => Promise<void>;
   /** 只记事件，不等。 */

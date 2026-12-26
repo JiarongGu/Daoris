@@ -19,13 +19,13 @@ export function AppMark({ app, size = "xs", className }: AppMarkProps) {
 export interface SourceChipProps {
   app: SourceApp;
   /** 给了就可以按，回到来源窗口。 */
-  onPress?: () => void;
+  onClick?: () => void;
   size?: "sm" | "md";
   className?: string;
 }
 
 /** 内容从哪里来：应用、窗口标题，以及它现在还在不在。 */
-export function SourceChip({ app, onPress, size = "md", className }: SourceChipProps) {
+export function SourceChip({ app, onClick, size = "md", className }: SourceChipProps) {
   const words = useCompanionWords();
   const state = app.state && words.gather.sources[app.state];
   const body = (
@@ -36,7 +36,7 @@ export function SourceChip({ app, onPress, size = "md", className }: SourceChipP
     </>
   );
   const shared = { className: cx("du-companion-chip", `du-companion-chip-${size}`, className), title: sourceName(app) };
-  return onPress
-    ? <button type="button" {...shared} aria-label={[words.gather.locate, sourceName(app), state].filter(Boolean).join("，")} onClick={onPress}>{body}</button>
+  return onClick
+    ? <button type="button" {...shared} aria-label={[words.gather.locate, sourceName(app), state].filter(Boolean).join("，")} onClick={onClick}>{body}</button>
     : <span {...shared}>{body}</span>;
 }

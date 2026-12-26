@@ -43,9 +43,9 @@ export interface CanvasProps {
   defaultTool?: string;
   onToolChange?: (tool: string) => void;
   /** 节点和连线的 id。 */
-  selection?: readonly string[];
-  defaultSelection?: readonly string[];
-  onSelectionChange?: (selection: readonly string[]) => void;
+  selected?: readonly string[];
+  defaultSelected?: readonly string[];
+  onSelectedChange?: (selection: readonly string[]) => void;
   /** 都不给时，内容第一次出现会自动放进视野。 */
   viewport?: Viewport;
   defaultViewport?: Viewport;
@@ -66,8 +66,9 @@ export interface CanvasProps {
   /** 节点超过这么多，就只画视野附近的。 */
   cullAbove?: number;
 
-  status?: "ready" | "loading" | "error";
-  statusText?: string;
+  loading?: boolean;
+  /** 没载入成的原因。说不出原因就给空字符串。 */
+  error?: string;
   onRetry?: () => void;
   /** 一个节点也没有时显示在正中。 */
   empty?: ReactNode;
@@ -198,13 +199,14 @@ function useEdgeGeometries(
 
 export function Canvas({
   document: source, onChange, history, kinds = standardKinds, tools: offered = standardTools,
-  tool: toolId, defaultTool, onToolChange, selection: selectionValue, defaultSelection = nothing, onSelectionChange,
+  tool: toolId, defaultTool, onToolChange, selected: selectionValue, defaultSelected = nothing, onSelectedChange,
   viewport: viewportValue, defaultViewport, onViewportChange,
   readOnly = false, label, grid = "dots", gridSize = 20, snapToGrid = false, guides = true, minZoom = 0.1, maxZoom = 4, wheel = "pan",
-  cullAbove = 160, status = "ready", statusText, onRetry, empty,
+  cullAbove = 160, loading, error, onRetry, empty,
   edgeDefaults, canConnect, onConnectBlank, onOpenNode, onOpenEdge, onBlankDoubleClick, onMenu, onDropData, onPasteData, onCopyData,
   onPointerWorld, onKey, onEditEnd, onMeasure, dropRule, className, style, children, ref,
 }: CanvasProps) {
+  const status = error !== undefined ? "error" : loading ? "loading" : "ready";
   const root = useRef<HTMLDivElement>(null);
   const editable = !readOnly && onChange !== undefined && status === "ready";
   const text = useCanvasWords();
@@ -218,7 +220,7 @@ export function Canvas({
 
   const view = useViewport(viewportValue, defaultViewport, onViewportChange);
   const { viewport } = view;
-  const [chosen, select] = useControlled<readonly string[]>(selectionValue, defaultSelection, onSelectionChange);
+  const [chosen, select] = useControlled<readonly string[]>(selectionValue, defaultSelected, onSelectedChange);
   const [wantedTool, chooseTool] = useControlled<string>(toolId, defaultTool ?? "select", onToolChange);
   const [toolStays, setToolStays] = useState(false);
   const tools = useMemo(
@@ -945,7 +947,7 @@ export function Canvas({
             {failed ? <Icon name="alert" size="xl" /> : (
               <span className="du-canvas-skeleton" aria-hidden="true"><i /><i /><i /></span>
             )}
-            <span>{statusText ?? (failed ? text.failed : text.loading)}</span>
+            <span>{failed ? error || text.failed : text.loading}</span>
             {failed && onRetry && <Button onClick={onRetry}>{text.retry}</Button>}
           </div>
         )}

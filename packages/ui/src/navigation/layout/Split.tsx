@@ -48,7 +48,7 @@ export interface SplitHandle {
 
 export interface SplitProps {
   /** Side by side, or one above another. */
-  direction?: "row" | "column";
+  orientation?: "horizontal" | "vertical";
   /** The sizes kept from last time. */
   defaultLayout?: SplitLayout;
   /** Held by the caller. `Dock` does this. */
@@ -70,8 +70,8 @@ const specOf = (props: SplitPanelProps, last: boolean, lonely: boolean): PaneSpe
 });
 
 /** Panes with lines between them that can be moved. Sizes are pixels, since a list of names wants its width and not a part of the window. */
-export function Split({ direction = "row", defaultLayout, layout: held, onLayoutChange, lines = true, disabled, className, style, ref, children }: SplitProps) {
-  const labels = useLabels(), id = useId(), root = useRef<HTMLDivElement>(null), upright = direction === "row";
+export function Split({ orientation = "horizontal", defaultLayout, layout: held, onLayoutChange, lines = true, disabled, className, style, ref, children }: SplitProps) {
+  const labels = useLabels(), id = useId(), root = useRef<HTMLDivElement>(null), upright = orientation === "horizontal";
   const panels = Children.toArray(children).filter((child): child is ReactElement<SplitPanelProps> => isValidElement(child) && child.type === SplitPanel);
   const lonely = !panels.some(panel => panel.props.grow);
   const specs = panels.map((panel, at) => specOf(panel.props, at === panels.length - 1, lonely));
@@ -88,12 +88,12 @@ export function Split({ direction = "row", defaultLayout, layout: held, onLayout
 
   useLayoutEffect(() => {
     const node = root.current!;
-    const read = () => setTotal(direction === "row" ? node.clientWidth : node.clientHeight);
+    const read = () => setTotal(orientation === "horizontal" ? node.clientWidth : node.clientHeight);
     read();
     const watch = new ResizeObserver(read);
     watch.observe(node);
     return () => watch.disconnect();
-  }, [direction]);
+  }, [orientation]);
 
   const keep = useEvent((next: SplitLayout) => {
     setOwn(next);
@@ -135,7 +135,7 @@ export function Split({ direction = "row", defaultLayout, layout: held, onLayout
     return () => clearTimeout(later);
   }, [gliding, folds]);
 
-  return <div ref={root} className={cx("du-navigation-scope du-navigation-split", className)} data-direction={direction} data-lines={lines ? "" : undefined} data-gliding={gliding ? "" : undefined} style={style}>
+  return <div ref={root} className={cx("du-navigation-scope du-navigation-split", className)} data-orientation={orientation} data-lines={lines ? "" : undefined} data-gliding={gliding ? "" : undefined} style={style}>
     {panels.map((panel, at) => {
       const { props } = panel, spec = specs[at]!, folded = collapsed.includes(spec.id), size = sizes?.[at];
       const next = panels[at + 1], first = specs[at + 1];

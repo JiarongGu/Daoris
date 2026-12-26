@@ -15,14 +15,14 @@ export function InputsDemo() {
   return (
     <div className="du-forms-demo-grid">
       <Block title="文字" about="字数按人眼看到的算，超出不截断。">
-        <Field label="标题" hint="离开或按回车才算改完"><TextField defaultValue="把校验做得不烦人 🧑‍💻" limit={16} clearable onChange={(value, meta) => say("标题", value, meta)} onCommit={(value) => say("标题改完", value)} /></Field>
+        <Field label="标题" help="离开或按回车才算改完"><TextField defaultValue="把校验做得不烦人 🧑‍💻" limit={16} clearable onChange={(value, meta) => say("标题", value, meta)} onCommit={(value) => say("标题改完", value)} /></Field>
         <Field label="地址"><TextField prefix="https://" suffix=".example.com" defaultValue="forms" copyable /></Field>
         <Field label="说明"><TextArea minRows={2} maxRows={6} limit={120} placeholder="高度跟着内容长，到六行为止" onCommit={(value) => say("说明改完", value)} /></Field>
-        <Field label="配置" hint="Tab 缩进；先按 Esc 再按 Tab 可以离开"><TextArea code minRows={3} defaultValue={'{\n  "size": "md",\n  "theme": "dark"\n}'} /></Field>
+        <Field label="配置" help="Tab 缩进；先按 Esc 再按 Tab 可以离开"><TextArea code minRows={3} defaultValue={'{\n  "size": "md",\n  "theme": "dark"\n}'} /></Field>
       </Block>
       <Block title="搜索与就地改字" about="停笔四分之一秒才发出查询；清空与回车立刻发出。">
         <Field label="搜索"><SearchField hotkey="k" placeholder="按 Ctrl K 到这里" onSearch={(query) => say("发出查询", query)} /></Field>
-        <Field label="点标题就能改" group hint="F2 或点按开始，回车保存，Esc 放弃；改成空的会被拦下">
+        <Field label="点标题就能改" group help="F2 或点按开始，回车保存，Esc 放弃；改成空的会被拦下">
           <strong className="du-forms-demo-title">
             <InlineEdit label="标题" value={title} check={(value) => (value ? null : "标题不能空着")} onCommit={async (value) => {
               await pause(500);
@@ -32,17 +32,17 @@ export function InputsDemo() {
           </strong>
         </Field>
         <Field label="密码"><PasswordField strength autoComplete="new-password" placeholder="开着大写锁定会提醒" /></Field>
-        <Field label="验证码" group hint="可以整串粘贴，全角数字也认"><PinField group={3} aria-label="验证码" onComplete={(value) => say("验证码填满", value)} /></Field>
+        <Field label="验证码" group help="可以整串粘贴，全角数字也认"><PinField group={3} aria-label="验证码" onComplete={(value) => say("验证码填满", value)} /></Field>
       </Block>
       <Block title="数字" about="上下键按步长走，Shift 十倍，Alt 十分之一。">
         <Field label="并行任务"><NumberField defaultValue={4} min={1} max={16} steppers="split" onChange={(value, meta) => say("并行任务", value, meta)} /></Field>
-        <Field label="单价" hint="试试输入 12.5*3，或全角的 １２"><NumberField defaultValue={1280.5} step={0.5} precision={2} prefix="¥" onCommit={(value) => say("单价改完", value)} /></Field>
+        <Field label="单价" help="试试输入 12.5*3，或全角的 １２"><NumberField defaultValue={1280.5} step={0.5} precision={2} prefix="¥" onCommit={(value) => say("单价改完", value)} /></Field>
         <Field label="温度"><Slider min={0} max={2} step={0.1} defaultValue={0.7} format={(value) => value.toFixed(1)} onCommit={(value) => say("温度松手", value)} /></Field>
         <Field label="思考深度"><Slider min={0} max={100} snapToMarks defaultValue={40} marks={[{ value: 0, label: "不想" }, { value: 40, label: "平常" }, { value: 75, label: "深入" }, { value: 100, label: "尽力" }]} format={(value) => ({ 0: "不想", 40: "平常", 75: "深入", 100: "尽力" })[value] ?? String(value)} /></Field>
         <Field label="工作时段" group><RangeSlider min={0} max={24} gap={1} defaultValue={[9, 18]} format={(value) => `${value}:00`} aria-label="工作时段" onCommit={(value) => say("时段松手", value)} /></Field>
       </Block>
       <Block title="快捷键与颜色">
-        <Field label="呼出窗口" hint="试试 Ctrl+S，会告诉你被谁占用"><ShortcutField defaultValue="Mod+Shift+K" check={(keys) => (keys === "Mod+S" ? "保存已经在用这个组合" : null)} onChange={(value, meta) => say("快捷键", value, meta)} /></Field>
+        <Field label="呼出窗口" help="试试 Ctrl+S，会告诉你被谁占用"><ShortcutField defaultValue="Mod+Shift+K" check={(keys) => (keys === "Mod+S" ? "保存已经在用这个组合" : null)} onChange={(value, meta) => say("快捷键", value, meta)} /></Field>
         <Field label="标签颜色"><ColorField defaultValue="#ae4f2c" swatches={[{ value: "#ae4f2c", label: "陶土" }, { value: "#8a6212", label: "赭石" }, { value: "#5c7029", label: "苔绿" }, { value: "#2f7563", label: "松石" }, { value: "#2f6c8f", label: "湖蓝" }, { value: "#87508f", label: "藕紫" }]} onCommit={(value) => say("颜色", value)} /></Field>
       </Block>
     </div>
@@ -55,9 +55,9 @@ export function ChoicesDemo() {
   return (
     <div className="du-forms-demo-grid">
       <Block title="下拉" about="打字就筛，拼音首字母也行：bj 找到北京。">
-        <Field label="模型" hint="停用的会说明原因"><Select options={models} defaultValue="deep" onChange={(value, meta) => say("模型", value, meta)} footer={(close) => <TextButton onClick={close}>管理模型…</TextButton>} /></Field>
+        <Field label="模型" help="停用的会说明原因"><Select options={models} defaultValue="deep" onChange={(value, meta) => say("模型", value, meta)} footer={(close) => <TextButton onClick={close}>管理模型…</TextButton>} /></Field>
         <Field label="城市"><Select options={cities} clearable placeholder="选一个城市" onChange={(value, meta) => say("城市", value, meta)} /></Field>
-        <Field label="成员" hint="从远处取，停笔才发请求；输入“失败”看看出错时"><Select
+        <Field label="成员" help="从远处取，停笔才发请求；输入“失败”看看出错时"><Select
           load={async (query, { signal }) => {
             await pause(600, signal);
             if (query === "失败") throw new Error("offline");
@@ -68,8 +68,8 @@ export function ChoicesDemo() {
       </Block>
       <Block title="多选" about="空着按退格先点中最后一个，再按才移除。">
         <Field label="关注的城市"><MultiSelect options={cities} defaultValue={["上海", "成都", "昆明"]} onChange={(value, meta) => say("关注的城市", value, meta)} /></Field>
-        <Field label="审阅人" hint="最多三位"><MultiSelect options={people} max={3} /></Field>
-        <Field label="分类" hint="没有的可以当场新建"><MultiSelect options={created} onCreate={async (text) => {
+        <Field label="审阅人" help="最多三位"><MultiSelect options={people} max={3} /></Field>
+        <Field label="分类" help="没有的可以当场新建"><MultiSelect options={created} onCreate={async (text) => {
           await pause(300);
           const option = { value: text, label: text };
           setCreated((last) => [...last, option]);
@@ -77,13 +77,13 @@ export function ChoicesDemo() {
         }} /></Field>
       </Block>
       <Block title="可写可选与标签">
-        <Field label="分支" hint="写新的名字也可以"><Combobox options={branches} defaultValue="main" clearable onCommit={(value) => say("分支", value)} /></Field>
-        <Field label="文件规则" hint="逗号、顿号、换行都会断开；双击改字"><TokenField defaultValue={["src/**", "!**/*.test.ts"]} check={(text) => (/\s/.test(text) ? "规则里不能有空格" : null)} onChange={(value, meta) => say("文件规则", value, meta)} /></Field>
+        <Field label="分支" help="写新的名字也可以"><Combobox options={branches} defaultValue="main" clearable onCommit={(value) => say("分支", value)} /></Field>
+        <Field label="文件规则" help="逗号、顿号、换行都会断开；双击改字"><TokenField defaultValue={["src/**", "!**/*.test.ts"]} check={(text) => (/\s/.test(text) ? "规则里不能有空格" : null)} onChange={(value, meta) => say("文件规则", value, meta)} /></Field>
       </Block>
       <Block title="多级">
         <Field label="地区"><Cascader nodes={regions} clearable onChange={(value, meta) => say("地区", value, meta)} /></Field>
-        <Field label="覆盖范围" hint="勾上级等于勾齐下级"><TreeSelect nodes={regions} multiple defaultValue={["pudong", "xuhui"]} onChange={(value, meta) => say("覆盖范围", value, meta)} /></Field>
-        <Field label="文件夹" hint="vendor 展开时才读取，归档第一次会失败"><TreeSelect nodes={folders} loadChildren={loadFolder} onChange={(value, meta) => say("文件夹", value, meta)} /></Field>
+        <Field label="覆盖范围" help="勾上级等于勾齐下级"><TreeSelect nodes={regions} multiple defaultValue={["pudong", "xuhui"]} onChange={(value, meta) => say("覆盖范围", value, meta)} /></Field>
+        <Field label="文件夹" help="vendor 展开时才读取，归档第一次会失败"><TreeSelect nodes={folders} loadChildren={loadFolder} onChange={(value, meta) => say("文件夹", value, meta)} /></Field>
       </Block>
       <Block title="勾选与开关" about="开关可以是异步的，没成功会自己拨回去。">
         <Field label="通知我" group><CheckboxGroup selectAll defaultValue={["ask"]} options={[{ value: "ask", label: "需要我决定" }, { value: "done", label: "做完了" }, { value: "fail", label: "出错了", description: "包括自动重试之后仍然失败的" }, { value: "mail", label: "同时发邮件", disabled: true }]} onChange={(value, meta) => say("通知我", value, meta)} /></Field>

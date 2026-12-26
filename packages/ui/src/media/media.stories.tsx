@@ -219,7 +219,7 @@ function Audio() {
           options={[{ value: "ready", label: "正常" }, { value: "pending", label: "没准备好" }, { value: "broken", label: "打不开" }]} />}>
         <div className="du-media-demo-pair">
           <div className="du-media-demo-stack">
-            <AudioPlayer src={src} deck={deck} title="海的一天 · 配乐小样" subtitle="五声音阶，四段，共四十八秒" artwork={pictures[0].src} peaks={sound?.peaks} duration={length}
+            <AudioPlayer src={src} deck={deck} title="海的一天 · 配乐小样" description="五声音阶，四段，共四十八秒" artwork={pictures[0].src} peaks={sound?.peaks} duration={length}
               markers={markers} sectionable onSectionChange={setSection}
               onMarkerMove={(marker, time) => setMarkers((old) => old.map((item) => (item.id === marker.id
                 ? { ...item, time, ...(item.end === undefined ? {} : { end: Math.min(length, time + item.end - item.time) }) } : item)))}
@@ -323,7 +323,7 @@ function Assets() {
     { id: "music", name: "海的一天-配乐小样.wav", kind: "audio", type: "audio/wav", src: sound?.url, bytes: sound?.bytes, duration: length, peaks: sound?.peaks, status: sound ? "ready" : "loading", added: "今天 16:08" },
     { id: "film", name: "海的一天.mp4", kind: "video", src: sound?.url, thumb: pictures[0].src, duration: length, width: 1600, height: 900, status: sound ? "ready" : "loading", tracks: [{ id: "zh", label: "中文", language: "zh-Hans", cues: firstCues }], added: "昨天" },
     { id: "sending", name: "沙丘全景-未压缩.tif", kind: "image", thumb: pictures[4].src, src: pictures[4].src, width: 1800, height: 1000, bytes: 48_300_000, status: progress < 1 ? "uploading" : "ready", progress },
-    { id: "failed", name: "采访录音-第二段.m4a", kind: "audio", src: sound?.url, peaks: sound?.peaks, duration: length, status: fixed ? "ready" : "failed", problem: "转码中断，原文件还在" },
+    { id: "failed", name: "采访录音-第二段.m4a", kind: "audio", src: sound?.url, peaks: sound?.peaks, duration: length, status: fixed ? "ready" : "failed", error: "转码中断，原文件还在" },
     { id: "missing", name: "旧港口航拍.mov", kind: "video", status: "missing" },
     { id: "project", name: "海的一天-剪辑工程.prproj", kind: "other", bytes: 3_420_000 },
   ];

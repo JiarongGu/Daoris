@@ -58,7 +58,7 @@ export function ScopePicker({ scopes, value, onChange, granted, presets, disable
                         {scope.required && <Badge size="sm" icon="lock">{w.required}</Badge>}
                         {marks && <Badge size="sm" variant="outline" tone={marks === "added" ? "accent" : "neutral"}>{w[marks]}</Badge>}
                       </span>}
-                      description={[scope.unavailable ?? scope.detail, users.length > 0 && !scope.required && !fixed && w.neededBy(users.map((one) => one.title)), !picked && !!scope.requires?.length && w.brings(scope.requires.map(name))].filter((part): part is string => !!part).reduce((all, part) => (all ? all + gap(all) + part : part), "") || undefined} />
+                      description={[scope.unavailable ?? scope.description, users.length > 0 && !scope.required && !fixed && w.neededBy(users.map((one) => one.title)), !picked && !!scope.requires?.length && w.brings(scope.requires.map(name))].filter((part): part is string => !!part).reduce((all, part) => (all ? all + gap(all) + part : part), "") || undefined} />
                   </li>
                 );
               })}

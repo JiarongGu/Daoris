@@ -17,12 +17,12 @@ import "../styles/options.css";
 export interface OptionItem {
   id: string;
   label: string;
-  detail?: ReactNode;
+  description?: ReactNode;
   icon?: IconSource | undefined;
   /** 名字后面的小标签。 */
   tags?: readonly string[] | undefined;
   /** 行尾：时间、快捷键、数字。 */
-  trailing?: ReactNode;
+  end?: ReactNode;
   group?: string | undefined;
   keywords?: readonly string[] | undefined;
   unavailable?: string | undefined;
@@ -34,10 +34,10 @@ export interface OptionItem {
   ranges?: readonly (readonly [number, number])[] | undefined;
 }
 
-export function filterOptions<T extends { label: string; keywords?: readonly string[] | undefined; detail?: ReactNode }>(items: readonly T[], query: string): (T & { ranges?: readonly (readonly [number, number])[] })[] {
+export function filterOptions<T extends { label: string; keywords?: readonly string[] | undefined; description?: ReactNode }>(items: readonly T[], query: string): (T & { ranges?: readonly (readonly [number, number])[] })[] {
   if (!query.trim()) return [...items];
   return items
-    .map((item, at) => ({ item, at, match: matchText(item.label, query, [...item.keywords ?? [], ...(typeof item.detail === "string" ? [item.detail] : [])]) }))
+    .map((item, at) => ({ item, at, match: matchText(item.label, query, [...item.keywords ?? [], ...(typeof item.description === "string" ? [item.description] : [])]) }))
     .filter(row => row.match)
     .sort((a, b) => b.match!.score - a.match!.score || a.at - b.at)
     .map(({ item, match }) => ({ ...item, ranges: match!.ranges }));
@@ -110,19 +110,19 @@ export interface OptionRowProps {
   active: boolean;
   selected?: boolean | undefined;
   multiple?: boolean | undefined;
-  onPick: () => void;
+  onSelect: () => void;
   onAlso?: (() => void) | undefined;
   onHover: () => void;
 }
 
-export function OptionRow({ item, id, active, selected, multiple, onPick, onAlso, onHover }: OptionRowProps) {
+export function OptionRow({ item, id, active, selected, multiple, onSelect, onAlso, onHover }: OptionRowProps) {
   return (
     <div id={id} role="option" aria-selected={!!selected} aria-disabled={item.unavailable ? true : undefined} data-active={active} data-tone={item.tone}
       className="du-prompt-option"
       // 焦点留在搜索框或列表上，按下不抢。
       onMouseDown={event => event.preventDefault()}
       onPointerMove={() => { if (!active) onHover(); }}
-      onClick={onPick}>
+      onClick={onSelect}>
       {multiple && <span className="du-prompt-option-box" aria-hidden="true">{selected && <Icon name="check" size="xs" />}</span>}
       {item.icon && <span className="du-prompt-option-icon">{renderIcon(item.icon, "md")}</span>}
       <span className="du-prompt-option-body">
@@ -130,9 +130,9 @@ export function OptionRow({ item, id, active, selected, multiple, onPick, onAlso
           <span className="du-prompt-option-label"><Marked text={item.label} ranges={item.ranges} /></span>
           {item.tags?.map(tag => <Badge key={tag} size="sm" tone="accent">{tag}</Badge>)}
         </span>
-        {(item.detail || item.unavailable) && <span className="du-prompt-option-detail">{item.unavailable ?? item.detail}</span>}
+        {(item.description || item.unavailable) && <span className="du-prompt-option-detail">{item.unavailable ?? item.description}</span>}
       </span>
-      {item.trailing !== undefined && item.trailing !== "" && <span className="du-prompt-option-trail">{item.trailing}</span>}
+      {item.end !== undefined && item.end !== "" && <span className="du-prompt-option-trail">{item.end}</span>}
       {item.more ? <Icon name="chevronRight" size="sm" className="du-prompt-option-more" />
         // 读屏听到的是这一行选没选、怎么加上，这一枚只给鼠标和手指。
         : onAlso && item.also && (selected || !item.unavailable) ? <span className="du-prompt-option-also" aria-hidden="true" title={item.also} data-on={selected || undefined} onClick={event => { event.stopPropagation(); onAlso(); }}><Icon name={selected ? "check" : "plus"} size="md" /></span>
@@ -145,7 +145,7 @@ export interface OptionListProps {
   label: string;
   items: readonly OptionItem[];
   value?: string | readonly string[] | null | undefined;
-  onPick: (id: string) => void;
+  onSelect: (id: string) => void;
   /** 给了就能几个一起要，见 `also`。 */
   onAlso?: ((id: string) => void) | undefined;
   multiple?: boolean;
@@ -163,7 +163,7 @@ export interface OptionListProps {
   className?: string;
 }
 
-export function OptionList({ label, items, value, onPick, onAlso, multiple, search, query, onQueryChange, filter = true, empty, busy, header, footer, className }: OptionListProps) {
+export function OptionList({ label, items, value, onSelect, onAlso, multiple, search, query, onQueryChange, filter = true, empty, busy, header, footer, className }: OptionListProps) {
   const words = usePromptWords();
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -174,7 +174,7 @@ export function OptionList({ label, items, value, onPick, onAlso, multiple, sear
   const start = Math.max(0, text ? 0 : shown.findIndex(item => isOn(item.id)));
   const pick = (at: number) => {
     const item = shown[at];
-    if (item && !item.unavailable) onPick(item.id);
+    if (item && !item.unavailable) onSelect(item.id);
   };
   const cursor = useOptionCursor(shown.length, start, pick, text);
   useVisibleRow(list, cursor.active, shown);
@@ -220,7 +220,7 @@ export function OptionList({ label, items, value, onPick, onAlso, multiple, sear
           return (
             <div key={item.id} role="presentation">
               {head && <div className="du-prompt-options-group" role="presentation">{head}</div>}
-              <OptionRow item={item} id={`${id}-${at}`} active={at === cursor.active} selected={isOn(item.id)} multiple={multiple} onPick={() => pick(at)} onAlso={onAlso && (() => join(at))} onHover={() => cursor.setActive(at)} />
+              <OptionRow item={item} id={`${id}-${at}`} active={at === cursor.active} selected={isOn(item.id)} multiple={multiple} onSelect={() => pick(at)} onAlso={onAlso && (() => join(at))} onHover={() => cursor.setActive(at)} />
             </div>
           );
         })}

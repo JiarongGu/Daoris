@@ -13,7 +13,7 @@ import "./styles/base.css";
 import { Empty } from "../foundation/empty.tsx";
 import "./styles/captions.css";
 
-export type CaptionSize = "small" | "medium" | "large";
+export type CaptionSize = "sm" | "md" | "lg";
 
 export interface CaptionLayerProps {
   cues: readonly Cue[];
@@ -29,7 +29,7 @@ export interface CaptionLayerProps {
 }
 
 /** 压在画面上的字幕。父元素要有 position: relative。 */
-export function CaptionLayer({ cues, deck, time = 0, size = "medium", raised, language, className }: CaptionLayerProps) {
+export function CaptionLayer({ cues, deck, time = 0, size = "md", raised, language, className }: CaptionLayerProps) {
   // 只在换句时重画，不跟着每一帧
   const shown = useDeckPick(deck ?? idleDeck, (now) => cuesAt(cues, deck ? now : time).map((cue) => cue.id).join("\n"));
   const lines = shown ? shown.split("\n").map((id) => cues.find((cue) => cue.id === id)) : [];

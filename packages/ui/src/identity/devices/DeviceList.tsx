@@ -37,7 +37,7 @@ export function DeviceList({ devices, onEvent, addable, quietAfter = 30 }: Devic
   const leave = (one: Device) => void ask({ title: w.signOutAsk(one.name), description: one.running ? w.runningThere(one.running) : w.signOutDetail, confirmLabel: w.signOut, tone: "danger", onConfirm: () => report.send({ type: "sign-out", device: one.id }, one.id) });
   const row = (one: Device) => <DeviceRow key={one.id} device={one} report={report} onLeave={() => leave(one)} />;
   return (
-    <Panel title={w.title} detail={w.detail} aside={<>
+    <Panel title={w.title} description={w.detail} actions={<>
       {others.length > 1 && <Button size="sm" variant="ghost" busy={report.busy("others")} onClick={() => void ask({ title: w.signOutOthersAsk(others.length), description: running ? w.runningThere(running) : w.signOutDetail, confirmLabel: w.signOutOthers, tone: "danger", onConfirm: () => report.send({ type: "sign-out-others", devices: others.map((one) => one.id) }, "others") })}>{w.signOutOthers}</Button>}
       {addable && <Button size="sm" icon="plus" busy={report.busy("add")} onClick={() => report.send({ type: "add" }, "add")}>{w.add}</Button>}
     </>}>
@@ -45,7 +45,7 @@ export function DeviceList({ devices, onEvent, addable, quietAfter = 30 }: Devic
       {asking.length > 0 && (
         <ul className="du-identity-list du-identity-knocks" aria-label={w.asking}>
           {asking.map((one) => (
-            <Item key={one.id} mark={<DeviceMark kind={one.kind} />} title={<span>{w.wantsIn(one.name)}</span>} detail={[one.system, one.place, one.seenAt !== undefined && <Timestamp at={one.seenAt} />]}
+            <Item key={one.id} mark={<DeviceMark kind={one.kind} />} title={<span>{w.wantsIn(one.name)}</span>} description={[one.system, one.place, one.seenAt !== undefined && <Timestamp at={one.seenAt} />]}
               below={<><span className="du-identity-note">{w.onlyIfYou}</span><Trouble of={report} at={one.id} /></>}
               side={<><Button size="sm" disabled={report.busy(one.id)} onClick={() => report.send({ type: "deny", device: one.id }, one.id)}>{w.deny}</Button><Button size="sm" variant="solid" busy={report.busy(one.id)} onClick={() => report.send({ type: "approve", device: one.id }, one.id)}>{w.approve}</Button></>} />
           ))}
@@ -68,7 +68,7 @@ function DeviceRow({ device, report, onLeave }: { device: Device; report: Report
     <Item mark={<DeviceMark kind={device.kind} />} quiet={state === "blocked"} aria-current={device.current || undefined}
       title={may("rename") ? <InlineEdit value={device.name} label={w.name} onCommit={(name: string) => (name ? report.send({ type: "rename", device: id, name }, id) : false)} /> : <span>{device.name}</span>}
       tags={<>{device.current && <Badge size="sm" tone="accent">{w.here}</Badge>}{device.trusted && !device.current && <Badge size="sm" icon="shieldCheck">{w.trusted}</Badge>}{device.managed && <ManagedMark managed={device.managed} />}</>}
-      detail={[device.system, device.place, state === "online" || device.current ? w.online : state === "blocked" ? w.blocked : device.seenAt !== undefined && <>{w.seen} <Timestamp at={device.seenAt} /></>, !!device.running && w.running(device.running), !!device.abilities?.length && words.common.list(device.abilities)]}
+      description={[device.system, device.place, state === "online" || device.current ? w.online : state === "blocked" ? w.blocked : device.seenAt !== undefined && <>{w.seen} <Timestamp at={device.seenAt} /></>, !!device.running && w.running(device.running), !!device.abilities?.length && words.common.list(device.abilities)]}
       below={<Trouble of={report} at={id} />}
       side={state === "blocked" ? may("unblock") && <Button size="sm" busy={report.busy(id)} onClick={() => report.send({ type: "unblock", device: id }, id)}>{w.unblock}</Button>
         : entries.length > 0 && <Menu label={w.more(device.name)} align="end" entries={entries} trigger={<IconButton icon="more" size="sm" label={w.more(device.name)} busy={report.busy(id)} />} />} />

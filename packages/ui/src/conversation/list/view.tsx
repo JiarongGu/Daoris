@@ -28,7 +28,7 @@ export function ViewMenu({ items, view, groupings, say, called, above, onChange,
       {shows.map(show => {
         const n = show === "all" ? 0 : count(show);
         // What nothing fits is left out, unless it is the one in force.
-        return show === "all" || n > 0 || view.show === show ? <MenuRadioItem key={show} value={show} trailing={n > 0 ? <span className="du-conversation-list-count">{n}</span> : undefined}>{say.shows[show]}</MenuRadioItem> : null;
+        return show === "all" || n > 0 || view.show === show ? <MenuRadioItem key={show} value={show} end={n > 0 ? <span className="du-conversation-list-count">{n}</span> : undefined}>{say.shows[show]}</MenuRadioItem> : null;
       })}
     </MenuRadioGroup>
     <MenuSeparator />

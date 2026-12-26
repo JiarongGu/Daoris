@@ -26,7 +26,7 @@ export interface TerminalSessionProps {
   onRerun?: (run: CommandRun) => void | Promise<unknown>;
   onClear?: () => void;
   onOpenFile?: (place: FilePlace) => void;
-  onOpenUrl?: (url: string) => void;
+  onOpenLink?: (url: string) => void;
   onExpand?: (run: CommandRun) => void;
   /** 上下键翻的历史，旧的在前；不给就用 `runs` 里的。 */
   history?: readonly string[];
@@ -35,7 +35,7 @@ export interface TerminalSessionProps {
   /** 不能输入的原因，例如「只读会话」。 */
   disabledReason?: string;
   placeholder?: string;
-  extras?: ReactNode;
+  end?: ReactNode;
   label?: string;
   className?: string;
   style?: CSSProperties;
@@ -43,8 +43,8 @@ export interface TerminalSessionProps {
 }
 
 export function TerminalSession({
-  runs, cwd, title, size = "small", onRun, onStop, onRerun, onClear, onOpenFile, onOpenUrl, onExpand, history: given, complete, disabledReason,
-  placeholder, extras, label, className, style, ref,
+  runs, cwd, title, size = "sm", onRun, onStop, onRerun, onClear, onOpenFile, onOpenLink, onExpand, history: given, complete, disabledReason,
+  placeholder, end, label, className, style, ref,
 }: TerminalSessionProps) {
   const words = useWords();
   const [view, setView] = useState<HTMLDivElement | null>(null);
@@ -93,7 +93,7 @@ export function TerminalSession({
           <span className="du-developer-meta" role="status">{running ? words.runningNow : words.commandCount(runs.length)}</span>
         </div>
         <div className="du-developer-tools">
-          {extras}
+          {end}
           {onClear && <IconButton size="sm" icon="trash" label={words.clearOutput} shortcut="ctrl+l" disabled={!runs.length} onClick={onClear} />}
           {running && onStop && <Button size="sm" tone="danger" icon="stop" action={() => onStop(running)}>{words.stop}</Button>}
         </div>
@@ -103,7 +103,7 @@ export function TerminalSession({
           {runs.length ? (
             <div ref={setList} className="du-developer-session-list">
               {runs.map((run) => (
-                <CommandCard key={run.id} run={run} size={size} defaultOpen onStop={onStop} onRerun={onRerun} onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} onExpand={onExpand} />
+                <CommandCard key={run.id} run={run} size={size} defaultOpen onStop={onStop} onRerun={onRerun} onOpenFile={onOpenFile} onOpenLink={onOpenLink} onExpand={onExpand} />
               ))}
             </div>
           ) : <Empty icon="terminal" title={words.noCommands} description={onRun ? words.noCommandsHint : undefined} />}

@@ -44,7 +44,7 @@ export function ControlsChapter() {
         <Button variant="solid" tone="neutral">墨色</Button><Button tone="accent" icon="sparkle">润色</Button><Button variant="soft" tone="accent">接受</Button>
         <Button variant="solid" tone="danger">删除</Button><Button tone="danger">拒绝</Button><Button variant="ghost" tone="danger" icon="trash">移除</Button>
       </Sample>
-      <Sample title="尺寸">{sizes.map((size) => <Button key={size} size={size} icon="folder" trailing="chevronDown">项目</Button>)}</Sample>
+      <Sample title="尺寸">{sizes.map((size) => <Button key={size} size={size} icon="folder" end="chevronDown">项目</Button>)}</Sample>
       <Sample title="进行中" note="返回 Promise 就自动进入进行中：宽度、焦点不变，不接受第二次按。每隔一次会失败。"><Saving /></Sample>
       <Sample title="不能按" note="给出原因的仍可聚焦，悬停或用 Tab 走到时能看到为什么。">
         <Button disabled>不可用</Button><Button variant="solid" disabledReason="先选一个项目，才能开始">开始</Button><IconButton icon="microphone" label="语音输入" disabledReason="没有找到麦克风" />

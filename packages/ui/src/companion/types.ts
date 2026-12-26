@@ -62,7 +62,7 @@ export interface Material {
   scope?: string;
   /** stale 表示来源已经变了，手上这份是旧的。 */
   state?: "ready" | "reading" | "failed" | "stale";
-  problem?: string;
+  error?: string;
   /** 0 到 1。知道进度才给。 */
   progress?: number;
   takenAt?: Moment;
@@ -77,7 +77,7 @@ export interface GatherSource {
   id: string;
   kind: MaterialKind;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   /** 只显示，不监听。 */
   shortcut?: string;
@@ -90,7 +90,7 @@ export interface GatherSource {
 export interface CaptureScope {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   unavailable?: string;
 }
 
@@ -152,7 +152,7 @@ export interface AppLink {
   readAt?: Moment;
   /** 允许把结果写回去。不写表示这个应用不支持。 */
   writable?: boolean;
-  problem?: string;
+  error?: string;
 }
 
 /* ---------------------------------------------------------------- 选区与改写 */
@@ -161,7 +161,7 @@ export interface SelectionAction {
   id: string;
   label: string;
   icon?: IconSource;
-  detail?: string;
+  description?: string;
   shortcut?: string;
   /** 不能用的原因。 */
   unavailable?: string;
@@ -170,7 +170,7 @@ export interface SelectionAction {
 /** changes 逐处标出改动，side 原文与结果并排，result 只看结果。 */
 export type CompareView = "changes" | "side" | "result";
 
-export interface RewriteChoice { id: string; label: string; detail?: string }
+export interface RewriteChoice { id: string; label: string; description?: string }
 
 export interface RewriteOption {
   id: string;
@@ -194,7 +194,7 @@ export interface RewriteVersion {
   text: string;
   label?: string;
   state?: "running" | "done" | "stopped" | "failed";
-  problem?: string;
+  error?: string;
   /** 谁写的，原样显示，例如实际用上的模型。 */
   by?: string;
   /** 对这一版的一句说明。 */
@@ -218,7 +218,7 @@ export interface Adoption {
 export interface ReturnWay {
   id: string;
   label: string;
-  detail?: string;
+  description?: string;
   icon?: IconSource;
   shortcut?: string;
   unavailable?: string;
@@ -229,7 +229,7 @@ export interface ReturnDelivery {
   state: "ready" | "sending" | "sent" | "undone" | "conflict" | "failed" | "unavailable";
   /** 用的是哪一种做法。 */
   way?: string;
-  problem?: string;
+  error?: string;
   /** 有冲突时，来源里现在的文字。 */
   current?: string;
   /** 还能不能撤回。 */
@@ -280,7 +280,7 @@ export type CompanionStatus = "idle" | "listening" | "working" | "needs-you" | "
 
 export interface TrayItem extends SessionRef {
   /** 正在做什么。 */
-  detail?: string;
+  description?: string;
   progress?: number;
-  acts?: readonly { id: string; label: string; primary?: boolean; danger?: boolean }[];
+  actions?: readonly { id: string; label: string; primary?: boolean; danger?: boolean }[];
 }

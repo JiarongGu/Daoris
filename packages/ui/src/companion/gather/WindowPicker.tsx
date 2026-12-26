@@ -19,7 +19,7 @@ export interface WindowPickerProps {
   targets: readonly CaptureTarget[];
   /** permission 是系统还没有许可看屏幕。 */
   state?: "ready" | "loading" | "failed" | "permission";
-  problem?: string;
+  error?: string;
   multiple?: boolean;
   value?: readonly string[];
   defaultValue?: readonly string[];
@@ -34,7 +34,7 @@ export interface WindowPickerProps {
   onRefresh?: () => Handled;
   onGrant?: () => Handled;
   /** 底栏左边多出来的内容。 */
-  extra?: ReactNode;
+  end?: ReactNode;
   className?: string;
 }
 
@@ -53,8 +53,8 @@ function sharedScopes(targets: readonly CaptureTarget[]): readonly CaptureScope[
 
 /** 从打开着的窗口里挑要看的，再定取多大范围、要不要跟着更新。 */
 export function WindowPicker({
-  targets, state = "ready", problem, multiple, value, defaultValue = none, onChange, scope, onScopeChange, followable, defaultFollow = false,
-  onShare, onCancel, onRefresh, onGrant, extra, className,
+  targets, state = "ready", error, multiple, value, defaultValue = none, onChange, scope, onScopeChange, followable, defaultFollow = false,
+  onShare, onCancel, onRefresh, onGrant, end, className,
 }: WindowPickerProps) {
   const words = useCompanionWords();
   const acting = useActing(words.failed);
@@ -97,9 +97,9 @@ export function WindowPicker({
   const groups = [["screens", shown.filter((target) => target.kind === "screen")], ["windows", shown.filter((target) => target.kind === "window")]] as const;
   let body: ReactNode;
   if (state === "permission") {
-    body = <Empty title={words.windows.permission} description={problem} actions={onGrant && <Button variant="solid" icon="unlock" busy={acting.busy === "grant"} onClick={() => { void acting.run("grant", onGrant); }}>{words.windows.grant}</Button>} />;
+    body = <Empty title={words.windows.permission} description={error} actions={onGrant && <Button variant="solid" icon="unlock" busy={acting.busy === "grant"} onClick={() => { void acting.run("grant", onGrant); }}>{words.windows.grant}</Button>} />;
   } else if (state === "failed") {
-    body = <ErrorState title={words.windows.failed} description={problem} onRetry={onRefresh && (() => acting.run("refresh", onRefresh))} />;
+    body = <ErrorState title={words.windows.failed} description={error} onRetry={onRefresh && (() => acting.run("refresh", onRefresh))} />;
   } else if (state === "loading" && targets.length === 0) {
     body = <div className="du-companion-windows-grid" role="status" aria-label={words.windows.loading}>{Array.from({ length: 4 }, (_, at) => <Skeleton key={at} shape="block" height={150} />)}</div>;
   } else if (shown.length === 0) {
@@ -151,9 +151,9 @@ export function WindowPicker({
               options={scopes.map((item) => ({ value: item.id, label: item.label, disabled: Boolean(item.unavailable) }))} />
           )}
           {followable && <Switch size="sm" checked={follow} onChange={(next) => setFollow(next)} label={words.windows.follow} description={words.windows.followDetail} />}
-          {extra}
+          {end}
           <div className="du-companion-windows-acts">
-            <span role="status">{acting.problem ? <InlineMessage tone="danger" live={false}>{acting.problem}</InlineMessage> : words.windows.chosen(picked.length)}</span>
+            <span role="status">{acting.error ? <InlineMessage tone="danger" live={false}>{acting.error}</InlineMessage> : words.windows.chosen(picked.length)}</span>
             {onCancel && <Button size="sm" variant="ghost" onClick={onCancel}>{words.cancel}</Button>}
             <Button size="sm" variant="solid" disabled={picked.length === 0} busy={acting.busy === "share"} onClick={() => share(picked)}>{picked.length > 1 ? words.windows.useMany(picked.length) : words.windows.use}</Button>
           </div>

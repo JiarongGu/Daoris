@@ -10,7 +10,7 @@ import { Block } from "./parts.tsx";
 const long = "一个特别特别长的名字，长到任何一格都放不下，用来看它会不会把旁边的东西挤走 with-an-unbroken-word-that-never-ends-0123456789";
 
 const cases: { title: string; props: Partial<FieldProps> }[] = [
-  { title: "平常", props: { hint: "一句提示" } },
+  { title: "平常", props: { help: "一句提示" } },
   { title: "出错", props: { error: "这里需要改一下" } },
   { title: "提醒", props: { warning: "可以这样，但要想清楚" } },
   { title: "通过", props: { success: "可以使用" } },
@@ -30,7 +30,7 @@ export function StatesDemo() {
             {cases.map(({ title, props }) => (
               <div key={title}>
                 <Field label={title} {...props}><TextField defaultValue="文字" clearable /></Field>
-                <Field {...props} hint={undefined} error={undefined} warning={undefined} success={undefined} busy={false}><Select aria-label={`${title}：下拉`} invalid={Boolean(props.error)} options={cities} defaultValue="上海" /></Field>
+                <Field {...props} help={undefined} error={undefined} warning={undefined} success={undefined} busy={false}><Select aria-label={`${title}：下拉`} invalid={Boolean(props.error)} options={cities} defaultValue="上海" /></Field>
                 <NumberField aria-label={`${title}：数字`} defaultValue={12} disabled={props.disabled} readOnly={props.readOnly} invalid={Boolean(props.error)} suffix="天" />
                 <Slider aria-label={`${title}：滑块`} defaultValue={40} disabled={props.disabled} readOnly={props.readOnly} />
                 <Checkbox label="勾选" defaultChecked disabled={props.disabled} invalid={Boolean(props.error)} />
@@ -48,7 +48,7 @@ export function StatesDemo() {
       </Block>
       <Block title="没有、很多、取不到">
         <Field label="没有选项"><Select options={[]} searchable={false} empty="还没有项目，先建一个" /></Field>
-        <Field label="六千个选项" hint="只画看得见的"><MultiSelect options={thousands} /></Field>
+        <Field label="六千个选项" help="只画看得见的"><MultiSelect options={thousands} /></Field>
         <Field label="取不到"><Select load={() => Promise.reject(new Error("offline"))} /></Field>
         <Field label="至少两个字才搜"><Combobox minQuery={2} load={async (query) => cities.filter((city) => city.label.includes(query))} placeholder="输入城市" /></Field>
         <Field label="超出范围" error="最多 100"><NumberField defaultValue={128} /></Field>

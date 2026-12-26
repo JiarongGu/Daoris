@@ -80,7 +80,7 @@ function Live({ shared }: { shared: Shared }) {
     <TerminalView
       {...shared} buffer={buffer} title="pnpm serve" state={running ? "running" : "stopped"}
       onStop={async () => { await later(400); buffer.write("^C\n", { stream: "system" }); setRunning(false); }}
-      extras={running
+      end={running
         ? <Button size="xs" variant="ghost" aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? "慢一点" : "快一点"}</Button>
         : <Button size="xs" variant="ghost" icon="play" onClick={() => setRunning(true)}>接着跑</Button>}
     />

@@ -31,9 +31,9 @@ export interface FolderTreeProps {
   selected?: string | null;
   onSelect: (node: FolderNode) => void;
 
-  expanded?: readonly string[];
-  defaultExpanded?: readonly string[];
-  onExpandedChange?: (ids: string[]) => void;
+  open?: readonly string[];
+  defaultOpen?: readonly string[];
+  onOpenChange?: (ids: string[]) => void;
   /** 取一个文件夹的下一级。没取到就抛错，那一行会说明并给重试。 */
   loadChildren?: (node: FolderNode, signal: AbortSignal) => Promise<readonly FolderNode[]>;
 
@@ -56,9 +56,9 @@ const draft = "\0draft";
 const nowhere: readonly string[] = [];
 
 /** 文件夹的目录树：导航的 Tree，加上文件夹的图标、名字规矩，和与文件格之间的拖放。 */
-export function FolderTree({ nodes, label, selected = null, onSelect, expanded: heldExpanded, defaultExpanded = nowhere, onExpandedChange, loadChildren, onRename, creatingIn, onCreate, onCreateCancel, onMove, canDrop, onReceive, menu, className }: FolderTreeProps) {
+export function FolderTree({ nodes, label, selected = null, onSelect, open: heldExpanded, defaultOpen = nowhere, onOpenChange, loadChildren, onRename, creatingIn, onCreate, onCreateCancel, onMove, canDrop, onReceive, menu, className }: FolderTreeProps) {
   const w = useFileWords();
-  const [expanded, setExpanded] = useControlled<readonly string[]>(heldExpanded, defaultExpanded, (ids) => onExpandedChange?.([...ids]));
+  const [expanded, setExpanded] = useControlled<readonly string[]>(heldExpanded, defaultOpen, (ids) => onOpenChange?.([...ids]));
   const [renaming, setRenaming] = useState<string | null>(null);
   const parents = useMemo(() => {
     const found = new Map<string, { parent: string | null; level: readonly FolderNode[] }>();
@@ -112,9 +112,9 @@ export function FolderTree({ nodes, label, selected = null, onSelect, expanded: 
 
   return (
     <Tree<FolderNode> label={label} nodes={shown} className={className} toggleOnPress={false} drops={drops}
-      expanded={creatingIn ? [...new Set([...expanded, creatingIn])] : expanded} onExpandedChange={setExpanded}
+      open={creatingIn ? [...new Set([...expanded, creatingIn])] : expanded} onOpenChange={setExpanded}
       selected={selected === null ? [] : [selected]} onSelectedChange={([id]) => { const folder = id === undefined ? undefined : parents.get(id)?.level.find((node) => node.id === id); if (folder) onSelect(folder); }}
-      onActivate={() => undefined /* 回车就是选中 */}
+      onOpen={() => undefined /* 回车就是选中 */}
       loadChildren={loadChildren && (async (node, signal) => (await loadChildren(node.data!, signal)).map((folder) => ({ id: folder.id, label: folder.name, data: folder, branch: folder.hasChildren })))}
       renaming={creatingIn === undefined ? renaming : draft} onRenamingChange={setRenaming}
       onRename={onRename || onCreate ? (node, name) => { if (node.id === draft) onCreate?.(creatingIn ?? null, name); else if (node.data) onRename?.(node.data, name); } : undefined}

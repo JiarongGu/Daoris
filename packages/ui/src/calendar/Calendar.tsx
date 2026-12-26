@@ -352,7 +352,7 @@ export function Calendar(props: CalendarProps) {
         </div>
       ) : (
         <Picker key={view} view={view} year={year} decade={decade} current={first} today={today} min={min} max={max}
-          onPick={(month) => {
+          onSelect={(month) => {
             show(month);
             const day = clampDate(`${month}-01`, min, max);
             setCursor(monthOf(cursor) === month ? cursor : day);
@@ -372,13 +372,13 @@ export function Calendar(props: CalendarProps) {
 
 type PickerProps = {
   view: "months" | "years"; year: number; decade: number; current: MonthText; today: DateText; min: DateText; max: DateText;
-  onPick: (month: MonthText) => void; onBack: () => void;
+  onSelect: (month: MonthText) => void; onBack: () => void;
 };
 
 const PICKER_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
 
 /** 跳得远时先选年，再选月。方向键在格子里走。 */
-function Picker({ view, year, decade, current, today, min, max, onPick, onBack }: PickerProps) {
+function Picker({ view, year, decade, current, today, min, max, onSelect, onBack }: PickerProps) {
   const w = useCalendarWords();
   const root = useRef<HTMLDivElement>(null);
   const items = Array.from({ length: 12 }, (_, index) => {
@@ -406,7 +406,7 @@ function Picker({ view, year, decade, current, today, min, max, onPick, onBack }
       {items.map((item) => (
         <button key={item.month} type="button" aria-pressed={item.chosen} data-now={item.now ? "" : undefined} aria-disabled={item.off || undefined}
           tabIndex={item.chosen || (!items.some((other) => other.chosen) && item === items[0]) ? 0 : -1}
-          onClick={() => { if (!item.off) onPick(item.month); }}>
+          onClick={() => { if (!item.off) onSelect(item.month); }}>
           {item.text}
         </button>
       ))}

@@ -30,7 +30,7 @@ export type Control =
   | (ControlBase & { type: "range"; min: number; max: number; step?: number; unit?: string })
   | (ControlBase & { type: "number"; min?: number; max?: number; step?: number; unit?: string })
   | (ControlBase & { type: "color"; swatches?: readonly string[] })
-  | (ControlBase & { type: "choice"; options: readonly { value: string; label: string; icon?: IconSource; hint?: string }[]; look?: "segments" | "select" })
+  | (ControlBase & { type: "choice"; options: readonly { value: string; label: string; icon?: IconSource; hint?: string }[]; variant?: "segments" | "select" })
   | (ControlBase & { type: "switch" });
 
 export const controlDefault = (control: Control): ControlValue =>
@@ -113,7 +113,7 @@ function ControlRow({ control, value, changed, disabled, showMissing, onReset, o
       </div>
     );
   }
-  if (control.type === "choice" && control.look !== "select" && control.options.length <= 4) {
+  if (control.type === "choice" && control.variant !== "select" && control.options.length <= 4) {
     return (
       <div className="du-artifacts-control">
         <div className="du-artifacts-control-head"><span>{control.label}</span>{reset}</div>

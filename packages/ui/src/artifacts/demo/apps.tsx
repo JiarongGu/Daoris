@@ -60,9 +60,9 @@ const bookPage = `<!doctype html>
 `;
 
 const wanted: readonly Capability[] = [
-  { id: "storage", kind: "storage", label: "保存数据", detail: "记下谁借了哪本书，只存在这个应用里。", state: "ask", required: true },
-  { id: "model", kind: "model", label: "请助手写话", detail: "点按钮时写一句催还的话，会用掉你的额度。", state: "ask" },
-  { id: "connector", kind: "connector", label: "读取日历", detail: "看看约好还书的日子。", state: "ask" },
+  { id: "storage", kind: "storage", label: "保存数据", description: "记下谁借了哪本书，只存在这个应用里。", state: "ask", required: true },
+  { id: "model", kind: "model", label: "请助手写话", description: "点按钮时写一句催还的话，会用掉你的额度。", state: "ask" },
+  { id: "connector", kind: "connector", label: "读取日历", description: "看看约好还书的日子。", state: "ask" },
 ];
 
 type Freshness = LiveStatusProps["state"];
@@ -123,7 +123,7 @@ export function AppsScene() {
         <div className="du-artifacts-demo-live">
           <LiveStatus state={fresh.state} at={fresh.at} onRefresh={refresh} interval={interval} onIntervalChange={(next) => { log("onIntervalChange", next); setInterval(next); }}
             intervals={[{ value: "never", label: "不自动更新" }, { value: "hour", label: "每小时" }, { value: "day", label: "每天早上" }]}
-            sources={[{ id: "calendar", label: "日历", icon: "calendar", at: fresh.at }, { id: "sheet", label: "报名表", icon: "table", at: ago(30), problem: "登录过期了，显示的是上次的内容" }]} />
+            sources={[{ id: "calendar", label: "日历", icon: "calendar", at: fresh.at }, { id: "sheet", label: "报名表", icon: "table", at: ago(30), error: "登录过期了，显示的是上次的内容" }]} />
           <LiveStatus state="fresh" at={ago(0.05)} />
           <LiveStatus state="failed" at={ago(26)} onRefresh={() => { throw new Error("还是没取来，示例里它总是失败"); }} />
           <LiveStatus state="paused" at={ago(200)} />

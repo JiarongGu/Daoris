@@ -10,22 +10,22 @@ export interface ToolButtonProps {
   shortcut?: string;
   /** 开关或当前项。不给就是普通按钮。 */
   pressed?: boolean;
-  expanded?: boolean;
+  open?: boolean;
   /** 不能用时仍占着焦点，提示照样看得到。 */
   disabled?: boolean;
   danger?: boolean;
   /** 工具正在连续使用。 */
   stays?: boolean;
-  onPress: () => void;
+  onClick: () => void;
   onDoublePress?: () => void;
 }
 
 /** 一枚只有图标的按钮，名字和快捷键在提示里。 */
-export function ToolButton({ icon, label, shortcut, pressed, expanded, disabled, danger, stays, onPress, onDoublePress }: ToolButtonProps) {
+export function ToolButton({ icon, label, shortcut, pressed, open, disabled, danger, stays, onClick, onDoublePress }: ToolButtonProps) {
   return (
     <IconButton className="du-canvas-button" icon={icon} label={label} shortcut={shortcut} pressed={pressed} tone={danger ? "danger" : pressed ? "accent" : undefined}
-      aria-expanded={expanded} aria-disabled={disabled || undefined} data-stays={stays ? "" : undefined}
-      onClick={onPress} onDoubleClick={disabled ? undefined : onDoublePress} />
+      aria-expanded={open} aria-disabled={disabled || undefined} data-stays={stays ? "" : undefined}
+      onClick={onClick} onDoubleClick={disabled ? undefined : onDoublePress} />
   );
 }
 

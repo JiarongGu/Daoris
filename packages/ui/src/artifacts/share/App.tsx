@@ -27,7 +27,7 @@ export interface Capability {
   kind: CapabilityKind;
   label: string;
   /** 用来做什么，说给用户听。 */
-  detail?: string;
+  description?: string;
   state: "ask" | "allowed" | "denied";
   /** 没有它就跑不起来。 */
   required?: boolean;
@@ -45,11 +45,11 @@ export interface CapabilityGateProps {
   /** decisions 里 true 是允许。 */
   onDecide: (decisions: Record<string, boolean>, remember: boolean) => unknown;
   onCancel?: (() => void) | undefined;
-  note?: ReactNode;
+  description?: ReactNode;
 }
 
 /** 应用第一次打开前的一页：它想用什么、为什么，逐项可以不给。 */
-export function CapabilityGate({ title, icon = "box", capabilities, onDecide, onCancel, note }: CapabilityGateProps) {
+export function CapabilityGate({ title, icon = "box", capabilities, onDecide, onCancel, description }: CapabilityGateProps) {
   const t = useArtifactWords();
   const [given, setGiven] = useState<Record<string, boolean>>(() => Object.fromEntries(capabilities.map((item) => [item.id, item.state !== "denied"])));
   const [remember, setRemember] = useState(true);
@@ -63,13 +63,13 @@ export function CapabilityGate({ title, icon = "box", capabilities, onDecide, on
         {capabilities.map((item) => (
           <li key={item.id}>
             <Icon name={capabilityIcons[item.kind]} size="md" />
-            <div><span>{item.label}{item.required && <Badge size="sm">{t.app.required}</Badge>}</span>{item.detail && <small>{item.detail}</small>}</div>
+            <div><span>{item.label}{item.required && <Badge size="sm">{t.app.required}</Badge>}</span>{item.description && <small>{item.description}</small>}</div>
             <Switch label={item.label} checked={given[item.id] ?? false} disabled={act.busy} onChange={(on) => setGiven((old) => ({ ...old, [item.id]: on }))} />
           </li>
         ))}
       </ul>
       <label className="du-artifacts-gate-remember"><CheckInput checked={remember} onChange={setRemember} />{t.app.remember}</label>
-      {(act.problem ?? note) && <p role={act.problem ? "alert" : undefined} data-problem={Boolean(act.problem) || undefined}>{act.problem ?? note}</p>}
+      {(act.error ?? description) && <p role={act.error ? "alert" : undefined} data-problem={Boolean(act.error) || undefined}>{act.error ?? description}</p>}
       {lacking && <p role="status">{t.app.lacking}</p>}
       <div>
         {onCancel && <Button variant="ghost" disabled={act.busy} onClick={onCancel}>{t.app.later}</Button>}
@@ -94,14 +94,14 @@ export function CapabilityList({ capabilities, onChange, onReset, className }: C
   if (capabilities.length === 0) return <Empty icon="shieldCheck" title={t.app.nothing} description={<p>{t.app.nothingText}</p>} />;
   return (
     <div className={cx("du-artifacts-capabilities", className)}>
-      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
       <ul>
         {capabilities.map((item) => (
           <li key={item.id} data-off={item.state === "denied" || undefined}>
             <Icon name={capabilityIcons[item.kind]} size="md" />
             <div>
               <span>{item.label}</span>
-              <small>{item.state === "ask" ? t.app.willAsk : item.state === "denied" ? t.app.denied : item.lastUsed !== undefined ? <>{t.app.used} <Timestamp at={item.lastUsed} /></> : item.detail ?? t.app.allowed}</small>
+              <small>{item.state === "ask" ? t.app.willAsk : item.state === "denied" ? t.app.denied : item.lastUsed !== undefined ? <>{t.app.used} <Timestamp at={item.lastUsed} /></> : item.description ?? t.app.allowed}</small>
             </div>
             <Switch label={item.label} checked={item.state === "allowed"} disabled={act.busy && moving === item.id} onChange={(on) => { setMoving(item.id); void act.run(() => onChange(item, on)); }} />
           </li>
@@ -151,7 +151,7 @@ export function StoragePanel({ entries, quota, onOpen, onDelete, onClear, onExpo
         </div>
       )}
       <Segments size="sm" block label={t.app.whose} value={scope} onChange={setScope} options={[{ value: "mine", label: t.app.mine }, { value: "shared", label: t.app.shared }]} />
-      {act.problem && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger" onDismiss={act.clear}>{act.error}</Callout>}
       {shown.length === 0 ? <p className="du-artifacts-quiet">{t.app.noData}</p> : (
         <ul>
           {shown.map((entry) => (
@@ -179,7 +179,7 @@ export interface LiveSource {
   label: string;
   icon?: IconSource;
   at?: When;
-  problem?: string;
+  error?: string;
 }
 
 export interface LiveStatusProps {
@@ -199,18 +199,18 @@ export interface LiveStatusProps {
 export function LiveStatus({ state, at, sources = [], onRefresh, interval, intervals, onIntervalChange }: LiveStatusProps) {
   const t = useArtifactWords();
   const act = useAct(onRefresh);
-  const shown = act.busy ? "refreshing" : act.problem ? "failed" : state;
+  const shown = act.busy ? "refreshing" : act.error ? "failed" : state;
   return (
     <Popover label={t.live.title} align="end" trigger={
       <button type="button" className="du-artifacts-live" data-state={shown}><i aria-hidden="true" /><span>{t.live[shown]}</span>{at !== undefined && shown !== "refreshing" && <Timestamp at={at} />}</button>
     }>
       <div className="du-artifacts-live-panel">
-        {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
+        {act.error && <Callout size="sm" tone="danger">{act.error}</Callout>}
         {sources.length > 0 && (
           <ul>
             {sources.map((source) => (
-              <li key={source.id} data-problem={Boolean(source.problem) || undefined}>
-                {renderIcon(source.icon ?? "plug", "md")}<span>{source.label}{source.problem && <small>{source.problem}</small>}</span>{source.at !== undefined && <Timestamp at={source.at} />}
+              <li key={source.id} data-problem={Boolean(source.error) || undefined}>
+                {renderIcon(source.icon ?? "plug", "md")}<span>{source.label}{source.error && <small>{source.error}</small>}</span>{source.at !== undefined && <Timestamp at={source.at} />}
               </li>
             ))}
           </ul>
@@ -247,12 +247,12 @@ export function LeaveDialog({ address, onClose, onOpen, onTrust }: LeaveDialogPr
   };
   return (
     <Dialog open={address !== undefined} onOpenChange={onClose} width="sm" title={t.leave.title} description={t.leave.text}
-      footer={<><Button variant="ghost" onClick={onClose}>{t.leave.stay}</Button><Button variant="solid" trailing="external" busy={act.busy} onClick={() => void go()}>{t.leave.go}</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>{t.leave.stay}</Button><Button variant="solid" end="external" busy={act.busy} onClick={() => void go()}>{t.leave.go}</Button></>}>
       <div className="du-artifacts-leave">
         <code>{address && at >= 0 ? <>{address.slice(0, at)}<b>{host}</b>{address.slice(at + host.length)}</> : address}</code>
         <CopyButton value={address ?? ""} />
       </div>
-      {act.problem && <Callout size="sm" tone="danger">{act.problem}</Callout>}
+      {act.error && <Callout size="sm" tone="danger">{act.error}</Callout>}
       {onTrust && <label className="du-artifacts-gate-remember"><CheckInput checked={trust} onChange={setTrust} />{t.leave.trust(host)}</label>}
     </Dialog>
   );
@@ -260,7 +260,7 @@ export function LeaveDialog({ address, onClose, onOpen, onTrust }: LeaveDialogPr
 
 export interface QuickExportProps {
   label?: string | undefined;
-  formats: readonly { id: string; label: string; icon?: IconSource; detail?: string; disabledReason?: string }[];
+  formats: readonly { id: string; label: string; icon?: IconSource; description?: string; disabledReason?: string }[];
   onExport: (format: string) => unknown;
   /** 更多选项，打开完整的导出对话框。 */
   onMore?: (() => void) | undefined;
@@ -271,7 +271,7 @@ export function QuickExport({ label, formats, onExport, onMore }: QuickExportPro
   const t = useArtifactWords();
   const act = useAct(onExport);
   return (
-    <Menu label={label ?? t.export.title} align="end" trigger={<Button size="sm" icon="download" trailing="chevronDown" busy={act.busy} hint={act.problem}>{label ?? t.export.title}</Button>}
+    <Menu label={label ?? t.export.title} align="end" trigger={<Button size="sm" icon="download" end="chevronDown" busy={act.busy} hint={act.error}>{label ?? t.export.title}</Button>}
       entries={[...formats.map((format) => ({ ...format, onSelect: () => act.run(format.id) })), { type: "separator" }, onMore && { id: "more-options", label: t.export.more, icon: "sliders" as const, onSelect: onMore }]} />
   );
 }

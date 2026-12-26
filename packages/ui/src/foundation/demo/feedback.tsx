@@ -87,8 +87,8 @@ export function FeedbackChapter() {
           <Surface pad={0}><Empty art="plug" title="还没有连接任何服务" actions={<Button>添加连接</Button>} /></Surface>
         </Grid>
         <Surface pad={0}><ErrorState title={recovered ? `又试了 ${recovered} 次，还是没有成功` : "没能打开这段会话"} description="文件可能正被别的程序占用，关掉它再试。" detail={"IOException: The process cannot access the file\n'会话/2026-12.jsonl' because it is being used by another process."} onRetry={async () => { await wait(1300); setRecovered((count) => count + 1); }} /></Surface>
-        <Surface pad={0}><Empty size="line" title="没有符合条件的结果。" actions={<Button size="sm" variant="ghost">清除筛选</Button>} /></Surface>
-        <Surface pad={0}><Empty size="page" art="inbox" title="今天很清静" description="整页的空白用衬线大字。" /></Surface>
+        <Surface pad={0}><Empty layout="line" title="没有符合条件的结果。" actions={<Button size="sm" variant="ghost">清除筛选</Button>} /></Surface>
+        <Surface pad={0}><Empty layout="page" art="inbox" title="今天很清静" description="整页的空白用衬线大字。" /></Surface>
       </Chapter>
     </>
   );

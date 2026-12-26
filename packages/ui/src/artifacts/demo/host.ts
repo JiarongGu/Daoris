@@ -93,7 +93,7 @@ export function useLocalHost(log: (name: string, detail?: string) => void) {
         say({ from: "helper", text: made.reply, card: { artifact: currentId, version: id } });
         setNotesHere((old) => old.map((note) => (note.status === "sent" ? { ...note, status: "resolved" } : note)));
       } catch (problem) {
-        patchRevision(currentId, working.id, { status: "failed", problem: problem instanceof Error ? problem.message : String(problem) });
+        patchRevision(currentId, working.id, { status: "failed", error: problem instanceof Error ? problem.message : String(problem) });
         setNotesHere((old) => old.map((note) => (note.status === "sent" ? { ...note, status: "open" } : note)));
       }
     }, 1500);
@@ -121,7 +121,7 @@ export function useLocalHost(log: (name: string, detail?: string) => void) {
   return {
     store, stored, artifact: { ...artifact, status }, content, version, latest, versionId, messages, status, problems, revisions: list, working,
     notes: notes[currentId] ?? [],
-    progress: { value: written / Math.max(1, lines.length), label: "正在写页面", detail: `${written} 行` },
+    progress: { value: written / Math.max(1, lines.length), label: "正在写页面", description: `${written} 行` },
     live: lines.slice(0, written).join("\n"),
     tweaks: readTweaks(content?.html, stored.controls),
     ask,

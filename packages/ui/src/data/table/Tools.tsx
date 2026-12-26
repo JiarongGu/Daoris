@@ -6,7 +6,7 @@ import { cx } from "../../foundation/utils.ts";
 import { Float } from "../core/float.tsx";
 import { useDataWords } from "../core/words.tsx";
 import { emptyView, orderedColumns, pinOf } from "./layout.ts";
-import type { DataColumn, DataTableView, Density } from "./types.ts";
+import type { DataColumn, DataTableView, RowHeight } from "./types.ts";
 import "../styles/base.css";
 import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
 import { CheckInput } from "../../foundation/check.tsx";
@@ -27,7 +27,7 @@ export interface DataTableToolsProps<Row> {
   className?: string;
 }
 
-const densityIcons: Record<Density, IconName> = { compact: "group", cozy: "rows", roomy: "table" };
+const densityIcons: Record<RowHeight, IconName> = { sm: "group", md: "rows", lg: "table" };
 
 /** 表格上方的一排：排序、分组、列、行高、导出。和表格共用同一个 view。 */
 export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, show = ["sort", "group", "columns", "density", "export"], onExport, children, className }: DataTableToolsProps<Row>) {
@@ -38,7 +38,7 @@ export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, 
   const first = view.sort[0], sorted = columns.find((column) => column.key === first?.key);
   return <div className={cx("du-data-tools", className)} role="toolbar" aria-label={w.table}>
     <div className="du-data-tools-lead">{children}</div>
-    {show.includes("sort") && <MenuButton label={w.sort} icon="sort" variant="ghost" trailing={false} tone={first ? "accent" : undefined} align="end" entries={[
+    {show.includes("sort") && <MenuButton label={w.sort} icon="sort" variant="ghost" end={false} tone={first ? "accent" : undefined} align="end" entries={[
       ...columns.filter((column) => column.sortable !== false).map((column) => {
         const rule = view.sort.find((item) => item.key === column.key);
         return { id: column.key, label: column.title, checked: Boolean(rule), keepOpen: true, description: rule && <Icon name={rule.direction === "asc" ? "arrowUp" : "arrowDown"} size="sm" />,
@@ -46,12 +46,12 @@ export function DataTableTools<Row>({ columns, view, onViewChange, defaultView, 
       }),
       ...(first ? [{ type: "separator" as const }, { id: ":clear", label: w.sortClear, checked: false, onSelect: () => change({ sort: [] }) }] : []),
     ]}>{sorted ? sorted.title : w.sort}</MenuButton>}
-    {show.includes("group") && groupable.length > 0 && <MenuButton label={w.groupBy} icon="layers" variant="ghost" trailing={false} tone={grouped ? "accent" : undefined} align="end" entries={[
+    {show.includes("group") && groupable.length > 0 && <MenuButton label={w.groupBy} icon="layers" variant="ghost" end={false} tone={grouped ? "accent" : undefined} align="end" entries={[
       { id: ":none", label: w.noGroup, checked: !grouped, onSelect: () => change({ groupBy: null }) },
       ...groupable.map((column) => ({ id: column.key, label: column.title, checked: column === grouped, onSelect: () => change({ groupBy: column.key }) })),
     ]}>{grouped ? grouped.title : w.groupBy}</MenuButton>}
     {show.includes("columns") && <ColumnPicker columns={columns} view={view} onChange={change} onReset={() => onViewChange({ ...emptyView, ...defaultView })} />}
-    {show.includes("density") && <MenuButton label={w.density} icon={densityIcons[view.density]} align="end" entries={(["compact", "cozy", "roomy"] as const).map((density) => ({ id: density, label: w.densities[density], checked: view.density === density, onSelect: () => change({ density }) }))} />}
+    {show.includes("density") && <MenuButton label={w.density} icon={densityIcons[view.rowHeight]} align="end" entries={(["sm", "md", "lg"] as const).map((density) => ({ id: density, label: w.densities[density], checked: view.rowHeight === density, onSelect: () => change({ rowHeight: density }) }))} />}
     {show.includes("export") && onExport && <IconButton size="sm" icon="download" label={w.exportCsv} onClick={onExport} />}
   </div>;
 }

@@ -24,8 +24,8 @@ export interface ActionState extends Pick<Acting, "run" | "clear"> {
 }
 
 export function useAction(): ActionState {
-  const { busy, problem, run, clear } = useActing(useWorkspaceWords().failed);
-  return { pending: busy ?? null, error: problem ?? null, run, clear };
+  const { busy, error, run, clear } = useActing(useWorkspaceWords().failed);
+  return { pending: busy ?? null, error: error ?? null, run, clear };
 }
 
 /** 容器自己的宽度，不看窗口；还没量到时为 null。 */

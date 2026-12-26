@@ -51,7 +51,7 @@ export interface UsageReading {
   /** “62%”，估算的写“约 62%”，不知道上限时写词元数。 */
   figure: string;
   /** 用了多少、一共多少。 */
-  detail: string;
+  description: string;
   /** 占窗口的几成。不知道上限就没有。 */
   share?: number;
   tone: "neutral" | "warning" | "danger";
@@ -65,7 +65,7 @@ export function useUsageReading(usage: ContextUsage | undefined): UsageReading |
   if (!usage || !isRead(usage)) return undefined;
   const state = fullnessOf(usage), used = usedTokens(usage);
   return {
-    figure: figure(usage, w.about), detail: usage.limit ? `${compactNumber(used)} / ${compactNumber(usage.limit)}` : w.noLimit, share: usage.limit ? used / usage.limit : undefined,
+    figure: figure(usage, w.about), description: usage.limit ? `${compactNumber(used)} / ${compactNumber(usage.limit)}` : w.noLimit, share: usage.limit ? used / usage.limit : undefined,
     tone: state === "full" ? "danger" : state === "tight" ? "warning" : "neutral", warning: warningOf(usage, w),
   };
 }
@@ -132,7 +132,7 @@ export function UsageLists({ usage, onLit }: { usage: ContextUsage } & Pick<Lit,
           <h4>{w.uncounted}</h4>
           <ul className="du-context-gauge-list">
             {uncounted.map(({ id, label, items }) => <Line key={id} mark={<i className="du-context-dot du-context-dot-free" />} label={label} count={items.length}
-              inside={items.length ? items.map((item) => <li key={item.id}><span className="du-context-clip" title={item.label}>{item.label}</span>{item.detail && <span className="du-context-faint">{item.detail}</span>}</li>) : undefined} />)}
+              inside={items.length ? items.map((item) => <li key={item.id}><span className="du-context-clip" title={item.label}>{item.label}</span>{item.description && <span className="du-context-faint">{item.description}</span>}</li>) : undefined} />)}
           </ul>
         </section>
       )}
@@ -218,8 +218,8 @@ function Piece({ part, item: fresh }: { part: NonNullable<ContextShare["parts"]>
   const [open, setOpen] = useState(false);
   const words = useId();
   const own = useReveal<HTMLLIElement>(open);
-  const { label, detail, text, tokens } = part;
-  const row = <><span className="du-context-clip" title={[label, detail].filter(Boolean).join("\n")}>{label}</span><span className="du-context-num" title={tokens.toLocaleString()}>{detail && <span className="du-context-faint">{detail} </span>}{compactNumber(tokens)}</span></>;
+  const { label, description, text, tokens } = part;
+  const row = <><span className="du-context-clip" title={[label, description].filter(Boolean).join("\n")}>{label}</span><span className="du-context-num" title={tokens.toLocaleString()}>{description && <span className="du-context-faint">{description} </span>}{compactNumber(tokens)}</span></>;
   const hold = (node: HTMLLIElement | null) => { own.current = node; if (fresh) fresh.current = node; };
   if (!text) return <li ref={hold} tabIndex={fresh ? -1 : undefined}>{row}</li>;
   return (

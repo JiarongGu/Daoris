@@ -17,8 +17,8 @@ import { judged } from "./data.ts";
 import { phaseActs, type Host } from "./host.ts";
 
 const loopChoices = [
-  { id: "new", title: "换个思路", detail: "把你的提示告诉它，之前四种做法不再试", asks: "告诉它往哪里想", recommended: true, icon: "bulb" as const },
-  { id: "other", title: "换望舒来做", detail: "带上这四次的经过", icon: "swap" as const }, { id: "less", title: "先放下这一处，做后面的", detail: "会记成没解决", icon: "arrowRight" as const }, { id: "ask", title: "停下来等我看", icon: "pause" as const },
+  { id: "new", title: "换个思路", description: "把你的提示告诉它，之前四种做法不再试", asks: "告诉它往哪里想", recommended: true, icon: "bulb" as const },
+  { id: "other", title: "换望舒来做", description: "带上这四次的经过", icon: "swap" as const }, { id: "less", title: "先放下这一处，做后面的", description: "会记成没解决", icon: "arrowRight" as const }, { id: "ask", title: "停下来等我看", icon: "pause" as const },
 ];
 
 export function Block({ title, note, children, aside }: { title?: string; note?: ReactNode; aside?: ReactNode; children: ReactNode }) {
@@ -56,7 +56,7 @@ export function LiveCenter({ host }: { host: Host }) {
       host.readAlerts([id], true);
       if (source && runs.some((one) => one.id === source)) { setSection("runs"); show(source); } else if (source) setSection("schedule");
     },
-    onAct: async (id, act) => {
+    onAction: async (id, act) => {
       const source = world.alerts.find((one) => one.id === id)?.source?.id;
       if (act === "17" || act === "18") return host.answer(`${act}:00`);
       if (act === "take") await host.takeOver("deposit");
@@ -66,7 +66,7 @@ export function LiveCenter({ host }: { host: Host }) {
     onRead: host.readAlerts, onSnooze: host.snooze, onRemove: host.removeAlerts, onMute: host.mute,
   };
   const loop = world.looping ? { kind: "same-failure" as const, count: world.attempts.length, attempts: world.attempts.map((one) => one.id), sign: world.attempts[0]!.sign } : undefined;
-  const loopNotice = loop && <LoopNotice finding={loop} attempts={world.attempts} choices={loopChoices} onChoose={(choice) => host.unloop(choice)} onDismiss={() => host.unloop("go-on")} />;
+  const loopNotice = loop && <LoopNotice finding={loop} attempts={world.attempts} choices={loopChoices} onSelect={(choice) => host.unloop(choice)} onDismiss={() => host.unloop("go-on")} />;
   const tray = { items: background, ...onItem, onStopAll: host.stopAll, onClear: host.clearItems };
   const spent = world.accounts.find((one) => one.id === "meadow"), stuck = runs.find((one) => one.id === "budget" && one.phase === "limited");
 
@@ -84,12 +84,12 @@ export function LiveCenter({ host }: { host: Host }) {
     { id: "runs", label: "运行", icon: "play", badge: countPhases(runs).attention, urgent: true, content: () => (
       <div className="du-operations-demo-stack">
         <RunCounts counts={countPhases(runs)} value={group} onChange={setGroup} />
-        <RunList runs={group ? runs.filter((one) => groupOf(one.phase) === group) : runs} current={open} searchable selectable picked={picked} onPickedChange={setPicked} grouped={!group} {...onRun} />
+        <RunList runs={group ? runs.filter((one) => groupOf(one.phase) === group) : runs} current={open} searchable selectable selected={picked} onSelectedChange={setPicked} grouped={!group} {...onRun} />
         {spans.length > 0 && <Block title="先后与重叠" note="图表来自数据组，这里只把运行换成一段段时间"><SpanTimeline label="运行的先后" spans={spans} now={now} height={280} nameWidth={190} current={open ?? null} onSpanOpen={(id) => { if (runs.some((one) => one.id === id)) show(id); }} /></Block>}
       </div>
     ) },
     { id: "background", label: "后台", icon: "layers", badge: background.filter((one) => isLive(one.phase)).length, content: () => <BackgroundList {...tray} /> },
-    { id: "schedule", label: "定时", icon: "calendar", badge: world.schedules.some((one) => one.problem && one.on), content: () => (
+    { id: "schedule", label: "定时", icon: "calendar", badge: world.schedules.some((one) => one.error && one.on), content: () => (
       <div className="du-operations-demo-stack">
         <UpcomingRuns schedules={world.schedules} onOpen={(id) => { setEditing(world.schedules.find((one) => one.id === id)); setEditor(true); }} />
         <ScheduleList schedules={world.schedules} onCreate={() => { setEditing(undefined); setEditor(true); }} onToggle={host.toggleSchedule} onRunNow={host.runSchedule} onEdit={(id) => { setEditing(world.schedules.find((one) => one.id === id)); setEditor(true); }} onCopy={host.copySchedule} onDelete={host.deleteSchedule}
@@ -98,9 +98,9 @@ export function LiveCenter({ host }: { host: Host }) {
     ) },
     { id: "crew", label: "编队", icon: "people", content: () => (
       <div className="du-operations-demo-stack">
-        <CrewBoard title="冬日市集的编队" note="做的人不查自己做的；谁用不了，后面的人自动顶上" roles={world.roles} agents={crewAgents} onChange={host.setRoles} work={[{ role: "build", text: "给手机号一栏写校验", live: true }, { role: "check", text: "在六种手机尺寸上看", live: true }, { role: "words", text: "等你定撤场时间" }]} onOpenAgent={(who) => toast.show(`${who.name}：${who.maker} ${who.model}`)} />
+        <CrewBoard title="冬日市集的编队" description="做的人不查自己做的；谁用不了，后面的人自动顶上" roles={world.roles} agents={crewAgents} onChange={host.setRoles} work={[{ role: "build", text: "给手机号一栏写校验", live: true }, { role: "check", text: "在六种手机尺寸上看", live: true }, { role: "words", text: "等你定撤场时间" }]} onOpenAgent={(who) => toast.show(`${who.name}：${who.maker} ${who.model}`)} />
         {world.legs.length > 0 && <Block title="报名页面的接力"><BatonTrack legs={world.legs} onOpen={() => { setSection("runs"); show("form"); }} /></Block>}
-        <Block title="正在交接" note="卡片来自会话组"><HandoffCard handoff={world.handoff} onAct={(act) => { toast.show(`示例收到了“${act}”`); }} defaultOpen /></Block>
+        <Block title="正在交接" note="卡片来自会话组"><HandoffCard handoff={world.handoff} onAction={(act) => { toast.show(`示例收到了“${act}”`); }} defaultOpen /></Block>
       </div>
     ) },
     { id: "quality", label: "质量", icon: "shieldCheck", badge: !!loop, content: () => (
@@ -113,8 +113,8 @@ export function LiveCenter({ host }: { host: Host }) {
     ) },
     { id: "limits", label: "额度与资源", icon: "chart", badge: !!stuck, content: () => (
       <div className="du-operations-demo-stack">
-        {stuck && spent && <LimitNotice account={spent} subject={stuck.title} onChoose={(choice) => (choice === "other" ? ask("switch")("budget") : choice === "extra" ? host.resume("budget") : host.ask(300, () => toast.show("好，到时候自己接着做")))} choices={[
-          { id: "wait", title: "等它恢复", detail: "到点自己接着做，什么都不用管", icon: "clock", recommended: true }, { id: "other", title: "换一个有额度的来做", detail: "望舒今天只用了一成多", icon: "swap" }, { id: "extra", title: "用额外付费接着做", detail: "照现在的用法大约 ¥3", icon: "bolt" }, { id: "small", title: "换小一点的型号", icon: "circleHalf", disabled: "这个账号没有更小的型号" },
+        {stuck && spent && <LimitNotice account={spent} subject={stuck.title} onSelect={(choice) => (choice === "other" ? ask("switch")("budget") : choice === "extra" ? host.resume("budget") : host.ask(300, () => toast.show("好，到时候自己接着做")))} choices={[
+          { id: "wait", title: "等它恢复", description: "到点自己接着做，什么都不用管", icon: "clock", recommended: true }, { id: "other", title: "换一个有额度的来做", description: "望舒今天只用了一成多", icon: "swap" }, { id: "extra", title: "用额外付费接着做", description: "照现在的用法大约 ¥3", icon: "bolt" }, { id: "small", title: "换小一点的型号", icon: "circleHalf", disabled: "这个账号没有更小的型号" },
         ]} />}
         <LimitBoard accounts={world.accounts} onRefresh={host.refresh} onExtra={host.extra} onSignIn={host.refresh} onUsing={() => { setGroup(undefined); setSection("runs"); }} />
         <Block title="这一天的用量" note="每小时一根，图表来自数据组"><Sparkline values={usage} kind="bars" height={56} fluid label="过去二十四小时的用量，下午三点和晚上八点最多" /></Block>
@@ -141,7 +141,7 @@ export function LiveCenter({ host }: { host: Host }) {
 
       {subject && dialog?.kind === "move" && <MoveDialog open={shown} onOpenChange={setShown} run={subject} places={places} onPlace={setPlace} checks={moveChecks(place, world.saved)} onFix={host.fix} goes={["改过的 9 个文件", "到现在的对话", "已经定下的事"]} stays={["“报名页面预览”这个程序", "浏览器里的登录"]} steps={world.moving} onMove={(request) => host.move(subject.id, request)} onOpenMoved={() => show(subject.id)} />}
       {subject && dialog?.kind === "switch" && <SwitchDialog open={shown} onOpenChange={setShown} from={subject.who} targets={switchTargets.filter((one) => one.who.id !== subject.who.id)} items={carryItems} onSwitch={(request) => host.switchTo(subject.id, request)} />}
-      {subject && dialog?.kind === "give-back" && <GiveBackDialog open={shown} onOpenChange={setShown} agent={subject.who} onGiveBack={(draft) => host.giveBack(subject.id, draft)} done={[{ id: "login", label: "在场馆网站登录", detail: "用短信验证" }, { id: "form", label: "填了押金登记表", detail: "800 元，到账后三天内退" }, { id: "file", label: "改了 场馆/押金.md", detail: "多 4 行" }]} />}
+      {subject && dialog?.kind === "give-back" && <GiveBackDialog open={shown} onOpenChange={setShown} agent={subject.who} onGiveBack={(draft) => host.giveBack(subject.id, draft)} done={[{ id: "login", label: "在场馆网站登录", description: "用短信验证" }, { id: "form", label: "填了押金登记表", description: "800 元，到账后三天内退" }, { id: "file", label: "改了 场馆/押金.md", description: "多 4 行" }]} />}
 
       <Dialog open={editor} onOpenChange={setEditor} title={editing ? "改这件定时工作" : "新建定时工作"} width="lg" beforeClose={() => { if (dirty) setLeaving(true); return !dirty; }}>
         <ScheduleEditor key={editing?.id ?? "new"} check={check} agents={team} places={places} events={events} onDirtyChange={setDirty} {...(editing ? { value: draftOf(editing) } : {})} onCancel={() => (dirty ? setLeaving(true) : setEditor(false))} onSave={async (draft) => { await host.saveSchedule(editing?.id, draft); setDirty(false); setEditor(false); toast.show({ title: "存好了", tone: "success" }); }} />
@@ -159,7 +159,7 @@ function RunDetail({ run, host, on, onItem, loop }: { run: RunData; host: Host; 
   const notice = run.id === "notice" && run.phase === "needs-you" ? <><Button size="sm" action={() => host.answer("17:00")}>17:00</Button><Button size="sm" action={() => host.answer("18:00")}>18:00</Button></> : run.phase === "limited" ? <Button size="sm" onClick={() => on.onSwitch?.(run.id)}>换人做</Button> : undefined;
   return (
     <div className="du-operations-demo-stack">
-      <RunHeader run={{ ...run, ...(person ? { hold: undefined } : {}), ...(run.id === "photos" && world.failure ? { problem: undefined } : {}) }} above={run.project} onRename={host.rename} onOpenPlace={() => toast.show("宿主可以在这里打开文件夹")} onOpenChanges={() => toast.show("宿主可以在这里打开差异对比")} noticeAction={notice} {...on}
+      <RunHeader run={{ ...run, ...(person ? { hold: undefined } : {}), ...(run.id === "photos" && world.failure ? { error: undefined } : {}) }} above={run.project} onRename={host.rename} onOpenPlace={() => toast.show("宿主可以在这里打开文件夹")} onOpenChanges={() => toast.show("宿主可以在这里打开差异对比")} noticeAction={notice} {...on}
         {...(person ? { onTakeOver: undefined } : {})} {...(run.phase === "manual" ? { onGiveBack: undefined } : {})} />
       {person && <TakeoverBar state="asked" agent={run.who} task={run.hold!.text} onTake={() => host.takeOver(run.id)} onDecline={() => host.resume(run.id)} />}
       {run.phase === "manual" && <TakeoverBar state="mine" agent={run.who} task={run.title} since={world.taken} onGiveBack={() => on.onGiveBack?.(run.id)} />}

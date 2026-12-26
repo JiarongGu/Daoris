@@ -12,7 +12,7 @@ import type { ConversationHandlers, ConversationSize } from "./types";
 import "./base.css";
 import "./prose.css";
 
-type OnLink = ConversationHandlers["onLink"];
+type OnLink = ConversationHandlers["onOpenLink"];
 export type InlineFiles = (name: string) => { path: string; open: () => void } | undefined;
 export const InlineFilesContext = createContext<InlineFiles | undefined>(undefined);
 
@@ -37,15 +37,15 @@ export interface ProseProps {
   text: string;
   /** 还在写，末尾显示光标。 */
   live?: boolean;
-  onLink?: OnLink;
+  onOpenLink?: OnLink;
   size?: ConversationSize;
   /** 这段文字是一条内容里的哪一部分，查找和跳转靠它找过来。 */
   part?: string;
   className?: string;
 }
 
-export function Prose({ text, live, onLink, size, part, className }: ProseProps) {
-  const scale = useSize(size), around = use(PartContext), latest = useLatest(onLink), given = !!onLink;
+export function Prose({ text, live, onOpenLink, size, part, className }: ProseProps) {
+  const scale = useSize(size), around = use(PartContext), latest = useLatest(onOpenLink), given = !!onOpenLink;
   const files = use(InlineFilesContext);
   const parts = useMemo<ArticleParts>(() => {
     const draw = (href: string, children: ReactNode) => link(href, children, given ? () => latest.current?.(href) : undefined);

@@ -3,7 +3,7 @@
 export type DockEdge = "left" | "right" | "top" | "bottom";
 export interface DockGroup { readonly kind: "group"; readonly id: string; readonly tabs: readonly string[]; readonly active: string | null }
 export interface DockBranch {
-  readonly kind: "branch"; readonly id: string; readonly direction: "row" | "column"; readonly children: readonly DockNode[];
+  readonly kind: "branch"; readonly id: string; readonly orientation: "horizontal" | "vertical"; readonly children: readonly DockNode[];
   /** Each child's part, by its id. Parts, not pixels, so an arrangement fits any window. */
   readonly weights: Readonly<Record<string, number>>;
 }
@@ -45,7 +45,7 @@ function tidy(node: DockNode): DockNode | null {
   for (const child of node.children) {
     const kept = tidy(child), part = (node.weights[child.id] ?? 1) / whole;
     if (!kept) continue;
-    if (kept.kind === "branch" && kept.direction === node.direction) {
+    if (kept.kind === "branch" && kept.orientation === node.orientation) {
       const inner = kept.children.reduce((sum, next) => sum + (kept.weights[next.id] ?? 1), 0) || 1;
       for (const next of kept.children) { children.push(next); weights[next.id] = part * (kept.weights[next.id] ?? 1) / inner; }
     } else { children.push(kept); weights[kept.id] = part; }
@@ -139,13 +139,13 @@ export function splitWith(state: DockState, group: string, edge: DockEdge, tab: 
 }
 
 function beside(state: DockState, id: string, edge: DockEdge, group: DockGroup, branch: string): DockState {
-  const direction = edge === "left" || edge === "right" ? "row" : "column", first = edge === "left" || edge === "top";
+  const orientation = edge === "left" || edge === "right" ? "horizontal" : "vertical", first = edge === "left" || edge === "top";
   const put = (node: DockNode): DockNode => {
-    if (node.id === id) return { kind: "branch", id: branch, direction, children: first ? [group, node] : [node, group], weights: { [node.id]: 1, [group.id]: 1 } };
+    if (node.id === id) return { kind: "branch", id: branch, orientation, children: first ? [group, node] : [node, group], weights: { [node.id]: 1, [group.id]: 1 } };
     if (node.kind === "group") return node;
     const at = node.children.findIndex(child => child.id === id);
     // Along the branch it stands in already, the two share the one's room and the others keep theirs.
-    if (at >= 0 && node.direction === direction) {
+    if (at >= 0 && node.orientation === orientation) {
       const half = (node.weights[id] ?? 1) / 2, children = [...node.children];
       children.splice(first ? at : at + 1, 0, group);
       return { ...node, children, weights: { ...node.weights, [id]: half, [group.id]: half } };
@@ -176,7 +176,7 @@ const areas = (node: DockNode, x = 0, y = 0, w = 1, h = 1): Area[] => {
   return node.children.flatMap(child => {
     const part = (node.weights[child.id] ?? 1) / whole, from = at;
     at += part;
-    return node.direction === "row" ? areas(child, x + w * from, y, w * part, h) : areas(child, x, y + h * from, w, h * part);
+    return node.orientation === "horizontal" ? areas(child, x + w * from, y, w * part, h) : areas(child, x, y + h * from, w, h * part);
   });
 };
 
@@ -196,7 +196,7 @@ export function groupToward(state: DockState, edge: DockEdge): string | null {
 export function reviveDock(kept: unknown, exists: (tab: string) => boolean): DockState | null {
   const seen = new Set<string>(), ids = new Set<string>();
   const read = (value: unknown): DockNode | null => {
-    const node = value as { kind?: unknown; id?: unknown; tabs?: unknown; active?: unknown; children?: unknown; direction?: unknown; weights?: Record<string, unknown> } | null;
+    const node = value as { kind?: unknown; id?: unknown; tabs?: unknown; active?: unknown; children?: unknown; orientation?: unknown; weights?: Record<string, unknown> } | null;
     if (!node || typeof node !== "object" || typeof node.id !== "string" || ids.has(node.id)) return null;
     ids.add(node.id);
     if (node.kind === "group") {
@@ -206,7 +206,7 @@ export function reviveDock(kept: unknown, exists: (tab: string) => boolean): Doc
     if (node.kind !== "branch" || !Array.isArray(node.children)) return null;
     const children = node.children.map(read).filter(child => child !== null);
     const weights = Object.fromEntries(children.map(child => { const part = Number(node.weights?.[child.id]); return [child.id, part > 0 && Number.isFinite(part) ? part : 1]; }));
-    return children.length ? { kind: "branch", id: node.id, direction: node.direction === "column" ? "column" : "row", children, weights } : null;
+    return children.length ? { kind: "branch", id: node.id, orientation: node.orientation === "vertical" ? "vertical" : "horizontal", children, weights } : null;
   };
   const state = kept as Partial<DockState> | null, root = state && typeof state === "object" ? read(state.root) : null;
   if (!root) return null;

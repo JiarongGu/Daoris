@@ -24,7 +24,7 @@ export function RuleEditor<Row>({ field, rule, facet, onChange }: { field: Filte
   return <div className="du-data-rule">
     {ops.length > 1 && <label className="du-data-rule-op"><strong>{field.label}</strong><NativeSelect size="sm" value={rule.op} onChange={(next) => swap(next as FilterOp)}>{ops.map((op) => <option key={op} value={op}>{w.ops[op]}</option>)}</NativeSelect></label>}
     {rule.op === "empty" || rule.op === "filled" ? null
-      : field.kind === "choice" ? <ChoiceList options={facet} chosen={rule.value as readonly string[]} onChange={set} />
+      : field.kind === "choice" ? <ChoiceList options={facet} selected={rule.value as readonly string[]} onChange={set} />
       : field.kind === "flag" ? <div className="du-data-choices" role="radiogroup" aria-label={field.label}>{[true, false].map((value) => <label key={String(value)}><CheckInput type="radio" name={rule.id} checked={rule.value === value} onChange={() => set(value)} /><span>{value ? w.yes : w.no}</span></label>)}</div>
       : field.kind === "text" ? <TextValue value={String(rule.value ?? "")} label={field.label} onChange={set} />
       : field.kind === "number" ? rule.op === "between"
@@ -56,7 +56,7 @@ export function DayValue({ value, onChange, id, label, min }: { value: string | 
   return <Input size="sm" id={id} type="date" aria-label={label} value={value ?? ""} min={min ?? undefined} max={dayKey(new Date(9999, 11, 31))} onChange={(next) => onChange(next || null)} />;
 }
 
-export function ChoiceList({ options, chosen, onChange, search = options.length > 8 }: { options: readonly FacetValue[]; chosen: readonly string[]; onChange: (chosen: string[]) => void; search?: boolean }) {
+export function ChoiceList({ options, selected, onChange, search = options.length > 8 }: { options: readonly FacetValue[]; selected: readonly string[]; onChange: (chosen: string[]) => void; search?: boolean }) {
   const w = useDataWords();
   const [query, setQuery] = useState("");
   const found = options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()));
@@ -64,7 +64,7 @@ export function ChoiceList({ options, chosen, onChange, search = options.length 
     {search && <SearchField size="sm" value={query} onChange={setQuery} label={w.searchValues} />}
     <div className="du-data-choices" role="group" aria-label={w.values}>
       {found.map((option) => <label key={option.value} data-none={option.count === 0 || undefined}>
-        <CheckInput checked={chosen.includes(option.value)} onChange={() => onChange(chosen.includes(option.value) ? chosen.filter((item) => item !== option.value) : [...chosen, option.value])} />
+        <CheckInput checked={selected.includes(option.value)} onChange={() => onChange(selected.includes(option.value) ? selected.filter((item) => item !== option.value) : [...selected, option.value])} />
         {option.icon ? renderIcon(option.icon, "sm") : option.color !== undefined && <i className="du-data-dot" style={{ background: colorOf(option.color) }} />}
         <span>{option.label}</span><small>{option.count.toLocaleString(w.locale)}</small>
       </label>)}

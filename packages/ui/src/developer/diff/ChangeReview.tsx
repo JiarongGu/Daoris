@@ -42,9 +42,9 @@ export interface ChangeReviewProps extends ReviewHandlersOfFiles {
   files: readonly FileChange[];
   title?: ReactNode;
   /** 标题下面的一句，例如谁的哪次改动。 */
-  subtitle?: ReactNode;
-  status?: "ready" | "loading" | "failed";
-  problem?: string;
+  description?: ReactNode;
+  loading?: boolean;
+  error?: string;
   onRetry?: () => void;
   size?: DeveloperSize;
   /** `auto` 在放得下两列时左右对照，放不下时一列。选定了的排法遇到太窄的地方也先排成一列。 */
@@ -82,9 +82,9 @@ export interface ChangeReviewProps extends ReviewHandlersOfFiles {
   onOpenFile?: (file: FileChange, line?: number) => void;
   onRequestContext?: (file: FileChange) => void | Promise<unknown>;
   /** 单份文件的额外内容与状态。 */
-  fileProps?: (file: FileChange) => Pick<DiffFileProps, "status" | "problem" | "onRetry" | "extras" | "menu" | "hunkActions"> | undefined;
+  fileProps?: (file: FileChange) => Pick<DiffFileProps, "loading" | "error" | "onRetry" | "end" | "menu" | "hunkActions"> | undefined;
   /** 工具栏右侧自己的按钮。 */
-  extras?: ReactNode;
+  end?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -109,10 +109,11 @@ const NONE: ReadonlySet<string> = new Set();
 
 export function ChangeReview(props: ChangeReviewProps) {
   const {
-    files, title, subtitle, status = "ready", problem, onRetry, size = "medium", threads = NO_THREADS, decisions, onDecide, onSubmit,
-    plain, patch, actions, partial, onOpenFile, onRequestContext, fileProps, extras, className, style,
+    files, title, description, loading, error, onRetry, size = "md", threads = NO_THREADS, decisions, onDecide, onSubmit,
+    plain, patch, actions, partial, onOpenFile, onRequestContext, fileProps, end, className, style,
     onComment, onReply, onResolve, onEdit, onDelete, onResend, onApplySuggestion, drafts,
   } = props;
+  const status = error !== undefined ? "failed" : loading ? "loading" : "ready";
   const words = useWords();
   const store = useDraftStore();
   const [chosen, setMode] = useControlled<DiffMode | "auto">(props.mode, props.defaultMode ?? "unified", (next) => { if (next !== "auto") props.onModeChange?.(next); });
@@ -284,8 +285,8 @@ export function ChangeReview(props: ChangeReviewProps) {
     const matches: Place[] = [];
     const none = { matches, byLine: new Map(), capped: false };
     if (!find.open) return none;
-    const { pattern, problem: wrong } = compileSearch(find.settled);
-    if (!pattern) return { ...none, problem: wrong };
+    const { pattern, error: wrong } = compileSearch(find.settled);
+    if (!pattern) return { ...none, error: wrong };
     for (const file of ordered) for (const hunk of file.hunks) for (const line of hunk.lines) {
       for (const match of line.text.matchAll(pattern)) {
         if (!match[0]) continue;
@@ -370,7 +371,7 @@ export function ChangeReview(props: ChangeReviewProps) {
           <div className="du-developer-review-title">
             {title ? <strong>{title}</strong> : single && <strong title={single.path}>{single.path}</strong>}
             <span className="du-developer-meta">
-              {subtitle}{subtitle && ready && " · "}
+              {description}{description && ready && " · "}
               {ready && <>{single ? single.status !== "modified" && <StatusMark status={single.status} /> : words.fileCount(files.length)} <DiffStat {...total} /></>}
             </span>
           </div>
@@ -413,7 +414,7 @@ export function ChangeReview(props: ChangeReviewProps) {
             <IconButton size="sm" data-help="" icon="keyboard" label={words.shortcuts} shortcut="?" aria-haspopup="dialog" aria-expanded={!!help.anchor} onClick={(event) => help.toggle(event.currentTarget)} />
             {single && ready && onOpenFile && single.status !== "deleted" && <IconButton size="sm" icon="external" label={words.openFile} onClick={() => placed(single)} />}
             {plain && ready && <CopyButton value={() => patch ?? files.map((file) => formatPatch(file)).join("")} label={words.copyPatch} />}
-            {extras}
+            {end}
             {onSubmit && (
               <Button size="sm" variant="solid" disabled={!ready} aria-haspopup="dialog" aria-expanded={!!submit.anchor} onClick={(event) => submit.toggle(event.currentTarget)}>
                 {pending ? words.submitWith(pending) : words.submitReview}
@@ -423,7 +424,7 @@ export function ChangeReview(props: ChangeReviewProps) {
         </header>
         {find.open && <FindBar find={find} result={places} onStep={stepPlace} onClose={closeFind} placeholder={words.findInChanges} />}
         {status === "loading" ? <CodeSkeleton rows={14} className="du-developer-review-wait" />
-          : status === "failed" ? <Empty icon="failure" tone="danger" title={words.reviewFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={problem} />
+          : status === "failed" ? <Empty icon="failure" tone="danger" title={words.reviewFailed} actions={onRetry && <Button size="sm" icon="refresh" onClick={onRetry}>{words.retry}</Button>} description={error} />
             : !files.length ? <Empty icon="success" title={words.noChanges} />
               : (
                 <div className="du-developer-review-body" data-listing={listing || undefined} style={{ "--du-developer-side": `${side}px` } as CSSProperties}>
@@ -455,7 +456,7 @@ export function ChangeReview(props: ChangeReviewProps) {
                       <nav className="du-developer-review-turn" aria-label={words.changedFiles}>
                         <Button size="sm" variant="ghost" icon="chevronLeft" disabled={ordered[0]?.id === current} onClick={() => stepFile(-1)}>{words.previousFile}</Button>
                         <span>{ordered.findIndex((file) => file.id === current) + 1} / {ordered.length}</span>
-                        <Button size="sm" variant="ghost" trailing="chevronRight" disabled={ordered[ordered.length - 1]?.id === current} onClick={() => stepFile(1)}>{words.nextFile}</Button>
+                        <Button size="sm" variant="ghost" end="chevronRight" disabled={ordered[ordered.length - 1]?.id === current} onClick={() => stepFile(1)}>{words.nextFile}</Button>
                       </nav>
                     )}
                   </div>

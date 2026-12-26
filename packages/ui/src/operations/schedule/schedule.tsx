@@ -36,7 +36,7 @@ export interface ScheduleData {
   outcomes?: readonly ScheduleOutcome[];
   running?: boolean;
   /** 现在跑不了的原因，例如账号已退出、没有选日子。 */
-  problem?: string;
+  error?: string;
 }
 
 export interface ScheduleHandlers {
@@ -80,7 +80,7 @@ export function OutcomeStrip({ outcomes, most = 10, onOpen }: { outcomes: readon
 
 export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCopy, onDelete, onOutcome }: { schedule: ScheduleData } & ScheduleHandlers) {
   const words = useWords(), w = words.schedule, act = useAct(), text = useRuleText();
-  const { id, rule, zone, on, problem } = schedule, next = on ? schedule.next?.[0] : undefined;
+  const { id, rule, zone, on, error } = schedule, next = on ? schedule.next?.[0] : undefined;
   const entries: (MenuEntry | false)[] = [
     !!onRunNow && { id: "now", label: w.runNow, description: w.runNowDetail, icon: <Icon name="play" />, disabled: schedule.running, onSelect: () => act.run("now", () => onRunNow(id)) },
     !!onEdit && { id: "edit", label: w.edit, icon: <Icon name="edit" />, onSelect: () => onEdit(id) },
@@ -101,7 +101,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
         <span className="du-operations-schedule-title">{schedule.title}{schedule.running && <Badge tone="accent">{w.running}</Badge>}</span>
         <span className="du-operations-schedule-when">
           <span>{text(rule, zone)}</span>
-          {problem ? <span data-bad="">{problem}</span> : !on ? <span>{w.off}</span> : next !== undefined ? <span><Countdown to={next} prefix={w.nextIn} /></span> : rule.kind === "once" ? <span>{w.past}</span> : null}
+          {error ? <span data-bad="">{error}</span> : !on ? <span>{w.off}</span> : next !== undefined ? <span><Countdown to={next} prefix={w.nextIn} /></span> : rule.kind === "once" ? <span>{w.past}</span> : null}
         </span>
       </button>
       {!!schedule.outcomes?.length && <OutcomeStrip outcomes={schedule.outcomes} most={8} {...(onOutcome ? { onOpen: onOutcome } : {})} />}
@@ -109,7 +109,7 @@ export function ScheduleRow({ schedule, onOpen, onToggle, onRunNow, onEdit, onCo
         {schedule.who && <ParticipantMark who={schedule.who} size="xs" label />}
         {listed.some((entry) => entry.type !== "separator") && <Menu label={words.moreFor(schedule.title)} align="end" entries={listed} trigger={<IconButton size="sm" icon="more" label={words.more} busy={!!act.busy && act.busy !== "toggle"} />} />}
       </span>
-      {act.problem && <div className="du-operations-schedule-problem"><Problem onClose={act.clear}>{act.problem}</Problem></div>}
+      {act.error && <div className="du-operations-schedule-problem"><Problem onClose={act.clear}>{act.error}</Problem></div>}
     </li>
   );
 }

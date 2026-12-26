@@ -47,7 +47,7 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
   const layout = useMemo(() => layoutColumns(columns, stretch ? { ...view, widths: { ...view.widths, [stretch.key]: stretch.width } } : view, room, specials), [columns, view, stretch, room, specials]);
   const range = visibleColumns(layout, scrollX, room);
 
-  const height = rowHeights[view.density];
+  const height = rowHeights[view.rowHeight];
   const hasSummary = columns.some((column) => column.summary) && items.length > 0;
   const headRow = ":head";
   const at: Spot | null = spot && { row: spot.row === headRow ? -1 : indexOf.get(spot.row) ?? -2, column: layout.at.get(spot.column) ?? 0 };
@@ -107,7 +107,7 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
     if (item?.kind !== "row" || !column?.edit) { setEdit(null); return; }
     const number = column.edit.kind === "number" ? (draft.trim() === "" ? null : Number(draft.replaceAll(",", ""))) : draft;
     const problem = column.edit.check?.(draft, item.row) || (Number.isNaN(number) ? w.invalid : null);
-    if (problem) { setEdit({ ...edit, start: draft, problem }); return; }
+    if (problem) { setEdit({ ...edit, start: draft, error: problem }); return; }
     setEdit(null);
     if (then === "stay") { if (document.activeElement?.closest("[role=grid],[role=treegrid]") === scroller.current || document.activeElement === document.body) scroller.current?.focus({ preventScroll: true }); }
     else {
@@ -123,7 +123,7 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
     result.then(() => mark(item.key, column.key), (fault: unknown) => {
       mark(item.key, column.key);
       setSpot({ row: item.key, column: column.key });
-      setEdit({ key: item.key, column: column.key, start: draft, problem: reasonOf(fault, w.failed) });
+      setEdit({ key: item.key, column: column.key, start: draft, error: reasonOf(fault, w.failed) });
     });
   };
   const onEdit = useLatest(commit);
@@ -360,7 +360,7 @@ export function TableGrid<Row>({ model, handle }: { model: TableModel<Row>; hand
             if (!item) return null;
             const line = item.kind === "row", open = line && hasDetail && model.expanded.has(item.key);
             return <TableRow key={item.key} item={item} index={index} last={index === items.length - 1 && !tail} top={virtual.offset(index)} height={height} uid={uid} layout={layout} from={range[0]} until={range[1]} room={room} w={w}
-              selected={line && selected.has(item.key)} selectable={line && (props.canSelect?.(item.row) ?? true)} selecting={selection !== "none"} tree={Boolean(props.childRows)} current={currentRow === item.key} expanded={open}
+              selected={line && selected.has(item.key)} selectable={line && (props.canSelect?.(item.row) ?? true)} selecting={selection !== "none"} tree={Boolean(props.childRows)} current={currentRow === item.key} open={open}
               tone={line ? props.rowTone?.(item.row) : undefined} activeKey={at?.row === index ? layout.columns[at.column]?.key : undefined} edit={edit?.key === item.key ? edit : undefined} saving={saving.get(item.key)}
               detail={open ? detail?.(item.row) : undefined} measure={open ? virtual.measure(item.key) : undefined} onEdit={onEdit} onEditCancel={cancelEdit} />;
           })}

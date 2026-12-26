@@ -243,7 +243,7 @@ export function PromptEditor({
     if (item.insert !== undefined) { splice(match.from, match.to, item.insert, "insert"); return; }
     const token: PromptToken = {
       id: item.id, kind: source.id, label: item.label, text: source.trigger + item.label,
-      ...(item.detail === undefined ? {} : { detail: item.detail }), ...(typeof item.icon === "string" ? { icon: item.icon as IconName } : {}), ...(item.args === undefined ? {} : { args: item.args }),
+      ...(item.description === undefined ? {} : { description: item.description }), ...(typeof item.icon === "string" ? { icon: item.icon as IconName } : {}), ...(item.args === undefined ? {} : { args: item.args }),
       ...item.token,
     };
     const spaced = /\s/.test(flatText(now.current)[match.to] ?? "");
@@ -482,7 +482,7 @@ export function PromptEditor({
       {hosts.map(({ key, host, token }) => createPortal(
         onTokenPress ? <span className="du-prompt-token-press" onClick={event => onTokenPress(token, event.currentTarget)}><TokenChip token={token} /></span> : <TokenChip token={token} />, host, key))}
       <Layer open={open} onClose={() => setClosed(spot)} anchor={panelAnchor ?? root} keep={root} side={panelSide} width="anchor" maxHeight={360} focus="none" sheet={false} role="group">
-        <SuggestPanel id={panel} state={suggest} cursor={cursor} onPick={choose} onLeave={leave} />
+        <SuggestPanel id={panel} state={suggest} cursor={cursor} onSelect={choose} onLeave={leave} />
       </Layer>
     </>
   );

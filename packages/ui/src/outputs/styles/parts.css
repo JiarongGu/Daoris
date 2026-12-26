@@ -53,8 +53,8 @@
 :is(.du-outputs-row, .du-outputs-reply-head) [data-trouble] { color: var(--du-danger-ink); font-weight: inherit; }
 .du-outputs-reply-head b[data-trouble]::before { margin-inline: var(--du-space-1); color: var(--du-faint); content: "·"; }
 .du-outputs-row-words [data-command] { font-family: var(--du-font-mono); font-size: var(--du-text-xs); }
-.du-outputs-row[data-look="delivery"] > .du-outputs-row-line .du-outputs-row-title > :first-child { font-weight: var(--du-weight-medium); }
-.du-outputs-row[data-look="process"][data-state="done"]:not([data-current]) .du-outputs-row-title { color: var(--du-subtle); }
+.du-outputs-row[data-variant="delivery"] > .du-outputs-row-line .du-outputs-row-title > :first-child { font-weight: var(--du-weight-medium); }
+.du-outputs-row[data-variant="process"][data-state="done"]:not([data-current]) .du-outputs-row-title { color: var(--du-subtle); }
 .du-outputs-row-time { flex: none; padding-inline-start: var(--du-space-1); color: var(--du-faint); font-size: var(--du-text-xs); font-variant-numeric: tabular-nums; }
 .du-outputs-row-time:empty { display: none; }
 .du-outputs-row > .du-outputs-problem { padding-inline: calc(var(--_icon, var(--du-space-4)) + var(--du-space-4)) var(--du-space-2); }

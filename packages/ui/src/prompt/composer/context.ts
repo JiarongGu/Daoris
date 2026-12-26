@@ -26,7 +26,7 @@ export interface ComposerValue {
   /** 现在不能发的原因，空字符串是可以发。 */
   blocked: string;
   /** 上一次没有成功的原因。 */
-  problem: string;
+  error: string;
   dismiss: () => void;
   /** 平常按下发送会怎么送。 */
   how: SendHow;

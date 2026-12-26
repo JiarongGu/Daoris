@@ -2,10 +2,10 @@
 
 export { clamp, escapePattern } from "../../foundation/utils.ts";
 
-export type DeveloperSize = "small" | "medium" | "large";
+export type DeveloperSize = "sm" | "md" | "lg";
 
 /** 每一档的行高，与 styles/base.css 里的字号成对。虚拟滚动靠它不用逐行量。 */
-export const ROW_HEIGHT: Record<DeveloperSize, number> = { small: 18, medium: 20, large: 24 };
+export const ROW_HEIGHT: Record<DeveloperSize, number> = { sm: 18, md: 20, lg: 24 };
 
 /** 按行拆开；结尾的换行不算多出来的一行。 */
 export function splitLines(value: string): string[] {

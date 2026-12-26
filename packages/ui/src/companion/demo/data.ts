@@ -27,7 +27,7 @@ export const shots = {
   desktop: picture(desktop.width, desktop.height, `<rect width="1280" height="720" fill="#8492c8"/><circle cx="1080" cy="120" r="260" fill="#ffffff22"/><circle cx="180" cy="640" r="320" fill="#ffffff18"/>${frame(720, 90, 460, 380, "#def1e6", bars)}${frame(80, 70, 560, 480, "#e5e9fb", paper)}<rect y="672" width="1280" height="48" fill="#ffffffcc"/>`),
 };
 
-const scopes = [{ id: "view", label: "看得见的部分" }, { id: "whole", label: "整份内容", detail: "包括要滚动才看得到的" }];
+const scopes = [{ id: "view", label: "看得见的部分" }, { id: "whole", label: "整份内容", description: "包括要滚动才看得到的" }];
 export const targets: CaptureTarget[] = [
   { id: "w-writer", kind: "window", title: "门店周报.docx", app: apps.writer, rect: { x: 80, y: 70, width: 560, height: 480 }, preview: shots.writer, active: true, scopes },
   { id: "w-sheet", kind: "window", title: "到店统计.xlsx", app: apps.sheet, rect: { x: 720, y: 90, width: 460, height: 380 }, preview: shots.sheet, scopes },
@@ -37,7 +37,7 @@ export const targets: CaptureTarget[] = [
 ];
 
 export const sources: GatherSource[] = [
-  { id: "selection", kind: "selection", label: "选中内容", detail: "取文稿里选中的那一段" },
+  { id: "selection", kind: "selection", label: "选中内容", description: "取文稿里选中的那一段" },
   { id: "screenshot", kind: "screenshot", label: "截屏", shortcut: "mod+shift+s" },
   { id: "window", kind: "window", label: "窗口" },
   { id: "clipboard", kind: "clipboard", label: "剪贴板", state: "permission", reason: "需要允许读取剪贴板" },
@@ -50,7 +50,7 @@ export const paragraphs = [
 ];
 
 export const tasks = (tone: string, language: string): RewriteTask[] => [
-  { id: "rewrite", label: "改写", icon: "edit", compare: "changes", options: [{ id: "tone", label: "语气", value: tone, choices: [{ id: "short", label: "简洁" }, { id: "formal", label: "正式", detail: "适合发给外部" }, { id: "warm", label: "亲切" }] }] },
+  { id: "rewrite", label: "改写", icon: "edit", compare: "changes", options: [{ id: "tone", label: "语气", value: tone, choices: [{ id: "short", label: "简洁" }, { id: "formal", label: "正式", description: "适合发给外部" }, { id: "warm", label: "亲切" }] }] },
   { id: "translate", label: "翻译", icon: "globe", compare: "side", options: [{ id: "language", label: "译成", value: language, choices: [{ id: "en", label: "英文" }, { id: "ja", label: "日文" }] }] },
 ];
 
@@ -80,7 +80,7 @@ export const results: Record<string, Record<string, readonly string[]>> = {
 
 export const ways: ReturnWay[] = [
   { id: "replace", label: "替换原文", icon: "check", shortcut: "mod+enter" },
-  { id: "after", label: "插在后面", detail: "原文不动，新的一段放在下面", icon: "plus" },
+  { id: "after", label: "插在后面", description: "原文不动，新的一段放在下面", icon: "plus" },
   { id: "comment", label: "写成批注", icon: "chat", unavailable: "这份文稿没有开批注" },
 ];
 
@@ -93,9 +93,9 @@ export const sessions: SessionRef[] = [
 ];
 
 export const trayItems: TrayItem[] = [
-  { ...sessions[1]!, detail: "想先看哪一种摆法？", acts: [{ id: "a", label: "靠窗的", primary: true }, { id: "b", label: "靠门的" }] },
-  { ...sessions[0]!, detail: "正在写第二节", progress: 0.6 },
-  { ...sessions[2]!, detail: "草稿放进邮件里了" },
+  { ...sessions[1]!, description: "想先看哪一种摆法？", actions: [{ id: "a", label: "靠窗的", primary: true }, { id: "b", label: "靠门的" }] },
+  { ...sessions[0]!, description: "正在写第二节", progress: 0.6 },
+  { ...sessions[2]!, description: "草稿放进邮件里了" },
 ];
 
 export const trayKeys = [
@@ -106,13 +106,13 @@ export const trayKeys = [
 export const links: AppLink[] = [
   { app: apps.writer, state: "live", scope: "当前文稿", readAt: start - 2 * minute, writable: true },
   { app: apps.sheet, state: "paused", scope: "选中的单元格", readAt: start - 30 * minute, writable: false },
-  { app: apps.mail, state: "failed", problem: "应用没有回应" },
+  { app: apps.mail, state: "failed", error: "应用没有回应" },
 ];
 
 export const notices: DesktopNotice[] = [
   { id: "n1", kind: "needs-you", title: "想先看哪一种摆法？", text: "靠窗的能多放两张桌子，靠门的排队更顺。", at: start - 3 * minute, source: { id: "layout", name: "河边店动线调整" }, from: { id: "lin", name: "小林" },
-    acts: [{ id: "window", label: "靠窗的", primary: true }, { id: "door", label: "靠门的" }], reply: { placeholder: "说说你的想法", suggestions: ["两种都要", "等我回来再定"] } },
+    actions: [{ id: "window", label: "靠窗的", primary: true }, { id: "door", label: "靠门的" }], reply: { placeholder: "说说你的想法", suggestions: ["两种都要", "等我回来再定"] } },
   { id: "n2", kind: "done", title: "图纸改好了", text: "入口往左挪了半米。", at: start - 9 * minute, source: { id: "layout", name: "河边店动线调整" } },
   { id: "n3", kind: "note", title: "量尺寸的照片收到了", at: start - 15 * minute, source: { id: "layout", name: "河边店动线调整" } },
-  { id: "n4", kind: "failed", title: "没能打开到店统计", text: "表格被别的程序占着。关掉那边再试一次。", at: start - 6 * minute, source: { id: "weekly", name: "整理门店周报" }, acts: [{ id: "retry", label: "再试一次" }] },
+  { id: "n4", kind: "failed", title: "没能打开到店统计", text: "表格被别的程序占着。关掉那边再试一次。", at: start - 6 * minute, source: { id: "weekly", name: "整理门店周报" }, actions: [{ id: "retry", label: "再试一次" }] },
 ];

@@ -5,7 +5,7 @@ import { MeterTrack } from "../../foundation/meter.tsx";
 import { cx, isComposing, type Tone } from "../../foundation/utils.ts";
 import { useTask } from "../core/hooks.ts";
 import { compactNumber } from "../core/text.ts";
-import type { Actor, Awaitable, LoadStatus, RootProps, TimeInput } from "../core/types.ts";
+import type { Actor, Awaitable, RootProps, TimeInput } from "../core/types.ts";
 import { useContextWords } from "../core/words.tsx";
 import { ActorName, Fold, Load, Meta } from "../parts/basics.tsx";
 import { TextDiff } from "../parts/history.tsx";
@@ -31,7 +31,7 @@ export interface InstructionEditorProps extends RootProps {
   /** 已经保存的内容。 */
   value: string;
   /** 还没读到内容时不给编辑，免得对着空白重写一份。默认 ready。 */
-  status?: LoadStatus;
+  loading?: boolean;
   error?: string;
   onRetry?: () => void;
   /** 正在写的内容。给了就由宿主保管草稿，关掉面板也不丢。 */
@@ -59,7 +59,7 @@ export interface InstructionEditorProps extends RootProps {
 
 /** 写指令。Ctrl+S 保存；别人同时改了会先给你看差别。 */
 export function InstructionEditor({
-  value, status: loaded = "ready", error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, id,
+  value, loading, error, onRetry, draft, onDraftChange, onSave, savedAt, savedBy, incoming, onTakeIncoming, limit, countTokens, templates, issues = [], readOnly, label, placeholder, minRows = 8, className, id,
 }: InstructionEditorProps) {
   const { instruction: w, common } = useContextWords();
   const [text, setText] = useControlled(draft, value, onDraftChange);
@@ -93,8 +93,8 @@ export function InstructionEditor({
     input.current.setSelectionRange(at, at + quote.length);
   };
   const compare = () => { task.clear(); setComparing(true); };
-  if (loaded !== "ready" && !value && !text) {
-    return <div id={id} className={cx("du-context", "du-context-editor", className)}><Load status={loaded} filled={false} error={error} onRetry={onRetry}>{null}</Load></div>;
+  if ((loading || error !== undefined) && !value && !text) {
+    return <div id={id} className={cx("du-context", "du-context-editor", className)}><Load loading={loading} filled={false} error={error} onRetry={onRetry}>{null}</Load></div>;
   }
   return (
     <div id={id} className={cx("du-context", "du-context-editor", className)} data-dirty={dirty || undefined} onKeyDown={key}>

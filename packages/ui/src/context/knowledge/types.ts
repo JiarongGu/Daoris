@@ -15,7 +15,7 @@ export interface KnowledgeItem {
   /** 0 到 1。读取或同步时用；不知道就不给。 */
   progress?: number;
   /** 失败或过期的原因，写给人看。 */
-  problem?: string;
+  error?: string;
   use?: KnowledgeUse;
   tokens?: number;
   bytes?: number;

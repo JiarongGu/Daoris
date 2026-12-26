@@ -41,12 +41,12 @@ export interface CrewLineProps {
   /** 给了就是可以展开的一行。 */
   open?: boolean;
   hint?: string;
-  onPress?: () => void;
+  onClick?: () => void;
   /** 行尾的按钮。它们不在整行的按钮里面。 */
-  acts?: ReactNode;
+  actions?: ReactNode;
 }
 
-export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hint, onPress, acts }: CrewLineProps) {
+export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hint, onClick, actions }: CrewLineProps) {
   const { turns } = useWords().crew, now = useClock(), runs = [who.maker, who.model].filter((part) => part && part !== who.name).join(" ");
   const body = (
     <>
@@ -62,8 +62,8 @@ export function CrewLine({ who, turn, tag, said, at, lines = [], load, open, hin
   );
   return (
     <div className="du-operations du-operations-member" data-turn={turn} data-tone={tones[turn]}>
-      {onPress ? <button type="button" className="du-operations-member-line" title={hint} aria-expanded={open} onClick={onPress}>{body}</button> : <div className="du-operations-member-line">{body}</div>}
-      {acts && <span className="du-operations-member-acts">{acts}</span>}
+      {onClick ? <button type="button" className="du-operations-member-line" title={hint} aria-expanded={open} onClick={onClick}>{body}</button> : <div className="du-operations-member-line">{body}</div>}
+      {actions && <span className="du-operations-member-acts">{actions}</span>}
     </div>
   );
 }

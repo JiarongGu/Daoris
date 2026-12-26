@@ -95,11 +95,11 @@ export function makeEvents(): TimelineEvent[] {
   const at = (day: number, hour: number, minutes: number) => Math.min(addDays(today, -day) + (hour * 60 + minutes) * minute, now - 2 * minute);
   return [
     { key: "e1", at: now - 3 * minute, actor: "撰写员", title: "正在导出文档", icon: "file", tone: "accent", live: true, meta: "已用 2 分" },
-    { key: "e2", at: now - 9 * minute, actor: "核对员", title: "核对了 24 处引用", note: "其中 2 处来源已失效，换成了存档链接", icon: "check", tone: "success", detail: "失效的两处分别在第 3 节和附录 B。原链接保留在脚注里，方便以后对照。" },
+    { key: "e2", at: now - 9 * minute, actor: "核对员", title: "核对了 24 处引用", note: "其中 2 处来源已失效，换成了存档链接", icon: "check", tone: "success", description: "失效的两处分别在第 3 节和附录 B。原链接保留在脚注里，方便以后对照。" },
     ...["导航.tsx", "侧栏.tsx", "首页.tsx", "主题.css"].map((name, index) => ({ key: `edit${index}`, at: now - (18 + index) * minute, actor: "撰写员", title: `改动了 ${name}`, icon: "edit" as const, similar: "edit" })),
     { key: "e3", at: now - 31 * minute, actor: "调研员丙", title: "没有打开来源网页", note: "对方网站拒绝了自动访问，已换一个来源继续", icon: "alert", tone: "danger" },
     { key: "e4", at: now - 40 * minute, actor: "你", title: "回复：只看今年的数据", icon: "chat" },
-    { key: "e5", at: at(1, 18, 20), actor: "协调员", title: "把任务拆成了三份", icon: "layers", tone: "info", detail: "竞品定价、用户评价、政策变化。三份互不依赖，可以同时进行。" },
+    { key: "e5", at: at(1, 18, 20), actor: "协调员", title: "把任务拆成了三份", icon: "layers", tone: "info", description: "竞品定价、用户评价、政策变化。三份互不依赖，可以同时进行。" },
     { key: "e6", at: at(1, 17, 2), actor: "协调员", title: "提了一个问题，等待回复", icon: "help", tone: "warning", note: "要不要包含海外市场？" },
     { key: "e7", at: at(3, 10, 12), actor: "你", title: "创建了这个会话", icon: "sparkle" },
   ];

@@ -54,7 +54,7 @@ export interface TabStripProps {
   /** What the second button offers on a tab. */
   menu?: (item: TabItem) => MenuEntryList;
   /** After the last tab, at the far end. */
-  trailing?: ReactNode;
+  end?: ReactNode;
   tabId?: (id: string) => string;
   panelId?: (id: string) => string;
   /** A caller that carries tabs between strips takes the press itself and says where the line stands. */
@@ -74,7 +74,7 @@ export function tabIndexAt(strip: Element, x: number, y: number, upright = false
 
 /** A row of tabs and nothing below it. `Tabs` ties one to its panels, `Dock` to its groups. */
 export function TabStrip({
-  items, value, onChange: onValueChange, label, variant = "line", orientation = "horizontal", activation = "auto", size, stretch, onClose, onReorder, onAdd, menu, trailing, tabId, panelId, onGrab, marker: heldMarker,
+  items, value, onChange: onValueChange, label, variant = "line", orientation = "horizontal", activation = "auto", size, stretch, onClose, onReorder, onAdd, menu, end: trailing, tabId, panelId, onGrab, marker: heldMarker,
   className, style, ref,
 }: TabStripProps) {
   const labels = useLabels(), own = useSize(size), id = useId(), upright = orientation === "vertical";
