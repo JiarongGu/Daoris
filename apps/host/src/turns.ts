@@ -153,7 +153,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       soFar = wholeOf(answer)
       later = unheard
       if (!later.length) reached()
-      hold(root.itemId, last.itemId, structuredAgentSessionTurnFailureLine(rows, last.itemId) ?? `${turn.maker} could not finish`)
+      hold(root.itemId, last.itemId, structuredAgentSessionTurnFailureLine(rows, last.itemId) ?? `${turn.maker} could not finish`, failureOf(rows, last.itemId))
       settle()
       return true
     }
