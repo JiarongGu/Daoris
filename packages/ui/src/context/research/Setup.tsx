@@ -144,7 +144,7 @@ export interface ResearchPlanEditorProps extends RootProps {
 /** 研究计划。直接改字，回车加一步，空行退格删掉；拖动或在把手上按方向键换顺序。 */
 export function ResearchPlanEditor({ steps, onChange, onStart, createId = () => crypto.randomUUID(), className,  }: ResearchPlanEditorProps) {
   const { plan: w } = useContextWords();
-  const order = useReorder<HTMLOListElement>({ count: steps.length, name: (at) => steps[at]?.text || String(at + 1), onMove: (from, to) => onChange(moveItem(steps, from, to)) });
+  const order = useReorder<HTMLOListElement>({ keys: steps.map(({ id }) => id), name: (at) => steps[at]?.text || String(at + 1), onMove: (from, to) => onChange(moveItem(steps, from, to)) });
   const task = useTask();
   const real = steps.filter((step) => step.text.trim());
   const focus = (at: number, what: "input" | "button") => requestAnimationFrame(() => order.box.ref.current?.children[at]?.querySelector<HTMLElement>(what === "input" ? "textarea" : ".du-foundation-grip")?.focus());

@@ -91,7 +91,7 @@ export function ListEditor<T>(props: ListEditorProps<T>) {
   };
   const undo = useUndo<T>((item, at) => put([...value.slice(0, at), item, ...value.slice(at)], [...ids.current.slice(0, at), newId("r"), ...ids.current.slice(at)], "create"));
   const order = useReorder<HTMLUListElement>({
-    count: value.length,
+    keys: value.map((item, at) => keyOf?.(item, at) ?? ids.current[at]!),
     disabled: still,
     name: (at) => nameOf(value[at]!, at),
     onMove: (from, to) => put(moveItem(value, from, to), moveItem(ids.current, from, to), "move"),

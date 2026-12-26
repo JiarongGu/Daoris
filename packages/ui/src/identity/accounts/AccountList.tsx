@@ -83,7 +83,7 @@ function ProviderAccounts({ provider, accounts, report, menu, children }: {
   provider: Provider; accounts: readonly Account[]; report: Reporting<AccountHandlers>; menu: (account: Account, at: number, count: number) => MenuEntryList; children?: (account: Account) => ReactNode;
 }) {
   const words = useAccessWords(), w = words.accounts;
-  const order = useReorder<HTMLUListElement>({ count: accounts.length, name: (at) => accounts[at]!.name, onMove: (from, to) => { const { id } = accounts[from]!; report.send("onMove", [id, to], id); } });
+  const order = useReorder<HTMLUListElement>({ keys: accounts.map(({ id }) => id), name: (at) => accounts[at]!.name, onMove: (from, to) => { const { id } = accounts[from]!; report.send("onMove", [id, to], id); } });
   return (
     <section className="du-identity-group" aria-label={provider.name}>
       <header>

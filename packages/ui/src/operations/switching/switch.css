@@ -23,3 +23,9 @@
 .du-operations-carry [data-hue="6"] { --_hue: var(--du-hue-6); --_hue-soft: var(--du-hue-6-soft); }
 .du-operations-carry [data-hue="7"] { --_hue: var(--du-hue-4); --_hue-soft: var(--du-hue-4-soft); }
 .du-operations-carry [data-hue="8"] { --_hue: var(--du-hue-8); --_hue-soft: var(--du-hue-8-soft); }
+
+/* 和上面“带过去的”一样分行，没有大小，也没有可选的 */
+.du-operations-misses { display: grid; gap: var(--du-space-1); }
+.du-operations-misses > ul > li { display: flex; align-items: flex-start; gap: var(--du-space-2); padding-block: var(--du-space-half); }
+.du-operations-misses svg { margin-top: var(--du-space-1); color: var(--du-warning-ink); }
+.du-operations-misses small { margin-inline-start: var(--du-space-2); color: var(--du-subtle); }

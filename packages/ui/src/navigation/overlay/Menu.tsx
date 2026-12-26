@@ -132,13 +132,16 @@ export interface MenuProps {
   entries?: MenuEntryList;
 }
 
+/** A control that is busy or cannot be used opens nothing. */
+const idle = ({ currentTarget }: { currentTarget: EventTarget }) => currentTarget instanceof Element && currentTarget.matches(':disabled, [aria-disabled="true"], [aria-busy="true"]');
+
 /** What a control needs to open a menu: a press with the pointer opens at once, and arrows open with the first or the last item chosen. */
 function useOpener(open: boolean, change: (open: boolean, entering: Entering) => void) {
   const handled = useRef(false);
   return {
     onPointerDown: (event: PointerEvent) => {
       handled.current = false;
-      if (event.button !== 0 || event.ctrlKey || event.pointerType === "touch") return;
+      if (event.button !== 0 || event.ctrlKey || event.pointerType === "touch" || idle(event)) return;
       handled.current = true;
       // The press would give the focus to the control right after the menu took it.
       event.preventDefault();
@@ -146,11 +149,12 @@ function useOpener(open: boolean, change: (open: boolean, entering: Entering) =>
     },
     onClick: (event: MouseEvent) => {
       if (handled.current && event.detail) { handled.current = false; return; }
+      if (idle(event)) return;
       change(!open, event.detail ? "panel" : "first");
     },
     onKeyDown: (event: KeyboardEvent) => {
       handled.current = false;
-      if (composing(event) || event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (composing(event) || idle(event) || event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
       event.stopPropagation();
       change(true, event.key === "ArrowUp" ? "last" : "first");
@@ -209,7 +213,15 @@ export function MenuAt({ at, onClose, label, keyed, from, align = "start", size,
     window.addEventListener("resize", gone);
     return () => { window.removeEventListener("scroll", scrolled, { capture: true }); window.removeEventListener("resize", gone); };
   }, [at, gone]);
-  return <MenuPanel className={className} open={!!at} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => { const to = kept.current.at; return to && !("getBoundingClientRect" in to) && !("width" in to) ? { ...to, width: 0, height: 0 } : to; }} from={from} panel={panel} label={label}
+  // Pressed again, the control it opened beside closes it, and does not hear that as a call for another.
+  const beside = at && "getBoundingClientRect" in at ? at : null, again = useEvent(() => onClose("trigger"));
+  useEffect(() => {
+    if (!beside) return;
+    const press = (event: Event) => { if (!(event.target instanceof Node) || !beside.contains(event.target)) return; event.preventDefault(); event.stopPropagation(); again(); };
+    window.addEventListener("click", press, true);
+    return () => window.removeEventListener("click", press, true);
+  }, [beside, again]);
+  return <MenuPanel className={className} open={!!at} anchors={() => [beside]} close={onClose} root={onClose} entering={keyed ? "first" : "panel"} anchor={() => { const to = kept.current.at; return to && !("getBoundingClientRect" in to) && !("width" in to) ? { ...to, width: 0, height: 0 } : to; }} from={from} panel={panel} label={label}
     side="bottom" align={align} gap={point ? 2 : 6} offset={point ? 2 : 0} size={own}>
     {current.entries ? <MenuEntries entries={current.entries} /> : current.children}
   </MenuPanel>;

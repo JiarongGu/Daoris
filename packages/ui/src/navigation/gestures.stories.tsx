@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { dragBy } from "../../tests/pointer.ts";
 import { Grip } from "../foundation/Grip.tsx";
 import { useReorder } from "../foundation/reorder.ts";
@@ -9,9 +9,12 @@ import { ResizeEdge } from "./layout/ResizeEdge.tsx";
 
 export default { title: "分子/调整先后和宽窄" } satisfies Meta;
 
+const told = fn();
+let leave: (name: string) => void;
 function Order({ quiet }: { quiet?: boolean }) {
   const [names, setNames] = useState(["海报", "邀请函", "摊位图", "致谢"]);
-  const order = useReorder<HTMLUListElement>({ count: names.length, name: at => names[at]!, onMove: (from, to) => setNames(old => moveItem(old, from, to)) });
+  leave = name => setNames(old => old.filter(one => one !== name));
+  const order = useReorder<HTMLUListElement>({ keys: names, name: at => names[at]!, onMove: (from, to) => { told(names[from], names[to]); setNames(moveItem(names, from, to)); } });
   return <ul {...order.box} aria-label="材料" style={{ width: 260 }}>
     {names.map((name, at) => <li key={name} {...order.item(at)} style={{ display: "flex", alignItems: "center", gap: "var(--du-space-2)", height: 36, background: "var(--du-surface)", ...order.item(at).style }}>
       <Grip quiet={quiet} {...order.handle(at)} />{name}
@@ -59,6 +62,20 @@ export const 拖着调先后: Story = {
     await expect(names(list)).toEqual(["邀请函", "摊位图", "海报", "致谢"]);
     await dragBy(grip(), 0, 36, { touch: true });
     await expect(names(list)).toEqual(["摊位图", "邀请函", "海报", "致谢"]);
+  },
+};
+
+export const 拿着时单子变了: Story = {
+  render: () => <Order />,
+  play: async ({ canvas }) => {
+    told.mockClear();
+    const list = canvas.getByRole("list", { name: "材料" }), grips = () => canvas.getAllByRole("button");
+    await dragBy(grips()[3]!, 0, -72, { midway: () => leave("海报") });
+    await expect(names(list)).toEqual(["邀请函", "致谢", "摊位图"]);
+    await expect(told).toHaveBeenCalledExactlyOnceWith("致谢", "摊位图");
+    await dragBy(grips()[2]!, 0, -72, { midway: () => leave("摊位图") });
+    await expect(names(list)).toEqual(["邀请函", "致谢"]);
+    await expect(told).toHaveBeenCalledTimes(1);
   },
 };
 

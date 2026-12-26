@@ -204,7 +204,7 @@ interface ThumbnailsProps {
 
 function Thumbnails({ slides, index, width, height, overview, render, entriesFor, onSelect, onOpen, onMove, onAdd }: ThumbnailsProps) {
   const t = useArtifactWords();
-  const order = useReorder<HTMLOListElement>({ count: slides.length, grid: true, disabled: !onMove, name: (at) => slides[at]?.title ?? "", onMove: (from, to) => onMove?.(from, to) }), list = order.box.ref;
+  const order = useReorder<HTMLOListElement>({ keys: slides.map(({ id }) => id), grid: true, disabled: !onMove, name: (at) => slides[at]?.title ?? "", onMove: (from, to) => onMove?.(from, to) }), list = order.box.ref;
   const refocus = useRef(false);
   useEffect(() => {
     const item = list.current?.querySelector<HTMLElement>("[aria-current=true]");

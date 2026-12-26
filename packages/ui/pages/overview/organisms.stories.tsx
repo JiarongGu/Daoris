@@ -5,11 +5,13 @@ import { Calendar, DateField } from "../../src/calendar/index.ts";
 import { PermissionCard, QuestionCard } from "../../src/conversation/index.ts";
 import { DataTable, type DataColumn } from "../../src/data/index.ts";
 import { CommentComposer } from "../../src/documents/index.ts";
-import { FileView, type FileEntry } from "../../src/files/index.ts";
+import { FileView, FolderTree, type FileEntry } from "../../src/files/index.ts";
 import { AccountList, type Account, type Provider } from "../../src/identity/index.ts";
 import { CommandPalette, CommandProvider, NavigationProvider, useCommands } from "../../src/navigation/index.ts";
+import { AlertCenter, SwitchDialog, type AlertData } from "../../src/operations/index.ts";
 import { PromptComposer, PromptQueue, type PromptDraft } from "../../src/prompt/index.ts";
-import { Board, Checklist, moveCard, type BoardColumn } from "../../src/workspace/index.ts";
+import { AssigneePicker, Board, Checklist, moveCard, type BoardColumn } from "../../src/workspace/index.ts";
+import { dragBy } from "../../tests/pointer.ts";
 
 export default { title: "组织/行为" } satisfies Meta;
 type Story = StoryObj;
@@ -217,7 +219,7 @@ export const 没给的操作不画: Story = {
 
 function Queue() {
   const [items, setItems] = useState(["先修好它", "再补一个测试", "写一句说明"].map((text, at) => ({ id: String(at), text, state: "waiting" as const })));
-  return <div style={{ width: 480 }}><PromptQueue items={items} onReorder={(ids) => { told(ids); setItems(ids.map((id) => items.find((one) => one.id === id)!)); }} onRemove={(id) => setItems(items.filter((one) => one.id !== id))} /></div>;
+  return <div style={{ width: 480 }}><PromptQueue items={items} onReorder={(ids) => { told(ids); setItems(ids.map((id) => items.find((one) => one.id === id)!)); }} onRemove={(id) => setItems(items.filter((one) => one.id !== id))} /><button type="button" onClick={() => setItems(items.slice(1))}>送走第一条</button></div>;
 }
 
 export const 排着的话调先后: Story = {
@@ -228,6 +230,9 @@ export const 排着的话调先后: Story = {
     grip.focus();
     await userEvent.keyboard("{ArrowDown}");
     await expect(told).toHaveBeenLastCalledWith(["1", "0", "2"]);
+    // 拿着最后一条时，第一条刚好送走：只交出还在的
+    await dragBy(canvas.getAllByRole("button", { name: /先后/ })[2]!, 0, -90, { midway: () => canvas.getByRole("button", { name: "送走第一条" }).click() });
+    await expect(told).toHaveBeenLastCalledWith(["2", "0"]);
   },
 };
 
@@ -249,5 +254,93 @@ export const 命令面板: Story = {
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
     await expect(told).not.toHaveBeenCalled();
     await waitFor(() => expect(page.queryByRole("combobox")).toBeNull());
+  },
+};
+
+export const 选负责人打开就能打字: Story = {
+  render: () => <AssigneePicker options={[{ id: "a", name: "王明" }, { id: "b", name: "李四" }]} onChange={told} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    const button = canvas.getByRole("button", { name: /负责人|指派/ });
+    await userEvent.click(button);
+    await userEvent.keyboard("李{Enter}");
+    await waitFor(() => expect(told).toHaveBeenCalledWith(["b"]));
+    await expect(button).toHaveFocus();
+  },
+};
+
+export const 批注写了字Esc不清空: Story = {
+  render: () => <CommentComposer folded onSubmit={sent} />,
+  play: async ({ canvas, userEvent }) => {
+    const box = canvas.getByRole("textbox");
+    await userEvent.click(box);
+    await userEvent.keyboard("写了很长的一段{Escape}");
+    await expect(box).toHaveValue("写了很长的一段");
+    await expect(box).not.toHaveFocus();
+    await userEvent.click(canvas.getByRole("button", { name: "取消" }));
+    await expect(box).toHaveValue("");
+  },
+};
+
+export const 取回来的文件夹也能选: Story = {
+  render: () => <FolderTree label="文件夹" nodes={[{ id: "top", name: "顶层", hasChildren: true }]} onSelect={({ id }) => told(id)} loadChildren={() => Promise.resolve([{ id: "in", name: "取回来的", count: 3 }])} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    await userEvent.click(canvas.getByText("顶层"));
+    await userEvent.keyboard("{ArrowRight}");
+    const inner = await canvas.findByRole("treeitem", { name: /取回来的/ });
+    await expect(inner).toHaveTextContent("3");
+    await userEvent.click(canvas.getByText("取回来的"));
+    await expect(told).toHaveBeenLastCalledWith("in");
+  },
+};
+
+function Swap() {
+  const [open, setOpen] = useState(true);
+  return <SwitchDialog open={open} onOpenChange={setOpen} from={{ id: "a", name: "甲" }} targets={[{ who: { id: "b", name: "乙" }, misses: [{ id: "shot", label: "截图", description: "它看不了图" }] }]} items={[{ id: "t", kind: "talk", label: "谈过的话" }]} onSwitch={sent} />;
+}
+
+export const 换人办成就关上: Story = {
+  render: () => <Swap />,
+  play: async ({ userEvent }) => {
+    sent.mockClear();
+    const dialog = within(await page.findByRole("dialog"));
+    const list = () => within(dialog.getByRole("group", { name: "它看不到" }));
+    await waitFor(() => expect(list().getByText("截图")).toBeVisible());
+    await userEvent.click(dialog.getByRole("radio", { name: "不带" }));
+    await expect(list().getByText("谈过的话")).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: /换成/ }));
+    await waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
+    await expect(sent).toHaveBeenCalledExactlyOnceWith({ to: "b", plan: { t: "leave" }, note: "" });
+  },
+};
+
+const news = (id: string, title: string, hour: number): AlertData => ({ id, title, kind: "done", at: `2026-03-20T0${hour}:00:00Z` });
+function Alerts() {
+  const [alerts, setAlerts] = useState([news("a", "海报做完了", 9), news("b", "名单对过了", 8), news("c", "场地图改好了", 7)]);
+  return <AlertCenter full alerts={alerts} onOpen={sent} onRead={(ids, read) => { told("read", ids, read); setAlerts(alerts.map((one) => (ids.includes(one.id) ? { ...one, read } : one))); }} onRemove={(ids) => { told("remove", ids); setAlerts(alerts.filter((one) => !ids.includes(one.id))); }} />;
+}
+
+export const 通知用键盘处理: Story = {
+  render: () => <Alerts />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear(); sent.mockClear();
+    const row = (name: string) => canvas.getByRole("listitem", { name: new RegExp(name) });
+    row("海报").focus();
+    await userEvent.keyboard("j");
+    await expect(row("名单")).toHaveFocus();
+    await userEvent.keyboard("u");
+    await expect(told).toHaveBeenLastCalledWith("read", ["b"], true);
+    await userEvent.keyboard("{ArrowDown}k{Enter}");
+    await expect(sent).toHaveBeenLastCalledWith("b");
+    await userEvent.keyboard("e");
+    await expect(told).toHaveBeenLastCalledWith("remove", ["b"]);
+    await waitFor(() => expect(row("场地图")).toHaveFocus());
+    await userEvent.keyboard(" {ArrowUp} ");
+    await expect(canvas.getByText("选了 2 条")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByText("选了 2 条")).toBeNull();
+    await userEvent.keyboard("xe");
+    await expect(told).toHaveBeenLastCalledWith("remove", ["a"]);
   },
 };

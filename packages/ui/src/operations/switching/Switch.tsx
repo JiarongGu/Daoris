@@ -12,6 +12,8 @@ import { Button, cx, Dialog, DialogClose, Field, Icon, ParticipantMark, RadioGro
 import "../base.css";
 import "./switch.css";
 
+export interface CarryMiss { id: string; label: string; description?: string }
+
 export interface SwitchTarget {
   who: Participant;
   /** 对方一次能装多少字元。 */
@@ -21,6 +23,8 @@ export interface SwitchTarget {
   /** 宿主替它配好的带法：什么原样带，什么只带摘要。 */
   plan?: CarryPlan;
   limit?: LimitLevel;
+  /** 换给它就看不到的，例如它读不了的图。 */
+  misses?: readonly CarryMiss[];
   /** 适合在哪里，或者为什么推荐。 */
   description?: string;
   recommended?: boolean;
@@ -93,7 +97,7 @@ export interface SwitchFormProps {
 const nothing: readonly CarryItem[] = [], seekable = 6;
 
 /** 挑谁来接、带什么过去、留一句话。放在哪里、按钮怎么摆由外面定。 */
-function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormProps, open = true) {
+function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormProps, open = true, done?: () => void) {
   const words = useWords(), w = words.switching, act = useAct(), clear = act.clear, tell = useLatest(onTarget), [query, setQuery] = useState("");
   const [to, setTo] = useState<string>(), [plan, setPlan] = useState<Record<string, CarryWay>>({}), [note, setNote] = useState("");
   const target = targets.find((one) => one.who.id === to), room = target?.room;
@@ -114,7 +118,8 @@ function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormP
   }, [open]);
   const shown = targets.filter(({ who }) => !query.trim() || fold([who.name, who.role, who.maker, who.model].join(" ")).includes(fold(query.trim())));
   const over = room !== undefined && carried(items, plan) > room, why = !target ? w.needTarget : over ? w.tooMuch : undefined;
-  const go = () => { if (to && !why) act.run("switch", () => onSwitch({ to, plan: Object.fromEntries(items.map((item) => [item.id, wayOf(item, plan)])), note: note.trim() })); };
+  const misses: readonly CarryMiss[] = target ? [...target.misses ?? [], ...items.filter((item) => wayOf(item, plan) === "leave").map(({ id, label }) => ({ id, label, description: w.left }))] : [];
+  const go = () => { if (to && !why) act.run("switch", () => onSwitch({ to, plan: Object.fromEntries(items.map((item) => [item.id, wayOf(item, plan)])), note: note.trim() }), done); };
   return {
     busy: !!act.busy, go,
     confirm: <Button variant="solid" busy={!!act.busy} busyLabel={w.going} disabledReason={why} onClick={go}>{target ? w.go(target.who.name) : w.goAny}</Button>,
@@ -128,6 +133,10 @@ function useSwitch({ targets, items = nothing, onTarget, onSwitch }: SwitchFormP
         }))} />
         {!shown.length && <p className="du-operations-quiet">{words.noMatch(query.trim())}</p>}
         {target && items.length > 0 && <CarryList items={items} plan={plan} room={room} fitted={target.plan} disabled={!!act.busy} onChange={setPlan} />}
+        {misses.length > 0 && <div role="group" aria-label={w.misses} aria-live="polite" className="du-operations-misses">
+          <h4>{w.misses}</h4>
+          <ul>{misses.map(({ id, label, description }) => <li key={id}><Icon name="minus" size="sm" /><span>{label}{description && <small>{description}</small>}</span></li>)}</ul>
+        </div>}
         <Field label={w.note} optional><TextArea value={note} onChange={setNote} minRows={2} maxRows={6} placeholder={w.noteHint} /></Field>
         <Problem>{act.error}</Problem>
       </div>
@@ -155,9 +164,9 @@ export interface SwitchDialogProps extends SwitchFormProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** 同一份，放在对话框里。 */
+/** 同一份，放在对话框里。办成了就关上。 */
 export function SwitchDialog({ open, onOpenChange, ...props }: SwitchDialogProps) {
-  const words = useWords(), w = words.switching, { body, confirm, busy } = useSwitch(props, open);
+  const words = useWords(), w = words.switching, { body, confirm, busy } = useSwitch(props, open, () => onOpenChange(false));
   return (
     <Dialog open={open} onOpenChange={onOpenChange} width="lg" title={w.title} description={w.detail(props.from.name)} busy={busy}
       footer={<><DialogClose><Button disabled={busy}>{words.cancel}</Button></DialogClose>{confirm}</>}>{body}</Dialog>

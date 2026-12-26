@@ -1,7 +1,10 @@
 // 该让人知道的事。要人决定的排最前，同一处的合在一起，看过的安静下来。
-import { cx } from "../../foundation/utils.ts";
+import { cx, isComposing } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { isTyping, stride } from "../../foundation/focus.ts";
+import { useMergedRef } from "../../foundation/hooks.ts";
+import { VisuallyHidden } from "../../foundation/Text.tsx";
 import { PickMark } from "../../foundation/Check.tsx";
 import { Callout } from "../../foundation/Feedback.tsx";
 import { dayKey, dayTitle } from "../../foundation/format.ts";
@@ -41,10 +44,15 @@ export interface AlertRowProps extends AlertHandlers, RootProps<HTMLLIElement> {
   /** 给了就能挑，用来一次处理几条。 */
   onSelect?: (range: boolean) => void;
   selected?: boolean;
+  /** 正停在这一行上。给了，这一行就能停焦点，在各行之间走由外面管，行里只有它的几样能用 Tab 走到。 */
+  current?: boolean;
 }
 
-export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, onRead, onSnooze, onRemove, onMute, className, style, ref }: AlertRowProps) {
-  const words = useWords(), w = words.alerts, act = useAct();
+/** 去看一条，也就算看过了。 */
+const visit = ({ id, read }: AlertData, { onOpen, onRead }: AlertHandlers) => { onOpen?.(id); if (!read) void onRead?.([id], true); };
+
+export function AlertRow({ alert, query, selected, current, onSelect, onOpen, onAction, onRead, onSnooze, onRemove, onMute, className, style, ref }: AlertRowProps) {
+  const words = useWords(), w = words.alerts, act = useAct(), stop = current === undefined ? undefined : current ? 0 : -1;
   const { source } = alert;
   const more = [
     ...(onSnooze ? [{ id: "snooze", label: w.snooze, icon: <Icon name="clock" />, entries: ([15, 60, 180, 1440] as const).map((minutes) => ({ id: String(minutes), label: w.after(minutes), onSelect: () => act.run("snooze", () => onSnooze(alert.id, minutes)) })) }] : []),
@@ -66,11 +74,12 @@ export function AlertRow({ alert, query, selected, onSelect, onOpen, onAction, o
     </>
   );
   return (
-    <li style={style} ref={ref} className={cx("du-operations-alert", className)} data-pick-row={onSelect ? "" : undefined} data-selected={selected || undefined} data-read={alert.read || undefined}>
+    <li style={style} ref={ref} className={cx("du-operations-alert", className)} data-pick-row={onSelect ? "" : undefined} data-selected={selected || undefined} data-read={alert.read || undefined}
+      {...(current === undefined ? {} : { tabIndex: stop, "data-alert": alert.id, "aria-label": [!alert.read && words.unread, w.kinds[alert.kind], alert.title].filter(Boolean).join(" · ") })}>
       <div className="du-operations-alert-line">
-        {onSelect && <PickMark aria-label={w.pick(alert.title)} checked={!!selected} onChange={(_, { shift }) => onSelect(shift)}>{mark}</PickMark>}
-        {onOpen ? <button type="button" className="du-operations-alert-open" onClick={() => { onOpen(alert.id); if (!alert.read) void onRead?.([alert.id], true); }}>{body}</button> : <div className="du-operations-alert-open">{body}</div>}
-        {more.length > 1 && <Menu label={words.moreFor(alert.title)} align="end" entries={more} trigger={<IconButton size="xs" icon="more" label={words.more} busy={!!act.busy && !alert.actions?.some((one) => one.id === act.busy)} />} />}
+        {onSelect && <PickMark tabIndex={stop} aria-label={w.pick(alert.title)} checked={!!selected} onChange={(_, { shift }) => onSelect(shift)}>{mark}</PickMark>}
+        {onOpen ? <button type="button" className="du-operations-alert-open" tabIndex={current === undefined ? undefined : -1} onClick={() => visit(alert, { onOpen, onRead })}>{body}</button> : <div className="du-operations-alert-open">{body}</div>}
+        {more.length > 1 && <Menu label={words.moreFor(alert.title)} align="end" entries={more} trigger={<IconButton tabIndex={stop} size="xs" icon="more" label={words.more} busy={!!act.busy && !alert.actions?.some((one) => one.id === act.busy)} />} />}
       </div>
       {!!alert.actions?.length && onAction && (
         <div className="du-operations-acts du-operations-alert-acts">
@@ -107,6 +116,7 @@ export interface AlertCenterProps extends AlertHandlers, RootProps {
 export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loading, error, onRetry, onLoadMore, actions, className, style, ref, ...on }: AlertCenterProps) {
   const words = useWords(), w = words.alerts, { locale } = useOperationsSettings(), act = useAct(), now = useClock(), [own, setOwn] = useState<AlertView>(view ?? "all"), [query, setQuery] = useState("");
   const [picked, setPicked] = useState<readonly string[]>([]), [gone, setGone] = useState<readonly string[]>([]), last = useRef<string>(undefined);
+  const root = useRef<HTMLDivElement>(null), merged = useMergedRef(root, ref), [at, setAt] = useState<string>(), place = useRef(0), inside = useRef(false);
   // 推迟的先不出现，到点自己回来。
   const due = useMemo(() => alerts.filter((one) => !(one.snoozedUntil !== undefined && moment(one.snoozedUntil)! > now)), [alerts, now]);
   const later = alerts.length - due.length, unread = due.filter((one) => !one.read), asks = due.filter((one) => one.kind === "needs-you" && !one.read);
@@ -122,12 +132,37 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loa
     last.current = id;
   };
   const remove = on.onRemove && ((ids: string[]) => act.run("remove", async () => { await on.onRemove!(ids); setPicked([]); if (onRestore) setGone(ids); }));
+  // 停着的那一行走了，补上来的那一行接着。
+  const here = at !== undefined && order.includes(at) ? at : order[Math.min(place.current, order.length - 1)];
+  const rowOf = (id: string | undefined) => id === undefined ? null : root.current?.querySelector<HTMLElement>(`[data-alert="${CSS.escape(id)}"]`);
+  useLayoutEffect(() => {
+    if (inside.current && document.activeElement === document.body) rowOf(here)?.focus({ preventScroll: true });
+    place.current = Math.max(0, order.indexOf(here ?? ""));
+  });
+  const press = (event: KeyboardEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement, row = target.closest<HTMLElement>("[data-alert]"), one = shown.find(({ id }) => id === row?.dataset.alert);
+    if (!one || event.defaultPrevented || isComposing(event) || isTyping(target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    // 停在行里的按钮上时，回车和空格是按那个按钮。
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key, own = target === row, to = chosen.length ? chosen : [one.id];
+    const next = stride(key === "j" ? "ArrowDown" : key === "k" ? "ArrowUp" : key, order.indexOf(one.id), order.length, { loop: false });
+    if (next !== null) rowOf(order[next])?.focus();
+    else if (key === "Enter" && own && on.onOpen) visit(one, on);
+    else if ((key === " " && own || key === "x") && many) pick(one.id, event.shiftKey);
+    else if ((key === "e" || key === "Delete") && remove) remove(to);
+    else if (key === "u" && on.onRead) act.run("read", () => on.onRead!(to, !one.read));
+    else if (key === "Escape" && chosen.length) setPicked([]);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const list = (title: string, items: readonly AlertData[]) => items.length > 0 && (
     <section key={title} aria-label={title}><h4>{title}</h4>
-      <ul>{items.map((one) => <AlertRow key={one.id} alert={one} query={query} {...on} {...(remove ? { onRemove: remove } : {})} {...(many ? { selected: chosen.includes(one.id), onSelect: (range: boolean) => pick(one.id, range) } : {})} />)}</ul></section>
+      <ul>{items.map((one) => <AlertRow key={one.id} alert={one} query={query} current={one.id === here} {...on} {...(remove ? { onRemove: remove } : {})} {...(many ? { selected: chosen.includes(one.id), onSelect: (range: boolean) => pick(one.id, range) } : {})} />)}</ul></section>
   );
   return (
-    <div style={style} ref={ref} className={cx("du-operations du-operations-alerts", className)} data-picking={chosen.length > 0 || undefined}>
+    <div style={style} ref={merged} className={cx("du-operations du-operations-alerts", className)} data-picking={chosen.length > 0 || undefined} onKeyDown={press}
+      onFocus={(event) => { const row = event.target.closest<HTMLElement>("[data-alert]"); inside.current = !!row; if (row) setAt(row.dataset.alert); }}
+      onBlur={(event) => { inside.current = event.currentTarget.contains(event.relatedTarget); }}>
       <header>
         {chosen.length > 0 ? <>
           <span role="status">{w.picked(chosen.length)}</span><span />
@@ -147,7 +182,7 @@ export function AlertCenter({ alerts, view, quiet, onQuiet, full, onRestore, loa
       {error ? <Callout size="sm" tone="danger" live title={w.failed} onRetry={onRetry}>{error}</Callout>
         : loading && !alerts.length ? <SkeletonRows rows={5} />
           : !shown.length ? <Empty icon="bell" title={query ? w.noneFound : own === "all" ? w.none : own === "unread" ? w.noneUnread : w.noneAsks} description={own === "all" && !query ? w.noneDetail : undefined} />
-            : <>{list(w.first, first)}{[...days.values()].map((items) => list(dayTitle(moment(items[0]!.at)!, now, locale), items))}</>}
+            : <><VisuallyHidden>{w.keys}</VisuallyHidden>{list(w.first, first)}{[...days.values()].map((items) => list(dayTitle(moment(items[0]!.at)!, now, locale), items))}</>}
       {onLoadMore && !error && <Button size="sm" variant="ghost" block action={onLoadMore}>{w.more}</Button>}
       {later > 0 && <p className="du-operations-quiet du-operations-alerts-later">{w.later(later)}</p>}
       <Problem onClose={act.clear}>{act.error}</Problem>

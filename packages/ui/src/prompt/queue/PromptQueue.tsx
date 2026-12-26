@@ -75,7 +75,7 @@ export function PromptQueue(props: PromptQueueProps) {
   const [open, setOpen] = useState(false);
   const folded = !open && items.length > limit + 1, shown = folded ? items.slice(0, limit) : items;
   // 已经递过去的不能再排，也越不过去。
-  const order = useReorder<HTMLOListElement>({ count: shown.length, name: at => shown[at]!.text.slice(0, 24), movable: at => movable(shown[at]!), onMove: (from, to) => onReorder?.(moveItem(items.map(item => item.id), from, to)) });
+  const order = useReorder<HTMLOListElement>({ keys: shown.map(({ id }) => id), name: at => shown[at]!.text.slice(0, 24), movable: at => movable(shown[at]!), onMove: (from, to) => onReorder?.(moveItem(items.map(item => item.id), from, to)) });
   if (items.length === 0) return null;
   return (
     <section style={props.style} ref={props.ref} className={cx("du-prompt-queue", className)} aria-label={words.queue.title(items.length)} data-paused={paused || undefined}>

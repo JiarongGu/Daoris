@@ -83,7 +83,7 @@ export function Checklist({
   const complete = settled.length > 0 && done === settled.length;
   const shown = hideDone ? settled.filter((item) => !item.done || item.id === editing) : settled;
   // 隐藏已完成时，相邻的是看得见的那一项，所以按可见顺序换算目标位置
-  const order = useReorder<HTMLUListElement>({ count: shown.length, name: (at) => shown[at]?.text ?? "", onMove: (from, to) => { const item = shown[from], there = shown[to]; if (item && there) send({ type: "move", id: item.id, from: settled.indexOf(item), to: settled.indexOf(there) }); } });
+  const order = useReorder<HTMLUListElement>({ keys: shown.map(({ id }) => id), name: (at) => shown[at]?.text ?? "", onMove: (from, to) => { const item = shown[from], there = shown[to]; if (item && there) send({ type: "move", id: item.id, from: settled.indexOf(item), to: settled.indexOf(there) }); } });
 
   useEffect(() => {
     const target = wanted.current;

@@ -34,7 +34,7 @@ export { LinkBanner, PairingCard, RemotePanel, type LinkBannerProps, type Pairin
 // 额度、资源与上下文切换
 export { AccountCard, LimitBoard, LimitMeter, LimitNotice, ResourcePanel, useLimitLines, type AccountHandlers, type LimitBoardProps, type LimitChoice, type LimitLine, type LimitMeterProps, type LimitNoticeProps, type ResourceData, type ResourcePanelProps } from "./limits/Limits.tsx";
 export { RelayDialog, RelayPanel, type RelayDialogProps, type RelayItem, type RelayNext, type RelayPanelProps, type RelayStep, type RelayWay } from "./switching/Relay.tsx";
-export { CarryList, SwitchDialog, SwitchForm, type CarryListProps, type SwitchDialogProps, type SwitchFormProps, type SwitchRequest, type SwitchTarget } from "./switching/Switch.tsx";
+export { CarryList, SwitchDialog, SwitchForm, type CarryListProps, type CarryMiss, type SwitchDialogProps, type SwitchFormProps, type SwitchRequest, type SwitchTarget } from "./switching/Switch.tsx";
 
 // 编队与质量
 export { BatonTrack, CrewBoard, type BatonTrackProps, type CrewBoardProps, type CrewWork } from "./crew/Crew.tsx";

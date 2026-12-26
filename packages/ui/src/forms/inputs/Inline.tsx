@@ -34,7 +34,7 @@ const stemOf = (name: string) => { const dot = name.lastIndexOf("."); return dot
 /** 就地改字，打开着的那一刻。回车保存，Esc 放弃，点到别处时能保存就保存。 */
 export function InlineField({ value, label, onCommit, onClose, check, warn, stem, allowEmpty, fresh, placeholder, maxLength = 200, className, style, ref }: InlineFieldProps) {
   const [text, setText] = useState(value), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string>(), [tried, setTried] = useState(false);
-  const box = useRef<HTMLInputElement>(null), done = useRef(false), round = useRef(0), note = useId();
+  const box = useRef<HTMLInputElement>(null), done = useRef(false), refused = useRef(false), round = useRef(0), note = useId();
   const next = text.trim(), changed = fresh || next !== value, wrong = changed ? check?.(next) : undefined, problem = failed ?? (tried ? wrong : undefined), said = problem ?? (changed ? warn?.(next) : undefined);
   useLayoutEffect(() => {
     const node = box.current;
@@ -48,14 +48,17 @@ export function InlineField({ value, label, onCommit, onClose, check, warn, stem
     if (done.current || busy) return;
     if (!changed || !next && !allowEmpty) { close(byKey, false); return; }
     if (wrong) { if (byKey) setTried(true); else close(false, false); return; }
+    // 同一个名字刚被拒过，点到别处不再交一遍。
+    if (refused.current && !byKey) return;
     setBusy(true);
     try {
       if (await onCommit(next) !== false) { close(byKey, true); return; }
     } catch (reason) {
       setFailed(reason instanceof Error ? reason.message : String(reason));
     }
+    // 焦点不去动：按回车的本来就在框里，点到别处的已经在做别的事。
+    refused.current = true;
     setBusy(false);
-    box.current?.focus({ preventScroll: true });
   };
   const press = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
@@ -75,7 +78,7 @@ export function InlineField({ value, label, onCommit, onClose, check, warn, stem
       {/* 与文字同一格，宽度跟着内容走，不会跳 */}
       <span className="du-forms-inline-size" aria-hidden="true">{text || placeholder || " "}</span>
       <input ref={box} value={text} aria-label={label} aria-invalid={problem ? true : undefined} aria-describedby={said ? note : undefined} placeholder={placeholder} maxLength={maxLength} readOnly={busy} spellCheck={false} autoComplete="off"
-        onChange={(event) => { setText(event.target.value); setFailed(undefined); setTried(true); }} onBlur={() => void finish(false)} onKeyDown={press} />
+        onChange={(event) => { refused.current = false; setText(event.target.value); setFailed(undefined); setTried(true); }} onBlur={() => void finish(false)} onKeyDown={press} />
       {busy && <Spinner size="xs" />}
       {said && <span id={note} role={problem ? "alert" : "status"} data-tone={problem ? "danger" : "warning"} className="du-forms-inline-note">{said}</span>}
     </span>

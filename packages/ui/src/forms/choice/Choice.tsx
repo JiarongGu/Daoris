@@ -33,7 +33,7 @@ export interface CheckboxProps extends ControlProps, Pick<RootProps, "className"
 }
 
 export function Checkbox(props: CheckboxProps) {
-  const { checked, defaultChecked = false, onChange, mixed = false, label, disabledReason, description = disabledReason, name, value, className, ref, ...rest } = props;
+  const { checked, defaultChecked = false, onChange, mixed = false, label, disabledReason, description: about_, name, value, className, ref, ...rest } = props, description = disabledReason ?? about_;
   const about = useId(), shift = useRef(false);
   const control = useControl({
     ...rest, disabled: disabledReason ? true : rest.disabled, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,
@@ -83,7 +83,7 @@ export interface SwitchProps extends ControlProps, RootProps<HTMLLabelElement> {
 
 /** 拨一下就生效的开关。要一起提交的用 Checkbox。 */
 export function Switch(props: SwitchProps) {
-  const { checked, defaultChecked = false, onChange: onCheckedChange, label, icon, disabledReason, description = disabledReason, side, className, ...rest } = props;
+  const { checked, defaultChecked = false, onChange: onCheckedChange, label, icon, disabledReason, description: about_, side, className, ...rest } = props, description = disabledReason ?? about_;
   const about = useId();
   const control = useControl({
     ...rest, disabled: disabledReason ? true : rest.disabled, "aria-describedby": [rest["aria-describedby"], description ? about : ""].filter(Boolean).join(" ") || undefined,

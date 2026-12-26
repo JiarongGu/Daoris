@@ -261,6 +261,7 @@ export function Portal({ from, container, open, className, children }: {
     <div {...sealed} ref={host} popover={within ? undefined : "manual"} className={"du-navigation-scope du-navigation-host" + (className ? " " + className : "")} data-du-nav-host="" data-theme={theme} inert={!open}
       data-within={container ? "" : undefined}
       // What is inside had the key first. The panel this one was written in comes after, and must not take the same key for its own.
-      onKeyDown={event => { if (escaped(event.nativeEvent) || !event.ctrlKey && !event.metaKey) event.stopPropagation(); }}>{children}</div>,
+      // A letter with Alt goes on to the menu bar.
+      onKeyDown={event => { if (escaped(event.nativeEvent) || !event.ctrlKey && !event.metaKey && !(event.altKey && event.key.length === 1)) event.stopPropagation(); }}>{children}</div>,
     within ?? place.into);
 }

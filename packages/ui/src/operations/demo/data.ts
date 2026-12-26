@@ -228,7 +228,7 @@ export const carryPlans: Record<number, CarryPlan> = { 260_000: {}, 60_000: brie
 
 export const switchTargets: SwitchTarget[] = [
   { who: critic, window: 400_000, room: 320_000, limit: "clear", description: "装得下全部，额度也宽裕", recommended: true }, { who: writer, window: 120_000, room: 96_000, plan: brief, limit: "clear", description: "要把对话和输出压成摘要" },
-  { who: site, window: 60_000, room: 48_000, plan: { ...brief, old: "leave" }, limit: "unknown", description: "只装得下要紧的" }, { who: money, window: 200_000, limit: "spent", blocked: "额度用完了，47 分钟后恢复" },
+  { who: site, window: 60_000, room: 48_000, plan: { ...brief, old: "leave" }, limit: "unknown", description: "只装得下要紧的", misses: [{ id: "shots", label: "对话里的两张截图", description: "这个型号看不了图" }] }, { who: money, window: 200_000, limit: "spent", blocked: "额度用完了，47 分钟后恢复" },
 ];
 
 /** 每个去处检查出来的事。 */

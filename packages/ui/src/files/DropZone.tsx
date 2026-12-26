@@ -41,7 +41,7 @@ export interface FileRules {
   maxFiles?: number;
   /** 已经有几个了。 */
   already?: number;
-  /** 已有的名字，用来认出重复。 */
+  /** 已有的名字。给了，同名的就不收，一起放进来的几个之间也算；同名也要的不给。 */
   taken?: readonly string[];
   allowFolders?: boolean;
   validate?: (file: File) => string | null;
@@ -50,7 +50,7 @@ export interface FileRules {
 /** 逐个检查，说清楚哪个为什么不收。只看名字、类型和大小，不读内容。 */
 export function sortIntake(w: FileWords, files: readonly File[], folders: readonly string[], rules: FileRules): FileIntake {
   const intake: FileIntake = { accepted: [], folders: rules.allowFolders ? [...folders] : [], rejected: [] };
-  const seen = new Set((rules.taken ?? []).map((name) => name.toLocaleLowerCase()));
+  const seen = rules.taken && new Set(rules.taken.map((name) => name.toLocaleLowerCase()));
   const refuse = (file: File, reason: RejectReason, message: string) => intake.rejected.push({ name: file.name, reason, message, file });
   if (!rules.allowFolders) for (const name of folders) intake.rejected.push({ name, reason: "folder", message: w.noFolders });
   for (const file of files) {
@@ -59,11 +59,11 @@ export function sortIntake(w: FileWords, files: readonly File[], folders: readon
     if (why === "type") refuse(file, why, w.onlyKinds(describeAccept(w, rules.accept)));
     else if (why === "empty") refuse(file, why, w.emptyFile);
     else if (why === "size") refuse(file, why, w.tooBig(formatBytes(file.size), formatBytes(rules.maxSize)));
-    else if (seen.has(file.name.toLocaleLowerCase())) refuse(file, "duplicate", w.nameTaken);
+    else if (seen?.has(file.name.toLocaleLowerCase())) refuse(file, "duplicate", w.nameTaken);
     else if (own) refuse(file, "custom", own);
     else if (rules.maxFiles !== undefined && (rules.already ?? 0) + intake.accepted.length >= rules.maxFiles) refuse(file, "count", w.atMostHere(rules.maxFiles));
     else {
-      seen.add(file.name.toLocaleLowerCase());
+      seen?.add(file.name.toLocaleLowerCase());
       intake.accepted.push(file);
     }
   }

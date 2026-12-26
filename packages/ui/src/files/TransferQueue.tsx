@@ -172,7 +172,7 @@ export function TransferQueue(props: TransferQueueProps) {
   };
 
   const sortable = onReorder !== undefined && queue.length > 1;
-  const order = useReorder<HTMLOListElement>({ count: shown.length, name: (at) => shown[at]?.name ?? "", movable: (at) => shown[at]?.state === "queued", onMove: (from, to) => { const one = shown[from], there = shown[to]; if (one && there) reorder(one.id, to > from ? after(queue, there.id) : there.id); } });
+  const order = useReorder<HTMLOListElement>({ keys: shown.map(({ id }) => id), name: (at) => shown[at]?.name ?? "", movable: (at) => shown[at]?.state === "queued", onMove: (from, to) => { const one = shown[from], there = shown[to]; if (one && there) reorder(one.id, to > from ? after(queue, there.id) : there.id); } });
 
   /* 上下键在各行之间走；Alt 加上下把排队的往前往后挪。 */
   const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {

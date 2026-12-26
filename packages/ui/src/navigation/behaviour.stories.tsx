@@ -3,7 +3,7 @@ import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { Button } from "../foundation/Button.tsx";
 import { TextField } from "../forms/index.ts";
-import { ConfirmDialog, ContextMenu, Dialog, List, Menu, MenuButton, NavigationProvider, Popover, TabStrip, Tree, type MenuEntryList, type TreeNode } from "./index.ts";
+import { ConfirmDialog, ContextMenu, Dialog, List, Menu, MenuAt, Menubar, MenubarMenu, MenuButton, NavigationProvider, Popover, TabStrip, Tree, type MenuEntryList, type TreeNode } from "./index.ts";
 
 export default { title: "组织/导航与浮层/行为", decorators: [(Story) => <NavigationProvider><Story /></NavigationProvider>] } satisfies Meta;
 type Story = StoryObj;
@@ -196,5 +196,57 @@ export const 长列表只画看得见的: Story = {
     list.scrollTop = 4000;
     await waitFor(() => expect(canvas.queryByRole("option", { name: /第 1 条/ })).toBeNull());
     await expect(canvas.getByText("早些")).toBeVisible();
+  },
+};
+
+export const 忙着时打不开菜单: Story = {
+  render: () => <MenuButton label="更多" busy entries={entries} />,
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole("button", { name: "更多" });
+    await userEvent.click(button);
+    button.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(page.queryByRole("menu")).toBeNull();
+  },
+};
+
+function Beside() {
+  const [at, setAt] = useState<Element | null>(null);
+  return <><Button onClick={(event) => setAt(event.currentTarget)}>更多</Button><MenuAt at={at} label="更多" entries={entries} onClose={() => setAt(null)} /></>;
+}
+
+export const 再按一次按钮就收起: Story = {
+  render: () => <Beside />,
+  play: async ({ canvas, userEvent }) => {
+    const more = canvas.getByRole("button", { name: "更多" });
+    await userEvent.click(more);
+    await page.findByRole("menu");
+    await userEvent.click(more);
+    await waitFor(() => expect(page.queryByRole("menu")).toBeNull());
+    await userEvent.click(more);
+    await page.findByRole("menu");
+  },
+};
+
+export const 菜单栏用字母换: Story = {
+  render: () => <Menubar label="菜单栏"><MenubarMenu label="文件" letter="f" entries={[{ id: "new", label: "新建" }]} /><MenubarMenu label="编辑" letter="e" entries={[{ id: "copy", label: "复制" }]} /></Menubar>,
+  play: async ({ userEvent }) => {
+    await userEvent.keyboard("{Alt>}f{/Alt}");
+    await waitFor(() => expect(page.getByRole("menuitem", { name: "新建" })).toHaveFocus());
+    await userEvent.keyboard("{Alt>}e{/Alt}");
+    await waitFor(() => expect(page.getByRole("menuitem", { name: "复制" })).toHaveFocus());
+    await waitFor(() => expect(page.queryByRole("menuitem", { name: "新建" })).toBeNull());
+  },
+};
+
+export const 气泡外面不套焦点框: Story = {
+  render: () => <Popover label="说明" trigger={<Button>说明</Button>}><p>没有能按的</p></Popover>,
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("button", { name: "说明" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const panel = await page.findByRole("dialog", { name: "说明" });
+    await waitFor(() => expect(panel).toHaveFocus());
+    await expect(getComputedStyle(panel).outlineStyle).toBe("none");
   },
 };

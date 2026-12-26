@@ -38,7 +38,7 @@ export interface CommentComposerProps extends Omit<FormHTMLAttributes<HTMLFormEl
 
 const nobody: readonly Person[] = [];
 
-/** 写批注、回复和建议的小输入框。Ctrl 加回车发出，Escape 收起。 */
+/** 写批注、回复和建议的小输入框。Ctrl 加回车发出，Escape 收起。写了字的不因为一次 Escape 丢掉，要按取消。 */
 export function CommentComposer({
   onSubmit, onCancel, value, onChange, initial = "", placeholder, submitLabel, autoFocus, folded, allowEmpty, blocked, children, people = nobody, sendKey = "mod+enter", end, className, ref, ...rest
 }: CommentComposerProps) {
@@ -82,7 +82,7 @@ export function CommentComposer({
         onKeyDown={(event) => {
           if (isComposing(event) || mention.press(event)) return;
           if (event.key === "Enter" && (commandKey(event) || (sendKey === "enter" && !event.shiftKey))) { event.preventDefault(); submit(); }
-          else if (event.key === "Escape" && (onCancel || folded)) { event.preventDefault(); event.stopPropagation(); cancel(); if (folded) field.current?.blur(); }
+          else if (event.key === "Escape" && (onCancel || folded)) { event.preventDefault(); event.stopPropagation(); if (text.trim() === initial.trim() || !text.trim()) cancel(); if (folded) field.current?.blur(); }
         }} />
       {mention.list}
       {shown && children}

@@ -215,6 +215,9 @@ export interface AttachmentEditorProps extends ControlProps, Pick<FileRules, "ac
   onPause?: ((id: string) => void) | undefined;
 }
 
+/** 就是同一个文件。同名的不算：贴进来的截图都叫 image.png。 */
+const sameFile = (one: Blob | undefined, other: File) => one instanceof File && one.name === other.name && one.size === other.size && one.lastModified === other.lastModified;
+
 /** 打开着的是哪一个、在看还是在改 */
 type Shown = { id: string; mode: "view" | "edit" } | null;
 
@@ -224,14 +227,14 @@ export function AttachmentEditor({ items, layout = "list", accept, maxSize, maxF
   const control = useControl(rest);
   const [shown, setShown] = useState<Shown>(null);
   const still = control.disabled || control.readOnly, open = items.find((one) => one.id === shown?.id);
-  const order = useReorder({ count: items.length, grid: layout === "grid", disabled: still || !onMove, name: (at) => items[at]?.name ?? "", onMove: (from, to) => onMove?.(from, to) });
+  const order = useReorder({ keys: items.map(({ id }) => id), grid: layout === "grid", disabled: still || !onMove, name: (at) => items[at]?.name ?? "", onMove: (from, to) => onMove?.(from, to) });
   const editable = (item: Attachment) => !still && !!onReplace && canEdit(item);
   const close = () => setShown(null);
 
   return (
     <div style={style} ref={ref} {...control.region} role="group" className={cx("du-forms-attach", className)} data-size={control.size} data-tone={control.tone}>
       {!still && onAdd && (
-        <DropZone variant={items.length ? "strip" : "panel"} accept={accept} maxSize={maxSize} maxFiles={maxFiles} already={items.length} taken={items.map((item) => item.name)} multiple={maxFiles !== 1}
+        <DropZone variant={items.length ? "strip" : "panel"} accept={accept} maxSize={maxSize} maxFiles={maxFiles} already={items.length} validate={(file) => (items.some((item) => sameFile(item.file, file)) ? words.tokenRepeated(file.name) : null)} multiple={maxFiles !== 1}
           onFiles={({ accepted }) => { if (accepted.length) onAdd(accepted); }} />
       )}
       {items.length ? (

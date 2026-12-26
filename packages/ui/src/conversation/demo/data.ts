@@ -48,7 +48,7 @@ export const handoff: HandoffData = {
   outcome: "合计 **1,940 元**，另付押金 800 元。摊位都在室内，不用租雨棚，比去年少花 1,520 元。",
 };
 export const targets: SwitchTarget[] = [
-  { who: money, description: "上次的预算是他做的", recommended: true }, { who: critic, description: "没有参与过，适合复核" }, { who: site, description: "约 6 分钟后有空" }, { who: writer },
+  { who: money, description: "上次的预算是他做的", recommended: true }, { who: critic, description: "没有参与过，适合复核", misses: [{ id: "aside", label: "你和算筹单独说的话", description: "不在这段对话里" }] }, { who: site, description: "约 6 分钟后有空" }, { who: writer },
   { who: { id: "far", name: "远山", role: "资料", maker: "Meadow", model: "Mist", tone: 4 }, blocked: "额度用完了，14:00 恢复" }, { who: { id: "echo", name: "回声", role: "语音", maker: "Brook", model: "Spring", tone: 5 }, blocked: "这台电脑上没有装" },
   { who: { id: "snow", name: "初雪", role: "翻译", maker: "Grove", model: "Frost", tone: 6 } },
 ];

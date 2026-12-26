@@ -31,6 +31,8 @@
     animation: var(--du-motion-rise);
     --du-behind: var(--du-raised);
   }
+  /* 焦点先落在整块上时不画框：它刚打开，人知道自己在哪。 */
+  .du-foundation-float:focus-visible { outline: none; }
   :where(.du-foundation-float)[data-side="bottom"] { --du-from: 0 -4px; }
   :where(.du-foundation-float)[data-side="top"] { --du-from: 0 4px; }
   :where(.du-foundation-float)[data-side="right"] { --du-from: -4px 0; }

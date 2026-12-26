@@ -35,7 +35,7 @@ export const SwitchMark = ({ checked, busy, children }: { checked: boolean; busy
   </span>
 );
 
-export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-label" | "disabled">, RootProps<HTMLSpanElement> {
+export interface PickMarkProps extends Pick<CheckInputProps, "checked" | "aria-label" | "disabled" | "tabIndex">, RootProps<HTMLSpanElement> {
   /** 平时露着的：图标、头像。 */
   children: ComponentPropsWithRef<"span">["children"];
   /** shift 是按住 Shift 点的，列表据此连选一段。 */

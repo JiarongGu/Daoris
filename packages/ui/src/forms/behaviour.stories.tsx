@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Checkbox, Combobox, Field, InlineEdit, MultiSelect, NumberField, PasswordField, PinField, RadioGroup, SearchField, Select, Slider, Switch, TextField, TokenField } from "./index.ts";
+import { AttachmentEditor, Checkbox, Combobox, Field, InlineEdit, MultiSelect, NumberField, PasswordField, PinField, RadioGroup, SearchField, Select, Slider, Switch, TextField, TokenField } from "./index.ts";
 
 export default { title: "分子/行为" } satisfies Meta;
 type Story = StoryObj;
@@ -205,5 +205,48 @@ export const 就地改名: Story = {
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("不要{Escape}");
     await expect(canvas.getByRole("button", { name: /编辑名字/ })).toHaveTextContent("秋季计划");
+  },
+};
+
+export const 改名被拒不缠人: Story = {
+  render: () => <><InlineEdit value="旧名字" label="名字" onCommit={(next) => { commit(next); return Promise.reject(new Error("改名没成功")); }} /><input aria-label="别的框" /></>,
+  play: async ({ canvas, userEvent }) => {
+    commit.mockClear();
+    await userEvent.click(canvas.getByRole("button", { name: /编辑名字/ }));
+    await userEvent.keyboard("新名字{Enter}");
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("改名没成功");
+    const other = canvas.getByRole("textbox", { name: "别的框" }), name = canvas.getByRole("textbox", { name: "名字" });
+    await userEvent.click(other);
+    await userEvent.keyboard("打在别处");
+    await expect(other).toHaveValue("打在别处");
+    await expect(name).toHaveValue("新名字");
+    await expect(commit).toHaveBeenCalledTimes(1);
+    // 点别处时才交出去、又被拒的，也不把焦点抢回来
+    await userEvent.clear(name);
+    await userEvent.type(name, "再换一个");
+    await userEvent.click(other);
+    await waitFor(() => expect(commit).toHaveBeenLastCalledWith("再换一个"));
+    await expect(await canvas.findByRole("alert")).toBeVisible();
+    await expect(other).toHaveFocus();
+  },
+};
+
+export const 不能用的原因总看得到: Story = {
+  render: () => <><Switch label="允许联网" description="能打开外面的网页" disabledReason="这台机器不让联网" /><Checkbox label="记住我" description="三十天" disabledReason="先登录" /></>,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("switch", { name: /允许联网/ })).toHaveAccessibleDescription("这台机器不让联网");
+    await expect(canvas.getByRole("checkbox", { name: /记住我/ })).toHaveAccessibleDescription("先登录");
+  },
+};
+
+export const 同名的附件都收: Story = {
+  render: () => <AttachmentEditor items={[{ id: "1", name: "image.png", size: 10, type: "image/png", kind: "image" }]} onAdd={commit} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    commit.mockClear();
+    await userEvent.click(canvas.getByRole("button", { name: /选文件|浏览|选择/ }));
+    const shot = (text: string) => new File([text], "image.png", { type: "image/png" });
+    await userEvent.upload(canvasElement.querySelector<HTMLInputElement>("input[type=file]") ?? document.querySelector<HTMLInputElement>("input[type=file]")!, [shot("第二张"), shot("第三张，不一样")]);
+    await waitFor(() => expect(commit).toHaveBeenCalled());
+    await expect(commit.mock.lastCall![0]).toHaveLength(2);
   },
 };
