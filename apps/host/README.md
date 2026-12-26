@@ -29,7 +29,7 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | `agentSession.history`、`list` | `sessionId`，可省的 `limit`；无 | 看以前的内容，不写 `limit` 时是最近 40 条；列出会话 |
 | `agentSession.keepWaiting` | `sessionId`、`turnItemId`、`resetsAt`、`on` | 用完了在等的会话，`on` 为 `false` 时到点也不自己接着做，为 `true` 时恢复。前三样从 `agentSession.status` 里来 |
 | `agentSession.rewindCheckpoint` | `sessionId`、`itemId` | 退到这句话之前，会动哪些文件，见[退回](#退回和删除) |
-| `agentSession.rewind` | `sessionId`、`itemId`，可省的 `restoreFiles`、`seen` | 退回 |
+| `agentSession.rewind` | `sessionId`、`itemId`，可省的 `restoreFiles`、`seen` | 退回。文件一起退的，答里的 `filesRestored` 说退成没有 |
 | `agentSession.delete` | `sessionId` | 删掉会话，连它的回退点 |
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
@@ -179,16 +179,18 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 文件要先看再退：
 
-1. `agentSession.rewindCheckpoint` 答 `files`，每个有 `path` 和 `change`：`overwritten` 改回去，`deleted` 删掉，`brought back` 找回来。人在这之后自己改的也在里面。退不了时 `canRestoreFiles` 是 `false`，`reason` 说为什么，例如 `non-git`、`no-checkpoint`、`workspace-busy`。
+1. `agentSession.rewindCheckpoint` 答 `files`，每个有 `path` 和 `change`：`overwritten` 改回去，`deleted` 删掉，`brought back` 找回来。人在这之后自己改的也在里面。`path` 从工作区算起；工作区是仓库里的一个子目录时，只退这个子目录。退不了时 `canRestoreFiles` 是 `false`，`reason` 说为什么，例如 `non-git`、`no-checkpoint`、`workspace-busy`。
 2. `agentSession.rewind` 带上它答的 `seen`。从看过到现在，文件又变了就不退，要重新看。
 
-被盖掉的还找得回来：看的时候会把当时的样子存成 `refs/orca/checkpoints/<会话>/now`，`git show <这个引用>:<文件>` 就能看，下一次看才换掉。git 忽略的文件不存也不动，也不列出来。分支和暂存区不变。Codex 很早以前开的对话退不了，会说明原因。
+对话先退，文件后退，照 Orca 的做法。所以会有对话退了、文件没退成的时候，例如有个文件被别的程序占着，工作区里有目录链接，或者子模块里有新的提交。这时答的 `filesRestored` 是 `false`，这句话也不能再退一次，窗口要把它说出来。文件还是退之前的样子，除非答里还有 `filesPartlyRestored`：那是可能只退了一部分，`folder` 是哪个目录，`backupDir` 是原来那些文件的备份。想要的那一版还在这一轮的点里，用下面的命令找到它，再用 `git restore --source=<引用> -- <文件>` 拿回来。
+
+被盖掉的还找得回来：看的时候会把当时的样子存成 `refs/orca/checkpoints/<会话>/now`，在工作区里用 `git show <这个引用>:./<文件>` 就能看，下一次看才换掉。git 忽略的文件不存也不动，也不列出来。工作区里另外的 git 仓库也一样，除非是子模块。分支和暂存区不变。Codex 很早以前开的对话退不了，会说明原因。
 
 点存成 `refs/orca/checkpoints/<会话>/turn-<轮>` 这样的引用，两段都是哈希，`<会话>` 是会话号的 SHA-256 的前 24 位。平常的 `git push` 不会推出去。不是 git 仓库的目录不存。每个会话留最近的 30 个，再多就删最旧的，删会话时一起删。
 
 ```powershell
-git for-each-ref refs/orca/checkpoints        # 看有哪些。git log --all 里也看得见
-git update-ref -d <引用的全名>                 # 删一个
+git for-each-ref --sort=-creatordate refs/orca/checkpoints   # 看有哪些，新的在前。git log --all 里也看得见
+git update-ref -d <引用的全名>                                # 删一个
 git for-each-ref --format='%(refname)' refs/orca/checkpoints | ForEach-Object { git update-ref -d $_ }   # 全删
 ```
 

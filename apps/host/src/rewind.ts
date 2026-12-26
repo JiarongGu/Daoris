@@ -35,7 +35,8 @@ export async function previewRewind(host: ConversationHost, sessionId: string, i
   for (const repository of [cwd, ...(await listPopulatedSubmodules({ cwd, wslDistro }))]) {
     const git = async (...args: string[]) => (await runCheckpointGit({ cwd: repository, wslDistro }, args)).stdout
     seen.push((await git('rev-parse', `${now}^{tree}`)).trim())
-    const told = (await git('diff-tree', '-r', '--no-renames', '--name-status', '-z', now, checkpointRef)).split('\0')
+    // The workspace may be a folder inside a repository. Orca puts back only what is in it.
+    const told = (await git('diff-tree', '-r', '--relative', '--no-renames', '--name-status', '-z', now, checkpointRef)).split('\0')
     const inside = relative(cwd, repository).replaceAll('\\', '/')
     for (let at = 0; at + 1 < told.length; at += 2) {
       files.push({ path: inside ? `${inside}/${told[at + 1]}` : told[at + 1]!, change: CHANGES[told[at]!] ?? 'overwritten' })
