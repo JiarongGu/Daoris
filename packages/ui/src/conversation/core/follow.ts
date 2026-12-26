@@ -153,8 +153,8 @@ export function useFollow(scroller: RefObject<HTMLElement | null>, content: RefO
       if (now.led) { now.top = view.scrollTop; now.height = view.scrollHeight; setAway(leftOf(view) > far); return; }
       // Where the view was put by itself is not where the reader went, and the line it was put there for stays the one to keep.
       const own = !now.following && view.scrollTop === now.top;
-      // A view that went up because the content became shorter was not moved by the reader.
-      if (view.scrollTop < now.top - 1 && view.scrollHeight >= now.height && performance.now() >= now.glide) set(false);
+      // A view that went up because the content became shorter was not moved by the reader, nor one that became taller and still stands at the foot.
+      if (view.scrollTop < now.top - 1 && view.scrollHeight >= now.height && leftOf(view) > 1 && performance.now() >= now.glide) set(false);
       else if (nearEnd(view) && view.scrollTop > now.top) set(true);
       now.top = view.scrollTop;
       now.height = view.scrollHeight;

@@ -55,6 +55,32 @@ export const 在底部就跟着往下写: Story = {
   },
 };
 
+export const 下面的输入栏变高变矮还跟着: Story = {
+  render: () => <Talk start={past("旧话", 1)} />,
+  play: async ({ canvas, canvasElement }) => {
+    const room = view(canvasElement), box = room.closest<HTMLElement>("[style*='height: 480px']")!;
+    await waitFor(() => expect(left(room)).toBeLessThan(2));
+    // 刚说的话停在顶上，下面空着等回答
+    turn((now) => [...now, said("asked", me, "再算一遍")]);
+    await canvas.findByText("再算一遍");
+    await waitFor(() => expect(left(room)).toBeLessThan(2), { timeout: 3000 });
+    // 刚发出去的那一下平滑滚动，过一会儿才算完
+    await new Promise((done) => setTimeout(done, 1000));
+    follows.mockClear();
+    for (const height of [430, 480]) {
+      box.style.height = `${height}px`;
+      // 变高时浏览器当场把位置压回能到的地方，还可能赶在别的事之前就报一次滚动。那不是人往上翻
+      if (height > 430) await expect(left(room)).toBe(0);
+      room.dispatchEvent(new Event("scroll"));
+      await new Promise((done) => setTimeout(done, 60));
+    }
+    write("new", paragraphs(12), "streaming");
+    await canvas.findByText(/写到第 11 段/);
+    await waitFor(() => expect(left(room)).toBeLessThan(2), { timeout: 3000 });
+    await expect(follows).not.toHaveBeenCalledWith(false);
+  },
+};
+
 export const 边写边出: Story = {
   render: () => <Talk start={past("旧话", 1)} />,
   play: async ({ canvas, canvasElement }) => {
