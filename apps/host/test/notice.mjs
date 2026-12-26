@@ -14,10 +14,8 @@ export default async function atWork(words) {
   const { agent, heard, model, tools, usedUp, write, mayRun, tool } = words
   did({ agent, heard, model, tools })
   const time = ++heardTimes
-  if (usedUp()) {
-    write('Let me see.')
-    return { usedUp: true }
-  }
+  const cut = () => (write('Let me see.'), { usedUp: true })
+  if (usedUp()) return cut()
   const last = heard.split('\n\n').at(-1)
   if (/asks you: Is Saturday/.test(heard)) return write('Yes, the 3rd.')
   if (/yours to decide/.test(heard)) return write('Everybody in the house will see it, so I would rather leave it to them.')
@@ -39,6 +37,7 @@ export default async function atWork(words) {
   if (/Ask Kai when/.test(last)) {
     let [asked, kept] = await Promise.all([tool('ask_colleague', WHEN), tool('remember', { text: 'We eat at home.', whose: 'project' })])
     did({ both: [asked, kept] })
+    if (usedUp()) return cut()
     while (/still working/.test(asked)) {
       await delay(1000)
       if (time !== heardTimes) return delay(60_000, undefined, { ref: false })

@@ -168,6 +168,23 @@ describe('an account used up in the middle of a turn', { concurrency: true, time
     await host.close()
   })
 
+  // Orca does not go on with a turn once something was said after it. The words are on their way as the limit ends it.
+  for (const agent of ['claude', 'codex']) test(`${agent}: used up just as the person speaks, it is not told as a failure`, async (t) => {
+    const { at, host, wren, kai, role, dinner, log } = await house(t, `speaks-${agent}`)
+    for (const email of [ONE, TWO]) await addAccount(host, at, agent, email)
+    const { id: room, seats } = await host.call('room.open', { project: dinner, seats: [{ companion: wren, role: await role(agent) }, { companion: kai, role: await role('grok') }] })
+    const say = (text: string) => host.call('room.say', { room, text, to: [seatOf(seats, 'Wren')] })
+    const heard = (what: RegExp) => log().filter((one) => what.test(one.heard)).length
+    await say('Ask Kai when we eat, and remember where.')
+    await until('Kai to be asked', () => heard(/Wren asks you/))
+    limit(at, { [ONE]: Date.now() + HOUR })
+    await say('Everybody brings a dish.')
+    await said(host, room, /Dinner on Saturday/)
+    assert.deepEqual(failures(host), [])
+    assert.deepEqual([heard(/brings a dish\.$/), heard(/Wren asks you/)], [1, 1])
+    await host.close()
+  })
+
   for (const agent of ['claude', 'codex']) test(`${agent}: the room sees until when it waits, also after the host was killed, and then hears the answer`, async (t) => {
     let free = 0
     const { open, host: first, room, log } = await begin(t, 'waits', agent, () => ({ [ONE]: (free = Date.now() + 20_000), [TWO]: free + HOUR }))

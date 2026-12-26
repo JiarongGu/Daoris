@@ -172,6 +172,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         .catch(missed)
         .finally(() => {
           busy--
+          limited?.judge()
           settle()
         })
     }
@@ -302,7 +303,11 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         const goesOn = await conversations.goesOn(sessionId, itemId)
         if (limited !== here || ended || turn.signal.aborted || goesOn === 'now') return
         if (goesOn === 'later') return say(said ?? null)
+        // Orca does not go on with it where the agent was told something since, and that stands for what the limit left
+        // unanswered. While it is on its way nothing can be said yet: this is asked again once it is there.
+        if (busy) return
         here.leave()
+        if (told.length) return settle()
         await pass(new Error(why))
       }
       unfollow = conversations.onStatus(({ sessionId: of, status, usageLimitContinue: wait }) => {
