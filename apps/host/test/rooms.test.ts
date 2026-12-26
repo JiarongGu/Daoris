@@ -251,9 +251,10 @@ describe('leave to write a file', { concurrency: true, timeout: 60_000 }, () => 
 })
 
 describe('in the middle of a turn', { concurrency: true, timeout: 60_000 }, () => {
-  test('the person is heard at once, and what an agent asks a colleague and remembers is not cut off by it', async (t) => {
-    const { at, host, wren, kai, role, dinner, log } = await house(t, 'own-tools')
-    const own = await role('claude')
+  // Claude drops its work to hear them, and Codex hears them only once it comes to its next step.
+  for (const agent of ['claude', 'codex']) test(`${agent}: the person is heard at once, and what it asks a colleague and remembers is not cut off by it`, async (t) => {
+    const { at, host, wren, kai, role, dinner, log } = await house(t, `own-tools-${agent}`)
+    const own = await role(agent)
     const { id: room, seats } = await host.call('room.open', { project: dinner, seats: [{ companion: wren, role: own }, { companion: kai, role: own }] })
     const say = (text: string) => host.call('room.say', { room, text, to: [seatOf(seats, 'Wren')] })
     const heard = (what: RegExp) => log().filter((one) => what.test(one.heard?.split('\n\n').at(-1)))

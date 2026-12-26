@@ -7,10 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 const did = (what) => appendFileSync(process.env.STAND_IN_LOG, `${JSON.stringify(what)}\n`)
 
 const WHEN = { colleague: 'Kai', question: 'When do we eat?' }
+/** How often it was told something. It goes on with what it heard last. */
+let heardTimes = 0
 
 export default async function atWork(words) {
   const { agent, heard, model, tools, usedUp, write, mayRun, tool } = words
   did({ agent, heard, model, tools })
+  const time = ++heardTimes
   if (usedUp()) {
     write('Let me see.')
     return { usedUp: true }
@@ -31,11 +34,17 @@ export default async function atWork(words) {
   const [, lines, beside] = /Write (\d+) lines(?: beside a (\w+))?/.exec(last) ?? []
   if (lines) return write((await words.mayWrite(join(process.cwd(), 'notice.txt'), 'Dinner for everybody.\n'.repeat(lines), beside)) ? 'Written.' : 'Not written.')
 
-  // Two tools of its own at once, the first of which waits for Kai. Then it thinks, so that words find it at neither.
+  // Two tools of its own at once, the first of which waits for Kai. As long as it is told to, it asks on in the same words, and
+  // thinks for a while before each time.
   if (/Ask Kai when/.test(last)) {
-    const both = [tool('ask_colleague', WHEN), tool('remember', { text: 'We eat at home.', whose: 'project' })]
-    did({ both: await Promise.all(both) })
-    return delay(60_000, undefined, { ref: false })
+    let [asked, kept] = await Promise.all([tool('ask_colleague', WHEN), tool('remember', { text: 'We eat at home.', whose: 'project' })])
+    did({ both: [asked, kept] })
+    while (/still working/.test(asked)) {
+      await delay(1000)
+      if (time !== heardTimes) return delay(60_000, undefined, { ref: false })
+      asked = await tool('ask_colleague', WHEN)
+    }
+    return write(asked)
   }
   if (/asks you: When do we eat/.test(heard)) {
     while (!existsSync(process.env.STAND_IN_GO)) await delay(10)

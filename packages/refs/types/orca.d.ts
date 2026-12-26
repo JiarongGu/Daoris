@@ -61,7 +61,15 @@ export type ItemBody =
 /** Rows of one turn share its id. */
 export type Item = { itemId: string; revision: number; body: ItemBody; turnScope?: { turnItemId?: string } }
 /** What became of one thing sent. */
-export type Submission = { clientMessageId: string; payloadFingerprint: string; dispatchState: string }
+export type Submission = {
+  clientMessageId: string
+  payloadFingerprint: string
+  dispatchState: string
+  /** What it was sent as, where it had to wait in the queue first. */
+  queuedMessageId?: string
+  /** When Orca gave it to the agent, which may read it later. */
+  handedOverAt?: number
+}
 export type Journal = { items: readonly Item[]; submissions: readonly Submission[] }
 /** What is new, and what is gone since the last. */
 type Rows = Journal & { removedItemIds: readonly string[] }
@@ -107,12 +115,17 @@ export type StatusEvent =
 export type Model = { id: string; label: string; description?: string; isDefault: boolean }
 export type ModelList = { origin: 'unknown' } | { origin: 'live-session' | 'probe'; models: readonly Model[] }
 
+/** What is said in the middle of a turn joins it, or the agent takes it only once Orca has cancelled the turn. */
+type Steering = 'inject' | 'queue'
 type Caller = { callerKey: string }
 /** Where Orca keeps conversations and the points before their turns. */
 export type JournalDatabase = { readonly journal: unique symbol }
 export interface ConversationHost {
   readonly deps: {
     journalDatabase: JournalDatabase
+    /** As the running agent has it, where only that tells. */
+    adapter: { steeringMode?(sessionId: string): Steering | undefined }
+    agents: { capabilities(agent: string): { steering: Steering } | undefined }
     store: {
       getConversation(sessionId: string): ConversationRecord | null
       listConversations(): ConversationRecord[]

@@ -22,7 +22,7 @@ const TOOLS = [
   {
     name: 'ask_colleague',
     description:
-      'Ask somebody in the room for their view, or for help with something you cannot do. They work with another model and other experience than yours. Comes back with their answer. Asked again in the same words it goes on waiting for it, also when it was cut off, and does not ask them twice.',
+      'Ask somebody in the room for their view, or for help with something you cannot do. They work with another model and other experience than yours. Comes back with their answer. Asked again in the same words before your turn is over, it goes on waiting for it, also when it was cut off, and does not ask them twice.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -83,7 +83,7 @@ export function isAboutOwnTool(question: Item & { body: Approval }, items: Itera
   return shown.length > 0 && shown.every(({ name, input }) => isOwnCall(name, input))
 }
 
-/** `spokenTo` settles when the person has something to say to the agent, which then no longer waits for a colleague. */
+/** `spokenTo` settles when the agent is to wait for a colleague no longer, since the person has something to say to it. */
 type Lent = { turn: Turn; hands: Hands; spokenTo(): Promise<void> }
 
 export function openTools(folder: string) {

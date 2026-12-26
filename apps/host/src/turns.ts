@@ -28,8 +28,10 @@ import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
 const STOPPING = 10_000
-/** The room's own tools get this long to come to an end before the person's words go in. */
+/** The room's own tools make way for the person's words for no longer than this. */
 const YIELDING = 5_000
+/** Orca notes that it passes words on just before it does. By then they are there. */
+const ARRIVING = 250
 /** A colleague who decides is given texts of up to this many characters whole. */
 const READABLE = 20_000
 
@@ -42,8 +44,9 @@ type Leave = Asked & {
   shown?: string | null | undefined
 }
 
-/** One message to the agent. `reached` is called once, when the agent has it, and `missed` if it never will. */
-type Told = { clientMessageId: string; fingerprint: string; here: boolean; reached(): void; missed(error: Error): void }
+/** One message to the agent. `given` is called when Orca passes it on, `reached` once the agent has it, and `missed` if it never
+ *  will. */
+type Told = { clientMessageId: string; fingerprint: string; here: boolean; given?: (() => void) | undefined; reached(): void; missed(error: Error): void }
 
 type At = { room: number; seat: number; session: string }
 export type Writing = At & { text: string }
@@ -79,8 +82,8 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** While a message is being handed to Orca, or taken back from it, nothing can be said of where the turn stands. */
     let busy = 0
     let ended = false
-    /** Settles when the person speaks. Once their words are on the way there is a new one. */
-    let speaks = Promise.withResolvers<void>()
+    /** Settles when the agent is to wait for a colleague no longer, since the person has something to say to it. */
+    let spokenTo = Promise.withResolvers<void>()
     /** Lets in what the person said, if nothing keeps it any more. */
     let letIn: ((late?: boolean) => void) | undefined
     const { promise: shown, resolve: show } = Promise.withResolvers<void>()
@@ -94,7 +97,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     }
 
     const unsubscribe = await conversations.subscribe(sessionId, take)
-    const release = tools.lend(sessionId, { turn, hands, spokenTo: () => speaks.promise })
+    const release = tools.lend(sessionId, { turn, hands, spokenTo: () => spokenTo.promise })
     const onAbort = () => {
       if (!(turn.signal.reason instanceof Stopped)) return end(turn.signal.reason)
       conversations
@@ -157,14 +160,14 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       return withdrawUnsettledQueuedMessages(getStructuredAgentSessionHost()!, sessionId, { matches })
     }
 
-    function tell(text: string, reached: () => void, missed: (error: Error) => void): void {
+    function tell(text: string, reached: () => void, missed: (error: Error) => void, given?: () => void): void {
       if (ended || turn.signal.aborted) return missed(new Error('the turn is over'))
       busy++
       conversations
         .send({ sessionId, text })
         .then(({ clientMessageId }) => {
           const fingerprint = agentSessionSendBodyFingerprint(sessionId, structuredAgentSessionSendBody(text, []))
-          told.push({ clientMessageId, fingerprint, here: false, reached, missed })
+          told.push({ clientMessageId, fingerprint, here: false, given, reached, missed })
         })
         .catch(missed)
         .finally(() => {
@@ -192,9 +195,42 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         .find((one) => turnOf(placed(one)) || ['refused', 'none'].includes(placed(one).kind))
     }
 
-    /** An agent may drop whatever it is doing to hear the person, and then takes that for refused. So it no longer waits for a
-     *  colleague, and once the room's own tools have come to an end the words go in. */
+    /** Whether the agent drops what it is doing to hear the person. Orca declares it of those it can only cancel. Claude it
+     *  declares to be as Codex, whose words join the turn, yet it sends them to end the running step, and says so nowhere but
+     *  where it sends them (`priority: 'now'` in its claude-structured-dispatch.ts). So Claude is named here. */
+    function dropsItsWork(): boolean {
+      const { adapter, agents } = getStructuredAgentSessionHost()!.deps
+      return turn.maker === 'claude' || (adapter.steeringMode?.(sessionId) ?? agents.capabilities(turn.maker)?.steering) === 'queue'
+    }
+
+    /** The agent waits for no colleague until what this gives back is called. */
+    function letOff(): () => void {
+      const now = spokenTo
+      now.resolve()
+      return () => {
+        if (spokenTo === now) spokenTo = Promise.withResolvers()
+      }
+    }
+
+    /** An agent that goes on with its work reads the words at its next step. They have to be there by then, so it is let off
+     *  waiting for a colleague only once it has been given them, and until it has read them. One that drops its work takes what
+     *  it dropped for refused, so there the room's own tools come to an end first. */
     function speakInto(text: string, reached: () => void, missed: (error: Error) => void): void {
+      let waitAgain = () => {}
+      if (!dropsItsWork()) {
+        let timer: NodeJS.Timeout | undefined
+        const then = <How extends unknown[]>(tell: (...how: How) => void) => (...how: How) => {
+          clearTimeout(timer)
+          waitAgain()
+          tell(...how)
+        }
+        return tell(text, then(reached), then(missed), () => {
+          timer = setTimeout(() => {
+            waitAgain = letOff()
+            timer = setTimeout(waitAgain, YIELDING)
+          }, ARRIVING)
+        })
+      }
       let forLeave = false
       const timer = setTimeout(() => letIn?.(true), YIELDING)
       letIn = (late = false) => {
@@ -209,16 +245,16 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         }
         clearTimeout(timer)
         letIn = undefined
-        speaks = Promise.withResolvers()
+        waitAgain()
         const cut = 'If this cuts off a question to a colleague or something you were remembering, nobody has refused it. Do it again.'
         tell(atWork ? `${cut}\n\n${text}` : text, reached, missed)
       }
-      speaks.resolve()
+      waitAgain = letOff()
       letIn()
     }
 
     /** The agent is done with all it had. What has not reached it is taken back and gets a turn of its own, unless Orca has let
-     *  it go by now. */
+     *  it go by now. So does what went into its turn too late to be read there. */
     async function pass(error?: Error): Promise<void> {
       if (!error && later.length && !turn.signal.aborted) {
         const lines = later
@@ -232,7 +268,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         if (ended) return
         const gone = new Set([...held, ...back.map(({ messageId }) => messageId)])
         for (const one of [...told]) {
-          if (one.here || !(gone.has(one.clientMessageId) || turn.signal.aborted)) continue
+          if (one.here || !(gone.has(one.clientMessageId) || turn.signal.aborted || placed(one).kind === 'none')) continue
           told.splice(told.indexOf(one), 1)
           one.missed(error ?? new Error('the turn was over before the agent had this'))
         }
@@ -307,6 +343,12 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** Looks at the first of what the agent was told and has not dealt with: whether it has it, and what came of it. */
     function settle(): void {
       if (ended) return
+      const given = new Set([...submissions.values()].flatMap(({ clientMessageId, queuedMessageId, handedOverAt }) => (handedOverAt ? [clientMessageId, queuedMessageId] : [])))
+      for (const one of told) {
+        if (!given.has(one.clientMessageId)) continue
+        one.given?.()
+        one.given = undefined
+      }
       const rows = [...items.values()]
       const running = rows.some(({ body }) => body.kind === 'turn' && body.state === 'running')
       if (limited) {

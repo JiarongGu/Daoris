@@ -226,6 +226,10 @@ const acp = {
 let threadId
 /** The turns of the conversation, for Codex keeps them itself and is asked to go back. */
 let turns = []
+/** What was put into the running turn. Codex reads it at its next step, which here is when none of the turn's tools is at work
+ *  any more. Before the first of them it is asked to begin a turn instead. */
+const steers = []
+let toolsAtWork
 const window = (resetsAt) => ({ usedPercent: resetsAt ? 100 : 20, windowDurationMins: 300, resetsAt: Math.ceil((resetsAt || Date.now() + 3_600_000) / 1000) })
 const codex = {
   handle({ id, method, params, result }) {
@@ -255,12 +259,14 @@ const codex = {
       return reply({ thread: { id: threadId }, model: report.model })
     }
     if (method === 'turn/interrupt') return reply({}), stop()
+    if (method === 'turn/steer' && toolsAtWork !== undefined) return steers.push(params), reply({ turnId: params.expectedTurnId })
     if (method === 'thread/revert') {
       turns = turns.slice(0, turns.findIndex(({ id }) => id === params.beforeTurnId))
       return reply({ thread: { id: threadId } })
     }
     if (method === 'turn/start') {
       const turnId = randomUUID()
+      toolsAtWork = undefined
       if (params.model) report.model = params.model
       report.knows = turns.map(({ input }) => input)
       turns.push({ id: turnId, input: params.input })
@@ -268,9 +274,10 @@ const codex = {
       reply({ turn: { id: turnId, status: 'inProgress' } })
       notify('thread/status/changed', { status: { type: 'active' } })
       notify('turn/started', { turn: { id: turnId, status: 'inProgress' } })
-      const echo = { type: 'userMessage', id: `user-${turnId}`, clientId: params.clientUserMessageId, content: [] }
-      notify('item/started', { turnId, item: echo })
-      notify('item/completed', { turnId, item: echo })
+      const read = (id, clientId) => {
+        for (const step of ['item/started', 'item/completed']) notify(step, { turnId, item: { type: 'userMessage', id, clientId, content: [] } })
+      }
+      read(`user-${turnId}`, params.clientUserMessageId)
       notify('item/started', { turnId, item: { type: 'agentMessage', id: itemId, text: '' } })
       return void turn(params.input, {
         piece: (delta) => notify('item/agentMessage/delta', { turnId, itemId, delta }),
@@ -297,6 +304,7 @@ const codex = {
         async use({ server, name, input }, call) {
           const id = `tool-${randomUUID()}`
           const item = { type: 'mcpToolCall', id, server, tool: name, arguments: input }
+          toolsAtWork = (toolsAtWork ?? 0) + 1
           notify('item/started', { turnId, item: { ...item, status: 'inProgress' } })
           const _meta = { codex_approval_kind: 'mcp_tool_call', tool_params: input }
           const message = `Allow the ${server} MCP server to run tool "${name}"?`
@@ -304,6 +312,12 @@ const codex = {
           const { action } = await ask(id, { id, method: 'mcpServer/elicitation/request', params: request })
           const said = action === 'accept' ? await call() : 'refused'
           notify('item/completed', { turnId, item: { ...item, status: 'completed' } })
+          if (!--toolsAtWork) {
+            for (const { clientUserMessageId, input } of steers.splice(0)) {
+              read(`user-${randomUUID()}`, clientUserMessageId)
+              void turn(input, this)
+            }
+          }
           return said
         },
         async choose() {
