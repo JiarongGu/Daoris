@@ -78,7 +78,8 @@ ipcMain.on("window.edit", ({ sender }, what: Edit) => sender[what]());
 ipcMain.on("window.paint", ({ sender }: IpcMainEvent, { ground, ink }: { ground: string; ink: string }) => {
   const own = BrowserWindow.fromWebContents(sender);
   own?.setBackgroundColor(ground);
-  if (process.platform !== "darwin") own?.setTitleBarOverlay({ color: ground, symbolColor: ink, height: CAPTION });
+  // The page shows through behind the buttons, so they darken with it under a dialog.
+  if (process.platform !== "darwin") own?.setTitleBarOverlay({ color: "#00000000", symbolColor: ink, height: CAPTION });
 });
 ipcMain.handle("folder.choose", async () => (await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] })).filePaths[0]);
 ipcMain.handle("path.open", async (_, path: string) => { const why = await shell.openPath(path); if (why) throw new Error(why); });

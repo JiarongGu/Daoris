@@ -7,7 +7,7 @@
 .du-navigation-palette-head:has(> button:first-child) { padding-inline-start: var(--du-space-2h); }
 .du-navigation-palette-search { flex: none; width: 18px; height: 18px; color: var(--du-subtle); }
 .du-navigation-palette-page { flex: none; max-width: 180px; padding: var(--du-space-half) var(--du-space-2); border-radius: var(--du-radius-sm); background: var(--du-nav-here); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.du-navigation-palette-field { flex: 1; min-width: 60px; height: 50px; font-size: var(--du-text-lg); }
+.du-navigation-palette-field { flex: 1; min-width: 60px; height: 50px; padding: 0; border: 0; background: none; font-size: var(--du-text-lg); }
 .du-navigation-palette-field::placeholder { color: var(--du-faint); }
 .du-navigation-palette-field:focus-visible { outline: none; }
 .du-navigation-palette-bar { position: absolute; inset: auto 0 -1px; height: 1.5px; overflow: hidden; pointer-events: none; }

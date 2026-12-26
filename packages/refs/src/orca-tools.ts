@@ -11,6 +11,8 @@
 export { nativeChatToolCategory } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-icon'
 /** Whether a call only puts a question to the person, which stands for itself in the conversation. */
 export { isAskUserQuestionTool } from '../../../refs/orca/src/shared/agent-status/lifecycle/agent-question-answered-intent'
+/** Whether a row only says that somebody asked for a stop. */
+export { isStructuredAgentSessionStopNote } from '../../../refs/orca/src/shared/agent-session/view/structured-agent-session-stop-note-identity'
 /** The files a finished call changed, line by line. */
 export { editFilesFromToolPair } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-edit-normalize'
 export { nativeChatEditFilePatchText } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-edit-cards'

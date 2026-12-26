@@ -6,7 +6,7 @@ import { Duration, IconButton, Segments } from "@daoris/ui/foundation";
 import { useWorkspace } from "@daoris/ui/navigation";
 import { OutputDesk, useOutputs } from "@daoris/ui/outputs";
 import { RecipientPicker } from "@daoris/ui/prompt";
-import { gistOf } from "../core/calls.ts";
+import { answerOf, gistOf } from "../core/calls.ts";
 import { useDesk, waitsIn } from "../core/desk.ts";
 import { useKept } from "../core/kept.ts";
 import { usePeople } from "../core/people.ts";
@@ -32,7 +32,7 @@ function Overview({ room }: { room: Room }) {
         latest: talk?.said.findLast(({ from }) => from === seat.id)?.text.slice(0, 200) }))} onSay={(seat, text) => call("room.say", { room: room.id, text, to: [Number(seat)] })} onStop={seat => call("room.stop", { seat: Number(seat) })} />
     </RailSection>
     {!!talk?.asked.length && <RailSection id="asked" title={say.asked} count={talk.asked.length}><RailRows most={4}>
-      {talk.asked.toReversed().map(({ seq, from, to, text, leave, at, until, answer }) => <RailRow key={seq} mark={who.get(to) && <ParticipantMark who={who.get(to)!} size="xs" state={until === undefined ? "running" : undefined} />} label={who.get(to)?.name} detail={gistOf({ text, leave }, room.folder, all)} note={answer?.slice(0, 160)} hint={[who.get(from)?.name, text].join("\n")} figure={<Duration since={at} until={until} />} onOpen={() => go({ to: "room", room: room.id, entry: `asked-${seq}` })} />)}
+      {talk.asked.toReversed().map(({ seq, from, to, text, leave, at, until, answer }) => <RailRow key={seq} mark={who.get(to) && <ParticipantMark who={who.get(to)!} size="xs" state={until === undefined ? "running" : undefined} />} label={who.get(to)?.name} detail={gistOf({ text, leave }, room.folder, all)} note={answerOf({ answer, leave }, all)?.slice(0, 160)} hint={[who.get(from)?.name, text].join("\n")} figure={<Duration since={at} until={until} />} onOpen={() => go({ to: "room", room: room.id, entry: `asked-${seq}` })} />)}
     </RailRows></RailSection>}
   </ContextRail>;
 }

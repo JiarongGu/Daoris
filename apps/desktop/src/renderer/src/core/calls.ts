@@ -32,6 +32,12 @@ export function gistOf({ text, leave }: Pick<Exchange, "text" | "leave">, folder
 
 export const wantOf = ({ text, detail }: Waiting, folder: string, say: Say) => gistOf({ text, leave: (detail as Detail | undefined)?.kind === "leave" ? detail as NonNullable<Exchange["leave"]> : undefined }, folder, say);
 
+/** What came back. Where leave was asked for, the first line can be nothing but the answer that was chosen. */
+export function answerOf({ answer, leave }: Pick<Exchange, "answer" | "leave">, say: Say) {
+  const [first = "", ...rest] = answer?.split("\n") ?? [];
+  return leave && say.leave.answers[first.trim()] ? [say.leave.answers[first.trim()], ...rest].join("\n") : answer;
+}
+
 /** A change as a patch, so that one of a few places in a long file says where each of them is. */
 function diffOf({ path: at, changeKind, lines }: EditFile, folder: string): DiffText {
   const path = within(at, folder);

@@ -4,6 +4,7 @@ html, body, #root { height: 100%; overflow: hidden; }
 /* The sides and the title bar are one ground, and the place in the middle is a sheet on it. */
 .window { background: var(--du-sunken); }
 .sheet { height: 100%; overflow: hidden; border: 1px solid var(--du-line); border-block-end: 0; border-inline-end: 0; border-start-start-radius: var(--du-radius-lg); background: var(--du-bg); }
+.sheet:focus { outline: none; }
 .window[data-narrow] .sheet { border-inline: 0; border-radius: 0; }
 
 /* The system draws its three buttons into the end of the title bar. */

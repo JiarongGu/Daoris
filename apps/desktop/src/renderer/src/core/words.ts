@@ -15,12 +15,14 @@ const zh = {
   },
   people: { title: "伙伴与角色", search: "搜索名字、职责、厂家或模型", all: "全部", companions: "伙伴", roles: "角色", team: "交给团队", teamNote: "一位做，另一位检查", done: "完成", manage: "管理", none: "没有找到。", as: (who: string) => `${who} 的角色`, companion: "伙伴", addCompanion: "添加伙伴", addRole: "新建角色" },
   talk: {
-    search: "在对话里查找", results: "产出", overview: "概览", files: "产物与文件", beside: "概览", placeholder: "输入消息", bring: "请一位进来", everyone: "所有人", working: "正在做", idle: "没有在做的事", replied: "已回复", waits: (until: string) => `额度用完了，${until}接着做`, waitsAny: "额度用完了，有别的账号可用时接着做",
+    search: "在对话里查找", results: "产出", overview: "概览", files: "产物与文件", beside: "概览", placeholder: "输入消息", bring: "请一位进来", everyone: "所有人", working: "正在做", idle: "没有在做的事", replied: "已回复", stopped: "已停下", failed: "没做完", waits: (until: string) => `额度用完了，${until}接着做`, waitsAny: "额度用完了，有别的账号可用时接着做",
     unheard: (n: number) => `停下之前说的 ${n} 句它还没听到，下次说话时一起告诉它。`, leftToYou: "留给你决定。", empty: "从这里开始", archive: "归档", unarchive: "取消归档", unread: "标为未读", folder: "打开文件夹", reveal: "在文件夹里看",
   },
   leave: {
     may: { command: "可以运行这条命令吗？", edit: "可以改这个文件吗？", read: "可以读这个文件吗？" },
     line: { command: (what: string) => `运行 ${what}`, edit: (what: string) => `改 ${what}`, read: (what: string) => `读 ${what}` },
+    /** What the makers' programs call the ways to answer. What is not here is shown as it came. */
+    answers: { Allow: "允许", "Allow for this session": "这段对话里都允许", Deny: "拒绝", Reject: "拒绝", Stop: "停下", "Approve plan": "照这份计划做", Accept: "同意", Decline: "不同意", Yes: "是", No: "不" } as Record<string, string>,
   },
   waiting: { title: "等你决定", none: "没有等你决定的事。", inTalk: "去对话里看", said: (who: string) => `${who} 的意见`, unsure: "说不准是哪一步，可能是下面这几件：", changes: "看要写进去的内容", input: "看完整的参数" },
   overview: { place: "环境", people: "谁在做", asked: "问过谁", project: "项目", folder: "文件夹", ownFolder: "会话文件", model: "模型", made: "产出", since: "正在做", account: "账号", bring: "请一位进来", stop: "停下", noFolder: "它自己的目录" },
@@ -60,12 +62,13 @@ const en: typeof zh = {
   },
   people: { title: "Companions and roles", search: "Search names, duties, makers or models", all: "All", companions: "Companions", roles: "Roles", team: "Give it to the team", teamNote: "One does it, another checks it", done: "Done", manage: "Manage", none: "Nobody found.", as: who => `${who}'s role`, companion: "Companion", addCompanion: "Add a companion", addRole: "New role" },
   talk: {
-    search: "Find in this conversation", results: "Results", overview: "Overview", files: "Results & files", beside: "Overview", placeholder: "Write a message", bring: "Ask someone in", everyone: "Everyone", working: "At work", idle: "At rest", replied: "Replied", waits: until => `Used up. Goes on ${until}`, waitsAny: "Used up. Goes on when another account has room",
+    search: "Find in this conversation", results: "Results", overview: "Overview", files: "Results & files", beside: "Overview", placeholder: "Write a message", bring: "Ask someone in", everyone: "Everyone", working: "At work", idle: "At rest", replied: "Replied", stopped: "Stopped", failed: "Not finished", waits: until => `Used up. Goes on at ${until}`, waitsAny: "Used up. Goes on when another account has room",
     unheard: n => `It had not heard ${n === 1 ? "the last thing" : `the last ${n} things`} you said before it was stopped. It will with your next words.`, leftToYou: "Left to you.", empty: "Begin here", archive: "Archive", unarchive: "Take out of the archive", unread: "Mark as unread", folder: "Open the folder", reveal: "Show in its folder",
   },
   leave: {
     may: { command: "May this command be run?", edit: "May this file be changed?", read: "May this file be read?" },
     line: { command: what => `Run ${what}`, edit: what => `Change ${what}`, read: what => `Read ${what}` },
+    answers: {},
   },
   waiting: { title: "Waiting for you", none: "Nothing is waiting for you.", inTalk: "See the conversation", said: who => `What ${who} thinks`, unsure: "Which step this is about is not certain. It may be one of these:", changes: "See what would be written", input: "See all it was given" },
   overview: { place: "Environment", people: "Who is on it", asked: "Asked", project: "Project", folder: "Folder", ownFolder: "Conversation files", model: "Model", made: "Results", since: "At work", account: "Account", bring: "Ask someone in", stop: "Stop", noFolder: "A folder of its own" },

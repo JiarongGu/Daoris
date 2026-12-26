@@ -69,14 +69,16 @@ test('where the role says to ask somebody first, they decide or hand it to the p
     },
     openai: () => verdicts.shift()!,
   })
-  const { shop, wren, kai, writer, seatOf } = theShop(characters)
-  characters.change('role', writer, { askFirst: kai })
+  const { shop, wren, kai, writer, checker, seatOf } = theShop(characters)
+  // Whoever is there as that, and then one companion.
+  characters.change('role', writer, { askFirst: checker })
   const room = characters.openRoom({ project: shop })
   const to = [seatOf(room, wren)]
 
   characters.say(room, 'Announce it.', to)
   await until(() => said(characters, room).includes('chosen: yes'))
   assert.equal(characters.kernel.questions()[0]!.ending!.from, seatOf(room, kai))
+  characters.change('role', writer, { askFirst: kai })
 
   characters.say(room, 'Again.', to)
   const waiting = await until(() => characters.waiting()[0])

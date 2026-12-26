@@ -46,7 +46,7 @@ function Bar({ trail, step, help }: { trail: { stops: Stop[]; at: number }; step
     { letter: "h", label: say.menu.help, entries: [{ id: "intro", label: say.menu.intro, onSelect: () => help("intro") }, { id: "keys", label: say.menu.keys, shortcut: "F1", onSelect: () => help("keys") }] },
   ];
   return <TitleBar className="caption" platform={bridge.platform === "darwin" ? "mac" : "web"} start={<>
-    <IconButton size="sm" icon="panelLeft" label={sidebar.open ? say.nav.hideList : say.nav.showList} shortcut="Mod+B" hintSide="bottom" onClick={sidebar.toggle} />
+    <IconButton size="sm" icon="panelLeft" label={sidebar.open ? say.nav.hideList : say.nav.showList} shortcut="Mod+B" hintSide="bottom" disabled={desk.at.to === "settings"} onClick={sidebar.toggle} />
     <HistoryButtons places={trail.stops.map((stop, at) => ({ id: `${at}`, label: names(stop), icon: stop.to === "room" ? "chat" : undefined }))} index={trail.at} onNavigate={step} />
     <span className="caption-menus"><Menubar label={say.menu.all}>{menus.map(menu => <MenubarMenu key={menu.letter} {...menu} showLetter={false} />)}</Menubar></span>
     <span className="caption-menu"><Menu label={say.menu.all} trigger={<IconButton size="sm" icon="menu" label={say.menu.all} />} entries={menus.map(({ letter, label, entries }) => ({ id: letter, label, entries }))} /></span>
@@ -119,7 +119,7 @@ function Help({ what, close }: { what?: "keys" | "intro"; close: () => void }) {
 export function App() {
   const say = useSay(), { theme } = useTheme(), host = useStore(state => state.host), cast = useStore(state => state.cast), rooms = useStore(state => state.rooms);
   const [trail, walk] = useState<{ stops: Stop[]; at: number }>({ stops: [{ to: "home" }], at: 0 }), at = trail.stops[trail.at]!, [start, setStart] = useState<Start>({ people: [] }), [seeking, seek] = useState(false), [helping, help] = useState<"keys" | "intro">();
-  const [sidebar, setSidebar] = useKept("sidebar"), [beside, setBeside] = useKept("beside"), flow = useRef<ConversationFlowHandle>(null), list = useRef<ConversationListHandle>(null);
+  const [sidebar, setSidebar] = useKept("sidebar"), [beside, setBeside] = useKept("beside"), sheet = useRef<HTMLDivElement>(null), flow = useRef<ConversationFlowHandle>(null), list = useRef<ConversationListHandle>(null);
   const go = useCallback((stop: Stop) => walk(({ stops, at }) => {
     if (same(stops[at]!, stop)) return { stops, at };
     // Going on inside the settings is one errand: it is left at once.
@@ -133,6 +133,8 @@ export function App() {
   const openFile = ({ place = "" }: OutputItem) => bridge.open(whole(place, folder));
 
   useEffect(() => { showRoom(at.to === "room" ? at.room : undefined); }, [at]);
+  // What the keys were on can be gone with the place that was left. They go on from the new one.
+  useEffect(() => { const late = setTimeout(() => { if (document.activeElement === document.body) sheet.current?.focus({ preventScroll: true }); }, 100); return () => clearTimeout(late); }, [at, seeking]);
   // The caption buttons are the system's. They stand on the page's own ground.
   useEffect(() => { const { backgroundColor: ground, color: ink } = getComputedStyle(document.querySelector(".window")!); bridge.window.paint({ ground, ink }); }, [theme]);
   useEffect(() => { document.title = room ? `${titleOf(room)} · ${say.name}` : say.name; }, [room, say]);
@@ -155,7 +157,7 @@ export function App() {
       onOpenPlace={openFile} onOpenFile={path => void bridge.open(whole(path, folder))} onOpenLink={url => window.open(url)} menu={({ place }: OutputItem) => place ? [{ id: "reveal", label: say.talk.reveal, icon: "folderOpen", onSelect: () => bridge.reveal(whole(place, folder)) }] : []}>
       <Workspace className="window" sidebarRoom={{ default: 260 }} inspectorRoom={{ default: 340, max: 900 }} inspectorFrom={1040} sidebarOpen={sidebar} onSidebarOpenChange={setSidebar} inspectorOpen={beside} onInspectorOpenChange={setBeside}
         defaultLayout={kept("layout") ?? undefined} onLayoutChange={layout => keep("layout", layout)} titleBar={<Bar trail={trail} step={step} help={help} />} sidebar={at.to === "settings" ? undefined : <Side list={list} />} inspector={room && <Beside room={room} />}>
-        <div className="sheet">
+        <div ref={sheet} tabIndex={-1} className="sheet">
           {host.phase === "gone" ? <Center><ErrorState title={say.host.gone} detail={host.why} onRetry={() => void bridge.host.restart()} retryLabel={say.host.again} /></Center>
             : !cast ? <Center><Loading label={say.host.starting} /></Center> : <Place at={at} room={room} entries={entries} flow={flow} />}
         </div>

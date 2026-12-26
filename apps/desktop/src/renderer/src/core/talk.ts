@@ -3,8 +3,8 @@
 // back, the room's words stand alone.
 import type { Item, ItemBody } from "@daoris/refs/orca";
 import type { ConversationEntry, HandoffData, Participant, ToolCallData } from "@daoris/ui/conversation";
-import { isAskUserQuestionTool } from "@daoris/refs/orca-tools";
-import { callOf, gistOf, isCall, type CallItem } from "./calls.ts";
+import { isAskUserQuestionTool, isStructuredAgentSessionStopNote } from "@daoris/refs/orca-tools";
+import { answerOf, callOf, gistOf, isCall, type CallItem } from "./calls.ts";
 import type { People } from "./people.ts";
 import type { Exchange, Line, Seat, State, Talk } from "./store.ts";
 import type { Say } from "./words.ts";
@@ -44,7 +44,7 @@ function turnsIn(rows: readonly Item[]): { turns: Turn[]; loose: Item[] } {
 }
 
 function handoffOf(one: Exchange, from: Participant, to: Participant, folder: string, say: Say): HandoffData {
-  const { seq, at, text, leave, answer, passed, until } = one, title = gistOf(one, folder, say);
+  const { seq, at, text, leave, passed, until } = one, title = gistOf(one, folder, say), answer = answerOf(one, say);
   return { id: `asked-${seq}`, from, to, title, asks: true, note: leave || title === text.trim() ? undefined : text, at, endedAt: until, actions: [],
     state: until === undefined ? "working" : passed ? "returned" : answer ? "returned" : "declined", outcome: passed ? [answer, say.talk.leftToYou].filter(Boolean).join("\n\n") : answer };
 }
@@ -69,11 +69,12 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
     let last = 0;
     for (const line of own) {
       const its = mine.filter(({ at }) => at > last && at <= line.at);
-      const drawn = its.map(turn => ({ at: turn.at, entries: entriesIn(turn, seat, from) })), told = drawn.some(({ entries }) => entries.some(({ entry }) => entry.kind === "message"));
+      // Why it failed is told at the end of the turn. Some makers also say it as if it were an answer.
+      const drawn = its.map(turn => ({ at: turn.at, entries: entriesIn(turn, seat, from).filter(({ entry }) => !(line.failed && entry.kind === "message" && entry.message.text.trim() === line.text.trim())) })), told = drawn.some(({ entries }) => entries.some(({ entry }) => entry.kind === "message"));
       found.push(...drawn);
       const end: Stretch = { at: drawn.at(-1)?.at ?? line.at, entries: [] };
       if (line.text && !line.failed && !told) end.entries.push({ at: line.at, entry: words(line, from) });
-      end.entries.push({ at: line.at, entry: once(line, [from, its[0]?.at, "turn"], () => ({ kind: "turn", id: `turn-${line.seq}`, at: line.at,
+      end.entries.push({ at: line.at, entry: once(line, [from, its[0]?.at, say], () => ({ kind: "turn", id: `turn-${line.seq}`, at: line.at,
         turn: { id: `turn-${line.seq}`, from, state: line.failed ? "failed" : line.stopped ? "stopped" : "done", startedAt: its[0]?.at, endedAt: line.at, ran: from.model, error: line.failed ? line.text : line.unheard?.length ? say.talk.unheard(line.unheard.length) : undefined } })) });
       found.push(end);
       last = line.at;
@@ -106,7 +107,7 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
       shown.add(one.seq);
       close();
       const to = who.get(one.to) ?? from, mate = seats.find(({ id }) => id === one.to);
-      put(item, once(one, [from, to, "asked"], () => ({ kind: "handoff", id: `asked-${one.seq}`, at: one.at, handoff: handoffOf(one, from, to, folder, say) })));
+      put(item, once(one, [from, to, say], () => ({ kind: "handoff", id: `asked-${one.seq}`, at: one.at, handoff: handoffOf(one, from, to, folder, say) })));
       if (mate) for (const turn of went.get(mate.id)!.turns.filter(during(one)))
         for (const { entry } of entriesIn(turn, mate, to)) if (entry.kind !== "message" && entry.kind !== "reasoning") put(item, entry);
       return true;
@@ -135,8 +136,8 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
         // Nobody answered one that was withdrawn. Where the agent was only cut off, it asks again.
         if (state === "pending" || !choice || theirs && !theirs.passed) continue;
         close();
-        put(item, once(item, [from], () => ({ kind: "permission", id: item.itemId, at: item.observedAt, permission: { id: item.itemId, from, title: theirs ? gistOf(theirs, folder, say) : title,
-          state: choice.intent?.startsWith("allow") ? "allowed" : "refused", answer: { label: choice.label, by: people.me.name, at: resolvedAt ?? undefined, note: feedback } } })));
+        put(item, once(item, [from, say], () => ({ kind: "permission", id: item.itemId, at: item.observedAt, permission: { id: item.itemId, from, title: theirs ? gistOf(theirs, folder, say) : title,
+          state: choice.intent?.startsWith("allow") ? "allowed" : "refused", answer: { label: say.leave.answers[choice.label] ?? choice.label, by: people.me.name, at: resolvedAt ?? undefined, note: feedback } } })));
       } else if (is(item, "question") && item.body.resolution.state !== "pending") {
         const { question, questions, options, resolution: { answers } } = item.body;
         for (const one of questions ?? [{ id: "q1", question, options }]) {
@@ -145,7 +146,7 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
           close();
           put(item, once(given, [from], () => ({ kind: "question", id, at: item.observedAt, question: { id, from, title: one.question, options: one.options.map(({ id, label }) => ({ id, label })), state: "answered", answer: { options: [...given.optionIds], text: given.other } } })));
         }
-      } else if (is(item, "status") && !item.body.providerFrame && !item.body.failure) {
+      } else if (is(item, "status") && !item.body.providerFrame && !item.body.failure && !isStructuredAgentSessionStopNote(item.itemId)) {
         close();
         put(item, once(item, [from], () => ({ kind: "step", id: item.itemId, at: item.observedAt, title: item.body.text, from })));
       }

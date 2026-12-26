@@ -5,7 +5,7 @@ import { draftText, isBlank, type PromptDraft } from "@daoris/ui/prompt";
 import { wantOf } from "./calls.ts";
 import { keep, kept } from "./kept.ts";
 import type { People } from "./people.ts";
-import { call, now, readCast, type Room, type State, type Waiting } from "./store.ts";
+import { call, now, readCast, type Room, type Seat, type State, type Waiting } from "./store.ts";
 import type { Say } from "./words.ts";
 
 export type Stop =
@@ -49,12 +49,27 @@ export function titleOf(room: Room | undefined): string {
 export const waitsIn = (room: Room, waiting: readonly Waiting[]) => waiting.filter(({ from }) => room.seats.some(({ id }) => id === from));
 export const isUnread = ({ last, read }: Room, person: number | undefined) => !!last && last.from !== person && last.seq > (read ?? 0);
 
+/** When somebody whose accounts are used up goes on. */
+export function heldUntil({ until }: NonNullable<Seat["waits"]>, say: Say) {
+  if (until === null) return say.talk.waitsAny;
+  const far = until - Date.now() > 86_400_000;
+  return say.talk.waits(new Intl.DateTimeFormat(document.documentElement.lang, { hour: "2-digit", minute: "2-digit", ...far && { month: "short", day: "numeric" } }).format(until));
+}
+
+/** What a room is at, said in a word or two. */
+export function standsAt({ seats, last }: Room, waits: boolean, person: number | undefined, say: Say): { state: "needs-you" | "waiting" | "running" | "idle"; said: string } {
+  const working = seats.filter(({ since }) => since !== undefined), held = working.every(({ waits }) => waits) && working[0]?.waits;
+  if (waits) return { state: "needs-you", said: say.waiting.title };
+  if (working.length) return held ? { state: "waiting", said: heldUntil(held, say) } : { state: "running", said: say.talk.working };
+  return { state: "idle", said: !last || last.from === person ? say.talk.idle : last.failed ? say.talk.failed : last.stopped ? say.talk.stopped : say.talk.replied };
+}
+
 /** A room as a line of the list. */
 export function itemOf(room: Room, { waiting, cast }: Pick<State, "waiting" | "cast">, people: People, drafts: Readonly<Record<string, PromptDraft>>, say: Say): ConversationListItem {
-  const [asks] = waitsIn(room, waiting), draft = drafts[roomDraft(room.id)], held = room.seats.find(({ waits }) => waits), working = room.seats.some(({ since }) => since !== undefined);
+  const [asks] = waitsIn(room, waiting), draft = drafts[roomDraft(room.id)], { state, said } = standsAt(room, !!asks, cast?.person, say);
   return {
     id: String(room.id), title: titleOf(room), at: room.last?.at, project: room.project === undefined ? undefined : String(room.project), pinned: room.pinned, archived: room.archived,
-    state: asks ? "needs-you" : held ? "waiting" : working ? "running" : room.last?.failed ? "failed" : "idle", now: asks ? wantOf(asks, room.folder, say) : held && say.talk.waitsAny,
+    state: state === "idle" && room.last?.failed ? "failed" : state, now: asks ? wantOf(asks, room.folder, say) : state === "waiting" ? said : undefined,
     preview: room.last?.text, unread: isUnread(room, cast?.person) ? 1 : 0, draft: !!draft, draftText: draft && draftText(draft), participants: room.seats.map(people.seat),
   };
 }

@@ -1,5 +1,5 @@
 // The person's own window, their accounts, and who works here on what.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Field, Segmented, Select, Switch, TextArea, TextField } from "@daoris/ui/forms";
 import { Badge, Button, Empty, IconButton, InlineMessage, Row, Stack, Text, Timestamp, useTheme } from "@daoris/ui/foundation";
 import { AccountList, type Account as Listed } from "@daoris/ui/identity";
@@ -139,7 +139,10 @@ export function Settings({ section = "general", id }: { section?: string; id?: n
     { id: "general", title: words.general, description: words.generalNote, icon: "sliders" as const }, { id: "accounts", title: words.accounts, description: words.accountsNote, icon: "key" as const, waiting: lapsed, waitingLabel: say.accounts.needsSignIn },
     { id: "companions", title: words.companions, description: words.companionsNote, icon: "heart" as const, group: "cast" }, { id: "roles", title: words.roles, description: words.rolesNote, icon: "people" as const, group: "cast" }, { id: "projects", title: words.projects, description: words.projectsNote, icon: "folder" as const, group: "cast" },
   ];
-  return <SettingsShell title={words.title} back={{ label: words.back, onBack: () => back ? back() : go({ to: "home" }), keys: "Escape" }} pages={pages} page={section} onPageChange={section => go({ to: "settings", section })}>
+  // The keys begin at the page that is open.
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => { shell.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus({ preventScroll: true }); }, []);
+  return <SettingsShell ref={shell} title={words.title} back={{ label: words.back, onBack: () => back ? back() : go({ to: "home" }), keys: "Escape" }} pages={pages} page={section} onPageChange={section => go({ to: "settings", section })}>
     {section === "general" ? <General /> : section === "accounts" ? <Accounts />
       : section === "companions" ? <Kept<Companion> all={cast.companions} open={id} make={say.people.addCompanion} summary={one => one.nature} mark={one => <ParticipantMark who={people.companion(one)} size="md" />} form={(was, done) => <CompanionForm was={was} done={done} />} />
       : section === "roles" ? <Kept<Role> all={cast.roles} open={id} make={say.people.addRole} summary={one => [makerName(makers, one.maker), one.model].filter(Boolean).join(" · ")} mark={one => <ParticipantMark who={people.role(one)} size="md" />} form={(was, done) => <RoleForm was={was} done={done} />} />

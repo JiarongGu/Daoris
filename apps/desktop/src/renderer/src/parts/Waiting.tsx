@@ -33,7 +33,7 @@ export function WaitingCard({ wait, more, about, overComposer }: { wait: Waiting
   const [only] = detail.calls, told = only && detail.calls.length === 1 ? aboutCall(only.name, only.input, folder) : undefined, refuses = new Set(detail.refusals), leave = leaveOf(detail, folder);
   const permission: PermissionData = {
     id: String(wait.seq), from, title: leave ? say.leave.may[leave.kind] : wait.text.split("\n")[0]!, reason: detail.reason, state: "waiting", call: told ?? (detail.command ? { kind: "command", target: detail.command } : undefined),
-    choices: wait.options?.map(({ id, label }) => ({ id, label, effect: refuses.has(id) ? "refuse" : "allow" })),
+    choices: wait.options?.map(({ id, label }) => ({ id, label: say.leave.answers[label] ?? label, effect: refuses.has(id) ? "refuse" : "allow" })),
   };
   // A command is told whole on the card already. What a file would hold is not.
   const more_ = !detail.certain || told?.kind !== "command";

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node ../host/build.ts && electron-vite dev",
     "typecheck": "tsc",
+    "test": "node --test \"test/*.test.mts\"",
     "build": "electron-vite build",
     "package": "install-electron && node ../host/build.ts && electron-vite build && electron-builder --win dir --publish never"
   },

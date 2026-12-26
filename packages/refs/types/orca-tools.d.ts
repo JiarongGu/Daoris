@@ -5,6 +5,7 @@ export declare function nativeChatToolCategory(name: string, server?: undefined,
   | 'read' | 'search' | 'listFiles' | 'unknown' | 'fileChange' | 'webSearch' | 'browser' | 'mcpToolCall' | 'subAgentActivity' | 'todoList' | 'other' | null
 
 export declare function isAskUserQuestionTool(name: string | undefined): boolean
+export declare function isStructuredAgentSessionStopNote(itemId: string): boolean
 
 export type EditLine = { kind: 'context' | 'add' | 'del' | 'gap'; text: string; oldLineNumber: number | null; newLineNumber: number | null }
 export type EditFile = { path: string; changeKind: 'added' | 'deleted' | 'edited' | 'renamed'; lines: EditLine[]; added: number; removed: number; truncated: boolean }
