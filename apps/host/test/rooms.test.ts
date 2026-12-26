@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test, type TestContext } from 'node:test'
-import { addAccount, limit, lines, openHost, place, until } from './host.ts'
+import { addAccount, limit, lines, openHost, place, saved, until } from './host.ts'
 
 const env = (at: (...path: string[]) => string) => ({
   STAND_IN_SCRIPT: join(import.meta.dirname, 'notice.mjs'),
@@ -173,6 +173,7 @@ describe('an account used up in the middle of a turn', { concurrency: true, time
     const wanted = { maker: agent, until: seconds(free) }
     await until('it to be said', () => waits(first)?.until === wanted.until, 25_000)
     assert.deepEqual((await first.call('room.read', { room })).seats[0].waits, wanted)
+    await saved()
     await first.kill()
 
     const second = await open()

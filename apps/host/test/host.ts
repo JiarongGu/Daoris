@@ -41,6 +41,9 @@ const PROGRAMS = [GIT, join(WINDOWS, 'System32'), join(WINDOWS, 'System32', 'Win
 
 /** Says until when each account is used up. */
 export const limit = (at: (...path: string[]) => string, until: Record<string, number>) => writeFileSync(at('limits.json'), JSON.stringify(until))
+/** Orca saves within a second who is used up. Killed before that, it tries them once more, and then waits two minutes for
+ *  Claude's limits, which no test can read. */
+export const saved = () => new Promise((next) => setTimeout(next, 2_000))
 /** Signs the person in as `email`, as they would in the window that opens. */
 export async function addAccount(host: Awaited<ReturnType<typeof openHost>>, at: (...path: string[]) => string, agent: string, email: string): Promise<string> {
   writeFileSync(at('person.txt'), email)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test, type TestContext } from 'node:test'
-import { addAccount as add, AGENTS, limit, lines, openHost, place, until } from './host.ts'
+import { addAccount as add, AGENTS, limit, lines, openHost, place, saved, until } from './host.ts'
 
 const MAKERS = ['claude', 'codex']
 const ONE = 'one@example.invalid'
@@ -199,6 +199,7 @@ describe('work goes on when an account is used up', { concurrency: true, timeout
     const { at, host, sessionId } = await begin(t, 'no-account', agent, () => ({ [ONE]: (free = Date.now() + 30_000), [TWO]: free + HOUR }))
     const waits = await until('it to be said what is waited for', () => host.statuses.findLast(({ usageLimitContinue }) => usageLimitContinue)?.usageLimitContinue, 30_000)
     assert.equal(waits.state, 'scheduled')
+    await saved()
     await host.kill()
     assert.equal(job(at), 'began report\n')
 
