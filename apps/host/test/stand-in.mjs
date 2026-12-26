@@ -16,7 +16,7 @@
 // STAND_IN_BROKEN names is there, it does not start. Asked for a title it says how the words began.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { text as whole } from 'node:stream/consumers'
@@ -427,6 +427,31 @@ function claudeStandIn() {
     ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, description, tool_use_id: id } })
   const over = (id, text = 'ok') => say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] } })
   const roster = (tasks) => say({ type: 'system', subtype: 'background_tasks_changed', tasks })
+  const event = (value) => say({ type: 'stream_event', event: value })
+  const result = (how, more) =>
+    say({ type: 'result', subtype: how ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [], ...more })
+  /** There while a command goes on that it left running. */
+  const leftover = join(folder, `${session}.left`)
+  const over_ = (task, status, summary) => {
+    rmSync(leftover, { force: true })
+    say({ type: 'system', subtype: 'task_notification', task_id: task.task_id, tool_use_id: task.tool_use_id, status, summary })
+  }
+  // Started again, Claude first takes note, in a turn nobody called for, that such a command ended with the program before. It has
+  // the words it was started for by then, and answers them in a turn of their own once that is over.
+  let noting
+  function takeNote() {
+    if (!resumed || !existsSync(leftover)) return
+    const task = JSON.parse(readFileSync(leftover, 'utf8'))
+    over_(task, 'stopped', "It didn't finish before the previous session ended")
+    event({ type: 'message_start', message: message([]) })
+    if (/--tell-me/.test(task.description)) say({ type: 'assistant', message: message([{ type: 'text', text: 'It went out.' }]) })
+    noting = async () => {
+      noting = undefined
+      await delay(100)
+      result('success', { num_turns: 0 })
+      await delay(200)
+    }
+  }
   // It carries out one tool after another. Words that are to be heard now cut off the one it is at, and the rest is not begun.
   let line = Promise.resolve()
   const underWay = new Set()
@@ -463,20 +488,27 @@ function claudeStandIn() {
           get_context_usage: { model, totalTokens: 50_000, maxTokens: 200_000, percentage: 25, categories: [{ name: 'Messages', tokens: 50_000 }] }
         }[subtype] ?? { commands: [], models: [['stand-in', 'Stand-in'], ['mini', 'Mini']].map(([value, displayName]) => ({ value, displayName, description: displayName, ...efforts })), capabilities: ['msg_lifecycle_v1'] }
         send({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response } })
-        if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode })
+        if (subtype === 'initialize') say({ type: 'system', subtype: 'init', model, cwd: process.cwd(), tools: ['Bash'], permissionMode }), takeNote()
         if (subtype === 'interrupt') stop()
-        if (subtype === 'stop_task') say({ type: 'system', subtype: 'task_notification', task_id, status: 'stopped', summary: 'stopped' }), roster([])
+        if (subtype === 'stop_task') over_({ task_id }, 'stopped', 'stopped'), roster([])
         return
       }
       if (frame.type !== 'user') return
-      if (frame.priority === 'now') cutOff()
-      remember(frame)
-      send({ ...frame, session_id: session })
-      const event = (value) => say({ type: 'stream_event', event: value })
+      if (noting) void noting().then(() => hear(frame))
+      else hear(frame)
+    }
+  }
+  function hear(frame) {
+    if (frame.priority === 'now') cutOff()
+    remember(frame)
+    send({ ...frame, session_id: session })
+    answer(frame.message.content)
+  }
+  function answer(content) {
       const reply = message([])
       event({ type: 'message_start', message: reply })
       event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })
-      void turn(frame.message.content, {
+      void turn(content, {
         piece: (text) => event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }),
         whole(text) {
           event({ type: 'content_block_stop', index: 0 })
@@ -491,14 +523,16 @@ function claudeStandIn() {
           remember(whole)
         },
         use,
-        /** Begins a command and goes on without waiting for it. */
-        leave(command) {
+        /** Begins a command and goes on without waiting for it. Where that is over after a while, it wakes by itself. */
+        leave(command, after) {
           const input = { command, run_in_background: true }
           const id = begin('Bash', input)
           const task = { task_id: `b-${id}`, tool_use_id: id, description: command, task_type: 'local_bash' }
           say({ type: 'system', subtype: 'task_started', is_backgrounded: true, ...task })
           roster([task])
           over(id, 'It is running in the background.')
+          writeFileSync(leftover, JSON.stringify(task))
+          if (after) setTimeout(() => (over_(task, 'completed', `${command} completed`), roster([]), answer([{ type: 'text', text: `<task-notification>${command} is over.` }])), after)
         },
         /** The steps it means to take, each with how far it has got. */
         plan: (steps) => over(begin('TodoWrite', { todos: steps.map(([content, status]) => ({ content, status, activeForm: content })) })),
@@ -523,10 +557,8 @@ function claudeStandIn() {
           say({ type: 'assistant', error: 'rate_limit', message: message([{ type: 'text', text }]) })
           this.end('success', { is_error: true, api_error_status: 429, result: text })
         },
-        end: (how, more) =>
-          say({ type: 'result', subtype: how ? 'success' : 'error_during_execution', is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage, modelUsage: {}, permission_denials: [], ...more })
+        end: result
       })
-    }
   }
 }
 

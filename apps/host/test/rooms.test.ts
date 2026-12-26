@@ -196,7 +196,57 @@ test('words that are to wait are said once the agent is done, and what it left r
   await host.close()
 })
 
-describe('an account used up in the middle of a turn',{ concurrency: true, timeout: 100_000 }, () => {
+test('an agent that goes on by itself is at work as if called on: it is seen, asks for leave, is taken up again after the host was killed, and what it says is heard', { timeout: 60_000 }, async (t) => {
+  const { open, host: first, wren, kai, role, log } = await house(t, 'wakes')
+  const { id: room, seats } = await first.call('room.open', { seats: [{ companion: wren, role: await role('claude', { askFirst: kai }) }, { companion: kai, role: await role('codex') }] })
+  await first.call('room.say', { room, text: 'Heat the oven.', to: [seatOf(seats, 'Wren')] })
+  await said(first, room, /It is on/)
+  const asked = () => first.notices.findLast(({ method, params }) => method === 'person.waiting' && params.waiting.length)?.params.waiting[0]
+  const { seq, detail, notes } = await until('leave to be asked for', asked)
+  assert.deepEqual([detail.command, notes.length], ['ring the-bell', 1])
+  assert.ok((await first.call('room.read', { room })).seats[0].since, 'it is at work')
+  await first.kill()
+
+  const second = await open()
+  const [{ options }] = (await second.call('person.waiting')).waiting
+  await second.call('person.answer', { question: seq, choice: options.find(({ label }: any) => label === 'Allow').id })
+  await said(second, room, /^It is hot\.$/)
+  assert.deepEqual((await second.call('room.read', { room })).said.map(({ text }: any) => text), ['Heat the oven.', 'It is on.', 'It is hot.'])
+  assert.match(log().at(-1).heard, /in the middle of what you were doing by yourself/)
+  await second.call('room.say', { room, text: 'Check it.', to: [seatOf(seats, 'Kai')] })
+  await said(second, room, /Checked/)
+  assert.match(log().at(-1).heard, /Wren: It is hot\./)
+  await second.close()
+})
+
+test('what the person says to an agent that has gone on by itself gets in, and both are answered once', { timeout: 60_000 }, async (t) => {
+  const { host, wren, role } = await house(t, 'wakes-spoken')
+  const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+  await host.call('room.say', { room, text: 'Heat the oven.' })
+  const [{ seq, options }] = (await until('leave to be asked for', () => host.notices.find(({ method, params }) => method === 'person.waiting' && params.waiting.length))).params.waiting
+  await host.call('room.say', { room, text: 'Check it.' })
+  await host.call('person.answer', { question: seq, choice: options.find(({ label }: any) => label === 'Deny').id })
+  await said(host, room, /Checked/)
+  assert.deepEqual((await host.call('room.read', { room })).said.map(({ text }: any) => text), ['Heat the oven.', 'It is on.', 'Check it.', 'It is hot. I did not ring.', 'Checked: I have not seen it.'])
+  await host.close()
+})
+
+for (const [begin, note] of [['Keep the oven on.', ''], ['Light the oven.', 'It went out.\n\n']] as const) test(`words said just as an agent takes note by itself of what a restart cut off are answered in the room, once, ${note ? 'with what it says of it' : 'and the note is not heard of'}`, { timeout: 60_000 }, async (t) => {
+  const { open, host: first, wren, role } = await house(t, `notes-${note.length}`)
+  const { id: room, seats: [{ id: seat }] } = await first.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+  await first.call('room.say', { room, text: begin })
+  const { text: done } = await said(first, room, /^It is (on|lit)/)
+  await first.close()
+
+  const second = await open()
+  await second.call('room.say', { room, text: 'What day is the dinner?' })
+  await until('it to be done', () => second.notices.findLast(({ method }) => method === 'room.said')?.params.message.from === seat)
+  await new Promise((next) => setTimeout(next, 500))
+  assert.deepEqual((await second.call('room.read', { room })).said.map(({ text }: any) => text), [begin, done, 'What day is the dinner?', `${note}Dinner on Saturday the 3rd.`])
+  await second.close()
+})
+
+describe('an account used up in the middle of a turn', { concurrency: true, timeout: 100_000 }, () => {
   const ONE = 'one@example.invalid'
   const TWO = 'two@example.invalid'
   const HOUR = 3_600_000

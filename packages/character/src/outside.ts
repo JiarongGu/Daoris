@@ -30,6 +30,9 @@ export interface Turn {
   readonly lines: readonly Line[]
   /** What the turn is to answer. With options, `Reply.choice` names one, or the question goes on to the next. */
   readonly question?: Asked & { readonly from: string } | undefined
+  /** What the maker's side calls work that the agent went into by itself. It is at it already, so it is told nothing: the turn is
+   *  there to see to it, and what comes of it is the reply. Resumed, it has to be told to go on. */
+  readonly begun?: string | undefined
   /** The session the seat had before its role was another. The room goes on without it. */
   readonly former?: string | undefined
   /** This turn began before a restart. The answers it had been waiting for are among the lines. */
@@ -40,7 +43,8 @@ export interface Turn {
 }
 
 export interface Reply {
-  readonly text: string
+  /** Left out where the agent had gone to work by itself and nothing came of it, so that the room hears nothing. */
+  readonly text?: string | undefined
   readonly choice?: string | undefined
 }
 
@@ -54,8 +58,8 @@ export interface Hands {
    *  case settles before the turn is over. What it refuses waits for the next turn. */
   listen(take: (lines: readonly Line[]) => Promise<void>): void
   /** The agent has dealt with all it had so far, and goes on with words it is only now getting. The text is its answer, or
-   *  says why there is none. To be said before `take` resolves for those words. */
-  answered(text: string, failed?: true): void
+   *  says why there is none, or is left out as in a `Reply`. To be said before `take` resolves for those words. */
+  answered(text: string | undefined, failed?: true): void
   /** A colleague's view or help. The same words to the same one in the same turn are one question. */
   ask(colleague: Id, text: string): Promise<Answer>
   /** What the maker's side wants decided. It goes to whomever the role says, then to the person. */

@@ -4,8 +4,8 @@ import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
-import { SILENCE, type Reply, type Turn } from '@daoris/character'
-import { never, notebook, said, stage, theShop, until } from './stage.ts'
+import { SILENCE, Stopped, type Reply, type Turn } from '@daoris/character'
+import { never, notebook, said, stage, theShop, until, type Script } from './stage.ts'
 
 const scratch = resolve(import.meta.dirname, '../../../_fixtures/character-tests')
 mkdirSync(scratch, { recursive: true })
@@ -360,6 +360,47 @@ test('the person stops one of them and the others go on, and what the stopped on
   await until(() => turns.length === 3)
   assert.deepEqual(texts(turns[2]!), ['Also call Ada.', 'As far as (stopped by the person)', 'done', 'And now?'])
   await characters.close()
+})
+
+test('an agent that goes to work by itself is at work as any other: it is spoken into and stopped, is taken up again after a restart, and is not heard of where nothing came of it', async () => {
+  const file = newFile()
+  let finish = (_: Reply): void => {}
+  const waits: Script = async (turn, hands) => {
+    hands.session('one')
+    hands.listen(async lines => { hands.answered('Woken.'); finish({ text: `heard: ${lines.map(({ text }) => text).join()}` }) })
+    if (turn.begun === undefined && !turn.resumed) return { text: 'done' }
+    return await Promise.race([new Promise<Reply>(resolve => { finish = resolve }), never(turn).catch(why => why instanceof Stopped ? { text: 'as far as it got' } : Promise.reject(why))])
+  }
+  const { characters, turns } = stage(file, { anthropic: waits })
+  const { shop, wren, seatOf } = theShop(characters)
+  const room = characters.openRoom({ project: shop, seats: [{ companion: wren }] }), seat = seatOf(room, wren)
+  characters.say(room, 'Begin.')
+  await until(() => said(characters, room).length === 2)
+
+  characters.begins(seat, 'first')
+  await until(() => turns.length === 2)
+  assert.deepEqual([turns[1]!.begun, turns[1]!.session, turns[1]!.lines, turns[1]!.resumed], ['first', 'one', [], false])
+  finish({})
+  characters.begins(seat, 'second')
+  await until(() => turns.length === 3)
+  characters.say(room, 'And the price?')
+  await until(() => said(characters, room).length === 5)
+  assert.deepEqual(said(characters, room).slice(2), ['And the price?', 'Woken.', 'heard: And the price?'])
+  characters.begins(seat, 'third')
+  await until(() => turns.length === 4)
+  characters.stop(seat)
+  await until(() => said(characters, room).at(-1) === 'as far as it got')
+  characters.begins(seat, 'fourth')
+  await until(() => turns.length === 5)
+  await characters.close()
+
+  const again = stage(file, { anthropic: waits })
+  await until(() => again.turns.length === 1)
+  assert.deepEqual([again.turns[0]!.begun, again.turns[0]!.resumed], ['fourth', true])
+  finish({ text: 'All there.' })
+  await until(() => said(again.characters, room).at(-1) === 'All there.')
+  await again.characters.close()
+  assert.equal(again.turns.length, 1)
 })
 
 test('words that are to wait are said one after another once somebody is done, not after a stop, and can be taken back', async () => {

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { Notify } from './actions.ts'
 import type { Conversations } from './conversations.ts'
 import { openMemory } from './memory.ts'
+import { followOwnTurns } from './own-turns.ts'
 import { openTools } from './tools.ts'
 import { roomFolder, runTurns, type Detail, type Waiting } from './turns.ts'
 
@@ -42,10 +43,16 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
   /** Who waits for an account with room, and who is at work since when, by seat. */
   const waits = new Map<number, Waiting['waits']>()
   const since = new Map<number, number>()
+  const own = followOwnTurns({
+    conversations,
+    seatOf: (sessionId) => kernel.find({ is: 'seat' }).find(({ id }) => seat(id).session?.id === sessionId)?.id,
+    begins: (seat, turnItemId) => characters.begins(seat, turnItemId)
+  })
   const turns = runTurns({
     data,
     conversations,
     tools,
+    own,
     writing: (what) => notify('room.writing', what),
     waiting(what) {
       if (what.waits) waits.set(what.seat, what.waits)
@@ -84,6 +91,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
   const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
   const { kernel, person } = characters
   const seat = (id: number) => kernel.identity(id).attributes as unknown as Seat
+  own.follow()
   // Whoever speaks to one of them first, its agent is started with a room's tools.
   for (const { id } of kernel.find({ is: 'seat' })) {
     const { session } = seat(id)
@@ -248,6 +256,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     /** Before the conversations close, so that a turn is left to be taken up again and not told as failed. */
     async close() {
       closing.abort()
+      own.close()
       unwatch()
       await told
       await characters.close()

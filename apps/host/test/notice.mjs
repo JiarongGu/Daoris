@@ -29,6 +29,16 @@ export default async function atWork(words) {
     words.leave('oven --watch')
     return write('It is on.')
   }
+  if (/Light the oven/.test(last)) {
+    words.leave('oven --tell-me')
+    return write('It is lit.')
+  }
+  if (/Heat the oven/.test(last)) {
+    words.leave('oven --until-hot', 300)
+    return write('It is on.')
+  }
+  // It woke because that is over, or was cut off after it had.
+  if (/^<task-notification>|by yourself/.test(heard)) return write((await mayRun('ring the-bell')) ? 'It is hot.' : 'It is hot. I did not ring.')
   if (/Take your time/.test(last)) {
     write('Thinking')
     return delay(60_000, undefined, { ref: false })

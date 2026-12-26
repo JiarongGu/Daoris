@@ -4,7 +4,7 @@ import { get, nameOf, seatsIn, type Choice, type Kinds, type Later, type Room, t
 import type { Answer, Asked, Colleague, Memory, RunTurn } from './outside.ts'
 import { roomRules } from './rules.ts'
 import { tend } from './seat.ts'
-import type { Said } from './turn.ts'
+import { BEGINS, type Said } from './turn.ts'
 
 export interface CharactersOptions {
   file: string
@@ -46,6 +46,9 @@ export interface Characters {
   takeBack(room: Id, id: string): Later | undefined
   /** Says what waits right away, to those at work too. */
   sayNow(room: Id, id: string): void
+  /** The agent of a seat went to work without having been called on. From here on that is a turn as any other: it can be seen,
+   *  spoken into and stopped, asks for leave, and is taken up again after a restart. `begun` comes back as `Turn.begun`. */
+  begins(seat: Id, begun: string): void
   /** Ends the turn the seat is in, if it is in one, and nobody else's. */
   stop(seat: Id): void
   waiting(): Waiting[]
@@ -62,10 +65,11 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
   const leftOpen = new Set(kernel.questions({ open: true }).map(({ seq }) => seq))
   const tended = new Map<Id, Promise<void>>()
   const atWork = new Set<Id>()
+  const started = clock.now()
   for (const { id } of kernel.find({ is: 'seat' })) start(id)
 
   function start(seat: Id): Id {
-    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, atWork, rested, closing: closing.signal }))
+    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, atWork, rested, started, closing: closing.signal }))
     return seat
   }
 
@@ -154,6 +158,10 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
     },
     takeBack,
     sayNow,
+    begins(seat, begun) {
+      atWork.add(seat)
+      kernel.consumer(seat).publish({ kind: BEGINS, about: seat, body: { begun } })
+    },
     stop(seat) {
       const { turn } = get(kernel, 'seat', seat)
       if (turn !== undefined) person.publish({ kind: 'stop', about: seat, body: { call: turn } })

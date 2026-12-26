@@ -51,8 +51,9 @@ export type Approval = {
 export type Choice = { id: string; question: string; options: readonly PromptOption[]; freeTextQuestionId?: string }
 /** Several come together in `questions`; one alone may come as the row itself. */
 export type Question = { kind: 'question'; question: string; questions?: readonly Choice[]; freeTextQuestionId?: string } & Prompt
-/** `steered` is one that was ended only to take the words that came next. */
-export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true; startedAt?: number; completedAt?: number; contextUsage?: Filling }
+/** `steered` is one that was ended only to take the words that came next. `userItemId` is what opened it, and its own row where
+ *  the agent went to work without having been told anything. */
+export type TurnState = { state: 'running' | 'completed' | 'interrupted' | 'unverifiable'; outcome?: string; steered?: true; userItemId?: string; startedAt?: number; completedAt?: number; contextUsage?: Filling }
 /** How much of what a model can hold at once is taken, as its maker last said. A maker says one of these, or nothing. */
 export type Filling = {
   window?: { tokens: number }
@@ -107,6 +108,8 @@ export type Submission = {
   queuedMessageId?: string
   /** When Orca gave it to the agent, which may read it later. */
   handedOverAt?: number
+  /** What the agent calls it, once it has taken it. The turn that it opened has this for its `userItemId`. */
+  providerItemId?: string | null
 }
 export type Journal = { items: readonly Item[]; submissions: readonly Submission[] }
 /** What is new, and what is gone since the last. */

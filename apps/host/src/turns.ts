@@ -20,11 +20,13 @@ import {
   type PermissionMode,
   type PromptOption,
   type Question,
-  type Submission
+  type Submission,
+  type TurnState
 } from '@daoris/refs/orca'
 import { mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Conversations } from './conversations.ts'
+import { didWork, takeRows, type OwnTurns } from './own-turns.ts'
 import { askedAbout, type Asked } from './questions.ts'
 import { isAboutOwnTool, isOwnCall, type openTools } from './tools.ts'
 
@@ -52,8 +54,9 @@ type Leave = Asked & {
 }
 
 /** One message to the agent. `given` is called when Orca passes it on, `reached` once the agent has it, and `missed` if it never
- *  will. `root` is there for Orca's own words, which have the agent go on: the turn that a limit ended. */
-type Told = { clientMessageId: string; fingerprint: string; here: boolean; root?: string; given?: (() => void) | undefined; reached(): void; missed(error: Error): void }
+ *  will. `root` is there for Orca's own words, which have the agent go on: the turn that a limit ended. `itself` is there for what
+ *  nobody told it: the turn it began by itself. */
+type Told = { clientMessageId: string; fingerprint: string; here: boolean; root?: string; itself?: string; given?: (() => void) | undefined; reached(): void; missed(error: Error): void }
 
 type At = { room: number; seat: number; session: string }
 export type Writing = At & { text: string }
@@ -64,13 +67,18 @@ type Rooms = {
   data: string
   conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf' | 'setOptions' | 'takesPictures'>
   tools: ReturnType<typeof openTools>
+  own: Pick<OwnTurns, 'untaken' | 'take' | 'attend'>
   writing(what: Writing): void
   waiting(what: Waiting): void
 }
 
-export function runTurns({ data, conversations, tools, writing, waiting }: Rooms): RunTurn {
+export function runTurns({ data, conversations, tools, own, writing, waiting }: Rooms): RunTurn {
   return async (turn, hands) => {
+    const itself = turn.resumed ? undefined : turn.begun
+    // Whoever was at work there before has told of it with their own answer, or the room goes on without that conversation.
+    if (itself !== undefined && (turn.session === undefined || !own.take(itself))) return {}
     const sessionId = turn.session ?? (await open(turn))
+    const leave = own.attend(sessionId)
     if (turn.session !== undefined) await conversations.setOptions(sessionId, { model: turn.model, effort: turn.effort, permission: turn.permissions as PermissionMode | undefined })
     /** Those that the agent is shown. The rest it is told where to find. */
     const picturesIn = (lines: readonly Line[]) => (conversations.takesPictures(turn.maker) ? lines.flatMap(({ files = [] }) => files.filter((file) => PICTURE.test(file))) : [])
@@ -129,8 +137,12 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       if (turn.session !== undefined) await takeBack(({ body }) => words.some((one) => body.blocks.map(({ text }) => text).join('').includes(one)))
       turn.signal.throwIfAborted()
       turn.signal.addEventListener('abort', onAbort, { once: true })
-      if (turn.unheard) await Promise.race([shown, over])
-      if (!turn.unheard || !takeUp(turn.unheard)) tell(wordsFor(turn, spoken(turn.lines)), picturesIn(turn.lines), reached, missed)
+      if (turn.unheard || itself !== undefined) await Promise.race([shown, over])
+      if (itself !== undefined) {
+        told.push(byItself(itself))
+        listen()
+        settle()
+      } else if (!turn.unheard || !takeUp(turn.unheard)) tell(wordsFor(turn, spoken(turn.lines)), picturesIn(turn.lines), reached, missed)
       return await over
     } finally {
       ended = true
@@ -141,10 +153,15 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       limited?.leave()
       unsubscribe()
       release()
+      leave()
     }
 
     function reached(): void {
       hands.session(sessionId)
+      listen()
+    }
+
+    function listen(): void {
       hands.listen((lines) => new Promise((reached, missed) => speakInto(spoken(lines), picturesIn(lines), reached, missed)))
     }
 
@@ -194,8 +211,35 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
         })
     }
 
-    function placed(one: Told) {
-      return structuredAgentSessionSendTurn({ items: [...items.values()], submissions: [...submissions.values()] }, one)
+    function placed(one: Told): ReturnType<typeof structuredAgentSessionSendTurn> {
+      const rows = [...items.values()]
+      const turnRow = (which: (row: Item, turn: TurnState) => boolean) => rows.flatMap((row) => (row.body.kind === 'turn' && which(row, row.body) ? { itemId: row.itemId, turn: row.body as TurnState } : [])).at(-1)
+      if (one.itself !== undefined) {
+        const found = turnRow(({ itemId }) => itemId === one.itself)
+        return found ? { kind: 'turn', ...found } : { kind: 'none' }
+      }
+      const at = structuredAgentSessionSendTurn({ items: rows, submissions: [...submissions.values()] }, one)
+      if (at.kind !== 'shared' || at.turn) return at
+      // Orca meant it for the turn that was running, and says no more than that. The agent may have taken it up in the next, which
+      // is named after what the agent calls it.
+      const sent = [...submissions.values()]
+      const { providerItemId } = sent.findLast(({ queuedMessageId }) => queuedMessageId === one.clientMessageId) ?? submissions.get(one.clientMessageId) ?? {}
+      return { ...at, turn: providerItemId ? turnRow((_, { userItemId }) => userItemId === providerItemId) : undefined }
+    }
+
+    function byItself(itself: string): Told {
+      return { clientMessageId: '', fingerprint: '', here: true, itself, reached() {}, missed() {} }
+    }
+
+    /** An agent does one thing after another, so what it goes into by itself meanwhile comes before the words it has not taken yet.
+     *  A colleague gets the answer to their question and nothing else. */
+    function takeOwn(): void {
+      if (turn.question || limited || !told.length) return
+      for (const itself of own.untaken(items)) {
+        own.take(itself)
+        const at = told.findIndex(({ here }) => !here)
+        told.splice(at < 0 ? told.length : at, 0, byItself(itself))
+      }
     }
 
     function turnOf(at: ReturnType<typeof placed>) {
@@ -291,7 +335,9 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
           one.missed(error ?? new Error('the turn was over before the agent had this'))
         }
       }
-      const text = wholeOf(answer)
+      // An agent that only took note of something by itself has nothing to tell.
+      const isNothing = itself !== undefined && [...answer].every(([itemId, words]) => !words && itemId === itself && !didWork([...items.values()], itemId))
+      const text = isNothing ? undefined : wholeOf(answer)
       if (!told.length && !busy) return end(error ?? { text, choice: chosen([...answer.values()].at(-1) ?? '', turn.question?.options) })
       hands.answered(error?.message ?? text, error && true)
       answer.clear()
@@ -355,15 +401,13 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
 
     function take(event: ConversationEvent): void {
       if (event.type === 'end') return end(new Error('the conversation was closed'))
+      takeRows(items, event)
       if ('page' in event) {
-        items.clear()
         submissions.clear()
         // Read once all of it is in.
         show()
       }
       const news = 'page' in event ? event.page : event.batch
-      for (const itemId of 'batch' in event ? event.batch.removedItemIds : []) items.delete(itemId)
-      for (const item of news.items) items.set(item.itemId, item)
       for (const submission of news.submissions) submissions.set(submission.clientMessageId, submission)
       if (event.queuedMessages !== undefined) {
         held = new Set(event.queuedMessages?.flatMap(({ messageId, state, paused, queuePaused }) => (state === 'returned' || paused || queuePaused ? messageId : [])))
@@ -381,6 +425,7 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     /** Looks at the first of what the agent was told and has not dealt with: whether it has it, and what came of it. */
     function settle(): void {
       if (ended) return
+      takeOwn()
       const given = new Set([...submissions.values()].flatMap(({ clientMessageId, queuedMessageId, handedOverAt }) => (handedOverAt ? [clientMessageId, queuedMessageId] : [])))
       for (const one of told) {
         if (!given.has(one.clientMessageId)) continue
@@ -400,17 +445,17 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       const first = told[0]
       if (busy || !first) return
       const at = placed(first)
-      const own = turnOf(at)
+      const its = turnOf(at)
       const waits = at.kind === 'pending' || (at.kind === 'unsent' && !held.has(first.clientMessageId) && !turn.signal.aborted)
-      const open = own ? own.turn.state === 'running' : waits || (at.kind === 'shared' && running)
+      const open = its ? its.turn.state === 'running' : waits || (at.kind === 'shared' && running)
       // What went into the same turn of the agent's. Once that is over, what is in its next has to wait until this answer is in
       // the room, or it would count as answered too.
-      const together = own ? told.filter((one) => turnOf(placed(one))?.itemId === own.itemId) : at.kind === 'shared' ? [first] : []
+      const together = its ? told.filter((one) => turnOf(placed(one))?.itemId === its.itemId) : at.kind === 'shared' ? [first] : []
       for (const one of open ? told.filter((one) => ['turn', 'shared'].includes(placed(one).kind)) : together) {
         if (!one.here) one.reached()
         one.here = true
       }
-      if (own) answer.set(own.itemId, structuredAgentSessionTurnReply(rows, own.itemId).prose)
+      if (its) answer.set(its.itemId, structuredAgentSessionTurnReply(rows, its.itemId).prose)
       const text = wholeOf(answer)
       if (text && text !== soFar) writing({ room: turn.room, seat: turn.seat, session: sessionId, text: (soFar = text) })
       if (open) return
@@ -418,15 +463,16 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
       let why: string | undefined
       let kind: string | undefined
       told.splice(0, together.length)
-      if (own) {
-        // Ended only to take the words that come next, it is not over yet.
-        if (own.turn.steered && told.length) return settle()
-        const cut = own.turn.state !== 'completed' && !own.turn.steered
-        if (cut || own.turn.outcome === 'failure') {
-          why = structuredAgentSessionTurnFailureLine(rows, own.itemId) ?? `${turn.maker} ${cut ? 'was cut short' : 'could not finish'}`
-          kind = failureOf(rows, own.itemId)
-          if (!turn.signal.aborted && kind === LIMITED) return hold(own.itemId, own.itemId, why)
-          if (!turn.signal.aborted && kind === SIGNED_OUT && first.root) return hold(first.root, own.itemId, why, kind)
+      if (its) {
+        // Ended only to take the words that come next, it is not over yet. Nor is it while what it was called on for is to come:
+        // that is told together with what the agent did by itself before.
+        if (told.length && (its.turn.steered || told.some((one) => one.reached === reached))) return settle()
+        const cut = its.turn.state !== 'completed' && !its.turn.steered
+        if (cut || its.turn.outcome === 'failure') {
+          why = structuredAgentSessionTurnFailureLine(rows, its.itemId) ?? `${turn.maker} ${cut ? 'was cut short' : 'could not finish'}`
+          kind = failureOf(rows, its.itemId)
+          if (!turn.signal.aborted && kind === LIMITED) return hold(its.itemId, its.itemId, why)
+          if (!turn.signal.aborted && kind === SIGNED_OUT && first.root) return hold(first.root, its.itemId, why, kind)
         }
       } else if (at.kind !== 'shared') {
         why = (at.kind === 'refused' && structuredAgentSessionRefusalLine(at.rejection, turn.maker)) || `${turn.maker} did not take the message`
@@ -515,10 +561,10 @@ const isGoingOn = (body: Item['body']): boolean => body.kind === 'message' && bo
 
 const wholeOf = (answer: Iterable<readonly [unknown, string]>): string => [...answer].map(([, words]) => words).filter(Boolean).join('\n\n')
 
-function wordsFor({ session, instructions, remembered, resumed, question }: Turn, spoken: string): string {
+function wordsFor({ session, instructions, remembered, resumed, begun, question }: Turn, spoken: string): string {
   return [
     session === undefined && instructions,
-    resumed && 'Daoris was closed in the middle of what follows. Go on where you stopped, and do nothing again that is done.',
+    resumed && `Daoris was closed in the middle of ${begun === undefined ? 'what follows' : 'what you were doing by yourself'}. Go on where you stopped, and do nothing again that is done.`,
     remembered.length > 0 && `What you remember, each with its number:\n${remembered.map(({ id, text }) => `[${id}] ${text}`).join('\n')}`,
     spoken,
     question && asked(question)

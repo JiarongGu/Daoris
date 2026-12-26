@@ -1,6 +1,6 @@
 import type { Id, Message } from '@daoris/kernel'
 import { get } from './cast.ts'
-import { beginTurn, isSaidTo, type RunningTurn, type Workplace } from './turn.ts'
+import { beginTurn, BEGINS, isSaidTo, type RunningTurn, type Workplace } from './turn.ts'
 
 /** Reads for one seat and takes a turn whenever it is called on. What does not call on it, it hears with the next words that do. */
 export async function tend(seat: Id, place: Workplace): Promise<void> {
@@ -43,7 +43,7 @@ export async function tend(seat: Id, place: Workplace): Promise<void> {
         const { call } = message.body as { call: number }
         stops.set(call, message.seq)
         if (running?.call === call) running.stop(message.seq)
-      } else if (message.asks === undefined ? isSaidTo(kernel, seat, message) : !kernel.question(message.asks).ending) {
+      } else if (message.kind === BEGINS || (message.asks === undefined ? isSaidTo(kernel, seat, message) : !kernel.question(message.asks).ending)) {
         calls.push(message)
         place.atWork.add(seat)
         running?.hear()

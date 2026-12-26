@@ -33,6 +33,8 @@ export interface Workplace {
   atWork: Set<Id>
   /** Somebody has dealt with all there was. */
   rested(seat: Id): void
+  /** When Daoris started. What an agent had begun by itself before that was cut off. */
+  started: number
   closing: AbortSignal
 }
 
@@ -53,6 +55,9 @@ export function isSaidTo(kernel: Kernel, seat: Id, { kind, from, body }: Message
   return to ? to.includes(seat) : isPerson(kernel, from)
 }
 
+/** A seat calls on itself once its agent has gone to work without having been called on. */
+export const BEGINS = 'begins'
+
 const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, one.detail]) === JSON.stringify([other.text, other.detail])
 
 /** Deals with the first of `calls`. Where that is the person's word, with all they have said by then, and with what they say
@@ -62,7 +67,7 @@ const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, o
  *  Two things are kept apart for each of the person's words. Whether the agent has it: until then it is told again, whatever
  *  happened (`session.told`). And whether the room has the answer, a failure or a stop included: until then the word calls on
  *  the seat again after a restart (what the seat has committed). */
-export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, memory, leftOpen, closing }: Workplace): RunningTurn {
+export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, memory, leftOpen, started, closing }: Workplace): RunningTurn {
   const me = kernel.consumer(seat)
   const mine = get(kernel, 'seat', seat), { room, companion, session, choice } = mine
   const { project: projectId } = get(kernel, 'room', room)
@@ -70,13 +75,15 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   const role = roleOf(kernel, mine)
   let call = calls[0]!
   const question = call.asks === undefined ? undefined : kernel.question(call.asks)
-  const opening = question ? [call] : words()
+  const begun = call.kind === BEGINS ? (call.body as { begun: string }).begun : undefined
+  const opening = question || begun !== undefined ? [call] : words()
+  const opener = opening.at(-1)!
   /** The last it has been given to answer. */
-  let given = opening.at(-1)!
+  let given = opener
   let sessionId = session && JSON.stringify(session.role) === JSON.stringify(role) ? session.id : undefined
   /** The agent has all of the room up to this message. */
   let told = sessionId === undefined ? 0 : session!.told
-  const resumed = cutOff === call.seq || !question && call.seq <= told
+  const resumed = cutOff === call.seq || (begun === undefined ? !question && call.seq <= told : call.at < started)
   const missed = resumed ? asked().filter(({ seq }) => leftOpen.has(seq)) : []
   const stopping = new AbortController()
   const ending = AbortSignal.any([closing, stopping.signal])
@@ -92,7 +99,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   return { get call() { return call.seq }, over: work(), hear, stop }
 
   function words(): Message[] {
-    return calls.filter(({ asks }) => asks === undefined)
+    return calls.filter(({ kind, asks }) => kind === 'said' && asks === undefined)
   }
 
   function dealtWith(messages: readonly Message[]): void {
@@ -107,7 +114,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
     let conclude: () => void
     try {
       const reply = await run(await prepare(), hands())
-      conclude = () => stoppedBy ? stopHere(reply.text) : tell(reply)
+      conclude = () => stoppedBy ? stopHere(reply.text ?? '') : tell(reply)
     } catch (error) {
       closing.throwIfAborted()
       const why = error instanceof Error ? error.message : String(error)
@@ -120,7 +127,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
     kernel.atomically(() => {
       for (const { seq } of kernel.questions({ from: seat, open: true })) me.withdraw(seq)
       conclude()
-      me.commit(given)
+      me.commit(opener, given)
     })
   }
 
@@ -147,8 +154,9 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       }),
       remembered: remembered.flat(),
       colleagues: colleagues(),
-      lines: [...linesAfter(question ? told : Math.min(told, call.seq - 1)), ...await settledSince()],
+      lines: begun !== undefined && !resumed ? [] : [...linesAfter(question || begun !== undefined ? told : Math.min(told, call.seq - 1)), ...await settledSince()],
       question: asks && { from: nameOf(kernel, question!.message.from), ...asks },
+      begun,
       resumed,
       unheard: call.seq <= told ? linesAfter(told) : undefined,
       signal: ending,
@@ -198,7 +206,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
     try {
       for (let next = words(); take && next.length; next = words()) {
         const last = next.at(-1)!
-        await take(linesAfter(given.seq, last.seq))
+        await take(linesAfter(told, last.seq))
         given = last
         dealtWith(next)
         hasAll(last.seq)
@@ -239,8 +247,8 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       },
       answered(text, failed) {
         kernel.atomically(() => {
-          say({ text, failed })
-          me.commit(given)
+          if (text !== undefined) say({ text, failed })
+          me.commit(opener, given)
           call = words()[0] ?? call
           kernel.describe(seat, { turn: call.seq })
         })
@@ -291,6 +299,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   }
 
   function tell({ text, choice }: Reply): void {
+    if (text === undefined) return
     if (!question) return say({ text })
     if (kernel.question(question.seq).ending) return
     const { options } = question.message.body as Asked
