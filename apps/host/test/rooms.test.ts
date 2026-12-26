@@ -218,6 +218,27 @@ describe('leave for a tool', { concurrency: true, timeout: 60_000 }, () => {
   })
 })
 
+describe('leave to write a file', { concurrency: true, timeout: 60_000 }, () => {
+  // 300 lines are more than Claude puts into its question, and 1200 more than a colleague is given to read.
+  for (const [agent, count] of [['grok', 300], ['opencode', 300], ['codex', 300], ['claude', 300], ['claude', 1200]] as const) test(`${agent}, ${count} lines: the colleague and the person see which file and what goes into it`, async (t) => {
+    const { at, host, wren, kai, role, log } = await house(t, `writes-${agent}-${count}`)
+    const { id: room, seats } = await host.call('room.open', { seats: [{ companion: wren, role: await role(agent, { askFirst: kai }) }, { companion: kai, role: await role('codex') }] })
+    await host.call('room.say', { room, text: `Write ${count} lines.`, to: [seatOf(seats, 'Wren')] })
+    const [{ text, detail, notes }] = (await until('the person to be asked', () => host.notices.find(({ method, params }) => method === 'person.waiting' && params.waiting.length))).params.waiting
+
+    const [file, whole] = [at('data', 'rooms', String(room), 'notice.txt'), 'Dinner for everybody.\n'.repeat(count)].map((one) => JSON.stringify(one)) as [string, string]
+    const { heard } = log().find((one) => /yours to decide/.test(one.heard))
+    assert.ok(heard.includes(file))
+    assert.ok(heard.includes(count === 300 ? whole : '\\n[Cut here, after 20000 of 26400 characters. The person is shown all of it'))
+    assert.match(notes[0].text, /leave it to them/)
+    // Grok's question has a title of its own making, and that alone proves nothing.
+    assert.deepEqual([detail.calls.length, detail.certain], [1, agent !== 'grok'])
+    for (const part of [file, whole]) assert.ok(JSON.stringify(detail.calls[0].input).includes(part))
+    if (agent === 'claude') assert.deepEqual([text, detail.tool], ['Allow Write? notice.txt', 'Write'])
+    await host.close()
+  })
+})
+
 describe('in the middle of a turn', { concurrency: true, timeout: 60_000 }, () => {
   // What an agent cannot take yet waits in Orca's queue. It reaches the agent once, whatever comes first.
   for (const [agent, fate] of [['codex', 'answered'], ['grok', 'killed'], ['claude', 'stopped'], ['codex', 'failed'], ['grok', 'failed'], ['claude', 'cancelled']] as const) test(`words said while ${agent} waits for leave, and is then ${fate}`, async (t) => {

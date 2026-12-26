@@ -120,6 +120,7 @@ async function turn(heard, say) {
     // It asks leave for each, as its maker does where nothing says that it need not.
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
     const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    words.mayWrite = async (file, text) => (await say.askToWrite(file, text)) === 'allow'
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed || said?.usedUp ? said : true))])
     if (how.usedUp) return say.usedUp(usedUpUntil())
     return how.failed ? say.fail(how.failed) : say.end(how ? 'completed' : undefined)
@@ -189,6 +190,13 @@ const acp = {
           const toolCall = { toolCallId, status: 'pending', ...call, title: reads ?? title }
           update({ sessionUpdate: 'tool_call', toolCallId, status: 'pending', ...call })
           return permitted(toolCall)
+        },
+        // Neither puts what it writes into words. OpenCode's title is the file, and its question holds a diff for the text.
+        async askToWrite(file, text) {
+          const grok = agent === 'grok'
+          const call = { toolCallId, kind: 'edit', status: 'pending', title: grok ? 'Write `notice.txt`' : 'write', rawInput: { [grok ? 'file_path' : 'filePath']: file, content: text } }
+          update({ sessionUpdate: 'tool_call', ...call })
+          return permitted(grok ? call : { ...call, title: file, rawInput: { filepath: file, diff: text } })
         },
         // Grok calls every server's tools through one of its own; OpenCode puts the server and the tool in one name.
         async use({ server, name, input }, call) {
@@ -278,6 +286,13 @@ const codex = {
           const { decision } = await ask(turnId, { id: turnId, method: 'item/commandExecution/requestApproval', params: request })
           return { accept: 'allow', decline: 'deny' }[decision]
         },
+        // The question names the change, whose files and texts are in its row.
+        async askToWrite(file, text) {
+          const id = `change-${turnId}`
+          notify('item/started', { turnId, item: { type: 'fileChange', id, changes: [{ path: file, kind: { type: 'add' }, diff: text }], status: 'inProgress' } })
+          const { decision } = await ask(id, { id, method: 'item/fileChange/requestApproval', params: { threadId, turnId, itemId: id, reason: null, grantRoot: null } })
+          return { accept: 'allow', decline: 'deny' }[decision]
+        },
         async use({ server, name, input }, call) {
           const id = `tool-${randomUUID()}`
           const item = { type: 'mcpToolCall', id, server, tool: name, arguments: input }
@@ -346,11 +361,13 @@ function claudeStandIn() {
   }
   // What it knows of the conversation when it is started: the texts of its transcript.
   report.knows = remembered.map(({ message }) => (typeof message.content === 'string' ? message.content : message.content.map(({ text }) => text).join('')))
-  const mayUse = (name, input) => {
+  const begin = (name, input) => {
     const id = `toolu_${randomUUID()}`
     say({ type: 'assistant', message: message([{ type: 'tool_use', id, name, input }]) })
-    return ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, input, tool_use_id: id } })
+    return id
   }
+  const mayUse = (name, input, description, id = begin(name, input)) =>
+    ask(id, { type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, description, tool_use_id: id } })
   return {
     handle(frame) {
       if (frame.type === 'control_response') return waiting.get(frame.response.request_id)?.(frame.response.response)
@@ -385,6 +402,7 @@ function claudeStandIn() {
           remember(whole)
         },
         use: async ({ server, name, input }, call) => ((await mayUse(`mcp__${server}__${name}`, input)).behavior === 'allow' ? call() : 'refused'),
+        askToWrite: async (file, text) => (await mayUse('Write', { file_path: file, content: text }, 'notice.txt')).behavior,
         ask: async ({ command, reads }) => (await (reads ? mayUse('Read', { file_path: reads }) : mayUse('Bash', { command }))).behavior,
         async choose() {
           const asked = questions.map(({ question, options }) => ({ header: question, question, multiSelect: false, options: options.map((label) => ({ label, description: label })) }))

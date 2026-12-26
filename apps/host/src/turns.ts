@@ -23,11 +23,24 @@ import {
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
-import type { Asking } from './questions.ts'
+import { callAskedAbout, type Asking } from './questions.ts'
 import { isAboutOwnTool, type openTools } from './tools.ts'
 
 /** An agent told to stop gets this long to say that it has. */
 const STOPPING = 10_000
+/** A colleague who decides is given texts of up to this many characters whole. */
+const READABLE = 20_000
+
+/** What leave is asked for, as a window gets it. */
+type Leave = ReturnType<typeof callAskedAbout> & {
+  tool?: string | undefined
+  command?: string | undefined
+  mayChange: boolean
+  /** Why the agent may not do it without asking. */
+  reason?: string | undefined
+  /** What the maker shows of it, where the call is not certain. */
+  shown?: string | null | undefined
+}
 
 /** One message to the agent. `reached` is called once, when the agent has it, and `missed` if it never will. */
 type Told = { clientMessageId: string; fingerprint: string; here: boolean; reached(): void; missed(error: Error): void }
@@ -326,15 +339,18 @@ export function runTurns({ data, conversations, tools, writing, waiting }: Rooms
     }
 
     async function approve(item: Item & { body: Approval }, signal: AbortSignal) {
-      const { title, toolName, options, personOnly, declineFeedback } = item.body
+      const { title, toolName, description, decisionReason: reason, detail: shown, options, personOnly, declineFeedback } = item.body
       const once = (intent: PromptOption['intent']) => options.find((option) => option.intent === intent)?.id
       // What these tools may do is decided where they are carried out.
       if (!personOnly && isAboutOwnTool(item, items.values())) return { optionId: once('allow_once') }
       const command = about.commands[item.itemId]
+      const what = command ?? description
+      const call = callAskedAbout(item, items.values())
+      const leave: Leave = { tool: toolName, command, mayChange: about.mayChange.includes(item.itemId), reason, ...call, ...(call.certain ? {} : { shown }) }
       const { choice, text } = await hands.raise(
         {
-          text: command === undefined || command === title ? title : `${title} ${command}`,
-          detail: { tool: toolName, command, mayChange: about.mayChange.includes(item.itemId) },
+          text: what === undefined || what === title ? title : `${title} ${what}`,
+          detail: leave,
           options: options.map(({ id, label, intent }) => ({ id, label, ...(intent === 'allow_once' || intent === 'reject_once' ? {} : { lasting: true as const }) })),
           personOnly
         },
@@ -388,11 +404,26 @@ function wordsFor({ session, instructions, remembered, resumed, lines, question 
   ].filter(Boolean).join('\n\n')
 }
 
-function asked({ from, text, options }: NonNullable<Turn['question']>): string {
+function asked({ from, text, options, detail }: NonNullable<Turn['question']>): string {
   const words = `${from} asks you: ${text}`
   if (!options) return words
   const open = options.filter(({ lasting }) => !lasting).map(({ label }) => label)
-  return `${words}\n\nThis is yours to decide. Begin with a line that is nothing but one of these: ${open.join(' / ')}. Then say why. If the person should decide it, say why without such a line.`
+  const decide = `This is yours to decide. Begin with a line that is nothing but one of these: ${open.join(' / ')}. Then say why. If the person should decide it, say why without such a line.`
+  return [words, ...(detail ? inFull(detail as Leave) : []), decide].join('\n\n')
+}
+
+/** All that leave is asked for, in words. A text too long to read is cut where it stands, and says so. */
+function inFull({ reason, certain, calls, shown }: Leave): string[] {
+  const readable = (_: string, value: unknown) =>
+    typeof value === 'string' && value.length > READABLE
+      ? `${value.slice(0, READABLE)}\n[Cut here, after ${READABLE} of ${value.length} characters. The person is shown all of it: if the rest matters, leave it to them.]`
+      : value
+  return [
+    reason && `Why it has to ask: ${reason}`,
+    shown && String(readable('', shown)),
+    !certain && calls.length > 0 && 'Its maker does not say which call this is about. These are under way:',
+    ...calls.map(({ name, input }) => `${name} ${JSON.stringify(input, readable, 2)}`)
+  ].filter((part): part is string => Boolean(part))
 }
 
 /** The option the first line names, and only if it says nothing else. */

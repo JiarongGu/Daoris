@@ -52,5 +52,24 @@ function about({ turnScope, body }: Row<'approval'>, running: Call[]): { mayChan
   }
 }
 
+/** What leave is asked for: the call, with all it was given. Where that cannot be told for certain, each it can be. */
+export function callAskedAbout({ turnScope, body }: Row<'approval'>, items: Iterable<Item>): { certain: boolean; calls: { name: string; input: unknown }[] } {
+  const calls = [...items].flatMap(({ turnScope: at, body: call }) =>
+    call.kind === 'tool-call' && call.state === 'running' && at?.turnItemId === turnScope?.turnItemId ? [{ name: call.name, input: call.input ?? null }] : []
+  )
+  // Claude and Codex show the input as text, which Claude cuts when it is long. For a change of files Codex names each of
+  // them, and the others show no more than the command or the file.
+  const shown = body.detail ?? body.title
+  const known = calls.filter(({ input }) => {
+    const { changes } = record(input)
+    return (
+      Object.values(record(input)).includes(shown) ||
+      [JSON.stringify(input), JSON.stringify(input, null, 2)].some((text) => text.startsWith(shown.replace(/…$/, ''))) ||
+      (Array.isArray(changes) && changes.some(({ path }) => shown.includes(path)))
+    )
+  })
+  return { certain: known.length === 1, calls: known.length ? known : calls }
+}
+
 const record = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
 const commandOf = ({ command }: Record<string, unknown>) => (typeof command === 'string' ? command : undefined)

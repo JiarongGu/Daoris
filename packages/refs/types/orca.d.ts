@@ -34,6 +34,11 @@ export type Approval = {
   kind: 'approval'
   title: string
   toolName?: string
+  /** A few words on what it is about, such as the name of the file. */
+  description?: string
+  /** Why the agent may not do it without asking. */
+  decisionReason?: string
+  /** What it was given, as text, and cut when it is long. Some agents give nothing here. */
   detail: string | null
   /** No agent may answer it. */
   personOnly?: true
