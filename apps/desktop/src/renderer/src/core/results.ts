@@ -30,14 +30,20 @@ export function madeIn(room: string, entries: readonly ConversationEntry[]) {
   return { turns, items: joinOutputs(items, items.flatMap(filesOf)) };
 }
 
+/** So much of what a command wrote is shown until the person asks for all of it. */
+const lately = 2000;
+
 /** Undefined for what only its own program can show. */
-export async function readResult({ place, kind }: OutputItem, folder: string): Promise<OutputPiece | undefined> {
+export async function readResult({ place, kind }: OutputItem, folder: string, part: "preview" | "whole"): Promise<OutputPiece | undefined> {
   if (!place) return undefined;
   const { base64 } = await call("file.read", { path: whole(place, folder) }), picture = imageType(place), bytes = unbase64(base64);
   if (picture) return { content: { type: "image", src: `data:${picture};base64,${base64}`, alt: place } };
   if (isDocument(place)) { const { paper } = readPaper(place, bytes); return paper && { content: { type: "markdown", text: textOf(paper) } }; }
   if (bytes.subarray(0, 8000).includes(0)) return undefined;
   const text = new TextDecoder().decode(bytes);
-  if (kind === "command") return { content: { type: "terminal", text } };
+  if (kind === "command") {
+    const lines = text.trimEnd().split("\n"), start = part === "whole" ? 0 : lines.slice(0, -lately).reduce((sum, line) => sum + line.length + 1, 0);
+    return { content: { type: "terminal", text: text.slice(start), start }, ...start && { extent: { unit: "line", shown: lately, total: lines.length } } };
+  }
   return { content: /\.(md|markdown)$/i.test(place) ? { type: "markdown", text } : { type: "code", text, path: place } };
 }

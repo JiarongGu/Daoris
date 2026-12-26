@@ -41,7 +41,7 @@ export interface OutputColumn {
 
 /** 内容本身。画法都是库里现成的部件；这些都不合适时用 custom 放自己的。 */
 export type OutputContent =
-  | { type: "terminal"; text?: string; /** 还在写的输出。和 text 给一个。 */ buffer?: TerminalBuffer }
+  | { type: "terminal"; text?: string; /** `text` 只是末尾一截时，前面放掉了多少个字符。给了，接着变长时才接得上，停在原处不跳。 */ start?: number; /** 还在写的输出。和 text 给一个。 */ buffer?: TerminalBuffer }
   | { type: "code"; text: string; path?: string; language?: string }
   | { type: "markdown"; text: string; /** 换行就是换行，话是一句句说的。不给就按 Markdown 文件读。 */ breaks?: boolean }
   | { type: "table"; columns: readonly OutputColumn[]; rows: readonly Readonly<Record<string, CellValue>>[] }
@@ -114,6 +114,8 @@ export interface OutputItem {
   extent?: OutputExtent;
   /** 内容换了就给个新值，会重新取，旧的留在原处直到新的到。 */
   revision?: string | number;
+  /** 还在写的，例如一直开着的命令：看着它时，隔这么多毫秒重取一次。不写就只在 `revision` 换了时取。 */
+  every?: number | undefined;
   /** 缩略图地址，或自己的小图。不给时，图片用它自己，别的用这一类的图标。 */
   thumbnail?: ReactNode;
 }

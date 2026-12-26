@@ -63,7 +63,7 @@ function Drawn({ item, content, variant = "reader", lines = 12, tight, file, onF
   const toUrl = onOpenLink && ((url: string) => onOpenLink(url, item));
   switch (content.type) {
     case "terminal": return (
-      <TerminalView {...(content.buffer ? { buffer: content.buffer } : { text: content.text ?? "" })} variant="bare" size="sm" state={live ? "running" : "idle"} label={item.title}
+      <TerminalView {...(content.buffer ? { buffer: content.buffer } : { text: content.text ?? "", start: content.start })} variant="bare" size="sm" state={live ? "running" : "idle"} label={item.title}
         toolbar={reader && !tight ? true : "over"} {...(reader ? {} : { fit: lines })} onOpenFile={toFile} onOpenLink={toUrl} />
     );
     case "code": return reader

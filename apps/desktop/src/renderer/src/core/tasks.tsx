@@ -21,12 +21,13 @@ function itemOf(child: ChildWork, room: string, rows: readonly Item[], { turns, 
   if (before && before.of.length === of.length && before.of.every((one, at) => one === of[at])) return before.item;
   const called = begun?.body.kind === "tool-call" ? begun.body : undefined, given = called?.input as { command?: string } | undefined, isCommand = child.kind === "command" || child.kind === "monitor";
   const name = child.description ?? child.name ?? child.agentType ?? given?.command ?? child.kind, who = { id: child.id, name: child.agentType ?? child.name ?? name, model: child.model };
+  const place = isCommand ? written.exec(called?.output?.head ?? "")?.[1] : undefined;
   const item: OutputItem = {
     id: `beside/${child.id}`, session: room, turn, entry: begun?.itemId, call: begun?.itemId, kind: isCommand ? "command" : "task", title: name, background: true,
     state: child.outcome === "failed" ? "failed" : child.outcome === "cancelled" ? "stopped" : states[child.state], startedAt: child.firstObservedAt, endedAt: child.settledAt, command: given?.command,
     now: own.length ? doing(own, folder, say, words, true) : child.operation?.input ?? child.lastMessage, stoppable: child.stoppable ? undefined : false,
-    place: written.exec(called?.output?.head ?? "")?.[1], revision: child.state,
-    content: own.length ? { type: "custom", render: () => <div className="helper"><ConversationFlow entries={entriesFrom(own, child.settledAt === undefined, who, folder).map(({ entry }) => entry)} /></div> } : child.lastMessage && !isCommand ? { type: "markdown", text: child.lastMessage } : undefined,
+    place, revision: child.state, every: place === undefined ? undefined : 2000,
+    content: own.length ? { type: "custom", render: () => <div className="helper"><ConversationFlow entries={entriesFrom(own, child.settledAt === undefined, who, folder).map(({ entry }) => entry)} /></div> } : isCommand ? place ? undefined : { type: "markdown", text: say.overview.silent } : child.lastMessage ? { type: "markdown", text: child.lastMessage } : undefined,
   };
   made.set(child, { of, item });
   return item;

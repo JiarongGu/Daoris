@@ -102,13 +102,15 @@ export function useReading(store: ContentStore, item: OutputItem, onLoad: ((item
   const fetchable = active && !given && !!onLoad && item.state !== "queued" && item.state !== "gone";
   const due = slot.revision !== revision || slot.status === "idle";
   useEffect(() => { if (fetchable && due) void load("preview"); }, [fetchable, due, key, revision, load]);
+  const grows = !!item.every && isLive(item), again = fetchable && grows && !due && slot.status !== "loading";
+  useEffect(() => { if (!again) return; const next = setTimeout(() => void load("preview"), item.every); return () => clearTimeout(next); }, [again, item.every, load]);
 
   const full = slot.whole && slot.revision === revision && !isLive(item);
   const piece = full ? slot.piece : given ?? slot.piece;
   const busy = slot.status === "loading";
   return {
     piece, whole: full, error: slot.status === "failed" && slot.revision === revision ? slot.error : undefined,
-    loading: !piece && (busy || (fetchable && due)), refreshing: !!piece && busy,
+    loading: !piece && (busy || (fetchable && due)), refreshing: !!piece && busy && !grows,
     canWhole: !!onLoad && isSettled(item) && item.state !== "gone" && !full,
     load, retry: () => load(slot.part),
   };

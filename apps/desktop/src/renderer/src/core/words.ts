@@ -32,7 +32,7 @@ const zh = {
     blind: "这一家不看图，会告诉它文件在哪", tooLarge: "超过 20 MB，放不进来", full: { title: "完全放行？", description: "它做什么都不再问你，也没有什么拦着它。只管这段对话。", action: "完全放行" },
   },
   waiting: { title: "等你决定", none: "没有等你决定的事。", said: (who: string) => `${who} 的意见`, unsure: "说不准是哪一步，可能是下面这几件：" },
-  overview: { title: "概览", steps: "步骤", tasks: "后台", place: "文件夹", people: "谁在做", asked: "问过谁", ownFolder: "会话文件", made: "产出", bring: "请一位进来", noFolder: "它自己的目录" },
+  overview: { title: "概览", steps: "步骤", tasks: "后台", silent: "它没有说输出写在哪里，这里看不到内容。", place: "文件夹", people: "谁在做", asked: "问过谁", ownFolder: "会话文件", made: "产出", bring: "请一位进来", noFolder: "它自己的目录" },
   members: { title: "成员", companions: "伙伴", roles: "角色", resting: "没有在做的事", none: "还没有伙伴。伙伴有自己的名字和性子，记得自己的经历，在哪个项目里都是同一位。" },
   settings: {
     title: "设置", back: "返回",
@@ -82,7 +82,7 @@ const en: typeof zh = {
     efforts: {}, parts: {}, blind: "This maker's agent is shown no pictures. It is told where the file is", tooLarge: "Over 20 MB, too large to add", full: { title: "Full access?", description: "It asks you nothing any more, and nothing is held back. For this conversation only.", action: "Full access" },
   },
   waiting: { title: "Waiting for you", none: "Nothing is waiting for you.", said: who => `What ${who} thinks`, unsure: "Which step this is about is not certain. It may be one of these:" },
-  overview: { title: "Overview", steps: "Steps", tasks: "In the background", place: "Folder", people: "Who is on it", asked: "Asked", ownFolder: "Conversation files", made: "Results", bring: "Ask someone in", noFolder: "A folder of its own" },
+  overview: { title: "Overview", steps: "Steps", tasks: "In the background", silent: "It has not said where its output goes, so there is nothing to see here.", place: "Folder", people: "Who is on it", asked: "Asked", ownFolder: "Conversation files", made: "Results", bring: "Ask someone in", noFolder: "A folder of its own" },
   members: { title: "Members", companions: "Companions", roles: "Roles", resting: "At rest", none: "There are no companions yet. A companion has a name and a nature, keeps its own experience and is the same one in every project." },
   settings: {
     title: "Settings", back: "Back",

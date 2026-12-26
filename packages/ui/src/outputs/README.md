@@ -86,6 +86,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 | `now` | 还没有输出时，此刻在做什么 |
 | `error` | 没成、停下、取不到的原因，写成一句能给人看的话 |
 | `revision` | 内容换了就给个新值，会重新取，旧的留到新的到了为止 |
+| `every` | 还在写时，看着它就隔这么多毫秒重取一次，例如一直开着的命令的输出 |
 
 没变的产出请保持同一个对象。`outputsFromConversation` 已经做到：条目没变，还给的就是原来那个对象；它的 `adjust` 和 `words` 也请放在组件外面，或用 `useCallback`、`useMemo` 固定住。
 
