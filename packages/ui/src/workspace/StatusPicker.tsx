@@ -1,3 +1,4 @@
+import { useWorkspaceWords } from "./words.ts";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import type { Tone } from "./types.ts";
@@ -36,12 +37,14 @@ export interface StatusPickerProps {
 }
 
 /** 状态由使用方定义；组件不预设任何一套流程。 */
-export function StatusPicker({ options, value, onChange, label = "状态", disabled, readOnly }: StatusPickerProps) {
+export function StatusPicker({ options, value, onChange, label: ownLabel, disabled, readOnly }: StatusPickerProps) {
+  const w = useWorkspaceWords();
+  const label = ownLabel ?? w.status;
   const current = options.find((option) => option.value === value);
   const body: ReactNode = (
     <>
       <StatusDot tone={current?.tone} progress={current?.progress} />
-      <span>{current?.label ?? "未知状态"}</span>
+      <span>{current?.label ?? w.unknownStatus}</span>
     </>
   );
   if (readOnly || !onChange) return <span className="du-workspace-status" data-tone={current?.tone ?? "neutral"}>{body}</span>;
@@ -62,16 +65,16 @@ export function StatusPicker({ options, value, onChange, label = "状态", disab
 
 export type Priority = "urgent" | "high" | "normal" | "low";
 
-export const PRIORITY_LABEL: Record<Priority, string> = { urgent: "紧急", high: "高", normal: "普通", low: "低" };
 const PRIORITIES: readonly Priority[] = ["urgent", "high", "normal", "low"];
 
 /** 旗子的颜色之外总带文字，不只靠颜色区分。 */
 export function PriorityMark({ priority }: { priority: Priority }) {
+  const w = useWorkspaceWords();
   return (
     <span className="du-workspace-priority" data-priority={priority}>
       <Icon name="flag" size="sm" />
-      <span className="du-foundation-hidden">优先级</span>
-      {PRIORITY_LABEL[priority]}
+      <span className="du-foundation-hidden">{w.priority}</span>
+      {w.priorities[priority]}
     </span>
   );
 }
@@ -83,10 +86,11 @@ export interface PriorityPickerProps {
 }
 
 export function PriorityPicker({ value, onChange, disabled }: PriorityPickerProps) {
+  const w = useWorkspaceWords();
   return (
-    <MenuButton label="优先级" variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
+    <MenuButton label={w.priority} variant="soft" disabled={disabled} entries={PRIORITIES.map((item) => ({
         id: item,
-        label: PRIORITY_LABEL[item],
+        label: w.priorities[item],
         icon: <span className="du-workspace-priority" data-priority={item}><Icon name="flag" size="sm" /></span>,
         checked: item === value,
         onSelect: () => item !== value && onChange(item),

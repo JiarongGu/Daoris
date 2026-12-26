@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { Tag as Label } from "../foundation/status.tsx";
 import type { CSSProperties, ReactNode } from "react";
 import { Spinner } from "../foundation/spinner.tsx";
@@ -28,22 +29,26 @@ export function hueVars(hue: FileHue | undefined): CSSProperties | undefined {
 }
 
 export const Tag = ({ tag, onRemove }: { tag: FileTag; onRemove?: () => void }) =>
-  <Label size="sm" hue={tag.hue} onRemove={onRemove} removeLabel={`去掉标签“${tag.label}”`}>{tag.label}</Label>;
-
-const statusWords: Record<FileStatus, string> = {
-  syncing: "正在同步",
-  synced: "已同步",
-  cloud: "仅在云端",
-  modified: "有改动未同步",
-  failed: "没有同步成",
-  missing: "找不到原文件",
+  {
+  const w = useFileWords();
+  return <Label size="sm" hue={tag.hue} onRemove={onRemove} removeLabel={w.removeTag(tag.label)}>{tag.label}</Label>;
 };
+
+const statusWords = (w: FileWords): Record<FileStatus, string> => ({
+  syncing: w.syncing,
+  synced: w.synced,
+  cloud: w.cloudOnly,
+  modified: w.unsynced,
+  failed: w.syncFailed,
+  missing: w.originalLost,
+});
 
 /** 处境的图标，必要时带字。图标总有文字说明。 */
 export function StatusMark({ entry, words }: { entry: Pick<FileEntry, "status" | "statusText" | "progress">; words?: boolean }) {
+  const w = useFileWords();
   const { status } = entry;
   if (!status) return null;
-  const word = statusWords[status];
+  const word = statusWords(w)[status];
   const percent = status === "syncing" && entry.progress !== undefined ? ` ${Math.round(entry.progress * 100)}%` : "";
   const mark =
     status === "syncing" ? (
@@ -60,46 +65,46 @@ export function StatusMark({ entry, words }: { entry: Pick<FileEntry, "status" |
 }
 
 /** 文件夹说几项，文件说多大。 */
-export function extent(entry: FileEntry): string {
-  if (kindOf(entry) === "folder") return entry.count === undefined ? "—" : entry.count === 0 ? "空" : `${entry.count} 项`;
+export function extent(w: FileWords, entry: FileEntry): string {
+  if (kindOf(entry) === "folder") return entry.count === undefined ? "—" : entry.count === 0 ? w.empty : w.itemCount(entry.count);
   return formatBytes(entry.size);
 }
 
-export const builtInColumns: Record<FileColumnId, FileColumn> = {
-  name: { id: "name", label: "名称", sortKey: "name", priority: 0, render: (entry) => entry.name },
+export const builtInColumns = (w: FileWords): Record<FileColumnId, FileColumn> => ({
+  name: { id: "name", label: w.name, sortKey: "name", priority: 0, render: (entry) => entry.name },
   modified: {
     id: "modified",
-    label: "修改时间",
+    label: w.modifiedAt,
     width: 132,
     sortKey: "modified",
     priority: 2,
-    render: (entry, { now }) => <span title={formatFullTime(entry.modifiedAt)}>{formatWhen(entry.modifiedAt, now)}</span>,
+    render: (entry, { now }) => <span title={formatFullTime(w, entry.modifiedAt)}>{formatWhen(w, entry.modifiedAt, now)}</span>,
   },
   created: {
     id: "created",
-    label: "创建时间",
+    label: w.createdAt,
     width: 132,
     sortKey: "created",
     priority: 5,
-    render: (entry, { now }) => <span title={formatFullTime(entry.createdAt)}>{formatWhen(entry.createdAt, now)}</span>,
+    render: (entry, { now }) => <span title={formatFullTime(w, entry.createdAt)}>{formatWhen(w, entry.createdAt, now)}</span>,
   },
-  size: { id: "size", label: "大小", width: 88, align: "end", sortKey: "size", priority: 1, render: extent },
-  kind: { id: "kind", label: "类型", width: 112, sortKey: "kind", priority: 3, render: describeKind },
-  owner: { id: "owner", label: "谁放的", width: 96, sortKey: "owner", priority: 4, render: (entry) => entry.owner ?? "—" },
+  size: { id: "size", label: w.size, width: 88, align: "end", sortKey: "size", priority: 1, render: (one) => extent(w, one) },
+  kind: { id: "kind", label: w.kind, width: 112, sortKey: "kind", priority: 3, render: (one) => describeKind(w, one) },
+  owner: { id: "owner", label: w.addedBy, width: 96, sortKey: "owner", priority: 4, render: (entry) => entry.owner ?? "—" },
   tags: {
     id: "tags",
-    label: "标签",
+    label: w.tags,
     width: 160,
     priority: 6,
     render: (entry) => (entry.tags?.length ? <span className="du-files-tags-line">{entry.tags.map((tag) => <Tag key={tag.id} tag={tag} />)}</span> : null),
   },
-  status: { id: "status", label: "同步", width: 124, priority: 4, render: (entry) => <StatusMark entry={entry} words /> },
-};
+  status: { id: "status", label: w.sync, width: 124, priority: 4, render: (entry) => <StatusMark entry={entry} words /> },
+});
 
-export function resolveColumns(columns: readonly (FileColumnId | FileColumn)[]): FileColumn[] {
-  const list = columns.map((column) => (typeof column === "string" ? builtInColumns[column] : column));
+export function resolveColumns(w: FileWords, columns: readonly (FileColumnId | FileColumn)[]): FileColumn[] {
+  const list = columns.map((column) => (typeof column === "string" ? builtInColumns(w)[column] : column));
   /* 名字总在第一列，没写也补上。 */
-  return [list.find((column) => column.id === "name") ?? builtInColumns.name, ...list.filter((column) => column.id !== "name")];
+  return [list.find((column) => column.id === "name") ?? builtInColumns(w).name, ...list.filter((column) => column.id !== "name")];
 }
 
 /** 放不下时按 priority 从大到小藏，直到名字还剩 least 像素。 */

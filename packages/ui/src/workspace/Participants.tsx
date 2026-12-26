@@ -1,3 +1,4 @@
+import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Empty } from "../foundation/empty.tsx";
@@ -46,8 +47,10 @@ export interface ParticipantsProps {
 
 /** 谁在场、各管什么。分工名称由使用方给，不预设角色。 */
 export function Participants({
-  people, duties = [], currentUserId, title = "参与者", candidates, onAdd, onRemove, onDutyChange, loading = false, readOnly = false,
+  people, duties = [], currentUserId, title: ownTitle, candidates, onAdd, onRemove, onDutyChange, loading = false, readOnly = false,
 }: ParticipantsProps) {
+  const w = useWorkspaceWords();
+  const title = ownTitle ?? w.participants;
   const add = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -71,8 +74,8 @@ export function Participants({
         <h3>{title}</h3>
         {!loading && <span className="du-workspace-count">{people.length}</span>}
         {!readOnly && onAdd && candidates && (
-          <Button size="sm" variant="ghost" icon="personAdd" ref={add} className="du-workspace-push" busy={action.pending === "add"} disabled={loading || open.length === 0} aria-expanded={adding} onClick={() => setAdding(!adding)} disabledReason={open.length === 0 ? "没有可以加入的人" : undefined}>
-            加入
+          <Button size="sm" variant="ghost" icon="personAdd" ref={add} className="du-workspace-push" busy={action.pending === "add"} disabled={loading || open.length === 0} aria-expanded={adding} onClick={() => setAdding(!adding)} disabledReason={open.length === 0 ? w.noOneToAdd : undefined}>
+            {w.join}
           </Button>
         )}
       </header>
@@ -81,7 +84,7 @@ export function Participants({
         anchor={add}
         align="end"
         role="dialog"
-        label="选择要加入的人"
+        label={w.chooseToAdd}
         className="du-workspace-palette-pop"
         onClose={(reason) => {
           if (reason === "escape") closePicker();
@@ -91,11 +94,11 @@ export function Participants({
           }
         }}
       >
-        <PeoplePalette options={open} selected={picked} onSelectedChange={setPicked} multiple onDone={confirm} label="可加入的人" />
+        <PeoplePalette options={open} selected={picked} onSelectedChange={setPicked} multiple onDone={confirm} label={w.canBeAdded} />
       </Floating>
       {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
-      {loading ? <SkeletonRows rows={3} label="正在载入参与者" /> : people.length === 0 ? (
-        <Empty art={<Icon name="person" size="lg" />} title="还没有人加入" description="加入之后，各自的分工会显示在这里。" />
+      {loading ? <SkeletonRows rows={3} label={w.loadingPeople} /> : people.length === 0 ? (
+        <Empty art={<Icon name="person" size="lg" />} title={w.noOneJoined} description={w.joinedHint} />
       ) : (
         <ul className="du-workspace-list">
           {people.map((person) => {
@@ -103,9 +106,9 @@ export function Participants({
             const busy = action.pending === person.id;
             return (
               <li key={person.id} className="du-workspace-participant" aria-busy={busy || undefined}>
-                <PersonLine person={person} tag={person.id === currentUserId ? "你" : undefined} note={person.activity} />
+                <PersonLine person={person} tag={person.id === currentUserId ? w.you : undefined} note={person.activity} />
                 {!readOnly && onDutyChange && duties.length > 0 ? (
-                  <MenuButton label={`${person.name}的分工：${duty?.label ?? "未定"}`} variant="ghost" disabled={busy} entries={duties.map((item) => ({
+                  <MenuButton label={w.dutyOf(person.name, duty?.label ?? w.undecided)} variant="ghost" disabled={busy} entries={duties.map((item) => ({
                       id: item.value,
                       label: item.label,
                       description: item.hint,
@@ -114,11 +117,11 @@ export function Participants({
                         if (item.value !== person.duty) void action.run(person.id, () => onDutyChange(person.id, item.value));
                       },
                     }))}>
-                    {duty?.label ?? "未定"}
+                    {duty?.label ?? w.undecided}
                   </MenuButton>
                 ) : duty && <span className="du-workspace-duty">{duty.label}</span>}
                 {!readOnly && onRemove && (
-                  <IconButton size="sm" icon="close" label={`移除${person.name}`} disabledReason={person.fixed ? `不能移除：${person.fixed}` : undefined} disabled={busy} onClick={() => void action.run(person.id, () => onRemove(person.id))} />
+                  <IconButton size="sm" icon="close" label={w.removePerson(person.name)} disabledReason={person.fixed ? w.cannotRemove(person.fixed) : undefined} disabled={busy} onClick={() => void action.run(person.id, () => onRemove(person.id))} />
                 )}
               </li>
             );

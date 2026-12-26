@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { Input } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -64,12 +65,12 @@ export interface ConflictResolverProps {
   className?: string;
 }
 
-const words: Record<ConflictAction, { title: string; text: string; done: string }> = {
-  replace: { title: "用新来的替换", text: "原来的会进回收处，之后还能找回", done: "替换" },
-  "keep-both": { title: "两份都留", text: "新来的换个名字放进去", done: "都留" },
-  skip: { title: "留原来的", text: "新来的这份不放进去", done: "跳过" },
-  merge: { title: "合并到一起", text: "里面再有同名的，会接着问", done: "合并" },
-};
+const words = (w: FileWords): Record<ConflictAction, { title: string; text: string; done: string }> => ({
+  replace: { title: w.useNew, text: w.useNewNote, done: w.replace },
+  "keep-both": { title: w.keepBoth, text: w.keepBothNote, done: w.keepAll },
+  skip: { title: w.keepOld, text: w.keepOldNote, done: w.skip },
+  merge: { title: w.mergeInto, text: w.mergeNote, done: w.merge },
+});
 
 const kindFor = (conflict: FileConflict) => conflict.kind ?? inferKind(conflict.name);
 const actionsFor = (conflict: FileConflict): readonly ConflictAction[] => conflict.actions ?? (kindFor(conflict) === "folder" ? ["merge", "keep-both", "skip"] : ["replace", "keep-both", "skip"]);
@@ -77,6 +78,7 @@ const newer = (a: ConflictSide, b: ConflictSide) => (toDate(a.modifiedAt)?.getTi
 
 /** 同名冲突：左边逐个过，右边把两份摆在一起比。全部定下来才能继续，不会替人默认选。 */
 export function ConflictResolver(props: ConflictResolverProps) {
+  const w = useFileWords();
   const { conflicts, destination, taken = [], onConfirm, onCancel, busy, className } = props;
   const [decisions, setDecisions] = useControlled<ConflictDecisions>(props.decisions, props.defaultDecisions ?? {}, props.onDecisionsChange);
   const [at, setAt] = useState(0);
@@ -94,7 +96,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
   const usedNames = (except: string, among: ConflictDecisions) => [...taken, ...conflicts.map((one) => one.name), ...Object.entries(among).flatMap(([other, one]) => (other !== except && one.action === "keep-both" && one.name ? [one.name] : []))];
   const problemOf = (one: FileConflict) => {
     const made = decisions[one.id];
-    return made?.action === "keep-both" ? checkName(made.name ?? "", usedNames(one.id, decisions)) : null;
+    return made?.action === "keep-both" ? checkName(w, made.name ?? "", usedNames(one.id, decisions)) : null;
   };
   const wrong = conflicts.filter((one) => problemOf(one) !== null);
 
@@ -121,7 +123,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
   const identical = targets.filter((one) => one.identical).length;
 
   const tally = (["replace", "merge", "keep-both", "skip"] as const)
-    .map((action) => [words[action].done, conflicts.filter((one) => decisions[one.id]?.action === action).length] as const)
+    .map((action) => [words(w)[action].done, conflicts.filter((one) => decisions[one.id]?.action === action).length] as const)
     .filter(([, count]) => count > 0)
     .map(([word, count]) => `${word} ${count}`)
     .join("，");
@@ -155,35 +157,35 @@ export function ConflictResolver(props: ConflictResolverProps) {
       <div className="du-files-clash-side" data-kept={kept}>
         <FileThumb entry={{ name: conflict.name, kind, thumbnail: mine.thumbnail, cover: mine.cover }} glyphSize={64} fit="contain" />
         <h3>
-          {which === "incoming" ? "新来的" : "原来的"}
-          {later && !conflict.identical && <em>较新</em>}
+          {which === "incoming" ? w.incoming : w.existing}
+          {later && !conflict.identical && <em>{w.newer}</em>}
         </h3>
         <dl>
           {mine.modifiedAt !== undefined && (
             <>
-              <dt>修改</dt>
-              <dd data-more={later || undefined} title={formatFullTime(mine.modifiedAt)}>
-                {formatWhen(mine.modifiedAt, now)}
+              <dt>{w.changed}</dt>
+              <dd data-more={later || undefined} title={formatFullTime(w, mine.modifiedAt)}>
+                {formatWhen(w, mine.modifiedAt, now)}
               </dd>
             </>
           )}
           {mine.size !== undefined && (
             <>
-              <dt>大小</dt>
-              <dd data-more={larger || undefined} title={`${mine.size.toLocaleString("zh-Hans")} 字节`}>
+              <dt>{w.size}</dt>
+              <dd data-more={larger || undefined} title={w.bytes(mine.size.toLocaleString("zh-Hans"))}>
                 {formatBytes(mine.size)}
               </dd>
             </>
           )}
           {mine.count !== undefined && (
             <>
-              <dt>内容</dt>
-              <dd>{mine.count} 项</dd>
+              <dt>{w.contents}</dt>
+              <dd>{mine.count}{" "}{w.items}</dd>
             </>
           )}
           {mine.width !== undefined && mine.height !== undefined && (
             <>
-              <dt>尺寸</dt>
+              <dt>{w.dimensions}</dt>
               <dd>
                 {mine.width} × {mine.height}
               </dd>
@@ -191,13 +193,13 @@ export function ConflictResolver(props: ConflictResolverProps) {
           )}
           {mine.by && (
             <>
-              <dt>谁改的</dt>
+              <dt>{w.changedBy}</dt>
               <dd>{mine.by}</dd>
             </>
           )}
           {mine.where && (
             <>
-              <dt>来自</dt>
+              <dt>{w.cameFrom}</dt>
               <dd title={mine.where}>{mine.where}</dd>
             </>
           )}
@@ -211,25 +213,25 @@ export function ConflictResolver(props: ConflictResolverProps) {
   return (
     <section aria-labelledby={`${id}-title`} className={cx("du-files-root du-files-clash", className)} onKeyDown={onKeyDown}>
       <header className="du-files-clash-head">
-        <h2 id={`${id}-title`}>{conflicts.length === 1 ? `“${destination}”里已经有同名的了` : `“${destination}”里有 ${conflicts.length} 个同名的`}</h2>
-        <p>{open.length === 0 ? "都定好了，可以继续。" : conflicts.length === 1 ? "选一种处理办法。" : `还有 ${open.length} 个没定。按 1、2、3 选，会自动跳到下一个。`}</p>
+        <h2 id={`${id}-title`}>{conflicts.length === 1 ? w.oneExists(destination) : w.manyExist(destination, conflicts.length)}</h2>
+        <p>{open.length === 0 ? w.allDecided : conflicts.length === 1 ? w.pickOne : w.stillOpen(open.length)}</p>
       </header>
       {conflicts.length > 1 && (
-        <div className="du-files-clash-rules" role="group" aria-label="一起处理">
-          <span>{open.length > 0 && open.length < conflicts.length ? "没定的都：" : "全部："}</span>
+        <div className="du-files-clash-rules" role="group" aria-label={w.together}>
+          <span>{open.length > 0 && open.length < conflicts.length ? w.forOpen : w.forAll}</span>
           {identical > 0 && (
             <Button size="sm" disabled={busy} onClick={() => applyAll((one) => (one.identical ? "skip" : null))}>
-              内容一样的跳过（{identical}）
+              {w.skipSame(identical)}
             </Button>
           )}
           <Button size="sm" disabled={busy} onClick={() => applyAll((one) => (kindFor(one) === "folder" ? "merge" : newer(one.incoming, one.existing) ? "replace" : "skip"))}>
-            留较新的
+            {w.keepNewer}
           </Button>
           <Button size="sm" disabled={busy} onClick={() => applyAll(() => "keep-both")}>
-            两份都留
+            {w.keepBoth}
           </Button>
           <Button size="sm" disabled={busy} onClick={() => applyAll(() => "skip")}>
-            留原来的
+            {w.keepOld}
           </Button>
         </div>
       )}
@@ -238,7 +240,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
           <ul
             ref={list}
             role="listbox"
-            aria-label="同名的文件"
+            aria-label={w.sameNames}
             className="du-files-clash-list"
             onKeyDown={(event) => {
               const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: conflicts.length - 1 }[event.key as "ArrowDown"];
@@ -259,7 +261,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
                   <FileGlyph kind={kindFor(one)} size={20} />
                   <div>
                     <FileName name={one.name} />
-                    <small data-set={made !== undefined || undefined}>{bad ? "新名字不能用" : made ? (made.action === "keep-both" ? `都留，新的叫 ${made.name}` : words[made.action].title) : one.identical ? "内容一样，还没定" : "还没定"}</small>
+                    <small data-set={made !== undefined || undefined}>{bad ? w.badNewName : made ? (made.action === "keep-both" ? w.bothNewIs(made.name) : words(w)[made.action].title) : one.identical ? w.sameOpen : w.open}</small>
                   </div>
                   {made && !bad ? <Icon name="check" size="sm" /> : <span className="du-files-dot" aria-hidden="true" />}
                 </li>
@@ -279,7 +281,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
           {conflict.identical && (
             <p className="du-files-clash-same">
               <Icon name="check" />
-              两份内容一模一样，留原来的就行。
+              {w.identical}
             </p>
           )}
           <div className="du-files-clash-pair">
@@ -289,7 +291,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
           <div
             ref={choices}
             role="radiogroup"
-            aria-label={`怎么处理“${conflict.name}”`}
+            aria-label={w.whatWith(conflict.name)}
             className="du-files-clash-choices"
             onKeyDown={(event) => {
               const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
@@ -315,8 +317,8 @@ export function ConflictResolver(props: ConflictResolverProps) {
               >
                 <span className="du-files-clash-radio" aria-hidden="true" />
                 <div>
-                  <strong>{words[action].title}</strong>
-                  <p>{words[action].text}</p>
+                  <strong>{words(w)[action].title}</strong>
+                  <p>{words(w)[action].text}</p>
                 </div>
                 <kbd aria-hidden="true">{position + 1}</kbd>
               </button>
@@ -324,7 +326,7 @@ export function ConflictResolver(props: ConflictResolverProps) {
             {decision?.action === "keep-both" && (
               <div className="du-files-clash-rename">
                 <Input
-                  aria-label="新来的这份叫什么"
+                  aria-label={w.newIsCalled}
                   aria-invalid={problem !== null}
                   aria-describedby={problem ? `${id}-problem` : undefined}
                   value={decision.name ?? ""}
@@ -343,14 +345,14 @@ export function ConflictResolver(props: ConflictResolverProps) {
         </div>
       </div>
       <footer className="du-files-clash-foot">
-        <p role="status">{wrong.length > 0 ? `“${wrong[0]?.name}”的新名字不能用` : tally || "还没有定下来的"}</p>
+        <p role="status">{wrong.length > 0 ? w.badNameFor(wrong[0]?.name) : tally || w.someOpen}</p>
         {onCancel && (
           <Button onClick={onCancel} disabled={busy}>
-            都不放了
+            {w.leaveOut}
           </Button>
         )}
         <Button variant="solid" busy={busy} disabled={open.length > 0 || wrong.length > 0} onClick={() => onConfirm(decisions)}>
-          {busy ? "正在处理" : "继续"}
+          {busy ? w.working : w.goOn}
         </Button>
       </footer>
     </section>

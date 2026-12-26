@@ -13,7 +13,7 @@ export type { Duty, Participant, ParticipantsProps } from "./Participants.tsx";
 export { Workload } from "./Workload.tsx";
 export type { WorkloadEntry, WorkloadProps } from "./Workload.tsx";
 
-export { PRIORITY_LABEL, PriorityMark, PriorityPicker, StatusDot, StatusPicker } from "./StatusPicker.tsx";
+export { PriorityMark, PriorityPicker, StatusDot, StatusPicker } from "./StatusPicker.tsx";
 export type { Priority, PriorityPickerProps, StatusOption, StatusPickerProps } from "./StatusPicker.tsx";
 
 export { TaskCard } from "./TaskCard.tsx";
@@ -40,3 +40,4 @@ export { Handoff } from "./Handoff.tsx";
 export type { HandoffMaterial, HandoffProps, HandoffState } from "./Handoff.tsx";
 
 
+export { useWorkspaceWords, workspaceWords, type WorkspaceWords } from "./words.ts";

@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { Grip } from "../foundation/grip.tsx";
 import { useReorder } from "../foundation/reorder.ts";
 import type { MenuEntry } from "../navigation/overlay/Menu.tsx";
@@ -82,7 +83,7 @@ const waiting = (transfer: Transfer) => transfer.state === "queued" || transfer.
 const troubled = (transfer: Transfer) => transfer.state === "failed" || transfer.state === "conflict";
 const ended = (transfer: Transfer) => transfer.state === "done" || transfer.state === "canceled";
 const percentOf = (part: number) => Math.floor(part * 100);
-const verbs: Record<TransferDirection, string> = { upload: "上传", download: "下载", copy: "复制", move: "移动" };
+const verbs = (w: FileWords): Record<TransferDirection, string> => ({ upload: w.opUpload, download: w.opDownload, copy: w.copy, move: w.move });
 
 export interface TransferTotals {
   running: number;
@@ -117,16 +118,17 @@ export function totalTransfers(transfers: readonly Transfer[]): TransferTotals {
 }
 
 /** 一句话说清现在的情况。最要紧的先说。 */
-export function describeTransfers(totals: TransferTotals): string {
-  if (totals.running > 0) return `正在传 ${totals.running} 项${totals.waiting > 0 ? `，还有 ${totals.waiting} 项在等` : ""}`;
-  if (totals.troubled > 0) return `${totals.troubled} 项需要你看一下`;
-  if (totals.waiting > 0) return `${totals.waiting} 项停着`;
-  if (totals.done > 0) return `${totals.done} 项都传好了`;
-  return "没有在传的文件";
+export function describeTransfers(w: FileWords, totals: TransferTotals): string {
+  if (totals.running > 0) return w.sending(totals.running, totals.waiting > 0 ? w.waitingToo(totals.waiting) : "");
+  if (totals.troubled > 0) return w.needLook(totals.troubled);
+  if (totals.waiting > 0) return w.waitingOnly(totals.waiting);
+  if (totals.done > 0) return w.allSent(totals.done);
+  return w.nothingSent;
 }
 
 /** 传输队列：进度、停、续、重试、插队。只显示应用给的状态，自己不推算完成。 */
 export function TransferQueue(props: TransferQueueProps) {
+  const w = useFileWords();
   const { transfers, onPause, onResume, onCancel, onRetry, onDismiss, onReorder, notice, onClose, empty, className } = props;
   const [collapsed, setCollapsed] = useControlled(props.collapsed, props.defaultCollapsed ?? false, props.onCollapsedChange);
   const [filter, setFilter] = useControlled<TransferFilter>(props.filter, "all", props.onFilterChange);
@@ -143,8 +145,8 @@ export function TransferQueue(props: TransferQueueProps) {
     const turned = transfers.filter((transfer) => before.has(transfer.id) && before.get(transfer.id) !== transfer.state);
     const failed = turned.filter(troubled);
     const done = turned.filter((transfer) => transfer.state === "done");
-    if (failed.length > 0) say(failed.length === 1 ? `“${failed[0]?.name}”${failed[0]?.state === "conflict" ? "重名了，等你决定" : "没有传成"}` : `${failed.length} 项需要你看一下`);
-    else if (done.length > 0) say(done.length === 1 ? `“${done[0]?.name}”传好了` : `${done.length} 项传好了`);
+    if (failed.length > 0) say(failed.length === 1 ? `“${failed[0]?.name}”${failed[0]?.state === "conflict" ? w.nameClash : w.notSent}` : w.needLook(failed.length));
+    else if (done.length > 0) say(done.length === 1 ? w.sentNamed(done[0]?.name) : w.sentMany(done.length));
   }, [transfers, say]);
 
   const count = { all: transfers.length, active: transfers.filter((one) => moving(one) || waiting(one)).length, done: transfers.filter(ended).length, trouble: transfers.filter(troubled).length };
@@ -158,15 +160,15 @@ export function TransferQueue(props: TransferQueueProps) {
   const queue = transfers.filter((one) => one.state === "queued").map((one) => one.id);
 
   const more: MenuEntry[] = [];
-  if (onRetry && failed.length > 0) more.push({ id: "retry", label: `重试没传成的 ${failed.length} 项`, icon: <Icon name="refresh" />, onSelect: () => onRetry(failed) });
-  if (onDismiss && finished.length > 0) more.push({ id: "clear", label: "清掉已结束的", icon: <Icon name="check" />, onSelect: () => onDismiss(finished) });
-  if (onCancel && unfinished.length > 0) more.push({ type: "separator" }, { id: "cancel", label: `取消剩下的 ${unfinished.length} 项`, icon: <Icon name="close" />, danger: true, onSelect: () => onCancel(unfinished) });
+  if (onRetry && failed.length > 0) more.push({ id: "retry", label: w.retryFailed(failed.length), icon: <Icon name="refresh" />, onSelect: () => onRetry(failed) });
+  if (onDismiss && finished.length > 0) more.push({ id: "clear", label: w.clearEnded, icon: <Icon name="check" />, onSelect: () => onDismiss(finished) });
+  if (onCancel && unfinished.length > 0) more.push({ type: "separator" }, { id: "cancel", label: w.cancelRest(unfinished.length), icon: <Icon name="close" />, danger: true, onSelect: () => onCancel(unfinished) });
 
   const reorder = (id: string, beforeId: string | null) => {
     const order = moveIds(queue, [id], beforeId);
     if (order.join("\n") === queue.join("\n")) return;
     onReorder?.({ ids: [id], beforeId, order });
-    say(`排到了第 ${order.indexOf(id) + 1} 个`);
+    say(w.nowAt(order.indexOf(id) + 1));
   };
 
   const sortable = onReorder !== undefined && queue.length > 1;
@@ -192,21 +194,21 @@ export function TransferQueue(props: TransferQueueProps) {
 
   const tone: Tone = totals.troubled > 0 && totals.running === 0 ? "danger" : totals.progress === 1 ? "success" : "accent";
   return (
-    <section aria-label="传输" className={cx("du-files-root du-files-queue", className)} data-collapsed={collapsed || undefined}>
+    <section aria-label={w.transfers} className={cx("du-files-root du-files-queue", className)} data-collapsed={collapsed || undefined}>
       <header className="du-files-queue-head">
-        <ProgressRing className="du-files-transfer-ring" label="总进度" value={percentOf(totals.progress ?? 0)} tone={tone} size={30} thickness={2.5}
+        <ProgressRing className="du-files-transfer-ring" label={w.allProgress} value={percentOf(totals.progress ?? 0)} tone={tone} size={30} thickness={2.5}
           center={<Icon name={tone === "danger" ? "warning" : tone === "success" ? "check" : totals.running === 0 && totals.waiting > 0 ? "pause" : "arrowUp"} size="sm" />} />
         <button type="button" className="du-files-queue-title" aria-expanded={!collapsed} aria-controls={body} onClick={() => setCollapsed(!collapsed)}>
-          <strong>{describeTransfers(totals)}</strong>
+          <strong>{describeTransfers(w, totals)}</strong>
           <span className="du-files-num">
-            {[totals.speed > 0 && formatSpeed(totals.speed), formatRemaining(totals.remaining), totals.running > 0 && totals.troubled > 0 && `${totals.troubled} 项有问题`].filter(Boolean).join(" · ") || (totals.progress !== undefined && totals.progress < 1 ? `完成 ${Math.floor(totals.progress * 100)}%` : "")}
+            {[totals.speed > 0 && formatSpeed(w, totals.speed), formatRemaining(w, totals.remaining), totals.running > 0 && totals.troubled > 0 && w.haveTrouble(totals.troubled)].filter(Boolean).join(" · ") || (totals.progress !== undefined && totals.progress < 1 ? w.percentDone(Math.floor(totals.progress * 100)) : "")}
           </span>
         </button>
-        {onPause && pausable.length > 0 && <IconButton icon="pause" label="全部停下" size="xs" onClick={() => onPause(pausable)} />}
-        {onResume && pausable.length === 0 && resumable.length > 0 && <IconButton icon="play" label="全部继续" size="xs" onClick={() => onResume(resumable)} />}
-        {more.length > 0 && <MenuButton label="更多" entries={more} align="end" size="xs" />}
-        <IconButton icon="chevronDown" label={collapsed ? "展开" : "收起"} size="xs" aria-expanded={!collapsed} aria-controls={body} className="du-files-queue-fold" onClick={() => setCollapsed(!collapsed)} />
-        {onClose && <IconButton icon="close" label="关闭" size="xs" onClick={onClose} />}
+        {onPause && pausable.length > 0 && <IconButton icon="pause" label={w.pauseAll} size="xs" onClick={() => onPause(pausable)} />}
+        {onResume && pausable.length === 0 && resumable.length > 0 && <IconButton icon="play" label={w.resumeAll} size="xs" onClick={() => onResume(resumable)} />}
+        {more.length > 0 && <MenuButton label={w.others} entries={more} align="end" size="xs" />}
+        <IconButton icon="chevronDown" label={collapsed ? w.unfold : w.fold} size="xs" aria-expanded={!collapsed} aria-controls={body} className="du-files-queue-fold" onClick={() => setCollapsed(!collapsed)} />
+        {onClose && <IconButton icon="close" label={w.close} size="xs" onClick={onClose} />}
       </header>
       {!collapsed && (
         <div id={body} className="du-files-queue-body">
@@ -218,21 +220,21 @@ export function TransferQueue(props: TransferQueueProps) {
           )}
           {transfers.length > 0 && (count.done > 0 || count.trouble > 0) && (
             <Segments size="sm"
-              label="看哪些"
+              label={w.whichToShow}
               className="du-files-queue-filter"
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "all", label: "全部", count: count.all },
-                { value: "active", label: "进行中", count: count.active },
-                { value: "done", label: "已结束", count: count.done },
-                { value: "trouble", label: "有问题", count: count.trouble },
+                { value: "all", label: w.all, count: count.all },
+                { value: "active", label: w.going, count: count.active },
+                { value: "done", label: w.ended, count: count.done },
+                { value: "trouble", label: w.troubled, count: count.trouble },
               ]}
             />
           )}
           {shown.length === 0 ? (
             (transfers.length === 0 && empty) || (
-              <Empty art={<Icon name="upload" size="xl" />} title={transfers.length === 0 ? "没有在传的文件" : filter === "trouble" ? "没有出问题的" : filter === "active" ? "没有进行中的" : "还没有结束的"} />
+              <Empty art={<Icon name="upload" size="xl" />} title={transfers.length === 0 ? w.nothingSent : filter === "trouble" ? w.noTrouble : filter === "active" ? w.noneGoing : w.noneEnded} />
             )
           ) : (
             <ol {...order.box} className="du-files-queue-rows" onKeyDown={onKeyDown}>
@@ -260,21 +262,22 @@ interface RowProps extends Pick<TransferQueueProps, "onPause" | "onResume" | "on
 const tones: Record<TransferState, Tone> = { queued: "neutral", running: "accent", checking: "accent", paused: "neutral", conflict: "warning", failed: "danger", done: "success", canceled: "neutral" };
 
 function TransferRow({ transfer, place, item: place_, handle, onFirst, onPause, onResume, onCancel, onRetry, onResolve, onReveal, onDismiss }: RowProps) {
+  const w = useFileWords();
   const { id, name, state, size, done = 0, speed, reason, items, item } = transfer;
   const ids = [id];
   const part = size ? Math.min(1, done / size) : undefined;
   const left = state === "running" && size !== undefined && speed ? (size - done) / speed : undefined;
-  const verb = verbs[transfer.direction];
+  const verb = verbs(w)[transfer.direction];
 
   const status = ((): string => {
-    if (state === "queued") return place === 1 ? "下一个就是它" : `排在第 ${place} 个`;
-    if (state === "checking") return "正在核对内容";
-    if (state === "paused") return reason ?? `停在 ${part === undefined ? formatBytes(done) : `${Math.floor(part * 100)}%`}`;
-    if (state === "conflict") return reason ?? "目标位置已经有同名文件";
-    if (state === "failed") return reason ?? `没有${verb}成`;
-    if (state === "canceled") return "已取消";
-    if (state === "done") return `${formatBytes(size)}${transfer.to ? `，在${transfer.to}` : ""}`;
-    return [size === undefined ? formatBytes(done) : `${formatBytes(done)} / ${formatBytes(size)}`, speed !== undefined && speed > 0 && formatSpeed(speed), formatRemaining(left)].filter(Boolean).join(" · ");
+    if (state === "queued") return place === 1 ? w.nextUp : w.atPlace(place);
+    if (state === "checking") return w.checking;
+    if (state === "paused") return reason ?? w.pausedAt(part === undefined ? formatBytes(done) : `${Math.floor(part * 100)}%`);
+    if (state === "conflict") return reason ?? w.nameThere;
+    if (state === "failed") return reason ?? w.verbFailed(verb);
+    if (state === "canceled") return w.cancelled;
+    if (state === "done") return `${formatBytes(size)}${transfer.to ? w.inWhere(transfer.to) : ""}`;
+    return [size === undefined ? formatBytes(done) : `${formatBytes(done)} / ${formatBytes(size)}`, speed !== undefined && speed > 0 && formatSpeed(w, speed), formatRemaining(w, left)].filter(Boolean).join(" · ");
   })();
 
   const bar = state === "running" || state === "checking" || state === "paused" || (state === "failed" && part !== undefined && part > 0);
@@ -298,28 +301,28 @@ function TransferRow({ transfer, place, item: place_, handle, onFirst, onPause, 
           <FileName name={name} />
           {items !== undefined && items > 1 && (
             <span className="du-files-transfer-items">
-              {state === "running" && item !== undefined ? `${item} / ${items}` : `${items} 个文件`}
+              {state === "running" && item !== undefined ? `${item} / ${items}` : w.filesInAll(items)}
             </span>
           )}
           {state === "running" && transfer.speeds && transfer.speeds.length > 2 && <Spark values={transfer.speeds} />}
         </div>
-        {bar && <ProgressBar size="sm" value={state === "checking" || part === undefined ? undefined : percentOf(part)} tone={tones[state]} label={`${name} 的进度`} />}
-        <p className="du-files-transfer-status du-files-num" data-tone={tones[state]} title={state === "done" && transfer.finishedAt !== undefined ? formatFullTime(transfer.finishedAt) : (transfer.from && transfer.to && `${transfer.from} → ${transfer.to}`) || undefined}>
+        {bar && <ProgressBar size="sm" value={state === "checking" || part === undefined ? undefined : percentOf(part)} tone={tones[state]} label={w.progressOf(name)} />}
+        <p className="du-files-transfer-status du-files-num" data-tone={tones[state]} title={state === "done" && transfer.finishedAt !== undefined ? formatFullTime(w, transfer.finishedAt) : (transfer.from && transfer.to && `${transfer.from} → ${transfer.to}`) || undefined}>
           {status}
         </p>
       </div>
       <div className="du-files-transfer-acts">
         {state === "conflict" && onResolve && (
           <Button size="sm" onClick={() => onResolve(id)}>
-            去处理
+            {w.lookAtIt}
           </Button>
         )}
-        {onFirst && <IconButton icon="arrowUp" label="排到最前" size="xs" onClick={onFirst} />}
-        {(state === "running" || state === "queued") && onPause && <IconButton icon="pause" label={`停下“${name}”`} size="xs" onClick={() => onPause(ids)} />}
-        {state === "paused" && onResume && <IconButton icon="play" label={`继续“${name}”`} size="xs" onClick={() => onResume(ids)} />}
-        {(state === "failed" || state === "canceled") && transfer.retryable !== false && onRetry && <IconButton icon="refresh" label={`重试“${name}”`} size="xs" onClick={() => onRetry(ids)} />}
-        {state === "done" && onReveal && <IconButton icon="folder" label={`在文件夹里找到“${name}”`} size="xs" onClick={() => onReveal(transfer)} />}
-        {ended(transfer) || state === "failed" ? onDismiss && <IconButton icon="close" label="从清单里拿掉" size="xs" onClick={() => onDismiss(ids)} /> : onCancel && <IconButton icon="close" label={`取消“${name}”`} size="xs" onClick={() => onCancel(ids)} />}
+        {onFirst && <IconButton icon="arrowUp" label={w.toFront} size="xs" onClick={onFirst} />}
+        {(state === "running" || state === "queued") && onPause && <IconButton icon="pause" label={w.pauseNamed(name)} size="xs" onClick={() => onPause(ids)} />}
+        {state === "paused" && onResume && <IconButton icon="play" label={w.resumeNamed(name)} size="xs" onClick={() => onResume(ids)} />}
+        {(state === "failed" || state === "canceled") && transfer.retryable !== false && onRetry && <IconButton icon="refresh" label={w.retryNamed(name)} size="xs" onClick={() => onRetry(ids)} />}
+        {state === "done" && onReveal && <IconButton icon="folder" label={w.revealNamed(name)} size="xs" onClick={() => onReveal(transfer)} />}
+        {ended(transfer) || state === "failed" ? onDismiss && <IconButton icon="close" label={w.dropFromList} size="xs" onClick={() => onDismiss(ids)} /> : onCancel && <IconButton icon="close" label={w.cancelNamed(name)} size="xs" onClick={() => onCancel(ids)} />}
       </div>
     </li>
   );
@@ -347,6 +350,7 @@ export interface TransferSummaryProps {
 
 /** 放在标题栏或角落的一小块：一圈进度加一句话。没有传输时不画。 */
 export function TransferSummary({ transfers, onClick, expanded, className }: TransferSummaryProps) {
+  const w = useFileWords();
   const totals = totalTransfers(transfers);
   const seen = useRef(false);
   const [fresh, setFresh] = useState(false);
@@ -360,10 +364,10 @@ export function TransferSummary({ transfers, onClick, expanded, className }: Tra
   if (transfers.length === 0) return null;
   const tone: Tone = totals.troubled > 0 ? "danger" : finished ? "success" : "accent";
   return (
-    <button type="button" aria-expanded={expanded} aria-label={`传输：${describeTransfers(totals)}`} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
-      <ProgressRing className="du-files-transfer-ring" label="总进度" value={percentOf(totals.progress ?? 0)} size={20} thickness={2.25} tone={tone}
+    <button type="button" aria-expanded={expanded} aria-label={w.transferOf(describeTransfers(w, totals))} className={cx("du-files-root du-files-summary", className)} data-fresh={fresh || undefined} onClick={onClick}>
+      <ProgressRing className="du-files-transfer-ring" label={w.allProgress} value={percentOf(totals.progress ?? 0)} size={20} thickness={2.25} tone={tone}
         center={(finished || totals.troubled > 0) && <Icon name={totals.troubled > 0 ? "warning" : "check"} size="xs" strokeWidth={2.25} />} />
-      <span className="du-files-num">{totals.running > 0 && totals.progress !== undefined ? `${Math.floor(totals.progress * 100)}%` : describeTransfers(totals)}</span>
+      <span className="du-files-num">{totals.running > 0 && totals.progress !== undefined ? `${Math.floor(totals.progress * 100)}%` : describeTransfers(w, totals)}</span>
     </button>
   );
 }

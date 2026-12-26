@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -88,12 +89,13 @@ export interface FilePickerProps extends Pick<PathBarProps, "onSubmitPath" | "su
   className?: string;
 }
 
-const titles: Record<FilePickerMode, string> = { open: "选一个文件", "open-many": "选文件", folder: "选一个文件夹", save: "存到哪里" };
-const verbs: Record<FilePickerMode, string> = { open: "打开", "open-many": "添加", folder: "选这个文件夹", save: "保存" };
+const titles = (w: FileWords): Record<FilePickerMode, string> => ({ open: w.chooseAFile, "open-many": w.chooseSomeFiles, folder: w.chooseAFolder, save: w.saveWhere });
+const verbs = (w: FileWords): Record<FilePickerMode, string> => ({ open: w.openIt, "open-many": w.add, folder: w.chooseThisFolder, save: w.save });
 
 /** 选择器：打开、多选、选文件夹、另存。内容和跳转都由应用给，确定后只送出结果。 */
 export function FilePicker(props: FilePickerProps) {
-  const { open = true, inline, mode = "open", title = titles[mode], onCancel, busy, className } = props;
+  const w = useFileWords();
+  const { open = true, inline, mode = "open", title = titles(w)[mode], onCancel, busy, className } = props;
   const id = useId();
   const modal = useModal({ open: open && !inline, onLeave: () => { if (!busy) onCancel(); } });
 
@@ -116,6 +118,7 @@ export function FilePicker(props: FilePickerProps) {
 }
 
 function Body(props: FilePickerProps & { titleId: string; title: string }) {
+  const w = useFileWords();
   const { mode = "open", title, titleId, places = [], path, onNavigate, entries, loading, error, onRetry, filters = [], max, refuse, defaultName = "", onCreateFolder, onConfirm, onCancel, busy, problem, now } = props;
   const [filterId, setFilterId] = useControlled<string>(props.filterId, filters[0]?.id ?? "", props.onFilterChange);
   const [layout, setLayout] = useState<FileLayout>(props.defaultLayout ?? "details");
@@ -171,9 +174,9 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
   const trimmed = name.trim();
   const full = save && filter?.extension && trimmed !== "" && !trimmed.toLowerCase().endsWith(filter.extension.toLowerCase()) ? trimmed + filter.extension : trimmed;
   const clash = save ? entries.find((entry) => entry.name.toLocaleLowerCase() === full.toLocaleLowerCase()) : undefined;
-  const badName = save ? (clash && kindOf(clash) === "folder" ? "这里有一个同名的文件夹" : checkName(full)) : null;
+  const badName = save ? (clash && kindOf(clash) === "folder" ? w.folderNamed : checkName(w, full)) : null;
   const refusal = save ? null : (files.map((entry) => refuse?.(entry) ?? null).find((reason) => reason !== null) ?? null);
-  const tooMany = many && max !== undefined && files.length > max ? `最多选 ${max} 个，现在选了 ${files.length} 个` : null;
+  const tooMany = many && max !== undefined && files.length > max ? w.tooManyChosen(max, files.length) : null;
   const stop = badName ?? refusal ?? tooMany;
   const ready = stop === null && !loading && (save || mode === "folder" ? folderId !== null || folder !== undefined : files.length > 0);
 
@@ -210,13 +213,13 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
 
   const groups = [...new Set(places.map((place) => place.group ?? ""))];
   const asking = save && replacing !== null && replacing === full;
-  const label = path.at(-1)?.name ?? "文件";
+  const label = path.at(-1)?.name ?? w.file;
 
   return (
     <>
       <header className="du-files-picker-head">
         <h2 id={titleId}>{title}</h2>
-        <IconButton icon="close" label="取消" onClick={onCancel} disabled={busy} />
+        <IconButton icon="close" label={w.cancel} onClick={onCancel} disabled={busy} />
       </header>
       <div className="du-files-picker-bars">
         <PathBar path={path} onNavigate={onNavigate} separator={props.separator} onSubmitPath={props.onSubmitPath} suggest={props.suggest} onBack={props.onBack} onForward={props.onForward} onUp={props.onUp} canBack={props.canBack} canForward={props.canForward} canUp={props.canUp} loading={loading && entries.length > 0} />
@@ -228,12 +231,12 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
           query={query}
           onQueryChange={setQuery}
           found={listed.length}
-          trailing={onCreateFolder && <IconButton icon="folderPlus" label="新建文件夹" onClick={() => setCreating(true)} disabled={creating} />}
+          trailing={onCreateFolder && <IconButton icon="folderPlus" label={w.newFolder} onClick={() => setCreating(true)} disabled={creating} />}
         />
       </div>
       <div className="du-files-picker-body">
         {places.length > 0 && (
-          <nav aria-label="常用位置" className="du-files-picker-places">
+          <nav aria-label={w.usualPlaces} className="du-files-picker-places">
             {groups.map((group) => (
               <div key={group} role="group" aria-label={group || undefined}>
                 {group && <p>{group}</p>}
@@ -254,10 +257,10 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
             <div className="du-files-picker-new">
               <FileGlyph kind="folder" size={20} />
               <NameField
-                value="新建文件夹"
+                value={w.newFolder}
                 fresh
                 folder
-                label="新文件夹的名字"
+                label={w.newFolderName}
                 taken={entries.map((entry) => entry.name)}
                 onCommit={(text) => {
                   setCreating(false);
@@ -300,7 +303,7 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
       <footer className="du-files-picker-foot">
         {save && (
           <label className="du-files-picker-name">
-            <span>名字</span>
+            <span>{w.fileName}</span>
             <Input
               ref={field}
               value={name}
@@ -324,43 +327,43 @@ function Body(props: FilePickerProps & { titleId: string; title: string }) {
         )}
         <div className="du-files-picker-line">
           {asking ? (
-            <div role="alertdialog" aria-label="要替换吗" className="du-files-picker-ask">
+            <div role="alertdialog" aria-label={w.askReplace} className="du-files-picker-ask">
               <p>
                 <Icon name="warning" />
-                这里已经有“{full}”了，要用新的替换吗？
+                {w.replaceNamed(full)}
               </p>
               <Button autoFocus onClick={() => {
                   setReplacing(null);
                   field.current?.focus();
                 }}>
-                换个名字
+                {w.otherName}
               </Button>
               <Button tone="danger" busy={busy} onClick={() => confirm(files, true)}>
-                替换
+                {w.replace}
               </Button>
             </div>
           ) : (
             <>
               <p className="du-files-picker-state" data-tone={problem || (stop && (trimmed !== "" || !save)) ? "danger" : undefined} role={problem ? "alert" : "status"}>
                 {problem ??
-                  (stop && (trimmed !== "" || !save) ? stop : save ? (full !== trimmed ? `会存为“${full}”` : `存到“${label}”`) : mode === "folder" ? `“${folder?.name ?? label}”` : chosen.length > 0 ? `已选 ${describeSelection(chosen)}` : hidden > 0 ? `另有 ${hidden} 个别的类型，没有列出来` : `${listed.length} 项`)}
+                  (stop && (trimmed !== "" || !save) ? stop : save ? (full !== trimmed ? w.savedAs(full) : w.saveTo(label)) : mode === "folder" ? `“${folder?.name ?? label}”` : chosen.length > 0 ? w.chosenWhat(describeSelection(w, chosen)) : hidden > 0 ? w.hiddenKinds(hidden) : w.itemCount(listed.length))}
               </p>
               {filters.length > 1 && filter && mode !== "folder" && (
-                <MenuButton label={save ? "存成什么格式" : "只看哪种"} align="end" trailing="chevronDown" entries={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId, onSelect: () => setFilterId(one.id) }))}>
+                <MenuButton label={save ? w.saveFormat : w.onlyKind} align="end" trailing="chevronDown" entries={filters.map((one) => ({ id: one.id, label: one.label, checked: one.id === filterId, onSelect: () => setFilterId(one.id) }))}>
                   {filter.label}
                 </MenuButton>
               )}
               <Button onClick={onCancel} disabled={busy}>
-                取消
+                {w.cancel}
               </Button>
               {folder && mode !== "folder" ? (
                 <Button variant="solid" onClick={() => onNavigate(folder.id)}>
-                  进入文件夹
+                  {w.enterFolder}
                 </Button>
               ) : (
                 <Button variant="solid" busy={busy} disabled={!ready} onClick={() => confirm()}>
-                  {props.confirmLabel ?? verbs[mode]}
-                  {many && files.length > 1 ? ` ${files.length} 个` : ""}
+                  {props.confirmLabel ?? verbs(w)[mode]}
+                  {many && files.length > 1 ? w.countOf(files.length) : ""}
                 </Button>
               )}
             </>

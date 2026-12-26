@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { Badge } from "../foundation/status.tsx";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -202,10 +203,11 @@ export function FileName({ name, query = "", lines = 1, className }: FileNamePro
 
 /** 类型加名字，一行。用在清单、菜单和提示里。 */
 export function FileLabel({ entry, size = 18, query, className }: { entry: Pick<FileEntry, "name" | "kind" | "hue">; size?: number; query?: string; className?: string }) {
+  const w = useFileWords();
   const kind = kindOf(entry);
   return (
     <span className={cx("du-files-label", className)}>
-      <FileGlyph kind={kind} size={size} label={kindLabel(kind)} hue={entry.hue} />
+      <FileGlyph kind={kind} size={size} label={kindLabel(w, kind)} hue={entry.hue} />
       <FileName name={entry.name} query={query} />
     </span>
   );

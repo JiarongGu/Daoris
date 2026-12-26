@@ -1,3 +1,4 @@
+import { useWorkspaceWords } from "./words.ts";
 import { Badge } from "../foundation/status.tsx";
 import { LoadBar } from "../operations/crew/line.tsx";
 import { Empty } from "../foundation/empty.tsx";
@@ -36,8 +37,11 @@ const NONE: readonly string[] = [];
 
 /** 每个人手上有多少。满了、超了都写成文字，条形只是辅助。 */
 export function Workload({
-  entries, title = "手头工作", unit = "项", selected, defaultSelected = NONE, onSelectedChange, selectable = false, sort = "given", loading = false,
+  entries, title: ownTitle, unit: ownUnit, selected, defaultSelected = NONE, onSelectedChange, selectable = false, sort = "given", loading = false,
 }: WorkloadProps) {
+  const w = useWorkspaceWords();
+  const title = ownTitle ?? w.workInHand;
+  const unit = ownUnit ?? w.unit;
   const [chosen, setChosen] = useControlled<readonly string[]>(selected, defaultSelected, (next) => onSelectedChange?.([...next]));
   const total = (entry: WorkloadEntry) => entry.active + (entry.waiting ?? 0);
   const share = (entry: WorkloadEntry) => total(entry) / (entry.capacity ?? Math.max(1, ...entries.map(total)));
@@ -48,7 +52,7 @@ export function Workload({
   return (
     <section className="du-workspace-root du-workspace-workload" aria-label={title}>
       <header className="du-workspace-head"><h3>{title}</h3></header>
-      {loading ? <SkeletonRows rows={3} label="正在载入工作量" /> : rows.length === 0 ? <Empty art={<Icon name="person" size="lg" />} title="还没有人承担工作" /> : (
+      {loading ? <SkeletonRows rows={3} label={w.loadingLoad} /> : rows.length === 0 ? <Empty art={<Icon name="person" size="lg" />} title={w.noWork} /> : (
         <ul className="du-workspace-list">
           {rows.map((entry) => {
             const { person, active, waiting = 0, capacity } = entry;
@@ -57,9 +61,9 @@ export function Workload({
               <>
                 <PersonLine person={person} size="sm" note={entry.note} />
                 <span className="du-workspace-load">
-                  {sum === 0 ? <span className="du-workspace-hint">空闲</span> : <LoadBar load={{ busy: active, waiting }} />}
-                  {capacity !== undefined && sum > capacity && <Badge size="sm" tone="danger">超出 {sum - capacity} {unit}</Badge>}
-                  {capacity !== undefined && sum === capacity && <Badge size="sm">已满</Badge>}
+                  {sum === 0 ? <span className="du-workspace-hint">{w.free}</span> : <LoadBar load={{ busy: active, waiting }} />}
+                  {capacity !== undefined && sum > capacity && <Badge size="sm" tone="danger">{w.over}{" "} {sum - capacity} {unit}</Badge>}
+                  {capacity !== undefined && sum === capacity && <Badge size="sm">{w.full}</Badge>}
                 </span>
               </>
             );

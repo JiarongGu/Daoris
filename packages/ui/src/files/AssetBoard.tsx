@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { beginDrag } from "../foundation/drag.ts";
 import { Badge, Counter } from "../foundation/status.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -65,7 +66,8 @@ interface Lift {
  * 键盘：空格拿起，方向键挪，空格放下，Esc 放回原处。
  */
 export function AssetBoard(props: AssetBoardProps) {
-  const { entries, label, onReorder, leadLabel, tile = 148, fit = "cover", onOpen, onRemove, captions, onCaptionChange, captionPlaceholder = "写一句说明", onAdd, addLabel = "添加素材", max, onReceive, disabled, empty, className } = props;
+  const w = useFileWords();
+  const { entries, label, onReorder, leadLabel, tile = 148, fit = "cover", onOpen, onRemove, captions, onCaptionChange, captionPlaceholder = w.writeCaption, onAdd, addLabel = w.addAssets, max, onReceive, disabled, empty, className } = props;
   const board = useRef<HTMLOListElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState<Lift | null>(null);
@@ -196,7 +198,7 @@ export function AssetBoard(props: AssetBoardProps) {
       moved.current = true;
       if (!selection.has(id)) selection.replace([]);
       setLift({ ids: held, lead: id, by: "pointer" });
-      say(held.length > 1 ? `拿起了 ${held.length} 项` : `拿起了“${byId.get(id)?.name}”`);
+      say(held.length > 1 ? w.liftedMany(held.length) : w.liftedOne(byId.get(id)?.name));
       appear.current = () => {
         const card = ghost.current;
         if (!card) return;
@@ -209,7 +211,7 @@ export function AssetBoard(props: AssetBoardProps) {
 
     const finish = (keep: boolean) => {
       cancelAnimationFrame(raf);
-      if (!keep) say("放回了原处");
+      if (!keep) say(w.putBack);
       const final = keep ? latest.current.shown : order;
       const card = ghost.current;
       const home = elementOf(id);
@@ -238,7 +240,7 @@ export function AssetBoard(props: AssetBoardProps) {
 
   /* ----- 键盘 ----- */
 
-  const place = (id: string, list: readonly string[]) => `第 ${list.indexOf(id) + 1} 位，共 ${list.length} 位`;
+  const place = (id: string, list: readonly string[]) => w.placeOf(list.indexOf(id) + 1, list.length);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, id: string) => {
     if (composing(event)) return;
@@ -277,17 +279,17 @@ export function AssetBoard(props: AssetBoardProps) {
       if (disabled) return;
       if (commandKey(event)) selection.toggle(id);
       else if (grabbed) {
-        say(`放下了，${place(id, shown)}`);
+        say(w.dropped(place(id, shown)));
         settle(shown, grabbed.ids);
       } else {
         const ids = selection.has(id) ? selection.ids : [id];
         setLift({ ids, lead: id, by: "keyboard" });
-        say(`拿起了“${byId.get(id)?.name}”，${place(id, shown)}。方向键挪动，空格放下，Esc 放回。`);
+        say(w.liftedHelp(byId.get(id)?.name, place(id, shown)));
       }
     } else if (event.key === "Escape" && grabbed) {
       event.preventDefault();
       event.stopPropagation();
-      say("放回了原处");
+      say(w.putBack);
       settle(order, grabbed.ids);
     } else if (event.key === "Enter") {
       const entry = byId.get(id);
@@ -333,11 +335,11 @@ export function AssetBoard(props: AssetBoardProps) {
   return (
     <div className={cx("du-files-root du-files-board", className)} data-lifting={lift?.by} data-disabled={disabled || undefined} data-receiving={slot !== undefined || undefined} {...outside.props}>
       <p id={help} className="du-foundation-hidden">
-        按空格拿起，用方向键挪动，再按空格放下。按住 Alt 加方向键直接挪一格。
+        {w.liftHelp}
       </p>
       {entries.length === 0 && !onAdd ? (
         (empty ?? (
-          <Empty art={<Icon name="grid" size="xl" />} title="还没有素材" description={onReceive ? "把图片或视频拖进来。" : undefined} />
+          <Empty art={<Icon name="grid" size="xl" />} title={w.noAssets} description={onReceive ? w.dropMedia : undefined} />
         ))
       ) : (
         <ol ref={board} aria-label={label} className="du-files-board-tiles" style={{ "--du-files-asset": `${tile}px` } as CSSProperties}>
@@ -358,8 +360,8 @@ export function AssetBoard(props: AssetBoardProps) {
                 <div
                   data-grab
                   role="button"
-                  aria-roledescription="可以排序的素材"
-                  aria-label={`${entry.name}，${place(id, shown)}${index === 0 && leadLabel ? `，${leadLabel}` : ""}${selected ? "，已选" : ""}`}
+                  aria-roledescription={w.sortableAsset}
+                  aria-label={`${entry.name}，${place(id, shown)}${index === 0 && leadLabel ? `，${leadLabel}` : ""}${selected ? w.alsoChosen : ""}`}
                   aria-describedby={disabled ? undefined : help}
                   aria-pressed={lifted && lift?.by === "keyboard"}
                   tabIndex={id === current ? 0 : -1}
@@ -381,13 +383,13 @@ export function AssetBoard(props: AssetBoardProps) {
                   <Badge size="sm" variant={index === 0 ? "solid" : "media"} tone={index === 0 ? "accent" : "neutral"} className="du-files-asset-number">{index === 0 && leadLabel ? leadLabel : index + 1}</Badge>
                   {selected && <CheckMark checked className="du-files-asset-check" />}
                 </div>
-                {onRemove && !disabled && <IconButton icon="close" label={`移除“${entry.name}”`} size="xs" className="du-files-asset-remove" onClick={() => onRemove([entry])} />}
+                {onRemove && !disabled && <IconButton icon="close" label={w.removeNamed(entry.name)} size="xs" className="du-files-asset-remove" onClick={() => onRemove([entry])} />}
                 {captions && onCaptionChange ? (
                   <Caption entry={entry} caption={captions[id] ?? ""} placeholder={captionPlaceholder} disabled={disabled} onChange={onCaptionChange} />
                 ) : (
                   <span className="du-files-asset-text">
                     <FileName name={entry.name} />
-                    <small>{captions?.[id] || extent(entry)}</small>
+                    <small>{captions?.[id] || extent(w, entry)}</small>
                   </span>
                 )}
               </li>
@@ -397,7 +399,7 @@ export function AssetBoard(props: AssetBoardProps) {
             <li className="du-files-asset du-files-asset-new">
               <button type="button" disabled={disabled || full} onClick={onAdd}>
                 <Icon name="plus" size="lg" />
-                <span>{full ? "已经放满" : addLabel}</span>
+                <span>{full ? w.fullUp : addLabel}</span>
                 {max !== undefined && (
                   <small className="du-files-num">
                     {entries.length} / {max}
@@ -420,6 +422,7 @@ export function AssetBoard(props: AssetBoardProps) {
 }
 
 function Caption({ entry, caption, placeholder, disabled, onChange }: { entry: FileEntry; caption: string; placeholder: string; disabled?: boolean; onChange: (entry: FileEntry, caption: string) => void }) {
+  const w = useFileWords();
   const [draft, setDraft] = useState(caption);
   const [from, setFrom] = useState(caption);
   if (from !== caption) {
@@ -429,7 +432,7 @@ function Caption({ entry, caption, placeholder, disabled, onChange }: { entry: F
   return (
     <input
       className="du-files-asset-caption"
-      aria-label={`“${entry.name}”的说明`}
+      aria-label={w.captionOf(entry.name)}
       value={draft}
       placeholder={placeholder}
       disabled={disabled}

@@ -1,3 +1,6 @@
+import { fullTime } from "../foundation/format.ts";
+import { useWords } from "../foundation/words.tsx";
+import { useWorkspaceWords } from "./words.ts";
 import { Grip } from "../foundation/grip.tsx";
 import { useReorder } from "../foundation/reorder.ts";
 import { UndoNotice } from "../foundation/toast.tsx";
@@ -15,7 +18,7 @@ import { AssigneePicker } from "./AssigneePicker.tsx";
 import { applyChecklistChange, parseChecklist } from "./checklistModel.ts";
 import { useAnnouncer, useLatest, useNow } from "./internal/hooks.ts";
 import { isComposing, isThenable, messageOf, nextId } from "./internal/util.ts";
-import { dueInfo, fullTime } from "./internal/time.ts";
+import { dueInfo } from "./internal/time.ts";
 import { LiveRegion } from "./internal/Feedback.tsx";
 import "./styles/base.css";
 import "./styles/board.css";
@@ -49,9 +52,12 @@ interface Waiting {
 const NONE: readonly ChecklistItem[] = [];
 
 export function Checklist({
-  items, defaultItems = NONE, onChange, title = "检查清单", readOnly = false, fixed = false, people, currentUserId,
-  defaultHideDone = false, loading = false, emptyText = "还没有要检查的事", now,
+  items, defaultItems = NONE, onChange, title: ownTitle, readOnly = false, fixed = false, people, currentUserId,
+  defaultHideDone = false, loading = false, emptyText: ownEmptyText, now,
 }: ChecklistProps) {
+  const w = useWorkspaceWords(), { locale } = useWords();
+  const title = ownTitle ?? w.checklist;
+  const emptyText = ownEmptyText ?? w.nothingToCheck;
   const id = useId();
   const at = useNow(now);
   const list = useRef<HTMLUListElement>(null);
@@ -91,7 +97,7 @@ export function Checklist({
     try {
       result = latest.current.onChange?.(next, change);
     } catch (reason) {
-      setError(messageOf(reason));
+      setError(messageOf(reason, w.failed));
       return;
     }
     if (!isThenable(result)) {
@@ -107,7 +113,7 @@ export function Checklist({
         settle();
       },
       (reason: unknown) => {
-        setError(messageOf(reason, "刚才的改动没有保存"));
+        setError(messageOf(reason, w.changeNotSaved));
         if (change.type === "add") setDraft((text) => text || change.items.map((item) => item.text).join("；"));
         settle();
       },
@@ -118,7 +124,7 @@ export function Checklist({
     if (entries.length === 0) return;
     send({ type: "add", index: settled.length, items: entries.map((entry) => ({ id: nextId("item"), ...entry })) });
     setDraft("");
-    if (entries.length > 1) announce(`已添加 ${entries.length} 项`);
+    if (entries.length > 1) announce(w.addedItems(entries.length));
   };
 
   const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -137,7 +143,7 @@ export function Checklist({
     wanted.current = beside ? `${id}-box-${beside.id}` : `${id}-add`;
     setRemoved({ item, index });
     send({ type: "remove", item, index });
-    announce(`已删除「${item.text}」，可以撤销`);
+    announce(w.deletedUndo(item.text));
   };
 
   // 隐藏已完成时，相邻的是看得见的那一项，所以按可见顺序换算目标位置
@@ -148,7 +154,7 @@ export function Checklist({
     const start = settled.findIndex((entry) => entry.id === item.id);
     const to = settled.findIndex((entry) => entry.id === neighbour.id);
     send({ type: "move", id: item.id, from: start, to });
-    announce(`「${item.text}」移到第 ${to + 1} 位，共 ${settled.length} 项`);
+    announce(w.itemMoved(item.text, to + 1, settled.length));
   };
 
   const onRowKey = (event: KeyboardEvent, item: ChecklistItem) => {
@@ -175,27 +181,27 @@ export function Checklist({
         <h3 id={`${id}-title`}>{title}</h3>
         {!loading && settled.length > 0 && (
           <span className="du-workspace-count" data-tone={complete ? "success" : undefined}>
-            {complete ? "全部完成" : `${done}/${settled.length}`}
+            {complete ? w.allDone : `${done}/${settled.length}`}
           </span>
         )}
         {done > 0 && !complete && (
           <Button size="sm" variant="ghost" className="du-workspace-push" aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>
-            {hideDone ? `显示已完成 ${done} 项` : "隐藏已完成"}
+            {hideDone ? w.showDone(done) : w.hideDone}
           </Button>
         )}
       </header>
       {!loading && settled.length > 0 && (
-        <div className="du-workspace-progress" role="progressbar" aria-label="完成进度" aria-valuemin={0} aria-valuemax={settled.length} aria-valuenow={done} aria-valuetext={`完成 ${done} 项，共 ${settled.length} 项`} data-complete={complete || undefined}>
+        <div className="du-workspace-progress" role="progressbar" aria-label={w.progress} aria-valuemin={0} aria-valuemax={settled.length} aria-valuenow={done} aria-valuetext={w.doneOf(done, settled.length)} data-complete={complete || undefined}>
           <span style={{ inlineSize: `${(done / settled.length) * 100}%` }} />
         </div>
       )}
       {error && <Callout size="sm" tone="danger" live onDismiss={() => setError(null)}>{error}</Callout>}
-      {loading ? <SkeletonRows rows={4} label="正在载入清单" /> : settled.length === 0 && readOnly ? (
+      {loading ? <SkeletonRows rows={4} label={w.loadingList} /> : settled.length === 0 && readOnly ? (
         <Empty art={<Icon name="success" size="lg" />} title={emptyText} />
       ) : (
         <ul {...order.box} className="du-workspace-check-list">
           {shown.map((item, at_) => {
-            const due = item.due === undefined ? null : dueInfo(item.due, at);
+            const due = item.due === undefined ? null : dueInfo(item.due, at, w, locale);
             const boxId = `${id}-box-${item.id}`;
             const saving = waiting.some(({ change }) => ("id" in change && change.id === item.id) || (change.type === "add" && change.items.some((entry) => entry.id === item.id)));
             return (
@@ -218,7 +224,7 @@ export function Checklist({
                     onChange={(on) => send({ type: "toggle", id: item.id, done: on })}
                   />
                 {editing === item.id ? (
-                  <InlineField value={item.text} label="修改内容" allowEmpty onCommit={(text) => stopEditing(item, text)}
+                  <InlineField value={item.text} label={w.editText} allowEmpty onCommit={(text) => stopEditing(item, text)}
                     onClose={(byKey, saved) => { if (byKey) wanted.current = boxId; if (!saved) stopEditing(item, null); }} />
                 ) : (
                   <span className="du-workspace-check-body">
@@ -234,21 +240,21 @@ export function Checklist({
                 {editing !== item.id && (
                   <span className="du-workspace-check-side">
                     {due && item.due !== undefined && (
-                      <span className="du-workspace-meta" data-due={item.done ? "later" : due.state} title={fullTime(item.due)}>
-                        <Icon name="calendar" size="sm" /><span className="du-foundation-hidden">截止</span>{due.label}
+                      <span className="du-workspace-meta" data-due={item.done ? "later" : due.state} title={fullTime(item.due, locale)}>
+                        <Icon name="calendar" size="sm" /><span className="du-foundation-hidden">{w.dueBy}</span>{due.label}
                       </span>
                     )}
                     {editable && (
                       <span className="du-workspace-reveal">
-                        <IconButton size="xs" icon="edit" label={`修改「${item.text}」`} onClick={() => setEditing(item.id)} />
-                        <IconButton size="xs" tone="danger" icon="trash" label={`删除「${item.text}」`} onClick={() => remove(item)} />
+                        <IconButton size="xs" icon="edit" label={w.editItem(item.text)} onClick={() => setEditing(item.id)} />
+                        <IconButton size="xs" tone="danger" icon="trash" label={w.deleteItem(item.text)} onClick={() => remove(item)} />
                       </span>
                     )}
                     {(people || item.assignee) && (
                       <AssigneePicker
                         appearance="avatar"
                         size="sm"
-                        label={`「${item.text}」的负责人`}
+                        label={w.assigneeOf(item.text)}
                         options={people ?? []}
                         people={item.assignee ? [item.assignee] : []}
                         value={item.assignee ? [item.assignee.id] : []}
@@ -263,7 +269,7 @@ export function Checklist({
             );
           })}
           {settled.length === 0 && <li className="du-workspace-check-empty">{emptyText}</li>}
-          {settled.length > 0 && shown.length === 0 && <li className="du-workspace-check-empty">剩下的都做完了</li>}
+          {settled.length > 0 && shown.length === 0 && <li className="du-workspace-check-empty">{w.restDone}</li>}
         </ul>
       )}
       {removed && (
@@ -276,7 +282,7 @@ export function Checklist({
             setRemoved(null);
           }}
         >
-          已删除「{removed.item.text}」
+          {w.deleted(removed.item.text)}
         </UndoNotice>
       )}
       {editable && !loading && (
@@ -286,8 +292,8 @@ export function Checklist({
             ref={input}
             id={`${id}-add`}
             value={draft}
-            aria-label="添加一项"
-            placeholder="添加一项，回车确认；可粘贴多行"
+            aria-label={w.addItem}
+            placeholder={w.addItemHint}
             onChange={(event) => setDraft(event.target.value)}
             onPaste={onPaste}
             onKeyDown={(event) => {
@@ -297,7 +303,7 @@ export function Checklist({
               if (text) add([{ text, done: false }]);
             }}
           />
-          {draft.trim() && <Button size="sm" variant="ghost" onClick={() => { add([{ text: draft.trim(), done: false }]); input.current?.focus(); }}>添加</Button>}
+          {draft.trim() && <Button size="sm" variant="ghost" onClick={() => { add([{ text: draft.trim(), done: false }]); input.current?.focus(); }}>{w.add}</Button>}
         </div>
       )}
       <LiveRegion message={message} />

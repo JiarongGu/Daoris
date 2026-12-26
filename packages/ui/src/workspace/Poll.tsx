@@ -1,3 +1,7 @@
+import { fullTime, toTime } from "../foundation/format.ts";
+import { useWords } from "../foundation/words.tsx";
+import { relativeTime } from "../foundation/time.tsx";
+import { useWorkspaceWords } from "./words.ts";
 import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -8,7 +12,6 @@ import { tallyPoll } from "./pollModel.ts";
 import { AvatarStack } from "./People.tsx";
 import { useAction, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
-import { fullTime, relativeTime, toTime } from "./internal/time.ts";
 import "./styles/base.css";
 import { SkeletonRows } from "../foundation/loading.tsx";
 import { Callout } from "../foundation/feedback.tsx";
@@ -45,6 +48,7 @@ export function Poll({
   question, description, options, mode = "single", maxChoices, value, onVote, author, anonymous = false, reveal = "after-vote",
   closesAt, closed = false, onClose, voterCount, eligible, quorum, onAddOption, loading = false, now,
 }: PollProps) {
+  const w = useWorkspaceWords(), common = useWords(), { locale } = common;
   const id = useId();
   const at = useNow(now);
   const root = useRef<HTMLElement>(null);
@@ -95,13 +99,13 @@ export function Poll({
   };
 
   const outcome = !over ? null
-    : tally.votes === 0 ? "没有人投票"
-    : !valid ? `只有 ${tally.voters} 人投票，没达到 ${quorum} 人，结果不作数`
-    : tally.leaders.length > 1 ? `平票：${tally.leaders.map((option) => option.text).join("、")}`
-    : `选定：${tally.leaders[0]?.text ?? ""}`;
+    : tally.votes === 0 ? w.noVotes
+    : !valid ? w.tooFewVotes(tally.voters, quorum)
+    : tally.leaders.length > 1 ? w.tie(tally.leaders.map((option) => option.text).join("、"))
+    : w.chosenOption(tally.leaders[0]?.text ?? "");
 
   if (loading) {
-    return <section className="du-workspace-root du-workspace-panel du-workspace-poll"><SkeletonRows rows={4} label="正在载入投票" /></section>;
+    return <section className="du-workspace-root du-workspace-panel du-workspace-poll"><SkeletonRows rows={4} label={w.loadingPoll} /></section>;
   }
 
   return (
@@ -110,10 +114,10 @@ export function Poll({
         <h3 id={`${id}-question`}>{question}</h3>
         {description && <p>{description}</p>}
         <div className="du-workspace-facts">
-          {author && <span>{author.name}发起</span>}
-          <span>{mode === "single" ? "单选" : maxChoices ? `最多选 ${maxChoices} 项` : "可多选"}</span>
-          {anonymous && <span><Icon name="eyeOff" size="sm" />匿名</span>}
-          {over ? <span data-strong="">已结束</span> : closesAt !== undefined && <span title={fullTime(closesAt)}>{relativeTime(closesAt, at)}结束</span>}
+          {author && <span>{author.name} {w.startedBy}</span>}
+          <span>{mode === "single" ? w.single : maxChoices ? w.chooseUpTo(maxChoices) : w.multiple}</span>
+          {anonymous && <span><Icon name="eyeOff" size="sm" />{w.anonymous}</span>}
+          {over ? <span data-strong="">{w.closed}</span> : closesAt !== undefined && <span title={fullTime(closesAt, locale)}>{relativeTime(closesAt, at, common)} {w.closes}</span>}
         </div>
       </header>
       {outcome && <p className="du-workspace-outcome" data-tone={valid && tally.leaders.length === 1 ? "success" : "warning"}>{outcome}</p>}
@@ -136,27 +140,27 @@ export function Poll({
                 />
               ) : <span className="du-workspace-poll-mine">{mine && <Icon name="check" size="sm" />}</span>}
               <span className="du-workspace-poll-text">
-                <span>{option.text}{mine && !choosing && <span className="du-foundation-hidden">（我投的）</span>}</span>
+                <span>{option.text}{mine && !choosing && <span className="du-foundation-hidden">{w.myVote}</span>}</span>
                 {option.note && <small>{option.note}</small>}
               </span>
-              {open && !anonymous && option.voters && option.voters.length > 0 && !choosing && <AvatarStack people={option.voters} max={3} size="xs" label="投票人" />}
-              {open && <span className="du-workspace-poll-votes"><b>{percent}%</b><span>{votes} 票</span></span>}
+              {open && !anonymous && option.voters && option.voters.length > 0 && !choosing && <AvatarStack people={option.voters} max={3} size="xs" label={w.voters} />}
+              {open && <span className="du-workspace-poll-votes"><b>{percent}%</b><span>{votes} {w.votes}</span></span>}
             </>
           );
           const shared = { className: "du-workspace-poll-option", "data-mine": mine || undefined, "data-leading": (over && leading && valid) || undefined };
           return choosing
-            ? <label key={option.id} {...shared} data-choosing="" title={blocked ? `最多选 ${maxChoices} 项` : undefined}>{inner}</label>
+            ? <label key={option.id} {...shared} data-choosing="" title={blocked ? w.chooseUpTo(maxChoices) : undefined}>{inner}</label>
             : <div key={option.id} {...shared}>{inner}</div>;
         })}
-        {options.length === 0 && <p className="du-workspace-hint">还没有选项。</p>}
+        {options.length === 0 && <p className="du-workspace-hint">{w.noOptions}</p>}
       </fieldset>
       {!over && onAddOption && (adding ? (
         <div className="du-workspace-row">
           <Input
             autoFocus
             value={text}
-            aria-label="新选项"
-            placeholder="写一个新选项"
+            aria-label={w.newOption}
+            placeholder={w.writeOption}
             readOnly={action.pending === "add"}
             onChange={setText}
             onKeyDown={(event) => {
@@ -170,31 +174,31 @@ export function Poll({
               }
             }}
           />
-          <Button size="sm" busy={action.pending === "add"} disabled={!text.trim()} onClick={() => void addOption()}>加上</Button>
-          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>取消</Button>
+          <Button size="sm" busy={action.pending === "add"} disabled={!text.trim()} onClick={() => void addOption()}>{w.addOption}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>{w.cancel}</Button>
         </div>
-      ) : <Button size="sm" variant="ghost" icon="plus" className="du-workspace-start" onClick={() => setAdding(true)}>加一个选项</Button>)}
+      ) : <Button size="sm" variant="ghost" icon="plus" className="du-workspace-start" onClick={() => setAdding(true)}>{w.addAnOption}</Button>)}
       {action.error && <Callout size="sm" tone="danger" live onDismiss={action.clear}>{action.error}</Callout>}
       <footer className="du-workspace-poll-foot">
         <span className="du-workspace-hint" role="status">
           {open || reveal !== "after-close"
-            ? `${tally.voters}${eligible !== undefined ? `/${eligible}` : ""} 人已投${quorum !== undefined && !over && !valid ? `，还差 ${quorum - tally.voters} 人才算数` : ""}`
-            : "结束后公布结果"}
-          {mode === "multiple" && open && "。可多选，合计会超过 100%"}
+            ? w.votedSoFar(tally.voters, eligible !== undefined ? `/${eligible}` : "", quorum !== undefined && !over && !valid ? w.neededMore(quorum - tally.voters) : "")
+            : w.shownAfter}
+          {mode === "multiple" && open && w.over100}
         </span>
         {asking && !over ? (
-          <span className="du-workspace-row du-workspace-push" role="group" aria-label="确认结束投票">
-            <span className="du-workspace-hint">结束后不能再投</span>
-            <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>先不</Button>
-            <Button size="sm" variant="solid" tone="danger" busy={action.pending === "close"} onClick={() => void action.run("close", () => onClose?.()).then((ok) => ok && setAsking(false))}>结束投票</Button>
+          <span className="du-workspace-row du-workspace-push" role="group" aria-label={w.confirmClose}>
+            <span className="du-workspace-hint">{w.noVotesAfter}</span>
+            <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>{w.notYet}</Button>
+            <Button size="sm" variant="solid" tone="danger" busy={action.pending === "close"} onClick={() => void action.run("close", () => onClose?.()).then((ok) => ok && setAsking(false))}>{w.closePoll}</Button>
           </span>
         ) : (
           <span className="du-workspace-row du-workspace-push">
-            {!over && onClose && <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>结束投票</Button>}
-            {choosing && voted && <Button size="sm" variant="ghost" onClick={() => { refocus.current = true; setChanging(false); }}>不改了</Button>}
-            {choosing && <Button size="sm" variant="solid" busy={action.pending === "vote"} disabled={picked.length === 0 || (voted && same)} onClick={() => void submit()}>{voted ? "改票" : "投票"}</Button>}
+            {!over && onClose && <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>{w.closePoll}</Button>}
+            {choosing && voted && <Button size="sm" variant="ghost" onClick={() => { refocus.current = true; setChanging(false); }}>{w.keepVote}</Button>}
+            {choosing && <Button size="sm" variant="solid" busy={action.pending === "vote"} disabled={picked.length === 0 || (voted && same)} onClick={() => void submit()}>{voted ? w.changeVote : w.vote}</Button>}
             {!choosing && !over && onVote && (
-              <Button size="sm" data-poll-focus="" onClick={() => { refocus.current = true; setDraft(value); setChanging(true); }}>改投</Button>
+              <Button size="sm" data-poll-focus="" onClick={() => { refocus.current = true; setDraft(value); setChanging(true); }}>{w.voteInstead}</Button>
             )}
           </span>
         )}

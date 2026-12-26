@@ -159,16 +159,16 @@ export function WordsProvider({ locale, changes, children }: WordsProviderProps)
 
 const speaksChinese = (locale: string) => locale.toLowerCase().startsWith("zh");
 
-/** 这一组的话，语言和换掉的句子都算好了。 */
+/** 这一组的话，语言和换掉的句子都算好了。表里有 locale 的，跟着外面给的语言走。 */
 export function useTable<T extends object>(table: WordTable<T>): T {
   const { locale, changes } = use(LanguageContext), change = changes[table.name];
-  return useMemo(() => blend(speaksChinese(locale) ? table.zh : table.en, change), [table, locale, change]);
+  return useMemo(() => {
+    const words = blend(speaksChinese(locale) ? table.zh : table.en, change);
+    return "locale" in words && words.locale !== locale ? { ...words, locale } : words;
+  }, [table, locale, change]);
 }
 
 /** 几组共用的那几句。 */
 export const commonWords = defineWords("common", chinese, english);
 
-export function useWords(): Words {
-  const { locale } = use(LanguageContext), words = useTable(commonWords);
-  return useMemo(() => (words.locale === locale ? words : { ...words, locale }), [words, locale]);
-}
+export const useWords = (): Words => useTable(commonWords);

@@ -23,7 +23,6 @@ export type { Transfer, TransferDirection, TransferFilter, TransferQueueProps, T
 export { ConflictResolver } from "./ConflictResolver.tsx";
 export type { ConflictAction, ConflictDecision, ConflictDecisions, ConflictResolverProps, ConflictSide, FileConflict } from "./ConflictResolver.tsx";
 export { ChangeCount, VersionHistory } from "./VersionHistory.tsx";
-export { fileWords } from "./words.ts";
 export type { Version, VersionAuthor, VersionHistoryProps } from "./VersionHistory.tsx";
 export { describeOperation, OperationHistory } from "./OperationHistory.tsx";
 export type { FileOperation, OperationHistoryProps, OperationState, OperationType } from "./OperationHistory.tsx";
@@ -52,3 +51,4 @@ export type {
   FileEntry, FileGrouping, FileHue, FileKind, FileLayout, FileMoveEvent, FileReorderEvent, FileSort, FileSortKey, FileStatus, FileTag, FileTileSize, FileTime,
   OutsideFiles, PathSegment,
 } from "./types.ts";
+export { fileWords, useFileWords, type FileWords } from "./words.ts";

@@ -1,3 +1,4 @@
+import { fileWords } from "../words.ts";
 import { RangeInput } from "../../foundation/input.tsx";
 import { useRef, useState } from "react";
 import { AssetBoard, DropZone, FileGlyph, FileName, kindLabel } from "../index.ts";
@@ -117,7 +118,7 @@ export function GlyphDemo() {
             <FileGlyph kind={kind} size={52} extension={extension} />
             <span>
               <FileGlyph kind={kind} size={18} />
-              {kindLabel(kind)}
+              {kindLabel(fileWords.zh, kind)}
             </span>
           </li>
         ))}

@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { useId, useState } from "react";
 import type { ClipboardEvent, ReactNode } from "react";
 import { Spinner } from "../foundation/spinner.tsx";
@@ -46,20 +47,20 @@ export interface FileRules {
 }
 
 /** 逐个检查，说清楚哪个为什么不收。只看名字、类型和大小，不读内容。 */
-export function sortIntake(files: readonly File[], folders: readonly string[], rules: FileRules): FileIntake {
+export function sortIntake(w: FileWords, files: readonly File[], folders: readonly string[], rules: FileRules): FileIntake {
   const intake: FileIntake = { accepted: [], folders: rules.allowFolders ? [...folders] : [], rejected: [] };
   const seen = new Set((rules.taken ?? []).map((name) => name.toLocaleLowerCase()));
   const refuse = (file: File, reason: RejectReason, message: string) => intake.rejected.push({ name: file.name, reason, message, file });
-  if (!rules.allowFolders) for (const name of folders) intake.rejected.push({ name, reason: "folder", message: "不收文件夹" });
+  if (!rules.allowFolders) for (const name of folders) intake.rejected.push({ name, reason: "folder", message: w.noFolders });
   for (const file of files) {
     const own = rules.validate?.(file);
     const why = refusalOf(file, rules);
-    if (why === "type") refuse(file, why, `只收${describeAccept(rules.accept)}`);
-    else if (why === "empty") refuse(file, why, "是空文件");
-    else if (why === "size") refuse(file, why, `${formatBytes(file.size)}，超过 ${formatBytes(rules.maxSize)}`);
-    else if (seen.has(file.name.toLocaleLowerCase())) refuse(file, "duplicate", "已经有同名的了");
+    if (why === "type") refuse(file, why, w.onlyKinds(describeAccept(w, rules.accept)));
+    else if (why === "empty") refuse(file, why, w.emptyFile);
+    else if (why === "size") refuse(file, why, w.tooBig(formatBytes(file.size), formatBytes(rules.maxSize)));
+    else if (seen.has(file.name.toLocaleLowerCase())) refuse(file, "duplicate", w.nameTaken);
     else if (own) refuse(file, "custom", own);
-    else if (rules.maxFiles !== undefined && (rules.already ?? 0) + intake.accepted.length >= rules.maxFiles) refuse(file, "count", `最多放 ${rules.maxFiles} 个`);
+    else if (rules.maxFiles !== undefined && (rules.already ?? 0) + intake.accepted.length >= rules.maxFiles) refuse(file, "count", w.atMostHere(rules.maxFiles));
     else {
       seen.add(file.name.toLocaleLowerCase());
       intake.accepted.push(file);
@@ -89,6 +90,7 @@ export interface DropZoneProps extends FileRules {
 
 /** 收文件的地方：拖、贴、点都行。途中就说收不收，不收的逐个说明原因。 */
 export function DropZone(props: DropZoneProps) {
+  const w = useFileWords();
   const { variant = "panel", onFiles, onBrowse, accept, maxSize, maxFiles, already = 0, multiple = true, disabled, disabledReason, busy, hideRejections, children, className } = props;
   const [refused, setRefused] = useState<FileRejection[]>([]);
   const id = useId();
@@ -97,7 +99,7 @@ export function DropZone(props: DropZoneProps) {
 
   const take = (files: readonly File[], folders: readonly string[]) => {
     if (files.length + folders.length === 0) return;
-    const intake = sortIntake(files, folders, { ...props, maxFiles: multiple ? maxFiles : 1, already: multiple ? already : 0 });
+    const intake = sortIntake(w, files, folders, { ...props, maxFiles: multiple ? maxFiles : 1, already: multiple ? already : 0 });
     setRefused(intake.rejected);
     onFiles(intake);
   };
@@ -131,16 +133,16 @@ export function DropZone(props: DropZoneProps) {
     },
   };
 
-  const limits = [accept && describeAccept(accept), maxSize !== undefined && `单个不超过 ${formatBytes(maxSize)}`, maxFiles !== undefined && multiple && `最多 ${maxFiles} 个`].filter(Boolean).join(" · ");
-  const status = over ? (over.ok ? `松手添加${over.count > 1 ? ` ${over.count} 个文件` : ""}` : full ? "已经放满了" : disabled ? (disabledReason ?? "现在不能添加") : busy ? "正在处理上一批" : `这里只收${describeAccept(accept)}`) : null;
-  const hint = disabled && disabledReason ? disabledReason : full ? `已经放满 ${maxFiles} 个` : (props.hint ?? limits);
+  const limits = [accept && describeAccept(w, accept), maxSize !== undefined && w.eachUpTo(formatBytes(maxSize)), maxFiles !== undefined && multiple && w.atMost(maxFiles)].filter(Boolean).join(" · ");
+  const status = over ? (over.ok ? w.dropToAdd(over.count > 1 ? w.fileCount(over.count) : "") : full ? w.fullNow : disabled ? (disabledReason ?? w.cannotAdd) : busy ? w.busyBefore : w.onlyHere(describeAccept(w, accept))) : null;
+  const hint = disabled && disabledReason ? disabledReason : full ? w.fullWith(maxFiles) : (props.hint ?? limits);
 
   const refusals = !hideRejections && refused.length > 0 && (
     <div role="alert" className="du-files-drop-refused">
       <header>
         <Icon name="warning" />
-        <span>{refused.length === 1 ? "有一个没有收" : `有 ${refused.length} 个没有收`}</span>
-        <IconButton icon="close" label="知道了" size="xs" onClick={() => setRefused([])} />
+        <span>{refused.length === 1 ? w.oneRefused : w.someRefused(refused.length)}</span>
+        <IconButton icon="close" label={w.gotIt} size="xs" onClick={() => setRefused([])} />
       </header>
       <ul>
         {refused.slice(0, 5).map((one, index) => (
@@ -149,7 +151,7 @@ export function DropZone(props: DropZoneProps) {
             <span>{one.message}</span>
           </li>
         ))}
-        {refused.length > 5 && <li>另外还有 {refused.length - 5} 个</li>}
+        {refused.length > 5 && <li>{w.andMore}{" "}{refused.length - 5}{" "}{w.more}</li>}
       </ul>
     </div>
   );
@@ -188,7 +190,7 @@ export function DropZone(props: DropZoneProps) {
           {status ??
             props.title ?? (
               <>
-                拖到这里、粘贴，或<u>选择文件</u>
+                {w.dropPasteOr}<u>{w.chooseFiles}</u>
               </>
             )}
         </span>
@@ -200,7 +202,7 @@ export function DropZone(props: DropZoneProps) {
         {children}
       </button>
       {!onBrowse && pick.input}
-      {busy && <ProgressBar size="sm" label="正在处理" />}
+      {busy && <ProgressBar size="sm" label={w.working} />}
       {refusals}
     </div>
   );

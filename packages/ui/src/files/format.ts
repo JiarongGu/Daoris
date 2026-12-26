@@ -1,25 +1,27 @@
-import { daysBetween as daysApart, formatBytes, formatClock as clockOf, toTime } from "../foundation/format.ts";
+import { clockTime, daysBetween as daysApart, formatBytes, formatClock as clockOf, fullTime, toTime } from "../foundation/format.ts";
+import { relativeTime } from "../foundation/time.tsx";
+import type { FileWords } from "./words.ts";
 import type { FileEntry, FileGrouping, FileKind, FileSort, FileTime } from "./types.ts";
 
 /* ---------- 大小、速度、时间 ---------- */
 
 export { formatBytes };
 
-export function formatSpeed(bytesPerSecond: number | undefined): string {
-  return bytesPerSecond === undefined || bytesPerSecond <= 0 ? "—" : `${formatBytes(bytesPerSecond)}/秒`;
+export function formatSpeed(w: FileWords, bytesPerSecond: number | undefined): string {
+  return bytesPerSecond === undefined || bytesPerSecond <= 0 ? "—" : w.perSecond(formatBytes(bytesPerSecond));
 }
 
 /** 还要多久。只给人能用的精度：不到一分钟按十秒取整，再长按分钟。 */
-export function formatRemaining(seconds: number | undefined): string {
+export function formatRemaining(w: FileWords, seconds: number | undefined): string {
   if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return "";
-  if (seconds < 5) return "马上好";
-  if (seconds < 55) return `剩 ${Math.ceil(seconds / 10) * 10} 秒`;
+  if (seconds < 5) return w.almost;
+  if (seconds < 55) return w.secondsLeft(Math.ceil(seconds / 10) * 10);
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `剩 ${Math.max(1, minutes)} 分钟`;
+  if (minutes < 60) return w.minutesLeft(Math.max(1, minutes));
   const hours = Math.floor(minutes / 60);
-  if (hours >= 24) return "剩一天以上";
+  if (hours >= 24) return w.overADay;
   const rest = minutes % 60;
-  return rest === 0 ? `剩 ${hours} 小时` : `剩 ${hours} 小时 ${rest} 分`;
+  return rest === 0 ? w.hoursLeft(hours) : w.hoursMinutes(hours, rest);
 }
 
 /** 影音时长：75 → "1:15"。 */
@@ -33,37 +35,14 @@ export function toDate(value: FileTime | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-const two = (value: number) => String(value).padStart(2, "0");
 export { daysApart };
 
-/** 列表里的时间：刚刚、几分钟前、今天、昨天、同年只写月日。 */
-export function formatWhen(value: FileTime | undefined, now: FileTime = Date.now()): string {
-  const date = toDate(value);
-  const base = toDate(now) ?? new Date();
-  if (!date) return "—";
-  const clock = `${two(date.getHours())}:${two(date.getMinutes())}`;
-  const seconds = (base.getTime() - date.getTime()) / 1000;
-  if (seconds >= 0 && seconds < 60) return "刚刚";
-  if (seconds >= 0 && seconds < 3600) return `${Math.floor(seconds / 60)} 分钟前`;
-  const days = daysApart(date, base);
-  if (days === 0) return `今天 ${clock}`;
-  if (days === 1) return `昨天 ${clock}`;
-  if (days === -1) return `明天 ${clock}`;
-  const day = `${date.getMonth() + 1}月${date.getDate()}日`;
-  return date.getFullYear() === base.getFullYear() ? `${day} ${clock}` : `${date.getFullYear()}年${day}`;
-}
+export const formatWhen = (w: FileWords, value: FileTime | undefined, now: FileTime = Date.now()): string => value === undefined ? "—" : relativeTime(value, toTime(now), w) || "—";
 
 /** 完整时间，用在提示和明细里。 */
-export function formatFullTime(value: FileTime | undefined): string {
-  const date = toDate(value);
-  if (!date) return "—";
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${two(date.getHours())}:${two(date.getMinutes())}`;
-}
+export const formatFullTime = (w: FileWords, value: FileTime | undefined): string => value === undefined ? "—" : fullTime(value, w.locale) || "—";
 
-export function formatTimeOfDay(value: FileTime | undefined): string {
-  const date = toDate(value);
-  return date ? `${two(date.getHours())}:${two(date.getMinutes())}` : "";
-}
+export const formatTimeOfDay = (w: FileWords, value: FileTime | undefined): string => value === undefined ? "" : clockTime(value, w.locale);
 
 /* ---------- 名字 ---------- */
 
@@ -120,51 +99,51 @@ export function kindOf(entry: Pick<FileEntry, "name" | "kind">): FileKind {
   return entry.kind ?? inferKind(entry.name);
 }
 
-const kindNames: Record<FileKind, string> = {
-  folder: "文件夹",
-  image: "图片",
-  video: "视频",
-  audio: "音频",
-  document: "文档",
+const kindNames = (w: FileWords): Record<FileKind, string> => ({
+  folder: w.folder,
+  image: w.picture,
+  video: w.video,
+  audio: w.audio,
+  document: w.document,
   pdf: "PDF",
-  sheet: "表格",
-  slides: "演示文稿",
-  text: "文本",
-  code: "代码",
-  design: "设计稿",
-  model: "三维模型",
-  font: "字体",
-  archive: "压缩包",
-  other: "其他",
-};
+  sheet: w.sheet,
+  slides: w.slides,
+  text: w.text,
+  code: w.code,
+  design: w.design,
+  model: w.model,
+  font: w.font,
+  archive: w.archive,
+  other: w.other,
+});
 
-export function kindLabel(kind: FileKind): string {
-  return kindNames[kind];
+export function kindLabel(w: FileWords, kind: FileKind): string {
+  return kindNames(w)[kind];
 }
 
 /** 明细里的类型：图片会带上格式，例如 "PNG 图片"。 */
-export function describeKind(entry: Pick<FileEntry, "name" | "kind">): string {
+export function describeKind(w: FileWords, entry: Pick<FileEntry, "name" | "kind">): string {
   const kind = kindOf(entry);
-  if (kind === "folder" || kind === "pdf") return kindNames[kind];
+  if (kind === "folder" || kind === "pdf") return kindNames(w)[kind];
   const extension = splitName(entry.name).extension.slice(1).toUpperCase();
-  if (!extension) return kind === "other" ? "文件" : kindNames[kind];
-  return kind === "other" ? `${extension} 文件` : `${extension} ${kindNames[kind]}`;
+  if (!extension) return kind === "other" ? w.file : kindNames(w)[kind];
+  return kind === "other" ? w.fileOf(extension) : `${extension} ${kindNames(w)[kind]}`;
 }
 
 const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /** 名字能不能用。能用返回 null，不能用返回一句告诉人怎么改的话。 */
-export function checkName(name: string, taken: readonly string[] = []): string | null {
+export function checkName(w: FileWords, name: string, taken: readonly string[] = []): string | null {
   const trimmed = name.trim();
-  if (trimmed === "") return "名字不能空着";
+  if (trimmed === "") return w.nameEmpty;
   const bad = trimmed.match(/[\\/:*?"<>|]/);
-  if (bad) return `名字里不能有 ${bad[0]}`;
-  if (/[\u0000-\u001f]/.test(trimmed)) return "名字里有看不见的控制字符";
-  if (/\.$/.test(trimmed)) return "名字不能以句点结尾";
-  if (reserved.test(trimmed)) return `“${trimmed}”是系统保留的名字`;
-  if (trimmed.length > 200) return `名字太长，最多 200 个字，现在 ${trimmed.length} 个`;
+  if (bad) return w.nameBad(bad[0]);
+  if (/[\u0000-\u001f]/.test(trimmed)) return w.nameControl;
+  if (/\.$/.test(trimmed)) return w.nameDot;
+  if (reserved.test(trimmed)) return w.nameReserved(trimmed);
+  if (trimmed.length > 200) return w.nameLong(trimmed.length);
   const lower = trimmed.toLocaleLowerCase();
-  if (taken.some((other) => other.toLocaleLowerCase() === lower)) return `这里已经有“${trimmed}”了`;
+  if (taken.some((other) => other.toLocaleLowerCase() === lower)) return w.nameHere(trimmed);
   return null;
 }
 
@@ -192,7 +171,7 @@ export function compareNames(a: string, b: string): number {
 const time = (value: FileTime | undefined) => toDate(value)?.getTime() ?? 0;
 
 /** 文件夹总在前面；相同的再按名字排，所以结果稳定。 */
-export function sortEntries(entries: readonly FileEntry[], sort: FileSort): FileEntry[] {
+export function sortEntries(w: FileWords, entries: readonly FileEntry[], sort: FileSort): FileEntry[] {
   if (sort.key === "manual") return [...entries];
   const sign = sort.direction === "asc" ? 1 : -1;
   return [...entries].sort((a, b) => {
@@ -202,7 +181,7 @@ export function sortEntries(entries: readonly FileEntry[], sort: FileSort): File
     if (sort.key === "modified") order = time(a.modifiedAt) - time(b.modifiedAt);
     else if (sort.key === "created") order = time(a.createdAt) - time(b.createdAt);
     else if (sort.key === "size") order = (a.size ?? a.count ?? 0) - (b.size ?? b.count ?? 0);
-    else if (sort.key === "kind") order = compareNames(describeKind(a), describeKind(b));
+    else if (sort.key === "kind") order = compareNames(describeKind(w, a), describeKind(w, b));
     else if (sort.key === "owner") order = compareNames(a.owner ?? "", b.owner ?? "");
     return order !== 0 ? order * sign : compareNames(a.name, b.name) * (sort.key === "name" ? sign : 1);
   });
@@ -222,10 +201,10 @@ export interface FileGroup {
   entries: FileEntry[];
 }
 
-const kindOrder = Object.keys(kindNames) as FileKind[];
+const kindOrder = (w: FileWords) => (Object.keys(kindNames(w)) as FileKind[]);
 
 /** 分组不改变组内的先后。 */
-export function groupEntries(entries: readonly FileEntry[], by: FileGrouping, now: FileTime = Date.now()): FileGroup[] {
+export function groupEntries(w: FileWords, entries: readonly FileEntry[], by: FileGrouping, now: FileTime = Date.now()): FileGroup[] {
   if (by === "none") return [{ id: "all", label: "", entries: [...entries] }];
   const base = toDate(now) ?? new Date();
   const found = new Map<string, FileGroup & { rank: number }>();
@@ -236,21 +215,21 @@ export function groupEntries(entries: readonly FileEntry[], by: FileGrouping, no
     if (by === "kind") {
       const kind = kindOf(entry);
       id = kind;
-      label = kindNames[kind];
-      rank = kindOrder.indexOf(kind);
+      label = kindNames(w)[kind];
+      rank = kindOrder(w).indexOf(kind);
     } else if (by === "owner") {
       id = entry.owner ?? "";
-      label = entry.owner ?? "没有署名";
+      label = entry.owner ?? w.noOwner;
       rank = entry.owner ? 0 : 1;
     } else {
       const date = toDate(entry.modifiedAt);
       const days = date ? daysApart(date, base) : Infinity;
-      if (days <= 0) [id, label, rank] = ["today", "今天", 0];
-      else if (days === 1) [id, label, rank] = ["yesterday", "昨天", 1];
-      else if (days < 7) [id, label, rank] = ["week", "过去七天", 2];
-      else if (days < 30) [id, label, rank] = ["month", "过去三十天", 3];
-      else if (days === Infinity) [id, label, rank] = ["unknown", "时间不详", 5];
-      else [id, label, rank] = ["earlier", "更早", 4];
+      if (days <= 0) [id, label, rank] = ["today", w.today, 0];
+      else if (days === 1) [id, label, rank] = ["yesterday", w.yesterday, 1];
+      else if (days < 7) [id, label, rank] = ["week", w.week, 2];
+      else if (days < 30) [id, label, rank] = ["month", w.month, 3];
+      else if (days === Infinity) [id, label, rank] = ["unknown", w.unknownTime, 5];
+      else [id, label, rank] = ["earlier", w.older, 4];
     }
     const group = found.get(id);
     if (group) group.entries.push(entry);
@@ -262,12 +241,12 @@ export function groupEntries(entries: readonly FileEntry[], by: FileGrouping, no
 }
 
 /** 一句话说清选了什么："3 项，含 1 个文件夹 · 12.4 MB"。 */
-export function describeSelection(entries: readonly FileEntry[]): string {
+export function describeSelection(w: FileWords, entries: readonly FileEntry[]): string {
   const folders = entries.filter((entry) => kindOf(entry) === "folder").length;
   const files = entries.length - folders;
   const bytes = entries.reduce((sum, entry) => sum + (entry.size ?? 0), 0);
   const what =
-    folders === 0 ? `${files} 个文件` : files === 0 ? `${folders} 个文件夹` : `${entries.length} 项，含 ${folders} 个文件夹`;
+    folders === 0 ? w.filesInAll(files) : files === 0 ? w.folders(folders) : w.withFolders(entries.length, folders);
   return bytes > 0 ? `${what} · ${formatBytes(bytes)}` : what;
 }
 
@@ -300,8 +279,8 @@ export function refusalOf(
 }
 
 /** 把 accept 写成人看的话："PNG、JPG、图片"。 */
-export function describeAccept(accept: string | undefined): string {
-  const families: Record<string, string> = { "image/*": "图片", "video/*": "视频", "audio/*": "音频", "text/*": "文本", "font/*": "字体" };
+export function describeAccept(w: FileWords, accept: string | undefined): string {
+  const families: Record<string, string> = { "image/*": w.picture, "video/*": w.video, "audio/*": w.audio, "text/*": w.text, "font/*": w.font };
   return (accept ?? "")
     .split(",")
     .map((rule) => rule.trim())

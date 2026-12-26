@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { ResizeEdge } from "../navigation/layout/ResizeEdge.tsx";
 import { listening, MenuAt } from "../navigation/overlay/Menu.tsx";
 import type { MenuAtProps } from "../navigation/overlay/Menu.tsx";
@@ -159,6 +160,7 @@ interface RowProps {
 
 /* 事件都在外层统一接，这里只画。所以几千项里改一项，只重画那一项。 */
 const Row = memo(function Row(props: RowProps) {
+  const w = useFileWords();
   const { entry, layout, columns, query, selected, drop, renaming } = props;
   const kind = kindOf(entry);
   const name =
@@ -167,7 +169,7 @@ const Row = memo(function Row(props: RowProps) {
         value={entry.name}
         taken={renaming}
         folder={kind === "folder"}
-        label={`给“${entry.name}”改名`}
+        label={w.renameNamed(entry.name)}
         validate={props.checksName ? (text) => props.validateName(text, entry) ?? null : undefined}
         onCommit={(text) => props.onRenamed(entry, text)}
         onCancel={props.onRenameCancelled}
@@ -177,18 +179,18 @@ const Row = memo(function Row(props: RowProps) {
   const marks = (
     <>
       {entry.locked && (
-        <span className="du-files-status" title={entry.lockedReason ?? "已锁住"}>
+        <span className="du-files-status" title={entry.lockedReason ?? w.locked}>
           <Icon name="lock" size="sm" />
-          <span className="du-foundation-hidden">{entry.lockedReason ?? "已锁住"}</span>
+          <span className="du-foundation-hidden">{entry.lockedReason ?? w.locked}</span>
         </span>
       )}
       {entry.status && entry.status !== "synced" && !(layout === "details" && columns.some((column) => column.id === "status")) && <StatusMark entry={entry} />}
     </>
   );
   const star = (props.canFavorite || entry.favorite) && (
-    <span className="du-files-star" data-part={props.canFavorite ? "favorite" : undefined} data-on={entry.favorite || undefined} title={props.canFavorite ? (entry.favorite ? "取消收藏" : "收藏") : "已收藏"}>
+    <span className="du-files-star" data-part={props.canFavorite ? "favorite" : undefined} data-on={entry.favorite || undefined} title={props.canFavorite ? (entry.favorite ? w.unstar : w.star) : w.starred}>
       <Icon name="star" size="sm" />
-      {entry.favorite && <span className="du-foundation-hidden">已收藏</span>}
+      {entry.favorite && <span className="du-foundation-hidden">{w.starred}</span>}
     </span>
   );
   const check = props.checkable && (
@@ -197,7 +199,7 @@ const Row = memo(function Row(props: RowProps) {
     </span>
   );
   const more = props.hasMenu && (
-    <span className="du-files-row-more" data-part="more" title="更多操作" aria-hidden="true">
+    <span className="du-files-row-more" data-part="more" title={w.moreActions} aria-hidden="true">
       <Icon name="more" />
     </span>
   );
@@ -259,9 +261,9 @@ const Row = memo(function Row(props: RowProps) {
             {props.size !== "sm" && (
               <span className="du-files-tile-meta">
                 {marks}
-                <span title={describeKind(entry)}>
-                  {extent(entry)}
-                  {props.size === "lg" && entry.modifiedAt !== undefined && ` · ${formatWhen(entry.modifiedAt, props.now)}`}
+                <span title={describeKind(w, entry)}>
+                  {extent(w, entry)}
+                  {props.size === "lg" && entry.modifiedAt !== undefined && ` · ${formatWhen(w, entry.modifiedAt, props.now)}`}
                 </span>
               </span>
             )}
@@ -304,6 +306,7 @@ function vertical(items: readonly HTMLElement[], from: HTMLElement, down: boolea
 
 /** 文件格与明细。选择、键盘、框选、改名、拖放都按桌面习惯；所有结果只以事件送出。 */
 export function FileView(props: FileViewProps) {
+  const w = useFileWords();
   const {
     entries, label, layout = "grid", size = "md", fit = "cover", sort, onSortChange, presorted, groupBy = "none",
     columns = defaultColumns, columnChoices, onColumnsChange, selectionMode = "multiple", onOpen, onPreview, onFavorite,
@@ -330,8 +333,8 @@ export function FileView(props: FileViewProps) {
 
   /* ----- 看得见的先后 ----- */
 
-  const sorted = useMemo(() => (sort && !presorted ? sortEntries(entries, sort) : entries), [entries, sort, presorted]);
-  const groups = useMemo(() => groupEntries(sorted, groupBy, now), [sorted, groupBy, now]);
+  const sorted = useMemo(() => (sort && !presorted ? sortEntries(w, entries, sort) : entries), [entries, sort, presorted]);
+  const groups = useMemo(() => groupEntries(w, sorted, groupBy, now), [sorted, groupBy, now]);
   const visible = useMemo(() => groups.filter((group) => !folded.has(group.id)).flatMap((group) => group.entries), [groups, folded]);
   const order = useMemo(() => visible.map((entry) => entry.id), [visible]);
   const byId = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries]);
@@ -350,7 +353,7 @@ export function FileView(props: FileViewProps) {
 
   /* ----- 列 ----- */
 
-  const allColumns = useMemo(() => resolveColumns(columns), [columns]);
+  const allColumns = useMemo(() => resolveColumns(w, columns), [columns]);
   const shownKey = fitColumns(allColumns, widths, width - 24).map((column) => column.id).join("\n");
   const shownColumns = useMemo(() => {
     const keep = new Set(shownKey.split("\n"));
@@ -402,7 +405,7 @@ export function FileView(props: FileViewProps) {
   const startRename = (one: string) => {
     const entry = byId.get(one);
     if (!entry || !onRename) return;
-    if (entry.locked) refuse(entry.lockedReason ?? `“${entry.name}”锁住了，不能改名`);
+    if (entry.locked) refuse(entry.lockedReason ?? w.lockedRename(entry.name));
     else setRenamingId(one);
   };
   const validateName = useEvent(props.validateName);
@@ -434,9 +437,9 @@ export function FileView(props: FileViewProps) {
     if (!list) return;
     setPopup({
       at: anchor,
-      label: targets.length === 0 ? `${label}的操作` : targets.length === 1 ? `“${targets[0]?.name}”的操作` : `${targets.length} 项的操作`,
+      label: targets.length === 0 ? w.actionsOf(label) : targets.length === 1 ? w.actionsNamed(targets[0]?.name) : w.actionsMany(targets.length),
       entries: [
-        targets.length > 1 && { type: "label", label: `已选 ${targets.length} 项` },
+        targets.length > 1 && { type: "label", label: w.selectedCount(targets.length) },
         /* 改名就在这里发生，外面不用再接一次。 */
         ...listening(list, (item) => { if (item.id === "rename" && targets[0] && onRename) startRename(targets[0].id); else onAction?.(item.id, targets); }),
       ],
@@ -616,11 +619,11 @@ export function FileView(props: FileViewProps) {
 
   const openColumnMenu = (anchor: { x: number; y: number } | HTMLElement) => {
     const on = new Set(allColumns.map((column) => column.id));
-    const choices = resolveColumns(columnChoices ?? []);
+    const choices = resolveColumns(w, columnChoices ?? []);
     setPopup({
       at: anchor,
-      label: "显示哪些列",
-      entries: [{ type: "label", label: "显示哪些列" }, ...choices.map(({ id, label }) => ({
+      label: w.whichColumns,
+      entries: [{ type: "label", label: w.whichColumns }, ...choices.map(({ id, label }) => ({
         id, label, checked: on.has(id), disabled: id === "name",
         onSelect: () => onColumnsChange?.(choices.filter((column) => (column.id === id) !== on.has(column.id)).map((column) => column.id)),
       }))],
@@ -712,7 +715,7 @@ export function FileView(props: FileViewProps) {
         const locked = targets.find((entry) => entry.locked);
         if (targets.length === 0) return;
         event.preventDefault();
-        if (locked) refuse(locked.lockedReason ?? `“${locked.name}”锁住了，不能删除`);
+        if (locked) refuse(locked.lockedReason ?? w.lockedDelete(locked.name));
         else onDelete(targets, { permanent: event.shiftKey });
         return;
       }
@@ -725,7 +728,7 @@ export function FileView(props: FileViewProps) {
         if (event.shiftKey) selection.clear();
         else {
           selection.selectAll();
-          say(`已选全部 ${order.length} 项`);
+          say(w.allSelected(order.length));
         }
       } else if (letter === "i" && event.shiftKey && many) {
         event.preventDefault();
@@ -734,10 +737,10 @@ export function FileView(props: FileViewProps) {
         const targets = chosen();
         const locked = letter === "x" ? targets.find((entry) => entry.locked) : undefined;
         event.preventDefault();
-        if (locked) refuse(locked.lockedReason ?? `“${locked.name}”锁住了，不能移走`);
+        if (locked) refuse(locked.lockedReason ?? w.lockedAway(locked.name));
         else {
           onClipboard({ action: letter === "c" ? "copy" : "cut", ids: selection.ids, entries: targets });
-          say(`${letter === "c" ? "复制" : "剪切"}了 ${targets.length} 项`);
+          say(w.didMany(letter === "c" ? w.copy : w.cut, targets.length));
         }
       }
       return;
@@ -798,7 +801,7 @@ export function FileView(props: FileViewProps) {
     const locked = list.find((entry) => entry.locked);
     if (locked) {
       event.preventDefault();
-      refuse(locked.lockedReason ?? `“${locked.name}”锁住了，不能移动`);
+      refuse(locked.lockedReason ?? w.lockedMove(locked.name));
       return;
     }
     setFileDragImage(event.dataTransfer, root, list);
@@ -826,11 +829,11 @@ export function FileView(props: FileViewProps) {
     }
     if (entry && kindOf(entry) === "folder" && (outside || onMove)) {
       let refused: string | null = null;
-      if (!outside && held?.ids.includes(entry.id)) refused = "不能放进自己里面";
-      else if (entry.locked) refused = entry.lockedReason ?? "这个文件夹锁住了";
+      if (!outside && held?.ids.includes(entry.id)) refused = w.notInItself;
+      else if (entry.locked) refused = entry.lockedReason ?? w.folderLocked;
       else if (held && !outside && canDrop) {
         const answer = canDrop(held, entry.id);
-        if (answer !== true) refused = answer || "不能放在这里";
+        if (answer !== true) refused = answer || w.notHere;
       }
       /* 拖着自己经过自己不用提醒。 */
       if (mine && held.ids.includes(entry.id)) return null;
@@ -839,7 +842,7 @@ export function FileView(props: FileViewProps) {
     if (outside) return { id: null, place: "into", copy: true, outside, refusal: null };
     if (!onMove || (mine && !copy)) return null;
     const answer = held && canDrop ? canDrop(held, null) : true;
-    return { id: null, place: "into", copy, outside, refusal: answer === true ? null : answer || "不能放在这里" };
+    return { id: null, place: "into", copy, outside, refusal: answer === true ? null : answer || w.notHere };
   };
 
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -883,7 +886,7 @@ export function FileView(props: FileViewProps) {
     if (next.place === "into") {
       onMove?.({ ids: held.ids, entries: held.entries, targetId: next.id, copy: next.copy });
       const where = next.id === null ? label : byId.get(next.id)?.name;
-      say(`${next.copy ? "复制" : "移动"}了 ${held.ids.length} 项到“${where}”`);
+      say(w.didManyTo(next.copy ? w.copy : w.move, held.ids.length, where));
       return;
     }
     const before = next.place === "before" ? next.id : after(order, next.id ?? "");
@@ -897,7 +900,7 @@ export function FileView(props: FileViewProps) {
     if (drop.refusal) return { text: drop.refusal, tone: "danger" as const };
     if (drop.place !== "into") return null;
     const where = drop.id === null ? label : (byId.get(drop.id)?.name ?? "");
-    return { text: `${drop.outside ? "添加到" : drop.copy ? "复制到" : "移到"}“${where}”`, tone: "neutral" as const };
+    return { text: `${drop.outside ? w.addTo : drop.copy ? w.copyTo : w.moveTo}“${where}”`, tone: "neutral" as const };
   })();
 
   /* ----- 滚到底再取 ----- */
@@ -917,14 +920,14 @@ export function FileView(props: FileViewProps) {
   const taken = renamingId === null ? null : entries.filter((entry) => entry.id !== renamingId).map((entry) => entry.name);
   const bare = entries.length === 0;
   const body = error ? (
-    <ErrorState title="没有取到这里的内容" actions={onRetry && <Button icon="refresh" onClick={onRetry} busy={loading}>再试一次</Button>} description={error} />
+    <ErrorState title={w.notRead} actions={onRetry && <Button icon="refresh" onClick={onRetry} busy={loading}>{w.tryAgain}</Button>} description={error} />
   ) : bare && loading ? (
     <Bones layout={layout} />
   ) : bare ? (
     (empty ?? (query ? (
-      <Empty art="search" title={`没有找到“${query}”`} actions={onClearQuery && <Button onClick={onClearQuery}>清除筛选</Button>} description="换一个词，或者少写几个字。" />
+      <Empty art="search" title={w.notFound(query)} actions={onClearQuery && <Button onClick={onClearQuery}>{w.clearFilters}</Button>} description={w.otherWords} />
     ) : (
-      <Empty art="folder" title="这里还没有文件" description={onReceive ? "把文件拖进来，或者直接粘贴。" : undefined} />
+      <Empty art="folder" title={w.noFiles} description={onReceive ? w.dropOrPaste : undefined} />
     )))
   ) : null;
 
@@ -938,7 +941,7 @@ export function FileView(props: FileViewProps) {
       data-dragging={drag !== null || undefined}
       data-over={(drop && drop.id === null && !drop.refusal) || undefined}
     >
-      {loading && !bare && <div className="du-files-view-busy"><ProgressBar size="sm" label={`正在更新${label}`} /></div>}
+      {loading && !bare && <div className="du-files-view-busy"><ProgressBar size="sm" label={w.updating(label)} /></div>}
       <div
         ref={scroller}
         role="grid"
@@ -1015,7 +1018,7 @@ export function FileView(props: FileViewProps) {
                             selection.replace(picked === group.entries.length ? rest : [...rest, ...mine]);
                           }}
                         >
-                          {picked === group.entries.length ? "取消全选" : "全选"}
+                          {picked === group.entries.length ? w.unselectAll : w.selectAll}
                         </button>
                       )}
                     </div>
@@ -1057,7 +1060,7 @@ export function FileView(props: FileViewProps) {
         {hasMore && !body && (
           <div ref={tail} className="du-files-view-more" role="presentation">
             <Spinner size="sm" />
-            <span>正在取更多</span>
+            <span>{w.readingMore}</span>
           </div>
         )}
         <div ref={band} className="du-files-view-band" hidden />
@@ -1084,6 +1087,7 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
   all: boolean | "mixed" | null;
   onAll: () => void;
 }) {
+  const w = useFileWords();
   const resize = (column: FileColumn, to: number) => onWidths({ ...widths, [column.id]: Math.round(Math.max(64, Math.min(480, to))) });
   const widthOf = (column: FileColumn) => widths[column.id] ?? column.width ?? 120;
   return (
@@ -1101,7 +1105,7 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
         return (
           <div key={column.id} role="columnheader" aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : undefined} className="du-files-head-cell" data-align={column.align}>
             {index === 0 && all !== null && (
-              <button type="button" role="checkbox" aria-checked={all} aria-label="全选" className="du-files-head-check" onClick={onAll}>
+              <button type="button" role="checkbox" aria-checked={all} aria-label={w.selectAll} className="du-files-head-check" onClick={onAll}>
                 <CheckMark checked={all} />
               </button>
             )}
@@ -1123,7 +1127,7 @@ function Head({ columns, sort, widths, onSortChange, onWidths, all, onAll }: {
               <span className="du-files-head-sort">{text}</span>
             )}
             {next && (
-              <ResizeEdge line upright way={-1} className="du-files-head-grip" label={`${next.label}的列宽`} value={widthOf(next)} min={64} max={480} onChange={(width) => resize(next, width)}
+              <ResizeEdge line upright way={-1} className="du-files-head-grip" label={w.widthOf(next.label)} value={widthOf(next)} min={64} max={480} onChange={(width) => resize(next, width)}
                 onReset={() => { const { [next.id]: _, ...rest } = widths; onWidths(rest); }} />
             )}
           </div>

@@ -1,3 +1,4 @@
+import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { Button } from "../foundation/button.tsx";
@@ -44,26 +45,30 @@ export interface PeoplePaletteProps {
 /** 可搜索的人员列表。可以单独放在侧栏或对话框里，AssigneePicker 和 Participants 用的也是它。 */
 export function PeoplePalette({
   options, selected, onSelectedChange, multiple = false, max, currentUserId, onDone, onSearch,
-  loading = false, error, onRetry, placeholder = "搜索名字或职责", label = "人员", emptyText = "没有匹配的人",
+  loading = false, error, onRetry, placeholder: ownPlaceholder, label: ownLabel, emptyText: ownEmptyText,
 }: PeoplePaletteProps) {
+  const w = useWorkspaceWords();
+  const placeholder = ownPlaceholder ?? w.findPerson;
+  const label = ownLabel ?? w.people;
+  const emptyText = ownEmptyText ?? w.noPerson;
   const full = multiple && max !== undefined && selected.length >= max, me = options.find((person) => person.id === currentUserId), split = options.some((person) => person.suggested);
-  const against = (person: AssigneeOption) => selected.includes(person.id) ? undefined : person.unavailable ?? (full ? `最多选 ${max} 人` : undefined);
+  const against = (person: AssigneeOption) => selected.includes(person.id) ? undefined : person.unavailable ?? (full ? w.chooseUpToPeople(max) : undefined);
   const pick = (id: string) => {
     if (!multiple) { onSelectedChange([id]); onDone?.(); }
     else onSelectedChange(selected.includes(id) ? selected.filter((one) => one !== id) : [...selected, id]);
   };
   const items = [...options].sort((a, b) => Number(!!b.suggested) - Number(!!a.suggested)).map((person): OptionItem => ({
-    id: person.id, label: person.name, icon: <Avatar person={person} size="md" decorative />, tags: person.id === currentUserId ? ["你"] : undefined, group: split ? person.suggested ? "推荐" : "其他人" : undefined,
+    id: person.id, label: person.name, icon: <Avatar person={person} size="md" decorative />, tags: person.id === currentUserId ? [w.you] : undefined, group: split ? person.suggested ? w.suggested : w.others : undefined,
     detail: person.suggested ?? person.role, trailing: person.load, unavailable: against(person), keywords: [person.role, ...(person.keywords ?? [])].filter((word): word is string => !!word),
   }));
   return (
     <OptionList label={label} items={items} value={selected} multiple={multiple} onPick={pick} search={placeholder} filter={!onSearch} onQueryChange={onSearch} busy={loading} empty={emptyText}
       header={error && <Callout size="sm" tone="danger" live onRetry={onRetry} className="du-workspace-palette-problem">{error}</Callout>}
       footer={(multiple || selected.length > 0 || me && !selected.includes(me.id)) && <div className="du-workspace-palette-foot">
-        {me && !selected.includes(me.id) && !against(me) && <Button size="sm" variant="ghost" onClick={() => pick(me.id)}>交给我</Button>}
-        {selected.length > 0 && <Button size="sm" variant="ghost" onClick={() => { onSelectedChange([]); if (!multiple) onDone?.(); }}>清除</Button>}
-        {multiple && <span className="du-workspace-palette-count">{max !== undefined ? `${selected.length}/${max}` : `已选 ${selected.length}`}</span>}
-        {multiple && onDone && <Button size="sm" variant="solid" onClick={onDone}>完成</Button>}
+        {me && !selected.includes(me.id) && !against(me) && <Button size="sm" variant="ghost" onClick={() => pick(me.id)}>{w.giveToMe}</Button>}
+        {selected.length > 0 && <Button size="sm" variant="ghost" onClick={() => { onSelectedChange([]); if (!multiple) onDone?.(); }}>{w.clear}</Button>}
+        {multiple && <span className="du-workspace-palette-count">{max !== undefined ? `${selected.length}/${max}` : w.chosen(selected.length)}</span>}
+        {multiple && onDone && <Button size="sm" variant="solid" onClick={onDone}>{w.done}</Button>}
       </div>} />
   );
 }
@@ -96,9 +101,12 @@ const NONE: readonly string[] = [];
 
 export function AssigneePicker({
   options, value, defaultValue = NONE, onChange, multiple = false, max, currentUserId, people = [],
-  label = "负责人", placeholder = "未指派", appearance = "field", size = "md", disabled = false, readOnly = false, invalid = false,
+  label: ownLabel, placeholder: ownPlaceholder, appearance = "field", size = "md", disabled = false, readOnly = false, invalid = false,
   onSearch, loading, error, onRetry,
 }: AssigneePickerProps) {
+  const w = useWorkspaceWords();
+  const label = ownLabel ?? w.assignee;
+  const placeholder = ownPlaceholder ?? w.unassigned;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useControlled<readonly string[]>(value, defaultValue, (next) => onChange?.([...next]));
@@ -114,7 +122,7 @@ export function AssigneePicker({
       : <span aria-hidden="true" className="du-foundation-avatars">{chosen.slice(0, 3).map((person) => <Avatar key={person.id} person={person} size={avatarSize} decorative />)}</span>;
   const text = chosen.length === 0
     ? <span className="du-workspace-placeholder">{placeholder}</span>
-    : <span className="du-workspace-clip">{chosen.length > 2 ? `${first?.name ?? ""} 等 ${chosen.length} 人` : names}</span>;
+    : <span className="du-workspace-clip">{chosen.length > 2 ? w.andOthers(first?.name ?? "", chosen.length) : names}</span>;
 
   if (readOnly) {
     if (appearance === "avatar") return chosen.length > 0 ? <AvatarStack people={chosen} max={3} size={avatarSize} label={label} /> : null;
@@ -156,7 +164,7 @@ export function AssigneePicker({
         open={open}
         anchor={trigger}
         role="dialog"
-        label={`选择${label}`}
+        label={w.choose(label)}
         matchWidth={appearance === "field"}
         className="du-workspace-palette-pop"
         onClose={(reason) => (reason === "escape" ? close() : setOpen(false))}

@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { useMemo, useState, type DragEvent } from "react";
 import { announce } from "../foundation/announce.ts";
 import { Icon, type IconSource } from "../foundation/icon.tsx";
@@ -56,6 +57,7 @@ const nowhere: readonly string[] = [];
 
 /** 文件夹的目录树：导航的 Tree，加上文件夹的图标、名字规矩，和与文件格之间的拖放。 */
 export function FolderTree({ nodes, label, selected = null, onSelect, expanded: heldExpanded, defaultExpanded = nowhere, onExpandedChange, loadChildren, onRename, creatingIn, onCreate, onCreateCancel, onMove, canDrop, onReceive, menu, className }: FolderTreeProps) {
+  const w = useFileWords();
   const [expanded, setExpanded] = useControlled<readonly string[]>(heldExpanded, defaultExpanded, (ids) => onExpandedChange?.([...ids]));
   const [renaming, setRenaming] = useState<string | null>(null);
   const parents = useMemo(() => {
@@ -65,7 +67,7 @@ export function FolderTree({ nodes, label, selected = null, onSelect, expanded: 
     return found;
   }, [nodes]);
   const shown = useMemo(() => {
-    const fresh: TreeNode<FolderNode> = { id: draft, label: "新建文件夹", icon: <FileGlyph kind="folder" size={18} />, draft: true };
+    const fresh: TreeNode<FolderNode> = { id: draft, label: w.newFolder, icon: <FileGlyph kind="folder" size={18} />, draft: true };
     const level = (folders: readonly FolderNode[], parent: string | null): TreeNode<FolderNode>[] => [...(creatingIn === parent ? [fresh] : []), ...folders.map(turn)];
     const turn = (folder: FolderNode): TreeNode<FolderNode> => {
       const inner = folder.children || creatingIn === folder.id ? level(folder.children ?? [], folder.id) : undefined;
@@ -82,12 +84,12 @@ export function FolderTree({ nodes, label, selected = null, onSelect, expanded: 
     const outside = isOutsideDrag(event.dataTransfer), held = readFileDrag();
     if (!folder || (outside ? !onReceive : !held || !onMove)) return null;
     const refuse = (): string | undefined => {
-      if (folder.locked) return folder.lockedReason ?? "这个文件夹锁住了";
+      if (folder.locked) return folder.lockedReason ?? w.folderLocked;
       if (outside || !held) return undefined;
       // 自己、自己的下级都不行：顺着上级往上找。
-      for (let up: string | null | undefined = id; up; up = parents.get(up)?.parent) if (held.ids.includes(up)) return "不能放进自己里面";
+      for (let up: string | null | undefined = id; up; up = parents.get(up)?.parent) if (held.ids.includes(up)) return w.notInItself;
       const answer = canDrop?.(held, id) ?? true;
-      return answer === true ? undefined : answer || "不能放在这里";
+      return answer === true ? undefined : answer || w.notHere;
     };
     return { effect: outside || wantsCopy(event) ? "copy" as const : "move" as const, refusal: refuse() };
   };
@@ -98,7 +100,7 @@ export function FolderTree({ nodes, label, selected = null, onSelect, expanded: 
       if (isOutsideDrag(event.dataTransfer)) onReceive?.(readOutsideFiles(event.dataTransfer), id);
       else if (held) {
         onMove?.({ ids: held.ids, entries: held.entries, targetId: id, copy });
-        announce(`${copy ? "复制" : "移动"}了 ${held.ids.length} 项到“${name}”`);
+        announce(w.didManyTo(copy ? w.copy : w.move, held.ids.length, name));
       }
     },
     onStart: onMove && ((event, { id, label: name, data }) => {
@@ -117,7 +119,7 @@ export function FolderTree({ nodes, label, selected = null, onSelect, expanded: 
       renaming={creatingIn === undefined ? renaming : draft} onRenamingChange={setRenaming}
       onRename={onRename || onCreate ? (node, name) => { if (node.id === draft) onCreate?.(creatingIn ?? null, name); else if (node.data) onRename?.(node.data, name); } : undefined}
       onRenameCancel={(node) => { if (node.id === draft) onCreateCancel?.(); }}
-      checkName={(node, name) => checkName(name, (node.id === draft ? (creatingIn ? parents.get(creatingIn)?.level.find((folder) => folder.id === creatingIn)?.children : nodes) : parents.get(node.id)?.level)?.filter((folder) => folder.id !== node.id).map((folder) => folder.name) ?? [])}
+      checkName={(node, name) => checkName(w, name, (node.id === draft ? (creatingIn ? parents.get(creatingIn)?.level.find((folder) => folder.id === creatingIn)?.children : nodes) : parents.get(node.id)?.level)?.filter((folder) => folder.id !== node.id).map((folder) => folder.name) ?? [])}
       menu={menu && ((node) => node.data ? menu(node.data) : [])} />
   );
 }

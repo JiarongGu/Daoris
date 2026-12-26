@@ -5,8 +5,8 @@ import type { Acting } from "../../foundation/act.ts";
 import { useNow as useClock, useWidth as useMeasuredWidth } from "../../foundation/hooks.ts";
 import { prefersStill } from "../../foundation/utils.ts";
 import type { TimeInput } from "../types.ts";
-import { toTime } from "./time.ts";
-import { failedText } from "./util.ts";
+import { toTime } from "../../foundation/format.ts";
+import { useWorkspaceWords } from "../words.ts";
 
 export { useAnnouncer } from "../../foundation/announce.ts";
 export { useControlled, useLatestRef as useLatest } from "../../foundation/hooks.ts";
@@ -24,7 +24,7 @@ export interface ActionState extends Pick<Acting, "run" | "clear"> {
 }
 
 export function useAction(): ActionState {
-  const { busy, problem, run, clear } = useActing(failedText);
+  const { busy, problem, run, clear } = useActing(useWorkspaceWords().failed);
   return { pending: busy ?? null, error: problem ?? null, run, clear };
 }
 

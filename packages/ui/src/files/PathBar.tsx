@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { VisuallyHidden } from "../foundation/text.tsx";
@@ -55,6 +56,7 @@ export interface PathBarProps {
 
 /** 路径：看在哪、回上级、去同级、直接键入。窄的时候收起中间几级，首尾一直看得见。 */
 export function PathBar(props: PathBarProps) {
+  const w = useFileWords();
   const { path, onNavigate, separator = " / ", onBack, onForward, onUp, onSubmitPath, onCopyPath, onMove, canDrop, onHoverOpen, loading, className } = props;
   const text = props.text ?? path.map((segment) => segment.name).join(separator);
   const [editing, setEditing] = useState(false);
@@ -107,12 +109,12 @@ export function PathBar(props: PathBarProps) {
         const held = readFileDrag();
         if (!held || isOutsideDrag(event.dataTransfer)) return;
         let refusal: string | null = null;
-        if (last) refusal = "已经在这里了";
-        else if (segment.locked) refusal = "这里锁住了";
-        else if (held.ids.includes(segment.id)) refusal = "不能放进自己里面";
+        if (last) refusal = w.alreadyHere;
+        else if (segment.locked) refusal = w.lockedHere;
+        else if (held.ids.includes(segment.id)) refusal = w.notInItself;
         else if (canDrop) {
           const answer = canDrop(held, segment.id);
-          if (answer !== true) refusal = answer || "不能放在这里";
+          if (answer !== true) refusal = answer || w.notHere;
         }
         event.preventDefault();
         event.dataTransfer.dropEffect = refusal ? "none" : wantsCopy(event) ? "copy" : "move";
@@ -145,7 +147,7 @@ export function PathBar(props: PathBarProps) {
         {index > 0 &&
           (segment.siblings && segment.siblings.length > 0 ? (
             <MenuButton
-              label={`与“${segment.name}”同级的位置`}
+              label={w.siblingsOf(segment.name)}
               size="xs"
               icon="chevronRight"
               className="du-files-path-fork"
@@ -201,9 +203,9 @@ export function PathBar(props: PathBarProps) {
     >
       {(onBack || onForward || onUp) && (
         <div className="du-files-path-travel">
-          {onBack && <IconButton icon="chevronLeft" label="后退" size="sm" disabled={!props.canBack} onClick={onBack} />}
-          {onForward && <IconButton icon="chevronRight" label="前进" size="sm" disabled={!props.canForward} onClick={onForward} />}
-          {onUp && <IconButton icon="arrowUp" label="上一级" size="sm" disabled={props.canUp === false} onClick={onUp} />}
+          {onBack && <IconButton icon="chevronLeft" label={w.back} size="sm" disabled={!props.canBack} onClick={onBack} />}
+          {onForward && <IconButton icon="chevronRight" label={w.forward} size="sm" disabled={!props.canForward} onClick={onForward} />}
+          {onUp && <IconButton icon="arrowUp" label={w.up} size="sm" disabled={props.canUp === false} onClick={onUp} />}
         </div>
       )}
       <div ref={room} className="du-files-path-field" data-editing={editing || undefined}>
@@ -219,7 +221,7 @@ export function PathBar(props: PathBarProps) {
           />
         ) : (
           <>
-            <nav aria-label="所在位置" className="du-files-path-nav">
+            <nav aria-label={w.whereItIs} className="du-files-path-nav">
               <ol className="du-files-path-steps">
                 {path.slice(0, cut.from).map((segment, index) => step(segment, index))}
                 {hidden.length > 0 && (
@@ -230,7 +232,7 @@ export function PathBar(props: PathBarProps) {
                       </span>
                     )}
                     <MenuButton
-                      label={`收起的 ${hidden.length} 级`}
+                      label={w.foldedLevels(hidden.length)}
                       size="xs"
                       align="start"
                       entries={hidden.map((segment) => ({ id: segment.id, label: segment.name, icon: "folder", onSelect: () => onNavigate(segment.id) }))}
@@ -240,14 +242,14 @@ export function PathBar(props: PathBarProps) {
                 {path.slice(cut.to).map((segment, index) => step(segment, cut.to + index))}
               </ol>
             </nav>
-            {onSubmitPath && <button ref={blank} type="button" className="du-files-path-blank" aria-label="键入路径" title="键入路径（Ctrl+L）" onClick={() => setEditing(true)} />}
+            {onSubmitPath && <button ref={blank} type="button" className="du-files-path-blank" aria-label={w.typePath} title={w.typePathKey} onClick={() => setEditing(true)} />}
           </>
         )}
-        {loading && <Spinner size="sm" label="正在打开" className="du-files-path-busy" />}
+        {loading && <Spinner size="sm" label={w.opening} className="du-files-path-busy" />}
         {onCopyPath && !editing && (
-          <IconButton icon={copied === "done" ? "check" : copied === "failed" ? "warning" : "copy"} label={copied === "done" ? "已复制路径" : copied === "failed" ? "没有复制成" : "复制路径"} size="xs" className="du-files-path-copy" data-state={copied ?? undefined} onClick={() => void copy()} />
+          <IconButton icon={copied === "done" ? "check" : copied === "failed" ? "warning" : "copy"} label={copied === "done" ? w.pathCopied : copied === "failed" ? w.pathNotCopied : w.copyPath} size="xs" className="du-files-path-copy" data-state={copied ?? undefined} onClick={() => void copy()} />
         )}
-        <VisuallyHidden role="status">{copied === "done" ? "已复制路径" : copied === "failed" ? "没有复制成" : ""}</VisuallyHidden>
+        <VisuallyHidden role="status">{copied === "done" ? w.pathCopied : copied === "failed" ? w.pathNotCopied : ""}</VisuallyHidden>
         <div ref={ruler} className="du-files-path-ruler" aria-hidden="true">
           {path.map((segment, index) => (
             <span key={segment.id} className="du-files-path-step">
@@ -270,6 +272,7 @@ function PathInput({ text, onSubmit, suggest, onClose }: {
   suggest?: PathBarProps["suggest"];
   onClose: (refocus: boolean) => void;
 }) {
+  const w = useFileWords();
   const [value, setValue] = useState(text);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -326,7 +329,7 @@ function PathInput({ text, onSubmit, suggest, onClose }: {
     try {
       answer = await onSubmit(target);
     } catch {
-      answer = "打不开这个位置，请再试一次";
+      answer = w.cannotOpen;
     }
     if (!alive.current) return;
     setBusy(false);
@@ -361,7 +364,7 @@ function PathInput({ text, onSubmit, suggest, onClose }: {
       <input
         ref={input}
         role="combobox"
-        aria-label="路径"
+        aria-label={w.path}
         aria-expanded={list.length > 0}
         aria-controls={`${id}-list`}
         aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
@@ -389,7 +392,7 @@ function PathInput({ text, onSubmit, suggest, onClose }: {
         </p>
       )}
       {list.length > 0 && !problem && (
-        <ul id={`${id}-list`} role="listbox" aria-label="可能的位置" className="du-files-path-list">
+        <ul id={`${id}-list`} role="listbox" aria-label={w.maybePlaces} className="du-files-path-list">
           {list.map((one, index) => (
             <li
               key={one.path}

@@ -1,3 +1,4 @@
+import { useFileWords, type FileWords } from "./words.ts";
 import { Avatar } from "../foundation/avatar.tsx";
 import { Person } from "../foundation/person.tsx";
 import { useRef, useState } from "react";
@@ -60,46 +61,46 @@ export interface OperationHistoryProps {
   className?: string;
 }
 
-const marks: Record<OperationType, { icon: FilesIconName; word: string }> = {
-  create: { icon: "folderPlus", word: "新建" },
-  upload: { icon: "upload", word: "上传" },
-  rename: { icon: "edit", word: "改名" },
-  move: { icon: "move", word: "移动" },
-  copy: { icon: "copy", word: "复制" },
-  delete: { icon: "trash", word: "删除" },
-  restore: { icon: "undo", word: "恢复" },
-  edit: { icon: "edit", word: "修改" },
-  tag: { icon: "tag", word: "改标签" },
-  reorder: { icon: "sort", word: "调整顺序" },
-};
+const marks = (w: FileWords): Record<OperationType, { icon: FilesIconName; word: string }> => ({
+  create: { icon: "folderPlus", word: w.opCreate },
+  upload: { icon: "upload", word: w.opUpload },
+  rename: { icon: "edit", word: w.opRename },
+  move: { icon: "move", word: w.move },
+  copy: { icon: "copy", word: w.copy },
+  delete: { icon: "trash", word: w.opDelete },
+  restore: { icon: "undo", word: w.opRestore },
+  edit: { icon: "edit", word: w.changed },
+  tag: { icon: "tag", word: w.opTag },
+  reorder: { icon: "sort", word: w.opReorder },
+});
 
 /** 一句话说清做了什么。撤销提示和历史用同一句。 */
-export function describeOperation(operation: Pick<FileOperation, "type" | "targets" | "from" | "to">): string {
+export function describeOperation(w: FileWords, operation: Pick<FileOperation, "type" | "targets" | "from" | "to">): string {
   const { type, targets, from, to } = operation;
   const single = targets.length === 1;
   const first = targets[0]?.name ?? "";
-  const what = single ? `“${first}”` : ` ${targets.length} 项`;
+  const what = single ? `“${first}”` : w.someItems(targets.length);
   switch (type) {
     case "rename":
-      return single && from ? `把“${from}”改名为“${to ?? first}”` : `给${what}改了名`;
+      return single && from ? w.didRename(from, to ?? first) : w.didRenameMany(what);
     case "move":
-      return `把${what}移到“${to ?? ""}”`;
+      return w.didMove(what, to ?? "");
     case "copy":
-      return `把${what}复制到“${to ?? ""}”`;
+      return w.didCopy(what, to ?? "");
     case "delete":
-      return `删除了${what}`;
+      return w.didDelete(what);
     case "restore":
-      return `恢复了${what}`;
+      return w.didRestore(what);
     case "upload":
-      return `上传了${what}${to ? `到“${to}”` : ""}`;
+      return w.didUpload(what, to ? w.toPlace(to) : "");
     case "create":
-      return `新建了${what}`;
+      return w.didCreate(what);
     case "edit":
-      return `修改了${what}`;
+      return w.didEdit(what);
     case "tag":
-      return `改了${what}的标签`;
+      return w.didTag(what);
     case "reorder":
-      return `调整了${to ? `“${to}”里的` : ""}顺序`;
+      return w.didReorder(to ? w.inPlace(to) : "");
   }
 }
 
@@ -108,7 +109,8 @@ const canUndo = (operation: FileOperation) => operation.locked === undefined && 
 
 /** 操作历史：谁在什么时候动了什么。能单独撤销，也能退回到某一步。撤销过的留在原位，可以重做。 */
 export function OperationHistory(props: OperationHistoryProps) {
-  const { operations, label = "操作历史", onUndo, onRedo, onRewind, onReveal, filterable = true, loading, error, onRetry, hasMore, onLoadMore, className } = props;
+  const w = useFileWords();
+  const { operations, label = w.operations, onUndo, onRedo, onRewind, onReveal, filterable = true, loading, error, onRetry, hasMore, onLoadMore, className } = props;
   const [types, setTypes] = useState<readonly OperationType[]>([]);
   const [people, setPeople] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -192,19 +194,19 @@ export function OperationHistory(props: OperationHistoryProps) {
     <section aria-label={label} className={cx("du-files-root du-files-operations", className)} onKeyDown={onKeyDown}>
       <div className="du-files-operations-bar">
         {onUndo && (
-          <Button size="sm" variant="ghost" icon="undo" disabledReason={latest ? undefined : "没有可以撤销的"} hint={latest && `撤销：${describeOperation(latest)}`} onClick={() => latest && onUndo(latest)}>
-            撤销
+          <Button size="sm" variant="ghost" icon="undo" disabledReason={latest ? undefined : w.nothingToUndo} hint={latest && w.undoWhat(describeOperation(w, latest))} onClick={() => latest && onUndo(latest)}>
+            {w.undo}
           </Button>
         )}
         {onRedo && (
-          <Button size="sm" variant="ghost" icon="redo" disabledReason={redoable ? undefined : "没有可以重做的"} hint={redoable && `重做：${describeOperation(redoable)}`} onClick={() => redoable && onRedo(redoable)}>
-            重做
+          <Button size="sm" variant="ghost" icon="redo" disabledReason={redoable ? undefined : w.nothingToRedo} hint={redoable && w.redoWhat(describeOperation(w, redoable))} onClick={() => redoable && onRedo(redoable)}>
+            {w.redo}
           </Button>
         )}
         <span className="du-files-tools-space" />
         {filterable && operations.length > 0 && (
           <MenuButton
-            label="只看哪些"
+            label={w.whichOnes}
             align="end"
             size="sm"
             variant={narrowed ? "soft" : "ghost"}
@@ -213,12 +215,12 @@ export function OperationHistory(props: OperationHistoryProps) {
             className="du-files-operations-filter"
             entries={[
               ...[...nameCounts].map(([name, count]) => ({ id: `by:${name}`, label: name, description: String(count), checked: people.includes(name), keepOpen: true, onSelect: () => setPeople(toggle(people, name)) })),
-              { type: "separator" }, ...[...typeCounts].map(([type, count]) => ({ id: type, label: marks[type].word, icon: <Icon name={marks[type].icon} />, description: String(count), checked: types.includes(type), keepOpen: true, onSelect: () => setTypes(toggle(types, type)) })),
+              { type: "separator" }, ...[...typeCounts].map(([type, count]) => ({ id: type, label: marks(w)[type].word, icon: <Icon name={marks(w)[type].icon} />, description: String(count), checked: types.includes(type), keepOpen: true, onSelect: () => setTypes(toggle(types, type)) })),
               ...(narrowed
                 ? [
                     { type: "separator" as const }, {
                       id: "all",
-                      label: "全部都看",
+                      label: w.showAll,
                       
                       onSelect: () => {
                         setTypes([]);
@@ -229,24 +231,24 @@ export function OperationHistory(props: OperationHistoryProps) {
                 : []),
             ]}
           >
-            {narrowed ? "已筛选" : "筛选"}
+            {narrowed ? w.filtered : w.filter}
           </MenuButton>
         )}
       </div>
       {error ? (
-        <ErrorState title="没有取到历史" actions={onRetry && <Button size="sm" icon="refresh" busy={loading} onClick={onRetry}>再试一次</Button>} description={error} />
+        <ErrorState title={w.historyNotRead} actions={onRetry && <Button size="sm" icon="refresh" busy={loading} onClick={onRetry}>{w.tryAgain}</Button>} description={error} />
       ) : operations.length === 0 ? (
         loading ? (
-          <SkeletonRows rows={5} label="正在取历史" />
+          <SkeletonRows rows={5} label={w.readingHistory} />
         ) : (
-          <Empty art={<Icon name="clock" size="xl" />} title="还没有动过" description="改名、移动、删除都会记在这里，能撤销。" />
+          <Empty art={<Icon name="clock" size="xl" />} title={w.nothingDone} description={w.allKept} />
         )
       ) : shown.length === 0 ? (
-        <Empty art={<Icon name="filter" size="xl" />} title="没有符合的" actions={<Button size="sm" onClick={() => {
+        <Empty art={<Icon name="filter" size="xl" />} title={w.noneMatch} actions={<Button size="sm" onClick={() => {
                 setTypes([]);
                 setPeople([]);
               }}>
-              全部都看
+              {w.showAll}
             </Button>} />
       ) : (
         <ol ref={list} className="du-files-operations-list">
@@ -273,26 +275,26 @@ export function OperationHistory(props: OperationHistoryProps) {
                       }}
                     >
                       <span className="du-files-operation-mark" data-type={operation.type} aria-hidden="true">
-                        {state === "working" ? <Spinner size="sm" /> : <Icon name={marks[operation.type].icon} size="sm" />}
+                        {state === "working" ? <Spinner size="sm" /> : <Icon name={marks(w)[operation.type].icon} size="sm" />}
                       </span>
                       <div className="du-files-operation-main">
                         <p className="du-files-operation-text">
-                          {describeOperation(operation)}
-                          {state === "undone" && <em>已撤销</em>}
+                          {describeOperation(w, operation)}
+                          {state === "undone" && <em>{w.undone}</em>}
                         </p>
                         <p className="du-files-version-meta">
                           {operation.by && <Person name={operation.by.name} avatar={operation.by.avatar ?? <Avatar decorative kind={operation.by.kind ?? "person"} hue={operation.by.hue} name={operation.by.name} size="xs" />} />}
-                          <time title={formatFullTime(operation.at)}>{formatTimeOfDay(operation.at)}</time>
-                          {operation.type === "move" && operation.from && <span>原来在“{operation.from}”</span>}
+                          <time title={formatFullTime(w, operation.at)}>{formatTimeOfDay(w, operation.at)}</time>
+                          {operation.type === "move" && operation.from && <span>{w.wasIn(operation.from)}</span>}
                           {many && (
                             <TextButton aria-expanded={unfolded} onClick={() => flip(operation.id)}>
-                              {unfolded ? "收起" : "看是哪些"}
+                              {unfolded ? w.fold : w.seeWhich}
                             </TextButton>
                           )}
                         </p>
                         {state === "failed" && (
                           <p className="du-files-operation-problem" role="alert">
-                            没有撤销成{operation.reason ? `：${operation.reason}` : ""}
+                            {w.undoFailed}{operation.reason ? `：${operation.reason}` : ""}
                           </p>
                         )}
                         {many && unfolded && (
@@ -300,7 +302,7 @@ export function OperationHistory(props: OperationHistoryProps) {
                             {operation.targets.map((target) => (
                               <li key={target.id}>
                                 {onReveal && operation.type !== "delete" ? (
-                                  <button type="button" title="找到它" onClick={() => onReveal(target)}>
+                                  <button type="button" title={w.findIt} onClick={() => onReveal(target)}>
                                     <FileLabel entry={target} size={15} />
                                   </button>
                                 ) : (
@@ -311,9 +313,9 @@ export function OperationHistory(props: OperationHistoryProps) {
                           </ul>
                         )}
                         {asking === operation.id && (
-                          <div className="du-files-ask" role="group" aria-label="确认退回">
+                          <div className="du-files-ask" role="group" aria-label={w.confirmRewind}>
                             <p>
-                              会依次撤销上面标出的 {rewind.length} 步，退回到这一步刚做完的时候。之后还能重做。
+                              {w.rewindNote(rewind.length)}
                             </p>
                             <div>
                               <Button size="sm" variant="solid" autoFocus onClick={() => {
@@ -321,10 +323,10 @@ export function OperationHistory(props: OperationHistoryProps) {
                                   setAiming(null);
                                   onRewind?.(operation, rewind);
                                 }}>
-                                退回到这里
+                                {w.rewindHere}
                               </Button>
                               <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>
-                                先不
+                                {w.notYet}
                               </Button>
                             </div>
                           </div>
@@ -332,25 +334,25 @@ export function OperationHistory(props: OperationHistoryProps) {
                       </div>
                       <div className="du-files-operation-acts">
                         {!many && onReveal && operation.type !== "delete" && operation.targets[0] && (
-                          <IconButton icon="folder" label={`找到“${operation.targets[0].name}”`} size="xs" onClick={() => operation.targets[0] && onReveal(operation.targets[0])} />
+                          <IconButton icon="folder" label={w.findNamed(operation.targets[0].name)} size="xs" onClick={() => operation.targets[0] && onReveal(operation.targets[0])} />
                         )}
                         {onRewind && rewind.length > 1 && state !== "undone" && asking !== operation.id && (
-                          <IconButton icon="clock" label={`退回到这里，撤销 ${rewind.length} 步`} size="xs" disabledReason={stuck && `退不回去：${stuck.locked}`} onPointerEnter={() => setAiming(operation.id)} onPointerLeave={() => setAiming(null)} onFocus={() => setAiming(operation.id)} onBlur={() => setAiming(null)} onClick={() => setAsking(operation.id)} />
+                          <IconButton icon="clock" label={w.rewindSteps(rewind.length)} size="xs" disabledReason={stuck && w.cannotRewind(stuck.locked)} onPointerEnter={() => setAiming(operation.id)} onPointerLeave={() => setAiming(null)} onFocus={() => setAiming(operation.id)} onBlur={() => setAiming(null)} onClick={() => setAsking(operation.id)} />
                         )}
                         {operation.locked !== undefined && state === "done" ? (
                           <span className="du-files-operation-lock" title={operation.locked}>
                             <Icon name="lock" size="xs" />
-                            <span className="du-foundation-hidden">不能撤销：{operation.locked}</span>
+                            <span className="du-foundation-hidden">{w.cannotUndo}{operation.locked}</span>
                           </span>
                         ) : state === "undone" && onRedo ? (
                           <Button size="sm" variant="ghost" onClick={() => onRedo(operation)}>
-                            重做
+                            {w.redo}
                           </Button>
                         ) : (
                           canUndo(operation) &&
                           onUndo && (
                             <Button size="sm" variant="ghost" onClick={() => onUndo(operation)}>
-                              {state === "failed" ? "再试" : "撤销"}
+                              {state === "failed" ? w.again : w.undo}
                             </Button>
                           )
                         )}
@@ -364,7 +366,7 @@ export function OperationHistory(props: OperationHistoryProps) {
           {hasMore && onLoadMore && (
             <li>
               <Button size="sm" variant="ghost" busy={loading} onClick={onLoadMore} className="du-files-history-more">
-                再往前看
+                {w.earlier}
               </Button>
             </li>
           )}

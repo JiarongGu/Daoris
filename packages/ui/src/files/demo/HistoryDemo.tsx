@@ -1,3 +1,4 @@
+import { fileWords } from "../words.ts";
 import { UndoNotice } from "../../foundation/toast.tsx";
 import { useState } from "react";
 import { Button } from "../../foundation/button.tsx";
@@ -45,7 +46,7 @@ export function HistoryDemo() {
             { value: "failed", label: "没取到" },
           ]}
         />
-        <Button size="sm" onClick={() => setNotice({ id: String(Date.now()), text: describeOperation({ type: "delete", targets: [{ id: "x", name: "旧书摊.jpg" }] }), undo: () => setNotice(null) })}>
+        <Button size="sm" onClick={() => setNotice({ id: String(Date.now()), text: describeOperation(fileWords.zh, { type: "delete", targets: [{ id: "x", name: "旧书摊.jpg" }] }), undo: () => setNotice(null) })}>
           看撤销提示
         </Button>
         <div className="du-files-demo-inline">

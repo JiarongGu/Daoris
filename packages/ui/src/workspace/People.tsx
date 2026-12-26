@@ -1,3 +1,4 @@
+import { useWorkspaceWords, type WorkspaceWords } from "./words.ts";
 import { Person as NameLine } from "../foundation/person.tsx";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -9,11 +10,9 @@ import { Floating } from "./internal/Floating.tsx";
 import "./styles/base.css";
 import "./styles/people.css";
 
-const PRESENCE: Record<Presence, string> = { online: "在线", busy: "忙碌", away: "暂离", offline: "离线" };
-const KIND = { human: "", agent: "智能体", team: "小组" } as const;
 
-export function describePerson(person: Person): string {
-  return [person.name, KIND[person.kind ?? "human"], person.role, person.presence && PRESENCE[person.presence]]
+export function describePerson(person: Person, w: WorkspaceWords): string {
+  return [person.name, person.kind && person.kind !== "human" && w.kinds[person.kind], person.role, person.presence && w.presence[person.presence]]
     .filter(Boolean)
     .join("，");
 }
@@ -29,6 +28,7 @@ export interface AvatarProps {
 
 /** 一位协作者的头像。人是圆的，智能体与小组是方的，形状就分得清。 */
 export function Avatar({ person, size = "md", decorative = false, showPresence = false, className }: AvatarProps) {
+  const w = useWorkspaceWords();
   const { kind = "human", name } = person;
   return (
     <FaceAvatar
@@ -40,7 +40,7 @@ export function Avatar({ person, size = "md", decorative = false, showPresence =
       presence={showPresence ? person.presence : undefined}
       decorative={decorative}
       className={cx(kind === "team" && "du-workspace-avatar-team", className)}
-      {...(decorative ? {} : { "aria-label": describePerson(person), title: name })}
+      {...(decorative ? {} : { "aria-label": describePerson(person, w), title: name })}
     />
   );
 }
@@ -57,13 +57,13 @@ export interface PersonLineProps {
 
 /** 头像、名字、职责排成一行。 */
 export function PersonLine({ person, size = "md", tag, note, showPresence = true }: PersonLineProps) {
+  const w = useWorkspaceWords();
   return (
     <NameLine className="du-workspace-root du-workspace-person" name={person.name} avatar={<Avatar person={person} size={size} decorative showPresence={showPresence} />}
       tags={<>
-        {person.kind === "agent" && <Badge size="sm">智能体</Badge>}
-        {person.kind === "team" && <Badge size="sm">小组</Badge>}
+        {person.kind && person.kind !== "human" && <Badge size="sm">{w.kinds[person.kind]}</Badge>}
         {tag && <Badge size="sm" tone="accent">{tag}</Badge>}
-        {showPresence && person.presence && <span className="du-foundation-hidden">{PRESENCE[person.presence]}</span>}
+        {showPresence && person.presence && <span className="du-foundation-hidden">{w.presence[person.presence]}</span>}
       </>}
       description={note ?? person.role} />
   );
@@ -76,8 +76,9 @@ export interface PersonChipProps {
 }
 
 export function PersonChip({ person, onRemove, disabled }: PersonChipProps) {
+  const w = useWorkspaceWords();
   return (
-    <Tag icon={<Avatar person={person} size="xs" decorative />} onRemove={onRemove} removeLabel={`移除${person.name}`} disabled={disabled}>{person.name}</Tag>
+    <Tag icon={<Avatar person={person} size="xs" decorative />} onRemove={onRemove} removeLabel={w.removePerson(person.name)} disabled={disabled}>{person.name}</Tag>
   );
 }
 
@@ -89,7 +90,9 @@ export interface AvatarStackProps {
   label?: string;
 }
 
-export function AvatarStack({ people, max = 4, size = "sm", label = "参与者" }: AvatarStackProps) {
+export function AvatarStack({ people, max = 4, size = "sm", label: ownLabel }: AvatarStackProps) {
+  const w = useWorkspaceWords();
+  const label = ownLabel ?? w.participants;
   const more = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   if (people.length === 0) return null;
@@ -108,7 +111,7 @@ export function AvatarStack({ people, max = 4, size = "sm", label = "参与者" 
             type="button"
             className="du-foundation-avatar-more"
             aria-expanded={open}
-            aria-label={`查看全部 ${people.length} 位${label}`}
+            aria-label={w.showAll(people.length, label)}
             onClick={() => setOpen(!open)}
           >
             +{hidden}

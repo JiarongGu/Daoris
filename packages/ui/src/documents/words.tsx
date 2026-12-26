@@ -31,7 +31,6 @@ export interface DocumentWords {
   toFootnotes: string;
   backToText: string;
   sources: string;
-  sourceCount: (count: number) => string;
   citation: (names: string) => string;
   sourceMissing: string;
   openSource: string;
@@ -167,7 +166,6 @@ export interface DocumentWords {
   narrow: string;
   normal: string;
   wide: string;
-  full: string;
   leading: string;
   tight: string;
   loose: string;
@@ -194,8 +192,6 @@ export interface DocumentWords {
   deniedText: string;
   unsupportedTitle: string;
   unsupportedText: string;
-  newVersion: string;
-  loadNewVersion: string;
   more: string;
 }
 
@@ -224,7 +220,6 @@ const documentChinese: DocumentWords = {
   toFootnotes: "看全部脚注",
   backToText: "回到正文",
   sources: "参考资料",
-  sourceCount: (count) => `${count} 份资料`,
   citation: (names) => `引用：${names}`,
   sourceMissing: "没有找到这份资料",
   openSource: "打开原文",
@@ -352,7 +347,6 @@ const documentChinese: DocumentWords = {
   narrow: "窄",
   normal: "适中",
   wide: "宽",
-  full: "铺满",
   leading: "行距",
   tight: "紧",
   loose: "松",
@@ -378,8 +372,6 @@ const documentChinese: DocumentWords = {
   deniedText: "向文档的所有者要一份权限，就能打开。",
   unsupportedTitle: "这种格式还不能在这里看",
   unsupportedText: "可以用电脑上的其他应用打开。",
-  newVersion: "这篇文档有新版本",
-  loadNewVersion: "载入新版本",
   more: "更多",
 };
 
@@ -410,7 +402,6 @@ const documentEnglish: DocumentWords = {
   toFootnotes: "See all notes",
   backToText: "Back to the text",
   sources: "Sources",
-  sourceCount: (count) => several(count, "source"),
   citation: (names) => `Source: ${names}`,
   sourceMissing: "This source was not found",
   openSource: "Open the source",
@@ -538,7 +529,6 @@ const documentEnglish: DocumentWords = {
   narrow: "Narrow",
   normal: "Normal",
   wide: "Wide",
-  full: "Full",
   leading: "Line spacing",
   tight: "Tight",
   loose: "Loose",
@@ -564,8 +554,6 @@ const documentEnglish: DocumentWords = {
   deniedText: "Ask the owner of the document for access.",
   unsupportedTitle: "This kind of file cannot be read here yet",
   unsupportedText: "Open it with another app on this computer.",
-  newVersion: "This document has a new version",
-  loadNewVersion: "Load the new version",
   more: "More",
 };
 

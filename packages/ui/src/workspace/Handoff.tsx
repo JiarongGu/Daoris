@@ -1,3 +1,7 @@
+import { fullTime } from "../foundation/format.ts";
+import { useWords } from "../foundation/words.tsx";
+import { relativeTime } from "../foundation/time.tsx";
+import { useWorkspaceWords } from "./words.ts";
 import { Area } from "../foundation/input.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { useEffect, useId, useRef, useState } from "react";
@@ -9,7 +13,7 @@ import type { Awaitable, Person, TimeInput, Tone } from "./types.ts";
 import { PersonLine } from "./People.tsx";
 import { useAction, useAutoGrow, useNow } from "./internal/hooks.ts";
 import { isComposing } from "./internal/util.ts";
-import { dueInfo, fullTime, relativeTime } from "./internal/time.ts";
+import { dueInfo } from "./internal/time.ts";
 import "./styles/base.css";
 import { Callout } from "../foundation/feedback.tsx";
 import "./styles/review.css";
@@ -47,13 +51,7 @@ export interface HandoffProps {
   now?: TimeInput;
 }
 
-const STATE: Record<HandoffState, { label: string; tone: Tone }> = {
-  draft: { label: "还没交出", tone: "neutral" },
-  offered: { label: "等待接手", tone: "info" },
-  accepted: { label: "已接手", tone: "success" },
-  returned: { label: "已退回", tone: "warning" },
-  withdrawn: { label: "已撤回", tone: "neutral" },
-};
+const stateTone: Record<HandoffState, Tone> = { draft: "neutral", offered: "info", accepted: "success", returned: "warning", withdrawn: "neutral" };
 const NONE: readonly string[] = [];
 
 /** 把一件事从一个人手里交到另一个人手里：做到哪了、还剩什么、要当心什么。 */
@@ -61,6 +59,7 @@ export function Handoff({
   title, from, to, state, summary, done = NONE, remaining = NONE, cautions = NONE, materials = [], onOpenMaterial, at, due, response,
   currentUserId, onSend, onWithdraw, onAccept, onReturn, now,
 }: HandoffProps) {
+  const w = useWorkspaceWords(), common = useWords(), { locale } = common;
   const id = useId();
   const time = useNow(now);
   const reasonBox = useRef<HTMLTextAreaElement>(null);
@@ -77,7 +76,7 @@ export function Handoff({
   const receiver = to !== undefined && currentUserId === to.id;
   const answering = state === "offered" && receiver;
   const unread = answering ? cautions.filter((item) => !seen.includes(item)).length : 0;
-  const dueText = due === undefined ? null : dueInfo(due, time);
+  const dueText = due === undefined ? null : dueInfo(due, time, w, locale);
   const giveBack = async () => {
     const text = reason.trim();
     if (!text || !onReturn) return;
@@ -91,17 +90,17 @@ export function Handoff({
     <section className="du-workspace-root du-workspace-panel du-workspace-handoff" aria-labelledby={`${id}-title`}>
       <header className="du-workspace-review-head">
         <h3 id={`${id}-title`}>{title}</h3>
-        <Badge tone={STATE[state].tone} role="status">{STATE[state].label}</Badge>
+        <Badge tone={stateTone[state]} role="status">{w.handoffStates[state]}</Badge>
       </header>
       <div className="du-workspace-handoff-people">
-        <PersonLine person={from} tag={giver ? "你" : undefined} />
-        <Icon name="arrowRight" label="交给" />
-        {to ? <PersonLine person={to} tag={receiver ? "你" : undefined} /> : <span className="du-workspace-placeholder">还没定交给谁</span>}
+        <PersonLine person={from} tag={giver ? w.you : undefined} />
+        <Icon name="arrowRight" label={w.givenTo} />
+        {to ? <PersonLine person={to} tag={receiver ? w.you : undefined} /> : <span className="du-workspace-placeholder">{w.noOneYet}</span>}
       </div>
       {(at !== undefined || (dueText && state === "offered")) && (
         <div className="du-workspace-facts">
-          {at !== undefined && <span title={fullTime(at)}>{relativeTime(at, time)}</span>}
-          {dueText && due !== undefined && state === "offered" && <span data-due={dueText.state} title={fullTime(due)}>希望 {dueText.label} 前接手</span>}
+          {at !== undefined && <span title={fullTime(at, locale)}>{relativeTime(at, time, common)}</span>}
+          {dueText && due !== undefined && state === "offered" && <span data-due={dueText.state} title={fullTime(due, locale)}>{w.wantedBy(dueText.label)}</span>}
         </div>
       )}
       {summary && <div className="du-workspace-handoff-summary">{summary}</div>}
@@ -109,20 +108,20 @@ export function Handoff({
       <div className="du-workspace-handoff-parts">
         {done.length > 0 && (
           <div>
-            <h4>已经做完</h4>
+            <h4>{w.alreadyDone}</h4>
             <ul>{done.map((item) => <li key={item}><Icon name="check" size="sm" />{item}</li>)}</ul>
           </div>
         )}
         {remaining.length > 0 && (
           <div>
-            <h4>还剩下</h4>
+            <h4>{w.stillLeft}</h4>
             <ul>{remaining.map((item) => <li key={item}><Icon name="circle" size="sm" />{item}</li>)}</ul>
           </div>
         )}
       </div>
       {cautions.length > 0 && (
         <div className="du-workspace-cautions">
-          <h4><Icon name="warning" size="sm" />{answering ? "接手前请逐条确认" : "需要当心"}</h4>
+          <h4><Icon name="warning" size="sm" />{answering ? w.confirmEach : w.takeCare}</h4>
           <ul>
             {cautions.map((item) => (
               <li key={item}>
@@ -138,7 +137,7 @@ export function Handoff({
         </div>
       )}
       {materials.length > 0 && (
-        <ul className="du-workspace-materials" aria-label="随附材料">
+        <ul className="du-workspace-materials" aria-label={w.attached}>
           {materials.map((item) => {
             const body = <><Icon name="attach" size="sm" /><span className="du-workspace-clip">{item.name}</span>{item.hint && <small>{item.hint}</small>}</>;
             return <li key={item.id}>{onOpenMaterial ? <button type="button" onClick={() => onOpenMaterial(item.id)}>{body}</button> : <span>{body}</span>}</li>;
@@ -149,13 +148,13 @@ export function Handoff({
       {answering && returning && (
         <div className="du-workspace-decide">
           <label className="du-workspace-field">
-            <span>还缺什么</span>
+            <span>{w.missing}</span>
             <Area
               ref={reasonBox}
               minRows={2}
               value={reason}
               readOnly={action.pending !== null}
-              placeholder="写明需要补上的内容，对方会直接看到"
+              placeholder={w.missingHint}
               onChange={setReason}
               onKeyDown={(event) => {
                 if (isComposing(event)) return;
@@ -167,26 +166,26 @@ export function Handoff({
             />
           </label>
           <div className="du-workspace-row du-workspace-end">
-            <Button size="md" variant="ghost" onClick={() => setReturning(false)}>取消</Button>
-            <Button size="md" variant="solid" busy={action.pending === "return"} disabled={!reason.trim()} onClick={() => void giveBack()}>退回补充</Button>
+            <Button size="md" variant="ghost" onClick={() => setReturning(false)}>{w.cancel}</Button>
+            <Button size="md" variant="solid" busy={action.pending === "return"} disabled={!reason.trim()} onClick={() => void giveBack()}>{w.sendBack}</Button>
           </div>
         </div>
       )}
       {answering && !returning && (onAccept || onReturn) && (
         <div className="du-workspace-row du-workspace-end">
-          {unread > 0 && <span className="du-workspace-hint" role="status">还有 {unread} 条没确认</span>}
-          {onReturn && <Button size="md" variant="ghost" onClick={() => setReturning(true)}>退回补充</Button>}
-          {onAccept && <Button size="md" variant="solid" busy={action.pending === "accept"} disabled={unread > 0} onClick={() => void action.run("accept", onAccept)}>接手</Button>}
+          {unread > 0 && <span className="du-workspace-hint" role="status">{w.unconfirmed(unread)}</span>}
+          {onReturn && <Button size="md" variant="ghost" onClick={() => setReturning(true)}>{w.sendBack}</Button>}
+          {onAccept && <Button size="md" variant="solid" busy={action.pending === "accept"} disabled={unread > 0} onClick={() => void action.run("accept", onAccept)}>{w.take}</Button>}
         </div>
       )}
       {giver && (state === "draft" || state === "returned" || state === "withdrawn") && onSend && (
         <div className="du-workspace-row du-workspace-end">
-          <Button size="md" variant="solid" busy={action.pending === "send"} disabled={!to} onClick={() => void action.run("send", onSend)} disabledReason={to ? undefined : "先选定交给谁"}>{state === "draft" ? "交出" : "重新交出"}</Button>
+          <Button size="md" variant="solid" busy={action.pending === "send"} disabled={!to} onClick={() => void action.run("send", onSend)} disabledReason={to ? undefined : w.chooseFirst}>{state === "draft" ? w.handOver : w.handOverAgain}</Button>
         </div>
       )}
       {giver && state === "offered" && onWithdraw && (
         <div className="du-workspace-row du-workspace-end">
-          <Button size="md" variant="ghost" busy={action.pending === "withdraw"} onClick={() => void action.run("withdraw", onWithdraw)}>撤回</Button>
+          <Button size="md" variant="ghost" busy={action.pending === "withdraw"} onClick={() => void action.run("withdraw", onWithdraw)}>{w.recall}</Button>
         </div>
       )}
     </section>

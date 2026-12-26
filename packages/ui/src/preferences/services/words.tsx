@@ -61,7 +61,6 @@ export interface ServiceWords {
   hold: string;
   release: (fresh: number) => string;
   only: string;
-  everyone: string;
   noChanges: string;
   earlier: (count: number) => string;
   record: string;
@@ -151,7 +150,6 @@ const serviceChinese: ServiceWords = {
   hold: "停在这里看",
   release: (fresh) => fresh ? `看最新，多了 ${fresh} 条` : "继续更新",
   only: "只看这个插件",
-  everyone: "全部",
   noChanges: "从起点到现在还没有变化",
   earlier: (count) => `再看更早的 ${count} 条`,
   record: "记录",
@@ -243,7 +241,6 @@ const serviceEnglish: ServiceWords = {
   hold: "Hold this view",
   release: (fresh) => fresh ? `Show the latest, ${fresh} more` : "Resume",
   only: "This plugin",
-  everyone: "All",
   noChanges: "Nothing has changed since the starting point",
   earlier: (count) => `Show ${count} earlier`,
   record: "Record",

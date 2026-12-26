@@ -1,3 +1,4 @@
+import { useFileWords } from "./words.ts";
 import { Area } from "../foundation/input.tsx";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -70,14 +71,15 @@ export interface FileDetailsProps {
 
 /** 选中项目的明细。选了多项就看合计，标签可以一起改。 */
 export function FileDetails(props: FileDetailsProps) {
+  const w = useFileWords();
   const { entries, className, onClose, fallback } = props;
   const only = entries.length === 1 ? entries[0] : undefined;
   return (
-    <section aria-label="明细" className={cx("du-files-root du-files-info", className)}>
-      {onClose && <IconButton icon="close" label="收起明细" size="xs" className="du-files-info-close" onClick={onClose} />}
+    <section aria-label={w.facts} className={cx("du-files-root du-files-info", className)}>
+      {onClose && <IconButton icon="close" label={w.hideFacts} size="xs" className="du-files-info-close" onClick={onClose} />}
       {entries.length === 0 ? (
         (fallback ?? (
-          <Empty art={<Icon name="info" size="xl" />} title="选一项看明细" description="大小、标签、备注和版本会显示在这里。" />
+          <Empty art={<Icon name="info" size="xl" />} title={w.pickForFacts} description={w.factsHere} />
         ))
       ) : only ? (
         <Single key={only.id} {...props} entry={only} />
@@ -89,21 +91,22 @@ export function FileDetails(props: FileDetailsProps) {
 }
 
 function Single(props: FileDetailsProps & { entry: FileEntry }) {
+  const w = useFileWords();
   const { entry, location, facts = [], taken, onRename, onFavorite, onOpen, onTagsChange, tagChoices, onCreateTag, onNoteChange, onReveal, onCopy } = props;
   const [renaming, setRenaming] = useState(false);
   const title = useRef<HTMLButtonElement>(null);
   const kind = kindOf(entry);
-  const rows: FileFact[] = [{ label: "类型", value: describeKind(entry) }];
-  if (kind === "folder") rows.push({ label: "内容", value: entry.count === undefined ? "—" : `${entry.count} 项` });
-  if (entry.size !== undefined) rows.push({ label: "大小", value: <span title={`${entry.size.toLocaleString("zh-Hans")} 字节`}>{formatBytes(entry.size)}</span> });
-  if (entry.width !== undefined && entry.height !== undefined) rows.push({ label: "尺寸", value: `${entry.width} × ${entry.height}` });
-  if (entry.duration !== undefined) rows.push({ label: "时长", value: formatClock(entry.duration) });
-  if (entry.modifiedAt !== undefined) rows.push({ label: "修改", value: formatFullTime(entry.modifiedAt) });
-  if (entry.createdAt !== undefined) rows.push({ label: "创建", value: formatFullTime(entry.createdAt) });
-  if (entry.owner) rows.push({ label: "谁放的", value: entry.owner });
+  const rows: FileFact[] = [{ label: w.kind, value: describeKind(w, entry) }];
+  if (kind === "folder") rows.push({ label: w.contents, value: entry.count === undefined ? "—" : w.itemCount(entry.count) });
+  if (entry.size !== undefined) rows.push({ label: w.size, value: <span title={w.bytes(entry.size.toLocaleString("zh-Hans"))}>{formatBytes(entry.size)}</span> });
+  if (entry.width !== undefined && entry.height !== undefined) rows.push({ label: w.dimensions, value: `${entry.width} × ${entry.height}` });
+  if (entry.duration !== undefined) rows.push({ label: w.length, value: formatClock(entry.duration) });
+  if (entry.modifiedAt !== undefined) rows.push({ label: w.changed, value: formatFullTime(w, entry.modifiedAt) });
+  if (entry.createdAt !== undefined) rows.push({ label: w.created, value: formatFullTime(w, entry.createdAt) });
+  if (entry.owner) rows.push({ label: w.addedBy, value: entry.owner });
   if (location)
     rows.push({
-      label: "位置",
+      label: w.place,
       value: onReveal ? (
         <TextButton onClick={() => onReveal(entry)}>
           {location}
@@ -113,14 +116,14 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
       ),
       copy: location,
     });
-  if (entry.status) rows.push({ label: "同步", value: <StatusMark entry={entry} words /> });
+  if (entry.status) rows.push({ label: w.sync, value: <StatusMark entry={entry} words /> });
   rows.push(...facts);
 
   return (
     <>
       <div className="du-files-info-preview" data-kind={kind}>
         {onOpen ? (
-          <button type="button" className="du-files-info-open" aria-label={`打开“${entry.name}”`} title="打开" onClick={() => onOpen(entry)}>
+          <button type="button" className="du-files-info-open" aria-label={w.openNamed(entry.name)} title={w.openIt} onClick={() => onOpen(entry)}>
             <FileThumb entry={entry} glyphSize={88} fit="contain" />
           </button>
         ) : (
@@ -144,7 +147,7 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
             }}
           />
         ) : onRename && !entry.locked ? (
-          <button ref={title} type="button" className="du-files-info-name" title="点一下改名" onClick={() => setRenaming(true)}>
+          <button ref={title} type="button" className="du-files-info-name" title={w.clickToRename} onClick={() => setRenaming(true)}>
             {entry.name}
             <Icon name="edit" size="sm" />
           </button>
@@ -152,13 +155,13 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
           <h3 className="du-files-info-name">{entry.name}</h3>
         )}
         {onFavorite && (
-          <IconButton icon="star" label={entry.favorite ? "取消收藏" : "收藏"} size="xs" pressed={entry.favorite ?? false} className="du-files-info-star" onClick={() => onFavorite(entry, !entry.favorite)} />
+          <IconButton icon="star" label={entry.favorite ? w.unstar : w.star} size="xs" pressed={entry.favorite ?? false} className="du-files-info-star" onClick={() => onFavorite(entry, !entry.favorite)} />
         )}
       </div>
       {entry.locked && (
         <p className="du-files-info-lock">
           <Icon name="lock" size="sm" />
-          {entry.lockedReason ?? "已锁住，不能改名、移动或删除"}
+          {entry.lockedReason ?? w.lockedAll}
         </p>
       )}
       {props.actions && <div className="du-files-info-actions">{props.actions}</div>}
@@ -183,9 +186,10 @@ function Single(props: FileDetailsProps & { entry: FileEntry }) {
 }
 
 function CopyMark({ text, label, onCopy }: { text: string; label: string; onCopy: (text: string) => void }) {
+  const w = useFileWords();
   const [done, setDone] = useState(false);
   return (
-    <IconButton icon={done ? "check" : "copy"} label={done ? "已复制" : `复制${label}`} size="xs" className="du-files-info-copy" onClick={() => {
+    <IconButton icon={done ? "check" : "copy"} label={done ? w.copied : w.copyNamed(label)} size="xs" className="du-files-info-copy" onClick={() => {
         onCopy(text);
         setDone(true);
       }} onBlur={() => setDone(false)} onPointerLeave={() => setDone(false)} />
@@ -193,6 +197,7 @@ function CopyMark({ text, label, onCopy }: { text: string; label: string; onCopy
 }
 
 function Several({ entries, onTagsChange, tagChoices, onCreateTag, actions, children }: FileDetailsProps) {
+  const w = useFileWords();
   const kinds = new Map<FileKind, number>();
   for (const entry of entries) kinds.set(kindOf(entry), (kinds.get(kindOf(entry)) ?? 0) + 1);
   const bytes = entries.reduce((sum, entry) => sum + (entry.size ?? 0), 0);
@@ -206,7 +211,7 @@ function Several({ entries, onTagsChange, tagChoices, onCreateTag, actions, chil
         ))}
       </div>
       <div className="du-files-info-title">
-        <h3 className="du-files-info-name">{describeSelection(entries)}</h3>
+        <h3 className="du-files-info-name">{describeSelection(w, entries)}</h3>
       </div>
       {actions && <div className="du-files-info-actions">{actions}</div>}
       <dl className="du-files-info-facts">
@@ -214,19 +219,19 @@ function Several({ entries, onTagsChange, tagChoices, onCreateTag, actions, chil
           <div key={kind}>
             <dt className="du-files-info-kind">
               <FileGlyph kind={kind} size={15} />
-              {kindLabel(kind)}
+              {kindLabel(w, kind)}
             </dt>
             <dd>{count}</dd>
           </div>
         ))}
         {bytes > 0 && (
           <div>
-            <dt>一共</dt>
+            <dt>{w.inAll}</dt>
             <dd>{formatBytes(bytes)}</dd>
           </div>
         )}
       </dl>
-      {onTagsChange && <TagEditor label="共有的标签" tags={shared} choices={tagChoices ?? []} onCreate={onCreateTag} onChange={(tags) => onTagsChange(entries, tagChange(shared, tags))} />}
+      {onTagsChange && <TagEditor label={w.sharedTags} tags={shared} choices={tagChoices ?? []} onCreate={onCreateTag} onChange={(tags) => onTagsChange(entries, tagChange(shared, tags))} />}
       {children}
     </>
   );
@@ -240,7 +245,9 @@ interface TagEditorProps {
   onCreate?: (label: string) => FileTag;
 }
 
-function TagEditor({ label = "标签", tags, choices, onChange, onCreate }: TagEditorProps) {
+function TagEditor({ label: ownLabel, tags, choices, onChange, onCreate }: TagEditorProps) {
+  const w = useFileWords();
+  const label = ownLabel ?? w.tags;
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -284,7 +291,7 @@ function TagEditor({ label = "标签", tags, choices, onChange, onCreate }: TagE
             aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
             aria-autocomplete="list"
             value={text}
-            placeholder={tags.length === 0 ? "加一个标签" : "再加一个"}
+            placeholder={tags.length === 0 ? w.addTag : w.anotherTag}
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
             onChange={(event) => {
@@ -320,7 +327,7 @@ function TagEditor({ label = "标签", tags, choices, onChange, onCreate }: TagE
             {fresh && (
               <li id={`${id}-${left.length}`} role="option" aria-selected={active === left.length} onMouseDown={(event) => event.preventDefault()} onClick={() => add(left.length)}>
                 <Icon name="plus" size="xs" />
-                <span>新标签“{text.trim()}”</span>
+                <span>{w.newTag(text.trim())}</span>
               </li>
             )}
           </ul>
@@ -331,6 +338,7 @@ function TagEditor({ label = "标签", tags, choices, onChange, onCreate }: TagE
 }
 
 function Note({ note, onChange }: { note: string; onChange?: (note: string) => void }) {
+  const w = useFileWords();
   const [draft, setDraft] = useState(note);
   const [from, setFrom] = useState(note);
   const id = useId();
@@ -340,13 +348,13 @@ function Note({ note, onChange }: { note: string; onChange?: (note: string) => v
   }
   return (
     <div className="du-files-info-part">
-      <h4 id={id}>备注</h4>
+      <h4 id={id}>{w.notes}</h4>
       {onChange ? (
         <Area
           aria-labelledby={id}
           className="du-files-info-note"
           value={draft}
-          placeholder="写一句以后用得上的话"
+          placeholder={w.writeNote}
           minRows={2}
           onChange={setDraft}
           onBlur={() => draft !== note && onChange(draft)}
@@ -386,7 +394,9 @@ export interface StorageMeterProps {
 }
 
 /** 空间用在哪了。点一类可以筛出来。 */
-export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = null, onSelectKind, label = "空间", className }: StorageMeterProps) {
+export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = null, onSelectKind, label: ownLabel, className }: StorageMeterProps) {
+  const w = useFileWords();
+  const label = ownLabel ?? w.space;
   const used = shares.reduce((sum, share) => sum + share.bytes, 0);
   const whole = Math.max(capacity ?? used, used, 1);
   const sorted = [...shares].filter((share) => share.bytes > 0).sort((a, b) => b.bytes - a.bytes);
@@ -401,11 +411,11 @@ export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = nu
       <p className="du-files-meter-text">
         <strong>{formatBytes(used)}</strong>
         {capacity !== undefined && <span> / {formatBytes(capacity)}</span>}
-        {tight && <em>{part >= 1 ? "已经满了" : `只剩 ${formatBytes(capacity! - used)}`}</em>}
+        {tight && <em>{part >= 1 ? w.spaceFull : w.onlyLeft(formatBytes(capacity! - used))}</em>}
       </p>
-      <div className="du-files-meter-bar" data-tight={tight || undefined} role="img" aria-label={`已用 ${formatBytes(used)}${capacity === undefined ? "" : `，共 ${formatBytes(capacity)}`}`}>
+      <div className="du-files-meter-bar" data-tight={tight || undefined} role="img" aria-label={w.usedOf(formatBytes(used), capacity === undefined ? "" : w.ofTotal(formatBytes(capacity)))}>
         {sorted.map((share) => (
-          <span key={share.kind} data-dim={(selectedKind !== null && selectedKind !== share.kind) || undefined} title={`${kindLabel(share.kind)} ${formatBytes(share.bytes)}`} style={{ width: `${(share.bytes / whole) * 100}%`, ...paint(share.kind) }} />
+          <span key={share.kind} data-dim={(selectedKind !== null && selectedKind !== share.kind) || undefined} title={`${kindLabel(w, share.kind)} ${formatBytes(share.bytes)}`} style={{ width: `${(share.bytes / whole) * 100}%`, ...paint(share.kind) }} />
         ))}
       </div>
       <ul className="du-files-meter-list">
@@ -413,7 +423,7 @@ export function StorageMeter({ shares, capacity, warnAt = 0.9, selectedKind = nu
           const inside = (
             <>
               <span className="du-files-dot" style={paint(share.kind)} />
-              <span>{kindLabel(share.kind)}</span>
+              <span>{kindLabel(w, share.kind)}</span>
               <span className="du-files-num">{formatBytes(share.bytes)}</span>
             </>
           );

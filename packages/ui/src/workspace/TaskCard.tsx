@@ -1,3 +1,6 @@
+import { fullTime } from "../foundation/format.ts";
+import { useWords } from "../foundation/words.tsx";
+import { useWorkspaceWords } from "./words.ts";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import type { Hue, Person, TimeInput } from "./types.ts";
@@ -5,7 +8,7 @@ import { AvatarStack } from "./People.tsx";
 import { PriorityMark } from "./StatusPicker.tsx";
 import type { Priority } from "./StatusPicker.tsx";
 import { cx, hueOf } from "./internal/util.ts";
-import { dueInfo, fullTime } from "./internal/time.ts";
+import { dueInfo } from "./internal/time.ts";
 import { useNow } from "./internal/hooks.ts";
 import "./styles/base.css";
 import "./styles/board.css";
@@ -56,13 +59,14 @@ export interface TaskCardProps {
 export function TaskCard({
   task, density = "comfortable", selected = false, pending = false, lifted = false, onOpen, actions, assignee, footer, now, className,
 }: TaskCardProps) {
+  const w = useWorkspaceWords(), { locale } = useWords();
   const at = useNow(now);
-  const due = task.due === undefined ? null : dueInfo(task.due, at);
+  const due = task.due === undefined ? null : dueInfo(task.due, at, w, locale);
   const roomy = density === "comfortable";
   const { checklist } = task;
   const allDone = checklist !== undefined && checklist.total > 0 && checklist.done >= checklist.total;
   const people = assignee ?? (task.assignees && task.assignees.length > 0
-    ? <AvatarStack people={task.assignees} max={3} size={roomy ? "sm" : "xs"} label="负责人" />
+    ? <AvatarStack people={task.assignees} max={3} size={roomy ? "sm" : "xs"} label={w.assignee} />
     : null);
   const urgent = task.priority && task.priority !== "normal" ? task.priority : null;
   const hasMeta = Boolean(due || checklist || task.comments || task.attachments || people || urgent);
@@ -86,7 +90,7 @@ export function TaskCard({
         </div>
       )}
       <div className="du-workspace-card-title">
-        {task.completed && <Icon name="success" className="du-workspace-card-done" label="已完成" />}
+        {task.completed && <Icon name="success" className="du-workspace-card-done" label={w.completed} />}
         {onOpen
           ? <button type="button" data-du-drag="" onClick={() => onOpen(task.id)}>{task.title}</button>
           : <span>{task.title}</span>}
@@ -96,30 +100,30 @@ export function TaskCard({
       {task.blocked && (
         <p className="du-workspace-card-blocked">
           <Icon name="warning" size="sm" />
-          <span><span className="du-foundation-hidden">卡住了：</span>{task.blocked}</span>
+          <span><span className="du-foundation-hidden">{w.blocked}</span>{task.blocked}</span>
         </p>
       )}
       {hasMeta && (
         <div className="du-workspace-card-meta">
           {urgent && <PriorityMark priority={urgent} />}
           {due && task.due !== undefined && (
-            <span className="du-workspace-meta" data-due={task.completed ? "later" : due.state} title={fullTime(task.due)}>
+            <span className="du-workspace-meta" data-due={task.completed ? "later" : due.state} title={fullTime(task.due, locale)}>
               <Icon name="calendar" size="sm" />
-              <span className="du-foundation-hidden">截止</span>
+              <span className="du-foundation-hidden">{w.dueBy}</span>
               {due.label}
             </span>
           )}
           {checklist && checklist.total > 0 && (
-            <span className="du-workspace-meta" data-done={allDone || undefined} aria-label={`清单完成 ${checklist.done} 项，共 ${checklist.total} 项`} role="img">
+            <span className="du-workspace-meta" data-done={allDone || undefined} aria-label={w.listDone(checklist.done, checklist.total)} role="img">
               <Icon name="success" size="sm" />
               {checklist.done}/{checklist.total}
             </span>
           )}
           {Boolean(task.comments) && (
-            <span className="du-workspace-meta" role="img" aria-label={`${task.comments} 条讨论`}><Icon name="chat" size="sm" />{task.comments}</span>
+            <span className="du-workspace-meta" role="img" aria-label={w.comments(task.comments!)}><Icon name="chat" size="sm" />{task.comments}</span>
           )}
           {Boolean(task.attachments) && (
-            <span className="du-workspace-meta" role="img" aria-label={`${task.attachments} 个附件`}><Icon name="attach" size="sm" />{task.attachments}</span>
+            <span className="du-workspace-meta" role="img" aria-label={w.attachments(task.attachments!)}><Icon name="attach" size="sm" />{task.attachments}</span>
           )}
           {people && <span className="du-workspace-card-people">{people}</span>}
         </div>
@@ -131,5 +135,6 @@ export function TaskCard({
 
 /** 列被锁住时放在列名旁的小锁。 */
 export function LockedMark({ reason }: { reason: string }) {
-  return <span className="du-workspace-locked" role="img" aria-label={`已锁定：${reason}`} title={reason}><Icon name="lock" size="sm" /></span>;
+  const w = useWorkspaceWords();
+  return <span className="du-workspace-locked" role="img" aria-label={w.locked(reason)} title={reason}><Icon name="lock" size="sm" /></span>;
 }

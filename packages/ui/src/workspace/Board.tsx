@@ -1,3 +1,4 @@
+import { useWorkspaceWords } from "./words.ts";
 import { beginDrag } from "../foundation/drag.ts";
 import { Input } from "../foundation/input.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -139,9 +140,12 @@ function scrollNearEdge(root: HTMLElement, column: string | null, x: number, y: 
 }
 
 export function Board<T extends { id: string }>({
-  columns, renderCard, getCardLabel, label = "看板", onMove, canMove, onOpen, selectedId, onAddCard, addLabel = "添加卡片",
+  columns, renderCard, getCardLabel, label: ownLabel, onMove, canMove, onOpen, selectedId, onAddCard, addLabel: ownAddLabel,
   collapsed, defaultCollapsed = NONE, onCollapsedChange, columnMenu, renderEmpty, columnWidth = 288, maxColumnHeight,
 }: BoardProps<T>) {
+  const w = useWorkspaceWords();
+  const label = ownLabel ?? w.board;
+  const addLabel = ownAddLabel ?? w.addCard;
   const helpId = useId();
   const root = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -193,19 +197,19 @@ export function Board<T extends { id: string }>({
 
   const placeText = (move: BoardMove) => {
     const others = latest.current.settled.find((column) => column.id === move.toColumn)?.cards.filter((card) => card.id !== move.cardId).length ?? 0;
-    return `「${titleOf(move.toColumn)}」第 ${Math.min(move.toIndex, others) + 1} 位，共 ${others + 1} 张`;
+    return w.placeIn(titleOf(move.toColumn), Math.min(move.toIndex, others) + 1, others + 1);
   };
 
   const commit = (move: BoardMove) => {
     if (move.fromColumn === move.toColumn && move.fromIndex === move.toIndex) return;
     const name = nameOf(move.cardId);
     const fail = (reason: unknown) => {
-      const text = `「${name}」没有移过去：${messageOf(reason)}`;
+      const text = w.notMoved(name, messageOf(reason, w.failed));
       if (document.activeElement === cardElement(root.current, move.cardId)) wanted.current = move.cardId;
       setFailure({ text, move });
     };
     setFailure(null);
-    announce(`已把「${name}」放到${placeText(move)}`);
+    announce(w.movedTo(name, placeText(move)));
     let result: unknown;
     try {
       result = latest.current.onMove?.(move);
@@ -267,8 +271,8 @@ export function Board<T extends { id: string }>({
       const shadow = overlay.current?.getBoundingClientRect();
       if (shadow) landing.current = { id: card.id, left: shadow.left, top: shadow.top };
       setDrag(null);
-      if (!drop) announce("已取消移动");
-      else if (end.blocked) announce(`没有移动：${end.blocked}`);
+      if (!drop) announce(w.moveCancelled);
+      else if (end.blocked) announce(w.notMovedWhy(end.blocked));
       else commit({ cardId: end.cardId, fromColumn: end.fromColumn, fromIndex: end.fromIndex, toColumn: end.toColumn, toIndex: end.toIndex });
     };
     gesture.current = beginDrag(event, { threshold: 5, touch: "hold", onStart: lift, onMove: (at) => { x = at.x; y = at.y; }, onEnd: finish });
@@ -284,7 +288,7 @@ export function Board<T extends { id: string }>({
     const next: Drag = { ...from, toColumn, toIndex };
     const reason = whyNot(next);
     if (reason) {
-      announce(`不能放到「${titleOf(toColumn)}」：${reason}`);
+      announce(w.cannotPut(titleOf(toColumn), reason));
       return;
     }
     wanted.current = from.cardId;
@@ -313,7 +317,7 @@ export function Board<T extends { id: string }>({
       } else if (event.key === "Escape") {
         wanted.current = card.id;
         setDrag(null);
-        announce(`已取消，「${getCardLabel(card)}」回到原处`);
+        announce(w.putBack(getCardLabel(card)));
       } else if (event.key === "Tab") return;
       event.preventDefault();
       event.stopPropagation();
@@ -332,14 +336,14 @@ export function Board<T extends { id: string }>({
       if (beside) focusCard(beside.cards[Math.min(index, beside.cards.length - 1)]?.id);
     } else if (event.key === "Enter" && onOpen) onOpen(card.id);
     else if (event.key === " " && movable) {
-      if (column.locked) announce(`不能移动：${column.locked}`);
+      if (column.locked) announce(w.cannotMove(column.locked));
       else if (!isPending(card.id)) {
         setFailure(null);
         setDrag({
           mode: "keyboard", cardId: card.id, fromColumn: column.id, fromIndex: index, toColumn: column.id, toIndex: index,
           width: 0, height: 0, left: 0, top: 0, blocked: null,
         });
-        announce(`已拿起「${getCardLabel(card)}」，现在在「${column.title}」第 ${index + 1} 位，共 ${column.cards.length} 张。方向键移动，空格放下，Esc 取消`);
+        announce(w.lifted(getCardLabel(card), column.title, index + 1, column.cards.length));
       }
     } else return;
     event.preventDefault();
@@ -352,7 +356,7 @@ export function Board<T extends { id: string }>({
       const now = latest.current.drag;
       if (now?.mode !== "keyboard" || now.cardId !== cardId || document.activeElement === cardElement(root.current, cardId)) return;
       setDrag(null);
-      announce("已取消移动");
+      announce(w.moveCancelled);
     });
   };
 
@@ -367,10 +371,10 @@ export function Board<T extends { id: string }>({
     const entries: MenuEntry[] = settled.filter((item) => item.id !== column.id).map((item) => {
       const move = { ...base, toColumn: item.id, toIndex: item.cards.length };
       const reason = whyNot(move);
-      return { id: `to-${item.id}`, label: `移到「${item.title}」`, disabledReason: reason ?? undefined, onSelect: () => go(move) };
+      return { id: `to-${item.id}`, label: w.moveTo(item.title), disabledReason: reason ?? undefined, onSelect: () => go(move) };
     });
     const last = column.cards.length - 1;
-    const order: Array<[string, string, number]> = [["first", "移到最上", 0], ["up", "上移一位", index - 1], ["down", "下移一位", index + 1], ["last", "移到最下", last]];
+    const order: Array<[string, string, number]> = [["first", w.moveTop, 0], ["up", w.moveUp, index - 1], ["down", w.moveDown, index + 1], ["last", w.moveBottom, last]];
     order.forEach(([id, text, toIndex], position) => {
       const move = { ...base, toColumn: column.id, toIndex };
       const off = toIndex < 0 || toIndex > last || toIndex === index || whyNot(move) !== null;
@@ -378,7 +382,7 @@ export function Board<T extends { id: string }>({
       entries.push({ id, label: text, disabled: off, onSelect: () => go(move) });
     });
     return (
-      <MenuButton icon="more" label={`移动「${getCardLabel(card)}」`} hint="移动" size="xs" entries={entries} disabled={isPending(card.id)} />
+      <MenuButton icon="more" label={w.moveCard(getCardLabel(card))} hint={w.move} size="xs" entries={entries} disabled={isPending(card.id)} />
     );
   };
 
@@ -391,7 +395,7 @@ export function Board<T extends { id: string }>({
 
   return (
     <section className="du-workspace-root du-workspace-board" aria-label={label} style={style} data-capped={maxColumnHeight !== undefined || undefined} data-dragging={pointer ? true : undefined}>
-      {movable && <p id={helpId} hidden>按空格拿起，方向键移动，再按空格放下，Esc 取消。</p>}
+      {movable && <p id={helpId} hidden>{w.moveHelp}</p>}
       {failure && (
         <Callout size="sm" tone="danger" live
           onRetry={() => {
@@ -411,7 +415,7 @@ export function Board<T extends { id: string }>({
           const aimed = pointer?.toColumn === column.id;
           const away = aimed && pointer?.fromColumn !== column.id;
           const tally = column.limit === undefined ? `${count}` : `${count}/${column.limit}`;
-          const tallyText = over ? `${count} 张，超出建议上限 ${column.limit}` : `${count} 张`;
+          const tallyText = over ? w.cardsOver(count, column.limit!) : w.cards(count);
 
           if (folded.includes(column.id)) {
             return (
@@ -424,7 +428,7 @@ export function Board<T extends { id: string }>({
                 data-aimed={away || undefined}
                 data-blocked={(aimed && pointer?.blocked) || undefined}
               >
-                <button type="button" className="du-workspace-column-unfold" aria-expanded="false" aria-label={`展开「${column.title}」，${tallyText}`} onClick={() => setFolded(folded.filter((id) => id !== column.id))}>
+                <button type="button" className="du-workspace-column-unfold" aria-expanded="false" aria-label={w.unfoldColumn(column.title, tallyText)} onClick={() => setFolded(folded.filter((id) => id !== column.id))}>
                   <Icon name="chevronRight" size="sm" />
                   <span className="du-workspace-column-tally" data-over={over || undefined}>{tally}</span>
                   <span className="du-workspace-column-name">{column.title}</span>
@@ -461,7 +465,7 @@ export function Board<T extends { id: string }>({
                 data-movable={(movable && !column.locked) || undefined}
                 tabIndex={card.id === roving ? 0 : -1}
                 aria-label={getCardLabel(card)}
-                aria-roledescription={movable ? "可移动的卡片" : undefined}
+                aria-roledescription={movable ? w.movableCard : undefined}
                 aria-describedby={movable ? helpId : undefined}
                 aria-current={card.id === selectedId || undefined}
                 onFocus={(event) => event.target === event.currentTarget && setCurrent(card.id)}
@@ -484,13 +488,13 @@ export function Board<T extends { id: string }>({
                 <span className="du-workspace-column-tally" data-over={over || undefined} title={tallyText}>{tally}</span>
                 {column.locked && <LockedMark reason={column.locked} />}
                 <span className="du-workspace-column-tools">
-                  {menu.length > 0 && <MenuButton icon="more" label={`「${column.title}」的更多操作`} size="xs" entries={menu} />}
-                  <IconButton size="xs" icon="chevronFirst" label={`收起「${column.title}」`} aria-expanded="true" onClick={() => setFolded([...folded, column.id])} />
+                  {menu.length > 0 && <MenuButton icon="more" label={w.columnMore(column.title)} size="xs" entries={menu} />}
+                  <IconButton size="xs" icon="chevronFirst" label={w.foldColumn(column.title)} aria-expanded="true" onClick={() => setFolded([...folded, column.id])} />
                 </span>
               </header>
               <ul className="du-workspace-column-list" data-board-list="">
-                {column.loading ? <li className="du-workspace-column-note"><SkeletonRows rows={4} label={`正在载入「${column.title}」`} /></li> : items.length > 0 ? items : (
-                  <li className="du-workspace-column-note">{renderEmpty?.(column) ?? column.hint ?? "还没有卡片"}</li>
+                {column.loading ? <li className="du-workspace-column-note"><SkeletonRows rows={4} label={w.loadingColumn(column.title)} /></li> : items.length > 0 ? items : (
+                  <li className="du-workspace-column-note">{renderEmpty?.(column) ?? column.hint ?? w.noCards}</li>
                 )}
               </ul>
               {onAddCard && !column.locked && !column.loading && <AddCard label={addLabel} column={column.title} onAdd={(title) => onAddCard(column.id, title)} />}
@@ -530,6 +534,7 @@ function Shadow({ ref, drag, children }: { ref: RefObject<HTMLDivElement | null>
 
 /** 列底的连续添加：回车添加并留在原处，失败时保留已经写好的标题。 */
 function AddCard({ label, column, onAdd }: { label: string; column: string; onAdd: (title: string) => Awaitable<unknown> }) {
+  const w = useWorkspaceWords();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -559,9 +564,9 @@ function AddCard({ label, column, onAdd }: { label: string; column: string; onAd
 
   if (!open) {
     return (
-      <button ref={trigger} type="button" className="du-workspace-column-add" aria-label={`在「${column}」里${label}`} onClick={() => setOpen(true)}>
+      <button ref={trigger} type="button" className="du-workspace-column-add" aria-label={w.inColumn(column, label)} onClick={() => setOpen(true)}>
         <Icon name="plus" size="sm" />
-        {title.trim() ? `继续写「${title.trim()}」` : label}
+        {title.trim() ? w.goOnWriting(title.trim()) : label}
       </button>
     );
   }
@@ -577,9 +582,9 @@ function AddCard({ label, column, onAdd }: { label: string; column: string; onAd
         ref={input}
         value={title}
         readOnly={action.pending !== null}
-        aria-label={`「${column}」的新卡片标题`}
+        aria-label={w.newCardTitle(column)}
         aria-invalid={action.error ? true : undefined}
-        placeholder="写下要做的事，回车添加"
+        placeholder={w.newCardHint}
         onChange={setTitle}
         onKeyDown={(event) => {
           if (isComposing(event)) {
@@ -593,8 +598,8 @@ function AddCard({ label, column, onAdd }: { label: string; column: string; onAd
       />
       {action.error && <p className="du-workspace-field-error" role="alert">{action.error}</p>}
       <div className="du-workspace-row">
-        <Button size="sm" variant="solid" type="submit" busy={action.pending !== null} disabled={!title.trim()}>添加</Button>
-        <Button size="sm" variant="ghost" onClick={close}>收起</Button>
+        <Button size="sm" variant="solid" type="submit" busy={action.pending !== null} disabled={!title.trim()}>{w.add}</Button>
+        <Button size="sm" variant="ghost" onClick={close}>{w.fold}</Button>
       </div>
     </form>
   );

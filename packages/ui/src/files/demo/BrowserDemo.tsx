@@ -1,3 +1,4 @@
+import { fileWords } from "../words.ts";
 import { UndoNotice } from "../../foundation/toast.tsx";
 import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
 import { useMemo, useRef, useState } from "react";
@@ -53,7 +54,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
   const chosen = listed.filter((entry) => selected.includes(entry.id));
 
   const tell = (operation: FileOperation | null) => {
-    if (operation) setNotice({ id: operation.id, text: describeOperation(operation), undo: operation });
+    if (operation) setNotice({ id: operation.id, text: describeOperation(fileWords.zh, operation), undo: operation });
   };
   const say = (text: string) => setNotice({ id: `say-${Date.now()}`, text });
 
@@ -347,7 +348,7 @@ export function BrowserDemo({ shelf }: { shelf: Shelf }) {
           }
           footer={
             <p className="du-files-demo-status">
-              {listed.length} 项{kinds.length > 0 && `，只看${kinds.map(kindLabel).join("、")}`}
+              {listed.length} 项{kinds.length > 0 && `，只看${kinds.map((one) => kindLabel(fileWords.zh, one)).join("、")}`}
               {clipboard && ` · ${clipboard.cut ? "剪切" : "复制"}了 ${clipboard.ids.length} 项，按 Ctrl V 放下`}
             </p>
           }
