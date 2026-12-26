@@ -1,6 +1,6 @@
 # 归档：C# 版的道衍
 
-2026 年 12 月 26 日以前，道衍是一个 C# 程序：.NET 10 的内核和后台，WebView2 里的 React 窗口，加一条 `daoris` 命令。它能把一件事交给几家的 agent 做、互相检查再合入，只在 Windows 上打过包，没有发布过。现在道衍改成 Electron 加 Node（[为什么](decisions.md)），那一版整个留在 git 历史里，标签是 `archive/dotnet`，不再往上加东西。
+2026 年 12 月 26 日以前，道衍是一个 C# 程序：.NET 10 的内核和后台，WebView2 里的 React 窗口，加一条 `daoris` 命令。它能把一件事交给几家的 agent 做、互相检查再合入，只在 Windows 上打过包，没有发布过。现在道衍改成 Electron 加 Node（[为什么](decisions.md)），那一版整个留在 git 历史里，标签是 `archive/dotnet`，不再往上加东西。窗口的页面照旧用这一版的，从标签里取回来接上新的后台。
 
 ## 怎么看
 

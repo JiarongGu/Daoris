@@ -1,6 +1,6 @@
 # 道衍（Daoris）
 
-很多家的 AI agent 在这里替一个人干活，也互相协作。要做成什么在 `docs/purpose.md`，现在做哪几块在 `ROADMAP.md`，已经定下的在 `docs/decisions.md`。道衍正从 C# 改成 Electron 加 Node，旧版在标签 `archive/dotnet`，只用来查（`docs/archive.md`），不往回搬。
+很多家的 AI agent 在这里替一个人干活，也互相协作。要做成什么在 `docs/purpose.md`，现在做哪几块在 `ROADMAP.md`，已经定下的在 `docs/decisions.md`。道衍正从 C# 改成 Electron 加 Node，旧版在标签 `archive/dotnet`（`docs/archive.md`）：窗口用它的那套页面，C# 只用来查，不往回搬。
 
 ## 主结构
 

@@ -7,7 +7,7 @@
 
 ## 现在做到哪
 
-**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录。[后台](apps/host/README.md)能跟各家的 agent 对话，能在几个账号之间接着做，也能让几家的 agent 在一个房间里一起干活、互相问、记住惯例，用真账号只跑过 Claude，还没有和窗口接上。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
+**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是用[组件库](packages/ui/README.md)拼出的一页对话，数据是假的。[后台](apps/host/README.md)能跟各家的 agent 对话，能在几个账号之间接着做，也能让几家的 agent 在一个房间里一起干活、互相问、记住惯例，用真账号只跑过 Claude，还没有和窗口接上。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
 
 ## 构建
 
@@ -19,10 +19,11 @@ npm ci
 npm run dev -w @daoris/desktop         # 打开窗口
 npm run package -w @daoris/desktop     # 打包成 apps/desktop/dist/win-unpacked/Daoris.exe
 npm run typecheck
+npm run browser -w @daoris/ui          # 组件库的测试要的浏览器，装一次
 npm test
 ```
 
-维护者提交前运行 `npm run check`。它比上面两条多查一遍私有名字，要用一份不公开的名单，没有名单就过不了。
+维护者提交前运行 `npm run check`。它比 `typecheck` 和 `test` 多查一遍私有名字，要用一份不公开的名单，没有名单就过不了。
 
 ## 用了谁的代码
 
