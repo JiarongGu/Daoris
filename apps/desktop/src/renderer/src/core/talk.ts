@@ -6,7 +6,7 @@ import { ownTool } from "../../../../../host/src/own-tools.ts";
 import { isOutside } from "../../../../../host/src/own-turns.ts";
 import { actWords, type ConversationEntry, type ConversationWords, type HandoffData, type Participant } from "@daoris/ui/conversation";
 import { isAskUserQuestionTool, isStructuredAgentSessionStopNote, normalizeToolInput } from "@daoris/refs/orca-tools";
-import { answerOf, callOf, gistOf, heldBy, isCall, leaveIn, type CallItem } from "./calls.ts";
+import { answerOf, briefly, callOf, gistOf, heldBy, isCall, leaveIn, type CallItem } from "./calls.ts";
 import { attached } from "./files.ts";
 import type { People } from "./people.ts";
 import { keepsSteps } from "./steps.ts";
@@ -125,12 +125,21 @@ export function entriesOf({ talk: { seats, said, asked }, folder, sessions, writ
     const from = who.get(seat.id)!, { turns, loose } = went.get(seat.id)!, own = said.filter(line => line.from === seat.id);
     const answers = asked.filter(({ to }) => to === seat.id), answering = answers.some(({ until }) => until === undefined);
     const mine = turns.filter(turn => !answers.some(one => during(one)(turn))), found: Stretch[] = [];
-    let last = 0;
+    let last = 0, before = "";
     for (const line of own) {
+      // It is of the conversation before, of which nothing else is followed any more.
+      if (line.ended) {
+        const { ended } = line, what = once(line, [from, folder, say], () => ({ kind: "step", id: `ended-${line.seq}`, at: line.at, title: say.talk.ended(ended.map(one => briefly(one, folder))), from }), ends);
+        found.push({ at: line.at, entries: [...line.text ? [{ at: line.at, entry: words(line, from) }] : [], { at: line.at, entry: what }] });
+        continue;
+      }
       const its = mine.filter(({ at }) => at > last && at <= line.at);
+      // The room was told the rest of what it was still saying. That stands there whole already.
+      if (!its.length && line.text && before.endsWith(line.text.trim())) { last = line.at; continue; }
       // Why it failed is told at the end of the turn. Some makers also say it as if it were an answer.
       const drawn = its.map(turn => ({ at: turn.at, entries: entriesIn(turn, seat, from).filter(({ entry }) => !(line.failed && entry.kind === "message" && entry.message.text.trim() === line.text.trim())) })), told = drawn.some(({ entries }) => entries.some(({ entry }) => entry.kind === "message"));
       found.push(...drawn);
+      before = drawn.flatMap(({ entries }) => entries).reduce((text, { entry }) => entry.kind === "message" ? entry.message.text.trim() : text, "");
       const end: Stretch = { at: drawn.at(-1)?.at ?? line.at, entries: [] };
       if (line.text && !line.failed && !told) end.entries.push({ at: line.at, entry: words(line, from) });
       // A turn in which it only took note of something is no part of this one.

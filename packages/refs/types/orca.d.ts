@@ -218,6 +218,9 @@ export interface ConversationHost {
    *  beside the turn, one thing or all of it. */
   /** The turn, one thing beside it, or all of these where no `taskId` is given. Or a `prompt`, which is refused with that. */
   cancel(caller: Caller, params: { envelope: Envelope; turnId?: string; scope?: 'background-tasks'; taskId?: string; prompt?: { itemId: string; expectedRevision: number } }): Promise<Answer<{ cancelled: boolean }>>
+  /** Ends the agent of a conversation and all it has going, and rejects where that cannot be proven. The conversation stays, and the
+   *  next words to it start an agent again. `evictedBy` is only for the log. */
+  close(sessionId: string, cause: 'evict', options: { evictedBy: 'agent-switch' }): Promise<void>
   /** Holds from the next turn. Answers with all that is chosen now, for one choice can end another. */
   setOption(caller: Caller, params: { envelope: Envelope; key: string; value: string }): Promise<Answer<{ options?: Readonly<Record<string, string>> }>>
   readOptions(sessionId: string): Promise<SessionOptions>

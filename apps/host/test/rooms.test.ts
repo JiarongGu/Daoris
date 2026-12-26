@@ -261,6 +261,34 @@ describe('an agent that goes on by itself', { concurrency: true, timeout: 60_000
     await host.close()
   })
 
+  test('is ended, with what it left running, as the person speaks to whoever has its seat by then, and the room is told', async (t) => {
+    const { host, wren, role, log } = await house(t, 'wakes-ended')
+    const { id: room, seats: [{ id: seat }] } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+    await host.call('room.say', { room, text: 'Keep the oven on.' })
+    await said(host, room, /It is on/)
+    const { session } = (await host.call('room.read', { room })).seats[0]
+    await host.call('agentSession.subscribe', { sessionId: session })
+    const going = () => (host.beside.get(session)?.children ?? []).filter(({ settledAt }: any) => settledAt === undefined).length
+    await until('it to be seen running', going)
+    await host.call('room.choose', { seat, maker: 'codex' })
+    assert.equal(going(), 1, 'not before the person speaks')
+    await host.call('room.say', { room, text: 'Check it.' })
+    await said(host, room, /Checked/)
+    assert.deepEqual((await host.call('room.read', { room })).said.map(({ text, ended }: any) => ended ?? text), ['Keep the oven on.', 'It is on.', 'Check it.', ['oven --watch'], 'Checked: I have not seen it.'])
+    assert.equal(going(), 0)
+    assert.match(log().at(-1).heard, /took over: oven --watch\)\n\nthe person: Check it\.$/)
+    await host.close()
+  })
+
+  test('is heard to the end where it stops for a while in the middle of its words', async (t) => {
+    const { host, wren, role } = await house(t, 'wakes-in-two')
+    const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })
+    await host.call('room.say', { room, text: 'Drop the plate.' })
+    await said(host, room, /is swept/)
+    assert.deepEqual(await texts(host, room), ['Drop the plate.', 'It fell.', 'Half of it', 'is swept.'])
+    await host.close()
+  })
+
   test('after a turn that failed is at work all the same, and takes words again after that', async (t) => {
     const { host, wren, role } = await house(t, 'wakes-failed')
     const { id: room } = await host.call('room.open', { seats: [{ companion: wren, role: await role('claude') }] })

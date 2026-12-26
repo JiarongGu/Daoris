@@ -377,20 +377,20 @@ test('an agent that goes to work by itself is at work as any other: it is spoken
   characters.say(room, 'Begin.')
   await until(() => said(characters, room).length === 2)
 
-  characters.begins(seat, 'first')
+  characters.begins(seat, 'one', 'first')
   await until(() => turns.length === 2)
   assert.deepEqual([turns[1]!.begun, turns[1]!.session, turns[1]!.lines, turns[1]!.resumed], ['first', 'one', [], false])
   finish({})
-  characters.begins(seat, 'second')
+  characters.begins(seat, 'one', 'second')
   await until(() => turns.length === 3)
   characters.say(room, 'And the price?')
   await until(() => said(characters, room).length === 5)
   assert.deepEqual(said(characters, room).slice(2), ['And the price?', 'Woken.', 'heard: And the price?'])
-  characters.begins(seat, 'third')
+  characters.begins(seat, 'one', 'third')
   await until(() => turns.length === 4)
   characters.stop(seat)
   await until(() => said(characters, room).at(-1) === 'as far as it got')
-  characters.begins(seat, 'fourth')
+  characters.begins(seat, 'one', 'fourth')
   await until(() => turns.length === 5)
   await characters.close()
 
@@ -403,7 +403,7 @@ test('an agent that goes to work by itself is at work as any other: it is spoken
   assert.equal(again.turns.length, 1)
 })
 
-test('what an agent goes into by itself it does as who it was, and whoever the seat is by now begins with the next words and hears of it', async () => {
+test('what an agent goes into by itself it does as who it was, and whoever the seat is by now begins with the next words, hears of it, and is alone from then on', async () => {
   let finish = (_: Reply): void => {}
   const { characters, turns } = stage(newFile(), {
     anthropic(turn, hands) {
@@ -412,21 +412,27 @@ test('what an agent goes into by itself it does as who it was, and whoever the s
       hands.listen(async () => assert.fail('these are not for it'))
       return new Promise<Reply>(resolve => { finish = resolve })
     },
-    openai: () => ({ text: 'done too' }),
-  })
+    openai(_, hands) { hands.session('two'); return { text: 'done too' } },
+  }, { endSession: async session => (ended.push(session), { text: 'Nearly.', ended: ['npm run watch'] }) })
+  const ended: string[] = []
   const { shop, wren, seatOf } = theShop(characters)
   const room = characters.openRoom({ project: shop, seats: [{ companion: wren }] }), seat = seatOf(room, wren)
   characters.say(room, 'Begin.')
   await until(() => said(characters, room).length === 2)
   characters.change('seat', seat, { choice: { maker: 'openai', permissions: { edit: 'all' } } })
-  characters.begins(seat, 'first')
+  characters.begins(seat, 'one', 'first')
   await until(() => turns.length === 2)
   assert.deepEqual([turns[1]!.maker, turns[1]!.session, turns[1]!.permissions], ['anthropic', 'one', { edit: true }])
   characters.say(room, 'And the price?')
+  assert.deepEqual(ended, [], 'not before it is done')
   finish({ text: 'Woken.' })
-  await until(() => said(characters, room).length === 5)
-  assert.deepEqual([turns[2]!.maker, turns[2]!.session, turns[2]!.former], ['openai', undefined, 'one'])
-  assert.deepEqual(texts(turns[2]!), ['Begin.', 'done', 'Woken.', 'And the price?'])
+  await until(() => said(characters, room).length === 6)
+  assert.deepEqual([turns[2]!.maker, turns[2]!.session, ended], ['openai', undefined, ['one']])
+  assert.deepEqual(texts(turns[2]!), ['Begin.', 'done', 'Woken.', 'Nearly. (cut short when somebody else took over: npm run watch)', 'And the price?'])
+  characters.begins(seat, 'one', 'late')
+  characters.say(room, 'Thanks.')
+  await until(() => said(characters, room).length === 8)
+  assert.deepEqual([texts(turns[3]!), turns.length], [['Thanks.'], 4])
   await characters.close()
 })
 
@@ -459,7 +465,7 @@ test('words that are to wait are said one after another once somebody is done, n
   await until(() => said(characters, room).includes('As far as'))
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.deepEqual([turns.length, waiting()], [2, ['Call Ada.', 'Go home.']], 'a stop is a stop')
-  characters.begins(seatOf(room, wren), 'woken')
+  characters.begins(seatOf(room, wren), 'native-1', 'woken')
   await until(() => turns.length === 3)
   finish({ text: 'Woken.' })
   await until(() => said(characters, room).includes('Woken.'))

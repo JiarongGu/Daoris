@@ -8,6 +8,7 @@ export function stage(file: string, scripts: Record<string, Script>, more: Parti
   const turns: Turn[] = []
   const characters = openCharacters({
     file,
+    endSession: async () => ({}),
     memory: notebook(),
     ...more,
     async run(turn, hands) {

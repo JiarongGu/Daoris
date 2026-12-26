@@ -1,5 +1,5 @@
 // A turn in a room, run in a conversation with an agent of the role's maker.
-import { Stopped, type Answer as Settled, type Line, type Option, type Reply, type RunTurn, type Turn } from '@daoris/character'
+import { Stopped, type Answer as Settled, type EndSession, type Line, type Option, type Reply, type RunTurn, type Turn } from '@daoris/character'
 import {
   agentJournalSubmissionKey,
   agentSessionSendBodyFingerprint,
@@ -17,6 +17,7 @@ import {
   type Approval,
   type ConversationEvent,
   type Item,
+  type ChildWork,
   type PermissionMode,
   type PromptOption,
   type Question,
@@ -25,8 +26,9 @@ import {
 } from '@daoris/refs/orca'
 import { mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { callOf, nameOf } from './commands.ts'
 import type { Conversations } from './conversations.ts'
-import { didWork, isAsked, takeRows, type OwnTurns } from './own-turns.ts'
+import { cameToNothing, didWork, isAsked, takeRows, type OwnTurns } from './own-turns.ts'
 import { askedAbout, type Asked } from './questions.ts'
 import { isOwnCall } from './own-tools.ts'
 import { isAboutOwnTool, type openTools } from './tools.ts'
@@ -68,7 +70,7 @@ type Rooms = {
   data: string
   conversations: Pick<Conversations, 'create' | 'send' | 'respond' | 'cancel' | 'cancelOutside' | 'subscribe' | 'goesOn' | 'onStatus' | 'accountOf' | 'setOptions' | 'takesPictures'>
   tools: ReturnType<typeof openTools>
-  own: Pick<OwnTurns, 'rowsOf' | 'untaken' | 'call' | 'take' | 'attend'>
+  own: Pick<OwnTurns, 'rowsOf' | 'untaken' | 'call' | 'take' | 'told' | 'attend'>
   writing(what: Writing): void
   waiting(what: Waiting): void
 }
@@ -246,7 +248,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
       if (limited || !(turn.question || told.length)) return
       for (const itself of own.untaken(own.rowsOf(items))) {
         if (turn.question) {
-          own.call(turn.seat, itself)
+          own.call(turn.seat, sessionId, itself)
           continue
         }
         own.take(itself)
@@ -479,6 +481,7 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
       let kind: string | undefined
       told.splice(0, together.length)
       if (its) {
+        own.told(its.itemId)
         // Ended only to take the words that come next, it is not over yet. Nor is it while what it was called on for is to come:
         // that is told together with what the agent did by itself before.
         if (told.length && (its.turn.steered || told.some((one) => one.reached === reached))) return settle()
@@ -552,13 +555,51 @@ export function runTurns({ data, conversations, tools, own, writing, waiting }: 
     }
   }
 
-  async function open({ maker, model, effort, folder, room, permissions, former }: Turn): Promise<string> {
-    // It may still wait for an account to have room, and would then do the same work again.
-    if (former) await conversations.cancel({ sessionId: former }).catch((error) => console.error('an agent may go on by itself', error))
+  async function open({ maker, model, effort, folder, room, permissions }: Turn): Promise<string> {
     const workspace = folder ?? roomFolder(data, room)
     mkdirSync(workspace, { recursive: true })
     const { sessionId } = await conversations.create({ agent: maker, workspace, model, effort, ...(permissions === undefined ? {} : { permission: permissions as PermissionMode }) }, tools.tools)
     return sessionId
+  }
+}
+
+/** Whoever comes next has a conversation of their own. In the one before nobody would see what the agent went into, or could stop it. */
+export function endSessions({ conversations, own }: { conversations: Pick<Conversations, 'has' | 'end' | 'subscribe' | 'history'>; own: Pick<OwnTurns, 'isAtWork' | 'rowsOf' | 'untaken' | 'take' | 'attend'> }): EndSession {
+  return async (sessionId) => {
+    if (!conversations.has(sessionId)) return {}
+    // The seat is not called on for it from here on.
+    const giveBack = own.attend(sessionId)
+    const items = new Map<string, Item>()
+    let going: ChildWork[] = []
+    const { promise: shown, resolve } = Promise.withResolvers<void>()
+    let unsubscribe = () => {}
+    try {
+      unsubscribe = await conversations.subscribe(sessionId, (event) => {
+        if (event.type !== 'end') {
+          takeRows(items, event)
+          if (event.backgroundTasks !== undefined) going = event.backgroundTasks?.children?.filter(({ state, settledAt }) => settledAt === undefined && state !== 'done' && state !== 'idle') ?? []
+        }
+        resolve()
+      })
+      await shown
+      const cut = going.map((child) => nameOf(child, callOf(child, [...items.values()])))
+      const wasAtWork = own.isAtWork(sessionId)
+      await conversations.end(sessionId)
+      const { items: all } = await conversations.history({ sessionId })
+      const rows = own.rowsOf(new Map(all.map((item) => [item.itemId, item])))
+      const its = own.untaken(rows).filter(own.take)
+      // How the turn ended is not to be told from it: a stop can leave it as if it had been done.
+      const isCut = wasAtWork || rows.some(({ itemId, body }) => its.includes(itemId) && body.kind === 'turn' && (body.state === 'running' || cameToNothing(body)))
+      for (const { turnScope, body } of rows) {
+        if (body.kind === 'tool-call' && body.state !== 'completed' && its.includes(turnScope?.turnItemId ?? '')) cut.push(String((body.input as { command?: string } | undefined)?.command ?? body.name))
+      }
+      return { text: its.map((itemId) => structuredAgentSessionTurnReply(rows, itemId).prose).filter(Boolean).join('\n\n'), ended: isCut || cut.length ? [...new Set(cut)] : undefined }
+    } catch (error) {
+      giveBack(items)
+      throw error
+    } finally {
+      unsubscribe()
+    }
   }
 }
 

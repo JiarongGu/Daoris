@@ -34,13 +34,23 @@ export interface Turn {
    *  there to see to it, and what comes of it is the reply. Resumed, it has to be told to go on. It runs on what its session runs
    *  on, also where the seat's role is another by now: the maker, the model and what it may do are for the words that come next. */
   readonly begun?: string | undefined
-  /** The session the seat had before its role was another. The room goes on without it. */
-  readonly former?: string | undefined
   /** This turn began before a restart. The answers it had been waiting for are among the lines. */
   readonly resumed: boolean
   /** Of the lines, those that came after what the agent has. Left out where it has not even what the turn begins with. */
   readonly unheard?: readonly Line[] | undefined
   readonly signal: AbortSignal
+}
+
+/** Ends a session that the room goes on without, with all its agent still has going there, so that whoever comes next is alone at
+ *  the work. Rejects where that cannot be made sure of. */
+export type EndSession = (session: string) => Promise<Leftover>
+
+export interface Leftover {
+  /** What its agent had come to say by itself and the room has not heard. */
+  readonly text?: string | undefined
+  /** What was cut short, by its commands where it has any. None are named where the agent was only thinking or writing, and this is
+   *  left out where it was at nothing. */
+  readonly ended?: readonly string[] | undefined
 }
 
 export interface Reply {

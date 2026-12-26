@@ -157,7 +157,7 @@ export function App() {
   useEffect(() => { document.title = room ? `${titleOf(room)} · ${say.name}` : say.name; }, [room, say]);
   useEffect(() => onNotice((name, params) => {
     if (document.hasFocus() || !kept("reminds")) return;
-    const { waiting, message, room } = params as { waiting?: { text: string; from: number }[]; message?: { text: string; from: number }; room?: number }, news = name === "person.waiting" ? waiting?.at(-1) : name === "room.said" ? message : undefined;
+    const { waiting, message, room } = params as { waiting?: { text: string; from: number }[]; message?: { text: string; from: number; ended?: readonly string[] }; room?: number }, news = name === "person.waiting" ? waiting?.at(-1) : name === "room.said" && !message?.ended ? message : undefined;
     if (!news || news.from === now().cast?.person) return;
     const id = room ?? now().rooms.find(({ seats }) => seats.some(seat => seat.id === news.from))?.id;
     const told = new Notification(name === "person.waiting" ? say.waiting.title : titleOf(now().rooms.find(one => one.id === id)) || say.name, { body: news.text.slice(0, 200), tag: String(id) });

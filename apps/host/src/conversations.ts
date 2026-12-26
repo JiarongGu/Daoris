@@ -196,6 +196,13 @@ export async function openConversations({ data, state, commands, computer }: Ope
         value(await host.cancel(CALLER, { envelope: envelope(sessionId, 'agentSession.cancel', fields), ...fields }))
       }
     },
+    has: (sessionId: string) => host.deps.store.getConversation(sessionId) !== null,
+    /** Ends the agent of a conversation with all it left running, and has nothing there go on by itself any more. */
+    async end(sessionId: string) {
+      // It may wait for an account to have room, which goes on after a close.
+      await this.cancel({ sessionId }).catch((error) => console.error('an agent may go on by itself', error))
+      await host.close(sessionId, 'evict', { evictedBy: 'agent-switch' })
+    },
     /** Ends one thing an agent has going beside its turn, and not the turn. */
     async stopTask({ sessionId, taskId }: { sessionId: string; taskId: string }) {
       const fields = { turnId: 'background-tasks', scope: 'background-tasks' as const, taskId }

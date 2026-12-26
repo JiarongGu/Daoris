@@ -1,7 +1,7 @@
 import type { Clock, Draft, Id, Kernel, Message, Question } from '@daoris/kernel'
 import { get, isPerson, keepsSession, nameOf, roleOf, seatsIn, waitsFor } from './cast.ts'
 import { introduce } from './introduce.ts'
-import { Stopped, type Answer, type Asked, type Colleague, type Hands, type Line, type Memory, type Owner, type Reply, type RunTurn, type Turn } from './outside.ts'
+import { Stopped, type Answer, type Asked, type Colleague, type EndSession, type Hands, type Line, type Memory, type Owner, type Reply, type RunTurn, type Turn } from './outside.ts'
 
 /** How long an agent may give no sign, with none of its commands running, before what others asked it goes to the next. One
  *  that thinks hard can be silent for minutes. After longer than this, whoever waits is better served by the person. */
@@ -20,12 +20,15 @@ export interface Said {
   stopped?: true
   /** The person's words the one who was stopped had not got yet, by their numbers. It gets them with the next that call on it. */
   unheard?: readonly number[]
+  /** What was cut short in the session before, as the words that called on the seat began another. */
+  ended?: readonly string[] | undefined
 }
 
 export interface Workplace {
   kernel: Kernel
   clock: Clock
   run: RunTurn
+  endSession: EndSession
   memory: Memory
   /** The questions nobody had answered yet when Daoris started. Whoever asked them never heard the answer. */
   leftOpen: ReadonlySet<number>
@@ -57,6 +60,7 @@ export function isSaidTo(kernel: Kernel, seat: Id, { kind, from, body }: Message
 
 /** A seat calls on itself once its agent has gone to work without having been called on. */
 export const BEGINS = 'begins'
+export interface Begins { session: string; begun: string }
 
 const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, one.detail]) === JSON.stringify([other.text, other.detail])
 
@@ -67,14 +71,16 @@ const alike = (one: Asked, other: Asked): boolean => JSON.stringify([one.text, o
  *  Two things are kept apart for each of the person's words. Whether the agent has it: until then it is told again, whatever
  *  happened (`session.told`). And whether the room has the answer, a failure or a stop included: until then the word calls on
  *  the seat again after a restart (what the seat has committed). */
-export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, memory, leftOpen, started, closing }: Workplace): RunningTurn {
+export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined, { kernel, clock, run, endSession, memory, leftOpen, started, closing }: Workplace): RunningTurn {
   const me = kernel.consumer(seat)
   const mine = get(kernel, 'seat', seat), { room, companion, session } = mine
   const { project: projectId } = get(kernel, 'room', room)
   const project = projectId === undefined ? undefined : get(kernel, 'project', projectId)
   let call = calls[0]!
   const question = call.asks === undefined ? undefined : kernel.question(call.asks)
-  const begun = call.kind === BEGINS ? (call.body as { begun: string }).begun : undefined
+  const { begun, session: begunIn } = call.kind === BEGINS ? call.body as Begins : {} as Partial<Begins>
+  /** That session has been ended since, and with it what its agent had gone into there. */
+  const isOver = begun !== undefined && begunIn !== session?.id
   /** What an agent went into by itself it does as who it was then. Whoever the seat is by now takes over with the next words, once
    *  this is done. */
   const isBefore = begun !== undefined && session !== undefined && !keepsSession(kernel, mine)
@@ -116,12 +122,12 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   async function work(): Promise<void> {
     let conclude: () => void
     try {
-      const reply = await run(await prepare(), hands())
+      const reply = isOver ? {} : await run(await prepare(), hands())
       conclude = () => stoppedBy ? stopHere(reply.text ?? '') : tell(reply)
     } catch (error) {
       closing.throwIfAborted()
       const why = error instanceof Error ? error.message : String(error)
-      conclude = () => stoppedBy ? stopHere(why) : giveUp({ text: why, failed: true })
+      conclude = () => stoppedBy ? stopHere(error instanceof Stopped ? '' : why) : giveUp({ text: why, failed: true })
     } finally {
       cancelCheck()
     }
@@ -135,6 +141,10 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
   }
 
   async function prepare(): Promise<Turn> {
+    if (sessionId === undefined && session) {
+      const { text = '', ended } = await endSession(session.id)
+      if (text || ended) say({ text, ended })
+    }
     const asks = question?.message.body as Asked | undefined
     const about = asks?.text ?? opening.map(({ body }) => (body as Said).text).join('\n')
     const owners: Owner[] = [
@@ -151,7 +161,6 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       effort: choice?.effort,
       permissions: choice?.permissions ?? role.permissions,
       session: sessionId,
-      former: sessionId === undefined ? session?.id : undefined,
       instructions: introduce({
         role, project, colleagues: colleagues(), companion: companion === undefined ? undefined : get(kernel, 'companion', companion),
       }),
@@ -172,15 +181,15 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
 
   /** What was said in the room after a message, through the last that is given. A session knows its own words, but not what
    *  the room was told of a stop or a failure, without which it would take up again what the person has stopped. A new one is told
-   *  too what the seat said while these words waited for it, and as what came before them. */
+   *  too what the seat said while these words waited for it, and what ended with the session before, as what came before them. */
   function linesAfter(seq: number, through = given.seq): Line[] {
     const isLate = ({ seq, from }: Message) => sessionId === undefined && from === seat && seq > through
     const place = (message: Message) => isLate(message) ? opening[0]!.seq - 0.5 : message.seq
     return kernel.messages(room, seq).sort((one, other) => place(one) - place(other)).flatMap(message => {
       const { seq, kind, from, body, refused } = message
-      const { text, to, files, stopped, failed } = body as Said
-      const note = stopped ? '(stopped by the person)' : failed ? '(failed)' : ''
-      if (kind !== 'said' || refused !== undefined || seq > through && !isLate(message) || !note && (!text && !files || sessionId !== undefined && from === seat)) return []
+      const { text, to, files, stopped, failed, ended } = body as Said
+      const note = stopped ? '(stopped by the person)' : failed ? '(failed)' : ended ? `(cut short when somebody else took over${ended.length ? `: ${ended.join('; ')}` : ''})` : ''
+      if (kind !== 'said' || refused !== undefined || seq > through && !isLate(message) || !note && !text && !files || (ended || !note) && sessionId !== undefined && from === seat) return []
       return { from: nameOf(kernel, from), text: [text, note].filter(Boolean).join(' '), ...to && { to: to.map(id => nameOf(kernel, id)) }, ...files && { files } }
     })
   }

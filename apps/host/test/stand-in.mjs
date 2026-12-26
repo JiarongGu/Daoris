@@ -133,7 +133,7 @@ async function turn(heard, say) {
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
     // A picture is a part of its own, which each maker names in its own way.
     const pictures = heard.filter((part) => /image/i.test(part.type)).length
-    const words = { agent, heard: text, pictures, model: report.model, effort: report.effort, leave: say.leave, plan: say.plan, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    const words = { agent, heard: text, pictures, model: report.model, effort: report.effort, leave: say.leave, plan: say.plan, piece: say.piece, whole: say.whole, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
     words.mayWrite = async (...what) => (await say.askToWrite(...what)) === 'allow'
     const how = await Promise.race([stopped, script(words).then((said) => (said?.failed || said?.usedUp ? said : true))])
     if (how.usedUp) return say.usedUp(usedUpUntil())

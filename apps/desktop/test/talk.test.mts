@@ -15,7 +15,7 @@ const { entriesOf } = await load("talk"), { madeIn } = await load("results"), { 
 const PERSON = 1, WRITER = 2, CHECKER = 3;
 const seats = [{ id: WRITER, name: "Writer", role: 8, session: "w" }, { id: CHECKER, name: "Checker", role: 9, session: "c" }];
 const people = { me: { id: "me", name: "You", kind: "person" }, seat: ({ id, name }: { id: number; name: string }) => (known[id] ??= { id: `${id}`, name }) }, known: Record<number, object> = {};
-const say = { talk: { leftToYou: "Left to you.", unheard: (n: number) => `${n} unheard` }, leave: { line: { command: (what: string) => `Run ${what}`, edit: (what: string) => `Change ${what}`, read: (what: string) => `Read ${what}` }, answers: { Allow: "Yes" } } };
+const say = { talk: { leftToYou: "Left to you.", unheard: (n: number) => `${n} unheard`, ended: (what: string[]) => `ended: ${what}` }, leave: { line: { command: (what: string) => `Run ${what}`, edit: (what: string) => `Change ${what}`, read: (what: string) => `Read ${what}` }, answers: { Allow: "Yes" } } };
 
 let sequence = 0;
 /** A row in a turn of the agent's. The turn's own row comes with its first. */
@@ -32,7 +32,7 @@ const told = (entries: ConversationEntry[]) => entries.map(entry =>
   entry.kind === "message" ? `${entry.message.from.name}: ${entry.message.text}${entry.message.state === "streaming" ? "…" : ""}`
     : entry.kind === "work" ? `${entry.work.from!.name} ${entry.work.calls.map(({ kind, target }) => `${kind} ${target}`).join(", ")}`
     : entry.kind === "handoff" ? `${entry.handoff.from.name} asks ${entry.handoff.to.name}: ${entry.handoff.title} -> ${entry.handoff.outcome}`
-    : entry.kind === "question" ? `answered ${entry.question.answer?.options}` : entry.kind === "turn" ? `${entry.turn.from!.name} ${entry.turn.state}${entry.turn.error ? `: ${entry.turn.error}` : ""}` : entry.kind);
+    : entry.kind === "question" ? `answered ${entry.question.answer?.options}` : entry.kind === "turn" ? `${entry.turn.from!.name} ${entry.turn.state}${entry.turn.error ? `: ${entry.turn.error}` : ""}` : entry.kind === "step" ? entry.title : entry.kind);
 const read = (talk: object, sessions: object, writing = {}): ConversationEntry[] => entriesOf({ talk: { seats, said: [], asked: [], ...talk }, folder: "D:/work", sessions, writing, person: PERSON, people, say });
 
 test("work that was cut off and taken up again reads as one, with the question answered once and the check where it was asked for", () => {
@@ -124,4 +124,12 @@ test("what one did by itself after a turn that failed stands with what the room 
   const said = [line(10, 100, PERSON, "Go on."), line(20, 200, WRITER, "Out of reach.", { failed: true }), line(30, 330, WRITER, "Written."), line(40, 430, WRITER, "Again.")];
   assert.deepEqual(told(read({ said }, { w: [failed, outside(310, write("completed")), outside(320, words("Written.")), outside(420, words("Again."))] })),
     ["You: Go on.", "Writer failed: Out of reach.", "Writer edit notice.md", "Writer: Written.", "Writer done", "Writer: Again.", "Writer done"]);
+  // It stopped for a while in the middle of its words, so the room was told them in two.
+  assert.deepEqual(told(read({ said: [...said.slice(0, 2), line(30, 330, WRITER, "Half of it"), line(40, 430, WRITER, "is swept.")] }, { w: [failed, outside(310, words("Half of it is swept."))] })),
+    ["You: Go on.", "Writer failed: Out of reach.", "Writer: Half of it is swept.", "Writer done"]);
+});
+
+test("what ended with the one before is told where the next was first spoken to, by the commands themselves", () => {
+  const said = [line(10, 100, PERSON, "Go on."), line(20, 200, WRITER, "It is on."), line(30, 300, PERSON, "Check it."), line(31, 310, WRITER, "", { ended: ["cd \"/d/work\" && npm run watch"] }), line(40, 400, WRITER, "Checked.")];
+  assert.deepEqual(told(read({ said }, { w: [turn("b", 320), row("b", 330, words("Checked."))] })), ["You: Go on.", "Writer: It is on.", "Writer done", "You: Check it.", "ended: npm run watch", "Writer: Checked.", "Writer done"]);
 });

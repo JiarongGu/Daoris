@@ -9,7 +9,7 @@ import type { Conversations } from './conversations.ts'
 import { openMemory } from './memory.ts'
 import { followOwnTurns } from './own-turns.ts'
 import { openTools } from './tools.ts'
-import { roomFolder, runTurns, type Detail, type Waiting } from './turns.ts'
+import { endSessions, roomFolder, runTurns, type Detail, type Waiting } from './turns.ts'
 
 const line = ({ seq, at, from, re, body }: Message) => ({ seq, at, from, re, ...(body as Said) })
 export type Line = ReturnType<typeof line>
@@ -46,7 +46,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
   const own = followOwnTurns({
     conversations,
     seatOf: (sessionId) => kernel.find({ is: 'seat' }).find(({ id }) => seat(id).session?.id === sessionId)?.id,
-    begins: (seat, turnItemId) => characters.begins(seat, turnItemId)
+    begins: (...what) => characters.begins(...what)
   })
   const turns = runTurns({
     data,
@@ -88,7 +88,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     characters.change('room', id, { title })
     changed(id)
   }
-  const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
+  const characters = openCharacters({ file: join(data, 'daoris.db'), run, endSession: endSessions({ conversations, own }), memory })
   const { kernel, person } = characters
   const seat = (id: number) => kernel.identity(id).attributes as unknown as Seat
   own.follow()
@@ -127,7 +127,8 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
       })
       if (room === undefined || message.refused !== undefined) continue
       rooms.add(room)
-      if (message.kind === 'said') ends.set(room, { first: ends.get(room)?.first ?? line(message), last: line(message) })
+      // What ended with the conversation before is only told of on the way to an answer.
+      if (message.kind === 'said' && !(message.body as Said).ended) ends.set(room, { first: ends.get(room)?.first ?? line(message), last: line(message) })
     }
     return rooms
   }

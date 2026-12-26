@@ -1,14 +1,15 @@
 import { openKernel, systemClock, type Clock, type Consumer, type Id, type Kernel, type Message } from '@daoris/kernel'
 import { randomUUID } from 'node:crypto'
 import { get, nameOf, seatsIn, type Choice, type Kinds, type Later, type Room, type Usual } from './cast.ts'
-import type { Answer, Asked, Colleague, Memory, RunTurn } from './outside.ts'
+import type { Answer, Asked, Colleague, EndSession, Memory, RunTurn } from './outside.ts'
 import { roomRules } from './rules.ts'
 import { tend } from './seat.ts'
-import { BEGINS, type Said } from './turn.ts'
+import { BEGINS, type Begins, type Said } from './turn.ts'
 
 export interface CharactersOptions {
   file: string
   run: RunTurn
+  endSession: EndSession
   memory: Memory
   clock?: Clock
 }
@@ -47,8 +48,9 @@ export interface Characters {
   /** Says what waits right away, to those at work too. */
   sayNow(room: Id, id: string): void
   /** The agent of a seat went to work without having been called on. From here on that is a turn as any other: it can be seen,
-   *  spoken into and stopped, asks for leave, and is taken up again after a restart. `begun` comes back as `Turn.begun`. */
-  begins(seat: Id, begun: string): void
+   *  spoken into and stopped, asks for leave, and is taken up again after a restart. `begun` comes back as `Turn.begun`. Nothing
+   *  comes of it once that session has been ended. */
+  begins(seat: Id, session: string, begun: string): void
   /** Ends the turn the seat is in, if it is in one, and nobody else's. */
   stop(seat: Id): void
   waiting(): Waiting[]
@@ -57,7 +59,7 @@ export interface Characters {
   close(): Promise<void>
 }
 
-export function openCharacters({ file, run, memory, clock = systemClock }: CharactersOptions): Characters {
+export function openCharacters({ file, run, endSession, memory, clock = systemClock }: CharactersOptions): Characters {
   const kernel: Kernel = openKernel({ file, clock, gate: roomRules(() => kernel) })
   const known = kernel.find({ is: 'person' })[0]
   const person = known ? kernel.consumer(known.id) : kernel.register({ is: 'person' })
@@ -69,7 +71,7 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
   for (const { id } of kernel.find({ is: 'seat' })) start(id)
 
   function start(seat: Id): Id {
-    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, memory, leftOpen, atWork, rested, started, closing: closing.signal }))
+    if (!tended.has(seat)) tended.set(seat, tend(seat, { kernel, clock, run, endSession, memory, leftOpen, atWork, rested, started, closing: closing.signal }))
     return seat
   }
 
@@ -165,9 +167,9 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
     },
     takeBack,
     sayNow,
-    begins(seat, begun) {
+    begins(seat, session, begun) {
       atWork.add(seat)
-      kernel.consumer(seat).publish({ kind: BEGINS, about: seat, body: { begun } })
+      kernel.consumer(seat).publish({ kind: BEGINS, about: seat, body: { session, begun } satisfies Begins })
     },
     stop(seat) {
       const { turn } = get(kernel, 'seat', seat)

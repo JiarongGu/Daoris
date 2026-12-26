@@ -45,6 +45,16 @@ export default async function atWork(words) {
     words.leave('oven --until-hot', 500)
     return { failed: 'The oven is out of reach.' }
   }
+  if (/Drop the plate/.test(last)) {
+    words.leave('sweep --twice', 300)
+    return { failed: 'It fell.' }
+  }
+  if (/^<task-notification>sweep/.test(heard)) {
+    words.piece('Half of it')
+    await delay(7000)
+    words.piece(' is swept.')
+    return words.whole('Half of it is swept.')
+  }
   if (/^<task-notification>oven --slowly/.test(heard)) {
     while (!existsSync(process.env.STAND_IN_GO)) await delay(10)
     return write('It is warm.')

@@ -1,6 +1,7 @@
 // What goes on beside the turns of those in a room: the commands they left running, and the helpers they sent off. Each stands with
 // the results, and goes on when the answer is there.
 import type { ChildWork, Item } from "@daoris/refs/orca";
+import { callOf, commandOf, nameOf } from "../../../../../host/src/commands.ts";
 import { ConversationFlow, type ConversationWords } from "@daoris/ui/conversation";
 import type { OutputItem, OutputState, OutputTurn } from "@daoris/ui/outputs";
 import { briefly } from "./calls.ts";
@@ -18,15 +19,15 @@ const made = new WeakMap<ChildWork, { of: readonly unknown[]; item: OutputItem }
 
 function itemOf(child: ChildWork, room: string, rows: readonly Item[], { turns, folder, say, words }: Around): OutputItem {
   const { invocationId } = child.invocation, own = rows.filter(({ agentId, providerParentRef }) => agentId && ([child.id, child.providerId, invocationId].includes(agentId) || providerParentRef === invocationId));
-  const begun = rows.find(({ body }) => body.kind === "tool-call" && body.callId === invocationId), turn = turns.findLast(({ at }) => Number(at) <= child.firstObservedAt)?.id ?? "", of = [say, turn, begun, ...own], before = made.get(child);
+  const begun = callOf(child, rows), turn = turns.findLast(({ at }) => Number(at) <= child.firstObservedAt)?.id ?? "", of = [say, turn, begun, ...own], before = made.get(child);
   if (before && before.of.length === of.length && before.of.every((one, at) => one === of[at])) return before.item;
-  const called = begun?.body.kind === "tool-call" ? begun.body : undefined, given = called?.input as { command?: string } | undefined, isCommand = child.kind === "command" || child.kind === "monitor";
+  const called = begun?.body.kind === "tool-call" ? begun.body : undefined, isCommand = child.kind === "command" || child.kind === "monitor";
   // What an agent says of its command is for whoever opens it. The line itself says what is running.
-  const command = isCommand ? given?.command : undefined, name = command === undefined ? child.description ?? child.name ?? child.agentType ?? child.kind : briefly(command, folder), who = { id: child.id, name: child.agentType ?? child.name ?? name, model: child.model };
+  const command = commandOf(child, begun), name = command === undefined ? nameOf(child, begun) : briefly(command, folder), who = { id: child.id, name: child.agentType ?? child.name ?? name, model: child.model };
   const place = isCommand ? written.exec(called?.output?.head ?? "")?.[1] : undefined;
   const item: OutputItem = {
     id: `beside/${child.id}`, session: room, turn, entry: begun?.itemId, call: begun?.itemId, kind: isCommand ? "command" : "task", title: name, note: command === undefined || child.description === command ? undefined : child.description, background: true,
-    state: child.outcome === "failed" ? "failed" : child.outcome === "cancelled" ? "stopped" : states[child.state], startedAt: child.firstObservedAt, endedAt: child.settledAt, command: given?.command,
+    state: child.outcome === "failed" ? "failed" : child.outcome === "cancelled" ? "stopped" : states[child.state], startedAt: child.firstObservedAt, endedAt: child.settledAt, command,
     now: own.length ? doing(own, folder, say, words, true) : child.operation?.input ?? child.lastMessage, stoppable: child.stoppable ? undefined : false,
     place, revision: child.state, every: place === undefined ? undefined : 2000,
     content: own.length ? { type: "custom", render: () => <div className="helper"><ConversationFlow entries={entriesFrom(own, child.settledAt === undefined, who, folder).map(({ entry }) => entry)} /></div> } : isCommand ? place ? undefined : { type: "markdown", text: say.overview.silent } : child.lastMessage ? { type: "markdown", text: child.lastMessage } : undefined,
