@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { addAccount, AGENTS, alive, elsewhere, lines, openHost, place, textOf, until } from './host.ts'
 
-describe('going back to before a turn, and then deleting it all', { concurrency: true, timeout: 90_000 }, () => {
+// Two at a time: each starts git some 150 times, and Orca begins a turn without a point where saving it takes more than 5 seconds.
+describe('going back to before a turn, and then deleting it all', { concurrency: 2, timeout: 240_000 }, () => {
   // Claude and Codex on one account, on the next, and after a restart, which is when Orca shares folders between accounts. And all of
   // it again for a person whose variables name other folders. ./host.ts sees that everything of theirs is left alone.
   const CASES: [string, boolean][] = [...AGENTS.map((agent): [string, boolean] => [agent, false]), ['claude', true], ['codex', true]]
@@ -14,12 +15,14 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
     const nextAccount = async (email: string) => {
       if (agent === 'claude' || agent === 'codex') await host.call('accounts.select', { agent, accountId: await addAccount(host, at, agent, email) })
     }
-    // A folder inside a repository, as one package of many is.
+    // A folder inside a repository, as one package of many is. Orca saves a point to go back to before each turn there.
     const workspace = at('workspace', 'part')
     mkdirSync(workspace)
     const file = (name: string) => at('workspace', 'part', name)
     const read = (name: string) => existsSync(file(name)) && readFileSync(file(name), 'utf8')
     const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' })
+    execFileSync('git', ['init', '--quiet'], { cwd: at('workspace') })
+    git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '--allow-empty', '--message', 'start')
     writeFileSync(file('notes.txt'), 'the person wrote this')
     const open = () => openHost(t, at, { STAND_IN_REPORT: at('report.json'), STAND_IN_PERSON: at('person.txt'), ...(named ? elsewhere(at) : {}) })
     let host = await open()
@@ -44,6 +47,7 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
     writeFileSync(at('workspace', 'elsewhere.txt'), 'and here')
 
     const before = await host.call('agentSession.rewindCheckpoint', { sessionId, itemId: second })
+    assert.ok(before.canRestoreFiles, `${before.reason}\n${host.log()}`)
     assert.deepEqual(before.files, [
       { path: 'a.txt', change: 'overwritten' },
       { path: 'b.txt', change: 'deleted' },

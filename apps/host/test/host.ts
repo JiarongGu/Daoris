@@ -48,11 +48,6 @@ export function place(name: string): At {
     writeFileSync(path, text)
   }
   before.set(at, theirs(at))
-  // A repository of its own: Orca saves a point to go back to before each turn, in the repository it finds.
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: at('workspace') })
-  git('init', '--quiet')
-  git('commit', '--quiet', '--allow-empty', '--message', 'start')
   const standIn = join(import.meta.dirname, 'stand-in.mjs')
   const commands = Object.fromEntries(AGENTS.map((agent) => [agent, `"${process.execPath}" "${standIn}" ${agent}`]))
   writeFileSync(at('data', 'host.json'), JSON.stringify({ commands }))
@@ -100,6 +95,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     // The person's home folder is one made up here, so that no test reads the real one.
     env: {
       ...kept, PATH: [at('programs'), ...PROGRAMS].join(delimiter), USERPROFILE: at('person'), HOME: at('person'), APPDATA: at('person'), LOCALAPPDATA: at('person'),
+      // The workspace is no repository, and git is kept from finding the one that all of this is in.
       ...env, GIT_CEILING_DIRECTORIES: at(), NODE_OPTIONS: watch, WATCH: at('watch.jsonl')
     },
     stdio: 'pipe',
