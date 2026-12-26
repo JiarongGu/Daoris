@@ -59,17 +59,17 @@ export async function edit(message: string, text: string) {
 
 | `kind` | 内容 | 用到的回调 |
 | --- | --- | --- |
-| `message` | 消息，含附件、引用、版本和发送状态。`given` 表示这段话是从别处交给智能体的 | `onQuote` `onEdit` `onRetry` `onBranch` `onCancel` `onVersion` `onOpenAttachment` `onLink` |
-| `reasoning` | 推理。`withheld` 时只说明不公开 | `onLink` |
+| `message` | 消息，含附件、引用、版本和发送状态。`given` 表示这段话是从别处交给智能体的 | `onQuote` `onEdit` `onRetry` `onBranch` `onCancel` `onVersion` `onOpenAttachment` `onOpenLink` |
+| `reasoning` | 推理。`withheld` 时只说明不公开 | `onOpenLink` |
 | `work` | 一段工作里的几次工具调用 | `onStopCall` `onRetryCall` `onOpenTarget`，审阅改动用 `onOpenChange`，会带上是哪一次调用 |
 | `permission` | 做之前先问能不能做 | `onPermission` |
 | `question` | 请人决定一件事 | `onAnswer` |
-| `handoff` | 交接，每一步都是同样高的一行，交回时后面的字不动；进行中有 `reason` 就用它说现在怎样，有人接手却停着等别的事时用 `waiting`，不走计时，没成的原因露在行下，其余点开看。`acts` 写明这一次能做什么，不写就按状态给出，空的就没有操作。只是问一句、等一个答复时写 `asks`，说法换成“问”“已答复”“没有答复”。同一位只换了背后的模型时写 `relay`，两边是同一个 `id`，行里写厂家和型号，不写“交给” | `onHandoff`，打开材料时用 `onOpenTarget` |
+| `handoff` | 交接，每一步都是同样高的一行，交回时后面的字不动；进行中有 `reason` 就用它说现在怎样，有人接手却停着等别的事时用 `waiting`，不走计时，没成的原因露在行下，其余点开看。`actions` 写明这一次能做什么，不写就按状态给出，空的就没有操作。只是问一句、等一个答复时写 `asks`，说法换成“问”“已答复”“没有答复”。同一位只换了背后的模型时写 `relay`，两边是同一个 `id`，行里写厂家和型号，不写“交给” | `onHandoff`，打开材料时用 `onOpenTarget` |
 | `exchange` | 智能体之间的往来 | `onOpenParticipant` |
 | `review` | 审阅结论与问题。只有通过说明时收成一行，点开或搜索命中可看全文。需要修改时直接展示。`failed` 是没能查完，`stopped` 是被叫停，`superseded` 是要查的东西变了，后两种不算失败 | `onFinding` |
 | `compare` | 同一个问题的几份回答 | `onPickAnswer` |
 | `turn` | 一轮结束 | `onOpenChange`，`onRetry` 收到的是这一轮的编号 |
-| `step` | 一行说明，例如谁加入了。`problem` 一直在下面，`facts` 点开才看。说的是智能体自己做的事（例如压缩会话）时写上 `from`，它接着说就不再署名 | 无 |
+| `step` | 一行说明，例如谁加入了。`error` 一直在下面，`facts` 点开才看。说的是智能体自己做的事（例如压缩会话）时写上 `from`，它接着说就不再署名 | 无 |
 | `custom` | 自己画 | 无 |
 
 ## 会话流
@@ -78,8 +78,8 @@ export async function edit(message: string, text: string) {
 
 | 属性 | 作用 |
 | --- | --- |
-| `status` `problem` `onReload` | 载入中显示骨架，失败时显示原因和重试 |
-| `earlier` `onEarlier` | `more` 时滚到顶部附近会请求更早的内容 |
+| `loading` `error` `onReload` | 载入中显示骨架，没载入成时显示原因和重试 |
+| `earlier` `onLoadEarlier` | `more` 时滚到顶部附近会请求更早的内容 |
 | `unreadFrom` | 第一条没看过的条目，打开时停在这里 |
 | `view="words"` | 只看说过的话、等人决定的事和出错的地方 |
 | `empty` | 没有内容时显示什么，可以用 `ConversationEmpty` |
@@ -158,7 +158,7 @@ export async function edit(message: string, text: string) {
 
 其余消息的操作移上去、焦点到了或点了它才出现，最新的回答一直有。没有位置时，人说的话的操作浮在气泡下面。
 
-这几处的文字在 `reading-words.ts`，跟着 `locale` 切换，用 `ReadingWordsProvider` 替换。
+这几处的文字在 `readingWords`，跟着外面的语言走。
 
 ## 找回说过的和做过的
 
@@ -184,7 +184,7 @@ const flow = useRef<ConversationFlowHandle>(null), finding = useConversationFind
 
 | 属性 | 什么时候用 |
 | --- | --- |
-| `earlier` `onEarlier` | 只能一段一段往前载。找到头时给出“载入更早的”，载入后接着往前找 |
+| `earlier` `onLoadEarlier` | 只能一段一段往前载。找到头时给出“载入更早的”，载入后接着往前找 |
 | `beyond` `searching` `onReach` | 服务端已经搜出更早的命中。它们算进总数，也列在结果里；走到时调用 `onReach`，把那一段放进 `entries`，画面自己停过去。载入后才知道它落在哪一条时，用同一个 `id` 把新的 `entry` 交回来 |
 
 `onWiden` 给出“在所有对话里找”。`defaultListed` 一打开就列出每一处。
@@ -253,17 +253,16 @@ const flow = useRef<ConversationFlowHandle>(null), finding = useConversationFind
 
 ```tsx
 import type { ReactNode } from "react";
-import { Conversation } from "@daoris/ui";
+import { Conversation, Foundation } from "@daoris/ui";
 
 export const Settings = ({ children }: { children: ReactNode }) =>
-  <Conversation.ConversationProvider locale="zh-CN" size="small" words={{ stop: "先停下" }}>
-    {children}
-  </Conversation.ConversationProvider>;
+  <Foundation.WordsProvider locale="zh-CN" changes={[Foundation.changeWords(Conversation.conversationWords, { stop: "先停下" })]}>
+    <Conversation.ConversationProvider size="sm">{children}</Conversation.ConversationProvider>
+  </Foundation.WordsProvider>;
 ```
 
-- `locale`：`zh` 开头用中文，其余用英文，日期也跟着变。
-- `words`：按组替换文字，没写的保留原样。
-- `size`：`small`、`medium`、`large`，也可以单独写在某个组件上。
+- 语言和说法由基础层的 `WordsProvider` 给：`locale` 以 `zh` 开头用中文，其余用英文，日期也跟着变；`changes` 只写要换的句子。
+- `size`：`sm`、`md`、`lg`，也可以单独写在某个组件上。
 - `now`：把计时停在一个时刻，截图和测试时用。
 - `faces`：有自己样子的人怎么画。参与者带上 `face`，这个函数按给的大小画整张脸，标题、消息、列表和选人的名单都用它；没有 `face` 的仍是字母方块。
 

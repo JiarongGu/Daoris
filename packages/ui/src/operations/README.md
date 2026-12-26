@@ -11,7 +11,7 @@ import "@daoris/ui/style.css";
   onPause={(run, when) => host.pause(run, when)} onStop={(run) => host.stop(run)} />
 ```
 
-示例（`Demo.tsx`）里的人、额度和进度都是编的，只活在那一页里，不连接任何服务。`demo/host.ts` 是一个假宿主，形状和真的一样：换成真的，只换那一个文件。
+故事里的人、额度和进度都是编的，只活在那一页里，不连接任何服务。`demo/host.ts` 是一个假宿主，形状和真的一样：换成真的，只换那一个文件。
 
 ## 通用约定
 
@@ -26,16 +26,14 @@ import "@daoris/ui/style.css";
 
 ### OperationsProvider
 
-不包也能用：中文、本机时区、本机的钟。
+不包也能用：本机时区、本机的钟。
 
 | 属性 | 说明 |
 | --- | --- |
-| `locale` | `zh` 开头用中文，其余用英文 |
-| `words` | 逐组替换说法，没给的保持原样 |
 | `zone` | 显示时刻用的时区。定时工作各有自己的时区，不受影响 |
 | `now` | 把所有的钟停在这一刻，用于截图和测试 |
 
-`operationsChinese`、`operationsEnglish` 是两份完整的词表，`useOperationsSettings()` 读当前设置。
+语言和说法由基础层的 `WordsProvider` 给，词表是 `operationsWords`。`useOperationsSettings()` 读当前设置。
 
 ## 运行
 
@@ -56,7 +54,7 @@ import "@daoris/ui/style.css";
 | `RunRow` | 列表里的一行，单独拿出来用 |
 | `RunCounts` | 四组各有几个，按一下就筛选 |
 | `RunHeader` | 一次运行的头：标题可就地改名、处境、谁、在哪、用时、改动、花费、操作 |
-| `RunControls` | 只要操作按钮。`look="compact"` 只有图标 |
+| `RunControls` | 只要操作按钮。`variant="compact"` 只有图标 |
 | `RunNotice` | 被什么拦住、出了什么错；知道何时恢复就倒数 |
 | `PhaseMark` `PhaseTag` | 处境的记号。形状各不相同，不靠颜色也分得清 |
 | `StageTrack` | 这次运行分几段、各段的结局和用时 |
@@ -91,7 +89,7 @@ import "@daoris/ui/style.css";
 | `TakeoverBar` | 这件活现在在谁手里：`asked` 请你来、`mine` 你在做、`elsewhere` 别处在做、`returning` 正在交还 |
 | `GiveBackDialog` | 交还时写清楚你做了什么、接下来让它怎样 |
 
-搬家没成时，活还在原处，对话框会这样说。`RunHeader` 用在细节栏里时，若旁边已有 `TakeoverBar` 或 `RecoveryPanel`，把 `hold` 或 `problem` 去掉再传，同一句话就不会说两遍。
+搬家没成时，活还在原处，对话框会这样说。`RunHeader` 用在细节栏里时，若旁边已有 `TakeoverBar` 或 `RecoveryPanel`，把 `hold` 或 `error` 去掉再传，同一句话就不会说两遍。
 
 ## 定时
 

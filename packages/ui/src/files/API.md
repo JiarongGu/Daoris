@@ -60,7 +60,7 @@ const { FileView } = Files;
 
 ## 受控与不受控
 
-`selectedIds`、`renamingId`、`columnWidths`、`expandedIds`、`collapsed`、`filter`、`decisions`、`comparing` 都是传了就听外面的，不传就自己记，并各有对应的变化事件。大多数还有 `default…`，用来给初值。
+`selected`、`renamingId`、`columnWidths`、`open`、`collapsed`、`filter`、`decisions` 都是传了就听外面的，不传就自己记，并各有对应的变化事件。大多数还有 `default…`，用来给初值。
 
 ## FileView
 
@@ -68,7 +68,7 @@ const { FileView } = Files;
 |---|---|
 |`onOpen(entries, { alternate })`|双击、回车、中键。按着 Ctrl 或用中键时 `alternate` 为真|
 |`onPreview(entry)`|空格。不传时空格用来勾选|
-|`onSelectionChange(ids)`|选择变了，按画面先后排列|
+|`onSelectedChange(ids)`|选择变了，按画面先后排列|
 |`onRename(entry, name)`|名字已经查过：不空、没有非法字符、不重名。用 `validateName` 换成自己的规则|
 |`onDelete(entries, { permanent })`|Delete。按着 Shift 时 `permanent` 为真|
 |`onClipboard({ action, ids })`|复制、剪切、粘贴。剪切后把 `ids` 传回 `cutIds`，会画淡|
@@ -109,7 +109,7 @@ const { FileView } = Files;
 
 `mode` 是 `open`、`open-many`、`folder` 或 `save`。应用给 `path` 和当前文件夹的 `entries`，在 `onNavigate` 里换内容。筛选、选中、名字检查和“要不要替换”都由选择器处理。
 
-`onConfirm` 送出 `{ entries, folderId, name, filterId, overwrite }`。`name` 只在另存时有，已经按所选格式补好扩展名；`overwrite` 为真表示人已经同意替换。确定之后应用设 `busy`，出错写进 `problem`，成功再把 `open` 设为假。默认是弹窗，关闭后焦点回到原来的按钮；`inline` 直接画在页面里。
+`onConfirm` 送出 `{ entries, folderId, name, filterId, overwrite }`。`name` 只在另存时有，已经按所选格式补好扩展名；`overwrite` 为真表示人已经同意替换。确定之后应用设 `busy`，出错写进 `error`，成功再把 `open` 设为假。默认是弹窗，关闭后焦点回到原来的按钮；`inline` 直接画在页面里。
 
 ## 素材排序
 

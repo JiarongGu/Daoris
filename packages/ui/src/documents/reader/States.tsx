@@ -32,9 +32,9 @@ export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>,
   kind: DocumentStateKind;
   /** 换掉默认的话。说清楚是哪一篇、为什么。 */
   title?: ReactNode;
-  text?: ReactNode;
+  description?: ReactNode;
   /** 失败的原文，收在“原因”里，能选中复制。 */
-  description?: string | undefined;
+  detail?: string | undefined;
   onRetry?: (() => unknown) | undefined;
   actions?: ReactNode;
 }
@@ -42,7 +42,7 @@ export interface DocumentStateProps extends Omit<HTMLAttributes<HTMLDivElement>,
 const stateIcons: Record<DocumentStateKind, IconName> = { empty: "fileText", failed: "alert", missing: "search", denied: "lock", unsupported: "file" };
 
 /** 没有文章可看时说明是哪一种情况，以及能做什么。 */
-export function DocumentState({ kind, title, text, description, onRetry, actions, className, ref, ...rest }: DocumentStateProps) {
+export function DocumentState({ kind, title, description: text, detail: description, onRetry, actions, className, ref, ...rest }: DocumentStateProps) {
   const words = useDocumentWords();
   const common = useWords();
   const said: Record<DocumentStateKind, [string, string]> = {

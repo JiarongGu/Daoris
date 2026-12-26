@@ -49,7 +49,7 @@ function NewProject() {
 |可增减、可排序的几行|`ListEditor`、`KeyValueEditor`、`ConditionEditor`|
 |带格式的正文|`RichEditor`，只看用 `RichText`|
 |带文件|`AttachmentEditor`|
-|给助手或同事发消息|`Composer`|
+|给助手或同事发消息|`prompt` 组的 `PromptComposer`|
 |从一列东西里选中几项做事|`SelectableList`；两栏来回挪用 `TransferList`|
 
 日期与时间在 `calendar` 目录。
@@ -86,26 +86,26 @@ function NewProject() {
 ## 全局设置
 
 ```tsx
-<FormsProvider words={Forms.en} locale="en" size="sm">…</FormsProvider>
+<FormsProvider size="sm">…</FormsProvider>
 ```
 
-`words` 可以只写要改的几句，其余沿用外层。默认是中文，`zh` 和 `en` 两套文字都导出。规则的默认说明是中文参数，换语言时在规则里传自己的说明。
+语言和说法由基础层的 `WordsProvider` 给，词表是 `formsWords`。规则的默认说明也在里面。
 
 ## Field
 
 |属性|说明|
 |---|---|
 |`label`、`description`|标签，和填之前要知道的一句|
-|`hint`|控件下面的提示；有错误时让位|
+|`help`|控件下面的提示；有错误时让位|
 |`error`|一句或几句。有错误时边框变红，读屏会念|
 |`warning`、`success`|提醒与通过，不挡提交|
 |`required`、`optional`|星号，或“选填”|
 |`busy`|提示行改成“正在检查…”|
-|`action`|标签右侧的链接或按钮|
+|`actions`|标签右侧的链接或按钮|
 |`layout`|`stack` 上下排，`row` 左右排；窄了自动变回上下排|
 |`group`|里面是一组控件时写上，标签不再指向单个输入|
 
-`FieldGroup` 是一段表单：`title`、`description`、`action`、`columns`（1 到 3，放不下自动减少）、`disabled`（整组停用）。
+`FieldGroup` 是一段表单：`title`、`description`、`actions`、`columns`（1 到 3，放不下自动减少）、`disabled`（整组停用）。
 
 ## 表单
 
@@ -134,7 +134,7 @@ function NewProject() {
 
 ### 规则
 
-`required`、`minLength`、`maxLength`、`minItems`、`maxItems`、`between`、`pattern`、`email`、`webAddress`、`sameAs`。最后一个参数都是说明文字。除 `required` 外，空着时都放行。
+`required`、`minLength`、`maxLength`、`minItems`、`maxItems`、`between`、`pattern`、`email`、`webAddress`、`sameAs`。最后一个参数是自己的说明，不给就用词表里的。除 `required` 外，空着时都放行。
 
 - `advise(规则)`：改成提醒，不挡提交。
 - `when((values) => 条件, 规则)`：满足条件才检查。
@@ -199,7 +199,7 @@ interface Option {
 
 |组件|要点|
 |---|---|
-|`Select`|`searchable`、`clearable`、`onCreate`、`footer`、`renderValue`。`look="quiet"` 是工具条里的小样子|
+|`Select`|`searchable`、`clearable`、`onCreate`、`footer`、`renderValue`。`variant="quiet"` 是工具条里的小样子|
 |`MultiSelect`|`max` 最多几个，`visible` 最多显示几个（其余写成“另有 3 项”），`bulk` 加上全选|
 |`Combobox`|值就是文字本身，选项只是建议|
 |`TokenField`|`splitOn` 决定哪些字符断开，`tidy` 整理，`check` 拦下不合格的。可以一次粘贴多个，双击改字|

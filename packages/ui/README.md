@@ -2,7 +2,7 @@
 
 一个独立的 React 19 组件库，只管显示：数据从属性进来，人做了什么从事件出去。不启动桌面，不连服务、账号或模型。文档的结构和 Markdown 的读法来自同一仓库的 `@daoris/documents`，它没有依赖，也不含 React。
 
-颜色、字、间距、命名、状态怎么定，见 [DESIGN.md](DESIGN.md)。
+颜色、字、间距、分层、命名、状态怎么定，见 [DESIGN.md](DESIGN.md)。加东西之前先看它的第五节，多半已经有了。
 
 ## 看和改
 
@@ -10,8 +10,8 @@
 
 |命令|做什么|
 |---|---|
-|`npm run dev`|打开 Storybook，地址是 `http://localhost:6006`。工具栏能切日夜、疏密和字号，每个组件的属性表从类型里读|
-|`npm test`|跑测试。每条故事都在无头浏览器里画一遍，写了 `play` 的按人的操作走一遍；纯计算的测试在 `tests/`|
+|`npm run dev`|打开 Storybook，地址是 `http://localhost:6006`。目录按原子、分子、组织、页面排，先看“原子/总页”和“分子/总页”。工具栏能切日夜、疏密、字号和中英文，属性表从类型里读|
+|`npm test`|跑测试。每条故事都在无头浏览器里画一遍，写了 `play` 的按人的操作走一遍；取值、文案这类规矩和纯计算的测试在 `tests/`|
 |`npm run typecheck`|检查库、故事和测试|
 |`npm run storybook`|把 Storybook 写成静态网页，放在 `site/`|
 |`npm run build`|生成 ES 模块、样式和类型声明到 `dist/`。先构建文档包：`npm run build -w @daoris/documents`|
@@ -35,12 +35,13 @@ export function Extensions({ items, onAction }: Preferences.ExtensionCatalogProp
 }
 ```
 
-根上的 `data-theme` 取 `light` 或 `dark`，不写就跟随系统。每组也有自己的入口，如 `import { ExtensionCard } from "@daoris/ui/preferences"`，样式仍引 `@daoris/ui/style.css`。
+根上的 `data-theme` 取 `light` 或 `dark`，不写就跟随系统。语言和要换的说法用 `Foundation.WordsProvider` 给，不写是中文。每组也有自己的入口，如 `import { ExtensionCard } from "@daoris/ui/preferences"`，样式仍引 `@daoris/ui/style.css`。
 
 ## 目录
 
 |在哪|是什么|
 |---|---|
-|`src/<组>/`|一组组件。`index.ts` 是公开的部分，`<组>.stories.tsx` 是故事，`demo/` 是故事用的假数据和画面，同目录的 Markdown 是用法|
+|`src/<组>/`|一组组件。`index.ts` 是公开的部分，`<组>.stories.tsx` 是故事，`behaviour.stories.tsx` 是按人的操作走的测试，`demo/` 是故事用的假数据和画面，同目录的 Markdown 是用法|
+|`pages/overview/`|原子和分子的总页，和组织的行为测试|
 |`pages/desk/`|“工作中的会话”，把组织摆成一屏，数据是假的。桌面窗口先放这个|
 |`tests/`|不用浏览器的测试|

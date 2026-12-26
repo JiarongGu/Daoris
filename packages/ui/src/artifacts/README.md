@@ -94,7 +94,7 @@ function Page({ artifact }: { artifact: Artifact }) {
 // 源代码：高亮、折叠、查找来自 developer。不给 render 时是带行号的纯文本。
 <SourcePane files={files} render={(file, { wrap, selected, onSelectLines }) => (
   <Developer.CodeView value={file.text} path={file.path} variant="bare" toolbar={false} wrap={wrap}
-    selection={selected ?? null} onSelectionChange={(range) => onSelectLines(range ?? undefined)} />
+    selected={selected ? [selected] : []} onSelectedChange={([range]) => onSelectLines(range)} />
 )} />
 
 // 比较：逐行改动来自 developer；给了 renderVersion 才有并排和叠看。
@@ -163,10 +163,10 @@ const [selection, clear] = useTextSelection(box);
 
 - 选文字：自己画的内容用 `useTextSelection`；预览页里的由 `PreviewFrame` 报 `select` 事件。写要求时，选区不会因为焦点移进输入框而丢掉。
 - 点元素：`PreviewFrame` 的 `picking` 打开后，移动描边，点下去报 `pick`，页面自己不响应。
-- 框一块：`AreaPicker` 盖在内容上，`onPick` 给出 `Area`。
-- 几行代码：`SourcePane` 的 `onSelectionChange` 与 `selectionActions`。
+- 框一块：`AreaPicker` 盖在内容上，`onSelect` 给出 `Area`。
+- 几行代码：`SourcePane` 的 `onSelectedChange` 与 `selectionActions`。
 
-`RevisionComposer` 在 `working` 时仍能写，发出去的由应用排队。看旧版本时给 `disabledReason`，写明为什么不能改。
+`RevisionComposer` 在 `busy` 时仍能写，发出去的由应用排队。看旧版本时给 `disabledReason`，写明为什么不能改。
 
 批注的位置：把 `{ 批注 id: 选择器 }` 给 `PreviewFrame` 的 `marks`，它在滚动、改大小、内容变化时报 `areas`；再把 `areas` 交给 `AnnotationLayer`。元素没了，那一项是 `undefined`，图钉不画，这时可以把批注标成 `lost`。不是网页的内容，直接用 `target.area`。
 
@@ -244,7 +244,7 @@ await window.hostApp.call("storage.set", { key: "books", value: "[]" });
   renderSlide={(slide, { mode }) => <div style={{ padding: 72, fontSize: 32 }}>{pages[slide.id]}</div>} />
 ```
 
-`overlay(slide)` 盖在当前页上，可以放批注或 `AreaPicker`。一页没做成时给它 `status: "failed"` 和 `problem`，别的页不受影响。`presenter` 让放映多一个讲者视图：下一页、备注、用时。
+`overlay(slide)` 盖在当前页上，可以放批注或 `AreaPicker`。一页没做成时给它 `status: "failed"` 和 `error`，别的页不受影响。`presenter` 让放映多一个讲者视图：下一页、备注、用时。
 
 ## 浏览器
 
@@ -286,13 +286,15 @@ await window.hostApp.call("storage.set", { key: "books", value: "[]" });
 默认中文，不用包任何东西。换语言、改几句话、登记自己的种类：
 
 ```tsx
-<ArtifactsProvider words={englishArtifacts} kinds={{ recipe: { label: "Recipe", icon: "book" } }}>…</ArtifactsProvider>
+<Foundation.WordsProvider locale="en" changes={[Foundation.changeWords(Artifacts.artifactWords, { undo: "Take back" })]}>
+  <Artifacts.ArtifactsProvider kinds={{ recipe: { label: "Recipe", icon: "book" } }}>…</Artifacts.ArtifactsProvider>
+</Foundation.WordsProvider>
 ```
 
-`words` 可以只写要改的几句，其余沿用外层。`ArtifactKind` 可以是任意字符串，没登记的用通用图标。换语言会让 `html` 预览重新载入，因为元素的叫法写在页面里。
+`changes` 里只写要改的几句，其余不变。`ArtifactKind` 可以是任意字符串，没登记的用通用图标。换语言会让 `html` 预览重新载入，因为元素的叫法写在页面里。
 
 颜色、圆角、字体都取 `--du-*` 变量，根节点的 `data-theme` 取 `light` 或 `dark`。预览页的底色固定是白的，深色由页面自己决定。系统设了减少动态效果时，循环的动画和平滑滚动会停掉。
 
 ## 示例
 
-`Demo.tsx` 有六块：工作台、产物库与模板、幻灯片、浏览器、应用与权限、各种情形。全部是本地内容，不联网，也不连接模型：“助手”的修改是几条写好的本地规则，网站和付款也是假的。底部一行显示最近一次回调。“情形”可以切到生成中、失败、停下、被拦下。示例用本地段落展示正文，版本变动的计数和逐行对比都使用开发组件中的 `diffText` 和 `DiffView`。
+故事有六条：工作台、产物库与模板、幻灯片、浏览器、应用与权限、各种情形。全部是本地内容，不联网，也不连接模型：“助手”的修改是几条写好的本地规则，网站和付款也是假的。“情形”可以切到生成中、失败、停下、被拦下。示例用本地段落展示正文，版本变动的计数和逐行对比都使用开发组件中的 `diffText` 和 `DiffView`。

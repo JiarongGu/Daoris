@@ -33,13 +33,13 @@ function App() {
 |快捷键|写成 `"Mod+K"`，`Mod` 在 Mac 是 ⌘，其他系统是 Ctrl。空格隔开表示先后两段：`"Mod+M S"`。|
 |输入法|组字时的回车、方向键和 Esc 归输入法，组件不处理。|
 |查找|筛选、按字母跳转、命令面板都认拼音首字母：`zlg` 找到「整理稿」。|
-|没有加载、空、失败|`Tree` 与 `List` 用同一组属性：`loading`、`empty`、`problem` 加 `onRetry`。|
+|没有加载、空、失败|`Tree` 与 `List` 用同一组属性：`loading`、`empty`、`error` 加 `onRetry`。|
 
 ```tsx
-<NavigationProvider size="sm" labels={{ close: "关掉" }} container={layerRoot}>…</NavigationProvider>
+<NavigationProvider size="sm" container={layerRoot}>…</NavigationProvider>
 ```
 
-`labels` 只需写要换的几句；整套英文是 `labels={enLabels}`。`container` 决定浮层放在哪个元素里，默认是 `document.body`。
+语言和说法由基础层的 `WordsProvider` 给，词表是 `navigationWords`。`container` 决定浮层放在哪个元素里，默认是 `document.body`。
 
 ## 窗口
 
@@ -119,11 +119,11 @@ function App() {
 
 - 树不改你的数据，只说要改什么。`moveNodes`、`changeNode`、`removeNodes`、`findNode`、`pathTo`、`filterTree` 是配套的函数。
 - `branch: true` 而没有 `children` 的节点，在展开时调用 `loadChildren`。失败的留在原处，可以重试；重新读取或树离开页面时，旧的 `signal` 会中止。
-- `ticked` 只记末端节点，上级是全选、半选还是未选由它算出来。它与 `selected` 互不影响。
+- `checked` 只记末端节点，上级是全选、半选还是未选由它算出来。它与 `selected` 互不影响。
 - 菜单里 `id: "rename"` 又没写 `onSelect` 的那一项，点了就直接在原处改名。
 - `fixed` 的节点不能改名和移动，`disabled` 的不能选。`canMove` 可以再收紧能放的地方。
 - 行多时只画看得见的，数量不用自己限制。
-- 列表项的左侧用 `leading`，可以放任何元素；整行自绘用 `render`，并给一个大致的 `rowHeight`。
+- 列表项的左侧用 `start`，可以放任何元素；整行自绘用 `render`，并给一个大致的 `rowHeight`。
 - `hasMore` 为真时，快滚到末尾会调用一次 `onLoadMore`；失败时给 `moreProblem`，不会自动重复请求。
 - `List` 的 `onReorder` 在筛选或分组时不生效，那时看到的不是完整次序。
 - 用 `ref` 调用 `reveal(id)` 会展开上级、滚到看得见并设为当前行。

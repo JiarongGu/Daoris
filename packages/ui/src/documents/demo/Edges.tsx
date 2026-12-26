@@ -29,7 +29,7 @@ export function Edges() {
   const lost = annotations.find((annotation) => annotation.id === "note-lost");
   const retry = () => new Promise<void>((resolve) => { setTimeout(() => { resolve(); setShown("short"); }, 900); });
   const state = shown === "loading" || shown === "short" || shown === "empty" ? undefined : (
-    <DocumentState kind={shown} description={shown === "failed" ? "EBUSY: 搬迁说明.md 正被另一个程序占用" : undefined} onRetry={shown === "failed" ? retry : undefined}
+    <DocumentState kind={shown} detail={shown === "failed" ? "EBUSY: 搬迁说明.md 正被另一个程序占用" : undefined} onRetry={shown === "failed" ? retry : undefined}
       actions={shown === "denied" ? <Button size="sm" onClick={() => report("已向店长申请权限")}>申请权限</Button> : shown === "unsupported" ? <Button size="sm" icon="external" onClick={() => report("用其他应用打开")}>用其他应用打开</Button> : undefined} />
   );
   return (

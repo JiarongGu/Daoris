@@ -67,7 +67,7 @@ const deck = Media.useMediaDeck();
 - **还没准备好**：`src` 不给。图片、播放器都会保持等待的样子；`Picture` 可以带 `progress`。
 - **坏了**：各组件自己说明并给出重试。
 - **空**：`Album`、`Transcript`、`MarkerList`、`AssetPreview` 都有默认的一句话，用 `empty` 替换。
-- **素材**：`status` 取 `ready`、`loading`、`uploading`、`failed`、`missing`，`problem` 写给人看的原因。
+- **素材**：`status` 取 `ready`、`loading`、`uploading`、`failed`、`missing`，`error` 写给人看的原因。
 
 ## 用之前要知道
 
@@ -75,7 +75,7 @@ const deck = Media.useMediaDeck();
 - `ZoomPane` 默认要按住 Ctrl 才用滚轮缩放，免得页面滚不动。整块地方都用来看图时，设 `wheel="zoom"`。
 - `Album` 不给 `height` 时随内容变高，全部画出。几百张以上请给 `height`，它会自己滚动，只画看得见的。
 - 裁剪结果的坐标是转过九十度之后的图上的像素。`renderCrop` 从别的网站取图时，对方要允许跨域读取，否则会失败并提示。
-- `Cropper` 默认留一圈边，框住大部分画面。编辑已有图片时加 `whole`，开始和重置都是整张；再给 `onKeep`，原样没动时就不重新生成。放在弹窗里、直接收文件内容的是 Forms 的 `ImageEditor`，它的文字也由 `MediaWordsProvider` 换。
+- `Cropper` 默认留一圈边，框住大部分画面。编辑已有图片时加 `whole`，开始和重置都是整张；再给 `onKeep`，原样没动时就不重新生成。放在弹窗里、直接收文件内容的是 Forms 的 `ImageEditor`，它的文字也在 `mediaWords` 里。
 - 手里是 `Blob` 不是地址时，用 `useObjectUrl` 换成能放进 `src` 的地址，换掉或离开时自己释放。
 - 波形的峰值由宿主给。拿到文件内容后，`decodePeaks(data)` 解码并取峰值；已经有采样时用 `peaksFrom(channels)`。解码后的声音比文件大十倍以上，长录音请提前算好。
 - 用了内容安全策略时，本地文件需要在 `img-src`、`media-src` 里允许 `blob:`。
@@ -85,11 +85,10 @@ const deck = Media.useMediaDeck();
 
 ## 文案
 
-默认中文。换英文或改个别句子：
+默认中文。语言和改几句话都由基础层的 `WordsProvider` 给：
 
 ```tsx
-<Media.MediaWordsProvider words={Media.mediaEnglish}>…</Media.MediaWordsProvider>
-<Media.MediaWordsProvider words={{ albumEmpty: "这趟还没拍照片" }}>…</Media.MediaWordsProvider>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Media.mediaWords, { albumEmpty: "这趟还没拍照片" })]}>…</Foundation.WordsProvider>
 ```
 
 ## 样式

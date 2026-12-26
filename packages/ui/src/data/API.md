@@ -23,7 +23,7 @@ const columns: Data.DataColumn<Task>[] = [
 - 选中、展开、视图、路径这类状态，给值就由外面管，不给就自己管。
 - `null` 是没有数据，画成断开、空格子或 `–`，不会当成零。
 - 数字怎么写由 `format` 决定；不给就按当前语言写。
-- 点得开的东西叫 `onXxxOpen`。没给这个回调，它就不会显示成能点的样子。
+- 点得开的东西有自己的事件，例如 `onRowOpen`。没给，它就不会显示成能点的样子。
 
 ## 表格
 
@@ -34,7 +34,7 @@ const columns: Data.DataColumn<Task>[] = [
 |`BulkBar`|勾选之后浮在表格底部的批量操作，`count` 为 0 时不出现。|
 |`DataPager`|分页。`page` 从 1 开始。|
 |`StatusCell` `TitleCell` `BarCell` `TagsCell`|四种常见格子。|
-|`toCsv` `downloadCsv`|导出。以 `=`、`+`、`-`、`@` 开头的文字会先处理，表格软件不会当公式执行。|
+|`toCsv`|把表格写成 CSV 文字，存成文件由宿主做。以 `=`、`+`、`-`、`@` 开头的文字会先处理，表格软件不会当公式执行。|
 
 ### 列
 
@@ -210,10 +210,10 @@ const { enter } = useDrillStage();
 |`formatDate`|`date` `day` `weekday` `month` `time` `second` `minute` `full`|
 |`dayKey` `addDays`|本地日期键 `2026-12-22`；加减整天，跨夏令时也对|
 
-界面用词默认跟随外层语言，内置中文 `dataChinese` 和英文 `dataEnglish`。只想换几个词时：
+界面用词跟随外层语言，词表是 `dataWords`。只想换几个词时：
 
 ```tsx
-<DataWordsProvider words={{ empty: "这里还没有任务" }}>…</DataWordsProvider>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Data.dataWords, { empty: "这里还没有任务" })]}>…</Foundation.WordsProvider>
 ```
 
 ## 限度

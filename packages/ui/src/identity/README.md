@@ -11,7 +11,7 @@ import "@daoris/ui/style.css";
 <Identity.SignInDialog open={open} onOpenChange={setOpen} provider={provider} attempt={attempt} {...host.signIn} />
 ```
 
-示例（`Demo.tsx`）里的人、厂家和密钥都是编的，不登录、不联网、不打开网页。`demo/host.ts` 是一个假宿主，形状和真的一样，换成真的只换那一个文件。
+故事里的人、厂家和密钥都是编的，不登录、不联网、不打开网页。`demo/host.ts` 是一个假宿主，形状和真的一样，换成真的只换那一个文件。
 
 ## 和别的组怎么分
 
@@ -37,16 +37,14 @@ import "@daoris/ui/style.css";
 
 ### AccessProvider
 
-不包也能用：中文、不遮挡、本机的钟。
+不包也能用：不遮挡、本机的钟。
 
 | 属性 | 说明 |
 | --- | --- |
-| `locale` | `zh` 开头用中文，其余用英文 |
-| `words` | 逐组替换说法，没给的保持原样。`zh`、`en` 是两份完整的词表 |
 | `conceal` | 遮住邮箱、手机号，按一下只露这一个。录屏时用 |
 | `now` | 把所有的钟停在这一刻，用于截图和测试 |
 
-日期和“几分钟前”由基础层来写。换语言时，外面还要包 Foundation 的 `WordsProvider`。
+语言和说法由基础层的 `WordsProvider` 给，词表是 `accessWords`。
 
 ## 处境
 

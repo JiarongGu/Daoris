@@ -15,7 +15,7 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 </ThemeProvider>
 ```
 
-库内其他目录直接引用文件，例如 `../foundation/button.tsx`，不要绕到自己的总入口。
+库内其他目录直接引用文件，例如 `../foundation/Button.tsx`，不要绕到自己的总入口。
 
 ## 变量
 
@@ -88,11 +88,12 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 
 ## 身份、状态、信息
 
-- `Avatar` `AvatarGroup`：人用 `circle`，智能体与项目用 `square`。同名同色，图片坏了退回文字。旁边已有名字时加 `decorative`。`hue` 除了 1 到 8，还有 `ink`（墨底反白）与 `neutral`（灰底，给系统）；`badge` 是右下角的小记号。`AvatarGroup` 的 `more` 可以把 +N 换成自己的按钮。叠放的描边取 `--du-behind`，放在别的底上时改它。
+- `Avatar` `AvatarGroup`：`kind` 说明是谁，人是圆的，智能体与小组是方的；应用和项目自己写 `shape="square"`。同名同色，图片坏了退回文字。旁边已有名字时加 `decorative`。`hue` 除了 1 到 8，还有 `ink`（墨底反白）与 `neutral`（灰底，给系统）；`badge` 是右下角的小记号。`AvatarGroup` 的 `more` 可以把 +N 换成自己的按钮。叠放的描边取 `--du-behind`，放在别的底上时改它。
 - `StateMark`：`draft` `queued` `running` `waiting` `paused` `done` `failed` `cancelled`，形状各不相同。别处要画同样的状态从 `stateLook` 取。
 - `Badge` 说明是什么，不能点；`Tag` 可以点选、可以移除；`Counter` 为零时不显示；`StatusDot` 单独出现时必须有 `label`。
 - `Card`：给 `onPress` 或 `href` 后整张可点，`title` 必须有，它才是真正的按钮。`actions` 仍然单独可点。
-- `Facts` 名字与值，`Stat` 一个要紧的数字，`Timestamp` 时刻，`Duration` 用时。
+- `Facts` 名字与值，`columns` 分几列，`layout="stack"` 名字在值上面。`Stat` 一个要紧的数字，`Timestamp` 时刻，`Duration` 用时，`ChangeCount` 增减了几行。
+- `Person` 头像、名字和说明排成一行。`PickedBar` 是选中几项之后出现的一条，`floating` 时浮在内容上面。
 - `Disclosure` `DisclosureGroup` `Collapse`：收起的内容不会被键盘走到。
 
 ## 反馈
@@ -107,7 +108,7 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 
 ## 语言
 
-组件自己说的话都在 `Words` 里，默认 `chinese`，另有 `english`。用 `<WordsProvider words={english}>` 整套替换，或只覆盖几句。日期与相对时间跟着其中的 `locale`。
+整个库只有一个 `WordsProvider`。`locale` 以 `zh` 开头用中文，其余用英文，日期、数字和相对时间也跟着它。每一组的话是一张中英对照的表，例如 `commonWords`、`formsWords`；要换几句，写 `changes={[changeWords(commonWords, { more: "还有" })]}`。组件里用 `useTable(表)` 取，不要把话写在代码里。
 
 ## 给其他目录的工具
 
@@ -123,11 +124,13 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 - `focus.ts`：能停焦点的元素、Tab 转圈、方向键走到第几项、是不是正在打字。
 - `search.ts`：折叠写法、拼音首字母、键入定位。
 - `float.ts`：浮在页面上的一块。各目录的面板用 `useFloat`，菜单用 `useMenuFloat`；菜单的内容画在别人的浮层里时，只取 `useMenuKeys`。
+- `drag.ts`、`reorder.ts` 和 `Grip.tsx`：拖动、列表调先后和它的把手，键盘、鼠标、手指都算好了。
+- `virtual.ts`：只画看得见的行。
 - `modal.ts`：`useModal`，原生 `dialog` 的打开、关闭与焦点。
-- `segments.tsx`：`Segments`，几个里选一个。各目录只给自己的类名和尺寸。要随表单提交的用 `forms` 的 `Segmented`。
+- `Segments.tsx`：`Segments`，几个里选一个。各目录只给自己的类名和尺寸。要随表单提交的用 `forms` 的 `Segmented`。
 - `place.ts` 与 `layers.ts`：放哪里、跟着锚点走、全库排一队。上面两样已经用了它们；不是浮层却要用 Escape 的，例如拖动，用 `enterLayer` 排进来，Escape 才会一次只退一步。
 - `slot.ts`：`mergeProps`、`useSlot`，把行为套到调用处自己的元素上，两边的处理函数、类名、说明都保留。
-- `shortcut.tsx`：`describeShortcut` 换成当前系统的写法，`ariaShortcut` 给 `aria-keyshortcuts`。
+- `Shortcut.tsx`：`describeShortcut` 换成当前系统的写法，`ariaShortcut` 给 `aria-keyshortcuts`。
 - 只给读屏听的字用 `VisuallyHidden` 或类名 `du-foundation-hidden`，各目录不要再写一份。
 - `utils.ts`：`cx`、`clamp`、`isComposing`、`commandKey`、`newId`、`moveItem`、`reasonOf`、`writeClipboard`、`scrollerOf` 等。
 

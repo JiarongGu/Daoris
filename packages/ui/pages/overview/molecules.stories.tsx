@@ -6,7 +6,7 @@ import { ParticipantMark, ParticipantName } from "../../src/conversation/index.t
 import { StateMark as RunStateMark } from "../../src/conversation/parts/StateMark.tsx";
 import { Byline } from "../../src/documents/annotate/Comments.tsx";
 import { Checkbox, Combobox, Field, InlineEdit, MultiSelect, NumberField, PasswordField, RadioGroup, SearchField, Segmented, Select, Switch, TextArea, TextField, TokenField } from "../../src/forms/index.ts";
-import { Banner, Button, Callout, Card, Disclosure, Empty, ErrorState, Facts, InlineMessage, Person, SectionHead, SkeletonRows, Stat, StateMark, Surface, type Tone, type WorkState } from "../../src/foundation/index.ts";
+import { Banner, Button, Callout, Card, Disclosure, Empty, ErrorState, Facts, InlineMessage, Person, PickedBar, SectionHead, SkeletonRows, Stat, StateMark, Surface, type Tone, type WorkState } from "../../src/foundation/index.ts";
 import { LinkStatus } from "../../src/identity/index.ts";
 import { Breadcrumbs, Menu, MenuButton, Pagination, Steps, TabStrip, type MenuEntryList } from "../../src/navigation/index.ts";
 import { PhaseMark, PhaseTag } from "../../src/operations/index.ts";
@@ -98,6 +98,7 @@ export const Molecules = {
         ["一段的开头", <div style={{ flex: 1 }}><SectionHead icon="folder" title="资料" description="项目里的每次对话都能用。" actions={<Button size="sm">添加</Button>} /></div>],
         ["改名字", <><InlineEdit value="春季计划" label="名字" onCommit={nothing} /><InlineEdit value="春季计划" label="名字" editing onCommit={nothing} /></>],
         ["事实", <Facts style={{ width: 300 }} items={[{ term: "状态", value: <StateMark state="done" /> }, { term: "位置", value: "资料/春季", copy: true }]} />],
+        ["选中几项之后", <><PickedBar style={{ width: 380 }} text="已选 3 项" onClear={nothing}><Button size="sm" variant="ghost">移动</Button><Button size="sm" variant="ghost" tone="danger">删除</Button></PickedBar><PickedBar floating text="已选 3 项" onClear={nothing}><Button size="sm" variant="ghost">归档</Button></PickedBar></>],
         ["数字", <><Stat label="完成的任务" value="128" change="12%" trend="up" tone="success" /><Stat label="失败" value="4" change="2" trend="up" tone="danger" /></>],
       ]} />
     </div>

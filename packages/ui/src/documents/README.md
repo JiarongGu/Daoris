@@ -46,14 +46,14 @@ const content = useMemo(() => parseMarkdown(text), [text]);
 
 - `content`：不给就显示占位；给了空的，说明还没有内容。
 - `state`：代替正文，例如 `<DocumentState kind="denied" />`。
-- `header` 篇首，`notice` 正文上方的一行，`leading` 与 `actions` 是工具条两端。
+- `header` 篇首，`notice` 正文上方的一行，`start` 与 `actions` 是工具条两端。
 - `me`：正在读的人。只有自己的话能改能删。
 - `onAnnotate(draft)`：`draft.text` 有字是批注，没有就是划线。给了它才能划线、写批注。
 - `onSuggest(draft)`、`revisions`、`review`：校阅。见下文。
 - `onQuote`、`selectionActions`：选中文字后的其他动作。
-- `activeMark` 与 `onActiveMarkChange`：正在看的一条，没有是 `null`。
+- `currentMark` 与 `onCurrentMarkChange`：正在看的一条，没有是 `null`。
 - `preferences` 与 `onPreferencesChange`：字号、字体、行宽、行距、段首空格、两端对齐、滚动或翻页。存下来，下次原样给回。
-- `article`：交给正文的其余设置，例如 `numbered`、`parts`、`onLink`、`onTask`、`onImage`、`onHeadingLink`。
+- `article`：交给正文的其余设置，例如 `numbered`、`parts`、`onOpenLink`、`onTask`、`onImage`、`onHeadingLink`。
 - `shortcuts`：默认焦点在阅读器里才有效；整个窗口只有它时写 `"page"`。
 
 凡是返回 Promise 的动作都会等。失败时字留在输入框里，并说一声没有发出去。
@@ -186,15 +186,15 @@ const find = useFind(root);
 ## 状态
 
 - `DocumentSkeleton`：正在打开。很快就好时不闪。
-- `DocumentState`：`empty` `failed` `missing` `denied` `unsupported`，可换标题、说明，`detail` 放失败原文，`onRetry` 给重试。
+- `DocumentState`：`empty` `failed` `missing` `denied` `unsupported`，`title` 和 `description` 换掉默认的话，`detail` 放失败原文，`onRetry` 给重试。
 - `DocumentNotice`：正文上方的一行，例如有新版本。不替读者换内容。
 
 ## 换文案
 
-默认中文，英文是 `documentEnglish`。`DocumentWordsProvider` 可以整套换，也可以只换几句；“复制”“关闭”等共用的话在基础层的词表里。
+默认中文。语言和改几句话都由基础层的 `WordsProvider` 给，词表是 `documentWords`；“复制”“关闭”等共用的话在 `commonWords`。
 
 ```tsx
-<DocumentWordsProvider words={{ comment: "旁批", comments: "旁批" }}>…</DocumentWordsProvider>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Documents.documentWords, { comment: "旁批", comments: "旁批" })]}>…</Foundation.WordsProvider>
 ```
 
 ## 要知道的几件事
@@ -202,4 +202,4 @@ const find = useFind(root);
 - 查找着色用 CSS Custom Highlight。不支持的浏览器里查找照常走动，只是不着色。
 - 图片失败时留着位置和说明，可以重新载入。
 - `parts`、`selectionActions` 这类对象放在组件外面或记住它，正文才不会跟着重画。
-- 图片与链接里的地址来自文档。`Article` 拦下会执行脚本的链接，其余由 `onLink` 决定怎么打开。
+- 图片与链接里的地址来自文档。`Article` 拦下会执行脚本的链接，其余由 `onOpenLink` 决定怎么打开。

@@ -48,7 +48,7 @@ const history = useCanvasHistory({
 |`kinds`|`standardKinds`|节点类型表|
 |`tools`|`standardTools`|工具；只读时只剩选择和拖动画布|
 |`tool` `defaultTool` `onToolChange`|`"select"`|受控或自管|
-|`selection` `defaultSelection` `onSelectionChange`|空|节点与连线的 id，受控或自管|
+|`selected` `defaultSelected` `onSelectedChange`|空|节点与连线的 id，受控或自管|
 |`viewport` `defaultViewport` `onViewportChange`|自动放进视野|`{ x, y, zoom }`，受控或自管|
 |`readOnly`|`false`|可以看、选、复制，不能改|
 |`label`|画布|读屏念的名字|
@@ -57,7 +57,7 @@ const history = useCanvasHistory({
 |`minZoom` `maxZoom`|`0.1` `4`||
 |`wheel`|`"pan"`|滚轮平移或缩放；Ctrl/⌘ 加滚轮和捏合总是缩放|
 |`cullAbove`|`160`|节点超过这么多，只画视野附近的|
-|`status` `statusText` `onRetry` `empty`|`"ready"`|载入、没载入、空白|
+|`loading` `error` `onRetry` `empty`||载入、没载入成的原因、空白|
 |`edgeDefaults`||新连线的样子；其中 `shape` 也是没写线形的连线的默认|
 |`canConnect(source, target, document)`||能不能连。同两个连接点不会重复连|
 |`onConnectBlank(from, point)`||连线拉到空白处；返回新节点就建好并连上，算一步|
@@ -68,7 +68,8 @@ const history = useCanvasHistory({
 |`onKey(event, selection, actions)`||先于画布处理按键，返回真表示已处理|
 |`onEditEnd` `onMeasure`||编辑结束；量到了由内容撑开的尺寸|
 |`dropRule`||节点不自由摆放，只能落到别的节点上。思维导图用的就是它|
-|`text`|`canvasText`|逐句替换画布自己的话|
+
+画布自己的话在 `canvasWords`，用基础层的 `WordsProvider` 换。
 
 `ref` 和 `useCanvas().actions` 是同一组动作：`fit` `zoomTo` `zoomBy` `centerOn` `reveal` `focusNode` `select` `commit` `remove` `duplicate`
 `align` `distribute` `arrange` `order` `lock` `connect` `startEditing` `startLinking` `undo` `redo` `announce` 等。

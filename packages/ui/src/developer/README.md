@@ -35,18 +35,18 @@ import { ChangeReview, CodeView, TerminalView, TerminalBuffer } from "./develope
 | --- | --- |
 | `value` `path` `language` | 全文；语言不给就从路径认，路径认不出再看内容开头，都认不出按纯文本 |
 | `line` | 打开时停在哪一行。还没载到就先接着要，载到了再停过去 |
-| `status` `problem` `onRetry` | `ready`、`loading`、`failed`；失败时说原因、给重试 |
+| `loading` `error` `onRetry` | 载入中；没载入成时说原因、给重试 |
 | `firstLine` | 只展示文件的一段时，第一行的行号 |
 | `lineNumbers` `foldable` `toolbar` `stickyScope` | 都默认开。`stickyScope` 把外层函数、类钉在顶上 |
 | `wrap` `defaultWrap` `onWrapChange` | 自动换行，可由外面控制 |
-| `selection` `defaultSelection` `onSelectionChange` | 选中的几段 `[{ start, end }]`，从 1 起，两头都含，按先后排好；没选是空的。`formatRanges` 写成 `3-5,9` |
+| `selected` `defaultSelected` `onSelectedChange` | 选中的几段 `[{ start, end }]`，从 1 起，两头都含，按先后排好；没选是空的。`formatRanges` 写成 `3-5,9` |
 | `highlights` | 标出几段：`tone` 为 `accent`、`added`、`removed`、`changed` |
 | `diagnostics` | 问题：`line`、`column`、`endColumn`（不含）、`severity`、`message`、`source`、`code` |
 | `notes` | 插在某一行下面的内容，高度随意 |
 | `blame` `onOpenBlame` | 每行是谁哪次写的；`agent` 标出由 AI 写的 |
 | `actions` | 对所选几行做的事，在行菜单里，选了行也浮在下方，旁边总有复制。`onSelect(lines, text)` 收到选中的各段。`shortcut` 是单个字母时，停在行上按它就生效；组合键只显示，由应用监听 |
 | `partial` | 没载全：`{ total, busy, ahead, onMore }`。不知道一共多少行就不写 `total`；`ahead` 是快看到末尾时自己接着要 |
-| `notice` `extras` | 代码上方的一句话；工具栏里自己的按钮 |
+| `notice` `end` | 代码上方的一句话；工具栏里自己的按钮 |
 | `ref` | `focus` `reveal(line)` `select(lines)` `find(text)` `foldAll` `unfoldAll` |
 
 选行：点行号或在行号上拖，Shift 接着选，Ctrl 或 ⌘ 另选一处、再点一下去掉。折叠起来的行只要在选区里，就一起复制和发送。
@@ -88,8 +88,8 @@ const changes = parsePatch(gitDiffOutput);                      // 只有补丁
 
 | 属性 | 说明 |
 | --- | --- |
-| `files` `title` `subtitle` | 要看的文件；`files` 为空时说没有改动。不止一份才有清单；窄于 720 时清单盖在内容上，按了才打开，挑好就收起 |
-| `status` `problem` `onRetry` | 整次改动的载入状态；单份文件的用 `fileProps(file)` 给 |
+| `files` `title` `description` | 要看的文件；`files` 为空时说没有改动。不止一份才有清单；窄于 720 时清单盖在内容上，按了才打开，挑好就收起 |
+| `loading` `error` `onRetry` | 整次改动的载入状态；单份文件的用 `fileProps(file)` 给 |
 | `mode` `layout` `wrap` | `unified`、`split`，或 `auto`：宽到 880 才左右对照；窄于 560 时不论选了哪种都是一列。`stream` 连着看，`focus` 一次一份。都有 `default…` 与 `on…Change` |
 | `plain` | 外面已经是一块面板时用：只有一份就不画文件自己的页眉，名字和操作都在顶栏 |
 | `patch` | 补丁原文。`plain` 时顶栏的复制照原样给它，不给就从 `files` 写出来 |
@@ -100,7 +100,7 @@ const changes = parsePatch(gitDiffOutput);                      // 只有补丁
 | `decisions` `onDecide` | 给了就能逐块采用、退回。`decisions` 先按文件 id、再按块 id 放；撤回时收到 `null` |
 | `drafts` | 写评论时可以先攒着，提交审阅时一起发 |
 | `onSubmit` | 给了就有「提交审阅」。结论是 `approve`、`request-changes`、`comment` |
-| `onOpenFile` `onRequestContext` `extras` | 打开文件（第二个参数是正看着的行，补丁没写行号时没有）、取全文、工具栏里自己的按钮 |
+| `onOpenFile` `onRequestContext` `end` | 打开文件（第二个参数是正看着的行，补丁没写行号时没有）、取全文、工具栏里自己的按钮 |
 
 滚动条旁的标尺标出每处改动在哪，点一下就到；不到 30 行时不画。
 
@@ -118,15 +118,15 @@ const changes = parsePatch(gitDiffOutput);                      // 只有补丁
 
 `ReviewThread` 有 `id`、`file`、`anchor`、`comments`、`resolved`、`resolvedBy`、`outdated`。`anchor` 是 `{ side: "old" | "new", line, startLine? }`，`line` 是最后一行，评论画在它下面。过时的和行号已不存在的评论列在文件末尾，不会消失。
 
-`ReviewComment.state` 是 `sent`、`sending`、`failed`（配 `problem`，可重发）、`draft`。正文支持段落、列表、粗体、行内代码、链接、围栏代码；标成 `suggestion` 的围栏会画成对照，并能直接采用。正文只当文字处理，不会执行其中的 HTML。
+`ReviewComment.state` 是 `sent`、`sending`、`failed`（配 `error`，可重发）、`draft`。正文支持段落、列表、粗体、行内代码、链接、围栏代码；标成 `suggestion` 的围栏会画成对照，并能直接采用。正文只当文字处理，不会执行其中的 HTML。
 
 `onComment`、`onReply` 等可以返回 Promise：等它完成才收起输入框；抛错时原文留着，并写出错误里的话。没写完的字滚出视野、换文件都还在，整个组件卸下才丢；要跨组件保留，在外面包一层 `<DraftContext value={useDraftStore()}>`。
 
-单独可用的零件：`ThreadCard`、`CodeCommentComposer`、`CommentBody`、`ReviewSubmit`、`ChangeTree`、`DiffStat`、`StatusMark`。
+单独可用的零件：`ThreadCard`、`CodeCommentComposer`、`CommentBody`、`ReviewSubmit`、`ChangeTree`、`StatusMark`。增减几行用基础层的 `ChangeCount`。
 
 ## DiffFile 与 DiffView
 
-`DiffFile` 是带页眉的一份文件，除了 `DiffView` 的属性，还有 `status`、`collapsed`、`viewed`、`onModeChange`、`heavyAfter`（改动超过多少行先不画，默认 3000）、`menu`、`extras`，以及 `bare`（不画页眉和边框）。二进制、只改名、只改权限都有各自的说法。
+`DiffFile` 是带页眉的一份文件，除了 `DiffView` 的属性，还有 `loading`、`error`、`collapsed`、`viewed`、`onModeChange`、`heavyAfter`（改动超过多少行先不画，默认 3000）、`menu`、`end`，以及 `bare`（不画页眉和边框）。二进制、只改名、只改权限都有各自的说法。
 
 不给 `scroller` 时自己滚，`fit` 让 `DiffView` 随内容长到最多几行；几份连着放时，把外层滚动元素用状态存好传给它们（`<div ref={setScroller}>`），还没有时传 `null`。`ref` 有 `focus`、`reveal(anchor)`、`revealChange("first" | "last")`、`step(1 | -1)`、`place()`、`comment(anchor)`。
 
@@ -154,9 +154,9 @@ socket.onmessage = (event) => buffer.write(event.data);
 | `defaultFollow` | 是否一开始就跟着最新一行，默认跟。从头读起的文件给 `false` |
 | `reading` | 读到哪里由外面留着，离开再回来还在原处，见下 |
 | `earlier` | 前面还有没载入的：`{ count, busy, onLoad }` |
-| `onOpenFile` `onOpenUrl` | 给了 `onOpenFile`，输出里的文件位置就能点 |
+| `onOpenFile` `onOpenLink` | 给了 `onOpenFile`，输出里的文件位置就能点 |
 | `onStop` `onClear` `onExport` | 给了才有对应的按钮；给了 `buffer`，不写 `onClear` 也能清空 |
-| `foot` | 输出下面的一行，通常是 `CommandInput` |
+| `footer` | 输出下面的一行，通常是 `CommandInput` |
 | `ref` | `focus` `toEnd` `reveal(line)` `find(text)` |
 
 往上滚就停下跟随，眼前的字不动，前面丢了旧的、补了更早的、换了宽度也一样；底部的按钮写着又来了多少行。拖着选字，双击选词，三击选行，Shift 接着选，拖出边会自己滚。选中的、查到的、复制的都按全部文字算，不管画没画出来；折下来的一行复制出去仍是一行。查找时可以只看匹配的行；菜单里能只看问题、只看错误流。E、Shift+E 走错误；End 回到底。`::group::` 与 `##[group]` 会变成能收起的组。
@@ -193,10 +193,10 @@ socket.onmessage = (event) => buffer.write(event.data);
 
 颜色全部取自 `foundation` 的变量，跟着 `data-theme` 变。想单独调，可以在外层改 `--du-code-*`、`--du-added`、`--du-removed`、`--du-found`、`--du-found-now`，或本目录的 `--du-developer-pick`、`--du-developer-ansi-0` 到 `-15`（终端 16 色，设在 `.du-developer-terminal` 上）。
 
-界面文字默认中文，跟着 `foundation` 的语言设置切换英文。改个别说法：
+界面文字默认中文，跟着基础层的 `WordsProvider` 切换英文，词表是 `developerWords`。改个别说法：
 
 ```tsx
-<DeveloperWordsProvider words={{ submitReview: "交卷" }}>…</DeveloperWordsProvider>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Developer.developerWords, { submitReview: "交卷" })]}>…</Foundation.WordsProvider>
 ```
 
 ## 边界

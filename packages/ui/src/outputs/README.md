@@ -84,7 +84,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 | `place` | 完整结果在哪里，写在截短说明后面，可以复制和打开 |
 | `changes` | 改了哪些文件、各增减几行。清单里一个文件一行；同一次回复里有 `place` 相同的交付时，并进那一行 |
 | `now` | 还没有输出时，此刻在做什么 |
-| `problem` | 没成、停下、取不到的原因，写成一句能给人看的话 |
+| `error` | 没成、停下、取不到的原因，写成一句能给人看的话 |
 | `revision` | 内容换了就给个新值，会重新取，旧的留到新的到了为止 |
 
 没变的产出请保持同一个对象。`outputsFromConversation` 已经做到：条目没变，还给的就是原来那个对象；它的 `adjust` 和 `words` 也请放在组件外面，或用 `useCallback`、`useMemo` 固定住。
@@ -99,7 +99,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 | `table` | `DataTable`，在这里就能排序和滚动 |
 | `image` | `ZoomPane`，摘录里是 `Picture` |
 | `changes` | `ChangeReview`，数据来自 `diffText` 或 `parsePatch` |
-| `custom` | 你自己画：`render({ item, look, live })`。网页可以放 `PreviewFrame`，演示放 `SlideDeck`。阅读区是名为 `du-outputs-pane` 的容器，要占满高度就用 `cqh` |
+| `custom` | 你自己画：`render({ item, variant, live })`。网页可以放 `PreviewFrame`，演示放 `SlideDeck`。阅读区是名为 `du-outputs-pane` 的容器，要占满高度就用 `cqh` |
 
 画的时候出了错，只有那一格显示错误，面板其余部分照常。
 
@@ -134,12 +134,12 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
     { id: "files", title: "文件", items: files.map((file) => ({
       id: file.path, name: file.name, place: file.folder, at: file.at, title: file.path,
       mark: file.changed && { label: "有更改", title: `查看 ${file.name} 的更改`, added: file.added, removed: file.removed, onOpen: () => review(file) },
-      acts: [{ id: "path", icon: "link", label: "复制路径", run: () => copyPath(file) }],
+      actions: [{ id: "path", icon: "link", label: "复制路径", run: () => copyPath(file) }],
       onOpen: () => read(file),
     })) },
   ]} />}
 >
-  {open && <><ReadingHead name={open.name} back={{ label: "回到结果", onBack: close }} acts={acts} />{content}</>}
+  {open && <><ReadingHead name={open.name} back={{ label: "回到结果", onBack: close }} actions={acts} />{content}</>}
 </ShelfSplit>
 ```
 
@@ -148,7 +148,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 - `under` 的几件跟着上一件，算一家：组的数目只数每家一件，`most` 也按家算，每家先列 3 件，所以一件带着很多文件时，后面几件照样看得见。
 - 刚读过的那一行回来时淡淡标着，也不会被收起。
 - 名字最后才截，截的是中间，末尾几个字和扩展名一直在；图标按扩展名认。
-- `place` 写在哪个文件夹，`detail` 是再后面的一句，地方不够时它们先让位。清单里有同名的，就只露出文件夹里分得清的那一截，这一截不先让位。
+- `place` 写在哪个文件夹，`description` 是再后面的一句，地方不够时它们先让位。清单里有同名的，就只露出文件夹里分得清的那一截，这一截不先让位。
 - `bytes` 是有多大，写法只有一种。没有时间的写在行尾，有时间的写在说明里。
 - `mark` 是同一样东西的另一面，按它打开的不是名字那一面。给了 `added` 和 `removed` 就写成 `+12 −3`，没有才写 `label`；不给 `onOpen` 就只是写着。组的 `stat` 把整组的写在标题里。
 - 行尾的时间和按钮占同一格，指到或键盘走到这一行才换成按钮，`mark` 不会在指针底下挪开。
@@ -163,7 +163,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 - `ShelfAct` 是能做的一件事：`pinned` 的直接露着，其余收进“更多”。`run` 可以返回 Promise，最后给的一句话和抛出的错误都写在这一行下面。`entries` 代替 `run`，里面还有几样可选。
 - `ShelfSplit` 窄于 `splitAt`（默认 720）时一次看一个，清单藏起来但不拆，回来时滚动、展开和焦点都还在；够宽就并排，`ReadingHead` 的返回按钮随之省去。给它一个有高度的父元素。
 - 读过的每一件回来时接着上次的地方；要从指定的一行看起就写 `fresh`。清单整个撤掉再回来也要认得，就用 `createShelfMemory()` 做一份 `memory`，一张清单一份，回来时还给它。里面是哪几组开着、展开到几行、找的词、滚到哪里和每一件读到哪里。
-- `ReadingHead` 在阅读区里一直贴在最上面，读到多深都能回去、回到来源和前后翻。窄的时候 `detail` 在名字下面一行。它底下垫着 `--du-surface`，放在别的底色上时写 `--du-outputs-ground`。
+- `ReadingHead` 在阅读区里一直贴在最上面，读到多深都能回去、回到来源和前后翻。窄的时候 `description` 在名字下面一行。它底下垫着 `--du-surface`，放在别的底色上时写 `--du-outputs-ground`。
 - `ReadingHead` 的 `steps` 给出前后翻，阅读区里按 Alt+↑、Alt+↓ 也行。次序用 `leadingPeeks(items)` 的 `[...cards, ...rows]`，和清单上看到的一致。翻过之后再回去，焦点落在最后读的那一行，它也不会又被收起。
 - `ActBar` 是单独一排按钮，旁边没有名字可以跟的时候用。放在产出的阅读区里（内容类型 `custom`），它会自己排到标题右边，阅读区原有的取回、带回和复制随之让出，不会有两排。
 
@@ -208,8 +208,8 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 
 ## 换说法
 
-`OutputsProvider` 的 `words` 逐句替换，中英文全文在 `outputsChinese` 和 `outputsEnglish`，语言跟随 `WordsProvider`。从对话取出的名字另由 `outputsFromConversation` 的 `words` 决定。
+用基础层的 `WordsProvider` 换，词表是 `outputsWords`。从对话取出的名字另由 `outputsFromConversation` 的 `words` 决定。
 
 ## 示例
 
-`Demo.tsx` 有四段：“工作中”按真实快慢走一遍，“收尾”是做完之后，清单里有卡片、先前几份和改动行数，“各种情况”列出空、等、没取到、没成、截短等处境，“结果与文件”是不靠会话的清单和阅读区，可以换看“交了很多”“几处交回”“只有一段话”和“还在写”，每一件都点得开；“还在写”有 72 份同名的文件，隔几秒重写一份。顶上可以切到另一个会话，两边故意用了相同的编号。内容都是编的，不运行命令，也不写文件。
+故事有这几条：“工作中”按真实快慢走一遍，“收尾”是做完之后，清单里有卡片、先前几份和改动行数，“各种情况”列出空、等、没取到、没成、截短等处境，“结果与文件”是不靠会话的清单和阅读区，可以换看“交了很多”“几处交回”“只有一段话”和“还在写”，每一件都点得开；“还在写”有 72 份同名的文件，隔几秒重写一份。内容都是编的，不运行命令，也不写文件。

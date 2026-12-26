@@ -8,7 +8,7 @@
 import { Companion } from "@daoris/ui";
 ```
 
-例子在 `Demo.tsx`，“走一遍”把下面这些串成了一条完整流程。
+故事“走一遍”把下面这些串成了一条完整流程。
 
 ## 有什么
 
@@ -108,8 +108,8 @@ import { Companion } from "@daoris/ui";
 
 ## 换语言
 
-默认中文。`CompanionWordsProvider` 可以整套换成 `companionEnglish`，也可以按组只改几句：
+默认中文。语言和改几句话都由基础层的 `WordsProvider` 给，词表是 `companionWords`：
 
 ```tsx
-<CompanionWordsProvider words={{ window: { fresh: "随手问" } }}>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Companion.companionWords, { window: { fresh: "随手问" } })]}>…</Foundation.WordsProvider>
 ```

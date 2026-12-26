@@ -5,13 +5,13 @@
 ## 最小用法
 
 ```tsx
-import { Data, Displays } from "@daoris/ui";
+import { Displays, Foundation } from "@daoris/ui";
 import "@daoris/ui/style.css";
 
 const renderers: Displays.DisplayRenderers = {
-  fields: Displays.displayRenderer<Data.Fact[]>({
-    read: (data) => Array.isArray(data) ? data as Data.Fact[] : undefined,
-    Draw: ({ value }) => <Data.Facts facts={value} />,
+  fields: Displays.displayRenderer<Foundation.Fact[]>({
+    read: (data) => Array.isArray(data) ? data as Foundation.Fact[] : undefined,
+    Draw: ({ value }) => <Foundation.Facts items={value} />,
   }),
 };
 
@@ -36,7 +36,7 @@ export function Side({ displays, session, go, act }: {
 
 | 组件 | 适合 |
 | --- | --- |
-| `DisplayPanel` | 单独一个。`look` 取 `card`、`line` 或没有标题的 `bare` |
+| `DisplayPanel` | 单独一个。`variant` 取 `card`、`line` 或没有标题的 `bare` |
 | `DisplayList` | 一次放多个，排成一列，或用 `layout="grid"` 排成卡片 |
 | `DisplayTabs` | 地方小，一次看一个。看过的保留着，切回来还是原样 |
 | `DisplayStrip` | 输入框上方或状态栏里只露一行，点开看全部。关上后内容不保留 |
@@ -93,7 +93,7 @@ export function Side({ displays, session, go, act }: {
 | `text`、`document` | `Documents.Markdown`，代码文件用 `Developer.CodeBlock` |
 | `code`、`diff`、`log` | `Developer.CodeBlock`、`DiffFile`、`TerminalView` |
 | `notice` | `Foundation.Callout` |
-| `fields`、`stats`、`table` | `Data.Facts`、`MetricGroup`、`DataTable` |
+| `fields`、`stats`、`table` | `Foundation.Facts`、`Data.MetricGroup`、`DataTable` |
 | `list`、`tree` | `Navigation.List`、`Tree` |
 | `progress`、`share` | `Foundation.ProgressBar`、`ProgressRing` |
 | `bars`、`chart`、`trend` | `Data.RankBars`、`BarChart`、`TrendChart` |
@@ -133,4 +133,4 @@ export function Side({ displays, session, go, act }: {
 
 ## 不包括什么
 
-这里没有插件的发现、安装和配置，也不解析消息、不保存画法的登记。前者见“设置与扩展”组。说法默认是中文，`words={Displays.displayEnglish}` 换成英文，也可以只改其中几句。
+这里没有插件的发现、安装和配置，也不解析消息、不保存画法的登记。前者见“设置与扩展”组。说法默认是中文，用基础层的 `WordsProvider` 换语言或改几句，词表是 `displayWords`。

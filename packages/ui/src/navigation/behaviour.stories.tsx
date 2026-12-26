@@ -173,3 +173,28 @@ export const 浮出来的一块: Story = {
     await expect(button).toHaveFocus();
   },
 };
+
+const asked = fn();
+const many = Array.from({ length: 600 }, (_, at) => ({ id: `n${at}`, label: `第 ${at + 1} 条`, group: at < 300 ? "old" : "new", ...(at % 7 === 0 ? { description: "多写一行的更高" } : {}) }));
+
+export const 长列表只画看得见的: Story = {
+  render: () => <div style={{ width: 320, height: 300 }}><List label="很多" items={many} groups={[{ id: "old", label: "早些" }, { id: "new", label: "近来" }]} hasMore onLoadMore={asked} /></div>,
+  play: async ({ canvas, userEvent }) => {
+    asked.mockClear();
+    const list = canvas.getByRole("listbox", { name: "很多" }), drawn = () => canvas.getAllByRole("option").length;
+    const inside = (row: HTMLElement) => { const at = row.getBoundingClientRect(), box = list.getBoundingClientRect(); return at.top >= box.top - 1 && at.bottom <= box.bottom + 1; };
+    await waitFor(() => expect(drawn()).toBeLessThan(60));
+    await expect(canvas.getByRole("option", { name: /第 1 条/ })).toBeVisible();
+    await expect(asked).not.toHaveBeenCalled();
+    list.focus();
+    await userEvent.keyboard("{End}");
+    await waitFor(() => expect(inside(canvas.getByRole("option", { name: "第 600 条" }))).toBe(true));
+    await expect(drawn()).toBeLessThan(60);
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    await userEvent.keyboard("{ArrowUp}{Home}");
+    await waitFor(() => expect(inside(canvas.getByRole("option", { name: /第 1 条/ }))).toBe(true));
+    list.scrollTop = 4000;
+    await waitFor(() => expect(canvas.queryByRole("option", { name: /第 1 条/ })).toBeNull());
+    await expect(canvas.getByText("早些")).toBeVisible();
+  },
+};

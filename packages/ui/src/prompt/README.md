@@ -100,7 +100,7 @@ import { PromptComposer } from "./prompt/index.ts";
 ## 附件、引用与上下文
 
 - `onFiles(files, via)`：选择、粘贴、拖放都从这里来，`via` 说明是哪一种。
-- `PromptAttachment.state`：`loading`（可带 `progress`）、`ready`、`failed`（带 `problem`）。有附件没准备好或失败时不能发送，并说明原因。
+- `PromptAttachment.state`：`loading`（可带 `progress`）、`ready`、`failed`（带 `error`）。有附件没准备好或失败时不能发送，并说明原因。
 - `PromptAttachment.acts` 写这一份能做哪几样（`remove`、`open`、`retry`、`unpack`）。不写就是给了回调的都能做。
 - 超过 `limit` 张（默认 6，只多一张时照样摆出来）就先露出这几张，下面一行写共多少、多大、几份没成功，展开是一份最高七行的清单，只画看得见的几行。没成功的总排在最前面。`onRetryAll` 一次重试全部，`onClear` 全部移除。组件不设数量上限，也不替应用去重。
 - 图多的时候给 `loadPreview`，不给 `preview`：滚到眼前才去取，取不到就按普通文件显示。同一张图要一直给同一个函数，换了就会重新取。
@@ -108,8 +108,7 @@ import { PromptComposer } from "./prompt/index.ts";
 - `onLongText` 收长粘贴，默认 2000 字或 40 行起，用 `longText` 改；按住 Shift 粘贴则照原样放进来。
 - 预览图打不开时按普通文件显示。
 - `asAttachment` 把附件转成 `conversation` 目录认识的样子。
-- `ContextMeter` 是工具栏里的小圆环，展开是 `ContextBreakdown`。不知道用量时 `used` 不写，圆环画成虚线。
-- 要分清总数、估算和没有计数的部分，或者对话已经没有输入框，用 `context` 目录的 `ContextGauge`，放进 `FootLine` 的 `end`。`FootLine` 就是输入框下面那一行，可以单独使用。
+- 上下文用了多少，用 `context` 组的 `ContextGauge`，放进 `FootLine` 的 `end`。`FootLine` 就是输入框下面那一行，可以单独使用。
 
 ## 模型、账号、预算、权限
 
@@ -117,7 +116,7 @@ import { PromptComposer } from "./prompt/index.ts";
 | --- | --- |
 | `RunPicker` | 一枚里选齐模型、推理强度、速度、账号。打开就是下面的模型目录 |
 | `ModelCatalogue` | 模型目录：搜索、按厂商看、调强度与账号，都在一张对话框里。几个到几百个都用它 |
-| `ModelField` | 表单里的一格，长得和 `Select` 一样，打开的是模型目录。`onPick`、`onName` 的最后一个参数带着一起定下的强度 |
+| `ModelField` | 表单里的一格，长得和 `Select` 一样，打开的是模型目录。`onSelect`、`onName` 的最后一个参数带着一起定下的强度 |
 | `RunSwitch` | 已经在进行的对话下面：正在用的模型和强度各一枚，点哪枚换哪样 |
 | `RunRoster` | 几位同在一段对话里：一枚写着几位的模型，打开是每位用着什么、要换成什么，点一位去换他的 |
 | `EffortField` | 表单里的强度：有几档就是单子，没有报告就是一格文字，不能调就关着并写明 |
@@ -125,7 +124,7 @@ import { PromptComposer } from "./prompt/index.ts";
 | `EffortControl` `AccountOptions` `BudgetControl` `UsageWindows` | 不带弹层，放进设置页 |
 | `RunReadout` | 想要的与实际的，不同时说明原因 |
 | `PermissionPicker` | 权限模式与另外的开关。带 `confirm` 的模式先再问一次 |
-| `PlacePicker` `OptionPicker` | 项目、分支、副本等单选。选项给了 `group` 就分组，`path` 写在名字右边，`ask` 是没选时按钮上请人来选的话，`entry` 让搜索框也接受新名字或路径。放在 `foot`，后果写在 `footNote` |
+| `PlacePicker` `OptionPicker` | 项目、分支、副本等单选。选项给了 `group` 就分组，`path` 写在名字右边，`ask` 是没选时按钮上请人来选的话，`entry` 让搜索框也接受新名字或路径。放在 `footer`，后果写在 `footNote` |
 | `RecipientPicker` | 交给谁：不指定、一位或几位。放在 `end`。点名字是只和这一位；行尾的加号，或 Ctrl+回车，是几位一起。`alone` 的那些只能单独选，例如角色 |
 | `RecipientParts` | 各位以什么角色来。一位时直接列角色，几位时先选是谁的。列表里没有的可以照着写 |
 | `RecipientSeats` | 输入框下面的几个位子：脸、名字、负责什么。点一下选中，再点放开，已经有人时加号是一起聊 |
@@ -153,7 +152,7 @@ import { PromptComposer } from "./prompt/index.ts";
 - `effort.busy` 表示还在读有哪几档：先列默认和正在用的一档，读到再补齐。读完仍没有报告，就照着写，按“使用”才算。
 - `effort.note` 是单子最下面的一两句：什么时候改，改了会怎样。`effort.strayed` 写上一次实际用的不是所选的这一档，那一枚就标出来，停在上面看得到；等着换的时候不标。
 - 目录里 `value` 始终是正在用的，`wanted` 是选好还没换上的。`note` 写什么时候换上，给函数就按看中的那一个来说，`tone` 是 `warning` 时表示选了可能不成。不能选的原因、换成了哪一档写在它前面。`title` 换掉对话框的名字。`returnFocus` 让选完以后焦点回到输入框。
-- 几位同在时，`lead` 放一枚不写字的 `RunRoster`，用 `on` 写明眼下说的是谁；一次说几位时单独放一枚写了字的。
+- 几位同在时，`start` 放一枚不写字的 `RunRoster`，用 `on` 写明眼下说的是谁；一次说几位时单独放一枚写了字的。
 
 换模型时用 `fitRun(choice, models, efforts, accounts)`：不支持当前强度就往下落到最近的一档，下面没有就用最低的；厂家自己起的名字排不进次序，回到默认；没有报告的原样留着。账号不属于它就回到自动。不给 `accounts` 时，只有模型自己写明的账号才算数。`compareRun(wanted, ran)` 找出想要与实际的不同。
 
@@ -179,7 +178,7 @@ meter.onlevel = level => levels.push(level);   // 0 到 1，不经过 React
 <PromptComposer dictation={{ state: voice, levels, onStart, onDiscard, onAccept, onPause, onResume }} … />
 ```
 
-听写点一下开始；给了 `onRelease` 就支持按住说话。`onCall` 在没写字时把发送换成通话，`call` 是进行中的通话，`VoiceCall look="stage"` 占一整块。失败时已经听到的字都留着。
+听写点一下开始；给了 `onRelease` 就支持按住说话。`onCall` 在没写字时把发送换成通话，`call` 是进行中的通话，`VoiceCall variant="stage"` 占一整块。失败时已经听到的字都留着。
 
 ## 建议、历史与任务
 
@@ -220,7 +219,7 @@ meter.onlevel = level => levels.push(level);   // 0 到 1，不经过 React
 
 ## 文字与外观
 
-界面文字默认中文。`<PromptProvider locale="en">` 换成英文，`words` 只改要改的几句。
+界面文字默认中文。语言和说法由基础层的 `WordsProvider` 给，词表是 `promptWords`。
 
 颜色、圆角、字号全部来自 `foundation/tokens.css` 的 `--du-*`，深浅色看根元素的 `data-theme`。类名都以 `du-prompt-` 开头。样式随组件引入，窄处理看输入框自己的宽度，不看窗口。560 像素以下的窗口，弹层改从底部出来。
 

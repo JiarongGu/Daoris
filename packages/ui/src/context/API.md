@@ -10,7 +10,7 @@ const { MemoryLibrary } = Context;
 
 <MemoryLibrary
   memories={memories}
-  status={status}
+  loading={loading}
   onCorrect={async (memory, change) => { await save(memory.id, change); }}
   onWithdraw={async (list, reason) => { await withdraw(list, reason); }}
   onOpenOrigin={(origin) => open(origin.href)}
@@ -23,11 +23,11 @@ const { MemoryLibrary } = Context;
 
 - **给什么就有什么。** 可选回调不传，对应的按钮和菜单项就不出现，不用另外写开关。
 - **回调可以返回 Promise。** 进行中时按钮显示忙碌并且不会重复提交；拒绝时把 `Error.message` 显示在操作旁边，已经写下的字留着。成功之后，由宿主更新传入的数据，组件不会自己假装已经改好。
-- **读取状态统一是三样：** `status` 为 `ready`、`loading`、`error`，配 `error` 与 `onRetry`（知识库是 `onRetryLoad`）。已经有内容时，读取和失败都不清空画面。
+- **读取状态统一是三样：** `loading`、`error`，配 `onRetry`。已经有内容时，读取和失败都不清空画面。
 - **草稿可以交给宿主保管。** 指令、补充和分配方案接受 `draft` 与 `onDraftChange`，关掉面板也不丢；不传就由组件自己拿着。
 - **不能做的事写原因。** `locked`、`blocked` 是写给人看的一句话时，会原样显示。
 - **时间** 接受 ISO 字符串、毫秒数或 `Date`。列表的次序：修订新的在前，`trail` 从最早开始，指令层从最宽到最具体。
-- 每个根元素接受 `className` 和 `id`。对话框类没有，它们由宿主决定何时渲染，关掉时调用 `onClose`。
+- 每个组件的最外层接受 `className`、`style` 和 `ref`。对话框类没有，它们由宿主决定何时渲染，关掉时调用 `onClose`。
 
 通用的几种数据：
 
@@ -66,7 +66,7 @@ const { MemoryLibrary } = Context;
 |`RailFacts`|行下面写全的几项：完整路径、怎样处理文件。可以选中，每项末尾能放一枚按钮|
 
 ```tsx
-<ContextRail label="概览" folded={folded} onFoldedChange={setFolded}>
+<ContextRail label="概览" closed={folded} onClosedChange={setFolded}>
   <RailSection id="place" title="环境" summary="手册">
     <RailRows>
       <RailRow icon="folder" label="手册" detail="D:/展览" hint="D:/展览/手册" onOpen={open}
@@ -77,7 +77,7 @@ const { MemoryLibrary } = Context;
 ```
 
 - 没有资料的组不要画。组件不替宿主写“暂无”。
-- `folded` 按组的编号记，没记的按 `startsFolded`。按住 Alt 点标题，所有的组一起收起或展开。
+- `closed` 按组的编号记，没记的按 `startsFolded`。按住 Alt 点标题，所有的组一起收起或展开。
 - 收起的组和没放出来的行仍在页面里，只是藏着，里面写到一半的东西不会丢。
 - 行里不能再放按钮，动作一律放进 `actions`；要就地展开的内容放进 `children`，展开时把 `acting` 打开。
 - 一行只写眼下要认的东西，写不下的全文放进 `RailFacts`，由标题右边的一枚按钮展开，用 `aria-expanded` 说明开没开。
@@ -95,7 +95,7 @@ const { MemoryLibrary } = Context;
 |`InstructionStack`|指令由哪几层合成，哪一句被更具体的说法取代|
 |`GuidanceComposer`|补充或改正一句话，并选它管到哪里|
 
-别人在编辑期间保存了新版本时，把它传给 `incoming`。组件先给看差别，再由人决定用哪一份，不会悄悄覆盖。接受对方版本后调用 `onTakeIncoming`，宿主随后更新 `value`。没读到内容时给 `status`，编辑框不会出现，免得有人对着空白重写一份。
+别人在编辑期间保存了新版本时，把它传给 `incoming`。组件先给看差别，再由人决定用哪一份，不会悄悄覆盖。接受对方版本后调用 `onTakeIncoming`，宿主随后更新 `value`。没读到内容时给 `loading` 或 `error`，编辑框不会出现，免得有人对着空白重写一份。
 
 `InstructionLayer.replaced` 里的 `quote` 要与原文完全一致。哪句被取代由宿主判断，组件只负责标出来。
 
@@ -119,7 +119,7 @@ const { MemoryLibrary } = Context;
 |`KnowledgeNoteDialog`|直接写一段文字|
 |`KnowledgeProbe`|问一句，看会取到哪几段、哪几段分数不够|
 
-每份资料有三种用法：`always` 每次带全文，`search` 需要时查找，`off` 先不用。原文变了把 `status` 设为 `stale`，并在 `problem` 里写清变了什么。
+每份资料有三种用法：`always` 每次带全文，`search` 需要时查找，`off` 先不用。原文变了把 `status` 设为 `stale`，并在 `error` 里写清变了什么。
 
 ## 上下文窗口
 
@@ -144,7 +144,7 @@ const { MemoryLibrary } = Context;
 
 - 总数比 `shares` 之和多出的部分单列一行。`split` 为 `provider` 时差额可能含估算误差。只报总数时，按本地可见内容估算分项。
 - 每一类的 `parts` 先列最大的 6 项，其余合成一行，按下去每次再列 20 项。给了 `text` 的那一项可以在原地看原文，太长时只放开头并写明。
-- `BudgetPlan` 只写人指定的分类，没写的就是自动。`allocateBudget(total, shares, plan)` 给出同样的分配结果，宿主可以直接用。各条滑块按自己的 `max` 画，长短不能互相比较，比较请看上方的条。
+- `BudgetPlan` 只写人指定的分类，没写的就是自动，自动时给多少由宿主写在 `auto` 里。各条滑块按自己的 `max` 画，长短不能互相比较，比较请看上方的条。
 - `ContextGauge` 的 `onCompact` 只表示受理。做到哪一步由 `compaction` 说：`waiting` 和 `running` 期间按钮不能再按，其余几种是结果。受理时抛出的错误写在按钮旁边。浮窗一直开着，能看到读数降下来，焦点也留在按钮上。
 - 焦点在标题或底部时，方向键、翻页键、Home 和 End 滚动中间的明细。正按着的控件被撤走时，焦点回到标题。
 - `CompactionPanel` 由 `phase` 驱动：`idle` → `running` → `review` → `done`。`review` 里的要点可以改，改过的文字随 `onApply` 交回。
@@ -215,7 +215,7 @@ const sources: Context.ResearchSource[] = [
 
 ## 历史与来源
 
-`RevisionHistory`、`ProvenanceTrail` 和 `TextDiff` 在指令、记忆和决定里通用。对比按字标出，`diffText` 是它背后的函数。
+`RevisionHistory` 和 `ProvenanceTrail` 在指令、记忆和决定里通用。前后对比用文档组的 `TextDiff`。
 
 ## 小工具
 
@@ -246,13 +246,13 @@ Mac 上 Ctrl 都可以换成 ⌘。输入法选词时的回车不会提交。对
 
 ## 换说法与外观
 
-所有文字都在 `contextChinese` 里，按组件分组。只写要换的句子：
+所有文字都在 `contextWords` 里，按组件分组，中英文各一份。只写要换的句子：
 
 ```tsx
-<ContextWordsProvider words={{ memory: { title: "笔记" }, common: { save: "存好" } }}>
+<Foundation.WordsProvider locale="zh" changes={[Foundation.changeWords(Context.contextWords, { memory: { title: "笔记" }, common: { save: "存好" } })]}>…</Foundation.WordsProvider>
 ```
 
-日期和数字的写法跟随 foundation 的 `WordsProvider`。颜色、圆角和日夜都取 `--du-*` 变量，不另设颜色。组件按自己所在的宽度排版，放进侧栏和整页都可以；大约 320 像素起可用。
+日期和数字的写法也跟着它。颜色、圆角和日夜都取 `--du-*` 变量，不另设颜色。组件按自己所在的宽度排版，放进侧栏和整页都可以；大约 320 像素起可用。
 
 ## 对应的目的
 

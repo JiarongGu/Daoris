@@ -23,22 +23,20 @@ ExtensionReview 呈现某个来源带来的候选扩展、会启动的程序和�
 插件可以没有界面。它在消息的路上拦截、接收、旁听，也会在运行中给自己加位置。“装上”“启用”“在工作”是三件事，这一组把它们分开说。
 
 ```tsx
-const log = useServiceLog(row.extensions);
-
-<ServiceDesk plugins={row.extensions} log={log} events={records}
+<ServiceDesk plugins={plugins} log={log} findings={findings} events={records}
   actions={plugin => actionsFor(plugin)} onAction={(plugin, action) => press(plugin, action)} />
 ```
 
-`row.extensions` 是道衍 `VIEWS` 里 `extensions` 那一行的内容，字段相同，可以原样传。内容没变就保持同一个引用。整套英文用 `<ServiceWordsProvider words={serviceEnglish}>`。
+`plugins` 是宿主给的最新一份读数，内容没变就保持同一个引用。哪里要留意、前后差在哪里也由宿主算好，从 `findings` 和 `log` 给进来。文字在 `serviceWords`，用基础层的 `WordsProvider` 换。
 
 | 要做的事 | 用 |
 | --- | --- |
 | 整块检查台：找插件、看此刻、追变化、从问题走到那一处 | `ServiceDesk` |
 | 装上、启用、在工作各到哪一步 | `PluginStages` |
 | 一层此刻在做什么，或只要它站着的几处 | `ServiceLayer` `ServiceStands` |
-| 需要留意的地方 | `ServiceFindings`，内容来自 `serviceFindings` |
+| 需要留意的地方 | `ServiceFindings` |
 | 一种消息会经过谁 | `KindRoutes`，内容来自 `kindRoutes` |
-| 前后两份读数差在哪里 | `useServiceLog` 或 `compareServices`，用 `ServiceChanges` 显示 |
+| 前后两份读数差在哪里 | `ServiceChanges` |
 | 放进扩展目录 | `pluginItem(plugin)` 得到一张 `ExtensionCard` 的内容，作者、简介、操作由宿主补上 |
 
 库只读交进来的读数。这些话要照实说：
@@ -52,4 +50,4 @@ const log = useServiceLog(row.extensions);
 
 定位由人按下才发生。读数自己更新时不滚动，也不抢焦点。`target` 指到插件、层、位置三级，`layerKey` 和 `standKey` 给出后两级的写法。
 
-示例只改变内存里的数据，不读写本地配置。“插件与服务”那份组合示例里，`station.ts` 扮演宿主，写好每一步之后的读数和记录。它不是内核，也不能证明真实的拦截发生过。
+故事只改变内存里的数据，不读写本地配置，读数都是编的。

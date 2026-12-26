@@ -1,7 +1,7 @@
 import type { Meta } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import {
-  Aspect, Area, Avatar, AvatarGroup, Badge, Button, Center, CheckInput, Chip, Container, CopyButton, Counter, Divider, Heading, Icon, IconButton, InlineCode, Input, Link, MeterTrack, NativeSelect,
+  Aspect, Area, Avatar, AvatarGroup, Badge, Button, Center, ChangeCount, CheckInput, Chip, Container, CopyButton, Counter, Divider, Heading, Icon, IconButton, InlineCode, Input, Link, MeterTrack, NativeSelect,
   ProgressBar, ProgressRing, RangeInput, Row, Segments, Shortcut, Skeleton, SkipLink, Spacer, Spinner, Stack, StateMark, StatusDot, Surface, SwitchMark, Tag, Text, TextButton, ThemeProvider, ThemeScope, ThemeSwitch, TypingDots,
   type ButtonLook, type IconName, type Tone, type WorkState,
 } from "../../src/foundation/index.ts";
@@ -70,6 +70,7 @@ export const Atoms = {
         ["个数", <>{tones.map((tone) => <Counter key={tone} value={8} tone={tone} />)}<Counter value={128} strong tone="accent" /><Counter value={3} strong tone="danger" /></>],
         ["一个点", tones.map((tone) => <StatusDot key={tone} tone={tone} label={tone} live={tone === "accent"} />)],
         ["一件活的状态", states.map((state) => <StateMark key={state} state={state} />)],
+        ["增减几行", <><ChangeCount added={48} removed={12} /><ChangeCount added={3} removed={0} /><ChangeCount added={0} removed={7} /><ChangeCount added={48} removed={12} bar /></>],
         ["按键", <><Shortcut keys="mod+k" /><Shortcut keys="mod+shift+p" /><Shortcut keys="alt+up" plain /></>],
       ]} />
       <Lines title="头像" rows={[

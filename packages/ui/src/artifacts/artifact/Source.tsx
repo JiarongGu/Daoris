@@ -33,7 +33,7 @@ export interface SourcePaneProps extends RootProps {
   onPathChange?: ((path: string) => void) | undefined;
   /** 用自己的代码组件来画，例如带高亮的查看器。不给就是带行号的纯文本。 */
   render?: ((file: SourceFile, context: SourceRenderContext) => ReactNode) | undefined;
-  selection?: LineRange | undefined;
+  selected?: LineRange | undefined;
   /** 选中了几行，可以拿去请求修改。 */
   onSelectedChange?: ((file: SourceFile, range: LineRange | undefined) => void) | undefined;
   /** 给了它就能直接改源代码；保存通常会产生新版本。 */
@@ -45,7 +45,7 @@ export interface SourcePaneProps extends RootProps {
 }
 
 /** 源代码。一个文件时没有文件栏；可以按行选、复制、换行显示，也可以直接改。 */
-export function SourcePane({ files, path, defaultPath, onPathChange, render, selection, onSelectedChange, onSave, onDirtyChange, selectionActions, className, style, ref }: SourcePaneProps) {
+export function SourcePane({ files, path, defaultPath, onPathChange, render, selected: selection, onSelectedChange, onSave, onDirtyChange, selectionActions, className, style, ref }: SourcePaneProps) {
   const t = useArtifactWords();
   const [current, setPath] = useControlled(path, defaultPath ?? files[0]?.path ?? "", onPathChange);
   const file = files.find((item) => item.path === current) ?? files[0];
