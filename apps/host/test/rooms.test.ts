@@ -387,7 +387,8 @@ describe('an account used up in the middle of a turn', { concurrency: true, time
     await second.close()
   })
 
-  // Orca does not go on with a turn once something was said after it. The words are on their way as the limit ends it.
+  // Orca does not go on with a turn once something was said after it. The words are on their way as the limit ends it. They reach the
+  // agent on the account that ran out, or on the next, which may have gone on with the first thing by then.
   for (const agent of ['claude', 'codex']) test(`${agent}: used up just as the person speaks, it is not told as a failure`, async (t) => {
     const { at, host, wren, kai, role, dinner, log } = await house(t, `speaks-${agent}`)
     for (const email of [ONE, TWO]) await addAccount(host, at, agent, email)
@@ -398,7 +399,11 @@ describe('an account used up in the middle of a turn', { concurrency: true, time
     await until('Kai to be asked', () => heard(/Wren asks you/))
     limit(at, { [ONE]: Date.now() + HOUR })
     await say('Everybody brings a dish.')
-    await said(host, room, /Dinner on Saturday/)
+    // On the next it asks Kai again, who has kept it waiting until now.
+    await until('it to be cut off', () => log().some(({ both }) => both))
+    writeFileSync(at('go'), '')
+    await until('it to hear them', () => heard(/brings a dish\.$/))
+    await said(host, room, /Dinner on Saturday|At six\. Everybody brings a dish/)
     assert.deepEqual(failures(host), [])
     assert.deepEqual([heard(/brings a dish\.$/), heard(/Wren asks you/)], [1, 1])
     await host.close()
