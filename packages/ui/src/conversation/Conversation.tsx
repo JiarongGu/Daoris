@@ -45,7 +45,7 @@ export function ConversationHeader({ title, description, people = [], state, onR
     {onBack && <IconButton size="sm" icon="chevronLeft" label={words.back} onClick={onBack} />}
     {people.length > 0 && <span className="du-conversation-header-people">{people.length > 1 ? <ParticipantStack people={people} most={3} size="sm" /> : <ParticipantMark who={people[0]!} size="md" label />}</span>}
     <div className="du-conversation-header-words" data-marked={mark !== undefined && !naming || undefined}>
-      {naming && onRename ? <InlineField value={title} label={say.renameLabel} onCommit={onRename} onClose={() => { back.current = true; setNaming(false); }} />
+      {naming && onRename ? <InlineField value={title} label={say.renameLabel} onCommit={onRename} onClose={byKey => { back.current = byKey; setNaming(false); }} />
         : <h2>{mark && <StateMark state={mark} label />}{onRename ? <button ref={name} type="button" title={say.rename} onClick={() => setNaming(true)}>{shown}</button> : <span title={shown}>{shown}</span>}</h2>}
       {description && <div className="du-conversation-header-detail">{description}</div>}
     </div>

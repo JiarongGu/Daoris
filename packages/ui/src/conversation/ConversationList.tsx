@@ -448,7 +448,7 @@ export function ConversationList({
     aside: (id, hit) => onOpen(id, { aside: true, entry: hit?.entry, hit }), hit: hit => open(hit.conversation, { aside: false, entry: hit.entry, hit }), hits: id => setSpread(spread => { const next = new Set(spread); if (!next.delete(id)) next.add(id); return next; }),
     menu: (event, id) => { const item = items.find(item => item.id === id); if (!item || !entriesOf(item).length) return; event.preventDefault(); setAsked({ of: picked.size > 1 && picked.has(id) ? "picked" : "row", id, ...menuPlace(event) }); },
     more: (button, id, keyed) => ask({ of: "row", id, at: button, keyed }), archive: onArchive && ((id, archived) => void putAway([id], archived)),
-    name: setNaming, named: id => { refocus.current = id; setNaming(undefined); }, rename: onRename, remove: id => drop([id]), keep: id => { refocus.current = id; setRemoving(undefined); },
+    name: setNaming, named: (id, byKey) => { if (byKey) refocus.current = id; setNaming(undefined); }, rename: onRename, remove: id => drop([id]), keep: id => { refocus.current = id; setRemoving(undefined); },
   });
   // The box says it finds projects where the list was told them.
   const finds = projects === unlisted ? say.search : own.search;
@@ -464,7 +464,7 @@ export function ConversationList({
     ...onArchive ? [{ type: "separator" as const }, { id: "archive", label: back ? say.unarchive : say.archive, icon: back ? "unarchive" as const : "archive" as const, onSelect: () => void putAway([...picked], !back) }] : [],
     ...onDelete ? [{ id: "delete", label: say.remove, icon: "trash" as const, danger: true, onSelect: () => setSure(true) }] : [],
   ];
-  const titled = (ids: string[], id?: string) => <InlineField value={sections.find(one => one.id === id)?.title ?? ""} label={own.sectionName} onClose={() => { if (ids[0]) refocus.current = ids[0]; setTitling(undefined); }}
+  const titled = (ids: string[], id?: string) => <InlineField value={sections.find(one => one.id === id)?.title ?? ""} label={own.sectionName} onClose={byKey => { if (byKey && ids[0]) refocus.current = ids[0]; setTitling(undefined); }}
     onCommit={async title => { if (!onArrange) return; const next: ConversationArrangement = id ? { type: "rename", id, title } : { type: "create", id: newId("section"), title, ids }; await onArrange(next); if (!id && ids.length) { setPicked(new Set()); announce(ids.length > 1 ? own.placedMany(ids.length, `「${title}」`) : own.placed(titleOf(ids[0]!), `「${title}」`)); } }} />;
   const tops = groups.filter(({ within }) => within === undefined), shelf = projects !== unlisted && view.groupBy === "project" && !filtered(view) ? tops.findIndex(({ kind }) => kind === "project" || kind === "archived") : undefined;
   const lines = tops.filter(({ kind, of }) => kind === "project" && of), keeps = new Set(projects.flatMap(({ id, kept }) => kept ? id : []));

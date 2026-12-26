@@ -49,7 +49,8 @@ export interface RowActs {
   archive?: (id: string, archived: boolean) => void;
   grab?: (event: PointerEvent, id: string) => void;
   name: (id: string) => void;
-  named: (id: string) => void;
+  /** `byKey` is false when a press elsewhere ended it, and the focus stays there. */
+  named: (id: string, byKey: boolean) => void;
   rename?: (id: string, title: string) => Handled;
   remove: (id: string) => Handled;
   keep: (id: string) => void;
@@ -92,7 +93,7 @@ export const Row = memo(function Row({ item, project, apart, now, say: own, acti
 
   if (removing) return <li className="du-conversation-row" data-removing role="alertdialog" aria-label={say.confirmRemove(1)} onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); actions.keep(id); } }}>
     <p>{say.confirmRemove(1)}</p><Problem>{remove.error}</Problem><div className="du-conversation-acts"><Button size="xs" tone="danger" busy={remove.busy} onClick={() => void remove.run(id)}>{say.remove}</Button><Button size="xs" variant="ghost" ref={keep} disabled={remove.busy} onClick={() => actions.keep(id)}>{words.cancel}</Button></div></li>;
-  if (naming && actions.rename) return <li className="du-conversation-row" data-naming><InlineField value={title} label={words.header.renameLabel} onCommit={next => actions.rename!(id, next)} onClose={() => actions.named(id)} /></li>;
+  if (naming && actions.rename) return <li className="du-conversation-row" data-naming><InlineField value={title} label={words.header.renameLabel} onCommit={next => actions.rename!(id, next)} onClose={byKey => actions.named(id, byKey)} /></li>;
 
   const said = item.preview ? query ? around(item.preview, query) : previewText(item.preview, 120) : undefined, draftText = draft && item.draftText ? previewText(item.draftText, 120) : undefined;
   // One line under the title at the most: where it belongs when nothing around it says so, then what matters now, which is what it does or waits for, then the

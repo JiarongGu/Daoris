@@ -21,7 +21,6 @@ export default { title: "组织/行为" } satisfies Meta;
 type Story = StoryObj;
 
 const page = within(document.body), told = fn(), sent = fn();
-const pause = (ms: number) => new Promise<void>((ready) => { setTimeout(ready, ms); });
 
 export const 日历用键盘走: Story = {
   render: () => <Calendar label="哪一天" defaultValue="2026-03-20" onChange={told} />,
@@ -140,7 +139,7 @@ export const 看板用键盘搬: Story = {
     await waitFor(() => expect(told).toHaveBeenLastCalledWith("poster", "doing"));
     await userEvent.keyboard(" ");
     await userEvent.keyboard("{ArrowDown}{Escape}");
-    await pause(50);
+    await page.findByText("已取消，「海报」回到原处");
     await expect(told).toHaveBeenCalledTimes(1);
   },
 };

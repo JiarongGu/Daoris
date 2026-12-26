@@ -48,10 +48,9 @@ export const 按两次才算: Story = {
     await expect(done).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");
     await expect(button).toHaveTextContent(/^删除$/);
-    await userEvent.click(button);
-    await new Promise((ready) => { setTimeout(ready, 400); });
-    await userEvent.click(button);
-    await expect(done).toHaveBeenCalledTimes(1);
+    // 看清了那句话再按才算：一直按，到它算数为止
+    await waitFor(async () => { await userEvent.click(button); await expect(done).toHaveBeenCalledTimes(1); });
+    await expect(button).toHaveTextContent(/^删除$/);
   },
 };
 

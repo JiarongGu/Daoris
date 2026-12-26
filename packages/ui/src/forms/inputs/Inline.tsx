@@ -52,7 +52,8 @@ export function InlineField({ value, label, onCommit, onClose, check, warn, stem
     if (refused.current && !byKey) return;
     setBusy(true);
     try {
-      if (await onCommit(next) !== false) { close(byKey, true); return; }
+      // 等的时候人可能已经去了别处，存好了也不叫回来。
+      if (await onCommit(next) !== false) { close(byKey && document.activeElement === box.current, true); return; }
     } catch (reason) {
       setFailed(reason instanceof Error ? reason.message : String(reason));
     }
