@@ -14,8 +14,8 @@ agents assisting agents: to cut down how much a person has to step in).
    carried there and the result comes back.
 
 2. **Agents judge and start the work themselves.** From a wish in plain words, agents work out what it takes, break it
-   down, decide who does each part, and create what the work needs, a new project or repository included. They keep
-   the work moving without being told each step.
+   down, decide who does each part, and create what the work needs, a new project, folder or repository included.
+   They keep the work moving without being told each step.
 
 3. **Agents assure the quality, not the person.** Before a result counts as done, agents other than its maker check it
    and review it. The review draws on what is already known about that project. Work reaches the person finished and
@@ -51,9 +51,10 @@ agents assisting agents: to cut down how much a person has to step in).
    rule an agent has given itself beyond reason can be seen and corrected, by the person or by other agents.
 
 10. **It fits any project.** Any kind of project can use it, each set up its own way. A project may span many
-    repositories that depend on one another, and outside tools and services can be added.
+    folders and repositories that depend on one another, and outside tools and services can be added.
 
 11. **The whole holds together over months.** Across many agents and many days of work, what was decided stays
     consistent.
 
-These eleven goals were confirmed word for word by the person on 2026-12-19 ([decisions](decisions.md)).
+These eleven goals were confirmed word for word by the person on 2026-12-19, and the folders in goals 2 and 10 on
+2026-12-26 ([decisions](decisions.md)).
