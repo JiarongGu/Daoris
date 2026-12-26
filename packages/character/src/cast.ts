@@ -44,10 +44,10 @@ export interface Seat {
   room: Id
   role: Id
   companion?: Id | undefined
-  /** The maker's session, and the role it was opened for. */
-  session?: { id: string; role: Role }
-  /** The message its latest turn began with, and the last one told to the agent in it. */
-  turn?: { call: number; through: number }
+  /** The maker's session, the role it was opened for, and the last of the room's messages its agent has. */
+  session?: { id: string; role: Role; told: number }
+  /** The message its latest turn answers. */
+  turn?: number
 }
 
 export interface Kinds {

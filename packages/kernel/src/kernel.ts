@@ -123,8 +123,6 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
 
     function send(draft: Draft, asks?: 'itself'): Message {
       return atomically(() => {
-        const sent = draft.key === undefined ? undefined : store.sentAs(id, draft.key)
-        if (sent) return sent
         if (asks && draft.about === undefined) return append({ ...draft, about: nextToAnswer(id, draft, []), from: id, asks })
         mustSend(id, draft)
         return append({ ...draft, about: draft.about ?? PUBLIC, from: id, ...asks && { asks } })
@@ -133,14 +131,14 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
 
     return {
       id,
-      subscribe(topic, from = 'now') {
+      subscribe(topic) {
         atomically(() => {
           if (!gate.mayRead(identity(id), topicOf(topic))) {
             throw new RefusedError(id, { kind: 'subscribe', about: topic }, `${id} may not read ${topic}`)
           }
           if (positions.has(topic)) return
-          positions.set(topic, from === 'start' ? 0 : store.last())
-          store.subscribe(id, topic, positions.get(topic)!)
+          positions.set(topic, 0)
+          store.subscribe(id, topic)
         })
       },
       next: signal => until(() => {
@@ -192,7 +190,7 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
       return atomically(() => {
         const id = ++lastId
         describe(id, attributes)
-        store.subscribe(id, id, 0)
+        store.subscribe(id, id)
         return kernel.consumer(id)
       })
     },
@@ -205,8 +203,7 @@ export function openKernel({ file, gate, clock = systemClock }: KernelOptions): 
     describe: (id, changes) => describe(id, { ...identity(id).attributes, ...changes }),
     find: attributes => [...identities.values()].filter(one =>
       Object.entries(attributes).every(([name, value]) => one.attributes[name] === value)),
-    readersOf: topic => store.readersOf(topic).map(identity),
-    messages: about => store.messages(about),
+    messages: (about, after = 0) => store.messages(about, after),
     question,
     questions: ({ from, to, after = 0, open = false } = {}) => store.questions(from, after, open).map(question)
       .filter(({ put }) => to === undefined || put.at(-1)!.about === to),

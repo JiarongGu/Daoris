@@ -43,7 +43,6 @@ test('a reader that waits is woken by what comes, and not by what it said itself
   assert.equal(await soon(heard), waiting)
   b.publish({ kind: 'word', about: place.id, body: 'yours' })
   assert.equal((await heard).body, 'yours')
-  assert.deepEqual(kernel.readersOf(place.id).map(one => one.id), [a.id, b.id, place.id])
   kernel.close()
 })
 
@@ -113,26 +112,14 @@ test('a result and the end of the work it came from are written together or not 
   }), /power/)
   const place = before.register({ is: 'place' })
   b.subscribe(place.id)
+  const later = a.publish({ kind: 'word', about: place.id })
   before.close()
 
   const kernel = start({}, file)
-  assert.equal((await kernel.consumer(b.id).next()).seq, work.seq)
+  const again = kernel.consumer(b.id)
+  assert.deepEqual([(await again.next()).seq, (await again.next()).seq], [work.seq, later.seq])
   assert.deepEqual(kernel.messages(a.id), [])
-  assert.deepEqual(kernel.readersOf(place.id).map(one => one.id), [b.id, place.id])
   assert.ok(kernel.register({}).id > place.id)
-  kernel.close()
-})
-
-test('the same key from the same sender is one message, also after a restart', () => {
-  const file = newFile()
-  const before = start({}, file)
-  const [a, b] = [before.register({}), before.register({})]
-  const first = a.publish({ kind: 'word', about: b.id, key: 'k' })
-  assert.equal(a.publish({ kind: 'word', about: b.id, key: 'k' }).seq, first.seq)
-  assert.notEqual(b.publish({ kind: 'word', about: a.id, key: 'k' }).seq, first.seq)
-  before.close()
-  const kernel = start({}, file)
-  assert.equal(kernel.consumer(a.id).publish({ kind: 'word', about: b.id, key: 'k' }).seq, first.seq)
   kernel.close()
 })
 

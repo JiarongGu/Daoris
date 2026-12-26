@@ -74,7 +74,7 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
       return there.id
     }
     const consumer = kernel.register({ is: 'seat', room, role: as, companion })
-    consumer.subscribe(room, 'start')
+    consumer.subscribe(room)
     return consumer.id
   }
 
@@ -100,7 +100,7 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
       const present = seats ?? (room.project === undefined ? [] : get(kernel, 'project', room.project).companions ?? [])
       const opened = kernel.atomically(() => {
         const { id } = kernel.register({ is: 'room', ...room })
-        person.subscribe(id, 'start')
+        person.subscribe(id)
         return { id, seats: present.map(who => seat(id, who)) }
       })
       opened.seats.forEach(start)
@@ -114,7 +114,7 @@ export function openCharacters({ file, run, memory, clock = systemClock }: Chara
     },
     stop(seat) {
       const { turn } = get(kernel, 'seat', seat)
-      if (turn) person.publish({ kind: 'stop', about: seat, body: { call: turn.call } })
+      if (turn !== undefined) person.publish({ kind: 'stop', about: seat, body: { call: turn } })
     },
     waiting: () => kernel.questions({ to: person.id, open: true }).map(({ seq, message, put }) => ({
       ...message.body as Asked,

@@ -18,13 +18,14 @@ export interface Turn {
   readonly model?: string | undefined
   /** As the role has them. Only the maker's side reads them. */
   readonly permissions?: unknown
-  /** The maker's own session to go on with, as `hands.session` named it. None on a first turn or once the role changed. */
+  /** The maker's own session to go on with, as `hands.session` named it. None before one has taken any words in, or once the
+   *  role changed. */
   readonly session?: string | undefined
   /** What holds for a whole session: tell it where one begins. */
   readonly instructions: string
   readonly remembered: readonly Remembered[]
   readonly colleagues: readonly Colleague[]
-  /** What was said and not heard yet, or all of it where there is no session to go on with. */
+  /** What was said and has not reached the agent yet, or all of it where there is no session to go on with. */
   readonly lines: readonly Line[]
   /** What the turn is to answer. With options, `Reply.choice` names one, or the question goes on to the next. */
   readonly question?: Asked & { readonly from: string } | undefined
@@ -40,11 +41,16 @@ export interface Reply {
 
 /** What an agent can do through Daoris while its turn runs. */
 export interface Hands {
+  /** The agent has what the turn told it, in this session of its maker's. Until this is said, all of it will be told again. */
   session(id: string): void
   /** The agent did or wrote something. `busy` while a command of its own still runs. */
   sign(busy: boolean): void
-  /** How the person's words reach the agent in the middle of its turn. What it refuses waits for the next turn. */
+  /** How the person's words reach the agent in the middle of its turn. `take` resolves once the agent has them, and in any
+   *  case settles before the turn is over. What it refuses waits for the next turn. */
   listen(take: (lines: readonly Line[]) => Promise<void>): void
+  /** The agent has dealt with all it had so far, and goes on with words it is only now getting. The text is its answer, or
+   *  says why there is none. To be said before `take` resolves for those words. */
+  answered(text: string, failed?: true): void
   /** A colleague's view or help. The same words to the same one in the same turn are one question. */
   ask(colleague: Id, text: string): Promise<Answer>
   /** What the maker's side wants decided. It goes to whomever the role says, then to the person. */

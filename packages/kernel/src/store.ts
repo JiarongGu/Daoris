@@ -6,8 +6,7 @@ const VERSION = 1
 const SCHEMA = `
   CREATE TABLE messages (
     seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, sender INTEGER NOT NULL, about INTEGER NOT NULL,
-    kind TEXT NOT NULL, body TEXT NOT NULL, re INTEGER, key TEXT, asks INTEGER, ends INTEGER UNIQUE, refused TEXT,
-    UNIQUE (sender, key)
+    kind TEXT NOT NULL, body TEXT NOT NULL, re INTEGER, asks INTEGER, ends INTEGER UNIQUE, refused TEXT
   ) STRICT;
   CREATE INDEX messages_about ON messages (about, seq);
   CREATE INDEX messages_asks ON messages (asks) WHERE asks IS NOT NULL;
@@ -58,10 +57,10 @@ export class Store {
   rollback(): void { if (this.#db.isTransaction) this.#db.exec('ROLLBACK') }
   close(): void { this.#db.close() }
 
-  append({ at, from, about, kind, body, re, key, asks, ends, refused }: Entry): Message {
+  append({ at, from, about, kind, body, re, asks, ends, refused }: Entry): Message {
     const seq = this.last() + 1
-    this.#run('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', seq, at, from, about, kind,
-      JSON.stringify(body ?? null), re ?? null, key ?? null, asks === 'itself' ? seq : asks ?? null, ends ?? null, refused ?? null)
+    this.#run('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', seq, at, from, about, kind,
+      JSON.stringify(body ?? null), re ?? null, asks === 'itself' ? seq : asks ?? null, ends ?? null, refused ?? null)
     return this.message(seq)!
   }
 
@@ -69,14 +68,10 @@ export class Store {
     return this.#messages('SELECT * FROM messages WHERE seq = ?', seq)[0]
   }
 
-  sentAs(from: Id, key: string): Message | undefined {
-    return this.#messages('SELECT * FROM messages WHERE sender = ? AND key = ?', from, key)[0]
-  }
-
-  messages(about?: Id): Message[] {
+  messages(about: Id | undefined, after: number): Message[] {
     return about === undefined
-      ? this.#messages('SELECT * FROM messages ORDER BY seq')
-      : this.#messages('SELECT * FROM messages WHERE about = ? ORDER BY seq', about)
+      ? this.#messages('SELECT * FROM messages WHERE seq > ? ORDER BY seq', after)
+      : this.#messages('SELECT * FROM messages WHERE about = ? AND seq > ? ORDER BY seq', about, after)
   }
 
   asked(question: number): Message[] {
@@ -106,8 +101,8 @@ export class Store {
     return this.#one('SELECT coalesce(max(seq), 0) AS seq FROM messages')!.seq as number
   }
 
-  subscribe(consumer: Id, topic: Id, after: number): void {
-    this.#run('INSERT INTO subscriptions VALUES (?, ?, ?)', consumer, topic, after)
+  subscribe(consumer: Id, topic: Id): void {
+    this.#run('INSERT INTO subscriptions VALUES (?, ?, 0)', consumer, topic)
   }
 
   keepPosition(consumer: Id, topic: Id, after: number): void {
@@ -116,10 +111,6 @@ export class Store {
 
   positions(consumer: Id): Map<Id, number> {
     return new Map(this.#all('SELECT topic, after FROM subscriptions WHERE consumer = ?', consumer).map(row => [row.topic as Id, row.after as number]))
-  }
-
-  readersOf(topic: Id): Id[] {
-    return this.#all('SELECT consumer FROM subscriptions WHERE topic = ? ORDER BY consumer', topic).map(row => row.consumer as Id)
   }
 
   nextFor(consumer: Id, topic: Id, after: number): Message | undefined {

@@ -19,8 +19,6 @@ export interface Draft {
   readonly about?: Id | undefined
   readonly body?: unknown
   readonly re?: number | undefined
-  /** Sent again by the same sender under the same key, it is the first one. */
-  readonly key?: string | undefined
 }
 
 export interface Message {
@@ -31,7 +29,6 @@ export interface Message {
   readonly kind: string
   readonly body: unknown
   readonly re?: number
-  readonly key?: string
   /** The question it puts to whomever it is about: its own number, or that of the question passed on. */
   readonly asks?: number
   /** The question it ends. */
@@ -50,8 +47,8 @@ export interface Question {
 
 export interface Consumer {
   readonly id: Id
-  /** Every identity reads what is about itself. Anything else it reads because it subscribes. */
-  subscribe(topic: Id, from?: 'now' | 'start'): void
+  /** Every identity reads what is about itself. Anything else it reads because it subscribes, all of it from the start. */
+  subscribe(topic: Id): void
   next(signal?: AbortSignal): Promise<Message>
   /** These are dealt with, and whatever came before them where they were read. The rest is read again after a restart. */
   commit(...messages: readonly Message[]): void
@@ -75,9 +72,9 @@ export interface Kernel {
   identity(id: Id): Identity
   describe(id: Id, changes: Attributes): void
   find(attributes: Attributes): Identity[]
-  readersOf(topic: Id): Identity[]
 
-  messages(about?: Id): Message[]
+  /** In order, those about one identity alone, or only what came after a message. */
+  messages(about?: Id, after?: number): Message[]
   question(seq: number): Question
   questions(filter?: { from?: Id; to?: Id; after?: number; open?: boolean }): Question[]
 
