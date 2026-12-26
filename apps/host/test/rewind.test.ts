@@ -3,11 +3,17 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { AGENTS, alive, lines, openHost, place, textOf, until } from './host.ts'
+import { addAccount, AGENTS, alive, elsewhere, lines, openHost, place, textOf, until } from './host.ts'
 
 describe('going back to before a turn, and then deleting it all', { concurrency: true, timeout: 90_000 }, () => {
-  for (const agent of AGENTS) test(agent, async (t) => {
-    const at = place(`rewind-${agent}`)
+  // Claude and Codex on one account, on the next, and after a restart, which is when Orca shares folders between accounts. And all of
+  // it again for a person whose variables name other folders. ./host.ts sees that everything of theirs is left alone.
+  const CASES: [string, boolean][] = [...AGENTS.map((agent): [string, boolean] => [agent, false]), ['claude', true], ['codex', true]]
+  for (const [agent, named] of CASES) test(`${agent}${named ? ', with folders of the person\'s named in the environment' : ''}`, async (t) => {
+    const at = place(`rewind-${agent}${named ? '-named' : ''}`)
+    const nextAccount = async (email: string) => {
+      if (agent === 'claude' || agent === 'codex') await host.call('accounts.select', { agent, accountId: await addAccount(host, at, agent, email) })
+    }
     // A folder inside a repository, as one package of many is.
     const workspace = at('workspace', 'part')
     mkdirSync(workspace)
@@ -15,7 +21,9 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
     const read = (name: string) => existsSync(file(name)) && readFileSync(file(name), 'utf8')
     const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' })
     writeFileSync(file('notes.txt'), 'the person wrote this')
-    const host = await openHost(t, at, { STAND_IN_REPORT: at('report.json') })
+    const open = () => openHost(t, at, { STAND_IN_REPORT: at('report.json'), STAND_IN_PERSON: at('person.txt'), ...(named ? elsewhere(at) : {}) })
+    let host = await open()
+    await nextAccount('one@example.invalid')
     const { sessionId } = await host.call('agentSession.create', { agent, workspace })
     await host.call('agentSession.subscribe', { sessionId })
 
@@ -30,6 +38,7 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
       return itemId
     }
     await turn({ 'a.txt': 'one' })
+    await nextAccount('two@example.invalid')
     const second = await turn({ 'a.txt': 'two', 'b.txt': 'new' })
     writeFileSync(file('notes.txt'), 'the person went on')
     writeFileSync(at('workspace', 'elsewhere.txt'), 'and here')
@@ -53,10 +62,13 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
     assert.equal(existsSync(at('workspace', 'elsewhere.txt')), true, 'what is outside the workspace stays')
     assert.equal(git('show', `${last}:./notes.txt`), 'the person went on and on', 'what was replaced can still be had')
 
+    await host.close()
+    host = await open()
+    await host.call('agentSession.subscribe', { sessionId })
     const third = await turn({ 'a.txt': 'three' })
     const { knows, heard } = lines(at('report.json')).at(-1)
     const known = JSON.stringify([knows, heard.at(-1)])
-    assert.ok(known.includes('one') && !known.includes('b.txt'), `the agent goes on from there: ${known}`)
+    assert.ok(known.includes('one') && !known.includes('two'), `the agent goes on from there: ${known}`)
     await host.call('agentSession.rewind', { sessionId, itemId: third, restoreFiles: false })
     await until('the last message to be gone', () => said().length === 1)
     assert.equal(read('a.txt'), 'three', 'the files stay when only the conversation goes back')

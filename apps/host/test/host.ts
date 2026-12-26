@@ -1,7 +1,8 @@
 // Drives the built host as a window would: a separate process, JSON-RPC over its standard input and output.
+import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -14,13 +15,39 @@ export const AGENTS = ['grok', 'opencode', 'codex', 'claude']
 
 export type Item = { sessionId: string; itemId: string; revision: number; body: Record<string, any> & { kind: string } }
 
-/** An empty folder for one test, with a workspace and the host's data in it. */
-export function place(name: string) {
+type At = (...path: string[]) => string
+
+/** What a person who works with Claude and Codex has of their own, in the home folder and in the folders below. */
+const OWN = {
+  '.claude.json': '{"oauthAccount":{"emailAddress":"person@example.invalid"}}',
+  '.claude/.credentials.json': '{}', '.claude/settings.json': '{"model":"own"}', '.claude/CLAUDE.md': 'own', '.claude/history.jsonl': '{"display":"own"}\n',
+  '.claude/skills/own/SKILL.md': 'own', '.claude/projects/own/own.jsonl': '{}\n',
+  '.codex/auth.json': '{}', '.codex/config.toml': 'model = "own"\n', '.codex/AGENTS.md': 'own', '.codex/skills/own/SKILL.md': 'own', '.codex/sessions/own.jsonl': '{}\n'
+}
+/** The variables of one who keeps it all elsewhere. */
+export const elsewhere = (at: At) => ({
+  CLAUDE_CONFIG_DIR: at('person', 'elsewhere', '.claude'), CLAUDE_SECURESTORAGE_CONFIG_DIR: at('person', 'elsewhere', '.claude'),
+  CODEX_HOME: at('person', 'elsewhere', '.codex'), CODEX_SQLITE_HOME: at('person', 'elsewhere', '.codex')
+})
+/** All of that as it is now, with how many names each file has: a second one is a way to write into it. */
+const theirs = (at: At) =>
+  readdirSync(at('person'), { recursive: true, encoding: 'utf8' })
+    .filter((path) => /^(\.claude|\.codex|elsewhere)/.test(path))
+    .map((path) => [path, lstatSync(at('person', path)).nlink, lstatSync(at('person', path)).isFile() && readFileSync(at('person', path), 'utf8')])
+const before = new WeakMap<At, ReturnType<typeof theirs>>()
+
+/** An empty folder for one test, with a workspace, the host's data and the person's home in it. */
+export function place(name: string): At {
   const dir = join(ROOT, '_fixtures', 'host-tests', name)
   rmSync(dir, { recursive: true, force: true })
   const at = (...path: string[]) => join(dir, ...path)
   // Without the last one PowerShell keeps its cache in whatever folder it is started in.
   for (const folder of ['workspace', 'data', 'person/AppData/Local']) mkdirSync(at(folder), { recursive: true })
+  for (const [path, text] of Object.entries(OWN).flatMap(([path, text]) => [[at('person', path), text], [at('person', 'elsewhere', path), text]] as const)) {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+  }
+  before.set(at, theirs(at))
   // A repository of its own: Orca saves a point to go back to before each turn, in the repository it finds.
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: at('workspace') })
@@ -59,7 +86,8 @@ export async function until<T>(what: string, read: () => T | undefined | false |
   }
 }
 
-/** `test` stops the host if the test ends without closing it. `more` it may do than the others: `--allow-net`, which
+/** Whatever a test does, nothing that is the person's own may be changed by it once the host is gone. `test` stops the host if
+ *  the test ends without closing it. `more` it may do than the others: `--allow-net`, which
  *  ./watch.mjs keeps to this machine. */
 export async function openHost(test: TestContext, at: (...path: string[]) => string, env: Record<string, string> = {}, ...more: string[]) {
   // No network, and no writing but in the test's folder. Its workers, and the programs it starts with Node, inherit this.
@@ -81,6 +109,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
   let log = ''
   child.stderr.on('data', (chunk) => (log += chunk))
   const exited = new Promise<number | null>((resolve) => child.on('exit', resolve))
+  const untouched = () => assert.deepEqual(theirs(at), before.get(at), "the person's own Claude and Codex")
   const waiting = new Map<number, (frame: any) => void>()
   const items = new Map<string, Item>()
   const streamed: string[] = []
@@ -142,6 +171,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
     async kill() {
       child.kill('SIGKILL')
       await exited
+      untouched()
     },
     /** As a window does that is there and no longer listens. Says what the host exits with. */
     async deafen() {
@@ -153,6 +183,7 @@ export async function openHost(test: TestContext, at: (...path: string[]) => str
       child.stdin.end()
       const code = await exited
       if (code !== 0) throw new Error(`the host closed with ${code}\n${log}`)
+      untouched()
     }
   }
 }

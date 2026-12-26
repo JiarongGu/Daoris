@@ -34,7 +34,7 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 
 上一句没答完就又发的话先排着，照 Orca 的做法。它不在 `items` 里，在事件和 `history` 的 `queuedMessages` 里：每次都是整张单子，没变就不带。窗口要把排着的显示出来，因为 agent 被停下或者后台重开以后它还排着，人再说一句新的，新的会先送到，排着的随后才送。
 
-`agentSession.status` 不用订阅，每个会话的状态一变就发来：`sessionId`、`agent`、`status`（在干活是 `working`，等人答复是 `attention`，闲着是 `idle`）、`accountId`（这一次用的哪个账号，本机的登录是 `null`），用完了在等时还有 `usageLimitContinue`。
+`agentSession.status` 不用订阅，每个会话的状态一变就发来：`sessionId`、`agent`、`status`（在干活是 `working`，等人答复是 `attention`，闲着是 `idle`）、`accountId`（这一次用的哪个账号，还没有账号或者那一家只有一个时是 `null`），用完了在等时还有 `usageLimitContinue`。
 
 ### 账号
 
@@ -50,11 +50,11 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `accounts.cancelSignIn` | `agent` | 不登了，正在等的那次 `add` 或 `signIn` 会答错误 |
 | `accounts.rename` | `agent`、`accountId`、`name` | 起名，`null` 去掉名字 |
 | `accounts.order` | `agent`、`accountIds` | 排先后，要写全 |
-| `accounts.select` | `agent`、`accountId` | 现在就用这一个，`null` 是本机的登录 |
+| `accounts.select` | `agent`、`accountId` | 现在就用这一个 |
 | `accounts.remove` | `agent`、`accountId` | 拿掉，连它的登录一起删。正用着它时改用排在最前的那个 |
-| `accounts.useComputer` | `agent`、`use` | 许不许用这台电脑上本来的登录，下次打开后台才生效 |
+| `accounts.useComputer` | `agent`、`use` | 许不许用这台电脑上本来的登录，下次打开后台才生效。Claude 和 Codex 不行，见[下面](#账号和登录) |
 
-`accounts.list` 按家答，每家的 `accounts` 照人排的先后。一个账号有 `email`、`name`、`workspace`、`needsSignIn`、`selected`、`limits`，用完了的还有 `usedUp.until`（什么时候恢复，说不准时是 `null`）。`limits` 是上一次读到的，没读过时没有：`session` 是 5 小时的，`weekly` 是一周的，各有 `usedPercent` 和 `resetsAt`；`status` 不是 `ok` 时 `error` 说为什么。`computer` 是本机的登录，没选用时是 `null`。
+`accounts.list` 按家答，每家的 `accounts` 照人排的先后。一个账号有 `email`、`name`、`workspace`、`needsSignIn`、`selected`、`limits`，用完了的还有 `usedUp.until`（什么时候恢复，说不准时是 `null`）。`limits` 是上一次读到的，没读过时没有：`session` 是 5 小时的，`weekly` 是一周的，各有 `usedPercent` 和 `resetsAt`；`status` 不是 `ok` 时 `error` 说为什么。
 
 时间都是 1970 年以来的毫秒数。
 
@@ -117,24 +117,24 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 **登录在那一家自己的页面里完成。** `accounts.add` 在 Windows 上打开那一家的命令行窗口，它再打开浏览器，后台等到登完才答。用的是 PATH 上装好的 `claude` 或 `codex`，读 Codex 的额度也用它，`host.json` 里指定的程序管不到这两处。Codex 重新登录时换了一个人，这个账号就变成那个人的；Claude 会拒绝。
 
-**选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，除非正用着本机的登录；后加的都排着等，不会换掉正在用的。
+**选用哪个账号，对这一家的所有会话都算数。** 一家的账号共用一份对话记录，所以换了账号，同一段对话接着聊。第一个账号加好就用它，后加的都排着等，不会换掉正在用的。
 
-**本机本来的登录，默认不用，不选就不碰。** 建议在道衍里用 `accounts.add` 各登录一次，不选它。没选时，道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写，启动时不运行 PowerShell 的配置文件。只有技能目录会看：Claude 列不出自己的命令时，Orca 改读主目录里各家的 `skills`，这两处也在内。`accounts.useComputer` 选了以后：
+**Claude 和 Codex 只用在道衍里登录的账号，不用这台电脑上本来的登录。** 要用同一份订阅，就用 `accounts.add` 再登录一次，效果一样。道衍不读 `~/.claude` 和 `~/.codex` 里的登录和设置，也不往里写；`CLAUDE_CONFIG_DIR`、`CODEX_HOME` 这类变量把它们指到别处时，那里也不碰。启动时不运行 PowerShell 的配置文件。只有技能目录会看：Claude 列不出自己的命令时，Orca 改读主目录里各家的 `skills`，这两处也在内。几个账号共用的对话记录，在数据目录的 `accounts/.claude/projects` 和 `accounts/.codex/sessions`。
 
-- 重开后台，`accounts.select` 写 `null` 就用它。它用完了会换到排着的账号，但恢复以后不会自动换回它，要人来选。想让这个人的这份订阅也参加轮换，就用 `accounts.add` 再登录一次。
-- Claude 在道衍里的对话记录搬到 `~/.claude/projects`，和人自己在命令行里聊的放在一起，以后也写在那里，好让两边都接得上。有同名的，人自己那份不动。两处不在同一个盘时搬不了。
-- Codex 的不搬：原来的留在数据目录的 `accounts/.codex/sessions`，选用以后才加的账号写在 `~/.codex/sessions`。换到本机的登录时，Orca 把当前这段对话带过去。
-- 别的账号也会用上本机那份设置和技能。
+**环境变量里的密钥不传给 agent，也不带进登录窗口。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，或者换一种方式付钱，后台一启动就收走，名单用 Orca 的。别家选用了本机的登录，才拿得到这些密钥。名单里有 `AWS_`、`AZURE_` 开头的和 `GOOGLE_CLOUD_PROJECT` 几个，所以 agent 在命令行里用云服务，也拿不到写在环境变量里的登录。
 
-以后改回不用，重开后台时道衍拆掉通到这两个目录的链接，链接后面的一样不动，从此又只写自己的目录：
+**别家只有一个账号。** 它的目录是数据目录的 `accounts/<名字>`，后台用那一家自己的变量指过去。`accounts.add` 管不到它们，现在要人自己在命令行里登录：把同一个变量指到同一个目录，再运行那一家的登录命令，例如：
 
-- 新的对话在 `accounts/.claude/projects` 和 `accounts/.codex/sessions`。
-- 已经写在 `~/.claude/projects` 和 `~/.codex/sessions` 里的留在那里，不搬回来。这些对话在道衍里看得到内容，再说话会答找不到保存的对话。再选用一次，Claude 的就又接得上，Codex 的要换到本机的登录才接得上。房间里的那一位碰上这个，改一下它的职责就换新会话，说过的话都带过去。
-- 已经抄进各个账号的设置留着。
+```powershell
+$env:GROK_HOME = '<数据目录>\accounts\grok'; grok login
+$env:XDG_DATA_HOME = '<数据目录>\accounts\opencode\data'; opencode auth login
+```
 
-**环境变量里的密钥不传给 agent，也不带进登录窗口。** `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 这类会盖过选好的账号，或者换一种方式付钱，后台一启动就收走，名单用 Orca 的。`CODEX_SQLITE_HOME` 这类把那两家指到别的目录去的也收走。选用了本机登录的那一家，用本机登录时才拿得到自己的。名单里有 `AWS_`、`AZURE_` 开头的和 `GOOGLE_CLOUD_PROJECT` 几个，所以 agent 在命令行里用云服务，也拿不到写在环境变量里的登录。
-
-**别家只有一个账号**，登录信息放在数据目录的 `accounts/<名字>` 里。`agentSession.create` 的 `account` 可以另指一个目录，要写绝对路径。OpenCode 的两个名字共用 `accounts/opencode`，不能另指，它自己的设置文件仍然读本机的。`accounts.useComputer` 对它们也有用，选了就用本机的目录和密钥。
+- `accounts.useComputer` 选了，那一家就改用本机的目录，也拿得到环境变量里的密钥。只是换个地方，不搬也不链接什么。
+- `agentSession.create` 的 `account` 可以另指一个目录，要写绝对路径。OpenCode 的两个名字共用 `accounts/opencode`，不能另指，它自己的设置文件仍然读本机的。
+- **Antigravity 不听这个目录。** 没选用时，它也用这个人自己的 `~/.gemini` 和那里的登录，Orca 还把每段对话的目录链接到那里。
+- Kiro、Muse 和 Copilot 的登录，照 Orca 的代码看，不全在这个目录里，没选用时也可能用上本机的。
+- 后台启动时，Orca 会看一眼 `~/.grok/auth.json`，只为知道登录过没有，不往外发。
 
 ## 额度和用完了怎么办
 
@@ -163,9 +163,9 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 ## 数据和进程
 
-所有东西都写在 `--data` 指的目录里，临时文件也是，除非选用了本机的登录：内核的记录在 `daoris.db`，记忆在 `memory.db`，没有目录的项目在 `rooms/<编号>` 里干活。登录信息在 `accounts` 和 `state` 里，这个目录不要给别人。
+所有东西都写在 `--data` 指的目录里，临时文件也是，除非某一家选用了本机的登录，或者用的是 Antigravity：内核的记录在 `daoris.db`，记忆在 `memory.db`，没有目录的项目在 `rooms/<编号>` 里干活。登录信息在 `accounts` 和 `state` 里，这个目录不要给别人。
 
-`host.json` 只认两样：`commands` 指定某家 agent 对话时用哪个程序启动，`computerSignIn` 列出选用本机登录的 agent。写了别的，或者 agent 的名字写错，后台说明原因，不启动。
+`host.json` 只认两样：`commands` 指定某家 agent 对话时用哪个程序启动，`computerSignIn` 列出选用本机登录的 agent。写了别的，agent 的名字写错，或者给 Claude、Codex 选用本机登录，后台说明原因，不启动。
 
 一个目录只许一个后台：第二个会说出谁在用，以退出码 3 结束。前一个被强行结束的，后来的可以直接接手。
 
@@ -200,4 +200,4 @@ git for-each-ref --format='%(refname)' refs/orca/checkpoints | ForEach-Object { 
 
 ## 测试
 
-`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议，也代替登录和额度，里面的登录信息都是假的。`test/notice.mjs` 是它在房间里照着做的剧本。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，主目录换成测试目录里的一个。对话和房间那两组只要被禁止过一次就不通过，房间的只放行本机回环；账号那一组只许想联那一家自己的服务器。除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，PATH 上也只有替身，所以不会碰到本机装着的、已经登录的 agent。登录本来会弹的窗口，测试时不弹。
+`test/stand-in.mjs` 代替四家 agent 的程序，说它们各自真实的协议，也代替登录和额度，里面的登录信息都是假的。`test/notice.mjs` 是它在房间里照着做的剧本。测试时由 Node 自己禁止后台联网、禁止写测试目录以外的地方，主目录换成测试目录里的一个。里面预先放着这个人自己的 Claude 和 Codex，环境变量会指到的别处也放一份；每次关掉后台都核对，多了、少了、改了一个文件，或者多出一个链接的名字，就不通过。对话和房间那两组只要被禁止过一次就不通过，房间的只放行本机回环；账号那一组只许想联那一家自己的服务器。除了 `node`、`git` 和 Windows 自带的程序，什么都不许启动，PATH 上也只有替身，所以不会碰到本机装着的、已经登录的 agent。登录本来会弹的窗口，测试时不弹。

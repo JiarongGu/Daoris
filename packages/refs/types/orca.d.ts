@@ -301,7 +301,7 @@ export type Limits = {
   fableWeekly?: LimitWindow | null
 }
 type ReadLimits = { readonly read: unique symbol }
-export declare function getObservedAccountUsage(read: ReadLimits, account: { accountId: string | null; runtime: 'host'; wslDistro: null }): Limits | null
+export declare function getObservedAccountUsage(read: ReadLimits, account: { accountId: string; runtime: 'host'; wslDistro: null }): Limits | null
 
 export type Settings = {
   agentCmdOverrides: Readonly<Record<string, string>>
@@ -351,7 +351,8 @@ interface MakerAccounts {
   reauthenticateAccount(accountId: string): Promise<unknown>
   cancelPendingLogin(): boolean
   removeAccount(accountId: string): Promise<unknown>
-  selectAccount(accountId: string | null): Promise<unknown>
+  /** Null stands for the account Orca calls the system's. */
+  selectAccount(accountId: string): Promise<unknown>
 }
 type AccountServices = { claudeAccounts: MakerAccounts; codexAccounts: MakerAccounts; rateLimits: LimitsReader }
 type CodexLaunch = { readonly codex: unique symbol }
@@ -374,7 +375,7 @@ export declare class RuntimeAccountController {
   setServices(services: AccountServices): void
   hostAccountSelection(maker: AccountMaker): MakerAccounts
   usageRateLimits(): LimitsReader
-  getSnapshot(): Promise<Record<AccountMaker, AccountsOf> & { claude: { systemDefaultEmail?: string }; codex: { systemDefault?: { email: string | null } } }>
+  getSnapshot(): Promise<Record<AccountMaker, AccountsOf>>
   renameAccount(maker: AccountMaker, accountId: string, name: string | null): Promise<unknown>
 }
 export declare class StructuredAgentAccountHomes {
@@ -391,7 +392,7 @@ export declare class StructuredAgentAccountHomes {
   prepareForRecord(record: ConversationRecord, folder: string, ...more: never[]): Promise<unknown>
 }
 
-type SwitchAdapters = ReadonlyMap<string, { targetHold?(accountId: string | null, model: undefined, now: number): number | null | undefined }>
+type SwitchAdapters = ReadonlyMap<string, { targetHold?(accountId: string, model: undefined, now: number): number | null | undefined }>
 type Recovery = {
   hasRecoveredAfter(maker: AccountMaker, key: string, since: number, now: number): boolean
   activeCooldownKeys(maker: string, now: number): string[]
@@ -439,15 +440,12 @@ export declare function usageLimitAutoContinueSwitchDeps(
 ): Pick<LimitWaiting, 'isEnabled'>
 export declare function isCompleteProviderAccountOrder(accounts: readonly { id: string }[], ids: readonly string[]): boolean
 export declare function normalizeProviderAccountOrder<T extends { id: string }>(accounts: readonly T[], ids: readonly string[] | undefined): readonly T[]
-/** Null for the sign-in the computer has anyway. */
+/** Null while none is chosen. */
 export declare function hostSelectionId(maker: AccountMaker, settings: Settings): string | null
 export declare function privateClaudeEnv(env: NodeJS.ProcessEnv): Record<string, unknown>
 export declare function codexEnvironmentOverridesLogin(env: NodeJS.ProcessEnv): boolean
 /** It starts none for `cmd.exe`, which has no profile. */
 export declare function configureWindowsShellPathHydration(shell: string): void
-export declare function shareClaudeProfileHistory(folders: { profileHome: string; userHome: string; userConfigDir?: string }): Promise<unknown>
-export declare function removeDirectoryLink(path: string): Promise<void>
-export declare function writeSharedSqliteHome(home: string, databases: string | null): Promise<unknown>
 
 type GitTarget = { cwd: string; wslDistro: string | null }
 export declare function rewindCheckpointStorage(database: JournalDatabase): {

@@ -1,8 +1,6 @@
 // Several accounts with one maker: signing in, their order, and work that goes on when one of them is used up.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test, type TestContext } from 'node:test'
 import { addAccount as add, AGENTS, limit, lines, openHost, place, saved, until } from './host.ts'
 
@@ -30,7 +28,7 @@ describe('accounts are signed in to, named, put in order and taken out', { concu
     await first.call('accounts.rename', { agent, accountId: two, name: 'work' })
     await assert.rejects(first.call('accounts.order', { agent, accountIds: [two] }), /names every account/)
     await first.call('accounts.order', { agent, accountIds: [two, one] })
-    await assert.rejects(first.call('accounts.select', { agent, accountId: null }), /was not told that it may use/)
+    await assert.rejects(first.call('accounts.select', { agent, accountId: null }), /no account of \w+ has the id null/)
     await first.close()
 
     const second = await openHost(t, at, env(at))
@@ -71,28 +69,8 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
   async function startedAs(host: Host, at: At, sessionId: string) {
     const before = lines(at('report.json')).length
     await host.call('agentSession.send', { sessionId, text: JSON.stringify({ writes: {} }) })
-    const { email, account, planted, resumed } = await until('the agent to be told', () => lines(at('report.json')).slice(before).find(({ heard }) => heard.length))
-    await until('the turn to end', () => host.statuses.at(-1).status === 'idle')
-    return { email, account, planted, resumed }
+    return until('the agent to be told', () => lines(at('report.json')).slice(before).find(({ heard }) => heard.length))
   }
-  /** Signs the person in on the computer itself, without Daoris. */
-  const signInOnComputer = (at: At, agent: string) => {
-    const folder = at('person', `.${agent}`)
-    mkdirSync(folder)
-    writeFileSync(at('person.txt'), 'computer@example.invalid')
-    const { CLAUDE_CONFIG_DIR: _, ...others } = process.env
-    execFileSync('cmd', ['/d', '/c', at('programs', `${agent}.cmd`), 'login'], { env: { ...others, ...env(at), USERPROFILE: at('person'), CODEX_HOME: folder } })
-    return folder
-  }
-
-  /** What of the host's own folders leads to the person's, and which files of theirs have a second name somewhere. */
-  function ways(at: At, folder: string): string[] {
-    const inside = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true }).map((entry) => ({ entry, path: join(entry.parentPath, entry.name) }))
-    const links = inside(at('data')).filter(({ entry, path }) => entry.isSymbolicLink() && readlinkSync(path).startsWith(at('person')))
-    const shared = inside(folder).filter(({ entry, path }) => entry.isFile() && statSync(path).nlink > 1)
-    return [...links, ...shared].map(({ path }) => path)
-  }
-
   test('nothing in the environment signs an agent in, has it pay another way or sends it to another folder', async (t) => {
     const at = place('keys')
     const more = plant('CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_SECURESTORAGE_CONFIG_DIR', 'OPENAI_FEDERATION_RULE_ID', 'CODEX_SQLITE_HOME')
@@ -105,7 +83,8 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
       assert.deepEqual(planted, [], agent)
       assert.ok(account.startsWith(at('data')), `${account} is not the host's own`)
     }
-    // A maker of one account gets the person's folder and keys the same way.
+    for (const agent of MAKERS) await assert.rejects(host.call('accounts.useComputer', { agent, use: true }), /cannot use the sign-in this computer has[^]*accounts\.add/)
+    // A maker of one account gets the person's folder and keys, once they say so.
     for (const agent of ['grok', 'opencode']) await host.call('accounts.useComputer', { agent, use: true })
     await host.close()
     const second = await openHost(t, at, { ...env(at), ...KEYS, STAND_IN_LIMITS: '' })
@@ -115,60 +94,15 @@ describe('nothing signs an agent in but what was chosen', { concurrency: true, t
     await second.close()
   })
 
-  for (const agent of MAKERS) test(`${agent}: the sign-in the computer has is used while the person says so, and nothing of theirs before or after`, async (t) => {
-    const at = place(`computer-${agent}`)
-    const folder = signInOnComputer(at, agent)
-    const own = readdirSync(folder)
-    limit(at, {})
-    const first = await openHost(t, at, { ...env(at), ...KEYS })
-    await add(first, at, agent, ONE)
-    const { sessionId } = await first.call('agentSession.create', { agent, workspace: at('workspace') })
-    assert.equal((await startedAs(first, at, sessionId)).email, ONE)
-    assert.deepEqual(readdirSync(folder), own, 'until then nothing is written there')
-    assert.deepEqual(await first.call('accounts.useComputer', { agent, use: true }), { restart: true })
-    await first.close()
-
-    const second = await openHost(t, at, { ...env(at), ...KEYS })
-    const { computer } = (await second.call('accounts.list')).find((maker: any) => maker.agent === agent)
-    assert.equal(computer.email, 'computer@example.invalid')
-    await second.call('accounts.select', { agent, accountId: null })
-    const key = { claude: 'ANTHROPIC_API_KEY', codex: 'OPENAI_API_KEY' }[agent]
-    const { account, ...how } = await startedAs(second, at, sessionId)
-    assert.deepEqual(how, { email: 'computer@example.invalid', planted: [key], resumed: true })
-    assert.ok(account === folder || (agent === 'claude' && account === undefined), `${account} is not the person's own`)
-    const two = await add(second, at, agent, TWO)
-    assert.deepEqual(await accountsOf(second, agent), [[ONE, false], [TWO, false]], 'the computer stays the one in use')
-    await second.call('accounts.select', { agent, accountId: two })
-    await startedAs(second, at, sessionId)
-    assert.notDeepEqual(ways(at, folder), [])
-    await second.call('accounts.useComputer', { agent, use: false })
-    await second.close()
-
-    const theirs = () => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ parentPath, name }) => [name, readFileSync(join(parentPath, name), 'utf8')])
-    const left = theirs()
-    const third = await openHost(t, at, { ...env(at), ...KEYS })
-    assert.deepEqual(ways(at, folder), [])
-    if (agent === 'codex') for (const home of readdirSync(at('data', 'state', 'codex-accounts'))) assert.ok(!readFileSync(at('data', 'state', 'codex-accounts', home, 'home', 'config.toml'), 'utf8').includes('person'), 'nor the databases')
-    const later = await third.call('agentSession.create', { agent, workspace: at('workspace') })
-    assert.equal((await startedAs(third, at, later.sessionId)).email, TWO)
-    assert.deepEqual(ways(at, folder), [])
-    assert.deepEqual(theirs(), left)
-    await third.call('accounts.useComputer', { agent, use: true })
-    await third.close()
-
-    const fourth = await openHost(t, at, { ...env(at), ...KEYS })
-    assert.equal((await startedAs(fourth, at, sessionId)).resumed, true)
-    if (agent === 'claude') assert.ok(lines(at('report.json')).at(-1).knows.length > 1, 'it finds what was said before')
-    await fourth.close()
-  })
-
-  test('what host.json says and nobody knows is not passed over in silence', async (t) => {
+  test('what host.json says and cannot be done is not passed over in silence', async (t) => {
     const at = place('misspelt')
     const say = (settings: object) => writeFileSync(at('data', 'host.json'), JSON.stringify(settings))
     say({ commands: { clade: 'claude' } })
     await assert.rejects(openHost(t, at), /host\.json says, the host cannot start: no agent is called clade/)
     say({ command: { claude: 'claude' } })
     await assert.rejects(openHost(t, at), /host\.json says command, which the host does not know/)
+    say({ computerSignIn: ['grok', 'codex'] })
+    await assert.rejects(openHost(t, at), /codex cannot use the sign-in this computer has[^]*accounts\.add/)
   })
 })
 

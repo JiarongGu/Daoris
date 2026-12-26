@@ -75,12 +75,6 @@ export { privateClaudeEnv } from '../../../refs/orca/src/main/claude-accounts/pr
 export { codexEnvironmentOverridesLogin } from '../../../refs/orca/src/main/codex/structured/launch/codex-configured-launch-defaults'
 /** Which shell Orca starts to learn what the person's profile sets. */
 export { configureWindowsShellPathHydration } from '../../../refs/orca/src/main/startup/shell-environment/hydrate-shell-path'
-/** Moves the conversations of one Claude folder into another, and links them back. */
-export { shareClaudeProfileHistory } from '../../../refs/orca/src/main/claude-accounts/profiles/setup/claude-profile-history'
-/** Takes away a link to a folder, and nothing of what it leads to. */
-export { removeDirectoryLink } from '../../../refs/orca/src/main/filesystem/merged-directory-link'
-/** Says in the settings of a Codex folder where its databases are, or with null that they are in it. */
-export { writeSharedSqliteHome } from '../../../refs/orca/src/main/codex/history/shared-store/codex-account-sqlite-home-config'
 /** Finds the point saved before a turn. */
 export { rewindCheckpointStorage } from '../../../refs/orca/src/main/native-chat/checkpoints/rewind-checkpoint-storage'
 /** Where a conversation's points are kept in the project's git. */

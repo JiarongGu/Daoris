@@ -17,7 +17,7 @@ const LEAVING = 2_000
 async function main(): Promise<void> {
   // Loaded only now, after ./environment.ts has said where things are kept.
   const { FolderInUse, holdFolder } = await import('./folder.ts')
-  const { agentNamed, openConversations } = await import('./conversations.ts')
+  const { onComputer, openConversations } = await import('./conversations.ts')
   const { openRooms } = await import('./rooms.ts')
 
   let conversations: Conversations | undefined
@@ -104,9 +104,9 @@ async function main(): Promise<void> {
     'accounts.order': accounts.order,
     'accounts.select': accounts.select,
     'accounts.remove': accounts.remove,
-    // Which folders the conversations are in follows from this, so it holds from the next start.
+    // It holds from the next start.
     'accounts.useComputer'({ agent, use }) {
-      agentNamed(agent)
+      onComputer(agent)
       const others = computer.filter((one) => one !== agent)
       computer = use ? [...others, agent] : others
       writeFileSync(settings, `${JSON.stringify({ commands, computerSignIn: computer }, null, 2)}\n`)

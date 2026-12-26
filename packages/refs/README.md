@@ -52,7 +52,7 @@ npm run refs -- use orca <完整的提交号>
 
 换掉的文件收不到对方以后的更新，每次换版本都要重新对一遍，这个代价也要算进理由里。它们的文件现在一个都没有换。
 
-换掉的只有一个 Node 自带的模块：Orca 管 Codex 的代码（`tools/build.ts` 里的 `CODEX_CODE` 列出是哪几个目录）里，`node:os` 换成 `src/codex-home.ts`，只改 `homedir` 的答案。那些代码把所有账号共用的对话记录放在 `主目录/.codex`，写死了，没有设置可改。不换，就会在人没有同意时写进这个人自己的 Codex。换 Orca 的版本以后，看一眼它有没有把这类代码挪到别的目录；`apps/host/test/accounts.test.ts` 会查这个人的目录里有没有多出文件。
+换掉的只有一个 Node 自带的模块：Orca 管 Codex 的代码（`tools/build.ts` 里的 `CODEX_CODE` 列出是哪几个目录）里，`node:os` 换成 `src/codex-home.ts`，只改 `homedir` 的答案。那些代码把所有账号共用的对话记录放在 `主目录/.codex`，写死了，没有设置可改。不换，就会写进这个人自己的 Codex。换 Orca 的版本以后，看一眼它有没有把这类代码挪到别的目录；`apps/host/test/host.ts` 在每个测试关掉后台时核对这个人的目录没有变。
 
 ## 不带进来的
 

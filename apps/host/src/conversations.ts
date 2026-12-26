@@ -43,7 +43,7 @@ export type OpenOptions = {
   state: string
   /** The program of an agent that is not simply on PATH. */
   commands: Readonly<Record<string, string>>
-  /** The agents whose own sign-in on this computer may be used. */
+  /** The makers of one account whose own sign-in on this computer may be used. */
   computer: readonly string[]
 }
 
@@ -53,8 +53,15 @@ export function agentNamed(agent: string) {
   return metadata
 }
 
+/** Whether the sign-in this computer has can be used at all. */
+export function onComputer(agent: string): void {
+  agentNamed(agent)
+  if (keepsAccounts(agent)) throw new Error(`${agent} cannot use the sign-in this computer has: Orca would keep Daoris's conversations in the person's own folder then. Sign in with accounts.add instead, to the same subscription if it is to be that one`)
+}
+
 export async function openConversations({ data, state, commands, computer }: OpenOptions) {
-  for (const agent of [...Object.keys(commands), ...computer]) agentNamed(agent)
+  Object.keys(commands).forEach(agentNamed)
+  computer.forEach(onComputer)
   const { environment, runQuitHandlers } = createNodeServiceEnvironment({
     getPath: (name) => (name === 'userData' ? state : join(state, name)),
     getAppPath: () => fileURLToPath(new URL('.', import.meta.url)),

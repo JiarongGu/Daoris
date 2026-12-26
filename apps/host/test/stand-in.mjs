@@ -17,8 +17,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -47,13 +46,12 @@ const account = process.env[{ grok: 'GROK_HOME', opencode: 'XDG_DATA_HOME', code
 /** The files each maker keeps its sign-in in, as far as Orca reads them. What is in them signs nobody in. */
 const SIGN_IN = {
   claude: {
-    // Without a folder Claude keeps this one beside its own, in the person's home.
-    file: join(account ?? homedir(), '.claude.json'),
+    file: join(account ?? '', '.claude.json'),
     write(email) {
       const kept = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : {}
       writeFileSync(this.file, JSON.stringify({ ...kept, oauthAccount: { emailAddress: email, organizationUuid: `org-${email}` } }))
       const oauth = { accessToken: `access-${email}`, refreshToken: `refresh-${email}`, expiresAt: Date.now() + 86_400_000, subscriptionType: 'pro' }
-      writeFileSync(join(account ?? join(homedir(), '.claude'), '.credentials.json'), JSON.stringify({ claudeAiOauth: oauth }))
+      writeFileSync(join(account, '.credentials.json'), JSON.stringify({ claudeAiOauth: oauth }))
     },
     email() {
       return JSON.parse(readFileSync(this.file, 'utf8')).oauthAccount?.emailAddress
@@ -228,8 +226,18 @@ const acp = {
 }
 
 let threadId
-/** The turns of the conversation, for Codex keeps them itself and is asked to go back. */
+/** The turns of the conversation, for Codex keeps them itself and is asked to go back. It writes them down in the folder of its
+ *  account, and something of each into its databases, which its settings may have elsewhere. */
 let turns = []
+const rollout = () => join(account, 'sessions', '2026', '12', '26', `rollout-2026-12-26T01-02-03-${threadId}.jsonl`)
+function keepTurns() {
+  mkdirSync(dirname(rollout()), { recursive: true })
+  const rows = [{ type: 'session_meta', payload: { id: threadId, cwd: process.cwd() } }, ...turns.map((payload) => ({ type: 'event_msg', payload }))]
+  writeFileSync(rollout(), rows.map((row) => `${JSON.stringify({ timestamp: new Date().toISOString(), ...row })}\n`).join(''))
+  const settings = existsSync(join(account, 'config.toml')) ? readFileSync(join(account, 'config.toml'), 'utf8') : ''
+  const databases = process.env.CODEX_SQLITE_HOME ?? JSON.parse(/^sqlite_home = (".*?")/m.exec(settings)?.[1] ?? 'null') ?? account
+  writeFileSync(join(databases, 'stand-in.sqlite'), threadId)
+}
 /** What was put into the running turn. Codex reads it at its next step, which here is when none of the turn's tools is at work
  *  any more. Before the first of them it is asked to begin a turn instead. */
 const steers = []
@@ -256,7 +264,12 @@ const codex = {
     if (method in LISTS) return reply(LISTS[method])
     if (method === 'thread/start' || method === 'thread/resume') {
       threadId = params.threadId ?? randomUUID()
-      if (method === 'thread/resume') told({ resumed: true })
+      if (method === 'thread/start') keepTurns()
+      else {
+        if (!existsSync(rollout())) return send({ id, error: { code: -32600, message: `no rollout found for thread id ${threadId}` } })
+        turns = readFileSync(rollout(), 'utf8').trim().split('\n').slice(1).map((row) => JSON.parse(row).payload)
+        told({ resumed: true })
+      }
       report.model = params.model ?? 'stand-in'
       const { 'mcp_servers.daoris.url': url, 'mcp_servers.daoris.http_headers': headers } = params.config ?? {}
       if (url) servers = { daoris: { url, headers } }
@@ -266,14 +279,16 @@ const codex = {
     if (method === 'turn/steer' && toolsAtWork !== undefined) return steers.push(params), reply({ turnId: params.expectedTurnId })
     if (method === 'thread/revert') {
       turns = turns.slice(0, turns.findIndex(({ id }) => id === params.beforeTurnId))
+      keepTurns()
       return reply({ thread: { id: threadId } })
     }
     if (method === 'turn/start') {
       const turnId = randomUUID()
       toolsAtWork = undefined
       if (params.model) report.model = params.model
-      report.knows = turns.map(({ input }) => input)
-      turns.push({ id: turnId, input: params.input })
+      report.knows = turns.map(({ message }) => message)
+      turns.push({ type: 'user_message', id: turnId, message: params.input.map(({ text }) => text).join('') })
+      keepTurns()
       const itemId = `reply-${turnId}`
       reply({ turn: { id: turnId, status: 'inProgress' } })
       notify('thread/status/changed', { status: { type: 'active' } })
@@ -371,9 +386,13 @@ function claudeStandIn() {
   const usage = { input_tokens: 1, output_tokens: 1 }
   const message = (content) => ({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: null, usage })
   const say = (frame) => send({ session_id: session, uuid: randomUUID(), parent_tool_use_id: null, ...frame })
-  // Claude keeps a transcript in the account's folder, and Orca looks for it before it resumes.
-  const folder = join(account ?? join(homedir(), '.claude'), 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
+  // Claude keeps a transcript in the account's folder. Orca looks for it before it resumes, and so does Claude.
+  const folder = join(account, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
   const transcript = join(folder, `${session}.jsonl`)
+  if (resumed && !existsSync(transcript)) {
+    console.error(`No conversation found with session ID: ${resumed}`)
+    process.exit(1)
+  }
   const rows = existsSync(transcript) ? readFileSync(transcript, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
   // A copied one has a title in it too.
   const remembered = rows.filter(({ message }) => message)
