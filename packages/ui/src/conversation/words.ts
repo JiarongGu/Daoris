@@ -30,7 +30,6 @@ export const zh = {
   you: "你", copy: "复制", copied: "已复制", copyFailed: "没复制成", more: "更多", close: "关闭", cancel: "取消", save: "保存", send: "发送", retry: "重试", undo: "撤销",
   open: "打开", stop: "停下", stopping: "正在停下", expand: "展开", collapse: "收起", back: "返回", failed: "没办成，再试一次", optional: "可以不写",
   expandAll: "展开全文", showMore: (n: number) => `再显示 ${n} 个`, omitted: (n: number) => `前面 ${n} 行没有保留`,
-  picture: (name: string) => name ? `显示图片：${name}` : "显示图片", pictureFailed: "图片没载入，再试一次",
   list: (parts: string[]) => parts.join("，"), of: (n: number, all: number) => `${n}/${all}`,
 
   // Time
@@ -141,7 +140,6 @@ export const en: ConversationWords = {
   you: "You", copy: "Copy", copied: "Copied", copyFailed: "Could not copy", more: "More", close: "Close", cancel: "Cancel", save: "Save", send: "Send", retry: "Try again", undo: "Undo",
   open: "Open", stop: "Stop", stopping: "Stopping", expand: "Expand", collapse: "Collapse", back: "Back", failed: "That did not work. Try again.", optional: "Optional",
   expandAll: "Show all", showMore: n => `Show ${n} more`, omitted: n => `The first ${plural(n, "line")} were not kept`,
-  picture: name => name ? `Show picture: ${name}` : "Show picture", pictureFailed: "The picture did not load. Try again.",
   list: parts => parts.join(", "), of: (n, all) => `${n}/${all}`,
 
   now: "Just now", minutesAgo: n => `${n} min ago`, today: "Today", yesterday: "Yesterday",

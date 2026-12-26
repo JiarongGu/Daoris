@@ -1,16 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
-import { SiteActionRequest } from "../../src/artifacts/index.ts";
+import { CapabilityGate, SiteActionRequest } from "../../src/artifacts/index.ts";
 import { Calendar, DateField } from "../../src/calendar/index.ts";
-import { PermissionCard, QuestionCard } from "../../src/conversation/index.ts";
+import { MessageProse, PermissionCard, QuestionCard } from "../../src/conversation/index.ts";
+import { ReviewSubmit } from "../../src/developer/index.ts";
 import { DataTable, type DataColumn } from "../../src/data/index.ts";
 import { CommentComposer } from "../../src/documents/index.ts";
 import { FileView, FolderTree, type FileEntry } from "../../src/files/index.ts";
 import { AccountList, type Account, type Provider } from "../../src/identity/index.ts";
 import { CommandPalette, CommandProvider, NavigationProvider, useCommands } from "../../src/navigation/index.ts";
 import { AlertCenter, SwitchDialog, type AlertData } from "../../src/operations/index.ts";
-import { PromptComposer, PromptQueue, type PromptDraft } from "../../src/prompt/index.ts";
+import { OutputContentView, OutputsProvider, type OutputItem } from "../../src/outputs/index.ts";
+import { PromptComposer, PromptQueue, QuestionRequest, type PromptDraft } from "../../src/prompt/index.ts";
 import type { MenuEntryList } from "../../src/navigation/index.ts";
 import { AssigneePicker, Board, Checklist, moveCard, type BoardColumn } from "../../src/workspace/index.ts";
 import { dragBy } from "../../tests/pointer.ts";
@@ -400,5 +402,54 @@ export const 撰写框的菜单和别处一样走: Story = {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await expect(sent).toHaveBeenCalledExactlyOnceWith("steer");
     await waitFor(() => expect(canvas.getByRole("textbox")).toHaveFocus());
+  },
+};
+
+// 没有人听的地方：真去取了也出不了这台机器。
+const outside = "https://127.0.0.1:9/gate.png", seen = `先看这张。\n\n![闸机](${outside})\n\n再看下面。`;
+const report: OutputItem = { id: "o", session: "s", turn: "t", kind: "report", title: "报告", state: "done" };
+
+export const 外面的图点了才取: Story = {
+  render: () => <>
+    <MessageProse text={seen} />
+    <OutputsProvider session="s" items={[report]} turns={[]}><OutputContentView item={report} content={{ type: "markdown", text: seen }} /><OutputContentView item={report} content={{ type: "image", src: outside, alt: "闸机" }} /></OutputsProvider>
+    <QuestionRequest questions={[{ id: "q", from: { id: "site", name: "建站" }, title: "用哪张？", description: seen, options: [{ id: "a", label: "这张" }], state: "waiting" }]} />
+  </>,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const pictures = () => canvasElement.querySelectorAll("img").length, asked = canvas.getAllByRole("button", { name: "显示图片：闸机" });
+    await expect(asked).toHaveLength(4);
+    await expect(pictures()).toBe(0);
+    await userEvent.click(asked[0]!);
+    await expect(canvas.getAllByRole("button", { name: "显示图片：闸机" })).toHaveLength(3);
+  },
+};
+
+export const 审阅先选结论才能交: Story = {
+  render: () => <ReviewSubmit onSubmit={sent} />,
+  play: async ({ canvas, userEvent }) => {
+    sent.mockClear();
+    for (const one of canvas.getAllByRole("radio")) await expect(one).not.toBeChecked();
+    await expect(canvas.getByRole("button", { name: /提交审阅/ })).toBeDisabled();
+    await expect(canvas.getByText("先选一个结论")).toBeVisible();
+    canvas.getByRole("textbox").focus();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await expect(sent).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole("radio", { name: /通过/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /提交审阅/ }));
+    await expect(sent).toHaveBeenCalledExactlyOnceWith({ verdict: "approve", summary: "" });
+  },
+};
+
+export const 应用要的权限由人来给: Story = {
+  render: () => <CapabilityGate title="借书登记" onDecide={told} capabilities={[{ id: "store", kind: "storage", label: "存数据", state: "ask", required: true }, { id: "net", kind: "network", label: "联网", state: "ask" }]} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    for (const one of canvas.getAllByRole("switch")) await expect(one).not.toBeChecked();
+    await expect(canvas.getByRole("checkbox", { name: /记住/ })).not.toBeChecked();
+    const open = canvas.getByRole("button", { name: /打开$/ });
+    await expect(open).toBeDisabled();
+    await userEvent.click(canvas.getByRole("switch", { name: "存数据" }));
+    await userEvent.click(open);
+    await expect(told).toHaveBeenCalledExactlyOnceWith({ store: true, net: false }, false);
   },
 };

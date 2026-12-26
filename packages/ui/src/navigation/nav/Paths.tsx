@@ -8,7 +8,7 @@ import { useLabels, useSize } from "../core/labels";
 import { IconButton } from "../../foundation/Button.tsx";
 import { Spinner } from "../../foundation/Spinner.tsx";
 import { clamp, cx, useControlled, useEvent, type Size } from "../core/react";
-import { Menu, type MenuEntryList } from "../overlay/Menu";
+import { Menu, MenuItem, type MenuEntryList } from "../overlay/Menu";
 import { pageRange } from "./pages";
 import "../core/tokens.css";
 import "./paths.css";
@@ -57,12 +57,9 @@ export function Breadcrumbs({ items, size, className, style, ref }: BreadcrumbsP
   </li>;
   return <nav style={style} ref={outer} aria-label={labels.breadcrumbs} data-size={own} className={cx("du-navigation-scope du-navigation-crumbs", className)}><ol className="du-navigation-crumbs-list">
     {items.slice(0, 1).map(item => draw(item, 0, items.length === 1))}
-    {hidden.length > 0 && <li className="du-navigation-crumbs-item">{gap}<Menu size={own} label={labels.hiddenPath}
-      entries={hidden.map(item => ({ id: item.id, label: item.label, icon: item.icon || "folder", onSelect: () => {
-        // The way in the menu is the same way: it goes where the crumb itself would have gone.
-        if (item.href) location.assign(item.href); else item.onSelect?.(new Event("select") as unknown as MouseEvent);
-      } }))}
-      trigger={<button type="button" className="du-navigation-crumbs-place" aria-label={labels.hiddenPath}><Icon name="more" /></button>} /></li>}
+    {hidden.length > 0 && <li className="du-navigation-crumbs-item">{gap}<Menu size={own} label={labels.hiddenPath} trigger={<button type="button" className="du-navigation-crumbs-place" aria-label={labels.hiddenPath}><Icon name="more" /></button>}>
+      {/* The way in the menu is the same way: a link is a link, and whoever has it in hand hears of the press first. */}
+      {hidden.map(item => <MenuItem key={item.id} icon={item.icon || "folder"} href={item.href} onSelect={item.onSelect}>{item.label}</MenuItem>)}</Menu></li>}
     {items.slice(1 + hidden.length).map((item, at, rest) => draw(item, 1 + at, at === rest.length - 1))}
   </ol></nav>;
 }

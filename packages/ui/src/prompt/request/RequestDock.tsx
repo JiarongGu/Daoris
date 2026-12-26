@@ -230,7 +230,7 @@ export interface QuestionRequestProps extends RootProps<HTMLElement> {
 const none: QuestionAnswer = { options: [] };
 const answered = (answer: QuestionAnswer | undefined) => !!answer && (answer.delegated || answer.options.length > 0 || !!answer.text?.trim());
 
-export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) => <Markdown measure="full" text={detail} />, overComposer = true, ref, className, style }: QuestionRequestProps) {
+export function QuestionRequest({ questions, onSubmit, renderDetail = (detail) => <Markdown measure="full" pictures="ask" text={detail} />, overComposer = true, ref, className, style }: QuestionRequestProps) {
   const words = usePromptWords();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});

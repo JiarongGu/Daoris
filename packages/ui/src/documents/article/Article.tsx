@@ -126,6 +126,8 @@ export interface ArticleProps extends Omit<HTMLAttributes<HTMLElement>, "content
   onMarkHover?: ((id: string | undefined) => void) | undefined;
   /** 换掉某种内容的画法。放在组件外面，别每次新建。 */
   parts?: ArticleParts | undefined;
+  /** 外面的图：`show` 照常取，是默认；`ask` 按一下才取，正文是别人或智能体写的就用它。 */
+  pictures?: "show" | "ask" | undefined;
   /** 标题前写上 1.2.3。 */
   numbered?: boolean | undefined;
   /** 嵌在别的页面里时，把标题整体降几级。 */
@@ -171,7 +173,7 @@ export function headingNumbers(content: DocumentContent | readonly Block[]): Map
 
 export function Article({
   content: given, sources = none, annotations = none, revisions = none, revisionView = "marks", currentMark, onCurrentMarkChange, onMarkHover,
-  parts = noParts, numbered, headingShift = 0, citations = "number", sourceList = true, prefix: givenPrefix,
+  parts = noParts, pictures = "show", numbered, headingShift = 0, citations = "number", sourceList = true, prefix: givenPrefix,
   scale, measure, typeface, leading, indent, justify, titles, onNavigate, onOpenLink, onTask, onImage, onHeadingLink, before, after, writing,
   className, style, ref, onClick, onKeyDown, onPointerOver, onPointerLeave, ...rest
 }: ArticleProps) {
@@ -225,9 +227,9 @@ export function Article({
   const headingLink = useLatest(onHeadingLink);
   const [canTask, canImage, canLinkHeading] = [Boolean(onTask), Boolean(onImage), Boolean(onHeadingLink)];
   const value = useMemo<ArticleValue>(() => ({
-    prefix, parts, headingShift, numbers, notes, sources: known, citeNumbers, citations, navigate, toNote, toReference, link,
+    prefix, parts, asks: pictures === "ask", headingShift, numbers, notes, sources: known, citeNumbers, citations, navigate, toNote, toReference, link,
     task: canTask ? task : undefined, image: canImage ? image : undefined, headingLink: canLinkHeading ? headingLink : undefined,
-  }), [prefix, parts, headingShift, numbers, notes, known, citeNumbers, citations, navigate, toNote, toReference, link, task, image, headingLink, canTask, canImage, canLinkHeading]);
+  }), [prefix, parts, pictures, headingShift, numbers, notes, known, citeNumbers, citations, navigate, toNote, toReference, link, task, image, headingLink, canTask, canImage, canLinkHeading]);
 
   const markAt = (target: EventTarget): string[] => {
     const node = target instanceof Element ? target.closest("[data-du-mark]") : null;

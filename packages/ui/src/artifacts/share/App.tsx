@@ -49,11 +49,11 @@ export interface CapabilityGateProps extends RootProps<HTMLElement> {
   description?: ReactNode;
 }
 
-/** 应用第一次打开前的一页：它想用什么、为什么，逐项可以不给。 */
+/** 应用第一次打开前的一页：它想用什么、为什么，由人逐项给。以前给过的才先开着。 */
 export function CapabilityGate({ title, icon = "box", capabilities, onDecide, onCancel, description, className, style, ref }: CapabilityGateProps) {
   const t = useArtifactWords();
-  const [given, setGiven] = useState<Record<string, boolean>>(() => Object.fromEntries(capabilities.map((item) => [item.id, item.state !== "denied"])));
-  const [remember, setRemember] = useState(true);
+  const [given, setGiven] = useState<Record<string, boolean>>(() => Object.fromEntries(capabilities.map((item) => [item.id, item.state === "allowed"])));
+  const [remember, setRemember] = useState(false);
   const act = useAct(onDecide);
   const lacking = capabilities.some((item) => item.required && !given[item.id]);
   return (

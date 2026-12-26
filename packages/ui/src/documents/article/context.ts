@@ -30,6 +30,7 @@ export interface ArticleParts {
   /** 只给代码着色。返回的文字必须与原文一字不差，标注和查找才对得上。 */
   codeText?: (text: string, language: string | undefined) => ReactNode;
   math?: (text: string, display: boolean) => ReactNode;
+  /** 返回 undefined 照旧。 */
   figure?: (block: FigureBlock) => ReactNode;
   /** 单元格里的字用 `Leaf` 放。 */
   table?: (block: TableBlock) => ReactNode;
@@ -49,6 +50,8 @@ export interface ArticleValue {
   /** 页面元素 id 的前缀，同页放几篇也不会撞。 */
   prefix: string;
   parts: ArticleParts;
+  /** 外面的图先问再取。 */
+  asks?: boolean;
   headingShift: number;
   numbers: ReadonlyMap<string, string>;
   notes: ReadonlyMap<string, { number: number; note?: Footnote }>;

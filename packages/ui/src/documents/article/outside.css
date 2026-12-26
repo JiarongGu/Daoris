@@ -1,0 +1,2 @@
+.du-documents-outside { display: inline-flex; align-items: center; gap: var(--du-space-1h); max-width: 100%; min-height: var(--du-control-sm); padding: var(--du-space-half) var(--du-space-2); border: 1px solid var(--du-line); border-radius: var(--du-radius-md); background: none; color: var(--du-subtle); cursor: pointer; font: inherit; font-size: var(--du-text-sm); line-height: var(--du-leading-normal); text-align: start; text-indent: 0; overflow-wrap: anywhere; }
+.du-documents-outside:hover { background: var(--du-hover); color: var(--du-ink); }

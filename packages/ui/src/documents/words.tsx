@@ -20,6 +20,7 @@ export interface DocumentWords {
   imageFailed: string;
   imageRetry: string;
   openImage: (name: string) => string;
+  showImage: (name: string) => string;
   linkHeading: (name: string) => string;
   unsupportedBlock: (name: string) => string;
   task: (name: string) => string;
@@ -209,6 +210,7 @@ const documentChinese: DocumentWords = {
   imageFailed: "图片没能载入",
   imageRetry: "重新载入",
   openImage: (name) => (name ? `查看大图：${name}` : "查看大图"),
+  showImage: (name) => (name ? `显示图片：${name}` : "显示图片"),
   linkHeading: (name) => `复制“${name}”的链接`,
   unsupportedBlock: (name) => `这里有一块“${name}”，当前应用还不能显示`,
   task: (name) => name || "待办",
@@ -390,6 +392,7 @@ const documentEnglish: DocumentWords = {
   imageFailed: "The picture could not be loaded",
   imageRetry: "Load again",
   openImage: (name) => (name ? `Open picture: ${name}` : "Open picture"),
+  showImage: (name) => (name ? `Show picture: ${name}` : "Show picture"),
   linkHeading: (name) => `Copy a link to “${name}”`,
   unsupportedBlock: (name) => `This app cannot show “${name}” yet`,
   task: (name) => name || "To do",

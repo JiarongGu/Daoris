@@ -3,7 +3,7 @@ import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { Button } from "../foundation/Button.tsx";
 import { TextField } from "../forms/index.ts";
-import { ConfirmDialog, ContextMenu, Dialog, List, Menu, MenuAt, Menubar, MenubarMenu, MenuButton, NavigationProvider, Popover, TabStrip, Tree, type MenuEntryList, type TreeNode } from "./index.ts";
+import { Breadcrumbs, ConfirmDialog, ContextMenu, Dialog, List, Menu, MenuAt, Menubar, MenubarMenu, MenuButton, NavigationProvider, Popover, TabStrip, Tree, type MenuEntryList, type TreeNode } from "./index.ts";
 
 export default { title: "组织/导航与浮层/行为", decorators: [(Story) => <NavigationProvider><Story /></NavigationProvider>] } satisfies Meta;
 type Story = StoryObj;
@@ -248,5 +248,18 @@ export const 气泡外面不套焦点框: Story = {
     const panel = await page.findByRole("dialog", { name: "说明" });
     await waitFor(() => expect(panel).toHaveFocus());
     await expect(getComputedStyle(panel).outlineStyle).toBe("none");
+  },
+};
+
+export const 折进菜单的一级也先问宿主: Story = {
+  render: () => <div style={{ width: 240 }}><Breadcrumbs items={["工作区", "客户访谈", "2026 年", "第三季度", "原始材料.md"].map((label, at) => ({ id: "w" + at, label, href: "#w" + at, onSelect: (event) => { event.preventDefault(); chosen(label); } }))} /></div>,
+  play: async ({ canvas, userEvent }) => {
+    chosen.mockClear();
+    const before = location.href;
+    await userEvent.click(await canvas.findByRole("button", { name: "展开中间的层级" }));
+    await userEvent.click(await page.findByRole("menuitem", { name: "客户访谈" }));
+    await expect(chosen).toHaveBeenCalledExactlyOnceWith("客户访谈");
+    await expect(location.href).toBe(before);
+    await waitFor(() => expect(page.queryByRole("menu")).toBeNull());
   },
 };

@@ -237,6 +237,9 @@
   vertical-align: -0.3em;
 }
 
+/* 特意按出来看的，不缩成一行字高 */
+.du-documents-inline-image[data-asked] { max-width: 100%; max-height: 336px; border-radius: var(--du-radius); vertical-align: top; }
+
 .du-documents-math {
   font-family: "Cambria Math", "STIX Two Math", var(--du-font-display);
   font-style: italic;

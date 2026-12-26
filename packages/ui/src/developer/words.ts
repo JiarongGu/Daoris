@@ -61,7 +61,7 @@ const developerChinese = {
   submitReview: "提交审阅", submitWith: (count: number) => `提交审阅（${count}）`, verdict: "结论", summary: "总评", summaryPlaceholder: "总的看法，可以不写",
   verdicts: { approve: "通过", "request-changes": "需要修改", comment: "只留评论" } as Record<ReviewVerdict, string>,
   verdictHints: { approve: "可以合入", "request-changes": "改好后再看一次", comment: "不下结论" } as Record<ReviewVerdict, string>,
-  draftsGoToo: (count: number) => `${count} 条待提交的评论会一起发出`, unviewedLeft: (count: number) => `还有 ${count} 个文件没有看过`, openLeft: (count: number) => `还有 ${count} 条评论没有解决`, sayWhy: "说一句要改什么",
+  draftsGoToo: (count: number) => `${count} 条待提交的评论会一起发出`, unviewedLeft: (count: number) => `还有 ${count} 个文件没有看过`, openLeft: (count: number) => `还有 ${count} 条评论没有解决`, chooseVerdict: "先选一个结论", sayWhy: "说一句要改什么",
 
   /* 冲突 */
   conflicts: "冲突", result: "结果", conflictView: "看冲突或结果", conflictsOf: (path: string) => `${path} 的合并冲突`, noConflicts: "没有冲突", conflictsLeft: (left: number, count: number) => `还剩 ${left} 处，共 ${count} 处`, allChosen: "都选好了",
@@ -130,7 +130,7 @@ const developerEnglish: DeveloperWords = {
   submitReview: "Submit review", submitWith: (count) => `Submit review (${count})`, verdict: "Verdict", summary: "Summary", summaryPlaceholder: "Overall thoughts, optional",
   verdicts: { approve: "Approve", "request-changes": "Request changes", comment: "Comment only" },
   verdictHints: { approve: "Ready to merge", "request-changes": "Look again once fixed", comment: "No verdict" },
-  draftsGoToo: (count) => `${some(count, "pending comment")} will be sent too`, unviewedLeft: (count) => `${some(count, "file")} not viewed yet`, openLeft: (count) => `${some(count, "comment")} not resolved`, sayWhy: "Say what needs to change",
+  draftsGoToo: (count) => `${some(count, "pending comment")} will be sent too`, unviewedLeft: (count) => `${some(count, "file")} not viewed yet`, openLeft: (count) => `${some(count, "comment")} not resolved`, chooseVerdict: "Choose a verdict first", sayWhy: "Say what needs to change",
 
   conflicts: "Conflicts", result: "Result", conflictView: "Conflicts or result", conflictsOf: (path) => `Merge conflicts in ${path}`, noConflicts: "No conflicts", conflictsLeft: (left, count) => `${left} of ${count} left`, allChosen: "All decided",
   conflictAt: (at, count) => `Conflict ${at} of ${count}`, lineAt: (line) => `line ${line}`, ours: "Current", theirs: "Incoming", base: "Common base", keepOurs: "Keep current", keepTheirs: "Keep incoming", keepBoth: "Keep both", bothReversed: "Both, incoming first",

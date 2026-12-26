@@ -13,7 +13,7 @@ const { DocumentReader, filed, Markdown, parseMarkdown, spoken } = Documents;
 
 ## 先选一个用法
 
-- 对话里的一段回答：`<Markdown text={text} streaming={running} {...spoken} />`
+- 对话里的一段回答：`<Markdown text={text} streaming={running} pictures="ask" {...spoken} />`
 - 别人写的 Markdown 文件：`<Markdown text={text} {...filed} />`
 - 页面里的一篇文章：`<Article content={content} />`
 - 完整的阅读器，带目录、批注、查找和设置：`<DocumentReader title content />`
@@ -95,6 +95,8 @@ const parts: ArticleParts = {
 ```
 
 还有 `code`、`figure`、`table`、`grid`、`link`、`image`、`mention`。库里不带公式排版和代码着色，不给就显示原文。`grid` 是单元格能合并、里面能放整段内容的表，多半来自 Word。自己画表时，用 `Leaf` 放一格的字，用 `Blocks` 放格子里的整段内容，查找、标注和链接才照常。
+
+别人或智能体写的正文给 `pictures="ask"`：外面的图按一下才取，因为取一次就可能把话带给地址的主人。自己画图时同样的事用 `OutsidePicture`。
 
 标题降了级（`headingShift`）会跟着变小，适合夹在话里。单独打开的一篇用 `titles="own"`，按文档自己的级别显示大小。
 

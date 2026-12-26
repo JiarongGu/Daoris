@@ -227,7 +227,7 @@ await window.hostApp.call("storage.set", { key: "books", value: "[]" });
 
 **`ExportRequest.name` 和 `SaveAsRequest.name` 都已经带扩展名，不要再加。** 传进去的 `name` 则不带。
 
-`CapabilityGate` 在应用第一次打开时问；`required` 的能力不给就进不去。之后在 `CapabilityList` 里改。真正拦住的是 `onCall`，这两个只是界面。`StoragePanel` 的 `quota` 只用来显示，上限由应用执行。
+`CapabilityGate` 在应用第一次打开时问，一样都不预先打开，“记住”也不勾，以前允许过的除外；`required` 的能力不给就进不去。之后在 `CapabilityList` 里改。真正拦住的是 `onCall`，这两个只是界面。`StoragePanel` 的 `quota` 只用来显示，上限由应用执行。
 
 ## 库与模板
 

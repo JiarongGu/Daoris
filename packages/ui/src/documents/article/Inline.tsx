@@ -1,3 +1,4 @@
+import { isOutside, OutsidePicture } from "./OutsidePicture.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, use, type HTMLAttributes, type ReactNode } from "react";
 import { mentionText, plainText, type Inline } from "@daoris/documents";
@@ -108,7 +109,11 @@ function draw(inlines: readonly Inline[], cursor: Cursor, value: ArticleValue, p
         const drawn = value.parts.image?.({ ...inline, linked: cursor.linked });
         // 图不占正文的位置，里面的字也就不能算进去
         if (drawn !== undefined) return <span key={key} data-du-skip="">{drawn}</span>;
-        return <img key={key} className="du-documents-inline-image" src={inline.src} alt={inline.alt} title={inline.title} loading="lazy" referrerPolicy="no-referrer" />;
+        const outside = value.asks && isOutside(inline.src);
+        // 已经在链接里的，按下去是走链接，只留它的说明。
+        if (outside && cursor.linked) return <span key={key} data-du-skip="">{inline.alt || inline.src}</span>;
+        const picture = <img key={key} className="du-documents-inline-image" data-asked={outside ? "" : undefined} src={inline.src} alt={inline.alt} title={inline.title} loading="lazy" referrerPolicy="no-referrer" />;
+        return outside ? <span key={key} data-du-skip=""><OutsidePicture src={inline.src} alt={inline.alt}>{picture}</OutsidePicture></span> : picture;
       }
       case "footnote": return <NoteReference key={key} id={inline.id} />;
       case "citation": return <CitationMark key={key} ids={inline.ids} />;

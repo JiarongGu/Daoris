@@ -35,6 +35,7 @@ export {
 export type { ArticleParts, CitationStyle } from "./article/context.ts";
 export { Blocks, DocumentCode, Figure, useOpenOnSeek, type DocumentCodeProps, type FigureProps } from "./article/Blocks.tsx";
 export { Leaf, type LeafProps } from "./article/Inline.tsx";
+export { isOutside, OutsidePicture, type OutsidePictureProps } from "./article/OutsidePicture.tsx";
 export { InlineMarkdown, type InlineMarkdownProps } from "./article/InlineMarkdown.tsx";
 export { Citation, SourceCard, SourceList, type CitationProps, type SourceCardProps, type SourceListProps } from "./article/Notes.tsx";
 

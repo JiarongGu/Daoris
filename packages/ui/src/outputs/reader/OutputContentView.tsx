@@ -5,7 +5,7 @@ import type { DataColumn } from "../../data/table/types.ts";
 import { DataTable } from "../../data/index.ts";
 import { ChangeReview, CodeView, TerminalView, type FilePlace } from "../../developer/index.ts";
 import { DisplayBoundary } from "../../displays/index.ts";
-import { filed, Markdown, spoken } from "../../documents/index.ts";
+import { filed, isOutside, Markdown, OutsidePicture, spoken } from "../../documents/index.ts";
 import { Picture, ZoomPane } from "../../media/index.ts";
 import { isLive } from "../core/gather.ts";
 import { ChangeFiles } from "../parts/Changes.tsx";
@@ -71,13 +71,16 @@ function Drawn({ item, content, variant = "reader", lines = 12, tight, file, onF
       : <div className="du-outputs-clip" style={{ maxHeight: lines * 18 + 16 }}><CodeView value={content.text} path={content.path} language={content.language} variant="bare" size="sm" toolbar={false} stickyScope={false} label={item.title} /></div>;
     case "markdown": return (
       <div className={reader ? "du-outputs-paper" : "du-outputs-paper du-outputs-clip"} tabIndex={0} role="region" aria-label={item.title} style={reader ? undefined : { maxHeight: lines * 22 }}>
-        <Markdown text={content.text} {...(content.breaks ? spoken : filed)} streaming={live} headingShift={2} onOpenLink={(href, event) => { if (onOpenLink) { event.preventDefault(); onOpenLink(href, item); } }} />
+        <Markdown text={content.text} {...(content.breaks ? spoken : filed)} streaming={live} pictures="ask" headingShift={2} onOpenLink={(href, event) => { if (onOpenLink) { event.preventDefault(); onOpenLink(href, item); } }} />
       </div>
     );
     case "table": return <TableContent label={item.title} content={content} height={reader ? "fill" : tableHeight(lines)} />;
-    case "image": return reader
+    case "image": {
+      const picture = reader
       ? <ZoomPane src={content.src} alt={content.alt} width={content.width} height={content.height} variant="plain" toolbar={!tight} />
       : <Picture src={content.src} alt={content.alt} width={content.width} height={content.height} fit="contain" style={{ maxHeight: lines * 24 }} onOpen={() => open(item.id)} />;
+      return isOutside(content.src) ? <OutsidePicture src={content.src} alt={content.alt ?? item.title}>{picture}</OutsidePicture> : picture;
+    }
     case "changes": {
       if (!reader) return <ChangeFiles changes={content.files.map(({ path, additions, deletions }) => ({ path, added: additions, removed: deletions }))} onReview={(path) => open(item.id, path)} onAll={() => open(item.id)} />;
       const at = content.files.find((one) => one.path === file) ?? content.files[0];

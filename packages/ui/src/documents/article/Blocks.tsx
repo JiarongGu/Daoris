@@ -1,3 +1,4 @@
+import { isOutside, OutsidePicture } from "./OutsidePicture.tsx";
 import { CheckInput } from "../../foundation/Check.tsx";
 import { memo, use, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -139,12 +140,14 @@ export function Figure({ src, alt, width, height, caption, onOpen, className, st
 }
 
 function FigureView({ block }: { block: FigureBlock }) {
-  const { parts, image } = use(ArticleContext);
-  if (parts.figure) return <>{parts.figure(block)}</>;
-  return (
+  const { parts, image, asks } = use(ArticleContext);
+  const own = parts.figure?.(block);
+  if (own !== undefined) return <>{own}</>;
+  const figure = (
     <Figure src={block.src} alt={block.alt} width={block.width} height={block.height} onOpen={image && (() => image(block))}
       caption={block.caption && <Leaf as="figcaption" leaf={leafId.caption(block)} inlines={block.caption} />} />
   );
+  return asks && isOutside(block.src) ? <OutsidePicture src={block.src} alt={block.alt} alone>{figure}</OutsidePicture> : figure;
 }
 
 /* ---------- 表格 ---------- */

@@ -31,13 +31,13 @@ const ALL: readonly ReviewVerdict[] = ["approve", "request-changes", "comment"];
 export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open = 0, verdicts = ALL, className, style, ref }: ReviewSubmitProps) {
   const words = useWords();
   const id = useId();
-  const [verdict, setVerdict] = useState<ReviewVerdict>(verdicts[0]);
+  const [verdict, setVerdict] = useState<ReviewVerdict>();
   const [summary, setSummary] = useState("");
   const { busy, error, run } = useTask();
-  // 要人改，却一句话、一条评论都没有，对方无从下手。
-  const missing = verdict !== "approve" && !summary.trim() && !drafts && !(verdict === "request-changes" && open);
+  // 结论由人来选，不替人先选好。要人改，却一句话、一条评论都没有，对方无从下手。
+  const missing = !verdict ? words.chooseVerdict : verdict !== "approve" && !summary.trim() && !drafts && !(verdict === "request-changes" && open) ? words.sayWhy : "";
   const submit = async () => {
-    if (missing || busy) return;
+    if (!verdict || missing || busy) return;
     if (await run(() => onSubmit({ verdict, summary: summary.trim() }))) { setSummary(""); onDone?.(); }
   };
   const press = (event: KeyboardEvent) => {
@@ -64,8 +64,8 @@ export function ReviewSubmit({ onSubmit, onDone, drafts = 0, unviewed = 0, open 
       {notes.length > 0 && <ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul>}
       {error && <p className="du-developer-composer-problem" role="alert">{words.notSent}：{error}</p>}
       <footer>
-        <span>{missing ? words.sayWhy : ""}</span>
-        <Button size="sm" variant="solid" type="submit" busy={busy} disabled={missing} shortcut="mod+enter">{words.submitReview}</Button>
+        <span>{missing}</span>
+        <Button size="sm" variant="solid" type="submit" busy={busy} disabled={!!missing} shortcut="mod+enter">{words.submitReview}</Button>
       </footer>
     </form>
   );
