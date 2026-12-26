@@ -1,4 +1,5 @@
 /* 用平常说话的方式写时间，边写边告诉你读成了什么。 */
+import { useCalendarWords } from "./words.ts";
 import { useId, useRef, useState } from "react";
 import type { Clock } from "./core/dates.ts";
 import { describeMoment, readMoment, suggestMoments, type Moment } from "./core/moments.ts";
@@ -21,8 +22,9 @@ export type MomentInputProps = FieldProps & {
 };
 
 export function MomentInput(props: MomentInputProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { dateOnly, clock = settings.clock, placeholder = dateOnly ? "例如 下周三、月底" : "例如 明天下午三点", disabled, readOnly, label = "时间" } = props;
+  const { dateOnly, clock = settings.clock, placeholder = dateOnly ? w.momentHint : w.momentTimeHint, disabled, readOnly, label = w.time } = props;
   const ids = useShellIds();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -31,11 +33,11 @@ export function MomentInput(props: MomentInputProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const now = toWall(settings.now(), settings.timeZone);
-  const shown = text ?? (value ? describeMoment(value, now, clock) : "");
-  const options = open ? suggestMoments(text ?? "", { now, clock, withTime: !dateOnly }) : [];
+  const shown = text ?? (value ? describeMoment(w, value, now, clock) : "");
+  const options = open ? suggestMoments(w, text ?? "", { now, clock, withTime: !dateOnly }) : [];
   const current = Math.min(active, options.length - 1);
   const reading = text?.trim() ? readMoment(text, { now }) : null;
-  const problem = text?.trim() && !open && (!reading || (dateOnly && !reading.date)) ? "看不懂这个时间，换个说法，或者写成 2026-12-25" : null;
+  const problem = text?.trim() && !open && (!reading || (dateOnly && !reading.date)) ? w.momentUnread : null;
 
   const accept = (moment: Moment | null) => {
     setValue(moment);
@@ -86,7 +88,7 @@ export function MomentInput(props: MomentInputProps) {
             if (open) setOpen(false); else setText(null);
           }
         }} />
-      {text !== null && reading && !dateOnly && open && <span className="du-calendar-box-tag" aria-live="polite">{describeMoment(reading, now, clock)}</span>}
+      {text !== null && reading && !dateOnly && open && <span className="du-calendar-box-tag" aria-live="polite">{describeMoment(w, reading, now, clock)}</span>}
     </Shell>
   );
 }

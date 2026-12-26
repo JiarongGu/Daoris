@@ -25,7 +25,6 @@ export { KnowledgeLibrary, type KnowledgeLibraryProps, type KnowledgeSource } fr
 export { KnowledgeCapacity, KnowledgeDetail, KnowledgeNoteDialog, KnowledgeProbe, type KnowledgeCapacityProps, type KnowledgeDetailProps, type KnowledgeNoteDialogProps, type KnowledgeProbeProps } from "./knowledge/more.tsx";
 
 export { fullnessOf, isRead, usedTokens, type ContextEntry, type ContextPart, type ContextShare, type ContextUncounted, type ContextUsage, type EntryState, type Fullness } from "./window/types.ts";
-export { contextEnglish } from "./window/english.ts";
 export { ContextGauge, type ContextAside, type ContextCompaction, type ContextGaugeProps } from "./window/gauge.tsx";
 export { ContextBreakdown, useUsageReading, type ContextBreakdownProps, type UsageReading } from "./window/breakdown.tsx";
 export { ContextMap, type ContextMapProps } from "./window/usage.tsx";

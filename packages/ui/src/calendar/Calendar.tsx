@@ -2,6 +2,7 @@
   月历。单选、多选、按周、区间四种选法共用一张格子。
   键盘：方向键走格子，Home 和 End 到周首尾，PageUp 和 PageDown 翻月，加 Shift 翻年，T 回今天，回车或空格选中。
 */
+import { useCalendarWords } from "./words.ts";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { IconButton, TextButton } from "../foundation/button.tsx";
@@ -66,12 +67,13 @@ type Selection = DateText[] | DateRange | null;
 const isRange = (value: Selection): value is DateRange => !!value && !Array.isArray(value);
 
 export function Calendar(props: CalendarProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
   const today = useToday();
   const id = useId();
   const {
     months = 1, min = FIRST_DATE, max = LAST_DATE, isDisabled, dots, marks = settings.marks, lunar = settings.lunar, weekNumbers,
-    weekStart = settings.weekStart, outside = months === 1, size = "md", label = "日历", autoFocus, disabled, readOnly, footer, className = "",
+    weekStart = settings.weekStart, outside = months === 1, size = "md", label = w.calendar, autoFocus, disabled, readOnly, footer, className = "",
   } = props;
   const mode = props.mode ?? "single";
 
@@ -99,11 +101,11 @@ export function Calendar(props: CalendarProps) {
 
   const markOf = useMemo(() => new Map(marks.map((mark) => [mark.date, mark])), [marks]);
   const reasonOf = (date: DateText): string | null => {
-    if (disabled) return "日历已停用";
-    if (date < min) return `最早可选 ${formatDate(min)}`;
-    if (date > max) return `最晚可选 ${formatDate(max)}`;
+    if (disabled) return w.calendarOff;
+    if (date < min) return w.earliest(formatDate(w, min));
+    if (date > max) return w.latest(formatDate(w, max));
     const answer = isDisabled?.(date);
-    return answer ? (typeof answer === "string" ? answer : "这天不能选") : null;
+    return answer ? (typeof answer === "string" ? answer : w.cannotPick) : null;
   };
 
   const rangeRule = props.mode === "range" ? props : null;
@@ -111,11 +113,11 @@ export function Calendar(props: CalendarProps) {
   const rangeProblem = (from: DateText, to: DateText): string | null => {
     const range = orderRange(from, to);
     const days = diffDays(range.start, range.end) + 1;
-    if (rangeRule?.minDays && days < rangeRule.minDays) return `至少选 ${rangeRule.minDays} 天`;
-    if (rangeRule?.maxDays && days > rangeRule.maxDays) return `最多选 ${rangeRule.maxDays} 天`;
+    if (rangeRule?.minDays && days < rangeRule.minDays) return w.atLeastDays(rangeRule.minDays);
+    if (rangeRule?.maxDays && days > rangeRule.maxDays) return w.atMostDays(rangeRule.maxDays);
     if (!rangeRule?.acrossDisabled && isDisabled && days < 1000) {
       const blocked = eachDate(range).find((date) => reasonOf(date));
-      if (blocked) return `中间的${formatDate(blocked, "short")}不能选`;
+      if (blocked) return w.betweenBlocked(formatDate(w, blocked, "short"));
     }
     return null;
   };
@@ -259,10 +261,10 @@ export function Calendar(props: CalendarProps) {
     const mark = markOf.get(date);
     const note = lunar ? dayNote(date) : null;
     const points = dots?.(date)?.slice(0, 3);
-    const names = lunar ? [`农历${lunarOf(date).month}${lunarOf(date).day}`, ...festivalsOf(date)] : [];
+    const names = lunar ? [w.lunar(lunarOf(date).month, lunarOf(date).day), ...festivalsOf(date)] : [];
     const spoken = [
-      formatDate(date, "full"), date === today && "今天", ...names, mark && (mark.kind === "rest" ? `${mark.name ?? ""}放假` : `${mark.name ?? ""}调休上班`),
-      points?.length && `有${points.map((point) => point.label).filter(Boolean).join("、") || "安排"}`, isStart && "区间开始", isEnd && "区间结束", reason,
+      formatDate(w, date, "full"), date === today && w.today, ...names, mark && (mark.kind === "rest" ? w.dayOff(mark.name ?? "") : w.workInstead(mark.name ?? "")),
+      points?.length && w.has(w.list(points.flatMap((point) => point.label || [])) || w.plans), isStart && w.rangeStart, isEnd && w.rangeEnd, reason,
     ].filter(Boolean).join("，");
     return (
       <button key={date} type="button" role="gridcell" className="du-calendar-day" data-day={date}
@@ -282,7 +284,7 @@ export function Calendar(props: CalendarProps) {
         {...bindRange(date)}>
         <span className="du-calendar-day-number">{datePart(date).day}</span>
         {note && <span className="du-calendar-day-note" data-kind={note.kind}>{note.text}</span>}
-        {mark && <span className="du-calendar-day-mark" data-kind={mark.kind} aria-hidden="true">{mark.kind === "rest" ? "休" : "班"}</span>}
+        {mark && <span className="du-calendar-day-mark" data-kind={mark.kind} aria-hidden="true">{mark.kind === "rest" ? w.off : w.on}</span>}
         {!!points?.length && (
           <span className="du-calendar-day-dots" aria-hidden="true">
             {points.map((point, index) => <i key={index} data-hue={point.hue} />)}
@@ -296,33 +298,33 @@ export function Calendar(props: CalendarProps) {
   const { year } = datePart(`${first}-01`);
   const decade = Math.floor(year / 12) * 12;
   const status = anchor
-    ? previewBad ?? (hover && hover !== anchor ? `${formatRange(orderRange(anchor, hover))}，共 ${Math.abs(diffDays(anchor, hover)) + 1} 天` : "再选一天作为另一头")
+    ? previewBad ?? (hover && hover !== anchor ? w.rangeDays(formatRange(w, orderRange(anchor, hover)), Math.abs(diffDays(anchor, hover)) + 1) : w.pickOther)
     : mode !== "range" ? null
-      : isRange(selection) ? `${formatRange(selection)}，共 ${diffDays(selection.start, selection.end) + 1} 天` : "先选开始的一天";
+      : isRange(selection) ? w.rangeDays(formatRange(w, selection), diffDays(selection.start, selection.end) + 1) : w.pickStart;
   const step = (count: number) => show(view === "days" ? shiftMonth(first, count) : shiftMonth(first, count * (view === "months" ? 12 : 144)));
-  const unit = view === "days" ? "个月" : view === "months" ? "年" : "组年份";
+  const unit = view === "days" ? w.oneMonth : view === "months" ? w.year : w.years;
 
   return (
     <div className={`du-calendar-month ${className}`} data-size={size} data-lunar={lunar ? "" : undefined} data-disabled={disabled ? "" : undefined}
       role="group" aria-label={label} onPointerLeave={() => { if (!anchor) setHover(null); }}>
       <div className="du-calendar-month-bar">
-        <IconButton size="sm" icon="chevronLeft" label={`上一${unit}`} onClick={() => step(-1)} disabled={disabled || (view === "days" ? first <= monthOf(min) : year <= datePart(min).year)} />
+        <IconButton size="sm" icon="chevronLeft" label={w.previous(unit)} onClick={() => step(-1)} disabled={disabled || (view === "days" ? first <= monthOf(min) : year <= datePart(min).year)} />
         <div className="du-calendar-month-titles">
           {view === "days" ? visible.map((month, index) => (
             <button key={month} type="button" id={`${id}-${index}`} className="du-calendar-month-title" aria-live={index ? undefined : "polite"}
-              aria-label={`${formatMonth(month)}，换月份`} disabled={disabled} onClick={() => setView("months")}>
-              {formatMonth(month)}<Icon name="chevronDown" size="sm" />
+              aria-label={w.changeMonth(formatMonth(w, month))} disabled={disabled} onClick={() => setView("months")}>
+              {formatMonth(w, month)}<Icon name="chevronDown" size="sm" />
             </button>
           )) : (
             <button type="button" className="du-calendar-month-title" onClick={() => setView(view === "months" ? "years" : "days")}>
-              {view === "months" ? `${year}年` : `${decade} – ${decade + 11}`}<Icon name={view === "months" ? "chevronDown" : "chevronUp"} size="sm" />
+              {view === "months" ? w.yearOf(year) : `${decade} – ${decade + 11}`}<Icon name={view === "months" ? "chevronDown" : "chevronUp"} size="sm" />
             </button>
           )}
         </div>
         {view === "days" && !visible.includes(monthOf(today)) && today >= min && today <= max && (
-          <TextButton onClick={() => { show(monthOf(today)); setCursor(today); }}>今天</TextButton>
+          <TextButton onClick={() => { show(monthOf(today)); setCursor(today); }}>{w.today}</TextButton>
         )}
-        <IconButton size="sm" icon="chevronRight" label={`下一${unit}`} onClick={() => step(1)} disabled={disabled || (view === "days" ? visible[months - 1] >= monthOf(max) : year >= datePart(max).year)} />
+        <IconButton size="sm" icon="chevronRight" label={w.next(unit)} onClick={() => step(1)} disabled={disabled || (view === "days" ? visible[months - 1] >= monthOf(max) : year >= datePart(max).year)} />
       </div>
       {view === "days" ? (
         <div ref={body} className="du-calendar-panels" onKeyDown={onKeyDown}>
@@ -330,10 +332,10 @@ export function Calendar(props: CalendarProps) {
             <div key={index} role="grid" aria-labelledby={`${id}-${index}`} aria-multiselectable={mode !== "single" || undefined}
               className="du-calendar-panel" data-weeknumbers={weekNumbers ? "" : undefined}>
               <div role="row" className="du-calendar-week du-calendar-week-head">
-                {weekNumbers && <span role="columnheader" aria-label="周次">周</span>}
+                {weekNumbers && <span role="columnheader" aria-label={w.weekNumber}>{w.week}</span>}
                 {order.map((weekday) => (
-                  <span key={weekday} role="columnheader" aria-label={weekdayName(weekday, "long")} data-weekend={weekday === 0 || weekday === 6 ? "" : undefined}>
-                    {weekdayName(weekday, "narrow")}
+                  <span key={weekday} role="columnheader" aria-label={weekdayName(w, weekday, "long")} data-weekend={weekday === 0 || weekday === 6 ? "" : undefined}>
+                    {weekdayName(w, weekday, "narrow")}
                   </span>
                 ))}
               </div>
@@ -377,11 +379,12 @@ const PICKER_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Arr
 
 /** 跳得远时先选年，再选月。方向键在格子里走。 */
 function Picker({ view, year, decade, current, today, min, max, onPick, onBack }: PickerProps) {
+  const w = useCalendarWords();
   const root = useRef<HTMLDivElement>(null);
   const items = Array.from({ length: 12 }, (_, index) => {
     const month = view === "months" ? `${year}-${String(index + 1).padStart(2, "0")}` : `${decade + index}-${current.slice(5, 7)}`;
     return {
-      month, text: view === "months" ? `${index + 1}月` : `${decade + index}`,
+      month, text: view === "months" ? w.monthShort(index + 1) : `${decade + index}`,
       chosen: view === "months" ? month === current : decade + index === year,
       now: view === "months" ? month === monthOf(today) : `${decade + index}` === today.slice(0, 4),
       off: view === "months" ? month < monthOf(min) || month > monthOf(max)
@@ -392,7 +395,7 @@ function Picker({ view, year, decade, current, today, min, max, onPick, onBack }
     (root.current?.querySelector<HTMLElement>("[aria-pressed=true]") ?? root.current?.querySelector<HTMLElement>("button"))?.focus();
   }, []);
   return (
-    <div ref={root} className="du-calendar-picker" role="group" aria-label={view === "months" ? "选月份" : "选年份"}
+    <div ref={root} className="du-calendar-picker" role="group" aria-label={view === "months" ? w.pickMonth : w.pickYear}
       onKeyDown={(event) => {
         const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>("button")];
         const at = nodes.indexOf(event.target as HTMLElement);

@@ -1,3 +1,4 @@
+import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords } from "./words.ts";
 import { useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
@@ -104,6 +105,7 @@ export function AssigneePicker({
   label: ownLabel, placeholder: ownPlaceholder, appearance = "field", size = "md", disabled = false, readOnly = false, invalid = false,
   onSearch, loading, error, onRetry,
 }: AssigneePickerProps) {
+  const { list: listed } = useWords();
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.assignee;
   const placeholder = ownPlaceholder ?? w.unassigned;
@@ -111,7 +113,7 @@ export function AssigneePicker({
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useControlled<readonly string[]>(value, defaultValue, (next) => onChange?.([...next]));
   const chosen = selected.flatMap((id) => options.find((person) => person.id === id) ?? people.find((person) => person.id === id) ?? []);
-  const names = chosen.map((person) => person.name).join("、");
+  const names = listed(chosen.map((person) => person.name));
   const first = chosen[0];
   const avatarSize = size === "lg" ? "md" : size === "sm" ? "xs" : "sm";
 

@@ -1,3 +1,4 @@
+import { useWords } from "../foundation/words.tsx";
 import { useWorkspaceWords, type WorkspaceWords } from "./words.ts";
 import { Person as NameLine } from "../foundation/person.tsx";
 import { useRef, useState } from "react";
@@ -91,6 +92,7 @@ export interface AvatarStackProps {
 }
 
 export function AvatarStack({ people, max = 4, size = "sm", label: ownLabel }: AvatarStackProps) {
+  const { list: listed } = useWords();
   const w = useWorkspaceWords();
   const label = ownLabel ?? w.participants;
   const more = useRef<HTMLButtonElement>(null);
@@ -102,7 +104,7 @@ export function AvatarStack({ people, max = 4, size = "sm", label: ownLabel }: A
   return (
     <span className="du-workspace-root">
       <AvatarGroup
-        label={`${label}：${people.map((person) => person.name).join("、")}`}
+        label={`${label}：${listed(people.map((person) => person.name))}`}
         size={size}
         max={shown.length}
         more={() => (

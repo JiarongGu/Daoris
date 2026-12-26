@@ -3,6 +3,7 @@
   写出时：不重复的写 UTC；重复的写 TZID，让夏令时前后仍在同一个钟点；没有时区的写成浮动时间。
   TZID 用 IANA 名字，不附 VTIMEZONE，主流日历都能读；严格要求附带定义的程序会按浮动时间处理。
 */
+import { type CalendarWords } from "../words.ts";
 import { addDays, addMinutes, isDate, isDateTime, type DateText, type DateTimeText } from "./dates.ts";
 import type { CalendarEvent } from "./events.ts";
 import { fromRRule, toRRule } from "./recurrence.ts";
@@ -95,7 +96,7 @@ export type ICSResult = {
   skipped: { title: string; reason: string }[];
 };
 
-export function fromICS(text: string): ICSResult {
+export function fromICS(w: CalendarWords, text: string): ICSResult {
   const lines = text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/).map(readLine).filter((line) => line !== null);
   const result: ICSResult = { events: [], skipped: [] };
   let current: Line[] | null = null;
@@ -112,10 +113,10 @@ export function fromICS(text: string): ICSResult {
     const get = (name: string) => fields.find((item) => item.name === name);
     const words = (name: string) => { const value = get(name)?.value; return value ? unescapeText(value) : undefined; };
     const title = words("SUMMARY") ?? "";
-    const skip = (reason: string) => { result.skipped.push({ title: title || "（没有标题）", reason }); };
+    const skip = (reason: string) => { result.skipped.push({ title: title || w.noTitle, reason }); };
     const start = readStamp(get("DTSTART"));
-    if (!start) { skip("看不懂开始时间"); continue; }
-    if (get("RECURRENCE-ID")) { skip("单独修改过的那一次没有读入"); continue; }
+    if (!start) { skip(w.noStart); continue; }
+    if (get("RECURRENCE-ID")) { skip(w.changedOne); continue; }
     const end = readStamp(get("DTEND"));
     // 跨时区的航班：起飞和到达各写各的时区，统一到开始的那个。
     if (end?.wall && end.zone && start.zone && end.zone !== start.zone) end.wall = convertWall(end.wall, end.zone, start.zone);
@@ -128,7 +129,7 @@ export function fromICS(text: string): ICSResult {
     const rule = get("RRULE");
     if (rule) {
       const repeat = fromRRule(rule.value);
-      if (!repeat) { skip("周期规则超出支持的范围"); continue; }
+      if (!repeat) { skip(w.ruleTooWide); continue; }
       const except = fields.filter((item) => item.name === "EXDATE")
         .flatMap((item) => item.value.split(",").map((value) => readStamp({ ...item, value })?.date)).filter((date) => date !== undefined);
       event.repeat = except.length ? { ...repeat, except } : repeat;

@@ -2,6 +2,7 @@
   排期：一行一个人（或组、机器），一格一天。横着拖改日期，竖着拖换人，两头拖改长短，空白处拖出新的一段。
   还没排的放在下面，拖上去就排好了。
 */
+import { useCalendarWords } from "./words.ts";
 import { Chip } from "../foundation/chip.tsx";
 import { RangeInput } from "../foundation/input.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
@@ -102,9 +103,10 @@ type Ghost = { id: string | null; resource: string; first: number; last: number;
 let made = 0;
 
 export function Timeline(props: TimelineProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
   const today = useToday();
-  const { rows, items, onChange, onOpen, renderDetails, marks = settings.marks, actions, label = "排期", emptyText = "还没有人可以排。" } = props;
+  const { rows, items, onChange, onOpen, renderDetails, marks = settings.marks, actions, label = w.plan, emptyText = w.noOneToPlan } = props;
   const readOnly = props.readOnly || !onChange;
   const [zoom, setZoom] = useControlled<TimelineZoom>(props.zoom, props.defaultZoom ?? "week", props.onZoomChange);
   const width = WIDTHS[zoom];
@@ -148,7 +150,7 @@ export function Timeline(props: TimelineProps) {
     return { day: Math.max(0, Math.min(dates.length - 1, Math.floor((x - box.left) / width))), resource: found.row.id, inside: x >= scroller.current!.getBoundingClientRect().left && at >= 0 && at < layout.height };
   };
   const place = (item: TimelineItem, target: Ghost): TimelineItem => ({ ...item, resource: target.resource, start: fromDayNumber(origin + target.first), end: fromDayNumber(origin + target.last) });
-  const describe = (target: Ghost) => `${rows.find((row) => row.id === target.resource)?.name ?? ""}，${formatRange({ start: fromDayNumber(origin + target.first), end: fromDayNumber(origin + target.last) })}`;
+  const describe = (target: Ghost) => `${rows.find((row) => row.id === target.resource)?.name ?? ""}，${formatRange(w, { start: fromDayNumber(origin + target.first), end: fromDayNumber(origin + target.last) })}`;
   const commit = (item: TimelineItem, target: Ghost) => {
     onChange?.({ kind: "update", before: item, item: place(item, target) });
     setSpoken(`${item.title}，${describe(target)}`);
@@ -184,7 +186,7 @@ export function Timeline(props: TimelineProps) {
   const create = (event: PointerEvent) => {
     if (event.button !== 0 || readOnly || dismissedJustNow()) return;
     const start = locate(event.clientX, event.clientY);
-    let last: Ghost = { id: null, resource: start.resource, first: start.day, last: start.day, title: "新的一段" };
+    let last: Ghost = { id: null, resource: start.resource, first: start.day, last: start.day, title: w.newPart };
     trackPointer(event.nativeEvent, {
       scroller: scroller.current,
       onMove: ({ x, y }) => { const { day } = locate(x, y); last = { ...last, first: Math.min(start.day, day), last: Math.max(start.day, day) }; setGhost(last); },
@@ -193,7 +195,7 @@ export function Timeline(props: TimelineProps) {
         // 只点一下不新建，横向的格子太小，误触太多。
         if (!moved) return;
         made += 1;
-        const item = place({ id: `timeline-${Date.now().toString(36)}-${made}`, title: "新的一段" }, last);
+        const item = place({ id: `timeline-${Date.now().toString(36)}-${made}`, title: w.newPart }, last);
         onChange?.({ kind: "create", item });
         setOpen(item.id);
       },
@@ -225,7 +227,7 @@ export function Timeline(props: TimelineProps) {
     if ((event.key === "Delete" || event.key === "Backspace") && !readOnly && !item.locked) {
       event.preventDefault();
       onChange?.({ kind: "remove", before: item });
-      setSpoken(`已删除${item.title}`);
+      setSpoken(w.deleted(item.title));
       return;
     }
     const step = STEPS[event.key];
@@ -283,10 +285,10 @@ export function Timeline(props: TimelineProps) {
   return (
     <div className="du-calendar-timeline" role="region" aria-label={label} data-zoom={zoom} data-dragging={ghost ? "" : undefined}>
       <div className="du-calendar-toolbar">
-        <Button size="sm" onClick={() => showDay(today, true)}>今天</Button>
-        <strong className="du-calendar-timeline-range">{formatRange(range)}</strong>
+        <Button size="sm" onClick={() => showDay(today, true)}>{w.today}</Button>
+        <strong className="du-calendar-timeline-range">{formatRange(w, range)}</strong>
         <span className="du-calendar-toolbar-end">
-          <Segments label="疏密" value={zoom} onChange={setZoom} size="md" options={[{ value: "day", label: "日" }, { value: "week", label: "周" }, { value: "month", label: "月" }]} />
+          <Segments label={w.zoom} value={zoom} onChange={setZoom} size="md" options={[{ value: "day", label: w.day }, { value: "week", label: w.week }, { value: "month", label: w.month }]} />
           {actions}
         </span>
       </div>
@@ -294,14 +296,14 @@ export function Timeline(props: TimelineProps) {
         <div className="du-calendar-timeline-inner">
           <div className="du-calendar-timeline-corner" />
           <div className="du-calendar-timeline-head" aria-hidden="true">
-            <div>{months.map(({ month, days }) => <span key={month} style={{ width: days * width }}><b>{days * width > 60 ? formatMonth(month) : ""}</b></span>)}</div>
+            <div>{months.map(({ month, days }) => <span key={month} style={{ width: days * width }}><b>{days * width > 60 ? formatMonth(w, month) : ""}</b></span>)}</div>
             <div>
               {dates.map((date) => {
                 const start = weekdayOf(date) === settings.weekStart;
                 const mark = markOf.get(date);
                 return (
-                  <span key={date} data-today={date === today ? "" : undefined} data-off={isOff(date, mark) ? "" : undefined} data-week={start ? "" : undefined} title={`${formatDate(date, "full")}${mark?.name ? `，${mark.name}` : ""}`}>
-                    {zoom === "day" ? <>{datePart(date).day}<i>{mark ? (mark.kind === "rest" ? "休" : "班") : weekdayName(weekdayOf(date), "narrow")}</i></> : zoom === "week" ? datePart(date).day : start ? <em>{isoWeek(date).week} 周</em> : null}
+                  <span key={date} data-today={date === today ? "" : undefined} data-off={isOff(date, mark) ? "" : undefined} data-week={start ? "" : undefined} title={`${formatDate(w, date, "full")}${mark?.name ? `，${mark.name}` : ""}`}>
+                    {zoom === "day" ? <>{datePart(date).day}<i>{mark ? (mark.kind === "rest" ? w.off : w.on) : weekdayName(w, weekdayOf(date), "narrow")}</i></> : zoom === "week" ? datePart(date).day : start ? <em>{isoWeek(date).week}{" "}{w.week}</em> : null}
                   </span>
                 );
               })}
@@ -311,7 +313,7 @@ export function Timeline(props: TimelineProps) {
             {layout.placed.map(({ row, own, height, over }) => (
               <div key={row.id} style={{ height }}>
                 <strong>{row.name}</strong>
-                <span data-tone={over.size ? "danger" : undefined}>{over.size ? `${over.size} 天排得太满` : row.note ?? (own.length ? `${own.length} 项` : "空着")}</span>
+                <span data-tone={over.size ? "danger" : undefined}>{over.size ? w.daysTooFull(over.size) : row.note ?? (own.length ? w.items(own.length) : w.emptyRow)}</span>
               </div>
             ))}
           </div>
@@ -335,8 +337,8 @@ export function Timeline(props: TimelineProps) {
               return (
                 <div key={key} role="button" tabIndex={0} data-item={key} data-hue={item.hue} className="du-calendar-bar" data-dragging={ghost?.id === key ? "" : undefined} data-active={open === key ? "" : undefined}
                   data-tentative={item.tentative ? "" : undefined} data-before={first < 0 ? "" : undefined} data-after={last >= dates.length ? "" : undefined} data-movable={!readOnly && !item.locked ? "" : undefined}
-                  aria-label={[item.title, formatRange(item), item.progress !== undefined && `完成 ${Math.round(item.progress * 100)}%`, item.tentative && "暂定", broken.length && `早于${broken.map((other) => other.title).join("、")}结束`].filter(Boolean).join("，")}
-                  title={`${item.title}\n${formatRange(item)}，${diffDays(item.start, item.end) + 1} 天`} style={{ left: from * width + 1, width: size, top: top + PAD + lanes.get(key)! * LANE }}
+                  aria-label={[item.title, formatRange(w, item), item.progress !== undefined && w.donePart(Math.round(item.progress * 100)), item.tentative && w.tentative, broken.length && w.startsBefore(w.list(broken.map((other) => other.title)))].filter(Boolean).join("，")}
+                  title={w.titleRangeDays(item.title, formatRange(w, item), diffDays(item.start, item.end) + 1)} style={{ left: from * width + 1, width: size, top: top + PAD + lanes.get(key)! * LANE }}
                   onPointerDown={(event) => drag(event, item)} onKeyDown={(event) => onItemKey(event, item)}>
                   {item.progress !== undefined && <span className="du-calendar-bar-progress" style={{ width: `${Math.max(0, Math.min(1, item.progress)) * 100}%` }} />}
                   <span className="du-calendar-bar-title" data-outside={size < 48 ? "" : undefined}>{broken.length > 0 && <Icon name="warning" size="xs" />}{item.title}</span>
@@ -348,18 +350,18 @@ export function Timeline(props: TimelineProps) {
               const row = layout.placed.find((item) => item.row.id === ghost.resource)!;
               const lane = ghost.id && row.lanes.has(ghost.id) ? row.lanes.get(ghost.id)! : 0;
               return <div className="du-calendar-bar du-calendar-ghost" data-hue={ghost.hue} style={{ left: ghost.first * width + 1, width: (ghost.last - ghost.first + 1) * width - 3, top: row.top + PAD + lane * LANE }}>
-                <span className="du-calendar-bar-title">{ghost.last - ghost.first + 1} 天，{formatDate(fromDayNumber(origin + ghost.first), "short")}起</span></div>;
+                <span className="du-calendar-bar-title">{ghost.last - ghost.first + 1}{" "}{w.daysFrom(formatDate(w, fromDayNumber(origin + ghost.first), "short"))}</span></div>;
             })()}
           </div>
         </div>
       </div>
       {waiting.length > 0 && (
         <div className="du-calendar-timeline-waiting">
-          <span className="du-calendar-caption">还没排</span>
+          <span className="du-calendar-caption">{w.unplanned}</span>
           <span className="du-calendar-chips">
             {waiting.map((item) => (
-              <Chip key={item.id} size="xs" data-item={item.id} data-hue={item.hue} data-draggable={readOnly ? undefined : ""} title={readOnly ? undefined : "拖到某个人的那一行"}
-                onPointerDown={(event) => schedule(event, item)} onKeyDown={(event) => onItemKey(event, item)} onClick={() => { if (readOnly) show(item); }}>{item.title}<span>{item.days ?? 3} 天</span></Chip>
+              <Chip key={item.id} size="xs" data-item={item.id} data-hue={item.hue} data-draggable={readOnly ? undefined : ""} title={readOnly ? undefined : w.dragToRow}
+                onPointerDown={(event) => schedule(event, item)} onKeyDown={(event) => onItemKey(event, item)} onClick={() => { if (readOnly) show(item); }}>{item.title}<span>{item.days ?? 3}{" "}{w.days}</span></Chip>
             ))}
           </span>
         </div>
@@ -380,24 +382,25 @@ const isOff = (date: DateText, mark: DayMark | undefined) => (mark ? mark.kind =
 function TimelineDetails({ item, items, rows, readOnly, onChange, onRemove, onClose }: {
   item: TimelineItem; items: readonly TimelineItem[]; rows: readonly TimelineRow[]; readOnly: boolean; onChange: (item: TimelineItem) => void; onRemove: () => void; onClose: () => void;
 }) {
+  const w = useCalendarWords();
   const [title, setTitle] = useState(item.title);
   const broken = brokenLinks(item, items);
   const save = () => { const next = title.trim(); if (next && next !== item.title) onChange({ ...item, title: next }); else setTitle(item.title); };
   return (
     <div className="du-calendar-timeline-details" data-hue={item.hue}>
       {readOnly ? <strong>{item.title}</strong> : (
-        <input data-autofocus="" className="du-calendar-editor-title" aria-label="名称" value={title} onChange={(event) => setTitle(event.target.value)} onBlur={save}
+        <input data-autofocus="" className="du-calendar-editor-title" aria-label={w.name} value={title} onChange={(event) => setTitle(event.target.value)} onBlur={save}
           onKeyDown={(event) => { if (event.key === "Enter" && !isComposing(event)) { event.preventDefault(); save(); onClose(); } }} />
       )}
-      <p>{item.start && item.end ? `${formatRange({ start: item.start, end: item.end })}，${diffDays(item.start, item.end) + 1} 天` : `还没排，打算做 ${item.days ?? 3} 天`}</p>
+      <p>{item.start && item.end ? w.spanDays(formatRange(w, { start: item.start, end: item.end }), diffDays(item.start, item.end) + 1) : w.unplannedDays(item.days ?? 3)}</p>
       {item.resource && <p>{rows.find((row) => row.id === item.resource)?.name}</p>}
-      {broken.length > 0 && <p data-tone="danger"><Icon name="warning" size="sm" />要等{broken.map((other) => `“${other.title}”`).join("、")}完成，现在排早了</p>}
+      {broken.length > 0 && <p data-tone="danger"><Icon name="warning" size="sm" />{w.mustWait(w.list(broken.map((other) => `“${other.title}”`)))}</p>}
       {item.note && <p>{item.note}</p>}
       {!readOnly && item.progress !== undefined && (
-        <label className="du-calendar-timeline-progress">完成<RangeInput min={0} max={100} step={5} value={Math.round(item.progress * 100)} onChange={(next) => onChange({ ...item, progress: next / 100 })} /><span>{Math.round(item.progress * 100)}%</span></label>
+        <label className="du-calendar-timeline-progress">{w.complete}<RangeInput min={0} max={100} step={5} value={Math.round(item.progress * 100)} onChange={(next) => onChange({ ...item, progress: next / 100 })} /><span>{Math.round(item.progress * 100)}%</span></label>
       )}
-      {!readOnly && <footer>{item.resource && <Button size="sm" onClick={() => { onClose(); onChange({ ...item, resource: undefined, start: undefined, end: undefined, days: item.start && item.end ? diffDays(item.start, item.end) + 1 : item.days }); }}>放回待排</Button>}
-        <Button size="sm" tone="danger" onClick={onRemove}>删除</Button></footer>}
+      {!readOnly && <footer>{item.resource && <Button size="sm" onClick={() => { onClose(); onChange({ ...item, resource: undefined, start: undefined, end: undefined, days: item.start && item.end ? diffDays(item.start, item.end) + 1 : item.days }); }}>{w.unplan}</Button>}
+        <Button size="sm" tone="danger" onClick={onRemove}>{w.delete}</Button></footer>}
     </div>
   );
 }

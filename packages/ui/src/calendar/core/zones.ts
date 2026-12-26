@@ -2,6 +2,7 @@
   时区换算。时区资料来自系统的 Intl，不随包携带。
   夏令时切换有两种特殊的墙上时间：拨快时跳过的（gap），拨慢时出现两次的（overlap）。
 */
+import type { CalendarWords } from "../words.ts";
 import { type DateText, type DateTimeText } from "./dates.ts";
 
 const MINUTE = 60_000;
@@ -190,14 +191,15 @@ const cities = new Map(CITIES.map(([zone, city, words]) => [zone, { city, words 
 /** 旧名字换成新名字，其余原样返回。 */
 export const canonicalZone = (zone: string): string => RENAMED[zone] ?? zone;
 
-export function zoneCity(zone: string): string {
-  return cities.get(canonicalZone(zone))?.city ?? zone.split("/").pop()!.replaceAll("_", " ");
+/** 城市的叫法。英文直接取时区名字里的城市。 */
+export function zoneCity(w: CalendarWords, zone: string): string {
+  return (w.locale.startsWith("zh") ? cities.get(canonicalZone(zone))?.city : undefined) ?? zone.split("/").pop()!.replaceAll("_", " ");
 }
 
 /** 系统给出的正式名称，例如“中国标准时间”。 */
-export function zoneTitle(zone: string, instant: number = Date.now()): string {
+export function zoneTitle(w: CalendarWords, zone: string, instant: number = Date.now()): string {
   try {
-    const parts = new Intl.DateTimeFormat("zh-CN", { timeZone: zone, timeZoneName: "long" }).formatToParts(instant);
+    const parts = new Intl.DateTimeFormat(w.locale, { timeZone: zone, timeZoneName: "long" }).formatToParts(instant);
     return parts.find((part) => part.type === "timeZoneName")?.value ?? zone;
   } catch {
     return zone;
@@ -206,32 +208,32 @@ export function zoneTitle(zone: string, instant: number = Date.now()): string {
 
 export type ZoneEntry = { zone: string; city: string; title: string; offset: number; known: boolean; search: string };
 
-let listed: { hour: number; entries: ZoneEntry[] } | null = null;
+let listed: { hour: number; locale: string; entries: ZoneEntry[] } | null = null;
 
 /** 全部时区，按偏移从西到东排。偏移会随夏令时变，所以按小时缓存。 */
-export function listZones(instant: number = Date.now()): ZoneEntry[] {
+export function listZones(w: CalendarWords, instant: number = Date.now()): ZoneEntry[] {
   const hour = Math.floor(instant / 3_600_000);
-  if (listed?.hour === hour) return listed.entries;
+  if (listed?.hour === hour && listed.locale === w.locale) return listed.entries;
   const zones = new Set([...cities.keys(), ...Intl.supportedValuesOf("timeZone").map(canonicalZone)]);
   const entries: ZoneEntry[] = [];
   for (const zone of zones) {
     if (!isZone(zone)) continue;
     const offset = offsetAt(instant, zone);
-    const city = zoneCity(zone);
-    const title = zoneTitle(zone, instant);
+    const city = zoneCity(w, zone);
+    const title = zoneTitle(w, zone, instant);
     const words = cities.get(zone)?.words ?? "";
     entries.push({
       zone, city, title, offset, known: cities.has(zone),
-      search: `${zone.replaceAll("_", " ")} ${zone} ${city} ${title} ${words} ${offsetLabel(offset)}`.toLowerCase(),
+      search: `${zone.replaceAll("_", " ")} ${zone} ${city} ${cities.get(zone)?.city ?? ""} ${title} ${words} ${offsetLabel(offset)}`.toLowerCase(),
     });
   }
   entries.sort((a, b) => a.offset - b.offset || Number(b.known) - Number(a.known) || a.zone.localeCompare(b.zone, "en"));
-  listed = { hour, entries };
+  listed = { hour, locale: w.locale, entries };
   return entries;
 }
 
 /** 空格分开的每个词都要命中。常见城市排在前面。 */
-export function searchZones(query: string, entries: ZoneEntry[] = listZones()): ZoneEntry[] {
+export function searchZones(w: CalendarWords, query: string, entries: ZoneEntry[] = listZones(w)): ZoneEntry[] {
   const words = query.trim().toLowerCase().replace(/^gmt(?=[+-])/, "utc").split(/\s+/).filter(Boolean);
   if (!words.length) return entries;
   const rank = (entry: ZoneEntry) =>

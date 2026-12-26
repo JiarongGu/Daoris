@@ -1,4 +1,5 @@
 /* 选时区。可以搜城市、国家、缩写、偏移，中文英文都行。 */
+import { useCalendarWords } from "./words.ts";
 import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "../foundation/icon.tsx";
 import { dateOf, formatTime, relativeDay, timeOf, type Clock, type DateTimeText } from "./core/dates.ts";
@@ -24,8 +25,9 @@ export type ZonePickerProps = Pick<FieldProps, "label" | "hideLabel" | "help" | 
 };
 
 export function ZonePicker(props: ZonePickerProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { label = "时区", hideLabel, help, error, size = "md", disabled, name, favorites = [settings.timeZone, "UTC"], at, clock = settings.clock, quiet, className = "" } = props;
+  const { label = w.zone, hideLabel, help, error, size = "md", disabled, name, favorites = [settings.timeZone, "UTC"], at, clock = settings.clock, quiet, className = "" } = props;
   const [value, setValue] = useControlled(props.value, props.defaultValue ?? settings.timeZone, props.onChange);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -36,10 +38,10 @@ export function ZonePicker(props: ZonePickerProps) {
     <div className={`du-calendar-field ${className}`} data-size={size} data-invalid={error ? "" : undefined}>
       <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>{label}</span>
       <button ref={button} type="button" className="du-foundation-field du-calendar-zone-button" data-size={size} data-bare={quiet || undefined} data-quiet={quiet ? "" : undefined} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={`${label}：${zoneCity(value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>
+        aria-label={`${label}：${zoneCity(w, value)}，${offsetLabel(offsetAt(instant, value))}`} aria-describedby={ids.note} onClick={() => setOpen(!open)}>
         <Icon name="globe" size={quiet ? "sm" : "md"} />
-        <span className="du-calendar-zone-name">{zoneCity(value)}</span>
-        <span className="du-calendar-zone-detail">{quiet ? offsetLabel(offsetAt(instant, value)) : `${zoneTitle(value, instant)}，${offsetLabel(offsetAt(instant, value))}`}</span>
+        <span className="du-calendar-zone-name">{zoneCity(w, value)}</span>
+        <span className="du-calendar-zone-detail">{quiet ? offsetLabel(offsetAt(instant, value)) : `${zoneTitle(w, value, instant)}，${offsetLabel(offsetAt(instant, value))}`}</span>
         <Icon name="chevronDown" size="sm" />
       </button>
       <Popover open={open} anchor={button} onClose={() => setOpen(false)} label={label} className="du-calendar-zone-pop">
@@ -54,6 +56,7 @@ export function ZonePicker(props: ZonePickerProps) {
 type ZoneListProps = { value: string; favorites: readonly string[]; instant: number; clock: Clock; onPick: (zone: string) => void };
 
 function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
+  const w = useCalendarWords();
   const id = useId();
   const settings = useCalendarSettings();
   const list = useRef<HTMLDivElement>(null);
@@ -61,8 +64,8 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
   const [active, setActive] = useState(0);
   const search = useDeferredValue(query);
   const { items, front } = useMemo(() => {
-    const all = listZones(instant);
-    if (search.trim()) return { items: searchZones(search, all), front: 0 };
+    const all = listZones(w, instant);
+    if (search.trim()) return { items: searchZones(w, search, all), front: 0 };
     const first = [...new Set([value, ...favorites].map(canonicalZone))].map((zone) => all.find((entry) => entry.zone === zone)).filter((entry) => entry !== undefined);
     const rest = all.filter((entry) => !first.includes(entry));
     return { items: [...first, ...rest.filter((entry) => entry.known), ...rest.filter((entry) => !entry.known)], front: first.length };
@@ -75,13 +78,13 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
   };
   const row = (entry: ZoneEntry, index: number) => {
     const wall = new Date(instant + entry.offset * 60_000).toISOString().slice(0, 16);
-    const day = dateOf(wall) === today ? "" : `${relativeDay(dateOf(wall), today) ?? ""} `;
+    const day = dateOf(wall) === today ? "" : `${relativeDay(w, dateOf(wall), today) ?? ""} `;
     return (
       <div key={entry.zone} id={`${id}-${index}`} role="option" aria-selected={entry.zone === canonicalZone(value)} data-active={index === active ? "" : undefined}
         data-last-front={index === front - 1 ? "" : undefined} className="du-calendar-option du-calendar-zone-option"
         onPointerMove={() => { if (index !== active) setActive(index); }} onPointerDown={(event) => event.preventDefault()} onClick={() => onPick(entry.zone)}>
         <span className="du-calendar-zone-text"><strong>{entry.city}</strong><span>{entry.title}</span></span>
-        <span className="du-calendar-zone-time">{day}{formatTime(timeOf(wall), clock)}<span>{offsetLabel(entry.offset)}</span></span>
+        <span className="du-calendar-zone-time">{day}{formatTime(w, timeOf(wall), clock)}<span>{offsetLabel(entry.offset)}</span></span>
       </div>
     );
   };
@@ -89,8 +92,8 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
     <>
       <div className="du-calendar-search">
         <Icon name="search" size="md" />
-        <input data-autofocus="" className="du-calendar-input" role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-label="搜索时区" autoComplete="off"
-          aria-activedescendant={items.length ? `${id}-${active}` : undefined} placeholder="搜城市、国家或 UTC+8" value={query}
+        <input data-autofocus="" className="du-calendar-input" role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-label={w.searchZone} autoComplete="off"
+          aria-activedescendant={items.length ? `${id}-${active}` : undefined} placeholder={w.searchZoneHint} value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0); list.current?.scrollTo({ top: 0 }); }}
           onKeyDown={(event) => {
             if (isComposing(event)) return;
@@ -99,8 +102,8 @@ function ZoneList({ value, favorites, instant, clock, onPick }: ZoneListProps) {
             else if (event.key === "Enter" && items[active]) { event.preventDefault(); onPick(items[active].zone); }
           }} />
       </div>
-      <div ref={list} role="listbox" id={`${id}-list`} aria-label="时区" className="du-calendar-options du-calendar-zone-list">{items.map(row)}</div>
-      {!items.length && <p className="du-calendar-empty">没有找到“{search.trim()}”。可以试试城市名，或者 UTC+8 这样的写法。</p>}
+      <div ref={list} role="listbox" id={`${id}-list`} aria-label={w.zone} className="du-calendar-options du-calendar-zone-list">{items.map(row)}</div>
+      {!items.length && <p className="du-calendar-empty">{w.noZone(search.trim())}</p>}
     </>
   );
 }

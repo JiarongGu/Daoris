@@ -1,3 +1,4 @@
+import { useCalendarWords } from "../words.ts";
 import { cx } from "../../foundation/utils.ts";
 import { useId, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
@@ -48,6 +49,7 @@ export function useShellIds() {
 }
 
 export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> }) {
+  const w = useCalendarWords();
   const {
     ids, label, hideLabel, help, error, size = "md", disabled, readOnly, required, clearable = true, name, className = "",
     boxRef, icon, children, problem, notice, filled, onClear, trigger, formValue, popover, after,
@@ -71,7 +73,7 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
       data-readonly={readOnly ? "" : undefined}>
       {label && (
         <span id={ids.label} className={hideLabel ? "du-foundation-hidden" : "du-calendar-label"}>
-          {label}{required && <span className="du-calendar-required" aria-hidden="true">必填</span>}
+          {label}{required && <span className="du-calendar-required" aria-hidden="true">{w.required}</span>}
         </span>
       )}
       <div ref={boxRef} className={cx("du-foundation-field du-calendar-box", disabled && "is-disabled", readOnly && "is-readonly")} data-size={size} data-tone={wrong ? "danger" : undefined} data-segments="" onPointerDown={land}>
@@ -79,7 +81,7 @@ export function Shell(props: ShellProps & { ids: ReturnType<typeof useShellIds> 
         {children}
         <span className="du-calendar-box-end">
           {clearable && !required && filled && !disabled && !readOnly && onClear && (
-            <button type="button" className="du-calendar-box-button du-calendar-clear" aria-label={`清空${label ?? ""}`} title="清空"
+            <button type="button" className="du-calendar-box-button du-calendar-clear" aria-label={w.clearWhat(label ?? "")} title={w.clear}
               onClick={(event) => {
                 const box = event.currentTarget.closest<HTMLElement>("[data-segments]");
                 onClear();

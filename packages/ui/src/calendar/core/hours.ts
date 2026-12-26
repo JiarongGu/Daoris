@@ -1,4 +1,5 @@
 /* 每周可用时间，以及在其中找空档。 */
+import { type CalendarWords } from "../words.ts";
 import {
   DAY_MINUTES, dayNumber, eachDate, minutesOf, timeFrom, wallFrom, wallMinutes,
   weekdayName, weekdayOf, weekdayOrder, type DateText, type DateTimeText, type TimeRange, type Weekday,
@@ -51,28 +52,28 @@ export function weekMinutes(hours: WeekHours): number {
 }
 
 /** “周一至周五 09:00–18:00；周六 10:00–12:00”。时间相同的连续几天合在一起。 */
-export function describeHours(hours: WeekHours): string {
+export function describeHours(w: CalendarWords, hours: WeekHours): string {
   const groups: { from: Weekday; to: Weekday; text: string }[] = [];
   let previous: Weekday | null = null;
   for (const weekday of weekdayOrder(1)) {
-    const text = mergeTimeRanges(hours[weekday] ?? []).map((range) => `${range.start}–${range.end}`).join("、");
+    const text = w.list(mergeTimeRanges(hours[weekday] ?? []).map((range) => `${range.start}–${range.end}`));
     if (!text) { previous = null; continue; }
     const last = groups[groups.length - 1];
     if (last && previous === last.to && last.text === text) last.to = weekday;
     else groups.push({ from: weekday, to: weekday, text });
     previous = weekday;
   }
-  if (!groups.length) return "没有可用时间";
+  if (!groups.length) return w.noHours;
   return groups.map(({ from, to, text }) =>
-    `${from === to ? weekdayName(from) : `${weekdayName(from)}至${weekdayName(to)}`} ${text}`).join("；");
+    `${from === to ? weekdayName(w, from) : w.fromTo(weekdayName(w, from), weekdayName(w, to))} ${text}`).join(w.between);
 }
 
 /** “每周 45 小时 30 分钟”。按小时累计，不折成天。 */
-export function describeWeekTotal(hours: WeekHours): string {
+export function describeWeekTotal(w: CalendarWords, hours: WeekHours): string {
   const total = weekMinutes(hours);
-  if (!total) return "没有可用时间";
+  if (!total) return w.noHours;
   const rest = total % 60;
-  return `每周 ${Math.floor(total / 60)} 小时${rest ? ` ${rest} 分钟` : ""}`;
+  return w.perWeek(Math.floor(total / 60), rest ? w.andMinutes(rest) : "");
 }
 
 /** 不包含 end 那一刻的一段墙上时间。 */

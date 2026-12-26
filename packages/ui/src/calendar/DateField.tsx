@@ -1,4 +1,5 @@
 /* 日期、日期区间、日期加时刻的输入。直接敲数字，也可以打开月历点选，粘贴“下周三”也认得。 */
+import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { useRef, useState, type ReactNode } from "react";
 import { TextButton } from "../foundation/button.tsx";
 import {
@@ -24,17 +25,17 @@ const dateDraft = (date: DateText | null | undefined): DateDraft => (date ? date
 const draftDate = ({ year, month, day }: DateDraft): DateText | null =>
   (year === null || month === null || day === null ? null : makeDate(year, month, day));
 
-function dateSegments(draft: DateDraft, today: DateText, prefix = ""): Segment[] {
+function dateSegments(w: CalendarWords, draft: DateDraft, today: DateText, prefix = ""): Segment[] {
   const now = datePart(today);
   return [
     {
-      kind: "number", key: `${prefix}year`, label: "年", value: draft.year, min: 1000, max: 9999, digits: 4, placeholder: "年", initial: now.year, plain: true,
-      page: 10, spoken: `${draft.year ?? 0} 年`,
+      kind: "number", key: `${prefix}year`, label: w.year, value: draft.year, min: 1000, max: 9999, digits: 4, placeholder: w.year, initial: now.year, plain: true,
+      page: 10, spoken: w.yearSpoken(draft.year ?? 0),
     },
     { kind: "text", text: "/" },
-    { kind: "number", key: `${prefix}month`, label: "月", value: draft.month, min: 1, max: 12, digits: 2, placeholder: "月", initial: now.month, page: 3, spoken: `${draft.month ?? 0} 月` },
+    { kind: "number", key: `${prefix}month`, label: w.month, value: draft.month, min: 1, max: 12, digits: 2, placeholder: w.month, initial: now.month, page: 3, spoken: w.monthSpoken(draft.month ?? 0) },
     { kind: "text", text: "/" },
-    { kind: "number", key: `${prefix}day`, label: "日", value: draft.day, min: 1, max: 31, digits: 2, placeholder: "日", initial: now.day, page: 7, spoken: `${draft.day ?? 0} 日` },
+    { kind: "number", key: `${prefix}day`, label: w.day, value: draft.day, min: 1, max: 31, digits: 2, placeholder: w.day, initial: now.day, page: 7, spoken: w.daySpoken(draft.day ?? 0) },
   ];
 }
 
@@ -43,15 +44,15 @@ const changeDate = (draft: DateDraft, key: string, value: number | null): DateDr
 
 type Limits = { min?: DateText; max?: DateText; isDisabled?: (date: DateText) => boolean | string };
 
-function dateProblem(draft: DateDraft, left: boolean, { min, max, isDisabled }: Limits): string | null {
+function dateProblem(w: CalendarWords, draft: DateDraft, left: boolean, { min, max, isDisabled }: Limits): string | null {
   const { year, month, day } = draft;
-  if (year === null || month === null || day === null || year < 1000) return left && !isBlank(draft) ? "日期还没写完" : null;
+  if (year === null || month === null || day === null || year < 1000) return left && !isBlank(draft) ? w.dateUnfinished : null;
   const date = draftDate(draft);
-  if (!date) return month === 2 && day === 29 ? `${year} 年 2 月没有 29 日` : `${month} 月没有 ${day} 日`;
-  if (min && date < min) return `最早可选 ${formatDate(min)}`;
-  if (max && date > max) return `最晚可选 ${formatDate(max)}`;
+  if (!date) return month === 2 && day === 29 ? w.noLeapDay(year) : w.noSuchDay(month, day);
+  if (min && date < min) return w.earliest(formatDate(w, min));
+  if (max && date > max) return w.latest(formatDate(w, max));
   const answer = isDisabled?.(date);
-  return answer ? (typeof answer === "string" ? answer : "这天不能选") : null;
+  return answer ? (typeof answer === "string" ? answer : w.cannotPick) : null;
 }
 
 const allowed = (date: DateText | null, { min, max, isDisabled }: Limits): DateText | null =>
@@ -81,7 +82,8 @@ export type DateFieldProps = FieldProps & CalendarLook & {
 };
 
 export function DateField(props: DateFieldProps) {
-  const { min, max, isDisabled, marks, dots, lunar, weekNumbers, presets, showWeekday = true, disabled, readOnly, label = "日期" } = props;
+  const w = useCalendarWords();
+  const { min, max, isDisabled, marks, dots, lunar, weekNumbers, presets, showWeekday = true, disabled, readOnly, label = w.date } = props;
   const settings = useCalendarSettings();
   const today = useToday();
   const limits = { min, max, isDisabled };
@@ -91,20 +93,20 @@ export function DateField(props: DateFieldProps) {
   const { left, watch } = useLeft();
   const [value, setValue] = useControlled<DateText | null>(props.value, props.defaultValue ?? null, props.onChange);
   const [draft, change] = useDraft<DateDraft, DateText | null>(value, dateDraft, (next) => allowed(draftDate(next), limits), setValue);
-  const problem = dateProblem(draft, left, limits);
+  const problem = dateProblem(w, draft, left, limits);
   const written = draftDate(draft);
   return (
     <div {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem} filled={!isBlank(draft)}
         onClear={() => change(dateDraft(null))} formValue={value}
-        trigger={{ label: `打开${label}日历`, open, onToggle: () => setOpen(!open) }}
+        trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
         popover={(
-          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={`选择${label}`}>
+          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={w.chooseWhat(label)}>
             <div className="du-calendar-pop-body">
               {presets && (
                 <Presets items={presets.map((preset) => {
                   const date = typeof preset.date === "function" ? preset.date(today) : preset.date;
-                  return { label: preset.label, detail: formatDate(date, "medium"), chosen: date === value, off: !allowed(date, limits), pick: () => { change(dateDraft(date)); setOpen(false); } };
+                  return { label: preset.label, detail: formatDate(w, date, "medium"), chosen: date === value, off: !allowed(date, limits), pick: () => { change(dateDraft(date)); setOpen(false); } };
                 })} />
               )}
               <Calendar value={written} min={min} max={max} isDisabled={isDisabled} marks={marks} dots={dots} lunar={lunar} weekNumbers={weekNumbers} autoFocus label={label}
@@ -112,22 +114,23 @@ export function DateField(props: DateFieldProps) {
             </div>
           </Popover>
         )}>
-        <DigitSegments segments={dateSegments(draft, today)} label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)}
+        <DigitSegments segments={dateSegments(w, draft, today)} label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)}
           describedBy={ids.note} copyText={value ?? undefined} onOpen={() => setOpen(true)} onInput={(key, next) => change(changeDate(draft, key, next))}
           onPaste={(text) => {
             const date = readMoment(text, { now: toWall(settings.now(), settings.timeZone) })?.date;
             if (date) change(dateDraft(date));
             return !!date;
           }} />
-        {showWeekday && written && <span className="du-calendar-box-tag">{weekdayName(weekdayOf(written))}</span>}
+        {showWeekday && written && <span className="du-calendar-box-tag">{weekdayName(w, weekdayOf(written))}</span>}
       </Shell>
     </div>
   );
 }
 
 function Presets({ items }: { items: { label: string; detail?: string; chosen: boolean; off?: boolean; pick: () => void }[] }) {
+  const w = useCalendarWords();
   return (
-    <div className="du-calendar-presets" role="group" aria-label="快捷选择">
+    <div className="du-calendar-presets" role="group" aria-label={w.quickChoices}>
       {items.map((item) => (
         <button key={item.label} type="button" aria-pressed={item.chosen} disabled={item.off} title={item.detail} onClick={item.pick}>{item.label}</button>
       ))}
@@ -138,26 +141,26 @@ function Presets({ items }: { items: { label: string; detail?: string; chosen: b
 /* ---------- 日期区间 ---------- */
 
 /** 常用的区间。过去的用于筛选记录，将来的用于安排。 */
-export const pastRanges: readonly DateRangePreset[] = [
-  { label: "今天", range: (today) => ({ start: today, end: today }) },
-  { label: "昨天", range: (today) => ({ start: addDays(today, -1), end: addDays(today, -1) }) },
-  { label: "最近 7 天", range: (today) => ({ start: addDays(today, -6), end: today }) },
-  { label: "最近 30 天", range: (today) => ({ start: addDays(today, -29), end: today }) },
-  { label: "本周", range: (today, weekStart) => ({ start: startOfWeek(today, weekStart), end: today }) },
-  { label: "上周", range: (today, weekStart) => ({ start: addDays(startOfWeek(today, weekStart), -7), end: addDays(startOfWeek(today, weekStart), -1) }) },
-  { label: "本月", range: (today) => ({ start: `${monthOf(today)}-01`, end: today }) },
-  { label: "上月", range: (today) => { const month = monthOf(addMonths(today, -1)); return { start: `${month}-01`, end: lastOfMonth(month) }; } },
-  { label: "今年", range: (today) => ({ start: `${today.slice(0, 4)}-01-01`, end: today }) },
-];
+export const pastRanges = (w: CalendarWords): readonly DateRangePreset[] => ([
+  { label: w.today, range: (today) => ({ start: today, end: today }) },
+  { label: w.yesterday, range: (today) => ({ start: addDays(today, -1), end: addDays(today, -1) }) },
+  { label: w.last7, range: (today) => ({ start: addDays(today, -6), end: today }) },
+  { label: w.last30, range: (today) => ({ start: addDays(today, -29), end: today }) },
+  { label: w.thisWeek, range: (today, weekStart) => ({ start: startOfWeek(today, weekStart), end: today }) },
+  { label: w.lastWeek, range: (today, weekStart) => ({ start: addDays(startOfWeek(today, weekStart), -7), end: addDays(startOfWeek(today, weekStart), -1) }) },
+  { label: w.thisMonth, range: (today) => ({ start: `${monthOf(today)}-01`, end: today }) },
+  { label: w.lastMonth, range: (today) => { const month = monthOf(addMonths(today, -1)); return { start: `${month}-01`, end: lastOfMonth(month) }; } },
+  { label: w.thisYear, range: (today) => ({ start: `${today.slice(0, 4)}-01-01`, end: today }) },
+]);
 
-export const comingRanges: readonly DateRangePreset[] = [
-  { label: "本周余下", range: (today, weekStart) => ({ start: today, end: addDays(startOfWeek(today, weekStart), 6) }) },
-  { label: "下周", range: (today, weekStart) => ({ start: addDays(startOfWeek(today, weekStart), 7), end: addDays(startOfWeek(today, weekStart), 13) }) },
-  { label: "接下来 7 天", range: (today) => ({ start: today, end: addDays(today, 6) }) },
-  { label: "接下来 14 天", range: (today) => ({ start: today, end: addDays(today, 13) }) },
-  { label: "本月余下", range: (today) => ({ start: today, end: lastOfMonth(monthOf(today)) }) },
-  { label: "下个月", range: (today) => { const month = monthOf(addMonths(`${monthOf(today)}-01`, 1)); return { start: `${month}-01`, end: lastOfMonth(month) }; } },
-];
+export const comingRanges = (w: CalendarWords): readonly DateRangePreset[] => ([
+  { label: w.restOfWeek, range: (today, weekStart) => ({ start: today, end: addDays(startOfWeek(today, weekStart), 6) }) },
+  { label: w.nextWeek, range: (today, weekStart) => ({ start: addDays(startOfWeek(today, weekStart), 7), end: addDays(startOfWeek(today, weekStart), 13) }) },
+  { label: w.next7, range: (today) => ({ start: today, end: addDays(today, 6) }) },
+  { label: w.next14, range: (today) => ({ start: today, end: addDays(today, 13) }) },
+  { label: w.restOfMonth, range: (today) => ({ start: today, end: lastOfMonth(monthOf(today)) }) },
+  { label: w.nextMonth, range: (today) => { const month = monthOf(addMonths(`${monthOf(today)}-01`, 1)); return { start: `${month}-01`, end: lastOfMonth(month) }; } },
+]);
 
 export type DateRangeFieldProps = FieldProps & CalendarLook & {
   value?: DateRange | null;
@@ -174,8 +177,9 @@ export type DateRangeFieldProps = FieldProps & CalendarLook & {
 type DateRangeDraft = { start: DateDraft; end: DateDraft };
 
 export function DateRangeField(props: DateRangeFieldProps) {
+  const w = useCalendarWords();
   const {
-    min, max, isDisabled, marks, dots, lunar, weekNumbers, presets, minDays, maxDays, acrossDisabled, months = 2, disabled, readOnly, label = "日期区间",
+    min, max, isDisabled, marks, dots, lunar, weekNumbers, presets, minDays, maxDays, acrossDisabled, months = 2, disabled, readOnly, label = w.dateRange,
   } = props;
   const settings = useCalendarSettings();
   const today = useToday();
@@ -187,7 +191,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
   const [value, setValue] = useControlled<DateRange | null>(props.value, props.defaultValue ?? null, props.onChange);
   const lengthProblem = (start: DateText, end: DateText) => {
     const days = diffDays(start, end) + 1;
-    return minDays && days < minDays ? `至少选 ${minDays} 天` : maxDays && days > maxDays ? `最多选 ${maxDays} 天，现在是 ${days} 天` : null;
+    return minDays && days < minDays ? w.atLeastDays(minDays) : maxDays && days > maxDays ? w.tooManyDays(maxDays, days) : null;
   };
   const write = (next: DateRangeDraft): DateRange | null => {
     const start = allowed(draftDate(next.start), limits);
@@ -199,24 +203,24 @@ export function DateRangeField(props: DateRangeFieldProps) {
   const end = draftDate(draft.end);
   const now = () => toWall(settings.now(), settings.timeZone);
   const setRange = (range: DateRange) => change({ start: dateDraft(range.start), end: dateDraft(range.end) });
-  const problem: ReactNode = dateProblem(draft.start, left, limits) ?? dateProblem(draft.end, left, limits)
+  const problem: ReactNode = dateProblem(w, draft.start, left, limits) ?? dateProblem(w, draft.end, left, limits)
     ?? (start && end && end < start ? (
-      <>结束早于开始{!disabled && !readOnly && <TextButton onClick={() => setRange({ start: end, end: start })}>对调</TextButton>}</>
-    ) : start && end ? lengthProblem(start, end) : left && start && isBlank(draft.end) ? "还没写结束日期" : null);
+      <>{w.endBeforeStart}{!disabled && !readOnly && <TextButton onClick={() => setRange({ start: end, end: start })}>{w.swap}</TextButton>}</>
+    ) : start && end ? lengthProblem(start, end) : left && start && isBlank(draft.end) ? w.noEndYet : null);
   return (
     <div {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: dateDraft(null), end: dateDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}
-        trigger={{ label: `打开${label}日历`, open, onToggle: () => setOpen(!open) }}
+        trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
         popover={(
-          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={`选择${label}`}>
+          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={w.chooseWhat(label)}>
             <div className="du-calendar-pop-body">
               {presets && (
                 <Presets items={presets.map((preset) => {
                   const range = typeof preset.range === "function" ? preset.range(today, settings.weekStart) : preset.range;
                   return {
-                    label: preset.label, detail: formatRange(range), chosen: range.start === value?.start && range.end === value.end,
+                    label: preset.label, detail: formatRange(w, range), chosen: range.start === value?.start && range.end === value.end,
                     off: !write({ start: dateDraft(range.start), end: dateDraft(range.end) }), pick: () => { setRange(range); setOpen(false); },
                   };
                 })} />
@@ -227,7 +231,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
             </div>
           </Popover>
         )}>
-        <DigitSegments segments={dateSegments(draft.start, today, "start-")} label="开始日期" disabled={disabled} readOnly={readOnly} required={props.required}
+        <DigitSegments segments={dateSegments(w, draft.start, today, "start-")} label={w.startDate} disabled={disabled} readOnly={readOnly} required={props.required}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} copyText={value ? `${value.start} – ${value.end}` : undefined} onOpen={() => setOpen(true)}
           onInput={(key, next) => change({ ...draft, start: changeDate(draft.start, key.slice(6), next) })}
           onPaste={(text) => {
@@ -238,14 +242,14 @@ export function DateRangeField(props: DateRangeFieldProps) {
             return !!(range ?? date);
           }} />
         <span className="du-calendar-dash" aria-hidden="true">–</span>
-        <DigitSegments segments={dateSegments(draft.end, today, "end-")} label="结束日期" disabled={disabled} readOnly={readOnly} invalid={!!(props.error ?? problem)}
+        <DigitSegments segments={dateSegments(w, draft.end, today, "end-")} label={w.endDate} disabled={disabled} readOnly={readOnly} invalid={!!(props.error ?? problem)}
           describedBy={ids.note} onOpen={() => setOpen(true)} onInput={(key, next) => change({ ...draft, end: changeDate(draft.end, key.slice(4), next) })}
           onPaste={(text) => {
             const date = readMoment(text, { now: `${start ?? today}T09:00` })?.date;
             if (date) change({ ...draft, end: dateDraft(date) });
             return !!date;
           }} />
-        {value && <span className="du-calendar-box-tag">{diffDays(value.start, value.end) + 1} 天</span>}
+        {value && <span className="du-calendar-box-tag">{diffDays(value.start, value.end) + 1}{" "}{w.days}</span>}
       </Shell>
     </div>
   );
@@ -272,10 +276,11 @@ export type DateTimeFieldProps = FieldProps & Omit<CalendarLook, "min" | "max"> 
 type DateTimeDraft = { date: DateDraft; time: TimeDraft };
 
 export function DateTimeField(props: DateTimeFieldProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
   const {
     min, max, isDisabled, marks, dots, lunar, weekNumbers, step = 5, clock = settings.clock, zone, onZoneChange, defaultTime = "09:00", disabled, readOnly,
-    label = "时间",
+    label = w.time,
   } = props;
   const today = useToday(zone);
   const limits = { min: min && dateOf(min), max: max && dateOf(max), isDisabled };
@@ -297,35 +302,35 @@ export function DateTimeField(props: DateTimeFieldProps) {
     value, (next) => ({ date: dateDraft(next && dateOf(next)), time: timeDraft(next && timeOf(next)) }), write, setValue,
   );
   const wall = written(draft);
-  const problem = dateProblem(draft.date, left, limits)
-    ?? (wall && min && wall < min ? `不能早于 ${timeOf(min)}` : wall && max && wall > max ? `不能晚于 ${timeOf(max)}` : null)
-    ?? (left && (isBlank(draft.date) !== isBlank(draft.time) || (!isBlank(draft.time) && !draftTime(draft.time))) ? "日期和时刻都要写" : null);
+  const problem = dateProblem(w, draft.date, left, limits)
+    ?? (wall && min && wall < min ? w.notBefore(timeOf(min)) : wall && max && wall > max ? w.notAfter(timeOf(max)) : null)
+    ?? (left && (isBlank(draft.date) !== isBlank(draft.time) || (!isBlank(draft.time) && !draftTime(draft.time))) ? w.needBoth : null);
   const status = wall && zone ? wallStatus(wall, zone) : "normal";
   const here = value && zone && zone !== settings.timeZone ? convertWall(value, zone, settings.timeZone) : null;
-  const notice = status === "gap" ? `${zoneCity(zone!)}这一天拨快时钟，没有 ${timeOf(wall!)} 这一刻，会顺延一小时`
-    : status === "overlap" ? `${zoneCity(zone!)}这一天拨慢时钟，${timeOf(wall!)} 会出现两次，按前一次算`
-      : here ? `${zoneCity(settings.timeZone)}是 ${formatDate(dateOf(here), "medium")} ${timeOf(here)}` : null;
+  const notice = status === "gap" ? w.clockGap(zoneCity(w, zone!), timeOf(wall!))
+    : status === "overlap" ? w.clockTwice(zoneCity(w, zone!), timeOf(wall!))
+      : here ? w.zoneIs(zoneCity(w, settings.timeZone), formatDate(w, dateOf(here), "medium"), timeOf(here)) : null;
   const pickDate = (date: DateText) => change({ date: dateDraft(date), time: draftTime(draft.time) ? draft.time : timeDraft(defaultTime) });
   const date = draftDate(draft.date);
   return (
     <div {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="calendar" problem={problem} notice={notice}
         filled={!isBlank(draft.date) || !isBlank(draft.time)} onClear={() => change({ date: dateDraft(null), time: timeDraft(null) })} formValue={value}
-        trigger={{ label: `打开${label}日历`, open, onToggle: () => setOpen(!open) }}
-        after={onZoneChange && zone && <ZonePicker value={zone} onChange={onZoneChange} label="时区" hideLabel size="sm" quiet disabled={disabled || readOnly} at={wall ?? undefined} />}
+        trigger={{ label: w.openCalendar(label), open, onToggle: () => setOpen(!open) }}
+        after={onZoneChange && zone && <ZonePicker value={zone} onChange={onZoneChange} label={w.zone} hideLabel size="sm" quiet disabled={disabled || readOnly} at={wall ?? undefined} />}
         popover={(
-          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={`选择${label}`}>
+          <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={w.chooseWhat(label)}>
             <div className="du-calendar-pop-body">
               <Calendar value={date} min={limits.min} max={limits.max} isDisabled={isDisabled} marks={marks} dots={dots} lunar={lunar} weekNumbers={weekNumbers} autoFocus
                 label={label} onChange={(next) => { if (next) pickDate(next); }} />
-              <TimeColumns value={draftTime(draft.time)} step={step} clock={clock} label={`${label}的时刻`}
+              <TimeColumns value={draftTime(draft.time)} step={step} clock={clock} label={w.timeOfWhat(label)}
                 min={min && date === dateOf(min) ? timeOf(min) : undefined} max={max && date === dateOf(max) ? timeOf(max) : undefined}
                 onChange={(time) => change({ date: date ? draft.date : dateDraft(today), time: timeDraft(time) })} />
             </div>
           </Popover>
         )}>
         <DigitSegments label={label} disabled={disabled} readOnly={readOnly} required={props.required} invalid={!!(props.error ?? problem)} describedBy={ids.note}
-          segments={[...dateSegments(draft.date, today), { kind: "text", text: "  " }, ...timeSegments(draft.time, clock, step)]}
+          segments={[...dateSegments(w, draft.date, today), { kind: "text", text: "  " }, ...timeSegments(w, draft.time, clock, step)]}
           copyText={value?.replace("T", " ")} onOpen={() => setOpen(true)}
           onInput={(key, next) => change(DATE_KEYS[key] ? { ...draft, date: changeDate(draft.date, key, next) } : { ...draft, time: changeTime(draft.time, key, next) })}
           onPaste={(text) => {
@@ -334,7 +339,7 @@ export function DateTimeField(props: DateTimeFieldProps) {
             change({ date: moment.date ? dateDraft(moment.date) : draft.date, time: moment.time ? timeDraft(moment.time) : draft.time });
             return true;
           }} />
-        {date && <span className="du-calendar-box-tag">{weekdayName(weekdayOf(date))}</span>}
+        {date && <span className="du-calendar-box-tag">{weekdayName(w, weekdayOf(date))}</span>}
       </Shell>
     </div>
   );

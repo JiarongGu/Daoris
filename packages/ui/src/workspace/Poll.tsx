@@ -48,6 +48,7 @@ export function Poll({
   question, description, options, mode = "single", maxChoices, value, onVote, author, anonymous = false, reveal = "after-vote",
   closesAt, closed = false, onClose, voterCount, eligible, quorum, onAddOption, loading = false, now,
 }: PollProps) {
+  const { list: listed } = useWords();
   const w = useWorkspaceWords(), common = useWords(), { locale } = common;
   const id = useId();
   const at = useNow(now);
@@ -101,7 +102,7 @@ export function Poll({
   const outcome = !over ? null
     : tally.votes === 0 ? w.noVotes
     : !valid ? w.tooFewVotes(tally.voters, quorum)
-    : tally.leaders.length > 1 ? w.tie(tally.leaders.map((option) => option.text).join("、"))
+    : tally.leaders.length > 1 ? w.tie(listed(tally.leaders.map((option) => option.text)))
     : w.chosenOption(tally.leaders[0]?.text ?? "");
 
   if (loading) {

@@ -3,6 +3,7 @@
   规则里没有的日子直接跳过：每月 31 日在小月不发生，和 RRULE 一致。
   要“每月最后一天”请写 monthDays: [-1]。
 */
+import type { CalendarWords } from "../words.ts";
 import {
   addDays, datePart, dayNumber, daysInMonth, formatDate, fromDayNumber, isDate, makeDate,
   startOfWeek, weekdayName, weekdayOf, weekdayOrder, type DateText, type Weekday,
@@ -167,51 +168,42 @@ export function sameRecurrence(a: Recurrence | null | undefined, b: Recurrence |
   return toRRule(a) === toRRule(b) && [...(a.except ?? [])].sort().join() === [...(b.except ?? [])].sort().join();
 }
 
-/* ---------- 说成中文 ---------- */
+/* ---------- 说出来 ---------- */
 
-const POSITIONS: Record<string, string> = { 1: "第一个", 2: "第二个", 3: "第三个", 4: "第四个", [-1]: "最后一个" };
-export const nthName = (position: NthPosition): string => POSITIONS[position];
+export const nthName = (w: CalendarWords, position: NthPosition): string => w.positions[position]!;
 
-export function describeRecurrence(rule: Recurrence | null | undefined, start?: DateText): string {
-  if (!rule) return "不重复";
+export function describeRecurrence(w: CalendarWords, rule: Recurrence | null | undefined, start?: DateText): string {
+  if (!rule) return w.noRepeat;
   const interval = intervalOf(rule);
   const day = () => {
-    if (rule.nth) {
-      const { position, weekday } = rule.nth;
-      return `${POSITIONS[position]}${weekday === "workday" ? "工作日" : weekdayName(weekday)}`;
-    }
+    if (rule.nth) return w.nthDay(nthName(w, rule.nth.position), rule.nth.weekday === "workday" ? w.workday : weekdayName(w, rule.nth.weekday));
     const days = rule.monthDays?.length ? rule.monthDays : start ? [datePart(start).day] : [];
-    return [...days].sort((a, b) => (a < 0 ? 99 : a) - (b < 0 ? 99 : b))
-      .map((value) => (value === -1 ? "最后一天" : value < 0 ? `倒数第 ${-value} 天` : `${value} 日`)).join("、");
+    return w.list([...days].sort((a, b) => (a < 0 ? 99 : a) - (b < 0 ? 99 : b)).map((value) => (value === -1 ? w.lastDay : value < 0 ? w.fromLast(-value) : w.dayOf(value))));
   };
   let text: string;
-  if (rule.every === "day") text = interval === 1 ? "每天" : `每 ${interval} 天`;
+  if (rule.every === "day") text = w.everyDays(interval);
   else if (rule.every === "week") {
     const chosen = rule.weekdays?.length ? rule.weekdays : start ? [weekdayOf(start)] : [];
-    const names = weekdayOrder(1).filter((weekday) => chosen.includes(weekday)).map((weekday) => weekdayName(weekday));
-    if (interval > 1) text = `每 ${interval} 周${names.length ? `的${names.join("、")}` : ""}`;
-    else if (names.length === 7) text = "每天";
-    else if (isWorkdayRule(rule)) text = "每个工作日";
-    else text = names.length ? `每${names.join("、")}` : "每周";
-  } else if (rule.every === "month") {
-    text = `${interval === 1 ? "每月" : `每 ${interval} 个月的`}${day()}`;
-  } else {
+    const names = weekdayOrder(1).filter((weekday) => chosen.includes(weekday)).map((weekday) => weekdayName(w, weekday));
+    text = interval === 1 && names.length === 7 ? w.everyDays(1) : isWorkdayRule(rule) ? w.everyWorkday : w.everyWeeks(interval, w.list(names));
+  } else if (rule.every === "month") text = w.everyMonths(interval, day());
+  else {
     const months = rule.months?.length ? rule.months : start ? [datePart(start).month] : [];
-    text = `${interval === 1 ? "每年" : `每 ${interval} 年的`}${unique(months).map((month) => `${month} 月`).join("、")}${rule.nth ? "的" : " "}${day()}`.trim();
+    text = w.everyYears(interval, w.list(unique(months).map(w.monthNamed)), day(), !!rule.nth);
   }
-  if (rule.end?.kind === "count") text += `，共 ${rule.end.count} 次`;
-  if (rule.end?.kind === "until") text += `，到 ${formatDate(rule.end.date)}为止`;
-  if (rule.except?.length) text += `，其中 ${rule.except.length} 次已取消`;
+  if (rule.end?.kind === "count") text += w.timesInAll(rule.end.count);
+  if (rule.end?.kind === "until") text += w.until(formatDate(w, rule.end.date));
+  if (rule.except?.length) text += w.cancelledOnes(rule.except.length);
   return text;
 }
 
 export type RecurrencePreset = { key: string; label: string; rule: Recurrence | null };
 
 /** 从开始日期推出几条最常用的规则。 */
-export function commonRecurrences(start: DateText): RecurrencePreset[] {
+export function commonRecurrences(w: CalendarWords, start: DateText): RecurrencePreset[] {
   const { month, day } = datePart(start);
   const nth = nthOf(start);
-  const make = (key: string, rule: Recurrence | null): RecurrencePreset => ({ key, rule, label: describeRecurrence(rule, start) });
+  const make = (key: string, rule: Recurrence | null): RecurrencePreset => ({ key, rule, label: describeRecurrence(w, rule, start) });
   const presets = [
     make("none", null),
     make("day", { every: "day" }),
@@ -312,19 +304,19 @@ export function fromRRule(text: string): Recurrence | null {
 }
 
 /** 编辑器里的错误说明。没有问题时返回 null。 */
-export function recurrenceProblem(rule: Recurrence | null, start: DateText): string | null {
+export function recurrenceProblem(w: CalendarWords, rule: Recurrence | null, start: DateText): string | null {
   if (!rule) return null;
-  if (rule.every === "week" && rule.weekdays && !rule.weekdays.length) return "至少选一天";
-  if (rule.end?.kind === "until" && rule.end.date < start) return `结束日期早于开始的 ${formatDate(start)}`;
-  if (!occurrences({ ...rule, except: undefined }, start, { limit: 1 }).length) return "按这条规则一次也不会发生";
+  if (rule.every === "week" && rule.weekdays && !rule.weekdays.length) return w.pickADay;
+  if (rule.end?.kind === "until" && rule.end.date < start) return w.endsBeforeStart(formatDate(w, start));
+  if (!occurrences({ ...rule, except: undefined }, start, { limit: 1 }).length) return w.neverHappens;
   return null;
 }
 
 /** 有些月份没有选中的日子时给出提醒。 */
-export function recurrenceNote(rule: Recurrence | null): string | null {
+export function recurrenceNote(w: CalendarWords, rule: Recurrence | null): string | null {
   if (!rule || rule.nth || (rule.every !== "month" && rule.every !== "year")) return null;
   const late = (rule.monthDays ?? []).filter((day) => day > 28);
   if (!late.length) return null;
   if (rule.every === "year" && rule.months?.length === 1 && rule.months[0] !== 2 && late.every((day) => day < 31)) return null;
-  return `没有 ${late.join("、")} 日的月份会跳过。要每个月都有，可以选“最后一天”。`;
+  return w.skipsMonths(w.list(late.map(String)));
 }

@@ -44,6 +44,7 @@ export interface DecisionCardProps extends RootProps, DecisionActions {
 
 /** 一个决定：定了什么、为什么、谁定的、当时没选什么、影响到哪里。 */
 export function DecisionCard({ decision, earlier = [], query, onChange, onQuestion, onConfirm, onWithdraw, onOpenOrigin, className, id }: DecisionCardProps) {
+  const { list: listed } = useWords();
   const { decisions: w, common } = useContextWords();
   const [asking, setAsking] = useState(false);
   const task = useTask();
@@ -71,7 +72,7 @@ export function DecisionCard({ decision, earlier = [], query, onChange, onQuesti
         {decision.by && <ActorName actor={decision.by} />}
         <Timestamp at={decision.at} />
         {decision.scope && <ScopeTag scope={decision.scope} />}
-        {decision.affects && decision.affects.length > 0 && <span>{w.affects} {decision.affects.map((each) => each.title).join("、")}</span>}
+        {decision.affects && decision.affects.length > 0 && <span>{w.affects} {listed(decision.affects.map((each) => each.title))}</span>}
       </Meta>
       {((decision.rejected?.length ?? 0) > 0 || earlier.length > 0) && (
         <div className="du-context-row du-context-wrap du-context-decision-folds">

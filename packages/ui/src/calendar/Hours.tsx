@@ -1,4 +1,5 @@
 /* 每周可用时间。WeeklyHours 用写的，HoursGrid 用刷的，两者的值一样，可以放在一起互相换。 */
+import { useCalendarWords } from "./words.ts";
 import { Switch, Checkbox } from "../forms/choice/Choice.tsx";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, IconButton, TextButton } from "../foundation/button.tsx";
@@ -25,8 +26,9 @@ type HoursValue = {
 export type WeeklyHoursProps = HoursValue & { /** 新加一段时的默认值 */ fresh?: TimeRange };
 
 export function WeeklyHours(props: WeeklyHoursProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { disabled, label = "每周可用时间", fresh = { start: "09:00", end: "18:00" }, clock = settings.clock } = props;
+  const { disabled, label = w.weeklyHours, fresh = { start: "09:00", end: "18:00" }, clock = settings.clock } = props;
   const [value, setValue] = useControlled<WeekHours>(props.value, props.defaultValue ?? {}, props.onChange);
   const [copying, setCopying] = useState<Weekday | null>(null);
   const setDay = (weekday: Weekday, ranges: TimeRange[]) => {
@@ -51,31 +53,31 @@ export function WeeklyHours(props: WeeklyHoursProps) {
         const overlapped = mergeTimeRanges(ranges).length < ranges.length;
         return (
           <div key={weekday} className="du-calendar-hours-day" data-off={ranges.length ? undefined : ""}>
-            <Switch size="sm" checked={!!ranges.length} disabled={disabled} onChange={(on) => setDay(weekday, on ? [fresh] : [])} label={weekdayName(weekday)} />
+            <Switch size="sm" checked={!!ranges.length} disabled={disabled} onChange={(on) => setDay(weekday, on ? [fresh] : [])} label={weekdayName(w, weekday)} />
             <div className="du-calendar-hours-ranges">
-              {!ranges.length && <span className="du-calendar-hours-none">不可用</span>}
+              {!ranges.length && <span className="du-calendar-hours-none">{w.notFree}</span>}
               {ranges.map((range, index) => (
                 <div key={index} className="du-calendar-hours-range">
-                  <TimeRangeField label={`${weekdayName(weekday)}第 ${index + 1} 段`} hideLabel size="sm" required showLength={false} clock={clock} value={range} disabled={disabled}
+                  <TimeRangeField label={w.partOf(weekdayName(w, weekday), index + 1)} hideLabel size="sm" required showLength={false} clock={clock} value={range} disabled={disabled}
                     onChange={(next) => { if (next) setDay(weekday, ranges.map((item, at) => (at === index ? next : item))); }} />
-                  <IconButton size="sm" icon="close" label={`删除${weekdayName(weekday)}第 ${index + 1} 段`} hint="删除这一段" disabled={disabled} onClick={() => setDay(weekday, ranges.filter((_, at) => at !== index))} />
+                  <IconButton size="sm" icon="close" label={w.deletePartOf(weekdayName(w, weekday), index + 1)} hint={w.deletePart} disabled={disabled} onClick={() => setDay(weekday, ranges.filter((_, at) => at !== index))} />
                 </div>
               ))}
               {overlapped && (
-                <span className="du-calendar-note" data-tone="notice">有几段连在一起
-                  <TextButton disabled={disabled} onClick={() => setDay(weekday, mergeTimeRanges(ranges))}>合并</TextButton>
+                <span className="du-calendar-note" data-tone="notice">{w.partsTouch}
+                  <TextButton disabled={disabled} onClick={() => setDay(weekday, mergeTimeRanges(ranges))}>{w.merge}</TextButton>
                 </span>
               )}
             </div>
             <span className="du-calendar-hours-acts">
-              <IconButton size="sm" icon="plus" label={`给${weekdayName(weekday)}加一段`} hint="加一段" disabled={disabled} onClick={() => add(weekday)} />
+              <IconButton size="sm" icon="plus" label={w.addPartTo(weekdayName(w, weekday))} hint={w.addPart} disabled={disabled} onClick={() => add(weekday)} />
               <CopyDay weekday={weekday} open={copying === weekday} disabled={disabled || !ranges.length} onOpen={() => setCopying(weekday)} onClose={() => setCopying(null)}
                 onCopy={(targets) => { const next = { ...value }; for (const target of targets) next[target] = ranges; setValue(next); setCopying(null); }} />
             </span>
           </div>
         );
       })}
-      <p className="du-calendar-hours-total" aria-live="polite">{describeWeekTotal(value)}</p>
+      <p className="du-calendar-hours-total" aria-live="polite">{describeWeekTotal(w, value)}</p>
     </div>
   );
 }
@@ -83,19 +85,20 @@ export function WeeklyHours(props: WeeklyHoursProps) {
 function CopyDay({ weekday, open, disabled, onOpen, onClose, onCopy }: {
   weekday: Weekday; open: boolean; disabled?: boolean; onOpen: () => void; onClose: () => void; onCopy: (targets: Weekday[]) => void;
 }) {
+  const w = useCalendarWords();
   const button = useRef<HTMLButtonElement>(null);
   const [targets, setTargets] = useState<Weekday[]>([]);
   const others = weekdayOrder(1).filter((item) => item !== weekday);
   return (
     <>
-      <IconButton size="sm" icon="copy" label={`把${weekdayName(weekday)}复制到其他日子`} hint="复制到其他日子" ref={button} disabled={disabled} aria-expanded={open} onClick={() => { setTargets(others.filter((item) => item >= 1 && item <= 5)); if (open) onClose(); else onOpen(); }} />
-      <Popover open={open} anchor={button} onClose={onClose} label="复制到" placement="bottom-end">
+      <IconButton size="sm" icon="copy" label={w.copyDayTo(weekdayName(w, weekday))} hint={w.copyToOthers} ref={button} disabled={disabled} aria-expanded={open} onClick={() => { setTargets(others.filter((item) => item >= 1 && item <= 5)); if (open) onClose(); else onOpen(); }} />
+      <Popover open={open} anchor={button} onClose={onClose} label={w.copyTo} placement="bottom-end">
         <div className="du-calendar-copy">
-          <span className="du-calendar-caption">把{weekdayName(weekday)}的时间复制到</span>
+          <span className="du-calendar-caption">{w.copyHoursOf(weekdayName(w, weekday))}</span>
           {others.map((item) => (
-            <Checkbox key={item} size="sm" checked={targets.includes(item)} onChange={(on) => setTargets(on ? [...targets, item] : targets.filter((other) => other !== item))} label={weekdayName(item, "long")} />
+            <Checkbox key={item} size="sm" checked={targets.includes(item)} onChange={(on) => setTargets(on ? [...targets, item] : targets.filter((other) => other !== item))} label={weekdayName(w, item, "long")} />
           ))}
-          <Button size="sm" variant="solid" disabled={!targets.length} onClick={() => onCopy(targets)}>复制</Button>
+          <Button size="sm" variant="solid" disabled={!targets.length} onClick={() => onCopy(targets)}>{w.copy}</Button>
         </div>
       </Popover>
     </>
@@ -119,8 +122,9 @@ type Cell = { column: number; row: number };
  * 键盘：方向键走，空格改一格，Shift 加方向键连着改。
  */
 export function HoursGrid(props: HoursGridProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { step = 30, from = 7, to = 22, disabled, label = "每周可用时间", clock = settings.clock } = props;
+  const { step = 30, from = 7, to = 22, disabled, label = w.weeklyHours, clock = settings.clock } = props;
   const [value, setValue] = useControlled<WeekHours>(props.value, props.defaultValue ?? {}, props.onChange);
   const [drag, setDrag] = useState<{ start: Cell; end: Cell; on: boolean } | null>(null);
   const [cursor, setCursor] = useState<Cell>({ column: 0, row: 0 });
@@ -176,10 +180,10 @@ export function HoursGrid(props: HoursGridProps) {
     && row >= Math.min(drag.start.row, drag.end.row) && row <= Math.max(drag.start.row, drag.end.row);
   return (
     <div className="du-calendar-paint" data-disabled={disabled ? "" : undefined}>
-      <div className="du-calendar-paint-head" aria-hidden="true"><span />{days.map((weekday) => <span key={weekday}>{weekdayName(weekday)}</span>)}</div>
+      <div className="du-calendar-paint-head" aria-hidden="true"><span />{days.map((weekday) => <span key={weekday}>{weekdayName(w, weekday)}</span>)}</div>
       <div className="du-calendar-paint-body">
         <div className="du-calendar-paint-hours" aria-hidden="true">
-          {Array.from({ length: to - from }, (_, index) => <span key={index}>{formatTime(timeFrom((from + index) * 60), clock)}</span>)}
+          {Array.from({ length: to - from }, (_, index) => <span key={index}>{formatTime(w, timeFrom((from + index) * 60), clock)}</span>)}
         </div>
         <div ref={grid} role="grid" aria-label={label} aria-multiselectable="true" className="du-calendar-paint-grid" onPointerDown={begin} onKeyDown={onKeyDown}>
           {Array.from({ length: rows }, (_, row) => (
@@ -190,14 +194,14 @@ export function HoursGrid(props: HoursGridProps) {
                 return (
                   <span key={weekday} role="gridcell" data-cell={`${column}-${row}`} aria-selected={on} data-covered={covered(cell) ? "" : undefined}
                     tabIndex={cursor.column === column && cursor.row === row ? 0 : -1} aria-disabled={disabled || undefined}
-                    aria-label={`${weekdayName(weekday)} ${formatTime(timeFrom(minuteOf(row)), clock)}，${on ? "可用" : "不可用"}`} />
+                    aria-label={`${weekdayName(w, weekday)} ${formatTime(w, timeFrom(minuteOf(row)), clock)}，${on ? w.free : w.notFree}`} />
                 );
               })}
             </div>
           ))}
         </div>
       </div>
-      <p className="du-calendar-hours-total" aria-live="polite">{describeHours(value)}</p>
+      <p className="du-calendar-hours-total" aria-live="polite">{describeHours(w, value)}</p>
     </div>
   );
 }

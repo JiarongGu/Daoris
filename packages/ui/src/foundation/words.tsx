@@ -30,6 +30,8 @@ export interface Words {
   away: string;
   offline: string;
   others: (count: number) => string;
+  /** 几样并列：甲、乙、丙。 */
+  list: (items: readonly string[]) => string;
   justNow: string;
   details: string;
   notices: string;
@@ -69,6 +71,7 @@ const chinese: Words = {
   away: "离开",
   offline: "离线",
   others: (count) => `另有 ${count} 位`,
+  list: (items) => items.join("、"),
   justNow: "刚刚",
   moveHandle: (name) => `调整${name && ` ${name} `}的先后，按上下方向键`,
   movedTo: (name, at, total) => `${name} 移到第 ${at} 位，共 ${total} 位`,
@@ -105,6 +108,7 @@ const english: Words = {
   away: "Away",
   offline: "Offline",
   others: (count) => `${count} more`,
+  list: (items) => items.join(", "),
   justNow: "just now",
   moveHandle: (name) => `Reorder ${name}. Use the up and down arrows`,
   movedTo: (name, at, total) => `${name} moved to ${at} of ${total}`,

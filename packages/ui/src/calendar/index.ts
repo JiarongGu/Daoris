@@ -34,3 +34,4 @@ export * from "./core/recurrence.ts";
 export * from "./core/hours.ts";
 export * from "./core/events.ts";
 export * from "./core/ics.ts";
+export { calendarWords, useCalendarWords, type CalendarWords } from "./words.ts";

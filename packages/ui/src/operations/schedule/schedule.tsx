@@ -1,4 +1,5 @@
 // 定时工作：按时自己开始的事，接下来哪些会跑，以前跑得怎么样。
+import { useCalendarWords } from "../../calendar/words.ts";
 import { useMemo, type ReactNode } from "react";
 import type { ScheduleRule } from "../core/schedule.ts";
 import { DAY, HOUR, moment, momentText, spanParts } from "../core/time.ts";
@@ -51,10 +52,11 @@ export interface ScheduleHandlers {
 
 /** 把规则说成一句话：“工作日 09:00”。时区和本机不同时带上城市。 */
 export function useRuleText(): (rule: ScheduleRule, zone?: string) => string {
+  const w = useCalendarWords();
   const { words, zone: here } = useOperationsSettings();
   return (rule, zone) => {
     const said = words.schedule.rule(rule);
-    return zone && zone !== here && rule.kind !== "event" && rule.kind !== "manual" ? words.schedule.inZone(said, zoneCity(zone)) : said;
+    return zone && zone !== here && rule.kind !== "event" && rule.kind !== "manual" ? words.schedule.inZone(said, zoneCity(w, zone)) : said;
   };
 }
 

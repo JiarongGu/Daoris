@@ -1,3 +1,5 @@
+import { agoTime, dateFormat, relativeFormat } from "../../foundation/format.ts";
+import type { CalendarWords } from "../words.ts";
 /*
   日期与时刻的基本运算。
 
@@ -194,14 +196,13 @@ export function addMinutes(text: DateTimeText, count: number): DateTimeText {
   return wallFrom(wallMinutes(text) + count);
 }
 
-/* ---------- 说成中文 ---------- */
+/* ---------- 说出来 ---------- */
 
-const SHORT_WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"] as const;
+const write = (w: { locale: string }, date: DateText, options: Intl.DateTimeFormatOptions) => dateFormat(w.locale, { timeZone: "UTC", ...options }).format(dayNumber(date) * DAY);
+const isChinese = (w: { locale: string }) => w.locale.toLowerCase().startsWith("zh");
 
-export function weekdayName(weekday: Weekday, style: "narrow" | "short" | "long" = "short"): string {
-  const name = SHORT_WEEKDAYS[weekday];
-  return style === "narrow" ? name : style === "short" ? `周${name}` : `星期${name}`;
-}
+/** 1970-01-04 是周日。 */
+export const weekdayName = (w: CalendarWords, weekday: Weekday, style: "narrow" | "short" | "long" = "short"): string => write(w, fromDayNumber(3 + weekday), { weekday: style });
 
 export type DateStyle = "full" | "long" | "medium" | "short" | "numeric";
 
@@ -209,68 +210,52 @@ export type DateStyle = "full" | "long" | "medium" | "short" | "numeric";
  * full 2026年12月22日 星期二；long 2026年12月22日；medium 12月22日 周二；
  * short 12月22日；numeric 2026/12/22。
  */
-export function formatDate(date: DateText, style: DateStyle = "long"): string {
-  const { year, month, day } = datePart(date);
-  switch (style) {
-    case "full": return `${year}年${month}月${day}日 ${weekdayName(weekdayOf(date), "long")}`;
-    case "medium": return `${month}月${day}日 ${weekdayName(weekdayOf(date))}`;
-    case "short": return `${month}月${day}日`;
-    case "numeric": return `${year}/${pad(month)}/${pad(day)}`;
-    default: return `${year}年${month}月${day}日`;
-  }
+export function formatDate(w: CalendarWords, date: DateText, style: DateStyle = "long"): string {
+  if (style === "numeric") return date.replaceAll("-", "/");
+  const own: Intl.DateTimeFormatOptions = style === "full" || style === "long" ? { year: "numeric", month: "long", day: "numeric" } : { month: "short", day: "numeric" };
+  const weekday = style === "full" ? "long" : style === "medium" ? "short" : undefined;
+  if (!weekday) return write(w, date, own);
+  return isChinese(w) ? `${write(w, date, own)} ${write(w, date, { weekday })}` : write(w, date, { ...own, weekday });
 }
 
-export function formatMonth(month: MonthText): string {
-  const { year, month: index } = datePart(firstOfMonth(month));
-  return `${year}年${index}月`;
-}
+export const formatMonth = (w: CalendarWords, month: MonthText): string => write(w, firstOfMonth(month), { year: "numeric", month: "long" });
 
 /** 相同的年、月只说一次。 */
-export function formatRange(range: DateRange): string {
-  if (range.start === range.end) return formatDate(range.start);
-  const a = datePart(range.start);
-  const b = datePart(range.end);
-  if (a.year !== b.year) return `${formatDate(range.start)} – ${formatDate(range.end)}`;
-  if (a.month !== b.month) return `${formatDate(range.start)} – ${formatDate(range.end, "short")}`;
-  return `${formatDate(range.start)} – ${b.day}日`;
+export function formatRange(w: CalendarWords, range: DateRange): string {
+  if (range.start === range.end) return formatDate(w, range.start);
+  if (!isChinese(w)) return dateFormat(w.locale, { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }).formatRange(dayNumber(range.start) * DAY, dayNumber(range.end) * DAY);
+  const a = datePart(range.start), b = datePart(range.end);
+  return `${formatDate(w, range.start)} – ${a.year !== b.year ? formatDate(w, range.end) : a.month !== b.month ? formatDate(w, range.end, "short") : write(w, range.end, { day: "numeric" })}`;
 }
 
 export type Clock = 24 | 12;
 
-export function formatTime(time: TimeText, clock: Clock = 24): string {
+export function formatTime(w: CalendarWords, time: TimeText, clock: Clock = 24): string {
   if (clock === 24) return time;
   const minutes = minutesOf(time) % DAY_MINUTES;
   const hour = Math.floor(minutes / 60);
-  return `${hour < 12 ? "上午" : "下午"} ${hour % 12 === 0 ? 12 : hour % 12}:${pad(minutes % 60)}`;
+  return w.clock12(`${hour % 12 === 0 ? 12 : hour % 12}:${pad(minutes % 60)}`, hour >= 12);
 }
 
-export function formatDateTime(text: DateTimeText, style: DateStyle = "medium", clock: Clock = 24): string {
-  return `${formatDate(dateOf(text), style)} ${formatTime(timeOf(text), clock)}`;
+export function formatDateTime(w: CalendarWords, text: DateTimeText, style: DateStyle = "medium", clock: Clock = 24): string {
+  return `${formatDate(w, dateOf(text), style)} ${formatTime(w, timeOf(text), clock)}`;
 }
 
 /** 把分钟数说成“1 小时 30 分钟”。 */
-export function formatDuration(minutes: number): string {
+export function formatDuration(w: CalendarWords, minutes: number): string {
   const total = Math.max(0, Math.round(minutes));
   const days = Math.floor(total / DAY_MINUTES);
   const hours = Math.floor((total % DAY_MINUTES) / 60);
   const rest = total % 60;
-  const words = [days && `${days} 天`, hours && `${hours} 小时`, rest && `${rest} 分钟`].filter(Boolean);
-  return words.length ? words.join(" ") : "0 分钟";
+  const words = [days && w.durationDays(days), hours && w.durationHours(hours), rest && w.minutes(rest)].filter(Boolean);
+  return words.length ? words.join(" ") : w.noMinutes;
 }
 
 /** 前后三天内给出口语说法，再远返回 null。 */
-export function relativeDay(date: DateText, today: DateText): string | null {
-  const names: Record<number, string> = { [-2]: "前天", [-1]: "昨天", 0: "今天", 1: "明天", 2: "后天" };
-  return names[diffDays(today, date)] ?? null;
+export function relativeDay(w: CalendarWords, date: DateText, today: DateText): string | null {
+  const days = diffDays(today, date);
+  return Math.abs(days) <= 2 ? relativeFormat(w.locale, { numeric: "auto" }).format(days, "day") : null;
 }
 
-/** 把毫秒差说成“3 分钟前”“2 小时后”。超过三十天请直接写日期。 */
-export function relativeTime(instant: number, now: number): string {
-  const seconds = Math.round((instant - now) / 1000);
-  const size = Math.abs(seconds);
-  const tail = seconds > 0 ? "后" : "前";
-  if (size < 45) return seconds > 10 ? "马上" : "刚刚";
-  if (size < 3600) return `${Math.max(1, Math.round(size / 60))} 分钟${tail}`;
-  if (size < 86_400) return `${Math.round(size / 3600)} 小时${tail}`;
-  return `${Math.round(size / 86_400)} 天${tail}`;
-}
+/** “3 分钟前”“2 小时后”，再远写日期。 */
+export const relativeTime = (w: CalendarWords, instant: number, now: number): string => agoTime(instant, now, w.locale, w.justNow);

@@ -281,11 +281,10 @@ export function refusalOf(
 /** 把 accept 写成人看的话："PNG、JPG、图片"。 */
 export function describeAccept(w: FileWords, accept: string | undefined): string {
   const families: Record<string, string> = { "image/*": w.picture, "video/*": w.video, "audio/*": w.audio, "text/*": w.text, "font/*": w.font };
-  return (accept ?? "")
+  return w.joined((accept ?? "")
     .split(",")
     .map((rule) => rule.trim())
     .filter(Boolean)
     .map((rule) => families[rule.toLowerCase()] ?? (rule.startsWith(".") ? rule.slice(1).toUpperCase() : (rule.split("/")[1] ?? rule).toUpperCase()))
-    .filter((label, index, all) => all.indexOf(label) === index)
-    .join("、");
+    .filter((label, index, all) => all.indexOf(label) === index));
 }

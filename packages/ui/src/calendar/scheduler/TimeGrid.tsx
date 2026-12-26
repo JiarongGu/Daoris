@@ -1,4 +1,5 @@
 /* 日、三日、工作周、周视图，以及按人或会议室并排的一天。 */
+import { useCalendarWords } from "../words.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { TextButton } from "../../foundation/button.tsx";
 import {
@@ -33,6 +34,7 @@ const LANE = 26;
 const snapTo = (value: number, step: number) => Math.round(value / step) * step;
 
 export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: TimeGridProps) {
+  const w = useCalendarWords();
   const context = useScheduleContext();
   const { zone, clock, today, nowAt, step, readOnly, lunar, marks, hours, draft } = context;
   const scroller = useRef<HTMLDivElement>(null);
@@ -153,7 +155,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
       return;
     }
     begin(event, still, (point, native) => {
-      const target: Ghost = { ...still, column: point.column, resource: resourceOf(point.column) ?? still.resource, title: eventTitle(occurrence.event), copy: native.altKey };
+      const target: Ghost = { ...still, column: point.column, resource: resourceOf(point.column) ?? still.resource, title: eventTitle(w, occurrence.event), copy: native.altKey };
       if (point.inLane) {
         if (banner) {
           const shift = (point.day - start.day) * DAY_MINUTES;
@@ -175,7 +177,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
     if (event.button !== 0) return;
     const banner = isBanner(occurrence);
     const start = locate(event.clientX, event.clientY);
-    const still: Ghost = { key: occurrence.key, column: start.column, from: occurrence.from, to: occurrence.to, allDay: occurrence.allDay, resource: occurrence.event.resource, hue: occurrence.event.hue, title: eventTitle(occurrence.event) };
+    const still: Ghost = { key: occurrence.key, column: start.column, from: occurrence.from, to: occurrence.to, allDay: occurrence.allDay, resource: occurrence.event.resource, hue: occurrence.event.hue, title: eventTitle(w, occurrence.event) };
     begin(event, still, ({ day, at }) => {
       if (banner) {
         const shift = (day - start.day) * DAY_MINUTES;
@@ -213,7 +215,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
     if (top < node.scrollTop) node.scrollTop = top - 20;
     else if (top > node.scrollTop + head) node.scrollTop = top - head;
     const base = dayNumber(columns[next.column].date) * DAY_MINUTES;
-    context.say(`${columns[next.column].resource?.name ?? ""} ${spanText({ from: base + next.from, to: base + next.to, allDay: false }, clock)}`.trim());
+    context.say(`${columns[next.column].resource?.name ?? ""} ${spanText(w, { from: base + next.from, to: base + next.to, allDay: false }, clock)}`.trim());
   };
 
   /* ---------- 画出来 ---------- */
@@ -238,7 +240,7 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
           <div className="du-calendar-grid-corner">
             {gutters.map((item) => {
               const label = offsetLabel(offsetAt(toInstant(`${firstDate}T12:00`, zone), item));
-              return <span key={item} title={`${zoneCity(item)}，${label}`}>{gutters.length > 1 ? zoneCity(item) : label}</span>;
+              return <span key={item} title={`${zoneCity(w, item)}，${label}`}>{gutters.length > 1 ? zoneCity(w, item) : label}</span>;
             })}
           </div>
           <div className="du-calendar-grid-days">
@@ -250,9 +252,9 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
                   {column.resource ? (
                     <span className="du-calendar-grid-resource" data-hue={column.resource.hue}><strong>{column.resource.name}</strong>{column.resource.note && <span>{column.resource.note}</span>}</span>
                   ) : (
-                    <button type="button" aria-label={`${formatDate(column.date, "full")}，看这一天`} aria-current={column.date === today ? "date" : undefined} onClick={() => context.onDay(column.date)}>
-                      <span>{weekdayName(weekdayOf(column.date))}</span><strong>{datePart(column.date).day}</strong>
-                      {(mark || note) && <span className="du-calendar-grid-note" data-kind={mark?.kind ?? note?.kind}>{mark ? `${mark.kind === "rest" ? "休" : "班"}${mark.name ? ` ${mark.name}` : ""}` : note!.text}</span>}
+                    <button type="button" aria-label={w.seeThisDay(formatDate(w, column.date, "full"))} aria-current={column.date === today ? "date" : undefined} onClick={() => context.onDay(column.date)}>
+                      <span>{weekdayName(w, weekdayOf(column.date))}</span><strong>{datePart(column.date).day}</strong>
+                      {(mark || note) && <span className="du-calendar-grid-note" data-kind={mark?.kind ?? note?.kind}>{mark ? `${mark.kind === "rest" ? w.off : w.on}${mark.name ? ` ${mark.name}` : ""}` : note!.text}</span>}
                     </button>
                   )}
                 </div>
@@ -261,8 +263,8 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
           </div>
           <div className="du-calendar-grid-lane-name">
             {lanes > 3 ? (
-              <TextButton trailing={expanded ? "chevronUp" : "chevronDown"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>全天</TextButton>
-            ) : "全天"}
+              <TextButton trailing={expanded ? "chevronUp" : "chevronDown"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{w.allDay}</TextButton>
+            ) : w.allDay}
           </div>
           <div ref={lane} className="du-calendar-grid-lanes" style={{ gridTemplateRows: `repeat(${laneRows}, ${LANE}px)` }} onPointerDown={createBanner}>
             {columns.map((column, index) => <span key={column.key} className="du-calendar-grid-lane-day" style={{ gridColumn: index + 1, gridRow: `1 / span ${laneRows}` }} />)}
@@ -278,13 +280,13 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
             })}
             {floatingBanner && (
               <span className="du-calendar-event du-calendar-ghost" data-shape="bar" data-draft="" data-hue={floating!.hue}
-                style={{ gridColumn: `${floatingBanner.first + 1} / ${floatingBanner.last + 2}`, gridRow: shownLanes + 1 }}>{floating!.title || "新日程"}</span>
+                style={{ gridColumn: `${floatingBanner.first + 1} / ${floatingBanner.last + 2}`, gridRow: shownLanes + 1 }}>{floating!.title || w.newEvent}</span>
             )}
             {lanes > shownLanes && columns.map((column, index) => {
               const count = hiddenIn(index);
               return count > 0 && (
                 <button key={`more-${column.key}`} type="button" className="du-calendar-more" style={{ gridColumn: index + 1, gridRow: laneRows }}
-                  onPointerDown={(event) => event.stopPropagation()} onClick={() => setExpanded(true)}>还有 {count} 项</button>
+                  onPointerDown={(event) => event.stopPropagation()} onClick={() => setExpanded(true)}>{w.hiddenMore(count)}</button>
               );
             })}
           </div>
@@ -297,14 +299,14 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
                   const time = timeFrom((index + 1) * 60);
                   const local = item === zone ? time : timeOf(toWall(toInstant(`${firstDate}T${time}`, zone), item));
                   const covered = item === zone && columns.some((column) => column.date === today) && Math.abs(nowMinute - (index + 1) * 60) < (12 / hourHeight) * 60;
-                  return <span key={time} style={{ top: (index + 1) * hourHeight }}>{covered ? "" : formatTime(local, clock)}</span>;
+                  return <span key={time} style={{ top: (index + 1) * hourHeight }}>{covered ? "" : formatTime(w, local, clock)}</span>;
                 })}
               </div>
             ))}
-            {columns.some((column) => column.date === today) && <b style={{ top: (nowMinute / 60) * hourHeight }}>{formatTime(timeFrom(nowMinute), clock)}</b>}
+            {columns.some((column) => column.date === today) && <b style={{ top: (nowMinute / 60) * hourHeight }}>{formatTime(w, timeFrom(nowMinute), clock)}</b>}
           </div>
-          <div ref={body} className="du-calendar-grid-columns" role="application" aria-roledescription="日程网格" tabIndex={0} data-keyboard={keyboard ? "" : undefined}
-            aria-label="方向键选时间，回车新建日程，Tab 进入日程" onKeyDown={onKeyDown}
+          <div ref={body} className="du-calendar-grid-columns" role="application" aria-roledescription={w.eventGrid} tabIndex={0} data-keyboard={keyboard ? "" : undefined}
+            aria-label={w.gridHelp} onKeyDown={onKeyDown}
             onFocus={(event) => {
               if (event.target !== event.currentTarget) return;
               setKeyboard(event.currentTarget.matches(":focus-visible"));
@@ -331,8 +333,8 @@ export function TimeGrid({ columns, occurrences, extraZones = [], startHour }: T
                 {floatingPieces.filter((piece) => piece.index === index).map((piece, order) => (
                   <div key="ghost" className="du-calendar-event du-calendar-ghost" data-shape="block" data-draft={order === 0 ? "" : undefined} data-hue={floating!.hue}
                     style={{ top: (piece.from / 60) * hourHeight, height: Math.max(16, ((piece.to - piece.from) / 60) * hourHeight - 2) }}>
-                    <span className="du-calendar-event-title">{floating!.title || "新日程"}{ghost?.copy && "（复制）"}</span>
-                    <span className="du-calendar-event-time">{formatTime(timeFrom(piece.from), clock)} – {formatTime(timeFrom(piece.to), clock)}</span>
+                    <span className="du-calendar-event-title">{floating!.title || w.newEvent}{ghost?.copy && w.copying}</span>
+                    <span className="du-calendar-event-time">{formatTime(w, timeFrom(piece.from), clock)} – {formatTime(w, timeFrom(piece.to), clock)}</span>
                   </div>
                 ))}
                 {keyboard && cursor?.column === index && <span className="du-calendar-grid-cursor" style={{ top: (cursor.from / 60) * hourHeight, height: ((cursor.to - cursor.from) / 60) * hourHeight }} />}

@@ -2,6 +2,7 @@
   读懂手写的日期和时刻：“明天下午三点”“下周三”“12/25”“3 天后”“月底”“中秋”。
   读不全就返回 null，不猜。没写上午下午的 1 到 6 点按下午算；带冒号的写法照字面算。
 */
+import type { CalendarWords } from "../words.ts";
 import {
   addDays, addMonths, DAY_MINUTES, datePart, daysInMonth, formatDate, formatTime, joinDateTime, lastOfMonth, makeDate,
   minutesOf, monthOf, relativeDay, startOfWeek, timeFrom, wallFrom, wallMinutes, weekdayOf,
@@ -259,26 +260,29 @@ export function readDuration(input: string): number | null {
 
 export type MomentSuggestion = { key: string; label: string; detail: string; moment: Moment };
 
-export function describeMoment(moment: Moment, now: DateTimeText, clock: Clock = 24): string {
+export function describeMoment(w: CalendarWords, moment: Moment, now: DateTimeText, clock: Clock = 24): string {
   const today = now.slice(0, 10);
   const words: string[] = [];
   if (moment.date) {
-    const near = relativeDay(moment.date, today);
+    const near = relativeDay(w, moment.date, today);
     const sameYear = moment.date.slice(0, 4) === today.slice(0, 4);
-    words.push(`${near ? `${near}，` : ""}${sameYear ? formatDate(moment.date, "medium") : formatDate(moment.date, "full")}`);
+    const date = formatDate(w, moment.date, sameYear ? "medium" : "full");
+    words.push(near ? w.nearDate(near, date) : date);
   }
-  if (moment.time) words.push(formatTime(moment.time, clock));
+  if (moment.time) words.push(formatTime(w, moment.time, clock));
   return words.join(" ");
 }
 
 /** 输入框下面的候选。没输入时给几个常用的日子；读得懂时先放读出的结果。 */
-export function suggestMoments(input: string, options: ReadOptions & { clock?: Clock; withTime?: boolean }): MomentSuggestion[] {
+export function suggestMoments(w: CalendarWords, input: string, options: ReadOptions & { clock?: Clock; withTime?: boolean }): MomentSuggestion[] {
   const { now, clock = 24, withTime = true } = options;
   const today = now.slice(0, 10);
   const query = input.trim();
-  const make = (label: string, moment: Moment): MomentSuggestion => ({
-    key: `${label}|${moment.date}|${moment.time}`, label, moment, detail: describeMoment(moment, now, clock),
-  });
+  // 读得懂的是中文说法。别的语言下，候选直接写出读成了哪一刻。
+  const make = (label: string, moment: Moment): MomentSuggestion => {
+    const detail = describeMoment(w, moment, now, clock);
+    return { key: `${label}|${moment.date}|${moment.time}`, label: w.locale.startsWith("zh") ? label : detail, moment, detail };
+  };
   const common = ["今天", "明天", "后天", "这周五", "下周一", "月底", "下月初"];
   if (!query) {
     return common.map((label) => make(label, readMoment(label, options)!)).filter((item) => item.moment.date! >= today);
@@ -299,7 +303,7 @@ export function suggestMoments(input: string, options: ReadOptions & { clock?: C
     add(`${query}（${minutes >= 720 ? "上午" : "下午"}）`, { date: exact.date, time: timeFrom(other) });
   }
   if (exact?.date && !exact.time && withTime) {
-    for (const time of ["09:00", "14:00", "18:00"]) add(`${query} ${formatTime(time, clock)}`, { date: exact.date, time });
+    for (const time of ["09:00", "14:00", "18:00"]) add(`${query} ${formatTime(w, time, clock)}`, { date: exact.date, time });
   }
   if (!exact) {
     for (const label of [...common, "下周二", "下周三", "下周四", "下周五", "周末", "年底", ...festivalWords.slice(0, 12)]) {

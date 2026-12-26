@@ -1,6 +1,7 @@
 import { defineWords, useTable } from "../foundation/words.tsx";
 
 const chinese = {
+  joined: (items: readonly string[]) => items.join("、"),
   locale: "zh-Hans-CN", justNow: "刚刚",
   version: {
     all: (n: number) => `全部 ${n} 个版本`, changes: (added: number, removed: number) => `增加 ${added} 行，减少 ${removed} 行`, compareLatest: "和最新的比", comparePrevious: "和上一版比", duplicate: "另存成新的", earlier: "更早的版本",
@@ -77,6 +78,7 @@ const chinese = {
 export type FileWords = typeof chinese;
 
 const english: FileWords = {
+  joined: (items) => items.join(", "),
   locale: "en", justNow: "just now",
   version: {
     all: (n) => `All ${n} versions`, changes: (added, removed) => `${added} ${added === 1 ? "line" : "lines"} added, ${removed} removed`, compareLatest: "Compare with latest", comparePrevious: "Compare with previous", duplicate: "Save as a new one", earlier: "Earlier versions",

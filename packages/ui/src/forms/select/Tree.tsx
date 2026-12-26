@@ -1,3 +1,4 @@
+import { useWords as useCommonWords } from "../../foundation/words.tsx";
 import { Badge } from "../../foundation/status.tsx";
 import { CheckMark } from "../../foundation/check.tsx";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -376,6 +377,7 @@ function TreeButton({ ref, control, open, popup, title, show, close, clear, chil
 }
 
 export function TreeSelect(props: TreeSelectProps) {
+  const { list: listed } = useCommonWords();
   const {
     nodes, value, defaultValue, onChange: onValueChange, multiple, leavesOnly, searchable = true, clearable, placeholder, showPath, loadChildren,
     defaultExpanded, className, ...rest
@@ -404,11 +406,11 @@ export function TreeSelect(props: TreeSelectProps) {
     <div className={cx("du-forms-select", className)}>
       <TreeButton
         ref={outline} control={control} open={open} popup="tree"
-        title={names.join("、")} show={() => setOpen(true)} close={close}
+        title={listed(names)} show={() => setOpen(true)} close={close}
         clear={clearable && now.length ? () => set([], { reason: "clear" }) : undefined}
       >
         <span className={cx("du-forms-select-label", !names.length && "du-forms-hintish")}>
-          {names.length ? names.slice(0, 3).join("、") : placeholder ?? words.choose}
+          {names.length ? listed(names.slice(0, 3)) : placeholder ?? words.choose}
         </span>
         {names.length > 3 ? <Badge size="sm">+{names.length - 3}</Badge> : null}
       </TreeButton>

@@ -70,6 +70,7 @@ export interface ProjectCardProps extends RootProps, ProjectActions {
 
 /** 一个项目。整张卡可点；菜单只列出宿主接了回调的操作。 */
 export function ProjectCard({ project, view = "grid", query, current, className, id, ...actions }: ProjectCardProps) {
+  const { list: listed } = useWords();
   const { project: w, common } = useContextWords();
   const [asking, setAsking] = useState(false);
   const task = useTask();
@@ -96,7 +97,7 @@ export function ProjectCard({ project, view = "grid", query, current, className,
         {project.updatedAt !== undefined && <Timestamp at={project.updatedAt} />}
       </Meta>
       {project.members && project.members.length > 1 && (
-        <AvatarGroup className="du-context-faces" label={w.members(project.members.length)} role="img" title={project.members.map((member) => member.name).join("、")} max={3} size="xs">
+        <AvatarGroup className="du-context-faces" label={w.members(project.members.length)} role="img" title={listed(project.members.map((member) => member.name))} max={3} size="xs">
           {project.members.map((member) => <ActorMark key={member.id} actor={member} size="xs" />)}
         </AvatarGroup>
       )}

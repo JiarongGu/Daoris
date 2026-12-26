@@ -2,6 +2,7 @@
   日程的数据与变更。都是纯函数：界面给出一条变更，applyScheduleChange 算出新的列表。
   使用者可以直接用它，也可以把变更发给自己的服务。
 */
+import { type CalendarWords } from "../words.ts";
 import {
   addDays, addMinutes, DAY_MINUTES, dateOf, dayNumber, diffDays, fromDayNumber, timeOf, wallFrom, wallMinutes,
   type DateText, type DateTimeText,
@@ -194,6 +195,6 @@ export function conflictsWith(occurrences: readonly Occurrence[], from: number, 
 }
 
 /** 输入了一半的标题也要能看：没写标题时统一叫法。 */
-export const eventTitle = (event: Pick<CalendarEvent, "title">): string => event.title.trim() || "（没有标题）";
+export const eventTitle = (w: CalendarWords, event: Pick<CalendarEvent, "title">): string => event.title.trim() || w.noTitle;
 
 export const newEventId = (): string => newId("event");

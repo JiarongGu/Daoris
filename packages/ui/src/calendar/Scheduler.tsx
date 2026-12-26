@@ -2,6 +2,7 @@
   可以直接操作的日程：日、三日、工作周、周、月、列表、全年。
   数据由使用者保管。每次操作给出一条变更，返回 Promise 时先照改过的样子画出来，失败了退回并说明。
 */
+import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { Chip } from "../foundation/chip.tsx";
 import { CheckInput } from "../foundation/check.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -35,10 +36,10 @@ import "./styles/schedule.css";
 
 export type ScheduleView = "day" | "days" | "workweek" | "week" | "month" | "agenda" | "year";
 
-const VIEWS: Record<ScheduleView, { label: string; key: string }> = {
-  day: { label: "日", key: "d" }, days: { label: "三日", key: "x" }, workweek: { label: "工作周", key: "o" }, week: { label: "周", key: "w" },
-  month: { label: "月", key: "m" }, agenda: { label: "列表", key: "a" }, year: { label: "年", key: "y" },
-};
+const VIEWS = (w: CalendarWords): Record<ScheduleView, { label: string; key: string }> => ({
+  day: { label: w.day, key: "d" }, days: { label: w.threeDays, key: "x" }, workweek: { label: w.workWeek, key: "o" }, week: { label: w.week, key: "w" },
+  month: { label: w.month, key: "m" }, agenda: { label: w.agenda, key: "a" }, year: { label: w.year, key: "y" },
+});
 
 export type SchedulerProps = {
   events: readonly CalendarEvent[];
@@ -94,10 +95,11 @@ type Panel =
   | { kind: "edit"; occurrence: Occurrence | null; event: CalendarEvent };
 
 export function Scheduler(props: SchedulerProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
   const {
     events, onChange, views = ["day", "week", "month", "agenda"], onRangeChange, extraZones, resources, hours, step = 15, startHour, weekNumbers, readOnly = false,
-    loading, error, onRetry, onUndo, onRedo, canUndo = false, canRedo = false, onOpen, renderEvent, renderDetails, actions, label = "日程", className = "",
+    loading, error, onRetry, onUndo, onRedo, canUndo = false, canRedo = false, onOpen, renderEvent, renderDetails, actions, label = w.schedule, className = "",
   } = props;
   const zone = props.timeZone ?? settings.timeZone;
   const clock = props.clock ?? settings.clock;
@@ -144,7 +146,7 @@ export function Scheduler(props: SchedulerProps) {
     else if (view === "year") setDate(addMonths(date, count * 12));
     else setDate(addDays(date, count * { day: 1, days: 3, workweek: 7, week: 7, agenda: 7 }[view]));
   };
-  const heading = view === "day" ? `${formatDate(date)} ${weekdayName(weekdayOf(date))}` : view === "month" ? formatMonth(monthOf(date)) : view === "year" ? `${date.slice(0, 4)}年` : formatRange(range);
+  const heading = view === "day" ? `${formatDate(w, date)} ${weekdayName(w, weekdayOf(date))}` : view === "month" ? formatMonth(w, monthOf(date)) : view === "year" ? w.yearOf(Number(date.slice(0, 4))) : formatRange(w, range);
 
   /* ---------- 还没存好的变更先画出来 ---------- */
 
@@ -169,7 +171,7 @@ export function Scheduler(props: SchedulerProps) {
     const finish = () => setWaiting((list) => list.filter((item) => item !== change));
     return result.then(finish, (reason: unknown) => {
       finish();
-      setFailure({ change, reason: reasonOf(reason, "没有连上") });
+      setFailure({ change, reason: reasonOf(reason, w.noConnection) });
     });
   };
   /** 周期日程先问清改哪些，其余直接提交。 */
@@ -206,7 +208,7 @@ export function Scheduler(props: SchedulerProps) {
       // 开着的详情说的是旧时间，挪走之后就收起来。
       if (!dirty.current) close();
       request({ kind: "update", scope: "all", at: occurrence.at, before: occurrence.event, event: { ...event, resource: target.resource } });
-      setSpoken(`${eventTitle(event)}，移到 ${spanText(target, clock)}`);
+      setSpoken(w.movedTo(eventTitle(w, event), spanText(w, target, clock)));
     },
     onCopy: (occurrence, target) => {
       const event = moveOccurrence(occurrence, target.from, target.to, target.allDay, zone);
@@ -260,7 +262,7 @@ export function Scheduler(props: SchedulerProps) {
       return;
     }
     if (event.altKey) return;
-    const next = views.find((item) => VIEWS[item].key === key);
+    const next = views.find((item) => VIEWS(w)[item].key === key);
     if (next) { event.preventDefault(); setView(next); }
     else if (key === "t") { event.preventDefault(); setDate(today); }
     else if (key === "j" || key === "k") { event.preventDefault(); move(key === "j" ? 1 : -1); }
@@ -283,44 +285,44 @@ export function Scheduler(props: SchedulerProps) {
     <ScheduleContext value={context}>
       <div ref={root} className={`du-calendar-schedule ${className}`} data-schedule="" data-view={view} role="region" aria-label={label} aria-busy={loading || undefined} onKeyDown={onKeyDown}>
         <header className="du-calendar-toolbar">
-          <Button size="sm" hint="快捷键 T" disabled={date === today} onClick={() => setDate(today)}>今天</Button>
+          <Button size="sm" hint={w.keyT} disabled={date === today} onClick={() => setDate(today)}>{w.today}</Button>
           <span className="du-calendar-toolbar-move">
-            <IconButton size="sm" icon="chevronLeft" label="往前" shortcut="K" onClick={() => move(-1)} />
-            <IconButton size="sm" icon="chevronRight" label="往后" shortcut="J" onClick={() => move(1)} />
+            <IconButton size="sm" icon="chevronLeft" label={w.earlier} shortcut="K" onClick={() => move(-1)} />
+            <IconButton size="sm" icon="chevronRight" label={w.later} shortcut="J" onClick={() => move(1)} />
           </span>
           <button ref={title} type="button" className="du-calendar-toolbar-title" aria-haspopup="dialog" aria-expanded={jump} onClick={() => setJump(!jump)}>
             <strong aria-live="polite">{heading}</strong>
-            {(view === "week" || view === "workweek") && <span>第 {isoWeek(date).week} 周</span>}<Icon name="chevronDown" size="sm" />
+            {(view === "week" || view === "workweek") && <span>{w.weekOf(isoWeek(date).week)}</span>}<Icon name="chevronDown" size="sm" />
           </button>
-          <Popover open={jump} anchor={title} onClose={() => setJump(false)} label="跳到某天">
-            <Calendar value={date} autoFocus label="跳到某天" weekStart={weekStart} onChange={(next) => { if (next) setDate(next); setJump(false); }} />
+          <Popover open={jump} anchor={title} onClose={() => setJump(false)} label={w.goToDay}>
+            <Calendar value={date} autoFocus label={w.goToDay} weekStart={weekStart} onChange={(next) => { if (next) setDate(next); setJump(false); }} />
           </Popover>
-          {loading && <span className="du-calendar-toolbar-loading" role="status">正在更新</span>}
+          {loading && <span className="du-calendar-toolbar-loading" role="status">{w.updating}</span>}
           <span className="du-calendar-toolbar-end">
             {(onUndo || onRedo) && (
               <span className="du-calendar-toolbar-move">
-                <IconButton size="sm" icon="undo" label="撤销" shortcut="Mod+Z" disabled={!canUndo} onClick={onUndo} />
-                <IconButton size="sm" icon="redo" label="重做" shortcut="Mod+Y" disabled={!canRedo} onClick={onRedo} />
+                <IconButton size="sm" icon="undo" label={w.undo} shortcut="Mod+Z" disabled={!canUndo} onClick={onUndo} />
+                <IconButton size="sm" icon="redo" label={w.redo} shortcut="Mod+Y" disabled={!canRedo} onClick={onRedo} />
               </span>
             )}
-            {views.length > 1 && <Segments label="视图" value={view} onChange={setView} size="md" options={views.map((item) => ({ value: item, label: VIEWS[item].label, hint: `快捷键 ${VIEWS[item].key.toUpperCase()}` }))} />}
+            {views.length > 1 && <Segments label={w.view} value={view} onChange={setView} size="md" options={views.map((item) => ({ value: item, label: VIEWS(w)[item].label, hint: w.keyIs(VIEWS(w)[item].key.toUpperCase()) }))} />}
             {actions}
           </span>
         </header>
         {failure && (
           <div className="du-calendar-banner" role="alert"><Icon name="warning" size="md" />
-            <span>“{eventTitle(failure.change.kind === "remove" ? failure.change.before : failure.change.event)}”没有存下来：{failure.reason}</span>
-            <TextButton onClick={() => void commit(failure.change)}>再试一次</TextButton>
-            <TextButton onClick={() => setFailure(null)}>放弃这次改动</TextButton>
+            <span>{w.eventNotSaved(eventTitle(w, failure.change.kind === "remove" ? failure.change.before : failure.change.event))}{failure.reason}</span>
+            <TextButton onClick={() => void commit(failure.change)}>{w.tryAgain}</TextButton>
+            <TextButton onClick={() => setFailure(null)}>{w.dropChange}</TextButton>
           </div>
         )}
         {unassigned.length > 0 && (
-          <div className="du-calendar-banner" data-tone="quiet"><span>有 {unassigned.length} 项没有指定安排给谁</span>
-            {unassigned.slice(0, 3).map((item) => <Chip key={item.key} size="xs" data-occurrence={item.key} onClick={() => context.onOpen(item)}>{eventTitle(item.event)}</Chip>)}
+          <div className="du-calendar-banner" data-tone="quiet"><span>{w.notAssigned(unassigned.length)}</span>
+            {unassigned.slice(0, 3).map((item) => <Chip key={item.key} size="xs" data-occurrence={item.key} onClick={() => context.onOpen(item)}>{eventTitle(w, item.event)}</Chip>)}
           </div>
         )}
         {error ? (
-          <div className="du-calendar-state du-calendar-schedule-body" role="alert"><Icon name="warning" size="lg" /><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>再试一次</Button>}</div>
+          <div className="du-calendar-state du-calendar-schedule-body" role="alert"><Icon name="warning" size="lg" /><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>{w.tryAgain}</Button>}</div>
         ) : (
           <div className="du-calendar-schedule-body" data-loading={loading ? "" : undefined}>
             {columns.length > 0 && <TimeGrid columns={columns} occurrences={occurrences} extraZones={extraZones} startHour={startHour} />}
@@ -331,19 +333,19 @@ export function Scheduler(props: SchedulerProps) {
           </div>
         )}
         <Popover key={panel ? `${panel.kind}-${panel.kind === "details" ? panel.occurrence.key : panel.occurrence?.key ?? panel.event.id}` : "none"} open={!!panel} anchor={anchor} onClose={dismiss} placement="right-start"
-          label={panel?.kind === "edit" ? (panel.occurrence ? "修改日程" : "新日程") : "日程详情"} className="du-calendar-panel-pop">
+          label={panel?.kind === "edit" ? (panel.occurrence ? w.editEvent : w.newEvent) : w.eventDetails} className="du-calendar-panel-pop">
           {panel?.kind === "details" && panelOccurrence && (
             <EventDetails occurrence={panelOccurrence} zone={zone} clock={clock} resources={resources} readOnly={context.readOnly} onClose={close}
               onEdit={() => setPanel({ kind: "edit", occurrence: panelOccurrence, event: occurrenceEvent(panelOccurrence) })}
-              onDuplicate={() => { close(); void commit({ kind: "create", event: { ...occurrenceEvent(panelOccurrence), id: newEventId(), repeat: undefined, series: undefined, title: `${panelOccurrence.event.title}（副本）` } }); }}
+              onDuplicate={() => { close(); void commit({ kind: "create", event: { ...occurrenceEvent(panelOccurrence), id: newEventId(), repeat: undefined, series: undefined, title: w.copyOf(panelOccurrence.event.title) } }); }}
               onRemove={() => context.onRemove(panelOccurrence)}>
               {renderDetails?.(panelOccurrence)}
             </EventDetails>
           )}
           {panel?.kind === "edit" && leaving && (
-            <div className="du-calendar-banner" role="alert"><span>改动还没保存</span>
-              <TextButton onClick={() => setLeaving(false)}>继续编辑</TextButton>
-              <TextButton tone="danger" onClick={close}>放弃</TextButton>
+            <div className="du-calendar-banner" role="alert"><span>{w.unsaved}</span>
+              <TextButton onClick={() => setLeaving(false)}>{w.keepEditing}</TextButton>
+              <TextButton tone="danger" onClick={close}>{w.discard}</TextButton>
             </div>
           )}
           {panel?.kind === "edit" && (
@@ -363,6 +365,7 @@ export function Scheduler(props: SchedulerProps) {
 export type ScopeDialogProps = { change: ScheduleChange; onChoose: (scope: ChangeScope) => void; onCancel: () => void };
 
 export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
+  const w = useCalendarWords();
   const id = useId();
   const [scope, setScope] = useState<ChangeScope>("one");
   const modal = useModal({ onLeave: onCancel, outside: true });
@@ -371,16 +374,16 @@ export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
   // 规则本身改了，只改一次说不通。
   const ruleChanged = change.kind === "update" && !sameRecurrence(change.event.repeat, change.before.repeat);
   const options: { value: ChangeScope; label: string; detail: string }[] = [
-    { value: "one", label: "只这一次", detail: change.at ? formatDate(change.at, "full") : "" },
-    { value: "following", label: "这次和以后", detail: "之前的保持原样" },
-    { value: "all", label: "全部", detail: removing ? "整个周期都删掉" : "之前的也一起改" },
+    { value: "one", label: w.onlyThis, detail: change.at ? formatDate(w, change.at, "full") : "" },
+    { value: "following", label: w.thisAndLater, detail: w.earlierStay },
+    { value: "all", label: w.all, detail: removing ? w.deleteSeries : w.changeSeries },
   ];
   const usable = ruleChanged ? options.slice(1) : options;
   const chosen = usable.some((option) => option.value === scope) ? scope : usable[0].value;
   return (
     <dialog {...modal} className="du-calendar-scope" aria-labelledby={id}>
       <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onChoose(chosen); }}>
-        <h3 id={id}>{removing ? "删除" : "修改"}重复日程“{eventTitle(change.before)}”</h3>
+        <h3 id={id}>{removing ? w.delete : w.edit}{w.repeating(eventTitle(w, change.before))}</h3>
         <div role="radiogroup" aria-labelledby={id}>
           {usable.map((option, index) => (
             <label key={option.value}>
@@ -390,8 +393,8 @@ export function ScopeDialog({ change, onChoose, onCancel }: ScopeDialogProps) {
           ))}
         </div>
         <footer>
-          <Button size="sm" onClick={onCancel}>取消</Button>
-          <Button size="sm" variant="solid" tone={removing ? "danger" : undefined} type="submit">{removing ? "删除" : "修改"}</Button>
+          <Button size="sm" onClick={onCancel}>{w.cancel}</Button>
+          <Button size="sm" variant="solid" tone={removing ? "danger" : undefined} type="submit">{removing ? w.delete : w.edit}</Button>
         </footer>
       </form>
     </dialog>

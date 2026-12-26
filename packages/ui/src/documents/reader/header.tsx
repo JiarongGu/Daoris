@@ -25,6 +25,7 @@ export interface DocumentHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "
 
 /** 篇首：标题、摘要、谁写的、何时更新、要读多久。 */
 export function DocumentHeader({ eyebrow, title, summary, authors = [], updated, stats, tags, actions, className, ...rest }: DocumentHeaderProps) {
+  const { list: listed } = useWords();
   const words = useDocumentWords();
   const common = useWords(), { locale } = common;
   const now = useNow(60_000);
@@ -42,10 +43,10 @@ export function DocumentHeader({ eyebrow, title, summary, authors = [], updated,
         <div className="du-documents-header-line">
           {authors.length > 0 && (
             <span className="du-documents-header-authors">
-              <AvatarGroup label={authors.map((person) => person.name).join("、")} size="sm" max={3} hiddenNames={authors.slice(3).map((person) => person.name)}>
+              <AvatarGroup label={listed(authors.map((person) => person.name))} size="sm" max={3} hiddenNames={authors.slice(3).map((person) => person.name)}>
                 {authors.map((person) => <Avatar key={person.id} name={person.name} src={person.avatar} kind={person.kind} size="sm" decorative />)}
               </AvatarGroup>
-              <span>{authors.slice(0, 2).map((person) => person.name).join("、")}</span>
+              <span>{listed(authors.slice(0, 2).map((person) => person.name))}</span>
             </span>
           )}
           {facts}

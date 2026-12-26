@@ -1,4 +1,5 @@
 /* 从空档里约一个时间：左边挑日子，右边挑时刻。 */
+import { useCalendarWords } from "./words.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "../foundation/button.tsx";
 import { dateOf, formatDate, formatTime, monthOf, timeOf, type Clock, type DateText, type MonthText } from "./core/dates.ts";
@@ -38,8 +39,9 @@ export type SlotPickerProps = {
 type LocalSlot = { slot: Slot; date: DateText; time: string; full: boolean };
 
 export function SlotPicker(props: SlotPickerProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { slots, zone, onConfirm, confirmLabel = "确认预约", loading, error, onRetry, clock = settings.clock } = props;
+  const { slots, zone, onConfirm, confirmLabel = w.confirmBooking, loading, error, onRetry, clock = settings.clock } = props;
   const today = useToday();
   const [viewer, setViewer] = useState(settings.timeZone);
   const [value, setValue] = useControlled<Span | null>(props.value, props.defaultValue ?? null, (next) => props.onChange?.(next && (slots.find((slot) => slot.start === next.start) ?? next)));
@@ -61,9 +63,9 @@ export function SlotPicker(props: SlotPickerProps) {
   const day = picked ?? chosenDay ?? firstOpen ?? null;
   const list = day ? byDate.get(day) ?? [] : [];
   const parts = [
-    { name: "上午", items: list.filter((item) => item.time < "12:00") },
-    { name: "下午", items: list.filter((item) => item.time >= "12:00" && item.time < "18:00") },
-    { name: "晚上", items: list.filter((item) => item.time >= "18:00") },
+    { name: w.morning, items: list.filter((item) => item.time < "12:00") },
+    { name: w.afternoon, items: list.filter((item) => item.time >= "12:00" && item.time < "18:00") },
+    { name: w.evening, items: list.filter((item) => item.time >= "18:00") },
   ].filter((part) => part.items.length);
   const nextDay = day ? [...byDate.keys()].sort().find((date) => date > day && byDate.get(date)!.some((item) => !item.full)) : undefined;
   const current = value && slots.find((slot) => slot.start === value.start);
@@ -81,21 +83,21 @@ export function SlotPicker(props: SlotPickerProps) {
   return (
     <div className="du-calendar-slots" aria-busy={loading || undefined}>
       <div className="du-calendar-slots-days">
-        <Calendar value={day} label="可以预约的日子" min={today} defaultMonth={monthOf(day ?? today)} onMonthChange={props.onMonthChange}
-          isDisabled={(date) => (loading ? "正在取空档" : byDate.has(date) ? (byDate.get(date)!.every((item) => item.full) ? "这天约满了" : false) : "这天没有空档")}
+        <Calendar value={day} label={w.bookableDays} min={today} defaultMonth={monthOf(day ?? today)} onMonthChange={props.onMonthChange}
+          isDisabled={(date) => (loading ? w.readingSlots : byDate.has(date) ? (byDate.get(date)!.every((item) => item.full) ? w.dayBooked : false) : w.noSlotsDay)}
           onChange={(date) => { if (date) { setPicked(date); if (value && date !== chosenDay) setValue(null); setState("idle"); } }} />
-        <ZonePicker value={viewer} onChange={setViewer} label="按哪里的时间看" hideLabel quiet size="sm" />
+        <ZonePicker value={viewer} onChange={setViewer} label={w.whoseTime} hideLabel quiet size="sm" />
       </div>
       <div className="du-calendar-slots-times">
-        <h4 className="du-calendar-slots-title">{day ? formatDate(day, "medium") : "选个日子"}{viewer !== zone && <span>{zoneCity(viewer)}时间</span>}</h4>
+        <h4 className="du-calendar-slots-title">{day ? formatDate(w, day, "medium") : w.pickDay}{viewer !== zone && <span>{zoneCity(w, viewer)}{w.time}</span>}</h4>
         {error ? (
-          <div className="du-calendar-state" role="alert"><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>再试一次</Button>}</div>
+          <div className="du-calendar-state" role="alert"><span>{error}</span>{onRetry && <Button size="sm" onClick={onRetry}>{w.tryAgain}</Button>}</div>
         ) : loading ? (
-          <div className="du-calendar-slot-grid" aria-label="正在取空档">{Array.from({ length: 8 }, (_, index) => <span key={index} className="du-calendar-skeleton" />)}</div>
+          <div className="du-calendar-slot-grid" aria-label={w.readingSlots}>{Array.from({ length: 8 }, (_, index) => <span key={index} className="du-calendar-skeleton" />)}</div>
         ) : !parts.length ? (
           <div className="du-calendar-state">
-            <span>{day ? "这天没有空档。" : "这个月没有空档。"}</span>
-            {nextDay && <Button size="sm" onClick={() => setPicked(nextDay)}>看{formatDate(nextDay, "medium")}</Button>}
+            <span>{day ? w.dayNoSlots : w.monthNoSlots}</span>
+            {nextDay && <Button size="sm" onClick={() => setPicked(nextDay)}>{w.see}{formatDate(w, nextDay, "medium")}</Button>}
           </div>
         ) : (
           <div className="du-calendar-slots-list">
@@ -104,10 +106,10 @@ export function SlotPicker(props: SlotPickerProps) {
                 <span className="du-calendar-caption">{part.name}</span>
                 <div className="du-calendar-slot-grid">
                   {part.items.map(({ slot, time, full }) => (
-                    <button key={slot.start} type="button" className="du-calendar-slot" aria-pressed={slot.start === value?.start} disabled={full || state === "sending"} title={full ? "约满了" : slot.note}
+                    <button key={slot.start} type="button" className="du-calendar-slot" aria-pressed={slot.start === value?.start} disabled={full || state === "sending"} title={full ? w.bookedUp : slot.note}
                       onClick={() => { setPicked(null); setValue(slot.start === value?.start ? null : slot); setState("idle"); }}>
-                      {formatTime(time, clock)}
-                      {slot.left !== undefined && <span>{full ? "已满" : `剩 ${slot.left}`}</span>}
+                      {formatTime(w, time, clock)}
+                      {slot.left !== undefined && <span>{full ? w.full : w.left(slot.left)}</span>}
                     </button>
                   ))}
                 </div>
@@ -118,9 +120,9 @@ export function SlotPicker(props: SlotPickerProps) {
         {onConfirm && (
           <div className="du-calendar-slots-foot" aria-live="polite">
             <span data-tone={state === "failed" ? "danger" : undefined}>
-              {state === "done" ? "约好了" : state === "failed" ? "没有约上，请再试一次" : current ? `${formatDate(chosenDay!, "medium")} ${formatTime(timeOf(convertWall(current.start, zone, viewer)), clock)} – ${formatTime(timeOf(convertWall(current.end, zone, viewer)), clock)}` : "还没选时间"}
+              {state === "done" ? w.booked : state === "failed" ? w.notBooked : current ? `${formatDate(w, chosenDay!, "medium")} ${formatTime(w, timeOf(convertWall(current.start, zone, viewer)), clock)} – ${formatTime(w, timeOf(convertWall(current.end, zone, viewer)), clock)}` : w.noTimeYet}
             </span>
-            <Button size="sm" variant="solid" busy={state === "sending"} busyLabel="正在预约" disabled={!current || state === "done"} onClick={confirm}>{confirmLabel}</Button>
+            <Button size="sm" variant="solid" busy={state === "sending"} busyLabel={w.booking} disabled={!current || state === "done"} onClick={confirm}>{confirmLabel}</Button>
           </div>
         )}
       </div>

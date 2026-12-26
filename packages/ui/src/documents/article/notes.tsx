@@ -1,3 +1,4 @@
+import { useWords } from "../../foundation/words.tsx";
 import { use, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { IconButton, TextButton } from "../../foundation/button.tsx";
 import { Icon } from "../../foundation/icon.tsx";
@@ -97,8 +98,9 @@ export interface SourceCardProps extends Omit<HTMLAttributes<HTMLElement>, "onSe
 
 /** 一份资料：出处、标题、被引用的话。 */
 export function SourceCard({ source, number, onOpen, lines = 4, className, ...rest }: SourceCardProps) {
+  const { list: listed } = useWords();
   const words = useDocumentWords();
-  const detail = [source.authors?.join("、"), source.date].filter(Boolean).join(" · ");
+  const detail = [listed(source.authors ?? []), source.date].filter(Boolean).join(" · ");
   const title = <>{source.title}{source.href && <Icon name="external" size="sm" />}</>;
   return (
     <article {...rest} className={cx("du-documents-source", className)}>
@@ -131,6 +133,7 @@ export interface CitationProps {
 
 /** 文字后面的引用标。几份资料合在一枚里，卡片里左右翻看。 */
 export function Citation({ sources, numbers, look = "number", missing = [], onOpen }: CitationProps) {
+  const { list: listed } = useWords();
   const words = useDocumentWords();
   const button = useRef<HTMLButtonElement>(null);
   const card = useHoverCard();
@@ -139,7 +142,7 @@ export function Citation({ sources, numbers, look = "number", missing = [], onOp
   const total = sources.length;
   const at = Math.min(turned, Math.max(0, total - 1));
   const source = sources[at];
-  const names = sources.map((item) => item.title).join("、") || missing.join("、");
+  const names = listed(sources.map((item) => item.title)) || listed(missing);
   const shown: ReactNode = look === "name" && sources[0]
     ? <><span className="du-documents-citation-name">{siteOf(sources[0]) || sources[0].title}</span>{total > 1 && <span className="du-documents-citation-more">+{total - 1}</span>}</>
     : numbers && numbers.length > 0 ? ranges(numbers) : "?";

@@ -1,4 +1,5 @@
 /* 几个城市排在一起，拖动选框找一个大家都方便的时间。 */
+import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { IconButton } from "../foundation/button.tsx";
 import {
@@ -48,7 +49,8 @@ function comfortOf(hours: WeekHours, wall: number): Comfort {
 }
 
 export function ZonePlanner(props: ZonePlannerProps) {
-  const { places, date, step = 30, length = 60, onRemove, label = "跨时区找时间" } = props;
+  const w = useCalendarWords();
+  const { places, date, step = 30, length = 60, onRemove, label = w.findAcross } = props;
   const settings = useCalendarSettings();
   const clock = props.clock ?? settings.clock;
   const now = useNow();
@@ -123,7 +125,7 @@ export function ZonePlanner(props: ZonePlannerProps) {
   });
   const nowAt = (now - dayStart) / 60_000;
 
-  if (!places.length) return <p className="du-calendar-empty">先加一个城市，再来找时间。</p>;
+  if (!places.length) return <p className="du-calendar-empty">{w.addCityFirst}</p>;
   return (
     <div className="du-calendar-planner" role="group" aria-label={label}>
       <div className="du-calendar-planner-grid">
@@ -132,15 +134,15 @@ export function ZonePlanner(props: ZonePlannerProps) {
             const picked = summary?.[index];
             return (
               <div key={place.zone} className="du-calendar-planner-name">
-                <span className="du-calendar-planner-place"><strong>{place.name ?? zoneCity(place.zone)}</strong><span>{place.note ?? offsetLabel(offset)}</span></span>
+                <span className="du-calendar-planner-place"><strong>{place.name ?? zoneCity(w, place.zone)}</strong><span>{place.note ?? offsetLabel(offset)}</span></span>
                 {picked && (
                   <span className="du-calendar-planner-time" data-comfort={picked.comfort}>
-                    {formatTime(timeOf(picked.start), clock)}
-                    {dateOf(picked.start) !== date && <span>{relativeDay(dateOf(picked.start), date) === "明天" ? "第二天" : relativeDay(dateOf(picked.start), date) === "昨天" ? "前一天" : formatDate(dateOf(picked.start), "short")}</span>}
+                    {formatTime(w, timeOf(picked.start), clock)}
+                    {dateOf(picked.start) !== date && <span>{relativeDay(w, dateOf(picked.start), date) === w.tomorrow ? w.dayAfter : relativeDay(w, dateOf(picked.start), date) === w.yesterday ? w.dayBefore : formatDate(w, dateOf(picked.start), "short")}</span>}
                   </span>
                 )}
                 {onRemove && index > 0 && (
-                  <IconButton size="sm" icon="close" label={`移除${place.name ?? zoneCity(place.zone)}`} onClick={() => onRemove(place.zone)} />
+                  <IconButton size="sm" icon="close" label={w.remove(place.name ?? zoneCity(w, place.zone))} onClick={() => onRemove(place.zone)} />
                 )}
               </div>
             );
@@ -155,7 +157,7 @@ export function ZonePlanner(props: ZonePlannerProps) {
                   const midnight = minute < 60;
                   return (
                     <span key={hour} data-comfort={comfort} data-midnight={midnight ? "" : undefined}>
-                      {midnight ? <b>{formatDate(dateOf(wallFrom(wall)), "short")}</b> : clock === 24 ? Math.floor(minute / 60) : Math.floor(minute / 60) % 12 || 12}
+                      {midnight ? <b>{formatDate(w, dateOf(wallFrom(wall)), "short")}</b> : clock === 24 ? Math.floor(minute / 60) : Math.floor(minute / 60) % 12 || 12}
                       {minute % 60 !== 0 && !midnight && <i>:{minute % 60}</i>}
                     </span>
                   );
@@ -164,8 +166,8 @@ export function ZonePlanner(props: ZonePlannerProps) {
             ))}
             {nowAt >= 0 && nowAt < DAY_MINUTES && <span className="du-calendar-planner-now" style={{ left: `${(nowAt / DAY_MINUTES) * 100}%` }} aria-hidden="true" />}
             {from !== null && to !== null && to > 0 && from < DAY_MINUTES && (
-              <div className="du-calendar-planner-pick" role="slider" tabIndex={0} aria-label="选中的时段" aria-valuemin={0} aria-valuemax={DAY_MINUTES} aria-valuenow={from}
-                aria-valuetext={summary?.map(({ place, start, end }) => `${place.name ?? zoneCity(place.zone)} ${formatTime(timeOf(start), clock)} 到 ${formatTime(timeOf(end), clock)}`).join("，")}
+              <div className="du-calendar-planner-pick" role="slider" tabIndex={0} aria-label={w.chosenSpan} aria-valuemin={0} aria-valuemax={DAY_MINUTES} aria-valuenow={from}
+                aria-valuetext={summary?.map(({ place, start, end }) => w.spanIn(place.name ?? zoneCity(w, place.zone), formatTime(w, timeOf(start), clock), formatTime(w, timeOf(end), clock))).join("，")}
                 style={{ left: `${(from / DAY_MINUTES) * 100}%`, width: `${((to - from) / DAY_MINUTES) * 100}%` } as CSSProperties}
                 onPointerDown={(event) => begin(event, "move")} onKeyDown={onKeyDown}>
                 <span data-side="start" onPointerDown={(event) => begin(event, "start")} /><span data-side="end" onPointerDown={(event) => begin(event, "end")} />
@@ -175,11 +177,11 @@ export function ZonePlanner(props: ZonePlannerProps) {
         </div>
       </div>
       <p className="du-calendar-planner-summary" aria-live="polite">
-        {!summary || !value ? "点一下或拖出一段时间。" : (
+        {!summary || !value ? w.clickOrDrag : (
           <>
-            {formatDuration(wallMinutes(value.end) - wallMinutes(value.start))}，
-            {summary.every((item) => item.good) ? "大家都在方便的时间。"
-              : `${summary.filter((item) => !item.good).map((item) => `${item.place.name ?? zoneCity(item.place.zone)}${item.comfort === "night" ? "是休息时间" : "不在工作时间"}`).join("，")}。`}
+            {formatDuration(w, wallMinutes(value.end) - wallMinutes(value.start))}，
+            {summary.every((item) => item.good) ? w.goodForAll
+              : `${summary.filter((item) => !item.good).map((item) => `${item.place.name ?? zoneCity(w, item.place.zone)}${item.comfort === "night" ? w.isRest : w.outsideHours}`).join("，")}。`}
           </>
         )}
       </p>

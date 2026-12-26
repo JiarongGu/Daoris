@@ -76,6 +76,7 @@ export interface AvatarGroupProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: drawMore, className, style, children, ...rest }: AvatarGroupProps) {
+  const { list: listed } = useWords();
   const words = useWords();
   const all = Children.toArray(children);
   const shown = all.length > max ? all.slice(0, max) : all;
@@ -84,7 +85,7 @@ export function AvatarGroup({ label, max = 4, size = "sm", hiddenNames, more: dr
   return (
     <span role="group" aria-label={label} {...rest} data-size={size} className={cx("du-foundation-avatars", className)} style={style}>
       {shown}
-      {over > 0 && (drawMore ? drawMore(over) : hiddenNames?.length ? <Hint content={hiddenNames.join("、")}>{more}</Hint> : more)}
+      {over > 0 && (drawMore ? drawMore(over) : hiddenNames?.length ? <Hint content={listed(hiddenNames)}>{more}</Hint> : more)}
     </span>
   );
 }

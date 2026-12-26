@@ -1,3 +1,4 @@
+import { useWords } from "../../foundation/words.tsx";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Empty } from "../../foundation/empty.tsx";
 import { Badge } from "../../foundation/status.tsx";
@@ -30,6 +31,7 @@ export interface RepositoryMapProps extends RootProps {
 
 /** 一个项目的几个仓库和它们的依赖。指着一个，就看到它依赖谁、改了会影响谁。 */
 export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onIncludedChange, onRemove, className, id }: RepositoryMapProps) {
+  const { list: listed } = useWords();
   const { repositories: w, common } = useContextWords();
   const [focus, setFocus] = useState<string>();
   const [removing, setRemoving] = useState<Repository>();
@@ -38,7 +40,7 @@ export function RepositoryMap({ repositories, onAdd, onOpen, onUsesChange, onInc
   const [lines, setLines] = useState<{ from: string; to: string; d: string }[]>([]);
   const { levels, cycle } = useMemo(() => layerRepositories(repositories), [repositories]);
   const name = (each: string) => repositories.find((repository) => repository.id === each)?.name ?? each;
-  const names = (ids: readonly string[]) => ids.map(name).join("、");
+  const names = (ids: readonly string[]) => listed(ids.map(name));
   const related = useMemo(() => {
     if (!focus) return undefined;
     return new Set([focus, ...reach(repositories, focus, "up"), ...reach(repositories, focus, "down")]);

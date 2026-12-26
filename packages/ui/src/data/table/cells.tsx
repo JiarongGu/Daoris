@@ -1,3 +1,4 @@
+import { useWords } from "../../foundation/words.tsx";
 import type { ReactNode } from "react";
 import { StatusDot, Tag } from "../../foundation/status.tsx";
 import type { Tone } from "../../foundation/utils.ts";
@@ -30,6 +31,7 @@ export function BarCell({ value, max, children, color, tone }: BarCellProps) {
 export interface TagsCellProps { tags: readonly { label: string; hue?: number }[]; /** 最多画几个，其余写成 +2，停上去看全。 */ limit?: number }
 
 export function TagsCell({ tags, limit = 3 }: TagsCellProps) {
+  const { list: listed } = useWords();
   const rest = tags.slice(limit);
-  return <span className="du-data-tags">{tags.slice(0, limit).map((tag) => <Tag key={tag.label} size="sm" hue={tag.hue}>{tag.label}</Tag>)}{rest.length > 0 && <Tag size="sm" title={rest.map((tag) => tag.label).join("、")}>+{rest.length}</Tag>}</span>;
+  return <span className="du-data-tags">{tags.slice(0, limit).map((tag) => <Tag key={tag.label} size="sm" hue={tag.hue}>{tag.label}</Tag>)}{rest.length > 0 && <Tag size="sm" title={listed(rest.map((tag) => tag.label))}>+{rest.length}</Tag>}</span>;
 }

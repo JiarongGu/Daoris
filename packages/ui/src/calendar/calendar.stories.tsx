@@ -1,4 +1,5 @@
 /* 日期和时间：每一段都能直接操作。需要演示的失败、加载和限制在各段的开关里。 */
+import { calendarWords } from "./words.ts";
 import { Checkbox } from "../forms/choice/Choice.tsx";
 import type { Meta } from "@storybook/react-vite";
 import { useMemo, useState, type ReactNode } from "react";
@@ -113,7 +114,7 @@ function ScheduleDemo() {
         <div className="du-calendar-demo-row">
           <Button size="sm" onClick={() => setText(toICS(schedule.events, { name: "道衍示例" }))}>导出日历文件</Button>
           <Button size="sm" disabled={!text} onClick={() => {
-            const { events, skipped } = fromICS(text);
+            const { events, skipped } = fromICS(calendarWords.zh, text);
             schedule.reset(events);
             setLog(`读回 ${events.length} 项${skipped.length ? `，${skipped.length} 项没有读入：${skipped.map((item) => `${item.title}（${item.reason}）`).join("、")}` : ""}`);
           }}>再读回来</Button>
@@ -189,9 +190,9 @@ function DatesDemo() {
         </div>
         <div className="du-calendar-demo-row">
           <div className="du-calendar-demo-box"><Calendar value={date} onChange={setDate} size={size} disabled={disabled} weekNumbers toggle
-            dots={(at) => (weekdayOf(at) === 2 ? [{ hue: 1, label: "评审" }, { hue: 5, label: "站会" }] : weekdayOf(at) === 4 ? [{ hue: 6, label: "同步" }] : undefined)} footer={date ? <span>{formatDate(date, "full")}</span> : <span>还没选</span>} /></div>
+            dots={(at) => (weekdayOf(at) === 2 ? [{ hue: 1, label: "评审" }, { hue: 5, label: "站会" }] : weekdayOf(at) === 4 ? [{ hue: 6, label: "同步" }] : undefined)} footer={date ? <span>{formatDate(calendarWords.zh, date, "full")}</span> : <span>还没选</span>} /></div>
           <div className="du-calendar-demo-box"><Calendar mode="multiple" value={several} onChange={setSeveral} limit={5} size={size} disabled={disabled} lunar={false} footer={<span>选了 {several.length} 天，最多 5 天</span>} /></div>
-          <div className="du-calendar-demo-box"><Calendar mode="week" value={week} onChange={setWeek} size={size} disabled={disabled} lunar={false} footer={<span>{week ? formatRange(week) : "点任意一天选整周"}</span>} /></div>
+          <div className="du-calendar-demo-box"><Calendar mode="week" value={week} onChange={setWeek} size={size} disabled={disabled} lunar={false} footer={<span>{week ? formatRange(calendarWords.zh, week) : "点任意一天选整周"}</span>} /></div>
         </div>
         <div className="du-calendar-demo-row">
           <div className="du-calendar-demo-box"><Calendar mode="range" months={2} value={range} onChange={setRange} size={size} disabled={disabled} min={today} maxDays={14}
@@ -203,8 +204,8 @@ function DatesDemo() {
         <div className="du-calendar-demo-fields">
           <DateField label="截止日期" size={size} disabled={disabled} value={due} onChange={setDue} min={today} help="今天或以后"
             presets={[{ label: "今天", date: today }, { label: "明天", date: (at) => addDays(at, 1) }, { label: "下周一", date: (at) => addDays(startOfWeek(at, 1), 7) }, { label: "两周后", date: (at) => addDays(at, 14) }]} />
-          <DateRangeField label="出差" size={size} disabled={disabled} value={trip} onChange={setTrip} presets={comingRanges} maxDays={30} />
-          <DateRangeField label="筛选记录" size={size} disabled={disabled} presets={pastRanges} max={today} defaultValue={{ start: addDays(today, -6), end: today }} />
+          <DateRangeField label="出差" size={size} disabled={disabled} value={trip} onChange={setTrip} presets={comingRanges(calendarWords.zh)} maxDays={30} />
+          <DateRangeField label="筛选记录" size={size} disabled={disabled} presets={pastRanges(calendarWords.zh)} max={today} defaultValue={{ start: addDays(today, -6), end: today }} />
           <MomentInput label="用说的写" size={size} disabled={disabled} value={moment} onChange={setMoment} help="试试 明天下午三点、下周五、3 天后、中秋、月底" />
           <DateField label="只读" size={size} readOnly value={today} />
           <DateField label="外面判定的错误" size={size} defaultValue={addDays(today, 1)} required error="这天你已经有别的安排" />

@@ -1,3 +1,4 @@
+import { useWords } from "../../foundation/words.tsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { useKind, KindMark } from "../artifact/kind.tsx";
 import { useAct } from "../core/act.ts";
@@ -126,6 +127,7 @@ export function TemplateDialog({ template, ...rest }: TemplateDialogProps) {
 }
 
 function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: TemplateDialogProps & { template: ArtifactTemplate }) {
+  const { list: listed } = useWords();
   const t = useArtifactWords();
   const look = useKind(template.kind);
   const inputs = template.inputs ?? [];
@@ -148,7 +150,7 @@ function OpenTemplate({ template, onClose, renderPreview, onUse, onDiscuss }: Te
           <dl>
             <div><dt>{t.library.kind}</dt><dd>{look.label}</dd></div>
             {template.by && <div><dt>{t.template.by}</dt><dd>{template.by.name}</dd></div>}
-            {template.needs?.length ? <div><dt>{t.template.needs}</dt><dd>{template.needs.join("、")}</dd></div> : null}
+            {template.needs?.length ? <div><dt>{t.template.needs}</dt><dd>{listed(template.needs)}</dd></div> : null}
           </dl>
           {inputs.length > 0 && <ControlList controls={inputs} values={values} disabled={act.busy} showMissing={checked} onChange={(id, value) => setValues((old) => ({ ...old, [id]: value }))} />}
         </div>

@@ -1,4 +1,5 @@
 /* 月视图。行高决定放得下几条，放不下的收进“还有几项”。 */
+import { useCalendarWords } from "../words.ts";
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
   addDays, addMonths, DAY_MINUTES, datePart, dayNumber, formatDate, formatMonth, isoWeek, isWeekend, monthOf, monthWeeks, weekdayName, weekdayOf,
@@ -27,6 +28,7 @@ const LANE = 23;
 const MIN_ROW = 108;
 
 export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthChange }: MonthGridProps) {
+  const w = useCalendarWords();
   const context = useScheduleContext();
   const { today, readOnly, lunar, marks, draft } = context;
   const weeks = useMemo(() => monthWeeks(month, weekStart, false), [month, weekStart]);
@@ -75,7 +77,7 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
     if (event.button !== 0) return;
     const start = dayFrom(event.clientX, event.clientY);
     const movable = canMove(occurrence, readOnly);
-    const base = { key: occurrence.key, allDay: occurrence.allDay, from: occurrence.from, to: occurrence.to, resource: occurrence.event.resource, hue: occurrence.event.hue, title: eventTitle(occurrence.event) };
+    const base = { key: occurrence.key, allDay: occurrence.allDay, from: occurrence.from, to: occurrence.to, resource: occurrence.event.resource, hue: occurrence.event.hue, title: eventTitle(w, occurrence.event) };
     let last = base;
     let copy = false;
     trackPointer(event.nativeEvent, {
@@ -126,11 +128,11 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
   return (
     <div className="du-calendar-monthview" data-weeknumbers={weekNumbers ? "" : undefined} data-dragging={ghost ? "" : undefined}>
       <div className="du-calendar-monthview-head" aria-hidden="true">
-        {weeks[0].map((date) => <span key={date} data-weekend={isWeekend(date) ? "" : undefined}>{weekdayName(weekdayOf(date))}</span>)}
+        {weeks[0].map((date) => <span key={date} data-weekend={isWeekend(date) ? "" : undefined}>{weekdayName(w, weekdayOf(date))}</span>)}
       </div>
       <div ref={measure} className="du-calendar-monthview-scroll">
         {weekNumbers && <div className="du-calendar-monthview-weeks" aria-hidden="true">{weeks.map((week) => <span key={week[0]}>{isoWeek(week[3]).week}</span>)}</div>}
-        <div ref={grid} role="grid" aria-label={`${formatMonth(month)}的日程`} className="du-calendar-monthview-grid" style={{ "--rows": weeks.length, "--row": `${MIN_ROW}px` } as CSSProperties}>
+        <div ref={grid} role="grid" aria-label={w.eventsOn(formatMonth(w, month))} className="du-calendar-monthview-grid" style={{ "--rows": weeks.length, "--row": `${MIN_ROW}px` } as CSSProperties}>
           {rows.map(({ week, start, items, lanes }) => {
             const overflow = laneCount(lanes) > capacity;
             const visible = overflow ? capacity - 1 : capacity;
@@ -146,18 +148,18 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
                   return (
                     <div key={date} role="gridcell" data-cell={date} className="du-calendar-monthview-cell" tabIndex={date === shownCursor ? 0 : -1} style={{ gridColumn: column + 1 }}
                       data-today={date === today ? "" : undefined} data-outside={monthOf(date) !== month ? "" : undefined} data-weekend={isWeekend(date) ? "" : undefined}
-                      aria-label={`${formatDate(date, "full")}，${count ? `${count} 项日程` : "没有日程"}`} aria-current={date === today ? "date" : undefined}
+                      aria-label={`${formatDate(w, date, "full")}，${count ? w.eventCount(count) : w.noEvents}`} aria-current={date === today ? "date" : undefined}
                       onPointerDown={create} onKeyDown={(event) => onKeyDown(event, date)}>
                       <span className="du-calendar-monthview-day">
-                        <button type="button" tabIndex={-1} aria-label={`看${formatDate(date)}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => context.onDay(date)}>
-                          {datePart(date).day === 1 ? formatDate(date, "short") : datePart(date).day}
+                        <button type="button" tabIndex={-1} aria-label={w.seeDay(formatDate(w, date))} onPointerDown={(event) => event.stopPropagation()} onClick={() => context.onDay(date)}>
+                          {datePart(date).day === 1 ? formatDate(w, date, "short") : datePart(date).day}
                         </button>
-                        {mark && <i data-kind={mark.kind}>{mark.kind === "rest" ? "休" : "班"}</i>}
+                        {mark && <i data-kind={mark.kind}>{mark.kind === "rest" ? w.off : w.on}</i>}
                         {note && <span data-kind={note.kind}>{note.text}</span>}
                       </span>
                       {hidden > 0 && (
                         <button type="button" className="du-calendar-more" data-more={date} style={{ top: HEAD + visible * LANE }} aria-expanded={more === date}
-                          onPointerDown={(event) => event.stopPropagation()} onClick={() => setMore(more === date ? null : date)}>还有 {hidden} 项</button>
+                          onPointerDown={(event) => event.stopPropagation()} onClick={() => setMore(more === date ? null : date)}>{w.hiddenMore(hidden)}</button>
                       )}
                     </div>
                   );
@@ -184,10 +186,10 @@ export function MonthGrid({ month, occurrences, weekStart, weekNumbers, onMonthC
         </div>
       </div>
       <Popover open={!!more} anchor={() => grid.current?.querySelector(`[data-more="${more}"]`)} onClose={() => setMore(null)}
-        label={more ? `${formatDate(more)}的日程` : ""} placement="right-start">
+        label={more ? w.eventsOn(formatDate(w, more)) : ""} placement="right-start">
         {more && (
           <div className="du-calendar-daylist">
-            <strong>{formatDate(more, "full")}</strong>
+            <strong>{formatDate(w, more, "full")}</strong>
             {moreItems.map((occurrence) => <EventButton key={occurrence.key} occurrence={occurrence} shape={isBanner(occurrence) ? "bar" : "line"} />)}
           </div>
         )}

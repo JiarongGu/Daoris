@@ -2,6 +2,7 @@
   分段输入：年、月、日、时、分各占一格，直接敲数字，敲满自动去下一格。
   焦点落在不可编辑的格子上，输入法不会介入，中文状态下也能直接敲。
 */
+import { useCalendarWords } from "../words.ts";
 import { useRef, type KeyboardEvent } from "react";
 import { isComposing } from "./hooks.ts";
 import "../styles/base.css";
@@ -64,6 +65,7 @@ function moveFocus(node: HTMLElement, step: number): boolean {
 }
 
 export function DigitSegments(props: SegmentsProps) {
+  const w = useCalendarWords();
   const { segments, label, onInput, onPaste, copyText, onOpen, disabled, readOnly, invalid, required, describedBy } = props;
   // 正在敲的那一格已经敲了哪些数字。换一格就重新数。
   const typed = useRef({ key: "", digits: "" });
@@ -162,7 +164,7 @@ export function DigitSegments(props: SegmentsProps) {
             tabIndex={disabled ? undefined : 0} aria-label={segment.label} aria-valuenow={segment.value ?? undefined}
             aria-valuemin={segment.kind === "number" ? segment.min : 0}
             aria-valuemax={segment.kind === "number" ? segment.max : segment.options.length - 1}
-            aria-valuetext={empty ? "空" : segment.kind === "number" ? segment.spoken ?? `${segment.value}` : shown}
+            aria-valuetext={empty ? w.empty : segment.kind === "number" ? segment.spoken ?? `${segment.value}` : shown}
             aria-disabled={disabled || undefined} aria-readonly={readOnly || undefined} aria-invalid={invalid || undefined}
             aria-required={required || undefined} aria-describedby={describedBy}
             onFocus={() => { typed.current = { key: "", digits: "" }; }}

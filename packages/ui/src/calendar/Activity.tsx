@@ -1,4 +1,5 @@
 /* 一年里每天做了多少。 */
+import { useCalendarWords } from "./words.ts";
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, dayNumber, diffDays, formatDate, monthOf, startOfWeek, weekdayName, weekdayOrder, type DateText } from "./core/dates.ts";
 import { useCalendarSettings, useToday } from "./parts/settings.tsx";
@@ -21,7 +22,10 @@ export type ActivityCalendarProps = {
   label?: string;
 };
 
-export function ActivityCalendar({ values, end: given, weeks = 53, unit = "次", value, onSelect, levels: fixed, label = "每日活动" }: ActivityCalendarProps) {
+export function ActivityCalendar({ values, end: given, weeks = 53, unit: ownUnit, value, onSelect, levels: fixed, label: ownLabel }: ActivityCalendarProps) {
+  const w = useCalendarWords();
+  const unit = ownUnit ?? w.times;
+  const label = ownLabel ?? w.dailyActivity;
   const { weekStart } = useCalendarSettings();
   const today = useToday();
   const end = given ?? today;
@@ -59,18 +63,18 @@ export function ActivityCalendar({ values, end: given, weeks = 53, unit = "次",
           <span />{columns.map((week, index) => {
             const month = monthOf(week[0]);
             const fresh = index === 0 ? columns[1] && monthOf(columns[2]?.[0] ?? columns[1][0]) === month : month !== monthOf(columns[index - 1][0]);
-            return <span key={week[0]}>{fresh && <b>{Number(month.slice(5))}月</b>}</span>;
+            return <span key={week[0]}>{fresh && <b>{w.monthShort(Number(month.slice(5)))}</b>}</span>;
           })}
         </div>
         <div className="du-calendar-activity-body">
-          <div className="du-calendar-activity-days" aria-hidden="true">{weekdayOrder(weekStart).map((weekday, index) => <span key={weekday}>{index % 2 === 0 ? weekdayName(weekday, "narrow") : ""}</span>)}</div>
-          <div ref={root} className="du-calendar-activity-grid" role="group" aria-label={`${label}，共 ${total} ${unit}`} onKeyDown={onKeyDown} onPointerLeave={() => setHover(null)}>
+          <div className="du-calendar-activity-days" aria-hidden="true">{weekdayOrder(weekStart).map((weekday, index) => <span key={weekday}>{index % 2 === 0 ? weekdayName(w, weekday, "narrow") : ""}</span>)}</div>
+          <div ref={root} className="du-calendar-activity-grid" role="group" aria-label={w.activityOf(label, total, unit)} onKeyDown={onKeyDown} onPointerLeave={() => setHover(null)}>
             {columns.flat().map((date) => {
               if (date > end) return <span key={date} />;
               const count = values[date] ?? 0;
               return (
                 <button key={date} type="button" data-date={date} data-level={levelOf(count)} data-today={date === today ? "" : undefined} aria-pressed={onSelect ? date === value : undefined}
-                  tabIndex={dayNumber(date) === dayNumber(current) ? 0 : -1} aria-label={`${formatDate(date, "full")}，${count ? `${count} ${unit}` : "没有"}`}
+                  tabIndex={dayNumber(date) === dayNumber(current) ? 0 : -1} aria-label={`${formatDate(w, date, "full")}，${count ? `${count} ${unit}` : w.none}`}
                   onPointerEnter={() => setHover(date)} onFocus={() => { setCursor(date); setHover(date); }} onBlur={() => setHover(null)} onClick={() => onSelect?.(date)} />
               );
             })}
@@ -78,8 +82,8 @@ export function ActivityCalendar({ values, end: given, weeks = 53, unit = "次",
         </div>
       </div>
       <div className="du-calendar-activity-foot">
-        <span>{read ? `${formatDate(read)}，${values[read] ? `${values[read]} ${unit}` : "没有"}` : `这段时间共 ${total} ${unit}`}</span>
-        <span className="du-calendar-activity-key" aria-hidden="true">少{[0, 1, 2, 3, 4].map((level) => <i key={level} data-level={level} />)}多</span>
+        <span>{read ? `${formatDate(w, read)}，${values[read] ? `${values[read]} ${unit}` : w.none}` : w.inThisTime(total, unit)}</span>
+        <span className="du-calendar-activity-key" aria-hidden="true">{w.less}{[0, 1, 2, 3, 4].map((level) => <i key={level} data-level={level} />)}{w.more}</span>
       </div>
     </div>
   );

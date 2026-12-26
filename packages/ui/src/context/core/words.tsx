@@ -1,5 +1,5 @@
 import { defineWords, useTable } from "../../foundation/words.tsx";
-import { contextEnglish } from "../window/english.ts";
+import { contextEnglish } from "./english.ts";
 import * as continuity from "../continuity/words.ts";
 import * as instructions from "../instructions/words.ts";
 import * as knowledge from "../knowledge/words.ts";
@@ -14,5 +14,5 @@ import * as shared from "./common.ts";
 const contextChinese = { ...shared, ...rail, ...projects, ...instructions, ...knowledge, ...contextWindow, ...memory, ...continuity, ...research };
 export type ContextWords = typeof contextChinese;
 
-export const contextWords = defineWords<ContextWords>("context", contextChinese, contextEnglish as ContextWords);
+export const contextWords = defineWords<ContextWords>("context", contextChinese, contextEnglish);
 export const useContextWords = (): ContextWords => useTable(contextWords);

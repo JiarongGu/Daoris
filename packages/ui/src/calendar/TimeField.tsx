@@ -1,4 +1,5 @@
 /* 时刻、时段和时长的输入。 */
+import { useCalendarWords, type CalendarWords } from "./words.ts";
 import { Chip } from "../foundation/chip.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { TextButton } from "../foundation/button.tsx";
@@ -31,27 +32,27 @@ export function draftTime({ hour, minute }: TimeDraft): TimeText | null {
 export const isBlank = (draft: object): boolean => Object.values(draft).every((value) => value === null);
 
 /** 一组时、分的格子。12 小时制多一格上午下午。prefix 用来区分区间的两头。 */
-export function timeSegments(draft: TimeDraft, clock: Clock, step: number, prefix = ""): Segment[] {
+export function timeSegments(w: CalendarWords, draft: TimeDraft, clock: Clock, step: number, prefix = ""): Segment[] {
   const { hour, minute } = draft;
   const minutePart: Segment = {
-    kind: "number", key: `${prefix}minute`, label: "分", value: minute, min: 0, max: 59, digits: 2, placeholder: "分", step, page: 15,
-    initial: 0, spoken: `${minute ?? 0} 分`,
+    kind: "number", key: `${prefix}minute`, label: w.minute, value: minute, min: 0, max: 59, digits: 2, placeholder: w.minute, step, page: 15,
+    initial: 0, spoken: w.minuteSpoken(minute ?? 0),
   };
   if (clock === 24) {
     return [
-      { kind: "number", key: `${prefix}hour`, label: "时", value: hour, min: 0, max: 23, digits: 2, placeholder: "时", page: 6, initial: 9, spoken: `${hour ?? 0} 点` },
+      { kind: "number", key: `${prefix}hour`, label: w.hour, value: hour, min: 0, max: 23, digits: 2, placeholder: w.hour, page: 6, initial: 9, spoken: w.hourSpoken(hour ?? 0) },
       { kind: "text", text: ":" }, minutePart,
     ];
   }
   return [
     {
-      kind: "choice", key: `${prefix}half`, label: "上午或下午", value: hour === null ? null : hour < 12 ? 0 : 1, options: ["上午", "下午"],
+      kind: "choice", key: `${prefix}half`, label: w.amOrPm, value: hour === null ? null : hour < 12 ? 0 : 1, options: [w.morning, w.afternoon],
       keys: { a: 0, p: 1, s: 0, x: 1 },
     },
     { kind: "text", text: " " },
     {
-      kind: "number", key: `${prefix}hour12`, label: "时", value: hour === null ? null : hour % 12 || 12, min: 1, max: 12, digits: 2, plain: true,
-      placeholder: "时", initial: 9, spoken: `${hour === null ? 0 : hour % 12 || 12} 点`,
+      kind: "number", key: `${prefix}hour12`, label: w.hour, value: hour === null ? null : hour % 12 || 12, min: 1, max: 12, digits: 2, plain: true,
+      placeholder: w.hour, initial: 9, spoken: w.hourSpoken(hour === null ? 0 : hour % 12 || 12),
     },
     { kind: "text", text: ":" }, minutePart,
   ];
@@ -84,7 +85,9 @@ export type TimeColumnsProps = {
 type Option = { value: number; text: string; off?: boolean };
 
 /** 时、分两列。左右键换列，上下键换值，选中的一格总在中间。 */
-export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "23:59", clock: given, label = "时刻", autoFocus }: TimeColumnsProps) {
+export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "23:59", clock: given, label: ownLabel, autoFocus }: TimeColumnsProps) {
+  const w = useCalendarWords();
+  const label = ownLabel ?? w.timeOfDay;
   const settings = useCalendarSettings();
   const clock = given ?? settings.clock;
   const minutes = value ? minutesOf(value) % DAY_MINUTES : null;
@@ -121,12 +124,12 @@ export function TimeColumns({ value, onChange, step = 5, min = "00:00", max = "2
         if (next) { event.preventDefault(); next.querySelector<HTMLElement>("[tabindex='0']")?.focus(); }
       }}>
       {clock === 12 && (
-        <Column label="上午或下午" value={hour === null ? null : half} options={[{ value: 0, text: "上午", off: low >= 720 }, { value: 1, text: "下午", off: high < 720 }]}
+        <Column label={w.amOrPm} value={hour === null ? null : half} options={[{ value: 0, text: w.morning, off: low >= 720 }, { value: 1, text: w.afternoon, off: high < 720 }]}
           onChange={(next) => emit(((hour ?? 9) % 12) + next * 12, minute ?? 0)} />
       )}
-      <Column label="时" value={hour} options={clock === 24 ? hourOptions(0, 24) : hourOptions(half * 12, half * 12 + 12)} autoFocus={autoFocus}
+      <Column label={w.hour} value={hour} options={clock === 24 ? hourOptions(0, 24) : hourOptions(half * 12, half * 12 + 12)} autoFocus={autoFocus}
         onChange={(next) => emit(next, minute ?? 0)} />
-      <Column label="分" value={minute} options={minuteOptions} onChange={(next) => emit(hour ?? 9, next)} />
+      <Column label={w.minute} value={minute} options={minuteOptions} onChange={(next) => emit(hour ?? 9, next)} />
     </div>
   );
 }
@@ -183,11 +186,11 @@ export type TimeFieldProps = FieldProps & {
   clock?: Clock;
 };
 
-export function timeProblem(draft: TimeDraft, left: boolean, min?: TimeText, max?: TimeText, clock: Clock = 24): string | null {
+export function timeProblem(w: CalendarWords, draft: TimeDraft, left: boolean, min?: TimeText, max?: TimeText, clock: Clock = 24): string | null {
   const time = draftTime(draft);
-  if (!time) return left && !isBlank(draft) ? "时刻还没写完" : null;
-  if (min && time < min) return `不能早于 ${formatTime(min, clock)}`;
-  if (max && time > max) return `不能晚于 ${formatTime(max, clock)}`;
+  if (!time) return left && !isBlank(draft) ? w.timeOfDayUnfinished : null;
+  if (min && time < min) return w.notBefore(formatTime(w, min, clock));
+  if (max && time > max) return w.notAfter(formatTime(w, max, clock));
   return null;
 }
 
@@ -204,8 +207,9 @@ export function useLeft(): { left: boolean; watch: { onFocusCapture: () => void;
 }
 
 export function TimeField(props: TimeFieldProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { min, max, step = 5, clock = settings.clock, disabled, readOnly, label = "时刻" } = props;
+  const { min, max, step = 5, clock = settings.clock, disabled, readOnly, label = w.timeOfDay } = props;
   const ids = useShellIds();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -213,19 +217,19 @@ export function TimeField(props: TimeFieldProps) {
   const [value, setValue] = useControlled<TimeText | null>(props.value, props.defaultValue ?? null, props.onChange);
   const allowed = (time: TimeText | null) => (time && (!min || time >= min) && (!max || time <= max) ? time : null);
   const [draft, change] = useDraft<TimeDraft, TimeText | null>(value, timeDraft, (next) => allowed(draftTime(next)), setValue);
-  const problem = timeProblem(draft, left, min, max, clock);
+  const problem = timeProblem(w, draft, left, min, max, clock);
   return (
     <div {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" problem={problem} filled={!isBlank(draft)}
         onClear={() => change({ hour: null, minute: null })} formValue={value}
-        trigger={{ label: `打开${label}列表`, open, onToggle: () => setOpen(!open) }}
+        trigger={{ label: w.openList(label), open, onToggle: () => setOpen(!open) }}
         popover={(
           <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={label}>
             <TimeColumns value={draftTime(draft)} onChange={(time) => change(timeDraft(time))} step={step} min={min} max={max} clock={clock} autoFocus />
           </Popover>
         )}>
-        <DigitSegments segments={timeSegments(draft, clock, step)} label={label} disabled={disabled} readOnly={readOnly} required={props.required}
-          invalid={!!(props.error ?? problem)} describedBy={ids.note} copyText={value ? formatTime(value, clock) : undefined} onOpen={() => setOpen(true)}
+        <DigitSegments segments={timeSegments(w, draft, clock, step)} label={label} disabled={disabled} readOnly={readOnly} required={props.required}
+          invalid={!!(props.error ?? problem)} describedBy={ids.note} copyText={value ? formatTime(w, value, clock) : undefined} onOpen={() => setOpen(true)}
           onInput={(key, next) => change(changeTime(draft, key, next))}
           onPaste={(text) => {
             const time = readMoment(text, { now: toWall(settings.now(), settings.timeZone) })?.time;
@@ -261,8 +265,9 @@ export function rangeLength(range: TimeRange): number {
 }
 
 export function TimeRangeField(props: TimeRangeFieldProps) {
+  const w = useCalendarWords();
   const settings = useCalendarSettings();
-  const { step = 15, clock = settings.clock, overnight, min, max, showLength = true, disabled, readOnly, label = "时段" } = props;
+  const { step = 15, clock = settings.clock, overnight, min, max, showLength = true, disabled, readOnly, label = w.timeRange } = props;
   const ids = useShellIds();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -280,32 +285,32 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
   const start = draftTime(draft.start);
   const end = draftTime(draft.end) === "00:00" ? "24:00" : draftTime(draft.end);
   const swapped = !!start && !!end && end < start && !overnight;
-  const problem: ReactNode = timeProblem(draft.start, left, min, max, clock) ?? timeProblem(draft.end, left)
-    ?? (start && start === end ? "开始和结束相同" : swapped ? (
-      <>结束早于开始{!disabled && !readOnly && <TextButton onClick={() => change({ start: draft.end, end: draft.start })}>对调</TextButton>}</>
-    ) : max && end && end > max ? `不能晚于 ${formatTime(max, clock)}` : null);
+  const problem: ReactNode = timeProblem(w, draft.start, left, min, max, clock) ?? timeProblem(w, draft.end, left)
+    ?? (start && start === end ? w.sameEnds : swapped ? (
+      <>{w.endBeforeStart}{!disabled && !readOnly && <TextButton onClick={() => change({ start: draft.end, end: draft.start })}>{w.swap}</TextButton>}</>
+    ) : max && end && end > max ? w.notAfter(formatTime(w, max, clock)) : null);
   return (
     <div {...watch}>
       <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} boxRef={box} icon="clock" problem={problem}
         filled={!isBlank(draft.start) || !isBlank(draft.end)} onClear={() => change({ start: timeDraft(null), end: timeDraft(null) })}
         formValue={value ? `${value.start}/${value.end}` : null}
-        trigger={{ label: `打开${label}列表`, open, onToggle: () => setOpen(!open) }}
+        trigger={{ label: w.openList(label), open, onToggle: () => setOpen(!open) }}
         popover={(
           <Popover open={open} anchor={box} onClose={() => setOpen(false)} label={label}>
             <div className="du-calendar-columns-pair">
-              <div><span className="du-calendar-caption">开始</span>
-                <TimeColumns label="开始" value={start} step={step} clock={clock} min={min} autoFocus
+              <div><span className="du-calendar-caption">{w.start}</span>
+                <TimeColumns label={w.start} value={start} step={step} clock={clock} min={min} autoFocus
                   onChange={(time) => {
                     // 改开始时让时长不变，和人挪动一场会的想法一致。
                     const next = value ? timeFrom(Math.min(DAY_MINUTES - 1, minutesOf(time) + rangeLength(value))) : null;
                     change({ start: timeDraft(time), end: next && next > time ? timeDraft(next) : draft.end });
                   }} /></div>
-              <div><span className="du-calendar-caption">结束</span>
-                <TimeColumns label="结束" value={end === "24:00" ? "00:00" : end} step={step} clock={clock} onChange={(time) => change({ ...draft, end: timeDraft(time) })} /></div>
+              <div><span className="du-calendar-caption">{w.end}</span>
+                <TimeColumns label={w.end} value={end === "24:00" ? "00:00" : end} step={step} clock={clock} onChange={(time) => change({ ...draft, end: timeDraft(time) })} /></div>
             </div>
           </Popover>
         )}>
-        <DigitSegments segments={timeSegments(draft.start, clock, step, "start-")} label="开始" disabled={disabled} readOnly={readOnly} required={props.required}
+        <DigitSegments segments={timeSegments(w, draft.start, clock, step, "start-")} label={w.start} disabled={disabled} readOnly={readOnly} required={props.required}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} onOpen={() => setOpen(true)} copyText={value ? `${value.start} – ${value.end}` : undefined}
           onInput={(key, next) => change({ ...draft, start: changeTime(draft.start, key.slice(6), next) })}
           onPaste={(text) => {
@@ -316,11 +321,11 @@ export function TimeRangeField(props: TimeRangeFieldProps) {
             return !!(range ?? one);
           }} />
         <span className="du-calendar-dash" aria-hidden="true">–</span>
-        <DigitSegments segments={timeSegments(draft.end, clock, step, "end-")} label="结束" disabled={disabled} readOnly={readOnly}
+        <DigitSegments segments={timeSegments(w, draft.end, clock, step, "end-")} label={w.end} disabled={disabled} readOnly={readOnly}
           invalid={!!(props.error ?? problem)} describedBy={ids.note} onOpen={() => setOpen(true)}
           onInput={(key, next) => change({ ...draft, end: changeTime(draft.end, key.slice(4), next) })} />
         {showLength && value && (
-          <span className="du-calendar-box-tag">{value.end < value.start && "次日，"}{formatDuration(rangeLength(value))}</span>
+          <span className="du-calendar-box-tag">{value.end < value.start && w.nextDayIs}{formatDuration(w, rangeLength(value))}</span>
         )}
       </Shell>
     </div>
@@ -343,31 +348,32 @@ export type DurationFieldProps = FieldProps & {
 
 /** 直接写“90 分钟”“1.5 小时”“1:30”，离开时整理成统一的写法。上下键每次 5 分钟，加 Shift 每次 1 小时。 */
 export function DurationField(props: DurationFieldProps) {
-  const { min = 0, max = Infinity, presets = [15, 30, 45, 60, 90], placeholder = "例如 1.5 小时", disabled, readOnly, label = "时长" } = props;
+  const w = useCalendarWords();
+  const { min = 0, max = Infinity, presets = [15, 30, 45, 60, 90], placeholder = w.durationHint, disabled, readOnly, label = w.duration } = props;
   const ids = useShellIds();
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useControlled<number | null>(props.value, props.defaultValue ?? null, props.onChange);
-  const [text, setText] = useState(value === null ? "" : formatDuration(value));
+  const [text, setText] = useState(value === null ? "" : formatDuration(w, value));
   const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(value === null ? "" : formatDuration(value)); }, [value]);
+  useEffect(() => { if (!editing.current) setText(value === null ? "" : formatDuration(w, value)); }, [value]);
   const read = text.trim() ? readDuration(text) : null;
-  const problem = !text.trim() ? null : read === null ? "看不懂这个时长，可以写“90 分钟”或“1.5 小时”"
-    : read < min ? `至少 ${formatDuration(min)}` : read > max ? `最多 ${formatDuration(max)}` : null;
+  const problem = !text.trim() ? null : read === null ? w.durationUnread
+    : read < min ? w.atLeast(formatDuration(w, min)) : read > max ? w.atMost(formatDuration(w, max)) : null;
   const accept = (next: string) => {
     setText(next);
     const minutes = next.trim() ? readDuration(next) : null;
     const good = minutes !== null && minutes >= min && minutes <= max ? minutes : null;
     if (good !== value) setValue(good);
   };
-  const set = (minutes: number) => { const next = Math.max(min, Math.min(max, minutes)); setText(formatDuration(next)); setValue(next); };
+  const set = (minutes: number) => { const next = Math.max(min, Math.min(max, minutes)); setText(formatDuration(w, next)); setValue(next); };
   return (
     <Shell {...props} label={label} hideLabel={props.hideLabel ?? !props.label} ids={ids} icon="clock" problem={problem} filled={!!text}
       onClear={() => { setText(""); setValue(null); }} formValue={value === null ? null : String(value)}
       after={presets.length > 0 && !readOnly && (
-        <span className="du-calendar-chips" role="group" aria-label="常用时长">
+        <span className="du-calendar-chips" role="group" aria-label={w.usualDurations}>
           {presets.filter((minutes) => minutes >= min && minutes <= max).map((minutes) => (
             <Chip key={minutes} size="xs" selected={value === minutes} disabled={disabled} onClick={() => set(minutes)}>
-              {formatDuration(minutes)}
+              {formatDuration(w, minutes)}
             </Chip>
           ))}
         </span>
@@ -375,7 +381,7 @@ export function DurationField(props: DurationFieldProps) {
       <input ref={input} className="du-calendar-input" value={text} placeholder={placeholder} disabled={disabled} readOnly={readOnly} required={props.required}
         aria-label={label} aria-invalid={!!(props.error ?? problem) || undefined} aria-describedby={ids.note} autoComplete="off"
         onFocus={() => { editing.current = true; }}
-        onBlur={() => { editing.current = false; if (value !== null) setText(formatDuration(value)); }}
+        onBlur={() => { editing.current = false; if (value !== null) setText(formatDuration(w, value)); }}
         onChange={(event) => accept(event.target.value)}
         onKeyDown={(event) => {
           if (isComposing(event) || readOnly || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
