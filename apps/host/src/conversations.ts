@@ -10,12 +10,14 @@ import {
   finishedListingIds,
   matchListedModel,
   optionCatalogAgent,
+  readSavedUsageLimitCut,
   resolveStructuredAgentCommandAsync,
   SessionMcpTools,
   setAppEnvironment,
   stopStructuredAgentSessionRuntime,
   structuredAgentRuntimeMetadata,
   structuredAgentSessionSendBody,
+  usageLimitCutContinuable,
   type Answer,
   type ConversationEvent,
   type ConversationStatus,
@@ -179,13 +181,21 @@ export async function openConversations({ data, state, commands, computer }: Ope
     /** What every conversation is doing, and what one that a limit stopped waits for. */
     onStatus: (emit: (status: ConversationStatus & { accountId: string | null }) => void) =>
       host.subscribeStatus({
-        id: 'daoris',
+        id: `daoris:${randomUUID()}`,
         emit(event) {
           for (const session of event.type === 'snapshot' ? event.sessions : event.type === 'status' ? [event.session] : []) {
             emit({ ...session, accountId: host.deps.store.getConversation(session.sessionId)?.launchedAccount?.accountId ?? null })
           }
         }
       }),
+    /** Whether a turn that a limit ended goes on by itself: now, on another account, or later, once one has room. */
+    async goesOn(sessionId: string, turnItemId: string): Promise<'now' | 'later' | 'never'> {
+      if ((await host.usageLimitContinue.awaitLimitSwitch(sessionId, turnItemId)) === 'moved') return 'now'
+      if ((await host.usageLimitContinue.disposition(sessionId, turnItemId)) === 'pending') return 'later'
+      // Where the maker did not say when, there is nothing to wait for but another account, and Orca goes on once there is one.
+      const cut = await readSavedUsageLimitCut(host.deps.journalDatabase, sessionId)
+      return cut?.turnItemId === turnItemId && cut.resetsAt === undefined && usageLimitCutContinuable(host.deps, sessionId, cut) ? 'later' : 'never'
+    },
     /** A person's choice not to go on by itself, and to after all. */
     keepWaiting: ({ on, ...cut }: { on: boolean; sessionId: string; turnItemId: string; resetsAt: number }) => host.usageLimitContinue[on ? 'resume' : 'cancel'](cut),
     previewRewind: ({ sessionId, itemId }: { sessionId: string; itemId: string }) => previewRewind(host, sessionId, itemId),

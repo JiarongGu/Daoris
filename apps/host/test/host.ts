@@ -39,6 +39,14 @@ const GIT = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim
 const WINDOWS = process.env.SystemRoot ?? 'C:\\Windows'
 const PROGRAMS = [GIT, join(WINDOWS, 'System32'), join(WINDOWS, 'System32', 'WindowsPowerShell', 'v1.0')]
 
+/** Says until when each account is used up. */
+export const limit = (at: (...path: string[]) => string, until: Record<string, number>) => writeFileSync(at('limits.json'), JSON.stringify(until))
+/** Signs the person in as `email`, as they would in the window that opens. */
+export async function addAccount(host: Awaited<ReturnType<typeof openHost>>, at: (...path: string[]) => string, agent: string, email: string): Promise<string> {
+  writeFileSync(at('person.txt'), email)
+  return (await host.call('accounts.add', { agent })).accountId
+}
+
 export async function until<T>(what: string, read: () => T | undefined | false | null, ms = 15_000): Promise<T> {
   for (const deadline = Date.now() + ms; ; await new Promise((next) => setTimeout(next, 20))) {
     const found = read()

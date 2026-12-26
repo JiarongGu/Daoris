@@ -5,8 +5,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const did = (what) => appendFileSync(process.env.STAND_IN_LOG, `${JSON.stringify(what)}\n`)
 
-export default async function atWork({ agent, heard, model, tools, write, mayRun, tool }) {
+export default async function atWork({ agent, heard, model, tools, usedUp, write, mayRun, tool }) {
   did({ agent, heard, model, tools })
+  if (usedUp()) {
+    write('Let me see.')
+    return { usedUp: true }
+  }
   const last = heard.split('\n\n').at(-1)
   if (/asks you: Is Saturday/.test(heard)) return write('Yes, the 3rd.')
   if (/yours to decide/.test(heard)) return write('Everybody in the house will see it, so I would rather leave it to them.')

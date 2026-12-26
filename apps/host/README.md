@@ -25,7 +25,7 @@ node apps/host/dist/main.js --data <放数据的目录，写绝对路径>
 | `agentSession.send` | `sessionId`、`text` | 发一句话 |
 | `agentSession.subscribe`、`unsubscribe` | `sessionId` | 开始或停止收 `agentSession.event`：回答、问话、一轮的开始和结束。`mayChange` 和 `commands` 说的是眼下所有没答的许可询问，见下面 |
 | `agentSession.respondToApproval`、`respondToQuestion` | `sessionId`、`itemId`、`expectedRevision` 和答复 | 答复它的许可询问，或者它提的选择题 |
-| `agentSession.cancel` | `sessionId` | 中途停下 |
+| `agentSession.cancel` | `sessionId` | 中途停下。用完了在等的，停下后到点也不再接着做 |
 | `agentSession.history`、`list` | `sessionId`，可省的 `limit`；无 | 看以前的内容，不写 `limit` 时是最近 40 条；列出会话 |
 | `agentSession.keepWaiting` | `sessionId`、`turnItemId`、`resetsAt`、`on` | 用完了在等的会话，`on` 为 `false` 时到点也不自己接着做，为 `true` 时恢复。前三样从 `agentSession.status` 里来 |
 | `agentSession.rewindCheckpoint` | `sessionId`、`itemId` | 退到这句话之前，会动哪些文件，见[退回](#退回和删除) |
@@ -70,25 +70,27 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `cast.list` | 无 | 列出人的编号，和所有伙伴、职责、项目、房间 |
 | `room.open` | 可省的 `name`、`project`、`seats`（`[{ companion, role }]`） | 开房间，返回 `{ id, seats }`。不写 `seats` 就请项目常来的伙伴 |
 | `room.bring` | `room`、`companion`，可省的 `role` | 请一位进来，已经在的换职责 |
-| `room.read` | `room` | 在座的几位，和说过的话 |
+| `room.read` | `room` | 在座的几位，和说过的话。哪一位在等额度，它的 `waits` 里写着 |
 | `room.say` | `room`、`text`，可省的 `to`（座位编号的列表） | 人说话。不写 `to`，在座的都答。对方正干着活，话就插进它这一轮，怎么插由 Orca 照各家的做法定 |
 | `room.stop` | `seat` | 停下这一位，别人不受影响。在这之前说的、它还没拿到的话不会接着送，下次跟它说话时一起带上 |
 | `person.waiting` | 无 | 等人决定的事。`notes` 是先问过的同事怎么说 |
 | `person.answer` | `question`（那件事的 `seq`），加 `choice` 或 `text` | 人的决定。要许可时只写 `text` 算拒绝，话会带给支持的 agent |
 | `memory.history` | `companion` 或 `project` | 记过的每一条：谁记的、听谁说的、从哪天起、被哪条换掉 |
 
-后台自己会说三件事：
+后台自己会说四件事：
 
 - `room.said`：有人说完了一段。`re` 是答的哪一条，人自己的话不重复说。`text` 为空是做完了但没写字；`failed`、`stopped` 表示没做完；停下时 `unheard` 列出它还没拿到的话的 `seq`。
 - `room.writing`：某一位写到哪了，每次给全文。
+- `room.waits`：某一位在等额度。`waits` 里的 `maker` 是等哪一家，`until` 是等到几点，那一家没说时是 `null`；不等了，`waits` 就是 `null`。
 - `person.waiting`：等人决定的事变了，每次给整张单子。
 
 每一位在自己的会话里干活，编号是座位的 `session`，agent 拿到第一句话以后才有。要看它用了哪些工具，用上面的 `agentSession.subscribe` 和 `history`。
 
 - **话。** 人的每句话都会在房间里得到答复，失败和停下也会说出来。连着说的话一批一批送，前一批到了才送下一批。对方正在答同事时，人的话等它答完再送。没送到 agent 手里的，下次连同新的话一起送。
-- **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，agent 用原话再问一次就接着等，不会问成两件事。后台重开以后，窗口先直接对他的会话说话，他也带着这两样；但这两样要在房间的一轮里才能用，平时用会答一句现在不在干活。
+- **工具。** 每一位多两样 MCP 工具：`ask_colleague` 问在座的同事，`remember` 记住一件事。它们由后台在本机回环地址上提供，agent 问能不能用时后台直接答应，不问人。Claude 的询问写着工具的全名，照它认；别家的看同一轮里正在进行的那次调用，名字和参数都对得上才算。分不清时照常问人，别的服务里同名的工具也一样。同事 45 秒内没答完，agent 用原话再问一次就接着等，不会问成两件事。后台重开以后，窗口先直接对它的会话说话，它也带着这两样；但这两样要在房间的一轮里才能用，平时用会答一句现在不在干活。
 - **许可。** 职责写了 `askFirst`，就先问那位同事。同事只能批这一次，长期有效的和标了只有人能答的都到人这里。
-- **卡住。** 被问的同事 10 分钟没有动静，也没有命令在跑，问题就转给人。
+- **卡住。** 被问的同事 10 分钟没有动静，也没有命令在跑，问题就转给人。等额度不算没有动静。
+- **用完额度。** 房间里的一轮碰上用完，照[下面](#额度和用完了怎么办)换账号或者等，做完了才答复，不当成失败说出来。中间强行结束再打开，接着等，原话不再说一遍。那一家没说什么时候恢复的也等着，等到有别的账号可换，或者人再说一句。只有不会再自己接着做了，才说失败：连着换或等了 5 次、程序起不来，或者有人在它的会话里取消了。不想等就用 `room.stop`；想换一家做，先停下，再改职责。只有 Claude 和 Codex 这样，别家用完了照旧说失败。
 - **模型。** 写了那一家没有的，`role.add` 和 `role.change` 就报错，并说出有哪些。核对用的是没有项目时的单子，所以只在某个项目自己的设置里才有的模型写不进职责。问不出单子时照收，由那一家的 agent 自己拒绝。
 - **改了从哪起算。** 职责一改，包括换厂家、换模型，就换新会话，说过的话都带过去。项目的 `rules`、伙伴的 `nature` 改了，从下一个会话起算。
 
@@ -130,6 +132,8 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 2. 都没有余量就等。`usageLimitContinue` 说在等什么：`resetsAt` 是这个账号恢复的时间，`continueAt` 是真正接着做的时间（和前者不同时才有），`switchResetAt` 是别的账号更早恢复的时间。`state` 是 `scheduled` 时到点自己接着做，`cancelled` 是人说了不要，`failed` 是试了几次都不成。
 3. 等的时候登录了新的账号，或者人用 `accounts.select` 换了一个，马上接着做。再选一次本来就在用的那个不算换。
 4. 等的时候后台被关掉或强行结束，再打开还在等。
+
+到了恢复的时间，Orca 先等 15 秒，重读一次额度再动，所以会晚 15 到 40 秒。
 
 所以窗口看到一轮失败时，要先看 `agentSession.status`：还有 `usageLimitContinue`，或者又在 `working`，就不是真的失败。连着换或等了 5 次还没做完，就停下等人。那一家没说什么时候恢复的，要等有别的账号可换，或者人再说一句。
 

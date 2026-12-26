@@ -142,6 +142,7 @@ export function beginTurn(seat: Id, calls: Message[], cutOff: number | undefined
       lines: [...linesAfter(question ? told : Math.min(told, call.seq - 1)), ...await settledSince()],
       question: asks && { from: nameOf(kernel, question!.message.from), ...asks },
       resumed,
+      unheard: call.seq <= told ? linesAfter(told) : undefined,
       signal: ending,
     }
   }

@@ -415,15 +415,17 @@ test('a colleague allows a thing once, and only the person allows it for good', 
 
 test('closed in the middle of a turn, it is resumed and nothing is told as failed', async () => {
   const file = newFile()
-  const before = stage(file, { anthropic: never })
+  const before = stage(file, { anthropic: (turn, hands) => (hands.session('native-1'), never(turn)) })
   const { shop, wren } = theShop(before.characters)
   const room = before.characters.openRoom({ project: shop, seats: [{ companion: wren }] })
   before.characters.say(room, 'Announce it.')
   await until(() => before.turns.length)
+  before.characters.say(room, 'In blue.')
   await before.characters.close()
 
   const { characters, turns } = stage(file, { anthropic: () => ({ text: 'done' }) })
-  await until(() => said(characters, room).length === 2)
-  assert.deepEqual([said(characters, room), turns[0]!.resumed], [['Announce it.', 'done'], true])
+  await until(() => said(characters, room).length === 3)
+  assert.deepEqual([said(characters, room), turns[0]!.resumed], [['Announce it.', 'In blue.', 'done'], true])
+  assert.deepEqual([texts(turns[0]!), texts({ lines: turns[0]!.unheard! })], [['Announce it.', 'In blue.'], ['In blue.']])
   await characters.close()
 })

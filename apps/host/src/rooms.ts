@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { Conversations } from './conversations.ts'
 import { openMemory } from './memory.ts'
 import { openTools } from './tools.ts'
-import { runTurns } from './turns.ts'
+import { runTurns, type Waiting } from './turns.ts'
 
 type Notify = (method: string, params: object) => void
 
@@ -15,7 +15,19 @@ const line = ({ seq, at, from, re, body }: Message) => ({ seq, at, from, re, ...
 export function openRooms({ data, conversations, notify }: { data: string; conversations: Conversations; notify: Notify }) {
   const memory = openMemory(join(data, 'memory.db'))
   const tools = openTools(data)
-  const run = runTurns({ data, conversations, tools, writing: (what) => notify('room.writing', what) })
+  /** Who waits for an account with room, by seat. */
+  const waits = new Map<number, Waiting['waits']>()
+  const run = runTurns({
+    data,
+    conversations,
+    tools,
+    writing: (what) => notify('room.writing', what),
+    waiting(what) {
+      if (what.waits) waits.set(what.seat, what.waits)
+      else waits.delete(what.seat)
+      notify('room.waits', what)
+    }
+  })
   const characters = openCharacters({ file: join(data, 'daoris.db'), run, memory })
   const { kernel, person } = characters
   const sessionOf = (seat: number) => (kernel.identity(seat).attributes as unknown as Seat).session?.id
@@ -33,7 +45,7 @@ export function openRooms({ data, conversations, notify }: { data: string; conve
     notify('person.waiting', { waiting: now })
   })
   /** Each with the conversation its work is in, for whoever wants to see all of it. */
-  const seats = (room: number) => characters.seats(room).map((seat) => ({ ...seat, session: sessionOf(seat.id) }))
+  const seats = (room: number) => characters.seats(room).map((seat) => ({ ...seat, session: sessionOf(seat.id), waits: waits.get(seat.id) }))
   const closing = new AbortController()
   const told = (async () => {
     for (;;) {

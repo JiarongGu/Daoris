@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, test, type TestContext } from 'node:test'
-import { AGENTS, lines, openHost, place, until } from './host.ts'
+import { addAccount as add, AGENTS, limit, lines, openHost, place, until } from './host.ts'
 
 const MAKERS = ['claude', 'codex']
 const ONE = 'one@example.invalid'
@@ -14,13 +14,6 @@ type Host = Awaited<ReturnType<typeof openHost>>
 type At = ReturnType<typeof place>
 
 const env = (at: At) => ({ STAND_IN_PERSON: at('person.txt'), STAND_IN_LIMITS: at('limits.json'), STAND_IN_REPORT: at('report.json') })
-/** Says until when each account is used up. */
-const limit = (at: At, until: Record<string, number>) => writeFileSync(at('limits.json'), JSON.stringify(until))
-/** Signs the person in as `email`, as they would in the window that opens. */
-async function add(host: Host, at: At, agent: string, email: string): Promise<string> {
-  writeFileSync(at('person.txt'), email)
-  return (await host.call('accounts.add', { agent })).accountId
-}
 const accountsOf = async (host: Host, agent: string) =>
   (await host.call('accounts.list')).find((maker: any) => maker.agent === agent).accounts.map(({ email, name, selected }: any) => [name ?? email, selected])
 

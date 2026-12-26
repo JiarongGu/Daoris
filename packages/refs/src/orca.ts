@@ -32,8 +32,14 @@ export { withdrawUnsettledQueuedMessages } from '../../../refs/orca/src/main/nat
 export { structuredAgentSessionSendTurn } from '../../../refs/orca/src/shared/structured-agent-session-send-turn'
 /** What a turn said in the end. */
 export { structuredAgentSessionTurnReply } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-reply'
+/** What Orca tells an agent when a turn that a limit ended goes on, and the row a message has in its conversation. */
+export { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../refs/orca/src/shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+export { agentJournalSubmissionKey } from '../../../refs/orca/src/shared/agent-session/journal/agent-session-journal-item-key'
+/** The limit that ended a conversation's last turn, and whether Orca would go on once it can. */
+export { readSavedUsageLimitCut } from '../../../refs/orca/src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-chain'
+export { usageLimitCutContinuable } from '../../../refs/orca/src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-disposition'
 /** Why a turn failed, or why a message was refused before any. */
-export { structuredAgentSessionRefusalLine, structuredAgentSessionTurnFailureLine } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-failure'
+export { structuredAgentSessionRefusalLine, structuredAgentSessionTurnFailure, structuredAgentSessionTurnFailureLine } from '../../../refs/orca/src/shared/agent-session/requests/structured-agent-session-turn-failure'
 /** Whether a tool call may change something, read from its shell command where it has one. */
 export { toolCallHasSideEffects } from '../../../refs/orca/src/shared/agent-session/requests/tool-call-side-effects'
 /** What a tool was given, out of the text some makers wrap it in. */

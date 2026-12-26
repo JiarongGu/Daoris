@@ -119,8 +119,9 @@ async function turn(heard, say) {
     const text = heard.map((part) => part.text).join('')
     // It asks leave for each, as its maker does where nothing says that it need not.
     const tool = (name, input, server = 'daoris') => say.use({ server, name, input }, () => (server === 'daoris' ? callTool(name, input) : 'looked up'))
-    const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
-    const how = await Promise.race([stopped, script(words).then((said) => (said?.failed ? said : true))])
+    const words = { agent, heard: text, model: report.model, tools: Object.keys(servers), usedUp: () => usedUpUntil() > Date.now(), write: say.write, mayRun: async (what) => (await say.ask({ command: what })) === 'allow', tool }
+    const how = await Promise.race([stopped, script(words).then((said) => (said?.failed || said?.usedUp ? said : true))])
+    if (how.usedUp) return say.usedUp(usedUpUntil())
     return how.failed ? say.fail(how.failed) : say.end(how ? 'completed' : undefined)
   }
   // As an agent leaves a server running.

@@ -31,6 +31,8 @@ export interface Turn {
   readonly question?: Asked & { readonly from: string } | undefined
   /** This turn began before a restart. The answers it had been waiting for are among the lines. */
   readonly resumed: boolean
+  /** Of the lines, those that came after what the agent has. Left out where it has not even what the turn begins with. */
+  readonly unheard?: readonly Line[] | undefined
   readonly signal: AbortSignal
 }
 
@@ -43,7 +45,7 @@ export interface Reply {
 export interface Hands {
   /** The agent has what the turn told it, in this session of its maker's. Until this is said, all of it will be told again. */
   session(id: string): void
-  /** The agent did or wrote something. `busy` while a command of its own still runs. */
+  /** The agent did or wrote something. `busy` while a command of its own still runs, or it waits for its account to have room. */
   sign(busy: boolean): void
   /** How the person's words reach the agent in the middle of its turn. `take` resolves once the agent has them, and in any
    *  case settles before the turn is over. What it refuses waits for the next turn. */

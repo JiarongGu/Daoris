@@ -3,17 +3,20 @@ import assert from 'node:assert/strict'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test, type TestContext } from 'node:test'
-import { lines, openHost, place, until } from './host.ts'
+import { addAccount, limit, lines, openHost, place, until } from './host.ts'
 
 const env = (at: (...path: string[]) => string) => ({
   STAND_IN_SCRIPT: join(import.meta.dirname, 'notice.mjs'),
   STAND_IN_LOG: at('log.jsonl'),
-  STAND_IN_BROKEN: at('broken')
+  STAND_IN_BROKEN: at('broken'),
+  STAND_IN_PERSON: at('person.txt'),
+  STAND_IN_LIMITS: at('limits.json')
 })
 
 /** Wren and Kai, a role for each maker, and a dinner: a project with no folder. */
 async function house(t: TestContext, name: string) {
   const at = place(`rooms-${name}`)
+  limit(at, {})
   const open = () => openHost(t, at, env(at), '--allow-net')
   const host = await open()
   const add = async (is: string, what: object): Promise<number> => (await host.call(`${is}.add`, what)).id
@@ -137,6 +140,65 @@ test('a role names its model, and with another one everything is told to a new c
   assert.deepEqual(log().map(({ model }) => model), ['mini', 'stand-in'])
   assert.match(log()[1].heard, /Who you are: Wren[^]*Write a notice for the dinner\.[^]*Dinner on Saturday the 3rd\.[^]*Check it\.$/)
   await host.close()
+})
+
+describe('an account used up in the middle of a turn', { concurrency: true, timeout: 100_000 }, () => {
+  const ONE = 'one@example.invalid'
+  const TWO = 'two@example.invalid'
+  const HOUR = 3_600_000
+  /** Wren in a room, with two accounts of the maker's, told to write a notice. */
+  async function begin(t: TestContext, name: string, agent: string, limits: () => Record<string, number>) {
+    const rig = await house(t, `${name}-${agent}`)
+    for (const email of [ONE, TWO]) await addAccount(rig.host, rig.at, agent, email)
+    limit(rig.at, limits())
+    const { id: room, seats } = await rig.host.call('room.open', { seats: [{ companion: rig.wren, role: await rig.role(agent) }] })
+    await rig.host.call('room.say', { room, text: 'Write a notice for the dinner.' })
+    return { ...rig, room, seat: seats[0].id }
+  }
+  const waits = (host: Host) => host.notices.findLast(({ method }) => method === 'room.waits')?.params.waits
+  const failures = (host: Host) => host.notices.filter(({ params }) => params.message?.failed)
+  const seconds = (at: number) => Math.ceil(at / 1000) * 1000
+
+  for (const agent of ['claude', 'codex']) test(`${agent}: the next one goes on, and the room hears one answer`, async (t) => {
+    const { host, room, log } = await begin(t, 'next', agent, () => ({ [ONE]: Date.now() + HOUR }))
+    assert.equal((await said(host, room, /Dinner/)).text, 'Let me see.\n\nDinner on Saturday the 3rd.')
+    assert.deepEqual(failures(host), [])
+    assert.equal(log().filter(({ heard }) => /Write a notice/.test(heard)).length, 1)
+    await host.close()
+  })
+
+  for (const agent of ['claude', 'codex']) test(`${agent}: the room sees until when it waits, also after the host was killed, and then hears the answer`, async (t) => {
+    let free = 0
+    const { open, host: first, room, log } = await begin(t, 'waits', agent, () => ({ [ONE]: (free = Date.now() + 20_000), [TWO]: free + HOUR }))
+    const wanted = { maker: agent, until: seconds(free) }
+    await until('it to be said', () => waits(first)?.until === wanted.until, 25_000)
+    assert.deepEqual((await first.call('room.read', { room })).seats[0].waits, wanted)
+    await first.kill()
+
+    const second = await open()
+    await until('it to be said again', () => waits(second)?.until === wanted.until)
+    // Orca reads the limits once more before it goes on, up to half a minute after there is room.
+    await said(second, room, /Dinner on Saturday/)
+    assert.equal(log().filter(({ heard }) => /Write a notice/.test(heard)).length, 1, 'the agent is not told again')
+    assert.ok(Date.now() >= free, 'not before there is room')
+    assert.equal(waits(second), null)
+    assert.deepEqual([...failures(first), ...failures(second)], [])
+    await second.close()
+  })
+
+  for (const agent of ['claude', 'codex']) test(`${agent}: stopped while it waits, it does not go on by itself`, async (t) => {
+    const { at, host, room, seat } = await begin(t, 'stopped', agent, () => ({ [ONE]: Date.now() + HOUR, [TWO]: Date.now() + HOUR }))
+    await until('it to wait', () => waits(host))
+    await host.call('room.stop', { seat })
+    const { text } = (await until('it to have stopped', () => host.notices.find(({ params }) => params.message?.stopped), 5_000)).params.message
+    assert.equal(text, 'Let me see.\n\nLet me see.', 'as far as it got, on either account')
+    assert.equal(waits(host), null)
+    await until('Orca to let it be', () => host.statuses.at(-1).usageLimitContinue?.state === 'cancelled')
+    limit(at, {})
+    await host.call('room.say', { room, text: 'What day is the dinner?' })
+    await said(host, room, /Dinner on Saturday the 3rd\.$/)
+    await host.close()
+  })
 })
 
 describe('leave for a tool', { concurrency: true, timeout: 60_000 }, () => {

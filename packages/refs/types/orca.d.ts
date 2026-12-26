@@ -56,7 +56,7 @@ export type ItemBody =
 /** Rows of one turn share its id. */
 export type Item = { itemId: string; revision: number; body: ItemBody; turnScope?: { turnItemId?: string } }
 /** What became of one thing sent. */
-export type Submission = { clientMessageId: string; dispatchState: string }
+export type Submission = { clientMessageId: string; payloadFingerprint: string; dispatchState: string }
 export type Journal = { items: readonly Item[]; submissions: readonly Submission[] }
 /** What is new, and what is gone since the last. */
 type Rows = Journal & { removedItemIds: readonly string[] }
@@ -117,6 +117,10 @@ export interface ConversationHost {
   /** Starts the maker's agent for it where nothing is known, and waits up to half a minute. */
   readModelCatalog(request: { agent: string; workspacePath?: string; waitForListing: true; progress: false }): Promise<ModelList>
   readonly usageLimitContinue: {
+    /** Whether another account takes over a turn that a limit ended. Answers once that is decided, and null where none could. */
+    awaitLimitSwitch(sessionId: string, turnItemId: string): Promise<'moved' | 'stays' | null>
+    /** Whether such a turn still goes on by itself, now or later. */
+    disposition(sessionId: string, turnItemId: string): Promise<'pending' | 'ended' | 'ambiguous'>
     cancel(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
     resume(cut: { sessionId: string; turnItemId: string; resetsAt: number }): Promise<void>
   }
@@ -140,6 +144,7 @@ export interface ConversationHost {
   /** In the middle of a turn it goes into that turn, however the agent takes it. After a stop nothing that waits goes out
    *  until something is sent as a person's. */
   send(caller: Caller, params: { envelope: Envelope; body: SendBody; userSend?: true }): Promise<Answer<{ clientMessageId: string }>>
+  /** Ends the turn, and what a limit keeps from going on does not go on by itself any more. */
   cancel(caller: Caller, params: { envelope: Envelope }): Promise<Answer<unknown>>
   respondToPrompt(
     caller: Caller,
@@ -227,6 +232,12 @@ export declare function structuredAgentSessionSendTurn(
   | { kind: 'shared'; turn?: TurnRow }
   | { kind: 'refused'; rejection?: unknown }
 export declare function structuredAgentSessionTurnReply(items: readonly Item[], turnItemId: string): { prose: string }
+type LimitCut = { turnItemId: string; resetsAt?: number }
+export declare function readSavedUsageLimitCut(database: JournalDatabase, sessionId: string): Promise<LimitCut | null>
+export declare function usageLimitCutContinuable(host: ConversationHost['deps'], sessionId: string, cut: LimitCut): boolean
+export declare const NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE: string
+export declare function agentJournalSubmissionKey(clientMessageId: string): string
+export declare function structuredAgentSessionTurnFailure(items: readonly Item[], turnItemId: string): { kind: string } | undefined
 export declare function structuredAgentSessionTurnFailureLine(items: readonly Item[], turnItemId: string): string | undefined
 export declare function structuredAgentSessionRefusalLine(rejection: unknown, agent: string | undefined): string | undefined
 
