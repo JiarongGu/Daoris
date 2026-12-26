@@ -76,7 +76,8 @@ describe('going back to before a turn, and then deleting it all', { concurrency:
     await host.call('agentSession.delete', { sessionId })
     assert.deepEqual(await host.call('agentSession.list'), [])
     await until('its points to be gone', () => points().length === 0)
-    assert.deepEqual(lines(at('report.json')).filter(({ pid }) => alive(pid)), [])
+    // Windows may by now have given the numbers of the earlier ones to other programs.
+    assert.equal(alive(lines(at('report.json')).at(-1).pid), false, 'its agent is gone')
     await host.close()
   })
 })
