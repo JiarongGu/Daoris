@@ -7,7 +7,7 @@
 
 ## 现在做到哪
 
-**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录。[后台](apps/host/README.md)能跟各家的 agent 对话，能在几个账号之间接着做，也能让几家的 agent 在一个房间里一起干活、互相问、记住惯例，还没有和窗口接上，也还没用真账号跑过。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
+**还不能日常使用。** 道衍正从 C# 改成 Electron 加 Node。现在能打开一个 Electron 窗口，里面是[组件库](packages/ui/README.md)的目录。[后台](apps/host/README.md)能跟各家的 agent 对话，能在几个账号之间接着做，也能让几家的 agent 在一个房间里一起干活、互相问、记住惯例，用真账号只跑过 Claude，还没有和窗口接上。接下来做什么、怎么算做完，见[路线](ROADMAP.md)。
 
 ## 构建
 
