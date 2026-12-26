@@ -51,7 +51,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 | `accounts.rename` | `agent`、`accountId`、`name` | 起名，`null` 去掉名字 |
 | `accounts.order` | `agent`、`accountIds` | 排先后，要写全 |
 | `accounts.select` | `agent`、`accountId` | 现在就用这一个 |
-| `accounts.remove` | `agent`、`accountId` | 拿掉，连它的登录一起删。正用着它时改用排在最前的那个 |
+| `accounts.remove` | `agent`、`accountId` | 拿掉，连它的登录一起删。正用着它时，改用登录着的里面排在最前的那个 |
 | `accounts.useComputer` | `agent`、`use` | 许不许用这台电脑上本来的登录，下次打开后台才生效。Claude 和 Codex 不行，见[下面](#账号和登录) |
 
 `accounts.list` 按家答，每家的 `accounts` 照人排的先后。一个账号有 `email`、`name`、`workspace`、`needsSignIn`、`selected`、`limits`，用完了的还有 `usedUp.until`（什么时候恢复，说不准时是 `null`）。`limits` 是上一次读到的，没读过时没有：`session` 是 5 小时的，`weekly` 是一周的，各有 `usedPercent` 和 `resetsAt`；`status` 不是 `ok` 时 `error` 说为什么。

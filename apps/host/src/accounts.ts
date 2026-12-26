@@ -144,11 +144,14 @@ export async function openAccounts({ data, state, commands, computer }: Options)
     return { agent, own: controller.hostAccountSelection(agent), saved: () => settings()[`${agent}ManagedAccounts`] }
   }
   const selected = (agent: AccountMaker) => hostSelectionId(agent, settings())
-  /** There is one to use whenever there is any: the first in order. */
+  /** There is one in use whenever any is signed in: the first of those, in order. */
   async function choose(agent: AccountMaker): Promise<void> {
     const { own, saved } = maker(agent)
-    const [first] = normalizeProviderAccountOrder(saved(), settings().providerAccountOrder?.[agent])
-    if (first && selected(agent) === null) await own.selectAccount(first.id)
+    for (const { id } of normalizeProviderAccountOrder(saved(), settings().providerAccountOrder?.[agent])) {
+      if (selected(agent) !== null) return
+      // Orca refuses one that is signed out.
+      await own.selectAccount(id).catch((error) => console.error(`an account of ${agent} was passed over`, error))
+    }
   }
   /**
    * Orca takes a person's change of account as a wish that what a limit stopped before it stays stopped. Here it is to go
@@ -228,7 +231,11 @@ export async function openAccounts({ data, state, commands, computer }: Options)
       return { accountId: saved().find(({ id }) => !had.has(id))!.id }
     }),
     signIn: saving(async ({ agent, accountId }: { agent: string; accountId: string }) => {
-      await maker(agent).own.reauthenticateAccount(accountId)
+      const { agent: name, own } = maker(agent)
+      await goingOn(async () => {
+        await own.reauthenticateAccount(accountId)
+        await choose(name)
+      })
     }),
     cancelSignIn: ({ agent }: { agent: string }) => ({ cancelled: maker(agent).own.cancelPendingLogin() }),
     rename: saving(async ({ agent, accountId, name }: { agent: string; accountId: string; name: string | null }) => {

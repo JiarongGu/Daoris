@@ -1,6 +1,6 @@
 // Several accounts with one maker: signing in, their order, and work that goes on when one of them is used up.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { describe, test, type TestContext } from 'node:test'
 import { addAccount as add, AGENTS, limit, lines, openHost, place, saved, until } from './host.ts'
 
@@ -33,7 +33,11 @@ describe('accounts are signed in to, named, put in order and taken out', { concu
 
     const second = await openHost(t, at, env(at))
     assert.deepEqual(await accountsOf(second, agent), [['work', false], [ONE, true]])
+    // The one that is left is signed out, which only Claude's folder says.
+    if (agent === 'claude') rmSync(at('data', 'state', 'claude-profiles', two, 'home', '.claude.json'))
     await second.call('accounts.remove', { agent, accountId: one })
+    assert.deepEqual(await accountsOf(second, agent), [['work', agent !== 'claude']])
+    await second.call('accounts.signIn', { agent, accountId: two })
     assert.deepEqual(await accountsOf(second, agent), [['work', true]])
     await second.close()
 
