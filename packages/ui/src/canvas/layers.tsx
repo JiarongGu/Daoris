@@ -3,7 +3,7 @@ import type { CanvasActions } from "./context.ts";
 import type { EdgeGeometry } from "./geometry.ts";
 import { InlineText } from "./inline.tsx";
 import { UnknownNode } from "./nodes.tsx";
-import type { CanvasText } from "./text.ts";
+import { labelIn, type CanvasWords } from "./words.ts";
 import type { CanvasEdge, CanvasNode, CanvasNodeKind, DropPlacement } from "./types.ts";
 import "./canvas.css";
 
@@ -18,7 +18,7 @@ export interface NodeViewProps {
   tabbable: boolean;
   drop: DropPlacement | undefined;
   linking: "target" | "refused" | undefined;
-  text: CanvasText;
+  text: CanvasWords;
   actions: CanvasActions;
   observe: (element: HTMLElement) => () => void;
   /** 改内容；新建后第一次写的字与新建算同一步。 */
@@ -46,7 +46,7 @@ export const NodeView = memo(function NodeView({
     <div ref={element} className="du-canvas-node" data-canvas-part="node" data-node={id} data-kind={node.type}
       data-container={kind?.container ? "" : undefined} data-selected={selected ? "" : undefined}
       data-editing={editing ? "" : undefined} data-locked={node.locked ? "" : undefined} data-drop={drop} data-linking={linking}
-      role="group" aria-roledescription={kind?.label ?? text.node} aria-label={node.locked ? `${name}，${text.lockedNote}` : name}
+      role="group" aria-roledescription={labelIn(kind?.label ?? text.node, text)} aria-label={node.locked ? `${name}，${text.lockedNote}` : name}
       tabIndex={tabbable ? 0 : -1} style={style}>
       {Body
         ? <Body node={node} selected={selected} editing={editing} readOnly={!editable} update={change} startEditing={start} finishEditing={finish} />
@@ -79,7 +79,7 @@ export interface EdgeLabelProps {
   geometry: EdgeGeometry;
   selected: boolean;
   editing: boolean;
-  text: CanvasText;
+  text: CanvasWords;
   update: (id: string, label: string) => void;
   finishEditing: (id: string, refocus: boolean) => void;
 }

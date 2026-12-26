@@ -3,7 +3,7 @@ import { moveItem, newId, sameValue } from "../core/base.ts";
 import { readPath, within, writePath } from "./paths.ts";
 import type { Path, PathValue, RulePath } from "./paths.ts";
 import { isBlank } from "./rules.ts";
-import type { Issue, Rule, RuleResult } from "./rules.ts";
+import type { Issue, Message, Rule, RuleResult } from "./rules.ts";
 
 type Table<V> = Readonly<Record<string, V>>;
 
@@ -169,7 +169,7 @@ export class FormStore<T extends object> {
     const context = { values: this.state.values, path, signal: run.signal };
     const found: Issue[] = [];
     const add = (result: RuleResult) => {
-      if (result) found.push(typeof result === "string" ? { level: "error", message: result } : result);
+      if (result) found.push(typeof result === "object" ? result : { level: "error", message: result });
     };
     const failed = () => found.some((issue) => issue.level === "error");
 
@@ -228,7 +228,7 @@ export class FormStore<T extends object> {
   }
 
   /** 当前的错误，按页面上的先后排 */
-  errors(): { path: string; label: string; message: string }[] {
+  errors(): { path: string; label: string; message: Message }[] {
     const places = new Map<string, number>();
     this.root?.querySelectorAll<HTMLElement>("[data-field-path]").forEach((node, at) => places.set(node.dataset.fieldPath!, at));
     return Object.entries(this.state.issues)

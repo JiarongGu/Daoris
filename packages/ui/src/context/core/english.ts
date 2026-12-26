@@ -8,7 +8,7 @@ export const contextEnglish: ContextWords = {
     search: "Search", clearSearch: "Clear search", clearFilters: "Clear filters", all: "All", more: "More actions", expand: "Expand", collapse: "Collapse", optional: "Optional", loading: "Loading", failed: "Could not read it",
     nothingFound: (query) => (query ? `Nothing found for “${query}”` : "Nothing matches"), tryOther: "Try other words, or fewer filters.", selected: (count) => `${count} selected`, selectAll: "Select all", selectNone: "Clear selection",
     select: (name) => `Select “${name}”`, required: "This is needed", tooLong: (over) => `${over} character${s(over)} too long`, tokens: (text) => `${text} tokens`, about: "about", unknown: "Unknown", filter: "Filter", sort: "Sort",
-    grid: "Cards", list: "List", view: "Show as", you: "You", agent: "Agent", copy: "Copy", details: "Details", readOnly: "Read only",
+    grid: "Cards", list: "List", view: "Show as", you: "You", agent: "Agent", copy: "Copy", details: "Details", readOnly: "Read only", notDone: "That did not finish. Try again",
     scope: { everywhere: "All projects", project: "This project", role: "This role", task: "This task", conversation: "This conversation", path: "Some files" },
     origin: { conversation: "Conversation", person: "You said it", agent: "Agent", task: "Task", file: "File", web: "Web page", setting: "Setting", decision: "Decision", memory: "Memory", import: "Import", review: "Review" },
     revision: { created: "Noted", corrected: "Corrected", confirmed: "Confirmed", merged: "Merged", withdrawn: "Withdrawn", restored: "Restored", moved: "Moved to another scope" },

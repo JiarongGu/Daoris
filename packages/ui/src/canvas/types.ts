@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { CanvasLabel } from "./words.ts";
 import { type IconSource } from "../foundation/icon.tsx";
 
 export interface Point {
@@ -126,7 +127,7 @@ export interface CanvasNodeProps<Data = any> {
 
 export interface CanvasNodeKind<Data = any> {
   component: ComponentType<CanvasNodeProps<Data>>;
-  label: string;
+  label: CanvasLabel;
   /** 分区：画在最底层，能收纳别的节点。 */
   container?: boolean;
   resize?: "both" | "width" | "none";
@@ -153,7 +154,7 @@ export interface CanvasCreateRequest {
 
 export interface CanvasTool {
   id: string;
-  label: string;
+  label: CanvasLabel;
   icon: IconSource;
   shortcut?: string;
   behavior: "select" | "pan" | "connect" | "create" | "draw";

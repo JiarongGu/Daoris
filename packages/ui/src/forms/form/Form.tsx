@@ -10,7 +10,7 @@ import { Field } from "../field/Field.tsx";
 import type { FieldProps } from "../field/Field.tsx";
 import { readPath } from "./paths.ts";
 import type { Path, PathValue } from "./paths.ts";
-import { isBlank } from "./rules.ts";
+import { isBlank, messageIn } from "./rules.ts";
 import { FormStore } from "./store.ts";
 import type { FormOptions, FormState } from "./store.ts";
 import "../styles/base.css";
@@ -107,6 +107,7 @@ export interface BoundField<V> {
 
 export function useFormField<T extends object, P extends Path<T>>(form: FormStore<T>, path: P): BoundField<PathValue<T, P>> {
   type V = PathValue<T, P>;
+  const words = useWords();
   const state = useFormState(form, (now) => ({
     value: readPath(now.values, path) as V,
     issues: now.issues[path] ?? [],
@@ -118,8 +119,8 @@ export function useFormField<T extends object, P extends Path<T>>(form: FormStor
     path,
     value: state.value,
     set,
-    error: state.issues.filter((issue) => issue.level === "error").map((issue) => issue.message),
-    warning: state.issues.find((issue) => issue.level === "warning")?.message,
+    error: state.issues.filter((issue) => issue.level === "error").map((issue) => messageIn(issue.message, words)),
+    warning: state.issues.filter((issue) => issue.level === "warning").map((issue) => messageIn(issue.message, words))[0],
     touched: state.touched,
     dirty: form.isDirty(path),
     checking: state.checking,
@@ -219,7 +220,7 @@ export function FormIssues<T extends object>({ form, className }: FormIssuesProp
               <li key={path}>
                 <TextButton onClick={() => form.focus(path)}>
                   {label ? <b>{label}</b> : null}
-                  <span>{message}</span>
+                  <span>{messageIn(message, words)}</span>
                 </TextButton>
               </li>
             ))}

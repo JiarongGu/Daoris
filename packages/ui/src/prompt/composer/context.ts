@@ -56,7 +56,7 @@ export const useComposerMaybe = (): ComposerValue | undefined => use(ComposerCon
 
 export function useComposer(): ComposerValue {
   const value = use(ComposerContext);
-  if (!value) throw new Error("useComposer 要放在 Composer 里面");
+  if (!value) throw new Error("useComposer needs a Composer around it");
   return value;
 }
 

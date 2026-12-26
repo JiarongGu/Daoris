@@ -68,7 +68,7 @@ const added = new Map<string, Grammar>();
 
 /** 添一门语言，或换掉自带的一门。`root` 是入口状态。 */
 export function registerLanguage(id: string, grammar: Grammar): void {
-  if (!grammar.root) throw new Error(`语言 ${id} 缺少 root 状态`);
+  if (!grammar.root) throw new Error(`The grammar ${id} has no root state`);
   added.set(id, grammar);
   resolved.clear();
 }

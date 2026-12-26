@@ -5,7 +5,7 @@ import {
   rectFromPoints, resizeRect, unionRects, visibleRect, type Anchor,
 } from "./geometry.ts";
 import { snapMove, snapResize, type SnapGap, type SnapGuide } from "./snapping.ts";
-import type { CanvasText } from "./text.ts";
+import type { CanvasWords } from "./words.ts";
 import type {
   CanvasChange, CanvasCreateRequest, CanvasDocument, CanvasDropRule, CanvasDropTarget, CanvasEdge, CanvasEnd, CanvasNode, CanvasNodeKinds,
   CanvasTool, EdgeShape, Point, Rect, ResizeDirection, Size, Viewport,
@@ -37,7 +37,7 @@ export interface GestureEnv {
   rects: ReadonlyMap<string, Rect>;
   rectOf: RectOf;
   kinds: CanvasNodeKinds;
-  text: CanvasText;
+  text: CanvasWords;
   selection: readonly string[];
   select: (ids: readonly string[]) => void;
   editable: boolean;

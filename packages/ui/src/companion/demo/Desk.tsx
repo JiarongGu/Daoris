@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AttachmentTray, Composer, ComposerBar, ComposerBox, ComposerEditor, ComposerShelf, SendControl, type PromptEditorHandle, type PromptSubmission } from "../../prompt/index.ts";
 import { Button, Floating, IconButton } from "../base.ts";
 import {
-  AppMark, AppShelf, CompanionHandle, CompanionWindow, dockSpot, DropIntake, GatherBar, LinkGate, materialAttachment, MaterialList, NoticeStack, RegionPicker, RewritePanel, SelectionPopup, SessionSwitch,
+  AppMark, AppShelf, CompanionHandle, CompanionWindow, companionWords, dockSpot, DropIntake, GatherBar, LinkGate, materialAttachment, MaterialList, NoticeStack, RegionPicker, RewritePanel, SelectionPopup, SessionSwitch,
   SharingBar, TrayIcon, TrayPanel, trayStatus, WindowPicker,
   type Adoption, type AppLink, type DesktopNotice, type DockSpot, type DroppedStuff, type GatherSource, type HandleMove, type LinkReading, type Material, type RegionPick, type ReturnDelivery, type SelectionAction, type SourceApp, type WindowShare,
 } from "../index.ts";
@@ -194,10 +194,10 @@ export function Desk() {
                 heading={view === "talk" ? <SessionSwitch sessions={sessions} value={session} onChange={(id) => enter(id)} /> : <Button size="xs" variant="ghost" icon="arrowLeft" onClick={() => setView("talk")}>回到对话</Button>}
                 notice={linked.length > 0 ? <SharingBar links={linked} onStop={() => { setLinked([]); setMaterials((old) => old.filter((item) => item.kind !== "app")); }} /> : undefined}
                 composer={view === "talk" ? (
-                  <Composer variant="compact" editorRef={editor} activity={busy ? "running" : "idle"} attachments={materials.map((item) => materialAttachment(item))} onSubmit={submit} onStop={() => setBusy(false)}
+                  <Composer variant="compact" editorRef={editor} activity={busy ? "running" : "idle"} attachments={materials.map((item) => materialAttachment(item, companionWords.zh.gather.stale))} onSubmit={submit} onStop={() => setBusy(false)}
                     onFiles={(files) => add({ kind: "files", name: files.length === 1 ? files[0]!.name : `${files.length} 个文件`, files: files.map(({ name, size }) => ({ name, size })) })}>
                     <ComposerBox>
-                      {materials.length > 0 && <ComposerShelf><AttachmentTray items={materials.map((item) => materialAttachment(item))} onRemove={(id) => setMaterials((old) => old.filter((item) => item.id !== id))} /></ComposerShelf>}
+                      {materials.length > 0 && <ComposerShelf><AttachmentTray items={materials.map((item) => materialAttachment(item, companionWords.zh.gather.stale))} onRemove={(id) => setMaterials((old) => old.filter((item) => item.id !== id))} /></ComposerShelf>}
                       <ComposerEditor placeholder="问点什么，或者把应用拖进来" />
                       <ComposerBar end={<SendControl size="sm" />} />
                     </ComposerBox>

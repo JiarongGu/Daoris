@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useActing } from "../../foundation/act.ts";
-import { reasonOf as sharedReason } from "../../foundation/utils.ts";
+import { useContextWords } from "./words.tsx";
 import type { Awaitable } from "./types.ts";
 
 export interface Task {
@@ -12,12 +12,9 @@ export interface Task {
   clear: () => void;
 }
 
-const failed = "没有完成，请再试一次";
-export const reasonOf = (error: unknown): string => sharedReason(error, failed);
-
 /** 宿主回调的进行中与失败。重复按下只算一次。 */
 export function useTask(): Task {
-  const { busy, problem: error, run: act, clear } = useActing(failed);
+  const { busy, problem: error, run: act, clear } = useActing(useContextWords().common.notDone);
   const pending = busy !== undefined;
   const run = useCallback((action: () => Awaitable<unknown>) => act("task", action), [act]);
   return useMemo(() => ({ pending, error, run, clear }), [pending, error, run, clear]);

@@ -1,20 +1,22 @@
-:where(.du-foundation-icon, .du-foundation-spinner) { width: var(--du-icon-md); height: var(--du-icon-md); }
-:where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="xs"]) { width: var(--du-icon-xs); height: var(--du-icon-xs); }
-:where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="sm"]) { width: var(--du-icon-sm); height: var(--du-icon-sm); }
-:where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="lg"]) { width: var(--du-icon-lg); height: var(--du-icon-lg); }
-:where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="xl"]) { width: var(--du-icon-xl); height: var(--du-icon-xl); }
-:where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="1em"]) { width: 1em; height: 1em; }
+@layer du-atoms {
+  :where(.du-foundation-icon, .du-foundation-spinner) { width: var(--du-icon-md); height: var(--du-icon-md); }
+  :where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="xs"]) { width: var(--du-icon-xs); height: var(--du-icon-xs); }
+  :where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="sm"]) { width: var(--du-icon-sm); height: var(--du-icon-sm); }
+  :where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="lg"]) { width: var(--du-icon-lg); height: var(--du-icon-lg); }
+  :where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="xl"]) { width: var(--du-icon-xl); height: var(--du-icon-xl); }
+  :where(:is(.du-foundation-icon, .du-foundation-spinner)[data-size="1em"]) { width: 1em; height: 1em; }
 
-.du-foundation-icon {
-  display: inline-block;
-  flex: none;
-  vertical-align: -0.16em;
-}
+  .du-foundation-icon {
+    display: inline-block;
+    flex: none;
+    vertical-align: -0.16em;
+  }
 
-.du-foundation-icon-spin {
-  animation: var(--du-motion-spin);
-}
+  .du-foundation-icon-spin {
+    animation: var(--du-motion-spin);
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .du-foundation-icon-spin { animation-duration: 4s; animation-timing-function: steps(8); }
+  @media (prefers-reduced-motion: reduce) {
+    .du-foundation-icon-spin { animation-duration: 4s; animation-timing-function: steps(8); }
+  }
 }

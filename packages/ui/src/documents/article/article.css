@@ -307,43 +307,9 @@
 .du-documents-task {
   position: absolute;
   inset-inline-start: 0;
-  top: calc((var(--_leading) * 1em - 1.1em) / 2);
-  display: grid;
-  width: 1.1em;
-  height: 1.1em;
-  margin: 0;
-  place-content: center;
-  border: 1.5px solid var(--du-line-strong);
-  border-radius: 0.28em;
-  appearance: none;
-  background-color: var(--du-surface);
-  font-size: inherit;
-  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
+  top: calc((var(--_leading) * 1em - var(--du-icon-md)) / 2);
 }
-
-.du-documents-task::before {
-  width: 0.62em;
-  height: 0.62em;
-  background-color: var(--du-on-accent);
-  clip-path: polygon(14% 47%, 0 62%, 38% 97%, 100% 20%, 85% 7%, 37% 69%);
-  content: "";
-  scale: 0;
-  transition: scale var(--du-normal) var(--du-ease-spring);
-}
-
-.du-documents-task:checked {
-  border-color: var(--du-accent);
-  background-color: var(--du-accent);
-}
-
-.du-documents-task:checked::before { scale: 1; }
 .du-documents-task:not(:disabled) { cursor: pointer; }
-.du-documents-task:not(:disabled, :checked):hover { border-color: var(--du-accent); }
-
-.du-documents-task:focus-visible {
-  outline: 2px solid var(--du-accent);
-  outline-offset: 2px;
-}
 
 .du-documents-prose :where(li[data-task="done"] > p) {
   color: var(--du-subtle);

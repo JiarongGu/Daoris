@@ -43,7 +43,7 @@ export const ScheduleContext = createContext<ScheduleContextValue | null>(null);
 
 export function useScheduleContext(): ScheduleContextValue {
   const value = useContext(ScheduleContext);
-  if (!value) throw new Error("日程视图要放在 Scheduler 里面");
+  if (!value) throw new Error("A schedule view needs a Scheduler around it");
   return value;
 }
 

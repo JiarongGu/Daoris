@@ -54,6 +54,13 @@ test("a layout changes at one of six widths", () => {
   assert.deepEqual(own.flatMap(file => [...read(file).matchAll(/@(?:container|media)[^{]*?(?:min|max)-width:\s*([\d.]+\w*)/g)].filter(([, width]) => !steps.has(width!)).map(([rule]) => `${file} ${rule}`)), []);
 });
 
+test("what a component says stands in its group's table", () => {
+  const tables = /\/(demo|words?|english|common|[\w-]*words|labels)(\/|\.tsx?$)|\.stories\./, data = ["calendar/core/lunar.ts", "calendar/core/moments.ts", "calendar/core/zones.ts", "foundation/search.ts", "developer/diff/DiffStat.tsx"];
+  const said = globSync("src/**/*.{ts,tsx}").map(name => name.replaceAll("\\", "/")).filter(name => !tables.test(name) && !data.some(own => name.endsWith(own)))
+    .flatMap(file => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, "")).split("\n").flatMap((line, at) => /["'`>][^"'`]*[\u4e00-\u9fff]/.test(line.replace(/(^|\s)\/\/.*$/, "")) ? [`${file}:${at + 1}`] : []));
+  assert.deepEqual(said, []);
+});
+
 test("a component brings the sheets it draws with, and only its own group's", () => {
   const group = (file: string) => file.split("/")[1], wrong: string[] = [];
   for (const file of globSync("src/**/*.{ts,tsx}").map(name => name.replaceAll("\\", "/")).filter(name => !/\/demo\//.test(name)))

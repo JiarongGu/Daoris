@@ -26,7 +26,7 @@ const BY_EXTENSION: Record<string, string> = {
 };
 
 const NAMES: Record<string, string> = {
-  text: "纯文本", javascript: "JavaScript", jsx: "JavaScript", typescript: "TypeScript", tsx: "TypeScript JSX", json: "JSON",
+  text: "Text", javascript: "JavaScript", jsx: "JavaScript", typescript: "TypeScript", tsx: "TypeScript JSX", json: "JSON",
   css: "CSS", html: "HTML", markdown: "Markdown", yaml: "YAML", toml: "TOML", diff: "Diff", csharp: "C#", java: "Java",
   kotlin: "Kotlin", swift: "Swift", go: "Go", rust: "Rust", c: "C", cpp: "C++", php: "PHP", python: "Python", ruby: "Ruby",
   shell: "Shell", dockerfile: "Dockerfile", powershell: "PowerShell", sql: "SQL", scala: "Scala", dart: "Dart",

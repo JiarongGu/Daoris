@@ -36,7 +36,7 @@ export {
   type Anchor, type Direction, type EdgeGeometry,
 } from "./geometry.ts";
 export { snapMove, snapResize, type SnapGap, type SnapGuide, type SnapResult } from "./snapping.ts";
-export { canvasShortcuts, canvasText, type CanvasShortcut, type CanvasText } from "./text.ts";
+export { canvasShortcuts, canvasWords, useCanvasWords, type CanvasLabel, type CanvasShortcut, type CanvasWords } from "./words.ts";
 export type {
   AlignHow, Axis, CanvasChange, CanvasChangeKind, CanvasCreateRequest, CanvasDocument, CanvasDropRule, CanvasDropTarget, CanvasEdge, CanvasEnd,
   CanvasMenuRequest, CanvasNode, CanvasNodeKind, CanvasNodeKinds, CanvasNodeProps, CanvasPort, CanvasTone, CanvasTool, DropPlacement, EdgeShape,

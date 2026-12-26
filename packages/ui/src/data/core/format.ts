@@ -1,5 +1,6 @@
 /** 数据展示共用的写法：数字、金额、比例、时长、日期。体积和相对时间在 foundation。全部可以指定语言，默认简体中文。 */
 
+import { wordsIn } from "../../foundation/words.tsx";
 import { DAY, HOUR, MINUTE, dateFormat, numberFormat, toTime, type Moment } from "../../foundation/format.ts";
 
 export const defaultLocale = "zh-Hans-CN";
@@ -52,22 +53,22 @@ export function formatPercent(value: number | null | undefined, style: NumberSty
   }).format(value);
 }
 
-const spans = [["天", "d", DAY], ["小时", "h", HOUR], ["分", "m", MINUTE], ["秒", "s", 1000]] as const;
+const sizes = [["day", DAY], ["hour", HOUR], ["minute", MINUTE], ["second", 1000]] as const;
 
 /** 毫秒写成最多两级：1 小时 20 分、42 秒、840 毫秒。图表要看清不足一秒和超过一天的，foundation 的 spokenDuration 不管这两头。 */
 export function formatDuration(ms: number | null | undefined, locale = defaultLocale): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return blank;
-  const chinese = isChinese(locale);
+  const { spans } = wordsIn(locale);
   if (ms < 0) return "−" + formatDuration(-ms, locale);
-  if (ms < 1000) return chinese ? `${Math.round(ms)} 毫秒` : `${Math.round(ms)}ms`;
-  if (ms < 10_000) return formatNumber(ms / 1000, { digits: 1 }, locale) + (chinese ? " 秒" : "s");
+  if (ms < 1000) return Math.round(ms) + spans.millisecond;
+  if (ms < 10_000) return formatNumber(ms / 1000, { digits: 1 }, locale) + spans.second;
   let rest = Math.round(ms / 1000) * 1000;
-  const first = spans.findIndex(([, , size]) => rest >= size);
+  const first = sizes.findIndex(([, size]) => rest >= size);
   const parts: string[] = [];
-  for (const [han, latin, size] of spans.slice(first, first + 2)) {
+  for (const [unit, size] of sizes.slice(first, first + 2)) {
     const count = Math.floor(rest / size);
     rest -= count * size;
-    if (count) parts.push(chinese ? `${count} ${han}` : `${count}${latin}`);
+    if (count) parts.push(count + spans[unit]);
   }
   return parts.join(" ");
 }

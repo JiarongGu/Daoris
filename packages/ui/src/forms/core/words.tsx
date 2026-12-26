@@ -4,6 +4,11 @@ import type { Size } from "./base.ts";
 
 /** 库里自带的每一句话。默认中文；整套换语言或只改几句都走 FormsProvider。 */
 const zh = {
+  rules: {
+    required: "请填写这一项", minLength: (limit: number) => `至少 ${limit} 个字`, maxLength: (limit: number) => `不超过 ${limit} 个字`, minItems: (limit: number) => `至少选 ${limit} 项`, maxItems: (limit: number) => `最多选 ${limit} 项`,
+    between: (low: number, high: number) => `填写 ${low} 到 ${high} 之间的数`, pattern: "格式不对", email: "邮箱地址不完整，例如 name@example.com", webAddress: "填写 http 或 https 开头的完整地址", sameAs: "两次填写不一致",
+  },
+  mention: "提及", commands: "命令",
   close: "关闭",
   cancel: "取消",
   apply: "应用",
@@ -155,8 +160,14 @@ const zh = {
 };
 
 export type Words = typeof zh;
+export type FormsWords = Words;
 
 const en: Words = {
+  rules: {
+    required: "This is needed", minLength: (limit) => `At least ${limit} characters`, maxLength: (limit) => `${limit} characters at most`, minItems: (limit) => `Choose at least ${limit}`, maxItems: (limit) => `Choose at most ${limit}`,
+    between: (low, high) => `A number from ${low} to ${high}`, pattern: "The format is wrong", email: "The address is not complete, for example name@example.com", webAddress: "A full address that begins with http or https", sameAs: "The two are not the same",
+  },
+  mention: "Mention", commands: "Commands",
   close: "Close",
   cancel: "Cancel",
   apply: "Apply",

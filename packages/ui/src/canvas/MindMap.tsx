@@ -11,7 +11,7 @@ import {
 } from "./mind.ts";
 import { CanvasFloat, canvasTones, ToneButtons, useKeepFocus } from "./panels.tsx";
 import { StripRule, ToolButton, ToolStrip } from "./strip.tsx";
-import { canvasText, type CanvasText } from "./text.ts";
+import { useCanvasWords, type CanvasWords } from "./words.ts";
 import { viewTools } from "./tools.tsx";
 import type { CanvasChange, CanvasDocument, CanvasDropRule, CanvasNodeKinds, CanvasNodeProps, CanvasTone, Point, Size } from "./types.ts";
 import "./canvas.css";
@@ -43,7 +43,7 @@ interface TopicData {
   children: number;
   hidden: number;
   collapsed: boolean;
-  words: CanvasText;
+  words: CanvasWords;
   toggle: () => void;
   add: () => void;
 }
@@ -72,7 +72,7 @@ function TopicNode({ node, selected, editing, readOnly, update, finishEditing }:
 
 const topicKinds: CanvasNodeKinds = {
   topic: {
-    component: TopicNode, label: "主题", editable: true, resize: "none", connectable: false, tones: true,
+    component: TopicNode, label: (w) => w.kinds.topic, editable: true, resize: "none", connectable: false, tones: true,
     minSize: { width: 40, height: 28 }, defaultSize: { width: 120, height: 36 },
   },
 };
@@ -142,9 +142,9 @@ const MindContext = createContext<{ root: MindTopic; actions: MindActions } | nu
  */
 export function MindMap({
   root, onChange, history, direction = "both", levelGap, siblingGap, branchTones = branches, onOpenTopic,
-  readOnly = false, text: ownText, className, children, ref, status, ...rest
+  readOnly = false, className, children, ref, status, ...rest
 }: MindMapProps) {
-  const words = useMemo<CanvasText>(() => ({ ...canvasText, ...ownText }), [ownText]);
+  const words = useCanvasWords();
   const canvas = useRef<CanvasHandle>(null);
   const editable = !readOnly && onChange !== undefined;
   const [sizes, setSizes] = useState(noSizes);
@@ -350,7 +350,7 @@ export function MindMap({
   return (
     <MindContext value={context}>
       <Canvas {...rest} ref={canvas} className={cx("du-canvas-mind", direction === "down" && "du-canvas-mind-down", className)} document={document} onChange={editable ? onCanvasChange : undefined}
-        history={history} kinds={topicKinds} tools={viewTools} text={ownText} readOnly={readOnly} status={status} dropRule={dropRule}
+        history={history} kinds={topicKinds} tools={viewTools} readOnly={readOnly} status={status} dropRule={dropRule}
         onKey={onKey} onMeasure={setSizes} onEditEnd={onEditEnd}
         onOpenNode={onOpenTopic && ((node) => {
           const topic = findTopic(seen, node.id)?.topic;

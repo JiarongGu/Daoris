@@ -3,7 +3,7 @@ import { clockTime, dateFormat, daysBetween, nearTime, shortDate, toTime, type M
 import { Hint } from "./hint.tsx";
 import { useNow } from "./hooks.ts";
 import { cx } from "./utils.ts";
-import { useWords } from "./words.tsx";
+import { useWords, wordsIn } from "./words.tsx";
 
 /** 离现在多久：一天之内说多久前，再往前说昨天、星期几，然后是日期。 */
 export function relativeTime(at: Moment, now: number, words: { locale: string; justNow: string }): string {
@@ -46,8 +46,7 @@ export function Timestamp({ at, look = "relative", hint = true, prefix, classNam
 export function spokenDuration(ms: number, locale = "zh-Hans-CN"): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const [hours, minutes, seconds] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
-  const zh = locale.startsWith("zh");
-  const [h, m, s] = zh ? [" 小时", " 分", " 秒"] : ["h", "m", "s"];
+  const { hour: h, minute: m, second: s } = wordsIn(locale).spans;
   const parts = hours > 0 ? [`${hours}${h}`, minutes > 0 && `${minutes}${m}`] : minutes > 0 ? [`${minutes}${m}`, seconds > 0 && `${seconds}${s}`] : [`${seconds}${s}`];
   return parts.filter(Boolean).join(" ");
 }

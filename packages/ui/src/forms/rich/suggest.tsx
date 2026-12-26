@@ -29,7 +29,8 @@ export interface Trigger {
   also?: readonly string[];
   /** word 前面是空白、标点或汉字就行；start 只在开头或空白之后 */
   at?: "word" | "start";
-  label: string;
+  /** 不给就按语言说“提及”“命令”。 */
+  label?: string | undefined;
   options?: readonly Option<string>[];
   load?: Loader<string>;
   /** 选中之后做什么。默认的提及和命令由 mentionTrigger、commandTrigger 给出 */
@@ -38,7 +39,7 @@ export interface Trigger {
 
 /** @ 提到人、文件、任务。kind 会原样写进内容里。 */
 export function mentionTrigger(options: Omit<Trigger, "char" | "onPick" | "label"> & { kind: string; char?: string; label?: string }): Trigger {
-  const { kind, char = "@", label = "提及", ...rest } = options;
+  const { kind, char = "@", label, ...rest } = options;
   return {
     also: char === "@" ? ["＠"] : [],
     ...rest,
@@ -53,7 +54,7 @@ export interface Command extends Option<string> {
 }
 
 /** / 使用命令。命令执行前，触发的那几个字已经去掉。 */
-export function commandTrigger(commands: readonly Command[], label = "命令"): Trigger {
+export function commandTrigger(commands: readonly Command[], label?: string): Trigger {
   return {
     char: "/",
     also: ["、"],
@@ -167,7 +168,7 @@ export function useSuggest(store: RichStore, state: RichState, triggers: readonl
           walk={walk}
           source={source}
           query={query}
-          label={found.trigger.label || words.suggestions}
+          label={found.trigger.label || (found.trigger.char === "/" ? words.commands : found.trigger.char === "@" ? words.mention : words.suggestions)}
           picked={() => false}
           onPick={(row) => {
             if (row.kind === "option") pick(row.option);

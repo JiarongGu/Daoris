@@ -1,7 +1,7 @@
 import { createContext, use, type RefObject } from "react";
 import type { Direction, EdgeGeometry } from "./geometry.ts";
 import type { HistoryControls } from "./history.ts";
-import type { CanvasText } from "./text.ts";
+import { labelIn, type CanvasWords } from "./words.ts";
 import type {
   AlignHow, Axis, CanvasChange, CanvasDocument, CanvasEnd, CanvasNode, CanvasNodeKinds, CanvasTool, FitOptions, Point, Rect, Size, Viewport,
 } from "./types.ts";
@@ -72,7 +72,7 @@ export interface CanvasState {
   busy: boolean;
   editing: string | null;
   history: HistoryControls | undefined;
-  text: CanvasText;
+  text: CanvasWords;
   actions: CanvasActions;
 }
 
@@ -81,12 +81,12 @@ export const CanvasContext = createContext<CanvasState | null>(null);
 /** 放在 Canvas 里的浮层用它读状态、做动作。 */
 export function useCanvas(): CanvasState {
   const canvas = use(CanvasContext);
-  if (!canvas) throw new Error("这个组件要放在 <Canvas> 里面");
+  if (!canvas) throw new Error("useCanvas needs a <Canvas> around it");
   return canvas;
 }
 
-export const nameOf = (node: CanvasNode, kinds: CanvasNodeKinds, text: CanvasText): string => {
+export const nameOf = (node: CanvasNode, kinds: CanvasNodeKinds, text: CanvasWords): string => {
   const data = (node.data ?? {}) as { title?: unknown; text?: unknown };
   const own = node.label ?? (typeof data.title === "string" ? data.title : typeof data.text === "string" ? data.text : "");
-  return own.trim() || kinds[node.type]?.label || text.untitled;
+  return own.trim() || labelIn(kinds[node.type]?.label ?? text.untitled, text);
 };

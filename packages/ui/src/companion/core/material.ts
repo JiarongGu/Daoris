@@ -8,7 +8,7 @@ export const sourceName = (app: SourceApp): string => (app.title ? `${app.name} 
 const lineCount = (text: string): number => text.split("\n").length;
 
 /** 换成输入栏认识的附件，直接交给已有的附件条。来源写进说明，过期与读取失败照样看得见。 */
-export function materialAttachment(material: Material, staleText = "来源已经变化"): PromptAttachment {
+export function materialAttachment(material: Material, staleText: string): PromptAttachment {
   const { id, kind, name, from, text, preview, scope, state = "ready", problem, progress, follow, caution, files } = material;
   const detail = [from && sourceName(from), scope].filter(Boolean).join(" · ");
   const only = files?.length === 1 ? files[0] : undefined;

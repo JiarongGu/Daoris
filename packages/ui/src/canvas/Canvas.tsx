@@ -21,7 +21,7 @@ import type { HistoryControls } from "./history.ts";
 import { layoutLayers } from "./layout.ts";
 import { EdgeLabel, EdgeView, NodeView } from "./layers.tsx";
 import { inkFromPoints, standardKinds } from "./nodes.tsx";
-import { canvasText, type CanvasText } from "./text.ts";
+import { labelIn, useCanvasWords } from "./words.ts";
 import { selectTool, standardTools } from "./tools.tsx";
 import type {
   CanvasChange, CanvasDocument, CanvasDropRule, CanvasEdge, CanvasEnd, CanvasMenuRequest, CanvasNode, CanvasNodeKinds, CanvasTool,
@@ -98,7 +98,6 @@ export interface CanvasProps {
   onMeasure?: (sizes: ReadonlyMap<string, Size>) => void;
   dropRule?: CanvasDropRule;
 
-  text?: Partial<CanvasText>;
   className?: string;
   style?: CSSProperties;
   /** 浮层：CanvasPanel、SelectionBar、CanvasPresence……用 useCanvas 读状态。 */
@@ -204,11 +203,11 @@ export function Canvas({
   readOnly = false, label, grid = "dots", gridSize = 20, snapToGrid = false, guides = true, minZoom = 0.1, maxZoom = 4, wheel = "pan",
   cullAbove = 160, status = "ready", statusText, onRetry, empty,
   edgeDefaults, canConnect, onConnectBlank, onOpenNode, onOpenEdge, onBlankDoubleClick, onMenu, onDropData, onPasteData, onCopyData,
-  onPointerWorld, onKey, onEditEnd, onMeasure, dropRule, text: ownText, className, style, children, ref,
+  onPointerWorld, onKey, onEditEnd, onMeasure, dropRule, className, style, children, ref,
 }: CanvasProps) {
   const root = useRef<HTMLDivElement>(null);
   const editable = !readOnly && onChange !== undefined && status === "ready";
-  const text = useMemo<CanvasText>(() => ({ ...canvasText, ...ownText }), [ownText]);
+  const text = useCanvasWords();
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   const { sizes, observe } = useMeasured(onMeasure);
   const [, refresh] = useReducer((count: number) => count + 1, 0);
@@ -276,7 +275,7 @@ export function Canvas({
 
   const addNew = (made: NewCanvasNode, edit: boolean, from?: CanvasEnd) => {
     const node = withId(made);
-    const what = text.created(kinds[node.type]?.label ?? text.node);
+    const what = text.created(labelIn(kinds[node.type]?.label ?? text.node, text));
     const before = current.current;
     commit((document) => {
       const added = adoptNodes(addNodes(document, [node]), [node.id], rectOf, kinds);
@@ -351,7 +350,7 @@ export function Canvas({
     },
     draw: (points) => {
       const made = inkFromPoints(points);
-      if (made) commit((document) => addNodes(document, [withId(made)]), { kind: "create", label: text.created(kinds.ink?.label ?? text.node), ids: [] });
+      if (made) commit((document) => addNodes(document, [withId(made)]), { kind: "create", label: text.created(labelIn(kinds.ink?.label ?? text.node, text)), ids: [] });
     },
   });
   const { overlay, draft, hovered } = gestures;

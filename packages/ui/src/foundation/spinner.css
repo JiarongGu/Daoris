@@ -1,10 +1,12 @@
-.du-foundation-spinner {
-  display: inline-block;
-  flex: none;
-  vertical-align: -0.16em;
-  animation: var(--du-motion-spin);
-}
+@layer du-atoms {
+  .du-foundation-spinner {
+    display: inline-block;
+    flex: none;
+    vertical-align: -0.16em;
+    animation: var(--du-motion-spin);
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .du-foundation-spinner { animation: var(--du-motion-breathe); }
+  @media (prefers-reduced-motion: reduce) {
+    .du-foundation-spinner { animation: var(--du-motion-breathe); }
+  }
 }

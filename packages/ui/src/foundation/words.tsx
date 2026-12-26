@@ -33,6 +33,8 @@ export interface Words {
   /** 几样并列：甲、乙、丙。 */
   list: (items: readonly string[]) => string;
   justNow: string;
+  /** 一段时间的单位，数字写在前面。 */
+  spans: Record<"day" | "hour" | "minute" | "second" | "millisecond", string>;
   details: string;
   notices: string;
   /** 调整先后的把手。 */
@@ -73,6 +75,7 @@ const chinese: Words = {
   others: (count) => `另有 ${count} 位`,
   list: (items) => items.join("、"),
   justNow: "刚刚",
+  spans: { day: " 天", hour: " 小时", minute: " 分", second: " 秒", millisecond: " 毫秒" },
   moveHandle: (name) => `调整${name && ` ${name} `}的先后，按上下方向键`,
   movedTo: (name, at, total) => `${name} 移到第 ${at} 位，共 ${total} 位`,
   details: "查看详情",
@@ -110,6 +113,7 @@ const english: Words = {
   others: (count) => `${count} more`,
   list: (items) => items.join(", "),
   justNow: "just now",
+  spans: { day: "d", hour: "h", minute: "m", second: "s", millisecond: "ms" },
   moveHandle: (name) => `Reorder ${name}. Use the up and down arrows`,
   movedTo: (name, at, total) => `${name} moved to ${at} of ${total}`,
   details: "Details",
@@ -176,3 +180,6 @@ export function useTable<T extends object>(table: WordTable<T>): T {
 export const commonWords = defineWords("common", chinese, english);
 
 export const useWords = (): Words => useTable(commonWords);
+
+/** 不在组件里时，按语言取共用的那几句。 */
+export const wordsIn = (locale: string): Words => (speaksChinese(locale) ? chinese : english);

@@ -19,8 +19,7 @@
 .du-calendar-field { display: grid; gap: var(--du-space-1h); min-width: 0; font-family: var(--du-font); color: var(--du-ink); }
 .du-calendar-label { display: flex; align-items: baseline; gap: var(--du-space-2); font-size: var(--du-text-sm); font-weight: var(--du-weight-medium); line-height: var(--du-leading-dense); }
 .du-calendar-required { color: var(--du-faint); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); }
-.du-calendar-box { gap: var(--du-space-1); cursor: text;
-}
+.du-calendar-box { gap: var(--du-space-1); }
 .du-calendar-box-icon { display: grid; color: var(--du-faint); margin-inline-end: var(--du-space-half); }
 .du-calendar-box-end { display: flex; align-items: center; margin-inline-start: auto; }
 .du-calendar-box-button { display: grid; place-items: center; width: var(--du-control-xs); height: var(--du-control-xs); border-radius: var(--du-radius-xs); color: var(--du-subtle); }

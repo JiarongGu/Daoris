@@ -55,7 +55,7 @@ interface Inner {
 const State = createContext<OutputsState | null>(null);
 const Parts = createContext<Inner | null>(null);
 
-const lost = "产出组件要放在 OutputsProvider 里面。";
+const lost = "Outputs need an OutputsProvider around them";
 export function useOutputs(): OutputsState {
   const state = use(State);
   if (!state) throw new Error(lost);

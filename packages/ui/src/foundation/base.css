@@ -1,142 +1,144 @@
 @import "./tokens.css";
 
-/*
-  基础样式：清掉浏览器自带的边距和按钮样子，定焦点的样子。选择器全部包在 :where() 里，权重为零，任何组件的一个类名都能盖过它。
-  整个库只在这里清一次，各组不再各清各的。
-*/
-:where(:root, [data-theme]) {
-  background-color: var(--du-bg);
-  color: var(--du-ink);
-  font-family: var(--du-font);
-  font-size: var(--du-text-md);
-  font-weight: var(--du-weight-normal);
-  line-height: var(--du-leading);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-synthesis: weight;
-  accent-color: var(--du-accent);
-}
+@layer du-atoms {
+  /*
+    基础样式：清掉浏览器自带的边距和按钮样子，定焦点的样子。选择器全部包在 :where() 里，权重为零，任何组件的一个类名都能盖过它。
+    整个库只在这里清一次，各组不再各清各的。
+  */
+  :where(:root, [data-theme]) {
+    background-color: var(--du-bg);
+    color: var(--du-ink);
+    font-family: var(--du-font);
+    font-size: var(--du-text-md);
+    font-weight: var(--du-weight-normal);
+    line-height: var(--du-leading);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-synthesis: weight;
+    accent-color: var(--du-accent);
+  }
 
-:where(*, *::before, *::after) {
-  box-sizing: border-box;
-}
+  :where(*, *::before, *::after) {
+    box-sizing: border-box;
+  }
 
-:where(body, h1, h2, h3, h4, h5, h6, p, ul, ol, menu, dl, dd, figure, blockquote, pre, fieldset, legend) {
-  margin: 0;
-  padding: 0;
-}
+  :where(body, h1, h2, h3, h4, h5, h6, p, ul, ol, menu, dl, dd, figure, blockquote, pre, fieldset, legend) {
+    margin: 0;
+    padding: 0;
+  }
 
-:where(h1, h2, h3, h4, h5, h6) {
-  font-size: inherit;
-  font-weight: var(--du-weight-strong);
-  line-height: var(--du-leading-tight);
-}
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: var(--du-weight-strong);
+    line-height: var(--du-leading-tight);
+  }
 
-:where(ul, ol, menu) {
-  list-style: none;
-}
+  :where(ul, ol, menu) {
+    list-style: none;
+  }
 
-:where(fieldset) {
-  min-width: 0;
-  border: 0;
-}
+  :where(fieldset) {
+    min-width: 0;
+    border: 0;
+  }
 
-:where(small) {
-  font-size: var(--du-text-xs);
-}
+  :where(small) {
+    font-size: var(--du-text-xs);
+  }
 
-:where(b, strong) {
-  font-weight: var(--du-weight-strong);
-}
+  :where(b, strong) {
+    font-weight: var(--du-weight-strong);
+  }
 
-:where(ins, del) {
-  text-decoration: none;
-}
+  :where(ins, del) {
+    text-decoration: none;
+  }
 
-:where(button, input, textarea, select) {
-  margin: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-}
+  :where(button, input, textarea, select) {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
 
-:where(button) {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
+  :where(button) {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-:where(button, input, textarea, select):disabled {
-  cursor: not-allowed;
-}
+  :where(button, input, textarea, select):disabled {
+    cursor: not-allowed;
+  }
 
-:where(a) {
-  color: var(--du-accent-ink);
-  text-underline-offset: 3px;
-}
+  :where(a) {
+    color: var(--du-accent-ink);
+    text-underline-offset: 3px;
+  }
 
-:where(img, svg, video, canvas) {
-  max-width: 100%;
-}
+  :where(img, svg, video, canvas) {
+    max-width: 100%;
+  }
 
-:where(svg) {
-  flex: none;
-}
+  :where(svg) {
+    flex: none;
+  }
 
-:where(a, button, summary, input, [tabindex]):focus-visible {
-  outline: 2px solid var(--du-accent);
-  outline-offset: 1px;
-}
+  :where(a, button, summary, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--du-accent);
+    outline-offset: 1px;
+  }
 
-:where(:root) ::selection {
-  background-color: color-mix(in srgb, var(--du-accent) 26%, transparent);
-}
+  :where(:root) ::selection {
+    background-color: color-mix(in srgb, var(--du-accent) 26%, transparent);
+  }
 
-:where(*) {
-  scrollbar-color: var(--du-line-strong) transparent;
-  scrollbar-width: thin;
-}
+  :where(*) {
+    scrollbar-color: var(--du-line-strong) transparent;
+    scrollbar-width: thin;
+  }
 
-/* 日夜切换的一瞬间关掉所有过渡，免得每个控件各自慢慢变色 */
-:where([data-theme-switching]) :where(*, *::before, *::after) {
-  transition: none !important;
-}
+  /* 日夜切换的一瞬间关掉所有过渡，免得每个控件各自慢慢变色 */
+  :where([data-theme-switching]) :where(*, *::before, *::after) {
+    transition: none !important;
+  }
 
-.du-foundation-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  border: 0;
-  white-space: nowrap;
-}
+  .du-foundation-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
 
-/* 跳到正文：平时看不见，键盘走到时出现 */
-.du-foundation-skip:not(:focus-visible) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
+  /* 跳到正文：平时看不见，键盘走到时出现 */
+  .du-foundation-skip:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 
-.du-foundation-skip:focus-visible {
-  position: fixed;
-  z-index: var(--du-z-hint);
-  top: var(--du-space-3);
-  left: var(--du-space-3);
-  padding: var(--du-space-2) var(--du-space-4);
-  border-radius: var(--du-radius);
-  outline: none;
-  background-color: var(--du-raised);
-  box-shadow: var(--du-focus), var(--du-shadow-2);
-  color: var(--du-ink);
-  text-decoration: none;
+  .du-foundation-skip:focus-visible {
+    position: fixed;
+    z-index: var(--du-z-hint);
+    top: var(--du-space-3);
+    left: var(--du-space-3);
+    padding: var(--du-space-2) var(--du-space-4);
+    border-radius: var(--du-radius);
+    outline: none;
+    background-color: var(--du-raised);
+    box-shadow: var(--du-focus), var(--du-shadow-2);
+    color: var(--du-ink);
+    text-decoration: none;
+  }
 }

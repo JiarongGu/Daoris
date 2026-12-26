@@ -4,6 +4,7 @@ import { cx, Icon, renderIcon } from "./base.ts";
 import { simplify, smoothPath, unionRects } from "./geometry.ts";
 import { InlineText } from "./inline.tsx";
 import type { CanvasNodeKind, CanvasNodeKinds, CanvasNodeProps, CanvasTone, NewCanvasNode, Point } from "./types.ts";
+import { useCanvasWords } from "./words.ts";
 import "./canvas.css";
 
 export interface CardData {
@@ -21,12 +22,13 @@ export interface CardData {
 const stateIcons = { waiting: "circleDashed", busy: "circleHalf", done: "success", problem: "alert" } as const;
 
 function CardNode({ node, editing, update, finishEditing }: CanvasNodeProps<CardData>) {
+  const w = useCanvasWords();
   const { title, description, icon, tone = "neutral", meta, state, stateText } = node.data;
   return (
     <div className="du-canvas-card" data-tone={tone}>
       <div className="du-canvas-card-head">
         {icon && <span className="du-canvas-card-icon">{renderIcon(icon, "md")}</span>}
-        <InlineText className="du-canvas-card-title" value={title} editing={editing} label="标题" placeholder="写个标题"
+        <InlineText className="du-canvas-card-title" value={title} editing={editing} label={w.title} placeholder={w.writeTitle}
           onCommit={(text) => update({ title: text.trim() })} onFinish={finishEditing} />
       </div>
       {description && <p className="du-canvas-card-description">{description}</p>}
@@ -35,7 +37,7 @@ function CardNode({ node, editing, update, finishEditing }: CanvasNodeProps<Card
           {state && (
             <span className="du-canvas-card-state" data-state={state}>
               <Icon name={stateIcons[state]} size="sm" />
-              {stateText ?? { waiting: "未开始", busy: "进行中", done: "已完成", problem: "遇到问题" }[state]}
+              {stateText ?? w.states[state]}
             </span>
           )}
           {meta && <span className="du-canvas-card-meta">{meta}</span>}
@@ -52,10 +54,10 @@ export interface NoteData {
 }
 
 function NoteNode({ node, selected, editing, update, finishEditing }: CanvasNodeProps<NoteData>) {
-  const { text, author, tone = "sand" } = node.data;
+  const { text, author, tone = "sand" } = node.data, w = useCanvasWords();
   return (
     <div className="du-canvas-note" data-tone={tone} data-canvas-scroll={selected && node.height !== undefined ? "" : undefined}>
-      <InlineText value={text} editing={editing} multiline label="便签" placeholder="写点什么"
+      <InlineText value={text} editing={editing} multiline label={w.kinds.note} placeholder={w.writeNote}
         onCommit={(next) => update({ text: next })} onFinish={finishEditing} />
       {author && <span className="du-canvas-note-author">{author}</span>}
     </div>
@@ -69,10 +71,10 @@ export interface TextData {
 }
 
 function TextNode({ node, editing, update, finishEditing }: CanvasNodeProps<TextData>) {
-  const { text, size = "body", tone } = node.data;
+  const { text, size = "body", tone } = node.data, w = useCanvasWords();
   return (
     <div className="du-canvas-words" data-size={size} data-tone={tone}>
-      <InlineText value={text} editing={editing} multiline={size === "body"} label="文字" placeholder="写点什么"
+      <InlineText value={text} editing={editing} multiline={size === "body"} label={w.kinds.text} placeholder={w.writeNote}
         onCommit={(next) => update({ text: next })} onFinish={finishEditing} />
     </div>
   );
@@ -87,7 +89,7 @@ export interface ShapeData {
 const shapeSize = { width: 148, height: 84 };
 
 function ShapeNode({ node, editing, update, finishEditing }: CanvasNodeProps<ShapeData>) {
-  const { text = "", shape, tone = "neutral" } = node.data;
+  const { text = "", shape, tone = "neutral" } = node.data, w = useCanvasWords();
   const width = node.width ?? shapeSize.width;
   const height = node.height ?? shapeSize.height;
   const inset = 1;
@@ -101,7 +103,7 @@ function ShapeNode({ node, editing, update, finishEditing }: CanvasNodeProps<Sha
         )}
       </svg>
       <div className="du-canvas-shape-words">
-        <InlineText value={text} editing={editing} label="图形文字"
+        <InlineText value={text} editing={editing} label={w.shapeText}
           onCommit={(next) => update({ text: next })} onFinish={finishEditing} />
       </div>
     </div>
@@ -114,10 +116,10 @@ export interface FrameData {
 }
 
 function FrameNode({ node, editing, update, finishEditing }: CanvasNodeProps<FrameData>) {
-  const { title, tone = "neutral" } = node.data;
+  const { title, tone = "neutral" } = node.data, w = useCanvasWords();
   return (
     <div className="du-canvas-frame" data-tone={tone}>
-      <InlineText className="du-canvas-frame-title" value={title} editing={editing} label="分区名称" placeholder="分区"
+      <InlineText className="du-canvas-frame-title" value={title} editing={editing} label={w.frameTitle} placeholder={w.kinds.frame}
         onCommit={(text) => update({ title: text.trim() })} onFinish={finishEditing} />
     </div>
   );
@@ -131,13 +133,13 @@ export interface ImageData {
 }
 
 function ImageNode({ node }: CanvasNodeProps<ImageData>) {
-  const { src, alt, caption } = node.data;
+  const { src, alt, caption } = node.data, w = useCanvasWords();
   const [seen, setSeen] = useState<{ src: string; result: "ready" | "failed" } | null>(null);
   const result = seen?.src === src ? seen.result : "loading";
   return (
     <figure className="du-canvas-image" data-state={result}>
       {result === "failed" ? (
-        <span className="du-canvas-image-failed"><Icon name="image" size="lg" />图片没有载入</span>
+        <span className="du-canvas-image-failed"><Icon name="image" size="lg" />{w.imageFailed}</span>
       ) : (
         <img src={src} alt={alt} draggable={false}
           onLoad={() => setSeen({ src, result: "ready" })} onError={() => setSeen({ src, result: "failed" })} />
@@ -177,7 +179,6 @@ export function inkFromPoints(points: readonly Point[], tone: CanvasTone = "acce
   const height = bounds.height + inkPad * 2;
   return {
     type: "ink",
-    label: "手绘",
     x: bounds.x - inkPad,
     y: bounds.y - inkPad,
     width,
@@ -192,32 +193,32 @@ export function inkFromPoints(points: readonly Point[], tone: CanvasTone = "acce
 }
 
 export const cardKind: CanvasNodeKind<CardData> = {
-  component: CardNode, label: "卡片", resize: "width", editable: true, tones: true,
+  component: CardNode, label: (w) => w.kinds.card, resize: "width", editable: true, tones: true,
   minSize: { width: 140, height: 44 }, defaultSize: { width: 220, height: 84 },
 };
 export const noteKind: CanvasNodeKind<NoteData> = {
-  component: NoteNode, label: "便签", resize: "both", editable: true, tones: true,
+  component: NoteNode, label: (w) => w.kinds.note, resize: "both", editable: true, tones: true,
   minSize: { width: 100, height: 64 }, defaultSize: { width: 180, height: 120 },
 };
 export const textKind: CanvasNodeKind<TextData> = {
-  component: TextNode, label: "文字", resize: "width", editable: true, tones: true, connectable: false,
+  component: TextNode, label: (w) => w.kinds.text, resize: "width", editable: true, tones: true, connectable: false,
   minSize: { width: 48, height: 24 }, defaultSize: { width: 120, height: 28 },
   isEmpty: (data) => !data.text.trim(),
 };
 export const shapeKind: CanvasNodeKind<ShapeData> = {
-  component: ShapeNode, label: "图形", resize: "both", editable: true, tones: true,
+  component: ShapeNode, label: (w) => w.kinds.shape, resize: "both", editable: true, tones: true,
   minSize: { width: 48, height: 36 }, defaultSize: shapeSize,
 };
 export const frameKind: CanvasNodeKind<FrameData> = {
-  component: FrameNode, label: "分区", container: true, resize: "both", editable: true, tones: true, connectable: false,
+  component: FrameNode, label: (w) => w.kinds.frame, container: true, resize: "both", editable: true, tones: true, connectable: false,
   minSize: { width: 160, height: 120 }, defaultSize: { width: 420, height: 280 },
 };
 export const imageKind: CanvasNodeKind<ImageData> = {
-  component: ImageNode, label: "图片", resize: "both", keepRatio: true,
+  component: ImageNode, label: (w) => w.kinds.image, resize: "both", keepRatio: true,
   minSize: { width: 64, height: 48 }, defaultSize: { width: 240, height: 160 },
 };
 export const inkKind: CanvasNodeKind<InkData> = {
-  component: InkNode, label: "手绘", resize: "both", tones: true, connectable: false,
+  component: InkNode, label: (w) => w.kinds.ink, resize: "both", tones: true, connectable: false,
   minSize: { width: 12, height: 12 }, defaultSize: { width: 80, height: 80 },
 };
 
@@ -226,5 +227,5 @@ export const standardKinds: CanvasNodeKinds = {
 };
 
 export function UnknownNode({ type }: { type: string }) {
-  return <div className={cx("du-canvas-card", "du-canvas-unknown")}><Icon name="help" size="md" />没有“{type}”这种节点的画法</div>;
+  return <div className={cx("du-canvas-card", "du-canvas-unknown")}><Icon name="help" size="md" />{useCanvasWords().unknownKind(type)}</div>;
 }

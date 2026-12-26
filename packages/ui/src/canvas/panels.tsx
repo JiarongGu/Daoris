@@ -6,7 +6,7 @@ import { updateEdges, updateNodeData } from "./document.ts";
 import { clamp, containsPoint, inflate, toScreen, unionRects, visibleRect } from "./geometry.ts";
 import { CanvasIcon, type CanvasIconName } from "./icons.tsx";
 import { StripRule, ToolButton, ToolStrip } from "./strip.tsx";
-import { canvasShortcuts, type CanvasShortcut } from "./text.ts";
+import { canvasShortcuts, labelIn, type CanvasShortcut } from "./words.ts";
 import type { AlignHow, CanvasEdge, CanvasTone, EdgeShape, Point, Rect, Size } from "./types.ts";
 import "./canvas.css";
 
@@ -43,7 +43,7 @@ export function CanvasToolbar({ orientation = "horizontal", size = "regular", sh
         return (
           <Fragment key={item.id}>
             {index > 0 && item.group !== tools[index - 1].group && <StripRule />}
-            <ToolButton icon={item.icon} label={active && toolStays ? `${item.label}，${text.toolStays}` : item.label} shortcut={item.shortcut}
+            <ToolButton icon={item.icon} label={[labelIn(item.label, text), active && toolStays && text.toolStays].filter(Boolean).join(" · ")} shortcut={item.shortcut}
               pressed={active} stays={active && toolStays} onPress={() => actions.setTool(item.id)}
               onDoublePress={item.behavior === "select" || item.behavior === "pan" ? undefined : () => actions.setTool(item.id, true)} />
           </Fragment>
@@ -414,7 +414,7 @@ export function CanvasFinder({ wordsOf, limit = 8 }: CanvasFinderProps) {
   const found = open && wanted ? [...nodes.values()].flatMap((node) => {
     if (node.hidden) return [];
     const name = nameOf(node, kinds, text);
-    return `${name}\n${wordsOf?.(node.id) ?? ""}`.toLocaleLowerCase().includes(wanted) ? [{ id: node.id, name, kind: kinds[node.type]?.label }] : [];
+    return `${name}\n${wordsOf?.(node.id) ?? ""}`.toLocaleLowerCase().includes(wanted) ? [{ id: node.id, name, kind: labelIn(kinds[node.type]?.label ?? text.node, text) }] : [];
   }) : [];
   const shown = found.slice(0, limit);
   const active = shown[Math.min(at, shown.length - 1)];
@@ -482,8 +482,8 @@ export interface CanvasHelpProps {
 }
 
 /** 快捷键一览。画布里按 ? 打开。 */
-export function CanvasHelp({ groups = canvasShortcuts }: CanvasHelpProps) {
-  const { root, text } = useCanvas();
+export function CanvasHelp({ groups: own }: CanvasHelpProps) {
+  const { root, text } = useCanvas(), groups = own ?? canvasShortcuts(text);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const panel = useId();

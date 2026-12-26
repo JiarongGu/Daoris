@@ -4,7 +4,7 @@ import { Person as NameLine } from "../foundation/person.tsx";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge, Tag } from "../foundation/status.tsx";
-import type { Person, Presence } from "./types.ts";
+import type { Person } from "./types.ts";
 import { cx, hueOf } from "./internal/util.ts";
 import { Avatar as FaceAvatar, AvatarGroup } from "../foundation/avatar.tsx";
 import { Floating } from "./internal/Floating.tsx";

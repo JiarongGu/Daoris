@@ -4,9 +4,9 @@ import { Badge } from "../../foundation/status.tsx";
 import { Button, IconButton } from "../../foundation/button.tsx";
 import { useLatest } from "../../foundation/hooks.ts";
 import { Icon, type IconName } from "../../foundation/icon.tsx";
-import { cx, isComposing } from "../../foundation/utils.ts";
+import { cx, isComposing, reasonOf } from "../../foundation/utils.ts";
 import { useWords } from "../../foundation/words.tsx";
-import { reasonOf, useTask } from "../core/hooks.ts";
+import { useTask } from "../core/hooks.ts";
 import { groupBy } from "../core/text.ts";
 import { daysApart, monthLabel, toTime } from "../core/time.ts";
 import type { Awaitable, RootProps } from "../core/types.ts";
@@ -165,10 +165,10 @@ export function RecallSearch({ onSearch, onOpen, onUse, acrossProjects, defaultQ
         setFound({ query: text, hits: hits ?? [] });
         setAt(0);
         setState({ busy: false });
-      }, (error: unknown) => { if (!control.signal.aborted) setState({ busy: false, error: reasonOf(error) }); });
+      }, (error: unknown) => { if (!control.signal.aborted) setState({ busy: false, error: reasonOf(error, common.notDone) }); });
     }, 220);
     return () => { clearTimeout(timer); control.abort(); };
-  }, [query, everywhere, again, search]);
+  }, [query, everywhere, again, search, common.notDone]);
 
   const hits = found?.hits ?? [];
   const kinds = [...new Set(hits.map((hit) => hit.kind))];

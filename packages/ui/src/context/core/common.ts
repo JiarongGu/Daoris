@@ -45,6 +45,7 @@ export const common = {
   copy: "复制",
   details: "详情",
   readOnly: "只读",
+  notDone: "没有完成，请再试一次",
   scope: {
     everywhere: "所有项目", project: "这个项目", role: "这个角色", task: "这件任务", conversation: "这次对话", path: "部分文件",
   } satisfies Record<ScopeKind, string> as Record<ScopeKind, string>,

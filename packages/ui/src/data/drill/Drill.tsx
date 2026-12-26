@@ -39,7 +39,7 @@ export function useDrill<State = unknown>({ root, trail: given, onTrailChange }:
 /** 在 DrillStage 里面任何一层，直接拿到进出的动作。 */
 export function useDrillStage<State = unknown>(): Drill<State> {
   const drill = use(DrillContext);
-  if (!drill) throw new Error("useDrillStage 要在 DrillStage 里面用");
+  if (!drill) throw new Error("useDrillStage needs a DrillStage around it");
   return drill as Drill<State>;
 }
 

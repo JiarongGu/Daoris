@@ -48,8 +48,6 @@
 
 /* ---------- 输入框的外壳 ---------- */
 
-.du-forms-frame { display: flex; align-items: center; gap: var(--du-space-1h); cursor: text; }
-
 .du-forms-search:not(.is-block) { max-width: 320px; }
 
 .du-forms-frame.is-disabled :is(.du-forms-slot, .du-forms-unit, .du-forms-affix) { color: var(--du-disabled); }

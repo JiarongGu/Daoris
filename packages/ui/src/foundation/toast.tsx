@@ -103,7 +103,7 @@ const ToastContext = createContext<ToastController | undefined>(undefined);
 
 export function useToast(): ToastController {
   const controller = use(ToastContext);
-  if (!controller) throw new Error("useToast 要放在 ToastProvider 里面");
+  if (!controller) throw new Error("useToast needs a ToastProvider around it");
   return controller;
 }
 

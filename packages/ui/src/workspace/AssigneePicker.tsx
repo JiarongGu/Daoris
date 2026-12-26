@@ -141,7 +141,7 @@ export function AssigneePicker({
       <button
         ref={trigger}
         type="button"
-        className={cx("du-workspace-root", "du-workspace-assignee", appearance === "field" && "du-foundation-field")}
+        className={cx("du-workspace-assignee", appearance === "field" ? "du-foundation-field" : "du-workspace-root")}
         data-appearance={appearance}
         data-size={size}
         data-tone={invalid ? "danger" : undefined}

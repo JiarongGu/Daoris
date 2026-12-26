@@ -1,116 +1,118 @@
-:is(.du-foundation-avatar, .du-foundation-avatars) { --_px: 32px; }
-:is(.du-foundation-avatar, .du-foundation-avatars)[data-size="xs"] { --_px: 20px; }
-:is(.du-foundation-avatar, .du-foundation-avatars)[data-size="sm"] { --_px: 24px; }
-:is(.du-foundation-avatar, .du-foundation-avatars)[data-size="lg"] { --_px: 40px; }
-:is(.du-foundation-avatar, .du-foundation-avatars)[data-size="xl"] { --_px: 56px; }
+@layer du-atoms {
+  :is(.du-foundation-avatar, .du-foundation-avatars) { --_px: 32px; }
+  :is(.du-foundation-avatar, .du-foundation-avatars)[data-size="xs"] { --_px: 20px; }
+  :is(.du-foundation-avatar, .du-foundation-avatars)[data-size="sm"] { --_px: 24px; }
+  :is(.du-foundation-avatar, .du-foundation-avatars)[data-size="lg"] { --_px: 40px; }
+  :is(.du-foundation-avatar, .du-foundation-avatars)[data-size="xl"] { --_px: 56px; }
 
-.du-foundation-avatar {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: var(--_px);
-  height: var(--_px);
-  border-radius: var(--du-radius-full);
-  vertical-align: middle;
-}
+  .du-foundation-avatar {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: var(--_px);
+    height: var(--_px);
+    border-radius: var(--du-radius-full);
+    vertical-align: middle;
+  }
 
-.du-foundation-avatar-square { border-radius: 28%; }
+  .du-foundation-avatar-square { border-radius: 28%; }
 
-.du-foundation-avatar-face {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: inherit;
-  background-color: var(--_soft);
-  color: var(--_tint);
-  user-select: none;
-}
+  .du-foundation-avatar-face {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background-color: var(--_soft);
+    color: var(--_tint);
+    user-select: none;
+  }
 
-.du-foundation-avatar-face > img { width: 100%; height: 100%; object-fit: cover; }
+  .du-foundation-avatar-face > img { width: 100%; height: 100%; object-fit: cover; }
 
-.du-foundation-avatar-face > .du-foundation-icon { width: 56%; height: 56%; }
+  .du-foundation-avatar-face > .du-foundation-icon { width: 56%; height: 56%; }
 
-.du-foundation-avatar-letters {
-  font-size: calc(var(--_px) * 0.44);
-  font-weight: var(--du-weight-strong);
-  letter-spacing: -0.01em;
-  line-height: 1;
-}
+  .du-foundation-avatar-letters {
+    font-size: calc(var(--_px) * 0.44);
+    font-weight: var(--du-weight-strong);
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
 
-.du-foundation-avatar-letters[data-count="2"] { font-size: calc(var(--_px) * 0.34); letter-spacing: 0; }
+  .du-foundation-avatar-letters[data-count="2"] { font-size: calc(var(--_px) * 0.34); letter-spacing: 0; }
 
-.du-foundation-avatar-presence {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: max(7px, calc(var(--_px) * 0.27));
-  height: max(7px, calc(var(--_px) * 0.27));
-  border-radius: var(--du-radius-full);
-  box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg));
-}
+  .du-foundation-avatar-presence {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: max(7px, calc(var(--_px) * 0.27));
+    height: max(7px, calc(var(--_px) * 0.27));
+    border-radius: var(--du-radius-full);
+    box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg));
+  }
 
-.du-foundation-avatar-square > .du-foundation-avatar-presence { right: -2px; bottom: -2px; }
-.du-foundation-avatar-online { background-color: var(--du-success); }
-.du-foundation-avatar-busy { background-color: var(--du-danger); }
-.du-foundation-avatar-away { background-color: var(--du-bg); outline: 2px solid var(--du-warning); outline-offset: -2px; }
-.du-foundation-avatar-offline { background-color: var(--du-bg); outline: 2px solid var(--du-faint); outline-offset: -2px; }
+  .du-foundation-avatar-square > .du-foundation-avatar-presence { right: -2px; bottom: -2px; }
+  .du-foundation-avatar-online { background-color: var(--du-success); }
+  .du-foundation-avatar-busy { background-color: var(--du-danger); }
+  .du-foundation-avatar-away { background-color: var(--du-bg); outline: 2px solid var(--du-warning); outline-offset: -2px; }
+  .du-foundation-avatar-offline { background-color: var(--du-bg); outline: 2px solid var(--du-faint); outline-offset: -2px; }
 
-.du-foundation-avatar-badge {
-  position: absolute;
-  right: -20%;
-  bottom: -20%;
-  display: grid;
-  place-items: center;
-  padding: 1px;
-  border-radius: var(--du-radius-full);
-  background-color: var(--du-behind, var(--du-bg));
-}
+  .du-foundation-avatar-badge {
+    position: absolute;
+    right: -20%;
+    bottom: -20%;
+    display: grid;
+    place-items: center;
+    padding: 1px;
+    border-radius: var(--du-radius-full);
+    background-color: var(--du-behind, var(--du-bg));
+  }
 
-.du-foundation-avatar-orbit {
-  position: absolute;
-  inset: -3px;
-  width: calc(100% + 6px);
-  max-width: none;
-  height: calc(100% + 6px);
-  overflow: visible;
-  fill: none;
-  stroke: var(--du-accent);
-  stroke-dasharray: 26 74;
-  stroke-linecap: round;
-  stroke-width: 1.8;
-  animation: du-foundation-orbit 1.6s linear infinite;
-}
+  .du-foundation-avatar-orbit {
+    position: absolute;
+    inset: -3px;
+    width: calc(100% + 6px);
+    max-width: none;
+    height: calc(100% + 6px);
+    overflow: visible;
+    fill: none;
+    stroke: var(--du-accent);
+    stroke-dasharray: 26 74;
+    stroke-linecap: round;
+    stroke-width: 1.8;
+    animation: du-foundation-orbit 1.6s linear infinite;
+  }
 
-@keyframes du-foundation-orbit { to { stroke-dashoffset: -100; } }
+  @keyframes du-foundation-orbit { to { stroke-dashoffset: -100; } }
 
-.du-foundation-avatars { display: inline-flex; align-items: center; }
+  .du-foundation-avatars { display: inline-flex; align-items: center; }
 
-.du-foundation-avatars > * + * { margin-inline-start: calc(var(--_px) * -0.26); }
-.du-foundation-avatars > .du-foundation-avatar { box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg)); transition: transform var(--du-fast) var(--du-ease); }
-.du-foundation-avatars > .du-foundation-avatar:hover { z-index: 1; transform: translateY(-2px); }
+  .du-foundation-avatars > * + * { margin-inline-start: calc(var(--_px) * -0.26); }
+  .du-foundation-avatars > .du-foundation-avatar { box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg)); transition: transform var(--du-fast) var(--du-ease); }
+  .du-foundation-avatars > .du-foundation-avatar:hover { z-index: 1; transform: translateY(-2px); }
 
-.du-foundation-avatar-more {
-  display: inline-grid;
-  z-index: 0;
-  place-items: center;
-  min-width: var(--_px);
-  height: var(--_px);
-  padding-inline: var(--du-space-1);
-  border-radius: var(--du-radius-full);
-  background-color: var(--du-muted);
-  box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg));
-  color: var(--du-subtle);
-  font-size: var(--du-text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--du-weight-medium);
-}
+  .du-foundation-avatar-more {
+    display: inline-grid;
+    z-index: 0;
+    place-items: center;
+    min-width: var(--_px);
+    height: var(--_px);
+    padding-inline: var(--du-space-1);
+    border-radius: var(--du-radius-full);
+    background-color: var(--du-muted);
+    box-shadow: 0 0 0 2px var(--du-behind, var(--du-bg));
+    color: var(--du-subtle);
+    font-size: var(--du-text-2xs);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--du-weight-medium);
+  }
 
-button.du-foundation-avatar-more { border: 0; cursor: pointer; font-family: inherit; }
-button.du-foundation-avatar-more:is(:hover, [aria-expanded="true"]) { color: var(--du-ink); }
-button.du-foundation-avatar-more:focus-visible { z-index: 1; outline: 2px solid var(--du-accent); outline-offset: 2px; }
+  button.du-foundation-avatar-more { border: 0; cursor: pointer; font-family: inherit; }
+  button.du-foundation-avatar-more:is(:hover, [aria-expanded="true"]) { color: var(--du-ink); }
+  button.du-foundation-avatar-more:focus-visible { z-index: 1; outline: 2px solid var(--du-accent); outline-offset: 2px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .du-foundation-avatar-orbit { stroke-dasharray: none; animation: var(--du-motion-breathe); }
+  @media (prefers-reduced-motion: reduce) {
+    .du-foundation-avatar-orbit { stroke-dasharray: none; animation: var(--du-motion-breathe); }
+  }
 }

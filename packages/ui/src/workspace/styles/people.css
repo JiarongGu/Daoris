@@ -64,35 +64,17 @@
 }
 
 /* ---------- 指派触发 ---------- */
-.du-workspace-assignee {
+/* 整行的那种就是一个输入框，样子由 du-foundation-field 画 */
+.du-workspace-assignee:not(.du-foundation-field) {
   display: inline-flex;
   align-items: center;
   gap: var(--du-space-1h);
   max-inline-size: 100%;
   min-inline-size: 0;
-  padding: 0;
-  border: 1px solid transparent;
   border-radius: var(--du-radius-sm);
-  background: none;
   font-size: var(--du-text-sm);
   line-height: var(--du-leading-tight);
-  transition: background-color var(--du-fast) var(--du-ease), border-color var(--du-fast) var(--du-ease);
 }
-
-button.du-workspace-assignee {
-  cursor: pointer;
-}
-
-.du-workspace-assignee[data-appearance="field"] {
-  inline-size: 100%;
-  min-block-size: var(--du-control-md);
-  padding-inline: var(--du-space-2);
-  border-color: var(--du-line-strong);
-  background: var(--du-surface);
-}
-
-.du-workspace-assignee[data-appearance="field"][data-size="sm"] { min-block-size: var(--du-control-sm); }
-.du-workspace-assignee[data-appearance="field"][data-size="lg"] { min-block-size: var(--du-control-lg); font-size: var(--du-text-md); }
 
 .du-workspace-assignee[data-appearance="chip"] {
   min-block-size: var(--du-control-sm);
@@ -101,30 +83,9 @@ button.du-workspace-assignee {
   background: var(--du-muted);
 }
 
-.du-workspace-assignee[data-appearance="avatar"] {
-  border-radius: var(--du-radius-full);
-}
-
-button.du-workspace-assignee:is([data-appearance="field"], [data-appearance="chip"]):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--du-ink) 5%, var(--du-surface));
-}
-
-button.du-workspace-assignee:focus-visible {
-  outline: 2px solid var(--du-accent);
-}
-
-.du-workspace-assignee[aria-expanded="true"][data-appearance="field"] {
-  border-color: var(--du-accent);
-}
-
-.du-workspace-assignee[data-invalid] {
-  border-color: var(--du-danger);
-}
-
-.du-workspace-assignee:disabled {
-  color: var(--du-disabled);
-  cursor: not-allowed;
-}
+.du-workspace-assignee[data-appearance="chip"]:hover:not(:disabled) { background: color-mix(in srgb, var(--du-ink) 5%, var(--du-muted)); }
+.du-workspace-assignee[data-appearance="avatar"] { border-radius: var(--du-radius-full); }
+.du-workspace-assignee:disabled { color: var(--du-disabled); }
 
 .du-workspace-assignee-arrow {
   margin-inline-start: auto;
