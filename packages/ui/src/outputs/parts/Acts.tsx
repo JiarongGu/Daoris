@@ -19,7 +19,7 @@ export function useOutputActs(item: OutputItem) {
   const { onReveal, onSave, onStop, onRetry, onQuote, onOpenPlace, menu } = handlers;
   const ready = item.state === "done" || item.state === "stopped";
   const can = {
-    reveal: !!onReveal, save: !!onSave && ready, stop: !!onStop && isLive(item), retry: !!onRetry && isSettled(item) && item.state !== "done", quote: !!onQuote && isSettled(item) && item.state !== "gone",
+    reveal: !!onReveal, save: !!onSave && ready, stop: !!onStop && isLive(item) && item.stoppable !== false, retry: !!onRetry && isSettled(item) && item.state !== "done", quote: !!onQuote && isSettled(item) && item.state !== "gone",
     place: !!onOpenPlace && !!item.place && item.state !== "gone",
   };
   const run = {

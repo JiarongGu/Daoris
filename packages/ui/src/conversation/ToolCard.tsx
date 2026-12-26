@@ -4,6 +4,7 @@ import { memo, useEffect, useId, useState, type ReactNode } from "react";
 import { type IconName, Icon } from "../foundation/Icon.tsx";
 import { IconButton, CopyButton } from "../foundation/Button.tsx";
 import { useAction, useSize } from "./core/hooks";
+import { joinFiles } from "./core/changed";
 import { Part, useFoldable, useLeft } from "./core/Seek";
 import { listOf, valuesOf } from "./core/text";
 import { useRoving } from "../foundation/hooks.ts";
@@ -217,7 +218,8 @@ function touchedIn(calls: readonly ToolCallData[]): Touched[] {
     const { added, removed } = call.delta ?? { added: 0, removed: 0 }, file = found.get(path);
     if (file) { file.calls.push(call); file.added += added; file.removed += removed; } else found.set(path, { path, calls: [call], added, removed });
   }
-  return [...found.values()];
+  // Changed more than once, it counts by what is different in the end.
+  return [...found.values()].map(file => { const net = file.calls.length > 1 && file.calls.every(({ files = 1 }) => files === 1) ? joinFiles(file.calls).changes.find(({ path }) => path === file.path) : undefined; return net ? { ...file, ...net } : file; });
 }
 
 const never = () => false, nameOfFile = (path: string) => `file/${path}`;

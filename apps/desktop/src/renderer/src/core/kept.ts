@@ -3,17 +3,20 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { ConversationListView, ReadingPlace } from "@daoris/ui/conversation";
 import type { SplitLayout } from "@daoris/ui/navigation";
 import type { PromptDraft } from "@daoris/ui/prompt";
+import type { KeptFile } from "./files.ts";
 
 export interface Kept {
   language: "system" | "zh-CN" | "en";
   /** Tells the person when something waits for them and the window is not in front. */
   reminds: boolean;
   drafts: Readonly<Record<string, PromptDraft>>;
+  /** What is to go with them. */
+  files: Readonly<Record<string, readonly KeptFile[]>>;
   places: Readonly<Record<string, ReadingPlace>>;
   /** The list of conversations: how it is put together, and which of its headings are folded. */
   list: ConversationListView;
   folded: Readonly<Record<string, boolean>>;
-  /** Which side stands open, and which groups of the overview are folded. */
+  /** Which side the person keeps open, and which groups of the overview are folded. */
   sidebar: boolean;
   beside: boolean;
   rail: Readonly<Record<string, boolean>>;
@@ -21,7 +24,7 @@ export interface Kept {
 }
 
 const first: Kept = {
-  language: "system", reminds: true, drafts: {}, places: {}, list: { groupBy: "project", sort: "recent", show: "all", projects: [] }, folded: {}, sidebar: true, beside: true, rail: {}, layout: null,
+  language: "system", reminds: true, drafts: {}, files: {}, places: {}, list: { groupBy: "time", sort: "recent", show: "all", projects: [] }, folded: {}, sidebar: true, beside: false, rail: {}, layout: null,
 };
 const held = new Map<keyof Kept, unknown>(), readers = new Set<() => void>();
 

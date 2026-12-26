@@ -30,17 +30,16 @@ export function Side({ list }: { list: RefObject<ConversationListHandle | null> 
   const each = (ids: readonly string[], change: { read?: number; archived?: boolean; pinned?: boolean }) => Promise.all(ids.map(id => call("room.change", { id: Number(id), ...change })));
   const place = ({ project }: { project?: string }) => { setStart({ people: [], project: project ? Number(project) : undefined }); to({ to: "start" }); };
   return <div className="side">
-    <div className="side-brand"><button type="button" onClick={() => to({ to: "home" })}><Mark />{say.name}</button><IconButton icon="search" label={say.nav.search} shortcut="Mod+K" onClick={search} /></div>
+    <div className="side-brand"><button type="button" title={say.nav.home} onClick={() => to({ to: "home" })}><Mark />{say.name}</button><IconButton icon="search" label={say.nav.search} shortcut="Mod+K" onClick={search} /></div>
     <Sidebar label={say.name} className="side-places">
       <ul>
         <SidebarItem icon="edit" label={say.nav.start} current={here("start")} onSelect={() => go({ to: "start" })} />
-        <SidebarItem icon="chat" label={say.nav.assistant} current={here("home")} onSelect={() => { setStart({ people: [] }); go({ to: "home" }); list.current?.showProject(""); }} />
         <SidebarItem icon="bell" label={say.nav.inbox} current={here("inbox")} meta={waiting.length ? <Text tone="warning" weight="medium">{waiting.length}</Text> : undefined} onSelect={() => go({ to: "inbox" })} />
         <SidebarItem icon="person" label={say.nav.members} current={here("members")} onSelect={() => go({ to: "members" })} />
       </ul>
     </Sidebar>
     <ConversationList ref={list} className="side-talks" items={items} current={at.to === "room" ? String(at.room) : undefined} preview="active" showCreateButton={false}
-      projects={[{ id: "", title: say.nav.assistant, icon: "chat" }, ...cast?.projects.map(({ id, name, folder }) => ({ id: String(id), title: name, description: folder })) ?? []]} onOpenProject={openFolder}
+      projects={[...view.groupBy === "project" ? [{ id: "", title: say.find.talks, icon: "chat" as const }] : [], ...cast?.projects.map(({ id, name, folder }) => ({ id: String(id), title: name, description: folder })) ?? []]} onOpenProject={openFolder}
       view={view} onViewChange={setView} closed={folded} onClosedChange={fold} ordered={false} onOpen={(id, { entry }) => to({ to: "room", room: Number(id), entry })} onCreate={place}
       onRename={(id, name) => call("room.change", { id: Number(id), name })} onPin={(id, pinned) => each([id], { pinned })} onArchive={(ids, archived) => each(ids, { archived })}
       onUnread={(ids, unread) => Promise.all(ids.map(id => each([id], { read: unread ? 0 : rooms.find(room => String(room.id) === id)?.last?.seq })))} />

@@ -24,7 +24,7 @@ function Whole({ detail: { calls, certain, shown }, folder }: { detail: Leave; f
   </Stack>;
 }
 
-export function WaitingCard({ wait, more, about, overComposer }: { wait: Waiting; more?: number; about?: ReactNode; overComposer?: boolean }) {
+export function WaitingCard({ wait, more, about, overComposer, drafted }: { wait: Waiting; more?: number; about?: ReactNode; overComposer?: boolean; drafted?: boolean }) {
   const say = useSay(), people = usePeople(), room = useStore(state => state.rooms.find(({ seats }) => seats.some(({ id }) => id === wait.from))), seat = room?.seats.find(({ id }) => id === wait.from), folder = room?.folder ?? "";
   const from = useMemo(() => seat ? people.seat(seat) : { id: String(wait.from), name: wait.name }, [seat, people, wait]), detail = wait.detail as Detail | undefined;
   const answer = (given: { choice?: string; text?: string }) => call("person.answer", { question: wait.seq, ...given });
@@ -37,7 +37,7 @@ export function WaitingCard({ wait, more, about, overComposer }: { wait: Waiting
   };
   // A command is told whole on the card already. What a file would hold is not.
   const more_ = !detail.certain || told?.kind !== "command";
-  return <PermissionRequest permission={permission} waiting={more} about={about} overComposer={overComposer} details={more_ && detail.calls.length > 0 && <Whole detail={detail} folder={folder} />} onAnswer={({ choice, note }) => answer({ choice, text: note })}>
+  return <PermissionRequest permission={permission} waiting={more} about={about} overComposer={overComposer} drafted={drafted} details={more_ && detail.calls.length > 0 && <Whole detail={detail} folder={folder} />} onAnswer={({ choice, note }) => answer({ choice, text: note })}>
     {wait.notes.map(({ name, text }) => <Text key={name} as="p" size="sm"><b>{say.waiting.said(name)}</b> {text}</Text>)}
   </PermissionRequest>;
 }

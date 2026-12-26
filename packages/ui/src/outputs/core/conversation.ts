@@ -2,12 +2,11 @@
   从对话的条目里认出产出：命令、查找、读网页是过程，改过的文件合成一份改动。
   算过的都记在原来的条目上，条目没变就还给同一个对象，长对话里不会反复重画。
 */
+import { filesOf, joinFiles } from "../../conversation/core/changed";
 import { startsTurn } from "../../conversation/core/story";
 import type { ConversationEntry, ToolCallData, ToolOutput } from "../../conversation/types";
 import { zh, type ConversationWords } from "../../conversation/words";
-import { diffText, type FileChange } from "../../developer/core/diff.ts";
-import { parsePatch } from "../../developer/core/patch.ts";
-import type { OutputChange, OutputContent, OutputExtent, OutputItem, OutputKind, OutputPiece, OutputState, OutputTurn } from "../types.ts";
+import type { OutputContent, OutputExtent, OutputItem, OutputKind, OutputPiece, OutputState, OutputTurn } from "../types.ts";
 import { linesOf } from "./facts.ts";
 
 export interface FromConversationOptions {
@@ -28,14 +27,6 @@ const changing = new Set<ToolCallData["kind"]>(["edit", "create", "delete"]);
 const spoiled = new Set<ToolCallData["state"]>(["failed", "stopped", "refused"]);
 
 const outputsIn = ({ output }: ToolCallData): readonly ToolOutput[] => output === undefined ? [] : Array.isArray(output) ? output : [output];
-
-function filesOf(call: ToolCallData): FileChange[] {
-  return outputsIn(call).flatMap((output): FileChange[] => {
-    if (output.type !== "diff") return [];
-    const path = output.path ?? call.target ?? call.id;
-    return output.patch !== undefined ? parsePatch(output.patch, path) : [diffText(output.before ?? null, output.after ?? null, { path })];
-  });
-}
 
 function cut(unit: OutputExtent["unit"], shown: number, missing: number, part: OutputExtent["part"]): OutputExtent | undefined {
   return missing > 0 ? { unit, shown, total: shown + missing, ...(part ? { part } : {}) } : undefined;
@@ -74,30 +65,6 @@ function itemOfCall(call: ToolCallData, at: Place, words: ConversationWords, bac
     ...(call.error ?? (call.state === "refused" ? words.tools.refused : undefined) ? { error: call.error ?? words.tools.refused } : {}),
     ...pieceOfCall(call),
   };
-}
-
-/** 同一个文件改了几次，合成一份，按先后排。 */
-function joinFiles(calls: readonly ToolCallData[]): { files: FileChange[]; changes: OutputChange[]; missing: number } {
-  const files = new Map<string, FileChange>();
-  const changes = new Map<string, OutputChange>();
-  const missing = new Set<string>();
-  for (const call of calls) {
-    const own = filesOf(call);
-    if (!own.length) {
-      const path = call.target ?? call.id, was = changes.get(path);
-      missing.add(path);
-      changes.set(path, { path, added: (was?.added ?? 0) + (call.delta?.added ?? 0), removed: (was?.removed ?? 0) + (call.delta?.removed ?? 0) });
-    }
-    for (const file of own) {
-      const was = files.get(file.path), counted = changes.get(file.path);
-      const hunks = file.hunks.map((hunk) => ({ ...hunk, id: `${call.id}:${hunk.id}` }));
-      // 改了几次就没有唯一的“改前全文”了，去掉它，免得展开出对不上的行。
-      if (was) { const { before: _, after: __, ...rest } = was; files.set(file.path, { ...rest, status: was.status === "added" ? "added" : file.status, hunks: [...was.hunks, ...hunks], additions: was.additions + file.additions, deletions: was.deletions + file.deletions }); }
-      else files.set(file.path, file);
-      changes.set(file.path, { path: file.path, added: (counted?.added ?? 0) + file.additions, removed: (counted?.removed ?? 0) + file.deletions });
-    }
-  }
-  return { files: [...files.values()], changes: [...changes.values()], missing: [...missing].filter((path) => !files.has(path)).length };
 }
 
 function itemOfChanges(calls: readonly { call: ToolCallData; at: Place }[], words: ConversationWords): OutputItem {

@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ConversationStateMark, ParticipantMark, ParticipantStack } from "@daoris/ui/conversation";
 import { Button, Heading, IconButton, Section, Text, Timestamp } from "@daoris/ui/foundation";
 import { List } from "@daoris/ui/navigation";
-import { PlacePicker, PromptComposer, RecipientPicker, type PromptEditorHandle } from "@daoris/ui/prompt";
+import { PlacePicker, RecipientPicker, type PromptEditorHandle } from "@daoris/ui/prompt";
 import { baseName, begin, itemOf, setDraft, useDesk, waitsIn } from "../core/desk.ts";
 import { useKept } from "../core/kept.ts";
 import { usePeople } from "../core/people.ts";
+import { runsOf } from "../core/running.ts";
 import { useStore, type Room } from "../core/store.ts";
 import { useSay } from "../core/words.ts";
+import { Box } from "../parts/Box.tsx";
 import { Directory, useSignIn } from "../parts/Directory.tsx";
 import { Inbox } from "./Inbox.tsx";
 import { Mark } from "../parts/Mark.tsx";
@@ -45,17 +47,20 @@ export function Home({ fresh }: { fresh: boolean }) {
   // Signed in just now, one can go on to say what it is about.
   useEffect(() => { if (ready) editor.current?.focus("end"); }, [ready]);
   const chosen = start.people.flatMap(({ companion, role }) => { const own = cast.companions.find(({ id }) => id === companion), as = cast.roles.find(({ id }) => id === role); return own ? { who: people.companion(own, role) } : as ? { who: people.role(as) } : []; });
+  // Whoever is spoken to first, and with nobody chosen whoever leads.
+  const accounts = useStore(state => state.accounts), signedIn = accounts.find(({ accounts }) => accounts.some(({ needsSignIn }) => !needsSignIn))?.agent, usual = cast.projects.find(({ id }) => id === start.project)?.companions?.[0];
+  const lead = cast.roles.find(({ id }) => id === (start.people[0] ?? usual)?.role) ?? cast.roles[0] ?? (signedIn ? { maker: signedIn } : undefined);
   const folders = [{ id: "", name: say.start.nowhere, description: say.start.nowhereNote, ask: say.start.place }, ...cast.projects.map(({ id, name, folder }) => ({ id: String(id), name, path: folder })),
     ...start.folder ? [{ id: "folder", name: baseName(start.folder), path: start.folder }] : [], ...start.name ? [{ id: "name", name: start.name }] : []];
   return <div className="page">
     <div className="home" data-alone={alone || undefined}>
       <Greeting alone={alone} />
-      <PromptComposer variant="hero" autoFocus editorRef={editor} draft={draft} onDraftChange={draft => setDraft("start", draft)} placeholder={say.start.placeholder} blocked={ready || start.people.length ? undefined : say.start.needAccount}
+      <Box draftId="start" variant="hero" autoFocus editorRef={editor} run={ready && start.people.length < 2 ? runsOf(lead, start.choice) : undefined} choice={start.choice} who={chosen[0]?.who.name ?? (cast.roles[0]?.name || say.team.lead)} onRun={choice => setStart({ ...start, choice })} placeholder={say.start.placeholder} blocked={ready || start.people.length ? undefined : say.start.needAccount}
         end={<RecipientPicker people={chosen} value={chosen.map(({ who }) => who.id)} everyone={say.start.people} browse={() => browse(true)} />}
         footer={<PlacePicker side="bottom" label={say.start.place} folders={folders} folder={start.folder ? "folder" : start.name ? "name" : start.project === undefined ? "" : String(start.project)}
           onFolder={id => { if (id !== "folder" && id !== "name") setStart({ people: start.people, project: id ? Number(id) : undefined }); focus(); }} onOtherFolder={openFolder}
           entry={{ search: say.start.projectName, onCreate: name => { setStart({ people: start.people, name }); focus(); }, createLabel: say.start.newProject, createIcon: "folderPlus" }} />}
-        onSubmit={async ({ text }) => { const room = await begin(text, start, say); setStart({ people: [] }); go({ to: "room", room }); }} />
+        onSend={async (text, files) => { const room = await begin(text, files, start, say); setStart({ people: [] }); go({ to: "room", room }); }} />
       {offers ?? (alone && !draft.length && !start.people.length && <div className="tries">
         <Button variant="ghost" icon="arrowRight" onClick={() => { setDraft("start", [say.start.tries[example]!]); focus(); }}>{say.start.tries[example]}</Button>
         <IconButton icon="refresh" label={say.start.another} onClick={() => another((example + 1) % say.start.tries.length)} />

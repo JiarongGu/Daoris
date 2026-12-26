@@ -10,7 +10,7 @@ const readingWordsZh = {
   /** 来回跳 */
   back: "回到刚才读的地方", toStart: "回到这一答的开头", show: "去看正在做的",
   /** 过程 */
-  trail: "做事的过程", steps: (n: number) => `过程，共 ${n} 步`, thought: (time: string) => `想了 ${time}`, sent: (n: number) => `派出 ${n} 件`, questions: (n: number) => `问了 ${n} 件`, brought: (n: number) => `收到 ${n} 条回复`, over: (time: string) => `历时 ${time}`, foldTrail: "收起过程", step: (n: number) => `第 ${n} 步`, among: (n: number) => `等 ${n} 个文件`, changed: "这段里改过的文件", review: "在旁边看改动",
+  trail: "做事的过程", steps: (n: number) => `过程，共 ${n} 步`, thought: (time: string) => `想了 ${time}`, sent: (n: number) => `派出 ${n} 件`, questions: (n: number) => `问了 ${n} 件`, brought: (n: number) => `收到 ${n} 条回复`, over: (time: string) => `历时 ${time}`, foldTrail: "收起过程", step: (n: number) => `第 ${n} 步`, among: (n: number) => `等 ${n} 个文件`, changed: "这段里改过的文件", review: "看改动",
   /** 长度 */
   letters: (n: number) => `共 ${n.toLocaleString("zh-CN")} 字`, rows: (n: number) => `${n} 行`, results: (n: number) => `${n} 条`,
 };
@@ -24,7 +24,7 @@ const readingWordsEn: ReadingWords = {
   late: "Back to an earlier question", lateOf: n => `Back to ${many(n, "earlier thing")}`, lateSent: "Back to a part handed out earlier", later: "Later answer", toLater: text => `To the later answer: ${text}`, toOrigin: "To what it answers", toReply: "Where the reply was read",
   attached: names => `Attached: ${names}`,
   back: "Back to where you were", toStart: "To the start of this answer", show: "Show what is running",
-  trail: "How it got there", steps: n => many(n, "step"), thought: time => `thought for ${time}`, sent: n => `handed out ${many(n, "part")}`, questions: n => `asked ${many(n, "question")}`, brought: n => `got ${n.toLocaleString("en")} ${n === 1 ? "reply" : "replies"}`, over: time => `over ${time}`, foldTrail: "Hide the steps", step: n => `Step ${n}`, among: n => `and ${many(n - 1, "other file")}`, changed: "Files changed here", review: "Review beside",
+  trail: "How it got there", steps: n => many(n, "step"), thought: time => `thought for ${time}`, sent: n => `handed out ${many(n, "part")}`, questions: n => `asked ${many(n, "question")}`, brought: n => `got ${n.toLocaleString("en")} ${n === 1 ? "reply" : "replies"}`, over: time => `over ${time}`, foldTrail: "Hide the steps", step: n => `Step ${n}`, among: n => `and ${many(n - 1, "other file")}`, changed: "Files changed here", review: "See the change",
   letters: n => many(n, "character"), rows: n => many(n, "line"), results: n => many(n, "result"),
 };
 

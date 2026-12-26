@@ -175,9 +175,11 @@ export interface PermissionRequestProps extends RootProps<HTMLElement> {
   answering?: string | undefined;
   /** 后面有一个收起来的输入栏。单独放在列表或对话里时没有，给 false，也不抢着念。 */
   overComposer?: boolean;
+  /** 那个输入栏里有写了一半的话，说一声它还在。 */
+  drafted?: boolean | undefined;
 }
 
-export function PermissionRequest({ permission, onAnswer, waiting, children, held, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true, ref, className, style }: PermissionRequestProps) {
+export function PermissionRequest({ permission, onAnswer, waiting, children, held, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true, drafted, ref, className, style }: PermissionRequestProps) {
   const words = usePromptWords();
   const { from, title, reason, call, risk, warning, deadline } = permission;
   const [own, setOwn] = useState("");
@@ -211,7 +213,7 @@ export function PermissionRequest({ permission, onAnswer, waiting, children, hel
           {note.trim() && <TextButton tone="neutral" onClick={() => answer(refusal)} className="du-prompt-link">{refusal.label}<kbd>↵</kbd></TextButton>}
         </label>
       )}
-      {onAnswer && <footer>{error ? <span role="alert">{error}</span> : <span data-keys="">{words.request.keys}</span>}{overComposer && <span>{words.request.draftKept}</span>}</footer>}
+      {onAnswer && <footer>{error ? <span role="alert">{error}</span> : <span data-keys="">{words.request.keys}</span>}{drafted && <span>{words.request.draftKept}</span>}</footer>}
     </RequestCard>
   );
 }

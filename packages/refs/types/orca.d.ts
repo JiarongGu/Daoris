@@ -79,6 +79,8 @@ export type ChildWork = {
   firstObservedAt: number
   settledAt?: number
   stoppable: boolean
+  /** The tool call it came of. */
+  invocation: { invocationId: string }
 }
 /** `incomplete` where more is going than is listed. */
 export type Beside = { children?: ChildWork[]; finishedRuns?: ChildWork[]; supportsTaskStop?: boolean; incomplete?: true }
@@ -87,7 +89,7 @@ type Payload = { head: string; byteLength: number; truncated: boolean }
 /** One row of a conversation. Kinds we do not name still arrive. */
 export type ItemBody =
   | { kind: 'message'; role: string; blocks: readonly { type: string; text?: string }[]; completedAt?: number }
-  | { kind: 'tool-call'; name: string; input: unknown; state: 'running' | 'completed' | 'failed'; endedAs?: string; output?: Payload; editPatch?: unknown }
+  | { kind: 'tool-call'; name: string; callId?: string; input: unknown; state: 'running' | 'completed' | 'failed'; endedAs?: string; output?: Payload; editPatch?: unknown }
   | Approval
   | Question
   | ({ kind: 'turn' } & TurnState)

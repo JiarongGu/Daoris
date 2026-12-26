@@ -14,7 +14,8 @@ export function useWhereabouts(room: RefObject<HTMLElement | null>, id: string |
       const node = box.querySelector(`[data-row="${CSS.escape(id)}"]`);
       // While it is renamed or about to be deleted its row is a form, which is in sight all the same.
       if (!node) { setWhere(box.querySelector("[data-naming], [data-removing]") ? undefined : "folded"); return; }
-      if (node.closest("[inert]")) { setWhere("folded"); return; }
+      // Behind a dialog the whole page is inert, and nothing in the list has folded.
+      if (box.contains(node.closest("[inert]"))) { setWhere("folded"); return; }
       // A room keeps its own heading on top, under the one of its project.
       const row = node.getBoundingClientRect(), view = box.getBoundingClientRect(), over = node.closest("section section") ? 56 : 24;
       if (!view.height) return;

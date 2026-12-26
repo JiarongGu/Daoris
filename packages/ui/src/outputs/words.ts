@@ -46,7 +46,7 @@ const outputsChinese = {
   whole: "载入全部", wholeBusy: "正在载入", wholeAt: "完整结果", dropped: "前面的没有保留", droppedTail: "后面的没有保留", wholeAfter: "结束后可以载入全部",
 
   /* 改动 */
-  review: "审阅", reviewFile: (path: string) => `审阅 ${path}`, changes: (added: number, removed: number) => `增加 ${n(added)} 行，删除 ${n(removed)} 行`, moreFiles: (total: number) => `另外 ${total} 个文件`,
+  review: "看改动", reviewFile: (path: string) => `看 ${path} 的改动`, changes: (added: number, removed: number) => `增加 ${n(added)} 行，删除 ${n(removed)} 行`, moreFiles: (total: number) => `另外 ${total} 个文件`,
 
   /* 摆放 */
   panel: "产出面板", arrange: "面板选项", scrim: "回到对话", float: "浮在对话上", dock: "放到旁边", tuck: "收成一小条", restore: "展开", close: "关闭产出", resize: "调整产出面板的宽度", move: "移动浮窗，方向键也可以",

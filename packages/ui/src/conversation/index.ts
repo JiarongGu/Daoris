@@ -15,7 +15,7 @@ export { Reasoning, type ReasoningProps } from "./Reasoning";
 export { MessageProse, type MessageProseProps } from "./MessageProse";
 export { MessageCode, MessageDiff, MessageTerminal, type MessageCodeProps, type MessageTerminalProps } from "./CodeBlock";
 
-export { ToolCard, ToolGroup, ToolInput, ToolOutputView, workSummary, type ToolCardProps, type ToolGroupProps } from "./ToolCard";
+export { actWords, ToolCard, ToolGroup, ToolInput, ToolOutputView, workSummary, type ToolCardProps, type ToolGroupProps } from "./ToolCard";
 export { PermissionCard, type PermissionCardProps } from "./PermissionCard";
 export { QuestionCard, type QuestionCardProps } from "./QuestionCard";
 

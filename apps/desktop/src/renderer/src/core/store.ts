@@ -1,7 +1,8 @@
 // What the host has said, as the page shows it. The host's own words are kept as they came: nothing here is said a second way.
 import { useSyncExternalStore } from "react";
 import type { Actions, Bridge, HostState, Notices, Params, Result } from "../../../bridge.ts";
-import type { Item } from "@daoris/refs/orca";
+import type { Beside, Item } from "@daoris/refs/orca";
+import type { Coming } from "./files.ts";
 
 declare global { interface Window { daoris: Bridge } }
 export const bridge = window.daoris;
@@ -16,6 +17,10 @@ export type Waiting = Notices["person.waiting"]["waiting"][number];
 export type Maker = Result<"makers.list">[number];
 export type MakerAccounts = Result<"accounts.list">[number];
 export type Account = MakerAccounts["accounts"][number];
+/** What the person chose for somebody in one conversation. */
+export type Choice = NonNullable<Seat["choice"]>;
+export type Run = Result<"agentSession.options">;
+export type Model = Result<"agentSession.modelCatalog">["models"][number];
 
 export interface State {
   host: HostState;
@@ -28,13 +33,21 @@ export interface State {
   /** The rooms that were opened, and the rows of the conversations in them. */
   talks: Readonly<Record<number, Talk>>;
   sessions: Readonly<Record<string, readonly Item[]>>;
+  /** What each of those has going beside its turn, and what it runs on. */
+  besides: Readonly<Record<string, Beside | null>>;
+  runs: Readonly<Record<string, Run>>;
+  /** The models of each maker that was asked for them. */
+  models: Readonly<Record<string, readonly Model[]>>;
+  /** The files on their way into a draft. */
+  coming: Readonly<Record<string, readonly Coming[]>>;
   /** How far each one at work has got, by seat. */
   writing: Readonly<Record<number, string>>;
 }
 
-let state: State = { host: { phase: "starting" }, rooms: [], makers: [], accounts: [], waiting: [], talks: {}, sessions: {}, writing: {} };
+let state: State = { host: { phase: "starting" }, rooms: [], makers: [], accounts: [], waiting: [], talks: {}, sessions: {}, besides: {}, runs: {}, models: {}, coming: {}, writing: {} };
 const readers = new Set<() => void>();
 const set = (change: Partial<State>) => { state = { ...state, ...change }; for (const read of readers) read(); };
+export const put = (change: Pick<Partial<State>, "coming">) => set(change);
 const follow = (read: () => void) => { readers.add(read); return () => { readers.delete(read); }; };
 
 export const now = () => state;
@@ -49,6 +62,23 @@ export async function readCast() {
   set({ cast, rooms });
 }
 
+const asking = new Set<string>();
+/** Asks a maker for its models, which can start its program and take a while. What is known already is there meanwhile. */
+export function readModels(agent: string) {
+  if (asking.has(agent) || state.models[agent]?.length) return;
+  asking.add(agent);
+  void call("agentSession.modelCatalog", { agent }).then(({ models }) => set({ models: { ...state.models, [agent]: models } }), () => {}).finally(() => asking.delete(agent));
+}
+
+/** How each conversation stood when it was last asked what it runs on. */
+const stood = new Map<string, string>();
+function readRun({ session: sessionId, since, choice }: Seat) {
+  const stands = JSON.stringify([since, choice]);
+  if (!sessionId || stood.get(sessionId) === stands) return;
+  stood.set(sessionId, stands);
+  void call("agentSession.options", { sessionId }).then(run => set({ runs: { ...state.runs, [sessionId]: run } }), () => stood.delete(sessionId));
+}
+
 /** The room on screen. Its conversations are followed as long as it is. */
 let shown: number | undefined;
 const followed = new Set<string>();
@@ -60,6 +90,7 @@ async function readTalk(room: number) {
   const talk: Talk = { seats, said: said.map(line => lines.get(line.seq) ?? line), asked: asked.map(one => { const was = questions.get(one.seq); return was && was.until === one.until ? was : one; }) };
   set({ talks: { ...state.talks, [room]: talk } });
   if (shown !== room) return;
+  seats.forEach(readRun);
   const wanted = new Set(seats.flatMap(({ session }) => session ?? []));
   for (const sessionId of followed) if (!wanted.has(sessionId)) { followed.delete(sessionId); void call("agentSession.unsubscribe", { sessionId }); }
   for (const sessionId of wanted) if (!followed.has(sessionId)) {
@@ -85,8 +116,8 @@ function rowsAfter({ sessionId, event }: Notices["agentSession.event"]): readonl
 
 const hears: { [Name in keyof Notices]?: (params: Notices[Name]) => void } = {
   "agentSession.event"(params) {
-    const rows = rowsAfter(params);
-    if (rows) set({ sessions: { ...state.sessions, [params.sessionId]: rows } });
+    const { sessionId, event } = params, rows = rowsAfter(params), beside = "backgroundTasks" in event ? event.backgroundTasks : undefined;
+    set({ ...rows && { sessions: { ...state.sessions, [sessionId]: rows } }, ...beside !== undefined && { besides: { ...state.besides, [sessionId]: beside } } });
   },
   "accounts.event": ({ makers }) => set({ accounts: makers }),
   "person.waiting": ({ waiting }) => set({ waiting }),
@@ -107,6 +138,7 @@ export const onNotice = (hear: Heard) => { others.add(hear); return () => { othe
 
 async function begin() {
   followed.clear();
+  stood.clear();
   const [, makers, accounts, { waiting }] = await Promise.all([readCast(), call("makers.list"), call("accounts.subscribe"), call("person.waiting")]);
   set({ makers, accounts, waiting });
   showRoom(shown);

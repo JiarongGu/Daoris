@@ -213,6 +213,15 @@ export function applyDecisions(
   return result;
 }
 
+/** 同一个文件先后改了两次，合起来差多少。不知道第一次之后的全文，或者第二次对不上它，就没有。 */
+export function netChange(first: FileChange, then: FileChange): FileChange | undefined {
+  const { before = [], after: between } = first;
+  if (!between || then.status === "deleted") return undefined;
+  const fits = then.hunks.every(({ oldStart, unnumbered, lines }) => !unnumbered && lines.filter(({ kind }) => kind !== "add").every(({ text }, at) => between[oldStart - 1 + at] === text));
+  const after = then.after ?? (fits ? applyDecisions({ ...then, before: between }, {}) : undefined);
+  return after && diffText(first.status === "added" ? null : before.join("\n"), after.join("\n"), { path: first.path });
+}
+
 /* ---------- 行内比对 ---------- */
 
 export interface Span { readonly from: number; readonly to: number }

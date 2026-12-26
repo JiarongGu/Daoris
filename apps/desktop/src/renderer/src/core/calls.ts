@@ -1,6 +1,7 @@
 // One thing an agent did, from the row its maker's program left. Which tool that was and what it changed is read by Orca.
+import { previewText } from "@daoris/documents";
 import { editFilesFromToolPair, nativeChatEditFilePatchText, nativeChatToolCategory, normalizeToolInput, toolFilePath, toolInputCommand, type EditFile } from "@daoris/refs/orca-tools";
-import type { Item, ItemBody } from "@daoris/refs/orca";
+import type { Approval, Item, ItemBody } from "@daoris/refs/orca";
 import type { DiffText, ToolCallData, ToolKind } from "@daoris/ui/conversation";
 import type { Detail } from "../../../../../host/src/turns.ts";
 import type { Exchange, Waiting } from "./store.ts";
@@ -19,14 +20,26 @@ const plain = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "");
 export const within = (path: string, folder: string) => folder && plain(path).toLowerCase().startsWith(`${plain(folder).toLowerCase()}/`) ? path.slice(plain(folder).length + 1) : path;
 export const whole = (path: string, folder: string) => /^([a-z]:)?[\\/]/i.test(path) ? path : `${plain(folder)}/${path}`;
 
+/** The whole of a command. Orca's own reading is for a line of a list, and cuts it. */
+function commandOf(given: unknown): string | null {
+  const { command = undefined, cmd = command } = given !== null && typeof given === "object" ? given as Record<string, unknown> : {};
+  return typeof cmd === "string" ? cmd : Array.isArray(cmd) ? cmd.join(" ") : toolInputCommand(given);
+}
+
 /** What leave was asked for, in the person's language. Where it is not certain what that is, in the maker's own words. */
 export function leaveOf({ tool = "", command, file }: NonNullable<Exchange["leave"]>, folder: string) {
   if (command !== undefined) return { kind: "command" as const, what: command };
-  return file === undefined ? undefined : { kind: nativeChatToolCategory(tool) === "read" ? "read" as const : "edit" as const, what: within(file, folder) };
+  if (file === undefined) return tool ? { kind: "tool" as const, what: tool } : undefined;
+  return { kind: nativeChatToolCategory(tool) === "read" ? "read" as const : "edit" as const, what: within(file, folder) };
+}
+/** The same from the agent's own question, which has what it is about as text, cut where that is long. */
+export function leaveIn({ toolName: tool, detail, description }: Approval): NonNullable<Exchange["leave"]> {
+  const given = normalizeToolInput(detail ?? undefined), file = toolFilePath(given) ?? (nativeChatToolCategory(tool ?? "") === "fileChange" ? description : undefined);
+  return { tool, file, command: file ? undefined : commandOf(given) ?? undefined };
 }
 /** The first line of what one asked another, or the person. */
 export function gistOf({ text, leave }: Pick<Exchange, "text" | "leave">, folder: string, say: Say) {
-  const about = leave && leaveOf(leave, folder), [line = ""] = (about ? say.leave.line[about.kind](about.what) : text).trim().split("\n");
+  const about = leave && leaveOf(leave, folder), [line = ""] = (about ? say.leave.line[about.kind](about.what) : previewText(text)).trim().split("\n");
   return line.length > 90 ? `${line.slice(0, 90)}…` : line;
 }
 
@@ -52,8 +65,9 @@ function diffOf({ path: at, changeKind, lines }: EditFile, folder: string): Diff
 
 /** What a tool is asked about in one line, and as what kind of thing it counts. */
 export function aboutCall(name: string, input: unknown, folder: string): Pick<ToolCallData, "kind" | "name" | "target"> {
-  const given = normalizeToolInput(input), command = toolInputCommand(given), file = toolFilePath(given), kind = kinds[nativeChatToolCategory(name, undefined, given) ?? "other"] ?? (command === null ? "tool" : "command");
-  return { kind, name: name.replace(/^mcp__(.+?)__/, "$1 "), target: (kind !== "command" && file !== null ? within(file, folder) : command) ?? undefined };
+  const given = normalizeToolInput(input), command = commandOf(given), file = toolFilePath(given), kind = kinds[nativeChatToolCategory(name, undefined, given) ?? "other"] ?? (command === null ? "tool" : "command");
+  const { pattern, query = pattern, url = query, description = url } = (given ?? {}) as Partial<Record<string, string>>;
+  return { kind, name: name.replace(/^mcp__(.+?)__/, "$1 "), target: (kind === "command" ? command : kind === "search" || kind === "web" ? url ?? file : kind === "agent" ? description : file === null ? command : within(file, folder)) ?? undefined };
 }
 
 /** What writing a file would put there, before it is there. */

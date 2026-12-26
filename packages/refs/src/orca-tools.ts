@@ -16,5 +16,7 @@ export { isStructuredAgentSessionStopNote } from '../../../refs/orca/src/shared/
 /** The files a finished call changed, line by line. */
 export { editFilesFromToolPair } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-edit-normalize'
 export { nativeChatEditFilePatchText } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-edit-cards'
+/** The steps an agent keeps for itself, from a call that tells all of them. */
+export { nativeChatTaskListTool, normalizeNativeChatTaskList } from '../../../refs/orca/src/shared/native-chat/input/task-lists/native-chat-task-list'
 /** The file or the command a call is about, and what it was given out of the text some makers wrap it in. */
 export { normalizeToolInput, toolFilePath, toolInputCommand } from '../../../refs/orca/src/shared/native-chat/tools/native-chat-tool-summary'

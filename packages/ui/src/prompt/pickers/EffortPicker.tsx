@@ -66,7 +66,7 @@ export function EffortControl(props: EffortPickerProps & RootProps) {
 }
 
 /** 弹出来的单子。上下键只是走，回车或点一下才定下来，然后收起。没有报告有哪几档时照着写，也要按一下才算。 */
-function EffortList({ efforts, value, model, onChange, busy, description: more, close }: EffortPickerProps & Pick<EffortChipProps, "busy" | "description"> & { close: () => void }) {
+function EffortList({ efforts, value, model, onChange, busy, description: more, resettable = true, close }: EffortPickerProps & Pick<EffortChipProps, "busy" | "description" | "resettable"> & { close: () => void }) {
   const words = usePromptWords(), [text, setText] = useState(value ?? ""), levels = effortsOf(model, efforts), note = noteOf(words, { efforts, value: undefined, model });
   const take = (id: string | undefined) => { if (id !== value) onChange(id); close(); };
   if (!levels && !busy) return (
@@ -82,7 +82,7 @@ function EffortList({ efforts, value, model, onChange, busy, description: more, 
   );
   // 还在读的时候先有默认和正在用的一档，读到了再补齐。补齐时重新落在正在用的一档上，免得行挪了位置，回车选错。
   const known = levels ?? [], items: OptionItem[] = [
-    { id: "", label: blank(words, model), description: levels && !note?.wrong ? note?.text : undefined },
+    ...resettable || value === undefined ? [{ id: "", label: blank(words, model), description: levels && !note?.wrong ? note?.text : undefined }] : [],
     ...itemsOf(words, known),
     // 正在用、却没有报告的一档留在单子里，看得到，也说得清。
     ...value === undefined || known.some(({ id }) => id === value) ? [] : [{ id: value, label: effortName(words, efforts, value), ...levels && { description: words.effort.stray(value), tone: "warning" as const } }],
@@ -96,17 +96,19 @@ export interface EffortChipProps extends EffortPickerProps, Pick<PickerChipProps
   busy?: boolean | undefined;
   /** 单子最下面的一两句：什么时候改，改了会怎样。 */
   description?: ReactNode;
+  /** 选定过一档以后回不到“默认”的，写 `false`，单子里就不列它。 */
+  resettable?: boolean | undefined;
   /** 停在这一枚上时说的话。不写就说它是什么。 */
   hint?: string | undefined;
 }
 
 /** 一枚：现在是哪一档。选定一档就收起，只叫一次 onChange。明确不能调的那一枚按不开，停在上面看得到原因。 */
-export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, description, hint, className, style, ref, ...props }: EffortChipProps) {
+export function EffortPicker({ icon = "bulb", tone, disabled, onOpenChange, "aria-label": spoken, busy, description, resettable, hint, className, style, ref, ...props }: EffortChipProps) {
   const words = usePromptWords(), { efforts, value, model } = props;
   const fixed = effortsOf(model, efforts)?.length === 0 && value === undefined, name = fixed ? words.effort.none : value === undefined ? blank(words, model) : effortName(words, efforts, value);
   return (
     <PickerChip className={className} style={style} ref={ref} icon={icon} tone={tone} title={words.effort.title} width={280} align="end" disabled={disabled} aria-disabled={fixed || undefined} arrow={!fixed} onOpenChange={onOpenChange}
-      hint={fixed ? noteOf(words, props)?.text : hint ?? words.effort.title} aria-label={spoken ?? words.effort.current(name)} data-part="effort" panel={close => <EffortList {...props} busy={busy} description={description} close={close} />}>
+      hint={fixed ? noteOf(words, props)?.text : hint ?? words.effort.title} aria-label={spoken ?? words.effort.current(name)} data-part="effort" panel={close => <EffortList {...props} busy={busy} description={description} resettable={resettable} close={close} />}>
       {name}
     </PickerChip>
   );

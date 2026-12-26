@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import type { Edit } from "../../bridge.ts";
 import { type ConversationEntry, type ConversationFlowHandle, type ConversationListHandle } from "@daoris/ui/conversation";
 import { Button, Center, Empty, ErrorState, Heading, IconButton, Loading, Row, Shortcut, Stack, StatusDot, Text, useTheme } from "@daoris/ui/foundation";
-import { CommandPalette, Dialog, floating, HistoryButtons, Menu, Menubar, MenubarMenu, TitleBar, useCommands, useWorkspace, Workspace, type Command, type MenuEntryList, type PaletteSource } from "@daoris/ui/navigation";
-import { OutputsProvider, withReplyOutputs, type OutputItem } from "@daoris/ui/outputs";
+import { CommandPalette, Dialog, floating, HistoryButtons, Menu, Menubar, MenubarMenu, TitleBar, useCommands, useWorkspace, Workspace, type Command, type MenuEntryList, type PaletteSource, type WorkspaceView } from "@daoris/ui/navigation";
+import { joinOutputs, OutputsProvider, withReplyOutputs, type OutputItem, type OutputsView } from "@daoris/ui/outputs";
 import { whole } from "./core/calls.ts";
 import { DeskContext, isUnread, titleOf, useDesk, type Desk, type Start, type Stop } from "./core/desk.ts";
 import { keep, kept, useKept } from "./core/kept.ts";
 import { makerName, usePeople } from "./core/people.ts";
 import { madeIn, readResult } from "./core/results.ts";
+import { stopTask, tasksIn } from "./core/tasks.tsx";
 import { bridge, onNotice, now, showRoom, useStore, type Room } from "./core/store.ts";
 import { entriesOf } from "./core/talk.ts";
 import { useSay } from "./core/words.ts";
@@ -36,7 +37,7 @@ function useEdits() {
 function Bar({ trail, step, help }: { trail: { stops: Stop[]; at: number }; step: (to: number) => void; help: (what: "keys" | "intro") => void }) {
   const say = useSay(), desk = useDesk(), { sidebar, inspector } = useWorkspace()!, rooms = useStore(state => state.rooms), waiting = useStore(state => state.waiting), person = useStore(state => state.cast?.person), edits = useEdits();
   const fresh = rooms.filter(room => !room.archived && isUnread(room, person) && !(desk.at.to === "room" && desk.at.room === room.id)), { go } = desk;
-  const names = (stop: Stop) => stop.to === "room" ? titleOf(rooms.find(({ id }) => id === stop.room)) : say.nav[stop.to === "home" ? "assistant" : stop.to];
+  const names = (stop: Stop) => stop.to === "room" ? titleOf(rooms.find(({ id }) => id === stop.room)) : say.nav[stop.to];
   const menus: { letter: string; label: string; entries: MenuEntryList }[] = [
     { letter: "f", label: say.menu.file, entries: [{ id: "new", label: say.nav.start, shortcut: "Mod+N", onSelect: () => go({ to: "start" }) }, { id: "folder", label: say.menu.folder, shortcut: "Mod+O", onSelect: desk.openFolder }, { type: "separator" }, { id: "settings", label: say.nav.settings, shortcut: "Mod+,", onSelect: () => go({ to: "settings" }) }] },
     { letter: "e", label: say.menu.edit, entries: [...(["undo", "redo", "cut", "copy", "paste", "selectAll"] as const).map((id, at) => ({ id, label: say.menu[id], shortcut: ["Mod+Z", "Mod+Shift+Z", "Mod+X", "Mod+C", "Mod+V", "Mod+A"][at], onSelect: edits(id) })), { type: "separator" }, { id: "search", label: say.nav.search, shortcut: "Mod+K", onSelect: desk.search }] },
@@ -75,14 +76,19 @@ function Finder({ open, onOpenChange }: { open: boolean; onOpenChange: (open: bo
 
 /** The conversation of the room on screen, and what was made in it. */
 function useTalk(room: Room | undefined) {
-  const say = useSay(), people = usePeople(), folder = room?.folder ?? "", talk = useStore(state => room && state.talks[room.id]), person = useStore(state => state.cast?.person), sessions = useStore(state => state.sessions), writing = useStore(state => state.writing), before = useRef<ConversationEntry[]>([]);
+  const say = useSay(), people = usePeople(), folder = room?.folder ?? "", talk = useStore(state => room && state.talks[room.id]), person = useStore(state => state.cast?.person), sessions = useStore(state => state.sessions), besides = useStore(state => state.besides), writing = useStore(state => state.writing), before = useRef<ConversationEntry[]>([]);
   const entries = useMemo(() => {
     const made = talk && person !== undefined ? entriesOf({ talk, folder, sessions, writing, person, people, say }) : [];
     // Something was said in another room.
     if (made.length !== before.current.length || made.some((entry, at) => entry !== before.current[at])) before.current = made;
     return before.current;
   }, [talk, folder, sessions, writing, person, people, say]);
-  const outputs = useMemo(() => madeIn(String(room?.id ?? ""), entries), [room?.id, entries]);
+  const made = useMemo(() => madeIn(String(room?.id ?? ""), entries), [room?.id, entries]);
+  const outputs = useMemo(() => {
+    const tasks = talk ? tasksIn(String(room!.id), talk.seats, { besides, sessions }, made.turns, folder) : [], begun = new Set(tasks.map(({ call }) => call));
+    // What goes on beside the answer is not a step of it as well.
+    return tasks.length ? { ...made, items: joinOutputs(made.items.filter(({ id }) => !begun.has(id)), tasks) } : made;
+  }, [made, talk, besides, sessions, room?.id, folder]);
   return { entries: useMemo(() => withReplyOutputs(entries, { items: outputs.items }), [entries, outputs]), outputs };
 }
 
@@ -94,10 +100,11 @@ function Place({ at, room, entries, flow }: { at: Stop; room: Room | undefined; 
 }
 
 /** The keys that work everywhere. They are the window's commands, so the search and the help name them too. */
-function Keys({ help }: { help: (what: "keys") => void }) {
-  const say = useSay(), { go, back, forward, search, openFolder } = useDesk(), { sidebar, inspector } = useWorkspace()!;
+function Keys({ help, layout }: { help: (what: "keys") => void; /** Gives the layout to the window around it. */ layout: RefObject<WorkspaceView | null> }) {
+  const say = useSay(), { go, back, forward, search, openFolder } = useDesk(), view = useWorkspace()!, { sidebar, inspector } = view;
+  useEffect(() => { layout.current = view; }, [layout, view]);
   useCommands(useMemo((): Command[] => [
-    { id: "start", title: say.nav.start, group: say.find.places, icon: "edit", shortcut: "Mod+N", run: () => go({ to: "start" }) }, { id: "home", title: say.nav.assistant, group: say.find.places, icon: "chat", run: () => go({ to: "home" }) },
+    { id: "start", title: say.nav.start, group: say.find.places, icon: "edit", shortcut: "Mod+N", run: () => go({ to: "start" }) }, { id: "home", title: say.nav.home, group: say.find.places, icon: "home", run: () => go({ to: "home" }) },
     { id: "inbox", title: say.nav.inbox, group: say.find.places, icon: "bell", run: () => go({ to: "inbox" }) }, { id: "members", title: say.nav.members, group: say.find.places, icon: "person", run: () => go({ to: "members" }) },
     { id: "settings", title: say.nav.settings, group: say.find.places, icon: "sliders", shortcut: "Mod+,", run: () => go({ to: "settings" }) }, { id: "accounts", title: say.nav.accounts, group: say.find.places, icon: "key", run: () => go({ to: "settings", section: "accounts" }) },
     { id: "folder", title: say.menu.folder, icon: "folderOpen", shortcut: "Mod+O", run: openFolder }, { id: "search", title: say.nav.search, hidden: true, shortcut: "Mod+K", run: search },
@@ -128,6 +135,14 @@ export function App() {
   }), []);
   const step = useCallback((to: number) => walk(({ stops, at }) => ({ stops, at: stops[to] ? to : at })), []);
   const openFolder = useCallback(() => void bridge.chooseFolder().then(folder => { if (folder) { setStart(({ people }) => ({ people, folder })); go({ to: "start" }); } }), [go]);
+  /** The conversations with something open to be read. The side opens with it, and closes with it unless the person keeps it open. */
+  const [reads, read] = useState<Readonly<Record<string, boolean>>>({}), layout = useRef<WorkspaceView>(null);
+  const setReads = useCallback((session: string, open: boolean) => read(was => !!was[session] === open ? was : { ...was, [session]: open }), []);
+  const onView = useCallback((session: string, { placement }: OutputsView) => {
+    const open = placement === "side", side = layout.current?.inspector;
+    setReads(session, open);
+    if (open && side?.over) side.setOpen(true);
+  }, [setReads]);
   const desk = useMemo((): Desk => ({ at, go, start, setStart, openFolder, search: () => seek(true), back: trail.at ? () => step(trail.at - 1) : undefined, forward: trail.at < trail.stops.length - 1 ? () => step(trail.at + 1) : undefined }), [at, go, start, openFolder, step, trail]);
   const room = at.to === "room" ? rooms.find(({ id }) => id === at.room) : undefined, { entries, outputs } = useTalk(room), folder = room?.folder ?? "";
   const openFile = ({ place = "" }: OutputItem) => bridge.open(whole(place, folder));
@@ -153,15 +168,15 @@ export function App() {
   }, [at, desk, go]);
 
   return <DeskContext value={desk}>
-    <OutputsProvider session={String(room?.id ?? "")} items={outputs.items} turns={outputs.turns} announces={false} onLoad={item => readResult(item, folder)} onReveal={item => flow.current?.toEntry(item.entry ?? item.turn, { mark: true, focus: true }) ?? false}
+    <OutputsProvider session={String(room?.id ?? "")} items={outputs.items} turns={outputs.turns} announces={false} onViewChange={onView} onStop={stopTask} onLoad={item => readResult(item, folder)} onReveal={item => flow.current?.toEntry(item.entry ?? item.turn, { mark: true, focus: true }) ?? false}
       onOpenPlace={openFile} onOpenFile={path => void bridge.open(whole(path, folder))} onOpenLink={url => window.open(url)} menu={({ place }: OutputItem) => place ? [{ id: "reveal", label: say.talk.reveal, icon: "folderOpen", onSelect: () => bridge.reveal(whole(place, folder)) }] : []}>
-      <Workspace className="window" sidebarRoom={{ default: 260 }} inspectorRoom={{ default: 340, max: 900 }} inspectorFrom={1040} sidebarOpen={sidebar} onSidebarOpenChange={setSidebar} inspectorOpen={beside} onInspectorOpenChange={setBeside}
+      <Workspace className="window" sidebarRoom={{ default: 260 }} inspectorRoom={{ default: 340, max: 900 }} inspectorFrom={1040} sidebarOpen={sidebar} onSidebarOpenChange={setSidebar} inspectorOpen={beside || !!reads[String(room?.id)]} onInspectorOpenChange={open => { setBeside(open); if (!open) setReads(String(room?.id), false); }}
         defaultLayout={kept("layout") ?? undefined} onLayoutChange={layout => keep("layout", layout)} titleBar={<Bar trail={trail} step={step} help={help} />} sidebar={at.to === "settings" ? undefined : <Side list={list} />} inspector={room && <Beside room={room} />}>
         <div ref={sheet} tabIndex={-1} className="sheet">
           {host.phase === "gone" ? <Center><ErrorState title={say.host.gone} detail={host.why} onRetry={() => void bridge.host.restart()} retryLabel={say.host.again} /></Center>
             : !cast ? <Center><Loading label={say.host.starting} /></Center> : <Place at={at} room={room} entries={entries} flow={flow} />}
         </div>
-        <Keys help={help} />
+        <Keys help={help} layout={layout} />
         <Finder open={seeking} onOpenChange={seek} />
         <Help what={helping} close={() => help(undefined)} />
       </Workspace>

@@ -79,6 +79,8 @@ export interface OutputItem {
   state: OutputState;
   /** 在后台跑，不占着回复。 */
   background?: boolean;
+  /** 还在进行，但不能单独停下，例如回复里正在运行的一步：不给“停下”。 */
+  stoppable?: false | undefined;
   /** 真正执行的那一行。 */
   command?: string;
   /** 完整结果放在哪里：文件路径，或者一句话。 */

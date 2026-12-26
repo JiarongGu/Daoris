@@ -18,6 +18,10 @@ export declare function editFilesFromToolPair(call: {
 }): EditFile[] | null
 export declare function nativeChatEditFilePatchText(lines: readonly EditLine[]): string
 
+/** Null for a tool that keeps no steps. */
+export declare function nativeChatTaskListTool(name: string): string | null
+export declare function normalizeNativeChatTaskList(name: string, input: unknown): { tasks: { content: string; activeForm?: string; status: 'pending' | 'in_progress' | 'completed' | 'skipped' | 'failed' }[] } | null
+
 export declare function normalizeToolInput(input: unknown): unknown
 export declare function toolFilePath(input: unknown): string | null
 export declare function toolInputCommand(input: unknown): string | null

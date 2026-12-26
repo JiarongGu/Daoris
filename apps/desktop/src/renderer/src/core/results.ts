@@ -22,17 +22,22 @@ function filesOf(item: OutputItem): OutputItem[] {
   return files;
 }
 
+/** A step of an answer ends with the answer, never by itself. */
+const adjust = (item: OutputItem): OutputItem => ({ ...item, stoppable: false });
+
 export function madeIn(room: string, entries: readonly ConversationEntry[]) {
-  const { items, turns } = outputsFromConversation(room, entries);
+  const { items, turns } = outputsFromConversation(room, entries, { adjust });
   return { turns, items: joinOutputs(items, items.flatMap(filesOf)) };
 }
 
 /** Undefined for what only its own program can show. */
-export async function readResult({ place = "" }: OutputItem, folder: string): Promise<OutputPiece | undefined> {
+export async function readResult({ place, kind }: OutputItem, folder: string): Promise<OutputPiece | undefined> {
+  if (!place) return undefined;
   const { base64 } = await call("file.read", { path: whole(place, folder) }), picture = imageType(place), bytes = unbase64(base64);
   if (picture) return { content: { type: "image", src: `data:${picture};base64,${base64}`, alt: place } };
   if (isDocument(place)) { const { paper } = readPaper(place, bytes); return paper && { content: { type: "markdown", text: textOf(paper) } }; }
   if (bytes.subarray(0, 8000).includes(0)) return undefined;
   const text = new TextDecoder().decode(bytes);
+  if (kind === "command") return { content: { type: "terminal", text } };
   return { content: /\.(md|markdown)$/i.test(place) ? { type: "markdown", text } : { type: "code", text, path: place } };
 }
