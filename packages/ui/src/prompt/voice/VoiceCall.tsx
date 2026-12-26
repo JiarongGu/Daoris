@@ -74,7 +74,7 @@ export function VoiceCall(props: VoiceCallProps) {
   const now = useNow(state.since === undefined ? 0 : 500);
   const { phase, muted } = state;
   const over = phase === "ended" || phase === "failed";
-  const time = clockText(voiceSpent(state, now), words);
+  const time = clockText(voiceSpent(state, now));
   const status = phase === "failed" ? state.problemText ?? words.voice.problems[state.error ?? "other"] : phase === "listening" && muted ? words.voice.muted : words.voice.phases[phase];
   const last = state.captions.at(-1);
   const acts = over ? (

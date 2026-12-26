@@ -107,7 +107,7 @@ export function DictationPanel({ state, levels, onAccept, onDiscard, onPause, on
       <div className="du-prompt-dictation-bar">
         <IconButton size="sm" icon="close" label={words.voice.discard} shortcut="esc" onClick={onDiscard} />
         {phase !== "failed" && <RecordingWaveform levels={levels} live={live && !state.muted} />}
-        {phase === "failed" ? <span className="du-prompt-dictation-gap" /> : <time role="timer">{waiting ? <Spinner size="sm" label={words.voice.phases[phase]} /> : clockText(voiceSpent(state, now), words)}</time>}
+        {phase === "failed" ? <span className="du-prompt-dictation-gap" /> : <time role="timer">{waiting ? <Spinner size="sm" label={words.voice.phases[phase]} /> : clockText(voiceSpent(state, now))}</time>}
         {live && onPause && <IconButton size="sm" icon="pause" label={words.voice.pause} shortcut="space" onClick={onPause} />}
         {phase === "paused" && onResume && <IconButton size="sm" icon="microphone" label={words.voice.resume} shortcut="space" onClick={onResume} />}
         {phase === "failed" && onRetry && <Button size="sm" onClick={onRetry}>{words.voice.retry}</Button>}

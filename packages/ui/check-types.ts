@@ -1,11 +1,13 @@
 // The type check: all that tsc says, and one thing it does not. An object written in place may hold no property its type does not know, but
 // tsc asks that only while the object is fresh. One made in a callback, as in `entries={list.map(one => ({ id, label, hint }))}`, or kept in a
 // variable first, passes with a name nobody reads, and what it said is lost without a word.
+//   node check-types.ts [file...] : the whole library, or these files alone
 import { relative } from "node:path";
 import ts from "typescript";
 
 const root = import.meta.dirname, config = ts.parseJsonConfigFileContent(ts.readConfigFile(root + "/tsconfig.json", ts.sys.readFile).config, ts.sys, root);
-const program = ts.createProgram(config.fileNames, { ...config.options, noEmit: true }), found = ts.getPreEmitDiagnostics(program), checker = program.getTypeChecker();
+const named = process.argv.slice(2).map(file => ts.sys.resolvePath(file)), files = named.length ? named : config.fileNames;
+const program = ts.createProgram(files, { ...config.options, noEmit: true }), found = ts.getPreEmitDiagnostics(program), checker = program.getTypeChecker();
 const said = new Set<string>();
 const tell = (node: ts.Node, text: string) => {
   const file = node.getSourceFile(), { line, character } = file.getLineAndCharacterOfPosition(node.getStart());
@@ -41,7 +43,7 @@ function hold(given: ts.Expression, near: boolean): void {
 }
 
 for (const source of program.getSourceFiles()) {
-  if (source.isDeclarationFile || !source.fileName.startsWith(root.replaceAll("\\", "/") + "/")) continue;
+  if (source.isDeclarationFile || !source.fileName.startsWith(root.replaceAll("\\", "/") + "/") || named.length && !named.some(file => file.replaceAll("\\", "/") === source.fileName)) continue;
   (function walk(node: ts.Node): void {
     if (ts.isJsxAttribute(node)) { if (node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) hold(node.initializer.expression, false); }
     else if (ts.isCallExpression(node)) for (const given of node.arguments) hold(given, true);

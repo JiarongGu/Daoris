@@ -22,7 +22,8 @@ import { ComposerSwitch } from "../request/RequestDock.tsx";
 import { PromptHistory, type PromptHistoryProps } from "../suggest/History.tsx";
 import { PromptLibrary, type PromptLibraryProps } from "../suggest/Library.tsx";
 import { ShortcutSheet } from "../suggest/ShortcutSheet.tsx";
-import type { LevelSource, ToolEntry, VoiceState } from "../types.ts";
+import { hasActions, type MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import type { LevelSource, VoiceState } from "../types.ts";
 import { DictateButton, DictationPanel } from "../voice/Dictation.tsx";
 import { VoiceCall, type VoiceCallProps } from "../voice/VoiceCall.tsx";
 import { usePromptWords } from "../words.tsx";
@@ -57,7 +58,7 @@ export interface PromptComposerProps extends Omit<ComposerProps, "children">, Pi
   quote?: Omit<QuoteStripProps, "quotes">;
   to?: RecipientLineProps;
   /** 加号菜单里的内容。能收文件时，第一项自动是添加文件。 */
-  tools?: readonly ToolEntry[];
+  tools?: MenuEntryList;
   run?: RunPickerProps;
   budget?: BudgetControlProps;
   permission?: PermissionPickerProps;
@@ -109,13 +110,11 @@ function Inside(props: PromptComposerProps) {
   const spoke = useRef(speaking);
   useEffect(() => { if (spoke.current && !speaking) editor.current?.focus(); spoke.current = speaking; }, [speaking, editor]);
 
-  const extra: ToolEntry[] = [
-    ...(library ? [{ id: "du-library", label: words.library.title, icon: "bookmark", onSelect: () => setPanel("library") } as const] : []),
-    ...(history ? [{ id: "du-history", label: words.history.title, icon: "history", shortcut: "mod+r", onSelect: () => setPanel("history") } as const] : []),
+  const entries: MenuEntryList = [
+    pickFiles && { id: "du-files", label: words.attach.pick, icon: "attach", onSelect: () => pickFiles() }, ...(tools ?? []), { type: "separator" },
+    library && { id: "du-library", label: words.library.title, icon: "bookmark", onSelect: () => setPanel("library") },
+    history && { id: "du-history", label: words.history.title, icon: "history", shortcut: "mod+r", onSelect: () => setPanel("history") },
   ];
-  const own: ToolEntry[] = pickFiles ? [{ id: "du-files", label: words.attach.pick, icon: "attach", onSelect: () => pickFiles() }] : [];
-  const given = tools ?? [];
-  const entries: ToolEntry[] = [...own, ...given, ...(extra.length && (own.length || given.length) ? [{ type: "line", id: "du-line" } as const] : []), ...extra];
   const shut = () => { setPanel(undefined); editor.current?.focus(); };
   const shelf = !!to || !!header || quotes.length > 0 || attachments.length > 0 || !!mode;
   const compactStart = !start || (isValidElement<PromptChipProps>(start) && start.type === PromptChip && start.props.bare);
@@ -140,7 +139,7 @@ function Inside(props: PromptComposerProps) {
         {(long || tall) && !speaking && !compact && <span className="du-prompt-enlarge"><IconButton size="xs" icon={tall ? "shrink" : "expand"} label={tall ? words.editor.shrink : words.editor.enlarge} onClick={() => { setTall(!tall); editor.current?.focus(); }} /></span>}
         <ComposerBar
           start={<>
-            {entries.length > 0 && <ToolMenu entries={entries} disabled={disabled} />}
+            {hasActions(entries) && <ToolMenu entries={entries} disabled={disabled} />}
             {permission && <PermissionPicker {...permission} disabled={permission.disabled ?? disabled} />}
             {budget && <BudgetPicker {...budget} disabled={disabled} />}
             {start}

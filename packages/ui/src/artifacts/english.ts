@@ -92,8 +92,8 @@ export const englishArtifacts: ArtifactWords = {
     kinds: { open: "Open", click: "Click", type: "Type", select: "Select", scroll: "Scroll", read: "Read", shot: "Screenshot", wait: "Wait", submit: "Submit", upload: "Upload", download: "Download", script: "Run script", tab: "Switch tab" },
   },
   site: {
-    asks: (host, title) => `Needs your approval on ${host}: ${title}`, sends: "What will be sent", files: "Files to upload", why: "Why not? (optional)", deny: "Do not allow", myself: "I will do it", howLong: "For how long", left: (time) => `${time} left`, show: (name) => `Show ${name}`, hide: (name) => `Hide ${name}`,
-    allow: { purchase: "Confirm payment", delete: "Confirm deletion", other: "Allow" }, checked: { purchase: "I checked the amount and items. A payment may not be refundable", delete: "I know this cannot be recovered", other: "I checked this. It cannot be undone" },
+    asks: (host, title) => `Needs your approval on ${host}: ${title}`, sends: "What will be sent", files: "Files to upload", deny: "Do not allow", myself: "I will do it", show: (name) => `Show ${name}`, hide: (name) => `Hide ${name}`,
+    allow: { purchase: "Confirm payment", delete: "Confirm deletion", other: "Allow once" }, checked: { purchase: "I checked the amount and items. A payment may not be refundable", delete: "I know this cannot be recovered", other: "I checked this. It cannot be undone" },
     allowance: { once: () => "Just this once", session: () => "For this conversation", always: (host) => `Always on ${host}` }, settled: { allowed: "Allowed", denied: "Not allowed", expired: "Expired", superseded: "No longer needed" },
     kinds: { open: "Open site", read: "Read content", click: "Click", type: "Fill in", submit: "Submit", upload: "Upload", download: "Download", login: "Sign in", purchase: "Payment", delete: "Delete", publish: "Publish", script: "Run script" },
     planAbout: "Once approved, steps within the plan are not asked about one by one. Payments and deletions still are.", planSites: "Sites it will use", planAvoids: "It will not", planApprove: "Go ahead", planEdit: "Change the plan",

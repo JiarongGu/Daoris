@@ -4,16 +4,16 @@
 */
 import { useReorder } from "../../foundation/reorder.ts";
 import { Grip } from "../../foundation/Grip.tsx";
-import { useRef, useState, type ComponentPropsWithRef } from "react";
+import { useState, type ComponentPropsWithRef } from "react";
 import { IconButton, TextButton } from "../../foundation/Button.tsx";
 import { useNow } from "../../foundation/hooks.ts";
 import { Icon } from "../../foundation/Icon.tsx";
 import { Spinner } from "../../foundation/Spinner.tsx";
 import { cx, moveItem, type RootProps } from "../../foundation/utils.ts";
 import { untilText } from "../core/format.ts";
-import { Layer } from "../core/Layer.tsx";
-import { EntryMenu } from "../parts/EntryMenu.tsx";
-import type { Handled, QueuedPrompt, ToolEntry } from "../types.ts";
+import type { MenuEntryList } from "../../navigation/overlay/Menu.tsx";
+import { MenuButton } from "../../navigation/overlay/MenuButton.tsx";
+import type { Handled, QueuedPrompt } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import "../styles/queue.css";
 
@@ -38,16 +38,14 @@ const movable = (item: QueuedPrompt) => item.state === "waiting" || item.state =
 
 function Row({ item, at, actions, handle, ...rest }: { item: QueuedPrompt; at: number; actions: PromptQueueProps; handle: ComponentPropsWithRef<"button"> | undefined } & ComponentPropsWithRef<"li">) {
   const words = usePromptWords();
-  const more = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
   const now = useNow(item.due === undefined ? 0 : 30_000);
   const { id, state } = item;
   const free = movable(item);
-  const entries: ToolEntry[] = [
-    ...(actions.onSendNow && free ? [{ id: "now", label: words.queue.now, icon: "bolt", onSelect: () => { actions.onSendNow!(id); } } as const] : []),
-    ...(actions.onSteer && free ? [{ id: "steer", label: words.queue.steer, icon: "merge", description: words.send.how.steer[1], onSelect: () => { actions.onSteer!(id); } } as const] : []),
-    ...(actions.onEdit && free ? [{ id: "edit", label: words.queue.edit, icon: "edit", onSelect: () => { actions.onEdit!(id); } } as const] : []),
-    ...(actions.onRemove && state !== "sending" ? [{ type: "line", id: "line" } as const, { id: "remove", label: words.queue.remove, icon: "trash", danger: true, onSelect: () => { actions.onRemove!(id); } } as const] : []),
+  const entries: MenuEntryList = [
+    actions.onSendNow && { id: "now", label: words.queue.now, icon: "bolt", onSelect: () => { actions.onSendNow!(id); } },
+    actions.onSteer && { id: "steer", label: words.queue.steer, icon: "merge", description: words.send.how.steer[1], onSelect: () => { actions.onSteer!(id); } },
+    actions.onEdit && { id: "edit", label: words.queue.edit, icon: "edit", onSelect: () => { actions.onEdit!(id); } },
+    actions.onRemove && { type: "separator" }, actions.onRemove && { id: "remove", label: words.queue.remove, icon: "trash", danger: true, onSelect: () => { actions.onRemove!(id); } },
   ];
   const facts = [
     state === "waiting" ? item.due !== undefined ? words.queue.due(untilText(item.due, now, words)) : at === 0 && !actions.paused ? words.queue.next : "" : words.queue.states[state],
@@ -62,9 +60,8 @@ function Row({ item, at, actions, handle, ...rest }: { item: QueuedPrompt; at: n
         {state === "failed" && actions.onRetry && <IconButton size="xs" icon="refresh" label={words.retry} action={() => actions.onRetry!(id)} />}
         {actions.onEdit && free && <IconButton size="xs" icon="edit" label={words.queue.edit} action={() => actions.onEdit!(id)} />}
         {actions.onRemove && state !== "sending" && <IconButton size="xs" icon="trash" label={words.queue.remove} action={() => actions.onRemove!(id)} />}
-        {entries.length > 2 && free && <IconButton ref={more} size="xs" icon="more" label={words.queue.menu} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />}
+        {free && (actions.onSendNow || actions.onSteer || actions.onEdit) && <MenuButton size="xs" label={words.queue.menu} entries={entries} />}
       </span>
-      <Layer open={open} onClose={() => setOpen(false)} anchor={more} label={words.queue.menu} width={250} align="end"><EntryMenu label={words.queue.menu} entries={entries} onClose={() => setOpen(false)} /></Layer>
     </li>
   );
 }

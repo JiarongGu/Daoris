@@ -1,14 +1,9 @@
 /* 时间与数量的写法。只换算，字都在词表里。 */
-import { clockTime, dateFormat, daysBetween, toTime as timeOf } from "../../foundation/format.ts";
+import { clockTime, dateFormat, daysBetween, formatTimer as clockText, toTime as timeOf } from "../../foundation/format.ts";
 import type { Moment } from "../types.ts";
 import type { PromptWords } from "../words.tsx";
 
-export { timeOf };
-
-export function clockText(ms: number, words: PromptWords): string {
-  const all = Math.max(0, Math.floor(ms / 1000));
-  return words.clock(Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60);
-}
+export { clockText, timeOf };
 
 /** 离将来的某一刻还有多久。不足一分钟按一分钟说。 */
 export function untilText(moment: Moment, now: number, words: PromptWords): string {

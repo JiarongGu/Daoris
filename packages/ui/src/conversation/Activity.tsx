@@ -6,7 +6,7 @@ import { ProgressRing } from "../foundation/Loading.tsx";
 import { Icon } from "../foundation/Icon.tsx";
 import { Badge } from "../foundation/Status.tsx";
 import { Button, IconButton } from "../foundation/Button.tsx";
-import { elapsed, duration } from "./core/clock";
+import { elapsed } from "./core/clock";
 import { cx, useAction, useControlled, useSize } from "./core/hooks";
 import { useFoldable } from "./core/Seek";
 import { Problem } from "./parts/Bar";
@@ -119,7 +119,7 @@ export function TurnSummary({ turn, start, tail, again, onOpenChange, onRetry, d
   const added = changes.reduce((sum, change) => sum + change.added, 0), removed = changes.reduce((sum, change) => sum + change.removed, 0);
   // Under an answer that is there to read, that the turn is over needs no words. What it took does, and what it ran on.
   const named = ran && !(again && !wanted && quiet && took !== undefined), bare = took === undefined && !named && !changes.length, title = ran && !named ? words.turn.ranOn(ran) : undefined;
-  const line = <>{quiet ? <span className={bare && more ? undefined : "du-foundation-hidden"}>{bare && more ? words.turn.facts : words.turn.done}</span> : <><StateMark state={state} />{words.turn[state]}</>}{took !== undefined && <span className="du-conversation-time">{duration(took, words)}</span>}{named && <span title={words.turn.ran}>{ran}</span>}{named && wanted && <span className="du-conversation-turn-wanted">{words.turn.wanted(wanted)}</span>}
+  const line = <>{quiet ? <span className={bare && more ? undefined : "du-foundation-hidden"}>{bare && more ? words.turn.facts : words.turn.done}</span> : <><StateMark state={state} />{words.turn[state]}</>}{took !== undefined && <span className="du-conversation-time">{words.duration(took)}</span>}{named && <span title={words.turn.ran}>{ran}</span>}{named && wanted && <span className="du-conversation-turn-wanted">{words.turn.wanted(wanted)}</span>}
     {changes.length > 0 && <span className="du-conversation-turn-changed">{changes.length === 1 ? <span className="du-conversation-path" title={changes[0]!.path}>{changes[0]!.path.split(/[\\/]/).at(-1)}</span> : words.turn.changed(changes.length)}<ChangeCount added={added} removed={removed} /></span>}</>;
   return <div style={style} ref={ref} className={cx("du-conversation du-conversation-turn", className)} data-state={state} data-size={scale}>
     <div className="du-conversation-turn-head">{start}{more ? <button type="button" className="du-conversation-turn-line" title={title} aria-expanded={open} aria-controls={id} onClick={toggle}>{line}<span className="du-conversation-turning"><Icon name="chevronRight" size="sm" /></span></button> : <p className="du-conversation-turn-line" title={title}>{line}</p>}

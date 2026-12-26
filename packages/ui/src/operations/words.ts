@@ -7,8 +7,8 @@ import type { AlertData, BackgroundItem, BatonLeg, GateVerdict, LinkState, MoveC
 import type { Attempt } from "./core/loops.ts";
 import type { CarryWay } from "./core/carry.ts";
 import type { RelayNext, RelayStep } from "./switching/Relay.tsx";
+import { spokenDuration } from "../foundation/Time.tsx";
 
-export interface Span { d: number; h: number; m: number; s: number }
 const week = ["日", "一", "二", "三", "四", "五", "六"];
 const ordered = (days: readonly Weekday[]) => [...days].sort((a, b) => (a + 6) % 7 - (b + 6) % 7);
 
@@ -35,7 +35,7 @@ export const zh = {
   failed: "没办成，再试一次", cancel: "取消", close: "关闭", save: "保存", optional: "可选", recommended: "推荐", more: "更多", moreFor: (title: string) => `对“${title}”的更多操作`, loading: "正在加载",
   unread: "有新内容", soon: "马上", took: "用了", progress: "进度", of: (done: number, total: number) => `${done} / ${total}`, showOutput: "看输出", hideOutput: "收起输出",
   ago: (minutes: number) => (minutes < 1 ? "刚刚" : minutes < 60 ? `${minutes} 分钟前` : `${Math.floor(minutes / 60)} 小时前`),
-  span: ({ d, h, m, s }: Span) => (d ? `${d} 天${h ? ` ${h} 小时` : ""}` : h ? `${h} 小时${m ? ` ${m} 分` : ""}` : m ? `${m} 分${s && m < 10 ? ` ${s} 秒` : "钟"}` : `${s} 秒`),
+  span: (ms: number) => spokenDuration(ms, "zh"),
   size: (count: number) => (count >= 10_000 ? `${Number((count / 10_000).toFixed(1))} 万字元` : `${count} 字元`),
   weekday: (day: Weekday) => `周${week[day]}`, files: (count: number) => `${count} 个文件`,
   changes: (files: number | undefined, added: number, removed: number) => `${files === undefined ? "" : `${files} 个文件，`}增加 ${added} 行，删去 ${removed} 行`,
@@ -194,7 +194,7 @@ function enRule(rule: ScheduleRule): string {
 export const en: OperationsWords = {
   failed: "That did not work. Try again.", cancel: "Cancel", close: "Close", save: "Save", optional: "optional", recommended: "Recommended", more: "More", moreFor: (title) => `More for “${title}”`, loading: "Loading",
   unread: "Something new", soon: "any moment", took: "took", progress: "Progress", of: (done, total) => `${done} / ${total}`, showOutput: "Show output", hideOutput: "Hide output",
-  ago: (minutes) => (minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`), span: ({ d, h, m, s }) => (d ? `${d}d${h ? ` ${h}h` : ""}` : h ? `${h}h${m ? ` ${m}m` : ""}` : m ? `${m}m${s && m < 10 ? ` ${s}s` : ""}` : `${s}s`),
+  ago: (minutes) => (minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`), span: (ms) => spokenDuration(ms, "en"),
   size: (count) => (count >= 1000 ? `${Number((count / 1000).toFixed(1))}k tokens` : `${count} tokens`), weekday: (day) => days[day]!, files: (count) => plural(count, "file"), changes: (files, added, removed) => `${files === undefined ? "" : `${plural(files, "file")}, `}${added} added, ${removed} removed`,
   phases: { queued: "Queued", starting: "Starting", running: "Running", waiting: "Waiting", "needs-you": "Needs you", pausing: "Pausing after this step", paused: "Paused", limited: "Waiting for a limit", manual: "In your hands", moving: "Moving", recovering: "Recovering", stopping: "Stopping", done: "Done", failed: "Failed", stopped: "Stopped" },
   groups: { attention: "Needs you", active: "Running", held: "Waiting", finished: "Finished" },

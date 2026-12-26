@@ -6,7 +6,6 @@ import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { use, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import { Badge, Counter } from "../foundation/Status.tsx";
 import { Button, IconButton } from "../foundation/Button.tsx";
-import { duration } from "./core/clock";
 import { composing, stride, useAction, useSize } from "./core/hooks";
 import { EntryContext, SeekingContext, useFoldable } from "./core/Seek";
 import { previewText } from "@daoris/documents";
@@ -192,7 +191,7 @@ export function CompareAnswers({ compare: { question, answers, picked }, onSelec
       <ParticipantMark who={answer.from} size="xs" />{answer.from.name}{answer.id === picked && <Icon name="check" size="sm" />}</button>)}</div>
     <Problem>{pick.error}</Problem>
     <div className="du-conversation-compare-room">{answers.map((answer, n) => <article key={answer.id} id={`${ids}-p${n}`} data-shown={n === shown || undefined} data-picked={answer.id === picked || undefined} data-left={picked !== undefined && answer.id !== picked || undefined} aria-label={answer.from.name}>
-      <header><ParticipantMark who={answer.from} size="sm" /><ParticipantName who={answer.from} />{answer.duration !== undefined && <span className="du-conversation-time">{duration(answer.duration, words)}</span>}</header>
+      <header><ParticipantMark who={answer.from} size="sm" /><ParticipantName who={answer.from} />{answer.duration !== undefined && <span className="du-conversation-time">{words.duration(answer.duration)}</span>}</header>
       {answer.gist && <p className="du-conversation-compare-gist" data-part={`answer/${answer.id}/gist`}>{answer.gist}</p>}
       <div className="du-conversation-compare-text" tabIndex={0}><MessageProse part={`answer/${answer.id}`} text={answer.text} live={answer.state === "streaming"} onOpenLink={onOpenLink} size={scale} />{answer.state === "failed" && <Problem>{answer.error ?? words.states.failed}</Problem>}</div>
       <footer>{answer.id === picked ? <Badge tone="success" icon="check">{say.picked}</Badge>

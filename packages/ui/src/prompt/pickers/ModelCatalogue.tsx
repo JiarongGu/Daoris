@@ -21,7 +21,7 @@ import { AccountOptions, accountSummary } from "./AccountPicker.tsx";
 import { arrange, levelIn, makersOf, type CatalogueRow, type CatalogueSection } from "./catalogue.ts";
 import { EffortControl, effortName } from "./EffortPicker.tsx";
 import { accountsOf, effortsOf, fitRun, modelOn, varies } from "./run.ts";
-import "../styles/menu.css";
+import "../styles/back.css";
 import "../styles/pickers.css";
 import { Segments } from "../../foundation/Segments.tsx";
 import "../styles/catalogue.css";
@@ -237,7 +237,7 @@ function Catalogue({
   );
 
   const about = !current ? <p className="du-prompt-model-blank">{words.model.choose}</p> : <>
-    <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back du-prompt-model-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.model.title}</span></button>
+    <button type="button" data-back="" className="du-prompt-back du-prompt-panel-back du-prompt-model-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.model.title}</span></button>
     <div className="du-prompt-model-about">
       <h3>{(model?.maker ?? current.own?.maker) && <Mark maker={(model?.maker ?? current.own!.maker)!} makers={makers} size="sm" />}<span>{name}</span></h3>
       {model ? codeOf(model) !== model.name && <code title={words.model.id}>{codeOf(model)}</code> : <p>{words.model.ownDetail}</p>}
@@ -294,7 +294,7 @@ function Catalogue({
             {names}
             {beside && <div ref={side} className="du-prompt-model-side">
               {page === "accounts" && draft ? <>
-                <button type="button" data-back="" className="du-prompt-menu-back du-prompt-panel-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.account.title}</span></button>
+                <button type="button" data-back="" className="du-prompt-back du-prompt-panel-back" onClick={back}><Icon name="chevronLeft" size="md" /><span>{words.account.title}</span></button>
                 <AccountOptions accounts={accounts} value={draft.account ?? null} onSignIn={onSignIn} onRefresh={onRefreshAccount} onManage={onManageAccounts} maker={owner(current) || undefined} only={model?.accounts}
                   onChange={account => { hope({ account }); back(); }} />
               </> : about}

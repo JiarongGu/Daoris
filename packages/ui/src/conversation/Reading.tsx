@@ -4,7 +4,7 @@ import { previewText } from "@daoris/documents";
 import { IconButton, Button } from "../foundation/Button.tsx";
 import { useLatestRef } from "../foundation/hooks.ts";
 import { Icon } from "../foundation/Icon.tsx";
-import { duration, elapsed, moment } from "./core/clock";
+import { elapsed, moment } from "./core/clock";
 import { reaching, type Spot } from "./core/follow";
 import { headingsIn } from "./core/sections";
 import { nextStop, stopsOf, type FlowRow, type Stop, type Trail } from "./core/story";
@@ -217,7 +217,7 @@ export const TrailLine = memo(function TrailLine({ trail: { id, entries }, open,
   const turns = entries.flatMap(entry => entry.kind === "turn" ? [entry.turn] : []), replies = entries.filter(entry => entry.kind === "message" && entry.message.given), until = [turns.at(-1)?.endedAt, replies.at(-1)?.at].map(at => moment(at) ?? 0);
   const took = turns.length ? elapsed(turns[0]!.startedAt, Math.max(...until), 0) ?? 0 : 0, given = entries.flatMap(entry => entry.kind === "handoff" ? [entry.handoff] : []), asked = given.filter(({ asks }) => asks).length, sent = given.length - asked;
   // What was handed out and what came of it are told apart: the reply can stand further down, in the way to a later answer.
-  const said = [workSummary(calls, say), sent && words.sent(sent), asked && words.questions(asked), replies.length && words.brought(replies.length), thought >= 1000 && words.thought(duration(thought, say)), took >= 1000 && words.over(duration(took, say))].filter(Boolean) as string[];
+  const said = [workSummary(calls, say), sent && words.sent(sent), asked && words.questions(asked), replies.length && words.brought(replies.length), thought >= 1000 && words.thought(say.duration(thought)), took >= 1000 && words.over(say.duration(took))].filter(Boolean) as string[];
   return <article className="du-conversation du-conversation-process" data-size={size} tabIndex={-1} data-anchor={`trail/${id}`} aria-label={words.trail}>
     <WorkLine said={say.list(said.length ? said : [words.steps(entries.length)])} failed={troubleIn(calls).standing.length} open={open} onTurn={() => onToggle(id)} /></article>;
 }, (a, b) => a.open === b.open && a.size === b.size && a.onToggle === b.onToggle && a.trail.id === b.trail.id && same(a.trail.entries, b.trail.entries));

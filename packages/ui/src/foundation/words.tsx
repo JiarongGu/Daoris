@@ -34,7 +34,7 @@ export interface Words {
   list: (items: readonly string[]) => string;
   justNow: string;
   /** 一段时间的单位，数字写在前面。 */
-  spans: Record<"day" | "hour" | "minute" | "second" | "millisecond", string>;
+  spans: Record<"day" | "hour" | "minute" | "second" | "millisecond", string> & { /** 只有分钟、后面不跟秒的时候。 */ minutes: string };
   details: string;
   notices: string;
   /** 调整先后的把手。 */
@@ -78,7 +78,7 @@ const chinese: Words = {
   others: (count) => `另有 ${count} 位`,
   list: (items) => items.join("、"),
   justNow: "刚刚",
-  spans: { day: " 天", hour: " 小时", minute: " 分", second: " 秒", millisecond: " 毫秒" },
+  spans: { day: " 天", hour: " 小时", minute: " 分", minutes: " 分钟", second: " 秒", millisecond: " 毫秒" },
   moveHandle: (name) => `调整${name && ` ${name} `}的先后，按上下方向键`,
   movedTo: (name, at, total) => `${name} 移到第 ${at} 位，共 ${total} 位`,
   linesChanged: (added, removed) => `增加 ${added} 行，删去 ${removed} 行`,
@@ -118,7 +118,7 @@ const english: Words = {
   others: (count) => `${count} more`,
   list: (items) => items.join(", "),
   justNow: "just now",
-  spans: { day: "d", hour: "h", minute: "m", second: "s", millisecond: "ms" },
+  spans: { day: "d", hour: "h", minute: "m", minutes: "m", second: "s", millisecond: "ms" },
   moveHandle: (name) => `Reorder ${name}. Use the up and down arrows`,
   movedTo: (name, at, total) => `${name} moved to ${at} of ${total}`,
   linesChanged: (added, removed) => `${added} added, ${removed} removed`,

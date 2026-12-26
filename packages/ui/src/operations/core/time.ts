@@ -2,17 +2,9 @@
 import { dateFormat, DAY, HOUR, MINUTE, relativeFormat } from "../../foundation/format.ts";
 import { toWall } from "./dates.ts";
 
-/** clockText 是走动的表：0:42、12:05、1:02:33。 */
+/** clockText 是走动的表：0:42、12:05、1:02:33。只给倒数用，用了多久由 words.span 说。 */
 export { formatTimer as clockText, momentOf as moment } from "../../foundation/format.ts";
 export { DAY, HOUR, MINUTE };
-export const SECOND = 1000;
-
-/** 一段时长拆成最大的两级。界面用 words.span 说出来。 */
-export function spanParts(ms: number): { d: number; h: number; m: number; s: number } {
-  const all = Math.max(0, Math.round(ms / SECOND));
-  return { d: Math.floor(all / 86_400), h: Math.floor(all / 3600) % 24, m: Math.floor(all / 60) % 60, s: all % 60 };
-}
-
 /** “今天 18:00”“周四 09:00”。同一天内只说今天。 */
 export function momentText(at: number, now: number, zone: string, locale: string): string {
   const wall = toWall(at, zone), days = Math.round((Date.parse(wall.slice(0, 10)) - Date.parse(toWall(now, zone).slice(0, 10))) / DAY), time = wall.slice(11), zh = locale.toLowerCase().startsWith("zh");

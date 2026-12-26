@@ -4,7 +4,7 @@ import type { RootProps } from "../../foundation/utils.ts";
 import { useCalendarWords } from "../../calendar/words.ts";
 import { useMemo, type ReactNode } from "react";
 import type { ScheduleRule } from "../core/schedule.ts";
-import { DAY, HOUR, moment, momentText, spanParts } from "../core/time.ts";
+import { DAY, HOUR, moment, momentText } from "../core/time.ts";
 import { todayIn, zoneCity } from "../core/dates.ts";
 import { useClock, useOperationsSettings, useWords } from "../Settings.tsx";
 import type { Handled, Moment, Participant, PlaceData, ScheduleOutcome, Tone } from "../types.ts";
@@ -72,7 +72,7 @@ export function OutcomeStrip({ outcomes, most = 10, onOpen, className, style, re
     <ol style={style} ref={ref} className={cx("du-operations du-operations-outcomes", className)} aria-label={words.schedule.recent}>
       {outcomes.slice(-most).map((one) => {
         const at = momentText(new Date(one.at).getTime(), now, zone, locale);
-        const said = [at, words.schedule.outcomes[one.state], one.took !== undefined && words.span(spanParts(one.took)), one.text].filter(Boolean).join(" · ");
+        const said = [at, words.schedule.outcomes[one.state], one.took !== undefined && words.span(one.took), one.text].filter(Boolean).join(" · ");
         const props = { "data-tone": outcomeTone[one.state], "data-state": one.state, "aria-label": said };
         return <li key={one.id}><Hint content={said}>{onOpen ? <button type="button" {...props} onClick={() => onOpen(one)}><Icon name={outcomeIcon[one.state]} size="xs" /></button> : <span role="img" {...props}><Icon name={outcomeIcon[one.state]} size="xs" /></span>}</Hint></li>;
       })}
@@ -169,7 +169,7 @@ export function UpcomingRuns({ schedules, hours = 24, most = 6, onOpen, classNam
         {ticks.map((at) => <span key={at} style={{ insetInlineStart: place(at) }}>{hours > 48 ? new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: "short" }).format(at) : momentText(at, at, zone, locale).slice(-5)}</span>)}
         {runs.map((run, at) => <i key={`${run.schedule.id}-${run.at}-${at}`} style={{ insetInlineStart: place(run.at) }} />)}
       </div>
-      {!listed.length ? <p className="du-operations-quiet">{w.quiet(words.span(spanParts(hours * HOUR)))}</p> : (
+      {!listed.length ? <p className="du-operations-quiet">{w.quiet(words.span(hours * HOUR))}</p> : (
         <ol aria-label={w.upcoming}>
           {listed.map((run) => {
             const own = todayIn(zone, run.at), first = own !== day;

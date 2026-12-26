@@ -5,18 +5,12 @@ import { useConversationSettings } from "../ConversationProvider";
 import type { Moment } from "../types";
 import type { ConversationWords } from "../words";
 
-export { clockTime, daysBetween, formatTimer as timerText, fullTime, momentOf as moment } from "../../foundation/format.ts";
+export { clockTime, daysBetween, fullTime, momentOf as moment } from "../../foundation/format.ts";
 
 /** The time now. Runs only while `active`; a `minute` reader is drawn again once a minute, not every second. */
 export function useNow(active: boolean, grain: "second" | "minute" = "second"): number {
   const { now } = useConversationSettings(), live = useClock(!active || now !== undefined ? 0 : grain === "second" ? 1000 : MINUTE);
   return now ?? live;
-}
-
-export function duration(ms: number, words: ConversationWords): string {
-  if (ms < 1000) return words.underSecond;
-  const seconds = Math.round(ms / 1000);
-  return words.duration(Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60);
 }
 
 /** How a list says when: just now, minutes, the time today, the weekday, then the date. */

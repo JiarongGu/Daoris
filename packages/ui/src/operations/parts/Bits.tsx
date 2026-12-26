@@ -6,7 +6,7 @@ import { Person } from "../../foundation/Person.tsx";
 import { SectionHead } from "../../foundation/Layout.tsx";
 import type { AvatarSize } from "../../foundation/Avatar.tsx";
 import { useEffect, useId, useRef, type ComponentPropsWithRef, type ReactNode } from "react";
-import { clockText, HOUR, moment, momentText, spanParts } from "../core/time.ts";
+import { clockText, HOUR, moment, momentText } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords } from "../Settings.tsx";
 import type { Moment, Participant, Tone } from "../types.ts";
 import { cx, ParticipantMark, useLatest, type IconName } from "./shared.ts";
@@ -35,13 +35,13 @@ export function Card({ title, description, icon, tone, actions, flush, className
   );
 }
 
-/** 用了多久。还在走时是一块表，停下来后是一句话。 */
+/** 用了多久。还在做时每秒走一次。 */
 export function Elapsed({ from, to, live }: { from?: Moment; to?: Moment; live?: boolean }) {
   const words = useWords(), start = moment(from), end = moment(to), ticking = !!live && end === undefined;
   const now = useClock(ticking && start !== undefined ? "second" : "minute");
   if (start === undefined || !ticking && end === undefined) return null;
   const long = Math.max(0, (end ?? now) - start);
-  return <span className="du-operations-time" {...(ticking ? { role: "timer", "aria-live": "off" } : {})}>{ticking ? clockText(long) : words.span(spanParts(long))}</span>;
+  return <span className="du-operations-time" {...(ticking ? { role: "timer", "aria-live": "off" } : {})}>{words.span(long)}</span>;
 }
 
 /** 倒数到某一刻。一小时以内走秒，更久只说几小时几分。到点叫一次 onDone。 */
@@ -55,7 +55,7 @@ export function CountdownText({ to, prefix, onDone, className, style, ref }: { t
     else if (!told.current) { told.current = true; tell(); }
   }, [over, tell]);
   if (at === undefined) return null;
-  const said = over ? words.soon : left < HOUR ? clockText(left + 999) : words.span(spanParts(left));
+  const said = over ? words.soon : left < HOUR ? clockText(left + 999) : words.span(left);
   return <span style={style} ref={ref} className={cx("du-operations-time", className)} role="timer" aria-live="off">{over || !prefix ? said : prefix(said)}</span>;
 }
 

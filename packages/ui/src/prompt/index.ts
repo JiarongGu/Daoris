@@ -38,7 +38,6 @@ export { OptionPicker, PlacePicker, type OptionPickerProps, type PlacePickerProp
 export { RecipientLine, RecipientParts, RecipientPicker, RecipientSeats, type Recipient, type RecipientLineProps, type RecipientMore, type RecipientPartsProps, type RecipientPickerProps, type RecipientSeatsProps } from "./pickers/RecipientPicker.tsx";
 export { ToolMenu, type ToolMenuProps } from "./pickers/ToolMenu.tsx";
 export { PickerChip, PromptChip, type ChipTone, type PickerChipProps, type PromptChipProps } from "./parts/Chip.tsx";
-export { EntryMenu, type EntryMenuProps } from "./parts/EntryMenu.tsx";
 
 export { PromptQueue, type PromptQueueProps } from "./queue/PromptQueue.tsx";
 export { DeliveryReceipt, DeliveryTrail, deliveryStages, slowestStage, type DeliveryReceiptProps, type DeliveryTrailProps } from "./queue/DeliveryReceipt.tsx";

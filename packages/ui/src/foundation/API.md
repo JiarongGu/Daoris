@@ -88,7 +88,7 @@ const { ThemeProvider, ToastProvider, Button } = Foundation;
 
 ## 身份、状态、信息
 
-- `Avatar` `AvatarGroup`：`kind` 说明是谁，人是圆的，智能体与小组是方的；应用和项目自己写 `shape="square"`。同名同色，图片坏了退回文字。旁边已有名字时加 `decorative`。`hue` 除了 1 到 8，还有 `ink`（墨底反白）与 `neutral`（灰底，给系统）；`badge` 是右下角的小记号。`AvatarGroup` 的 `more` 可以把 +N 换成自己的按钮。叠放的描边取 `--du-behind`，放在别的底上时改它。
+- `Avatar` `AvatarGroup`：`kind` 说明是谁，人是圆的，智能体与小组是方的；应用和项目自己写 `shape="square"`。同名同色，图片坏了退回文字。旁边已有名字时加 `decorative`。`hue` 除了 1 到 8，还有 `neutral`（灰底，给系统）；`badge` 是右下角的小记号。`AvatarGroup` 的 `more` 可以把 +N 换成自己的按钮。叠放的描边取 `--du-behind`，放在别的底上时改它。
 - `StateMark`：`draft` `queued` `running` `waiting` `paused` `done` `failed` `cancelled`，形状各不相同。别处要画同样的状态从 `stateLook` 取。
 - `Badge` 说明是什么，不能点；`Tag` 可以点选、可以移除；`Counter` 为零时不显示；`StatusDot` 单独出现时必须有 `label`。
 - `Card`：给 `onPress` 或 `href` 后整张可点，`title` 必须有，它才是真正的按钮。`actions` 仍然单独可点。

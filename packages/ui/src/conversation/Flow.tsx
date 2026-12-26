@@ -1,4 +1,5 @@
 // The flow of a conversation. It follows what is written while the reader is at the foot, and keeps the line being read still everywhere else.
+import { Empty, ErrorState } from "../foundation/Empty.tsx";
 import { cx, type RootProps } from "../foundation/utils.ts";
 import type { MenuEntryList } from "../navigation/overlay/Menu.tsx";
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
@@ -184,8 +185,8 @@ export interface ConversationEmptyProps extends RootProps { title?: string; desc
 
 export function ConversationEmpty({ title, description, icon = "chat", suggestions = [], onSuggest, children, className, style, ref }: ConversationEmptyProps) {
   const words = useWords();
-  return <div style={style} ref={ref} className={cx("du-conversation du-conversation-empty", className)}><Icon name={icon} size="xl" /><h3>{title ?? words.flow.empty}</h3><p>{description ?? words.flow.emptyDetail}</p>
-    {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.description && <small>{one.description}</small>}</button></li>)}</ul>}{children}</div>;
+  return <Empty style={style} ref={ref} className={cx("du-conversation du-conversation-empty", className)} icon={icon} title={title ?? words.flow.empty} description={description ?? words.flow.emptyDetail}>
+    {suggestions.length > 0 && <ul>{suggestions.map(one => <li key={one.id}><button type="button" onClick={() => onSuggest?.(one.id)}><b>{one.title}</b>{one.description && <small>{one.description}</small>}</button></li>)}</ul>}{children}</Empty>;
 }
 
 /** 状态变化时朗读一次。正在写的正文不逐字朗读。 */
@@ -427,7 +428,7 @@ export function ConversationFlow({ entries: given, loading, error, onReload, ear
     <div ref={setHead} className="du-conversation-flow-head" /><div className="du-conversation-flow-stage">
     <div ref={room} className="du-conversation-flow-room" onClickCapture={pressed}>
       <div ref={inner} className="du-conversation-flow-column">
-        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <div className="du-conversation-empty" role="alert"><Icon name="warning" size="xl" /><h3>{words.flow.failed}</h3>{error && <p>{error}</p>}{onReload && <Button size="sm" onClick={() => void onReload()}>{words.retry}</Button>}</div>
+        {status === "loading" ? <ConversationSkeleton /> : status === "failed" ? <ErrorState className="du-conversation-empty" title={words.flow.failed} description={error || undefined} onRetry={onReload} />
           : !entries.length ? empty ?? <ConversationEmpty /> : <>
             <div ref={top} className="du-conversation-flow-top">{earlier === "loading" ? <span role="status"><Spinner size="sm" />{words.flow.loadingEarlier}</span> : earlier === "failed" ? <span role="alert">{words.flow.earlierFailed}<Button size="xs" variant="ghost" onClick={onLoadEarlier}>{words.retry}</Button></span>
               : earlier === "more" ? <Button size="xs" variant="ghost" onClick={() => { hold(); onLoadEarlier?.(); }}>{words.flow.earlier}</Button> : rows.length > many && <span>{words.flow.start}</span>}</div>

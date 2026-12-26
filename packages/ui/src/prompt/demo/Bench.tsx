@@ -11,7 +11,8 @@ import { DeliveryReceipt } from "../queue/DeliveryReceipt.tsx";
 import { ComposerNotice, ComposerLimitNotice } from "../queue/Notice.tsx";
 import { PermissionRequest, QuestionRequest } from "../request/RequestDock.tsx";
 import { FollowUps } from "../suggest/Starters.tsx";
-import type { BudgetValue, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption, ToolEntry } from "../types.ts";
+import type { BudgetValue, PromptAttachment, PromptDraft, PromptQuote, RunChoice, SwitchOption } from "../types.ts";
+import type { MenuEntryList } from "../../navigation/index.ts";
 import * as sample from "./data.ts";
 import { useLocalAgent } from "./useLocalAgent.ts";
 import { Segments } from "../../foundation/Segments.tsx";
@@ -60,13 +61,14 @@ export function Bench() {
     setTimeout(() => setAttachments(all => all.map(item => { if (item.id !== id) return item; const { progress: _, ...rest } = item; return file.size > 100_000_000 ? { ...rest, state: "failed" as const, error: "超过 100 MB" } : { ...rest, state: "ready" as const }; })), 900);
   });
   const pasted = useRef(new Map<string, string>());
-  const entries: ToolEntry[] = [
+  const tones = [{ value: "plain", label: "平常" }, { value: "short", label: "简短" }, { value: "teach", label: "讲解", description: "多说为什么" }];
+  const entries: MenuEntryList = [
     { id: "shot", label: "截图（放一张示例图）", icon: "monitor", onSelect: () => setAttachments(all => [...all, { id: fresh(), name: "截图.png", kind: "screenshot", preview: sample.scenery[1]!, size: 312_000 }]) },
     { id: "quote", label: "引用上一条回答", icon: "quote", onSelect: () => setQuotes(all => [...all, { id: fresh(), from: "墨言", text: "报名表的备注丢失，是因为连接在写入之前就关闭了。" }]) },
-    { type: "line", id: "l1" },
-    { type: "switch", id: "web", label: "搜索网页", icon: "globe", on: tools.web, onChange: web => setTools({ ...tools, web }) }, { type: "switch", id: "study", label: "深入研究", description: "多花些时间，附上来源", icon: "book", on: tools.study, onChange: study => setTools({ ...tools, study }) },
-    { type: "choice", id: "tone", label: "语气", icon: "edit", value: tools.tone, options: [{ id: "plain", label: "平常" }, { id: "short", label: "简短" }, { id: "teach", label: "讲解", description: "多说为什么" }], onChange: tone => setTools({ ...tools, tone }) },
-    { type: "menu", id: "links", label: "连接器", icon: "plug", entries: [{ type: "switch", id: "mail", label: "邮件", icon: "mail", on: tools.mail, onChange: mail => setTools({ ...tools, mail }) }, { type: "switch", id: "disk", label: "云盘", icon: "cloud", on: tools.disk, onChange: disk => setTools({ ...tools, disk }) }, { type: "switch", id: "board", label: "看板", icon: "grid", on: false, unavailable: "登录已过期", onChange: () => undefined }] },
+    { type: "separator" },
+    { id: "web", label: "搜索网页", icon: "globe", checked: tools.web, keepOpen: true, onSelect: () => setTools({ ...tools, web: !tools.web }) }, { id: "study", label: "深入研究", description: "多花些时间，附上来源", icon: "book", checked: tools.study, keepOpen: true, onSelect: () => setTools({ ...tools, study: !tools.study }) },
+    { id: "tone", label: "语气", description: tones.find(({ value }) => value === tools.tone)?.label, icon: "edit", entries: [{ type: "choice", id: "tone", value: tools.tone, options: tones, onChange: tone => setTools({ ...tools, tone }) }] },
+    { id: "links", label: "连接器", icon: "plug", entries: [{ id: "mail", label: "邮件", icon: "mail", checked: tools.mail, keepOpen: true, onSelect: () => setTools({ ...tools, mail: !tools.mail }) }, { id: "disk", label: "云盘", icon: "cloud", checked: tools.disk, keepOpen: true, onSelect: () => setTools({ ...tools, disk: !tools.disk }) }, { id: "board", label: "看板", icon: "grid", checked: false, disabledReason: "登录已过期" }] },
   ];
   const window5h = { id: "5h", label: "五小时额度", resets: Date.now() + 47 * sample.minute };
   const running = agent.activity === "running" || agent.activity === "stopping";

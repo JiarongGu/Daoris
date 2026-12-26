@@ -14,7 +14,7 @@ import { filterOptions, OptionList, type OptionItem } from "../core/Options.tsx"
 import { PickerChip, PromptChip } from "../parts/Chip.tsx";
 import type { Participant } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
-import "../styles/menu.css";
+import "../styles/back.css";
 import "../styles/pickers.css";
 
 export interface Recipient {
@@ -181,7 +181,7 @@ function Parts({ people, parts, onChange, more, close }: RecipientPartsProps & {
   const items = filterOptions(known.map(part => ({ ...optionOf(part), id: part.who.name })), query);
   if (name && !known.some(({ who }) => who.name === name)) items.push({ id: writing, label: name, icon: "plus" });
   return <div ref={room} className="du-prompt-panel">
-    {people.length > 1 && <button type="button" className="du-prompt-menu-back du-prompt-panel-back" onClick={() => turn()}><Icon name="chevronLeft" size="md" /><ParticipantMark who={one.who} size="xs" /><span>{one.who.name}</span></button>}
+    {people.length > 1 && <button type="button" className="du-prompt-back du-prompt-panel-back" onClick={() => turn()}><Icon name="chevronLeft" size="md" /><ParticipantMark who={one.who} size="xs" /><span>{one.who.name}</span></button>}
     <OptionList className="du-prompt-people" label={words.to.partOf(one.who.name)} items={items} filter={false} value={one.part} search={words.to.searchPart} query={query} onQueryChange={setQuery} empty={words.to.noParts}
       onSelect={id => { onChange?.(one.who.id, id === writing ? name : id); if (people.length > 1) turn(); else close(); }} footer={foot(undefined, more, close)} />
   </div>;

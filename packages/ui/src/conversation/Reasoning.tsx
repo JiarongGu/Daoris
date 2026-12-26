@@ -2,7 +2,7 @@
 import type { RootProps } from "../foundation/utils.ts";
 import { useEffect, useId, useRef, type Ref, type UIEvent } from "react";
 import { Icon } from "../foundation/Icon.tsx";
-import { elapsed, duration } from "./core/clock";
+import { elapsed } from "./core/clock";
 import { cx, useSize } from "./core/hooks";
 import { Part, useFoldable } from "./core/Seek";
 import { previewText } from "@daoris/documents";
@@ -29,7 +29,7 @@ export function Reasoning({ reasoning: { text = "", state, startedAt, endedAt },
   useEffect(() => { const node = body.current; if (live && open && node && foot.current) node.scrollTop = node.scrollHeight; }, [text, live, open]);
   if (state === "withheld") return <p style={style} className={cx("du-conversation du-conversation-reasoning-none", className)} data-size={scale}>{words.reasoning.withheld}</p>;
 
-  const said = live ? words.reasoning.running : state === "stopped" ? words.reasoning.stopped : took !== undefined && endedAt !== undefined ? words.reasoning.done(duration(took, words)) : words.reasoning.doneUntimed;
+  const said = live ? words.reasoning.running : state === "stopped" ? words.reasoning.stopped : took !== undefined && endedAt !== undefined ? words.reasoning.done(words.duration(took)) : words.reasoning.doneUntimed;
   // Only the end of it can show in two lines, so only the end is worked on.
   const peek = live && !open && has ? previewText(text.slice(-360).replace(/^\S*\s/, "")) : "";
   const line = <><span className={cx(live && "du-conversation-shimmer")}>{said}</span>{live && <Elapsed from={startedAt} live />}</>;

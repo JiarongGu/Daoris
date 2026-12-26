@@ -1,4 +1,5 @@
 // Every word the components say. Chinese is the one written first; English has the same keys. An application replaces any of them through the provider.
+import { spokenDuration } from "../foundation/Time.tsx";
 import type { FindingAct, HitSource, ToolCallData, ToolKind } from "./types";
 
 type Verb = Record<ToolCallData["state"], string>;
@@ -33,8 +34,8 @@ export const zh = {
   list: (parts: string[]) => parts.join("，"), of: (n: number, all: number) => `${n}/${all}`,
 
   // Time
-  now: "刚刚", minutesAgo: (n: number) => `${n} 分钟前`, today: "今天", yesterday: "昨天", underSecond: "不到 1 秒",
-  duration: (h: number, m: number, s: number) => h ? m ? `${h} 小时 ${m} 分` : `${h} 小时` : m ? s ? `${m} 分 ${s} 秒` : `${m} 分钟` : `${s} 秒`,
+  now: "刚刚", minutesAgo: (n: number) => `${n} 分钟前`, today: "今天", yesterday: "昨天",
+  duration: (ms: number) => ms < 1000 ? "不到 1 秒" : spokenDuration(ms, "zh"),
   left: (time: string) => `还剩 ${time}`,
 
   // States
@@ -143,8 +144,8 @@ export const en: ConversationWords = {
   picture: name => name ? `Show picture: ${name}` : "Show picture", pictureFailed: "The picture did not load. Try again.",
   list: parts => parts.join(", "), of: (n, all) => `${n}/${all}`,
 
-  now: "Just now", minutesAgo: n => `${n} min ago`, today: "Today", yesterday: "Yesterday", underSecond: "under a second",
-  duration: (h, m, s) => h ? m ? `${h} h ${m} min` : `${h} h` : m ? s ? `${m} min ${s} s` : `${m} min` : `${s} s`,
+  now: "Just now", minutesAgo: n => `${n} min ago`, today: "Today", yesterday: "Yesterday",
+  duration: ms => ms < 1000 ? "under a second" : spokenDuration(ms, "en"),
   left: time => `${time} left`,
 
   states: { queued: "Queued", running: "Running", waiting: "Waiting", "needs-you": "Needs you", done: "Done", failed: "Failed", stopped: "Stopped", idle: "Idle" },

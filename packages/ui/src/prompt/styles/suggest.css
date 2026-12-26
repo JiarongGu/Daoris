@@ -64,8 +64,8 @@
 
 /* ---- 提示词 ---- */
 .du-prompt-template { display: flex; flex-direction: column; min-height: 0; margin: 0; }
-.du-prompt-template > .du-prompt-menu-back { flex: none; margin: var(--du-space-1h) var(--du-space-1h) 0; width: calc(100% - 12px); }
-.du-prompt-template > .du-prompt-menu-back:disabled { cursor: default; }
+.du-prompt-template > .du-prompt-back { flex: none; margin: var(--du-space-1h) var(--du-space-1h) 0; width: calc(100% - 12px); }
+.du-prompt-template > .du-prompt-back:disabled { cursor: default; }
 .du-prompt-template-body { display: grid; gap: var(--du-space-3); min-height: 0; padding: var(--du-space-2) var(--du-space-3h) var(--du-space-3h); overflow-y: auto; }
 .du-prompt-template-blank { display: grid; gap: var(--du-space-1); justify-items: start; }
 .du-prompt-template-blank > :last-child { width: 100%; }

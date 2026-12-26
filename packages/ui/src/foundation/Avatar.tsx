@@ -9,9 +9,9 @@ export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 export type Presence = "online" | "busy" | "away" | "offline";
 
 
-const inks = { ink: ["var(--du-bg)", "var(--du-ink)"], neutral: ["var(--du-subtle)", "var(--du-muted)"] } as const;
+const plain = ["var(--du-subtle)", "var(--du-muted)"] as const;
 
-/** 人是圆的，智能体和小组是方的，不读名字也分得清。颜色按名字取；用软件的这个人自己用 hue="ink"。 */
+/** 人是圆的，智能体和小组是方的，不读名字也分得清。颜色按名字取，同一位在哪里都是同一种。 */
 export type PersonKind = "person" | "agent" | "team";
 
 export interface AvatarProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootProps<HTMLSpanElement>, "ref"> {
@@ -24,8 +24,8 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootP
   size?: AvatarSize;
   /** 人用 circle，智能体、项目、应用用 square，一眼分得开。 */
   shape?: "circle" | "square";
-  /** 指定 1 到 8 号分类色；默认由名字算出，同名同色。ink 是墨底反白，neutral 是灰底，给不该带颜色的人和系统。 */
-  hue?: number | "ink" | "neutral" | undefined;
+  /** 指定 1 到 8 号分类色；默认由名字算出，同名同色。neutral 是灰底，给系统。 */
+  hue?: number | "neutral" | undefined;
   presence?: Presence | undefined;
   /** 正在做事：外圈有一段弧在走。 */
   busy?: boolean | undefined;
@@ -38,7 +38,7 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement>, Pick<RootP
 export function Avatar({ name, src, icon, size = "md", kind, shape = kind === undefined || kind === "person" ? "circle" : "square", hue = kind === "team" ? "neutral" : undefined, presence, busy, badge, decorative, className, style, ref, ...rest }: AvatarProps) {
   const words = useWords();
   const [broken, setBroken] = useState<string>();
-  const tint = typeof hue === "string" ? inks[hue] : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
+  const tint = hue === "neutral" ? plain : [`var(--du-hue-${hue ?? hueOf(name)})`, `var(--du-hue-${hue ?? hueOf(name)}-soft)`];
   const letters = initials(name, size === "lg" || size === "xl" ? 2 : 1);
   const spoken = presence ? `${name}，${words[presence]}` : name;
   return (

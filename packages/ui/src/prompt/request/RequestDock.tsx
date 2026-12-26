@@ -125,7 +125,7 @@ export function RequestCard({ from, title, start, about, waiting, deadline, risk
         <ParticipantMark who={from} size="sm" />
         <div><small>{start ?? words.request.from(from.name)}{waiting ? ` · ${words.request.waiting(waiting)}` : ""}{about && <> · {about}</>}</small><h3 id={id} data-part="title">{title}</h3></div>
         {risky && <Badge tone="danger" icon="warning">{words.request.risk}</Badge>}
-        {until !== undefined && until > now && <time>{words.request.expires(clockText(until - now, words))}</time>}
+        {until !== undefined && until > now && <time>{words.request.expires(clockText(until - now))}</time>}
       </header>
       {children}
     </section>
@@ -135,7 +135,7 @@ export function RequestCard({ from, title, start, about, waiting, deadline, risk
 export interface RequestChoicesProps extends RootProps {
   /** 这组选项答的是什么，读屏时念。 */
   label: string;
-  choices: readonly { id: string; label: string; description?: string | undefined; recommended?: boolean | undefined }[];
+  choices: readonly { id: string; label: string; description?: string | undefined; recommended?: boolean | undefined; disabled?: boolean | undefined }[];
   /** 答复已经交出、还没有结果，或现在送不出去。 */
   disabled?: boolean;
   onSelect: (id: string) => void;
@@ -145,7 +145,7 @@ export interface RequestChoicesProps extends RootProps {
 export function RequestChoices({ label, choices, disabled, onSelect, className, style, ref }: RequestChoicesProps) {
   const words = usePromptWords();
   return <div style={style} ref={ref} className={cx("du-prompt-choices", className)} role="group" aria-label={label}>
-    {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} tag={choice.recommended ? words.request.recommended : undefined} disabled={disabled ?? false}
+    {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} tag={choice.recommended ? words.request.recommended : undefined} disabled={disabled || choice.disabled || false}
       onPress={() => onSelect(choice.id)} />)}
   </div>;
 }
@@ -158,6 +158,10 @@ export interface PermissionRequestProps extends RootProps<HTMLElement> {
   onAnswer?: ((answer: PermissionAnswer) => Handled) | undefined;
   /** 后面还有几件。 */
   waiting?: number;
+  /** 作决定要看的：发出去的内容、当时的画面、要核对的一句。一直露着。 */
+  children?: ReactNode;
+  /** 还有没核对的，先不能允许，别的照样能选。 */
+  held?: boolean | undefined;
   /** 完整内容：改动对比、长命令。先收着，按一下看。 */
   details?: ReactNode;
   open?: boolean | undefined;
@@ -173,7 +177,7 @@ export interface PermissionRequestProps extends RootProps<HTMLElement> {
   overComposer?: boolean;
 }
 
-export function PermissionRequest({ permission, onAnswer, waiting, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true, ref, className, style }: PermissionRequestProps) {
+export function PermissionRequest({ permission, onAnswer, waiting, children, held, details, open: shown, onOpenChange, note: given, onNoteChange, about, answering, overComposer = true, ref, className, style }: PermissionRequestProps) {
   const words = usePromptWords();
   const { from, title, reason, call, risk, warning, deadline } = permission;
   const [own, setOwn] = useState("");
@@ -195,9 +199,10 @@ export function PermissionRequest({ permission, onAnswer, waiting, details, open
       {reason && <p data-part="reason">{reason}</p>}
       {target && <div className="du-prompt-request-target">{call && <Icon name={kinds[call.kind]} size="md" />}<code tabIndex={0} data-part="call/asked">{target}</code></div>}
       {risk === "high" && warning && <p className="du-prompt-request-warning" data-part="warning">{warning}</p>}
+      {children}
       {details && <><TextButton tone="neutral" end={open ? "chevronUp" : "chevronDown"} aria-expanded={open} onClick={() => setOpen(!open)} className="du-prompt-link">{open ? words.collapse : words.request.details}</TextButton>{open && <div className="du-prompt-request-details" tabIndex={0}>{details}</div>}</>}
       {onAnswer && <div className="du-prompt-choices" role="group" aria-label={title}>
-        {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} danger={choice.effect === "allow" && risk === "high"} busy={pending === choice.id} disabled={pending !== ""} onPress={() => answer(choice)} />)}
+        {choices.map((choice, i) => <Choice key={choice.id} index={i + 1} label={choice.label} description={choice.description} danger={choice.effect === "allow" && risk === "high"} busy={pending === choice.id} disabled={pending !== "" || !!held && choice.effect === "allow"} onPress={() => answer(choice)} />)}
       </div>}
       {onAnswer && refusal && (
         <label className="du-prompt-request-note"><Icon name="chat" size="sm" />

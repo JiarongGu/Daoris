@@ -18,7 +18,7 @@ export function ParticipantMark({ who, size = "sm", state, label, className, sty
   const badge = state && state !== "idle" && <StateMark state={state} size="xs" />, own = who.face !== undefined && faces?.(who, size);
   if (own) return <span ref={ref} style={style} className={cx("du-foundation-avatar du-conversation-own", className)} data-size={size} {...(label ? { role: "img", "aria-label": spoken } : { "aria-hidden": true })}>
     {own}{badge && <span className="du-foundation-avatar-badge">{badge}</span>}</span>;
-  return <Avatar ref={ref} style={style} className={cx("du-conversation-face", className)} name={name} size={size} kind={kind === "system" ? "team" : kind} hue={kind === "person" ? "ink" : kind === "agent" && tone ? hues[tone - 1] : undefined}
+  return <Avatar ref={ref} style={style} className={cx("du-conversation-face", className)} name={name} size={size} kind={kind === "system" ? "team" : kind} hue={kind !== "system" && tone ? hues[tone - 1] : undefined}
     icon={avatar === undefined || avatar === null ? undefined : <>{avatar}</>} decorative={!label} {...(label && state ? { "aria-label": spoken } : {})} badge={badge} />;
 }
 

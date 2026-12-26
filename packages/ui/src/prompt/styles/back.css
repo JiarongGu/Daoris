@@ -1,0 +1,23 @@
+/* 面板里回到上一屏的一行 */
+.du-prompt-back {
+  display: flex;
+  align-items: center;
+  gap: var(--du-space-1h);
+  width: 100%;
+  min-height: var(--du-row-lg);
+  margin: 0 0 var(--du-space-1);
+  padding: var(--du-space-1h) var(--du-space-2);
+  border: 0;
+  border-radius: var(--du-radius-md);
+  outline: none;
+  background: none;
+  color: var(--du-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--du-text-sm);
+  font-weight: var(--du-weight-medium);
+  text-align: start;
+}
+
+.du-prompt-back:focus { background-color: var(--du-hover); }
+@media (forced-colors: active) { .du-prompt-back:focus { outline: 2px solid Highlight; outline-offset: -2px; } }

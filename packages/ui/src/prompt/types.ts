@@ -2,7 +2,6 @@
   输入这一侧要用到的数据。全是平常的数据和回调：这里不认识任何厂家、宿主、账号或存储。
   消息、引用、参与者、许可与提问沿用对话目录的类型，同一份数据两边都能用。
 */
-import type { ReactNode } from "react";
 import type { IconName, IconSource } from "../foundation/Icon.tsx";
 import type { Attachment, Moment, Participant, Quote } from "../conversation/types.ts";
 
@@ -435,21 +434,3 @@ export interface LevelSource {
 }
 
 export interface VoiceDevice { id: string; name: string; description?: string }
-
-/* ---------------------------------------------------------------- 菜单 */
-
-interface EntryBase {
-  id: string;
-  label: string;
-  description?: string;
-  icon?: IconSource;
-  unavailable?: string;
-}
-
-export type ToolEntry =
-  | (EntryBase & { type?: "action"; shortcut?: string; danger?: boolean; onSelect: () => void })
-  | (EntryBase & { type: "switch"; on: boolean; onChange: (on: boolean) => void })
-  | (EntryBase & { type: "choice"; value: string; options: readonly { id: string; label: string; description?: string; unavailable?: string }[]; onChange: (value: string) => void })
-  | (EntryBase & { type: "menu"; entries: readonly ToolEntry[]; badge?: ReactNode })
-  | { type: "line"; id: string }
-  | { type: "heading"; id: string; label: string };

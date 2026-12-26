@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
+import { SiteActionRequest } from "../../src/artifacts/index.ts";
 import { Calendar, DateField } from "../../src/calendar/index.ts";
 import { PermissionCard, QuestionCard } from "../../src/conversation/index.ts";
 import { DataTable, type DataColumn } from "../../src/data/index.ts";
@@ -10,6 +11,7 @@ import { AccountList, type Account, type Provider } from "../../src/identity/ind
 import { CommandPalette, CommandProvider, NavigationProvider, useCommands } from "../../src/navigation/index.ts";
 import { AlertCenter, SwitchDialog, type AlertData } from "../../src/operations/index.ts";
 import { PromptComposer, PromptQueue, type PromptDraft } from "../../src/prompt/index.ts";
+import type { MenuEntryList } from "../../src/navigation/index.ts";
 import { AssigneePicker, Board, Checklist, moveCard, type BoardColumn } from "../../src/workspace/index.ts";
 import { dragBy } from "../../tests/pointer.ts";
 
@@ -83,7 +85,14 @@ export const 许可请求: Story = {
   play: async ({ canvas, userEvent }) => {
     told.mockClear();
     await userEvent.click(canvas.getByRole("button", { name: /允许.*一次/ }));
-    await expect(told).toHaveBeenCalledTimes(1);
+    await expect(told).toHaveBeenCalledExactlyOnceWith({ choice: "once", effect: "allow" });
+    await userEvent.type(canvas.getByRole("textbox"), "只清去年的{Enter}");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith({ choice: "refuse", effect: "refuse", note: "只清去年的" }));
+    // 数字键按次序选
+    await userEvent.clear(canvas.getByRole("textbox"));
+    canvas.getAllByRole("button", { name: /不允许/ })[0]!.focus();
+    await userEvent.keyboard("2");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith({ choice: "session", effect: "allow" }));
   },
 };
 
@@ -342,5 +351,54 @@ export const 通知用键盘处理: Story = {
     await expect(canvas.queryByText("选了 2 条")).toBeNull();
     await userEvent.keyboard("xe");
     await expect(told).toHaveBeenLastCalledWith("remove", ["a"]);
+  },
+};
+
+export const 网站上的事先核对再允许: Story = {
+  render: () => <SiteActionRequest action={{ id: "pay", kind: "purchase", address: "https://supplies.example/pay", title: "付茶叶的钱", amount: "86 元", risk: "high" }}
+    onAllow={(_, how) => told("allow", how)} onDeny={(_, why) => told("deny", why)} />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear();
+    const allow = canvas.getByRole("button", { name: /确认付款/ });
+    await userEvent.click(allow);
+    await expect(told).not.toHaveBeenCalled();
+    await userEvent.type(canvas.getByRole("textbox"), "先不买{Enter}");
+    await waitFor(() => expect(told).toHaveBeenLastCalledWith("deny", "先不买"));
+    await userEvent.click(canvas.getByRole("checkbox"));
+    await waitFor(() => expect(allow).not.toHaveAttribute("aria-disabled"));
+    await userEvent.click(allow);
+    await expect(told).toHaveBeenLastCalledWith("allow", "once");
+  },
+};
+
+function Tools() {
+  const [draft, setDraft] = useState<PromptDraft>(["换个说法"]), [web, setWeb] = useState(false);
+  const tools: MenuEntryList = [{ id: "web", label: "搜索网页", checked: web, keepOpen: true, onSelect: () => setWeb(!web) }, { id: "more", label: "连接器", entries: [{ id: "mail", label: "邮件", onSelect: () => told("mail") }] }];
+  return <div style={{ width: 560, paddingTop: 320 }}><PromptComposer draft={draft} onDraftChange={setDraft} activity="running" onStop={() => {}} tools={tools} onSubmit={({ how }) => { sent(how); }} /></div>;
+}
+
+export const 撰写框的菜单和别处一样走: Story = {
+  render: () => <Tools />,
+  play: async ({ canvas, userEvent }) => {
+    told.mockClear(); sent.mockClear();
+    const plus = canvas.getByRole("button", { name: /添加内容与工具/ });
+    plus.focus();
+    await userEvent.keyboard("{Enter}");
+    const web = await page.findByRole("menuitemcheckbox", { name: "搜索网页" });
+    await waitFor(() => expect(web).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
+    await expect(web).toBeChecked();
+    await expect(plus).toHaveAccessibleName(/已开启 1 项/);
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    await waitFor(() => expect(page.getByRole("menuitem", { name: "邮件" })).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
+    await expect(told).toHaveBeenCalledExactlyOnceWith("mail");
+    await waitFor(() => expect(plus).toHaveFocus());
+    canvas.getByRole("button", { name: "选择发送方式" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(page.getAllByRole("menuitem")[0]).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect(sent).toHaveBeenCalledExactlyOnceWith("steer");
+    await waitFor(() => expect(canvas.getByRole("textbox")).toHaveFocus());
   },
 };

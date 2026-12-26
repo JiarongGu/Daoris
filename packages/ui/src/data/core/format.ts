@@ -1,7 +1,8 @@
 /** 数据展示共用的写法：数字、金额、比例、时长、日期。体积和相对时间在 foundation。全部可以指定语言，默认简体中文。 */
 
+import { spokenDuration } from "../../foundation/Time.tsx";
 import { wordsIn } from "../../foundation/words.tsx";
-import { DAY, HOUR, MINUTE, dateFormat, numberFormat, toTime, type Moment } from "../../foundation/format.ts";
+import { dateFormat, numberFormat, toTime, type Moment } from "../../foundation/format.ts";
 
 export const defaultLocale = "zh-Hans-CN";
 
@@ -53,24 +54,14 @@ export function formatPercent(value: number | null | undefined, style: NumberSty
   }).format(value);
 }
 
-const sizes = [["day", DAY], ["hour", HOUR], ["minute", MINUTE], ["second", 1000]] as const;
-
-/** 毫秒写成最多两级：1 小时 20 分、42 秒、840 毫秒。图表要看清不足一秒和超过一天的，foundation 的 spokenDuration 不管这两头。 */
+/** 同 spokenDuration，另外写清不足十秒的：8.4 秒、840 毫秒。图表要分得出它们。 */
 export function formatDuration(ms: number | null | undefined, locale = defaultLocale): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return blank;
   const { spans } = wordsIn(locale);
   if (ms < 0) return "−" + formatDuration(-ms, locale);
   if (ms < 1000) return Math.round(ms) + spans.millisecond;
   if (ms < 10_000) return formatNumber(ms / 1000, { digits: 1 }, locale) + spans.second;
-  let rest = Math.round(ms / 1000) * 1000;
-  const first = sizes.findIndex(([, size]) => rest >= size);
-  const parts: string[] = [];
-  for (const [unit, size] of sizes.slice(first, first + 2)) {
-    const count = Math.floor(rest / size);
-    rest -= count * size;
-    if (count) parts.push(count + spans[unit]);
-  }
-  return parts.join(" ");
+  return spokenDuration(Math.round(ms / 1000) * 1000, locale);
 }
 
 export type DateShape = "date" | "day" | "weekday" | "month" | "time" | "second" | "minute" | "full";

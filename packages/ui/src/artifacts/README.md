@@ -260,7 +260,7 @@ await window.hostApp.call("storage.set", { key: "books", value: "[]" });
 2. 做的过程用 `BrowserActivity` 记下来，`ControlBanner` 说明谁在操作，随时能接手或停下。`AgentPointer` 画助手的指针。
 3. 要提交、上传、付款、删除时，用 `SiteActionRequest` 逐件问。`fields` 原样列出要发出去的内容，`secret` 的遮住。
 
-`risk: "high"` 默认只允许一次，先勾选确认。可用 `allowances` 指定可选的授权范围。传空数组时隐藏允许按钮。焦点不会自动落在“允许”上。过了 `expiresAt` 就不能再允许。**界面上过期不等于应用里过期，执行前要自己再核对一次。** `SiteRuleList` 里 `locked` 的由管理员定，改不了。
+`risk: "high"` 默认只允许一次，勾过核对的那一句才能选“允许”。可用 `allowances` 指定可选的授权范围，传空数组就没有允许的选项。卡片和对话里的许可请求是同一张：上下键走，数字键选，写了理由再回车就是不允许。过了 `expiresAt` 就不能再允许。**界面上过期不等于应用里过期，执行前要自己再核对一次。** `SiteRuleList` 里 `locked` 的由管理员定，改不了。
 
 ## 键盘
 

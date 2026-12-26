@@ -77,7 +77,7 @@ export const Atoms = {
         ["人", (["xs", "sm", "md", "lg", "xl"] as const).map((size) => <Avatar key={size} name="苏眠" kind="person" size={size} />)],
         ["智能体", (["xs", "sm", "md", "lg", "xl"] as const).map((size) => <Avatar key={size} name="整理助手" kind="agent" icon="agent" size={size} />)],
         ["小组", (["xs", "sm", "md", "lg", "xl"] as const).map((size) => <Avatar key={size} name="北窗" kind="team" size={size} />)],
-        ["自己、在线、忙", <><Avatar name="林未" kind="person" hue="ink" /><Avatar name="苏眠" presence="online" /><Avatar name="周然" presence="busy" /><Avatar name="许青" presence="away" /><Avatar name="陈默" presence="offline" /><Avatar name="校对" kind="agent" icon="agent" busy /></>],
+        ["在线、忙、离开", <><Avatar name="苏眠" presence="online" /><Avatar name="周然" presence="busy" /><Avatar name="许青" presence="away" /><Avatar name="陈默" presence="offline" /><Avatar name="校对" kind="agent" icon="agent" busy /></>],
         ["一群", <AvatarGroup label="参与者" max={3}>{["苏眠", "周然", "许青", "陈默", "林一"].map((name) => <Avatar key={name} name={name} size="sm" />)}</AvatarGroup>],
       ]} />
       <Lines title="图标" rows={[

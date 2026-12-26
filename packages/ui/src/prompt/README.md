@@ -129,7 +129,7 @@ import { PromptComposer } from "./prompt/index.ts";
 | `RecipientParts` | 各位以什么角色来。一位时直接列角色，几位时先选是谁的。列表里没有的可以照着写 |
 | `RecipientSeats` | 输入框下面的几个位子：脸、名字、负责什么。点一下选中，再点放开，已经有人时加号是一起聊 |
 | `RecipientLine` | 发给几位，写在文字上面 |
-| `ToolMenu` | 加号菜单：动作、开关、单选、子菜单 |
+| `ToolMenu` | 加号菜单：动作、开关、单选、子菜单。`entries` 和别处的菜单是同一种，写法见导航组 |
 
 名单里的每一位是同一份数据 `Recipient`：`duty` 是负责什么，`scope` 是适用在哪里，`note` 是行尾的短语，`unavailable` 写明为什么现在不能收。脸由对话目录的 `faces` 来画。
 

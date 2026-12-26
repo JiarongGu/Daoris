@@ -6,7 +6,6 @@ import { defineWords, useTable } from "../foundation/words.tsx";
 import { formatShare } from "../foundation/format.ts";
 import type { AccountState, AttachmentForm, DeliveryStage, SendHow, VoicePhase, VoiceProblem } from "./types.ts";
 
-const two = (n: number) => String(n).padStart(2, "0");
 const short = (n: number) => n < 1000 ? String(Math.round(n)) : n < 999_500 ? `${trim(n / 1000)}k` : `${trim(n / 1_000_000)}M`;
 /** 中文后面接西文的名字时空一格。 */
 const gap = (name: string) => /^[!-~]/.test(name) ? ` ${name}` : name;
@@ -19,7 +18,6 @@ export const zh = {
   open: "打开", loading: "正在找", none: "没有匹配的结果", failed: "没能取到", expand: "展开", collapse: "收起", done: "完成", unset: "不限", auto: "自动",
   selected: "已选", list: (parts: readonly string[]) => parts.join("、"), restore: "恢复默认", preview: "预览",
   tokens: (n: number) => `${short(n)} 令牌`, amount: short, percent: (n: number) => formatShare(n),
-  clock: (h: number, m: number, s: number) => h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`,
   minutesLeft: (d: number, h: number, m: number) => d ? h ? `${d} 天 ${h} 小时后` : `${d} 天后` : h ? m ? `${h} 小时 ${m} 分后` : `${h} 小时后` : m ? `${m} 分钟后` : "马上",
   resets: (when: string) => `${when}重置`, today: "今天", yesterday: "昨天", tomorrow: "明天", justNow: "刚刚", ago: (m: number) => m < 60 ? `${m} 分钟前` : `${Math.floor(m / 60)} 小时前`,
 
@@ -111,7 +109,6 @@ export const en: PromptWords = {
   open: "Open", loading: "Looking", none: "No matches", failed: "Could not load", expand: "Expand", collapse: "Collapse", done: "Done", unset: "No limit", auto: "Automatic",
   selected: "Selected", list: parts => parts.join(", "), restore: "Restore default", preview: "Preview",
   tokens: n => `${short(n)} tokens`, amount: short, percent: n => formatShare(n, "en"),
-  clock: zh.clock,
   minutesLeft: (d, h, m) => d ? h ? `in ${d}d ${h}h` : `in ${d}d` : h ? m ? `in ${h}h ${m}m` : `in ${h}h` : m ? `in ${m}m` : "now",
   resets: when => `Resets ${when}`, today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow", justNow: "just now", ago: m => m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`,
   editor: {

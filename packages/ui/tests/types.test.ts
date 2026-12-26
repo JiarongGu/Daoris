@@ -11,7 +11,7 @@ const kept = ["a"].map(id => ({ id, label: id, trailing: "x" }));
 export const Made = () => <><MenuButton label="x" entries={[...["b"].map(id => ({ id, label: id, hint: "x" })), { id: "c", label: "c", description: "x" }]} /><MenuButton label="y" entries={kept} /></>;
 `);
   try {
-    const told = spawnSync(process.execPath, ["check-types.ts"], { encoding: "utf8" }).stdout.split("\n").filter(line => line.startsWith(file)).map(line => /error (.*) does not/.exec(line)?.[1]);
+    const told = spawnSync(process.execPath, ["check-types.ts", file], { encoding: "utf8" }).stdout.split("\n").filter(line => line.startsWith(file)).map(line => /error (.*) does not/.exec(line)?.[1]);
     assert.deepEqual(told, ["'trailing'", "'hint'"]);
   } finally { rmSync(file); }
 });

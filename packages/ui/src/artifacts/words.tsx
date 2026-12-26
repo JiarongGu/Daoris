@@ -98,8 +98,8 @@ const chineseArtifacts = {
     kinds: { open: "打开", click: "点击", type: "输入", select: "选择", scroll: "滚动", read: "阅读", shot: "截图", wait: "等待", submit: "提交", upload: "上传", download: "下载", script: "运行脚本", tab: "切换标签" },
   },
   site: {
-    asks: (host: string, title: string) => `需要确认：在 ${host} 上${title}`, sends: "会发出去的内容", files: "会上传的文件", why: "为什么不行，可以不写", deny: "不允许", myself: "我自己来", howLong: "允许多久", left: (time: string) => `还剩 ${time}`, show: (name: string) => `显示${name}`, hide: (name: string) => `遮住${name}`,
-    allow: { purchase: "确认付款", delete: "确认删除", other: "允许" }, checked: { purchase: "我核对过金额和内容，付款后可能退不回来", delete: "我知道删掉之后找不回来", other: "我核对过内容，这一步撤不回来" },
+    asks: (host: string, title: string) => `需要确认：在 ${host} 上${title}`, sends: "会发出去的内容", files: "会上传的文件", deny: "不允许", myself: "我自己来", show: (name: string) => `显示${name}`, hide: (name: string) => `遮住${name}`,
+    allow: { purchase: "确认付款", delete: "确认删除", other: "允许一次" }, checked: { purchase: "我核对过金额和内容，付款后可能退不回来", delete: "我知道删掉之后找不回来", other: "我核对过内容，这一步撤不回来" },
     allowance: { once: () => "只这一次", session: () => "这次对话里都允许", always: (host: string) => `${host} 总是允许` }, settled: { allowed: "已允许", denied: "没有允许", expired: "过时了", superseded: "已经不需要" },
     kinds: { open: "打开网站", read: "读取内容", click: "点击", type: "填写", submit: "提交", upload: "上传", download: "下载", login: "登录", purchase: "付款", delete: "删除", publish: "公开发布", script: "运行脚本" },
     planAbout: "同意后，计划之内的步骤不再逐个问；付款、删除这类仍会单独问。", planSites: "会用到的网站", planAvoids: "不会做", planApprove: "按计划做", planEdit: "改一改计划",

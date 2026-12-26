@@ -91,7 +91,7 @@ export function RequestList({ items, title, openId, onOpenChange, onEmpty, child
           <span><b>{item.title}</b>{item.status && <em>{item.status}</em>}</span>
           {(item.about || item.preview) && <small>{[item.about, item.preview].filter(Boolean).join(" · ")}</small>}
         </span>
-        {left > 0 ? <time data-soon="">{words.request.expires(clockText(left, words))}</time> : item.since !== undefined && <time>{agoText(item.since, now, words)}</time>}
+        {left > 0 ? <time data-soon="">{words.request.expires(clockText(left))}</time> : item.since !== undefined && <time>{agoText(item.since, now, words)}</time>}
       </button>
     );
   };

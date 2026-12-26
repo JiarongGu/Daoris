@@ -1,5 +1,5 @@
 import type { HTMLAttributes, TimeHTMLAttributes } from "react";
-import { clockTime, dateFormat, daysBetween, nearTime, shortDate, toTime, type Moment } from "./format.ts";
+import { clockTime, dateFormat, DAY, daysBetween, HOUR, MINUTE, nearTime, shortDate, toTime, type Moment } from "./format.ts";
 import { Hint } from "./Hint.tsx";
 import { useNow } from "./hooks.ts";
 import { cx, type RootProps } from "./utils.ts";
@@ -42,13 +42,15 @@ export function Timestamp({ at, format = "relative", hint = true, prefix, classN
   return hint && format !== "full" ? <Hint content={full} delay={600}>{node}</Hint> : node;
 }
 
-/** 毫秒写成人话：8 秒、3 分 20 秒、2 小时 5 分。 */
+const units = [["day", DAY], ["hour", HOUR], ["minute", MINUTE], ["second", 1000]] as const;
+
+/** 毫秒写成人话，最多两级：8 秒、3 分 20 秒、5 分钟、2 小时 5 分、3 天 4 小时。用了多久在哪里都这样写；倒数、通话和播放才是走动的表。 */
 export function spokenDuration(ms: number, locale = "zh-Hans-CN"): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const [hours, minutes, seconds] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
-  const { hour: h, minute: m, second: s } = wordsIn(locale).spans;
-  const parts = hours > 0 ? [`${hours}${h}`, minutes > 0 && `${minutes}${m}`] : minutes > 0 ? [`${minutes}${m}`, seconds > 0 && `${seconds}${s}`] : [`${seconds}${s}`];
-  return parts.filter(Boolean).join(" ");
+  const { spans } = wordsIn(locale), first = units.findIndex(([, size]) => ms >= size);
+  if (first < 0) return "0" + spans.second;
+  let rest = ms;
+  const parts = units.slice(first, first + 2).flatMap(([unit, size]) => { const count = Math.floor(rest / size); rest -= count * size; return count ? [{ unit, count }] : []; });
+  return parts.map(({ unit, count }) => count + (unit === "minute" && parts.length === 1 ? spans.minutes : spans[unit])).join(" ");
 }
 
 export interface DurationProps extends Omit<HTMLAttributes<HTMLTimeElement>, "children">, Pick<RootProps<HTMLTimeElement>, "ref"> {

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { formatShare } from "../../foundation/format.ts";
 import { MeterTrack } from "../../foundation/MeterTrack.tsx";
 import { accountLevel, freeAt, isOver, isRead, levelOf, tightest, type AccountData, type LimitLevel, type LimitWindow } from "../core/limits.ts";
-import { moment, momentText, spanParts } from "../core/time.ts";
+import { MINUTE, moment, momentText } from "../core/time.ts";
 import { useClock, useOperationsSettings, useWords, type OperationsSettings } from "../Settings.tsx";
 import type { Handled, Moment, Tone } from "../types.ts";
 import { useAct } from "../parts/act.ts";
@@ -37,7 +37,7 @@ export function useLimitLines(windows: readonly LimitWindow[]): LimitLine[] {
     const { level, over, reset, value, state, stale } = describe(window, now, settings);
     return {
       id: window.id, label: [window.label, window.scope].filter(Boolean).join(" · "), value: over ? undefined : [value, state].filter(Boolean).join(" · "),
-      note: stale ?? (reset === undefined ? undefined : words.limits.resets(words.span(spanParts(reset - now)))),
+      note: stale ?? (reset === undefined ? undefined : words.limits.resets(words.span(Math.ceil((reset - now) / MINUTE) * MINUTE))),
       tone: level === "spent" ? "danger" : level === "close" ? "warning" : undefined,
     };
   });
