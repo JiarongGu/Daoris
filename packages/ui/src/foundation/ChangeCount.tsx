@@ -17,8 +17,8 @@ export function ChangeCount({ added, removed, bar, className, style, ref }: Chan
   const cells = Math.min(Math.max(Math.round((added / total) * 5), added ? 1 : 0), removed ? 4 : 5);
   return (
     <span style={style} ref={ref} className={cx("du-foundation-changes", className)} role="img" aria-label={said} title={said}>
-      {added > 0 && <b data-kind="added">+{added}</b>}
-      {removed > 0 && <b data-kind="removed">−{removed}</b>}
+      {added > 0 && <ins>+{added}</ins>}
+      {removed > 0 && <del>−{removed}</del>}
       {bar && <span className="du-foundation-changes-bar">{Array.from({ length: 5 }, (_, at) => <i key={at} data-kind={at < cells ? "added" : "removed"} />)}</span>}
     </span>
   );

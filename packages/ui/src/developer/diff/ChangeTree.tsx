@@ -1,5 +1,5 @@
 /** 变更文件清单：目录树或平铺，能筛，标出已看过与评论数。 */
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { SearchField } from "../../forms/inputs/Text.tsx";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../foundation/Icon.tsx";

@@ -1,7 +1,7 @@
 .du-overview { display: grid; gap: var(--du-space-10); min-width: min-content; padding: var(--du-space-8); }
 .du-overview-table > h2 { margin: 0 0 var(--du-space-3); font-size: var(--du-text-lg); font-weight: var(--du-weight-strong); }
 .du-overview-table > div:not(.du-overview-line) { display: grid; align-items: center; gap: var(--du-space-3) var(--du-space-4); }
-.du-overview-table b { color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); }
+.du-overview-table > div > b { color: var(--du-subtle); font-size: var(--du-text-xs); font-weight: var(--du-weight-normal); }
 .du-overview-line { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: var(--du-space-4); padding-block: var(--du-space-2); }
 .du-overview-line > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--du-space-3); }
 .du-overview-field { width: 148px; }

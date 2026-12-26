@@ -1,5 +1,5 @@
 /** 一份文件的变更卡片：页眉、已看过、收起，以及没有可比内容时的各种情形。 */
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { Button, IconButton } from "../../foundation/Button.tsx";
 import { useCopy } from "../../foundation/hooks.ts";

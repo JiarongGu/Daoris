@@ -77,8 +77,8 @@
   :is(label, button):active > .du-foundation-switch:not([data-busy]) > i { width: 19px; }
   :is(label, button):active > .du-foundation-switch[data-on]:not([data-busy]) > i { transform: translateX(11px); }
   .du-foundation-switch:has(input:focus-visible) { outline: 2px solid var(--du-accent); outline-offset: 1px; }
-  .du-foundation-switch:has(input:disabled), [aria-disabled="true"] > .du-foundation-switch { background: var(--du-line-strong); }
-  .du-foundation-switch:has(input:disabled) > i, [aria-disabled="true"] > .du-foundation-switch > i { background: var(--du-surface); box-shadow: none; }
+  .du-foundation-switch:has(input:disabled), :is(:disabled, [aria-disabled="true"]) > .du-foundation-switch { background: var(--du-line-strong); }
+  .du-foundation-switch:has(input:disabled) > i, :is(:disabled, [aria-disabled="true"]) > .du-foundation-switch > i { background: var(--du-surface); box-shadow: none; }
 
   @media (forced-colors: active) {
     .du-foundation-check:is(:checked, [data-state="on"]), .du-foundation-switch[data-on] { background: Highlight; forced-color-adjust: none; }

@@ -4,7 +4,7 @@
   有得看的几件排在最前，两列，露出自己的开头；旁边开着阅读区时，它们也收成一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { useMergedRef } from "../../foundation/hooks.ts";
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SearchField } from "../../forms/index.ts";

@@ -1,5 +1,5 @@
 // What an agent did. One act is one line that opens to what went in and what came out; a stretch of them is one line that counts them.
-import { ChangeCount } from "../foundation/Changes.tsx";
+import { ChangeCount } from "../foundation/ChangeCount.tsx";
 import { memo, useEffect, useId, useState, type ReactNode } from "react";
 import { type IconName, Icon } from "../foundation/Icon.tsx";
 import { IconButton, CopyButton } from "../foundation/Button.tsx";

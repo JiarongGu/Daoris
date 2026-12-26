@@ -50,7 +50,7 @@ export const Atoms = {
       <Table title="勾选" columns={checks} rows={[
         ["方框", ...picks.map((props, at) => <CheckInput key={at} aria-label="方框" {...props} />)],
         ["圆点", ...picks.map(({ ...props }, at) => "mixed" in props ? "" : <CheckInput key={at} type="radio" aria-label="圆点" {...props} />)],
-        ["开关", ...picks.map((props, at) => "mixed" in props ? "" : <button key={at} type="button" role="switch" aria-label="开关" aria-checked={"defaultChecked" in props} disabled={"disabled" in props}><SwitchMark checked={"defaultChecked" in props} /></button>)],
+        ["开关", ...picks.map((props, at) => "mixed" in props ? "" : <SwitchMark key={at} checked={"defaultChecked" in props}><input type="checkbox" role="switch" aria-label="开关" checked={"defaultChecked" in props} disabled={"disabled" in props} readOnly /></SwitchMark>)],
       ]} />
       <Table title="同一档一样高" columns={sizes.map((name) => ({ name }))} rows={[
         ["按钮", ...sizes.map((size) => <Button key={size} size={size} icon="folder" end="chevronDown">项目</Button>)],

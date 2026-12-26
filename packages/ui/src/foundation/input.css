@@ -55,7 +55,7 @@
   .du-foundation-select[data-block] { width: 100%; }
   .du-foundation-select > select { padding-inline-end: calc(var(--_pad) + var(--du-space-5)); overflow: hidden; appearance: none; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .du-foundation-select > select:disabled { cursor: not-allowed; }
-  .du-foundation-select > svg { position: absolute; inset-inline-end: var(--du-space-2h); color: var(--du-subtle); pointer-events: none; }
+  .du-foundation-select > svg { position: absolute; inset-block: 0; inset-inline-end: var(--du-space-2h); margin-block: auto; color: var(--du-subtle); pointer-events: none; }
   .du-foundation-select > [data-size="xs"] + svg, .du-foundation-select > [data-size="sm"] + svg { inset-inline-end: var(--du-space-2); }
 
   /* 融进别处的不画框：下拉仍要看得出能点，所以指到时叠一层。 */

@@ -2,7 +2,7 @@
  * 审阅一批变更：左边文件清单，右边连着看或一份一份看，评论、取舍、已看过、结论都在一处。
  * 单键快捷键只在本部件里、且不在打字时生效；按 `?` 看全部。
  */
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { ResizeEdge } from "../../navigation/layout/ResizeEdge.tsx";
 import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode,

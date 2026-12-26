@@ -1,5 +1,5 @@
 // What stands beside an open conversation: where the work runs, what it changed and what still goes on behind it. Groups of plain rows on the rail every side column uses, with the minimised panels under them.
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { createContext, use, type ReactNode } from "react";
 import { RailFacts, RailRow, RailRows, RailSection, ContextRail, type RailFolds } from "../../context/rail/Rail.tsx";

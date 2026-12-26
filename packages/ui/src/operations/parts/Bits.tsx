@@ -1,5 +1,5 @@
 // 各处都用的小部件：标签、进度、时间、人、空白和报错。
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Callout } from "../../foundation/Feedback.tsx";
 import { Person } from "../../foundation/Person.tsx";

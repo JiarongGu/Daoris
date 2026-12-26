@@ -1,5 +1,5 @@
 // What is going on: one line above the box, the plan and the steps behind it, and one line when the turn is over.
-import { ChangeCount } from "../foundation/Changes.tsx";
+import { ChangeCount } from "../foundation/ChangeCount.tsx";
 import type { RootProps } from "../foundation/utils.ts";
 import { useId, useState, type ReactNode } from "react";
 import { ProgressRing } from "../foundation/Loading.tsx";

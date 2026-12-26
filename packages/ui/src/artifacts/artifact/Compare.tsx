@@ -1,4 +1,4 @@
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import type { RootProps } from "../../foundation/utils.ts";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { versionNumber } from "../../files/VersionHistory.tsx";

@@ -2,7 +2,7 @@
   清单里的行，和不带标题、卡片、查找的一小段清单。`Shelf` 的每一组用它，别的窄栏里要列几样东西时也用它，所以同一样东西在哪里都是同一行。
   不需要 OutputsProvider，也不认识会话。每一行说什么、按下去做什么都由使用者给。
 */
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Fragment, useMemo, type ReactNode } from "react";

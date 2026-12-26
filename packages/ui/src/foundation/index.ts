@@ -37,5 +37,5 @@ export * from "./Time.tsx";
 export * from "./Toast.tsx";
 export * from "./utils.ts";
 export * from "./words.tsx";
-export * from "./Changes.tsx";
+export * from "./ChangeCount.tsx";
 export * from "./PickedBar.tsx";

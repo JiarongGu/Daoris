@@ -1,5 +1,5 @@
 // 改了几行，按一下就去审阅。
-import { ChangeCount } from "../../foundation/Changes.tsx";
+import { ChangeCount } from "../../foundation/ChangeCount.tsx";
 import { cx } from "../../foundation/utils.ts";
 import type { RootProps } from "../../foundation/utils.ts";
 import { Icon } from "../../foundation/Icon.tsx";

@@ -1,4 +1,4 @@
-import { ChangeCount } from "../foundation/Changes.tsx";
+import { ChangeCount } from "../foundation/ChangeCount.tsx";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useActing } from "../foundation/act.ts";
 import { Avatar, type PersonKind } from "../foundation/Avatar.tsx";
