@@ -85,7 +85,7 @@ Claude 和 Codex 可以各有几个账号。`agent` 写 `claude` 或 `codex`，`
 
 后台自己会说五件事：
 
-- `room.changed`：一间房变了，给它在 `cast.list` 里的那一条：有人说了话、开始或做完一件事、问了同事，或者改了名字。
+- `room.changed`：一间房变了，给它在 `cast.list` 里的那一条：有人说了话、开始或做完一件事、问了同事，或者改了名字。某一位的活在哪段会话里（`session`），刚知道时也说一次，窗口从那时起就能跟着看。
 - `room.said`：有人说完了一段。`re` 是答的哪一条，人自己的话不重复说。`text` 为空是做完了但没写字；`failed`、`stopped` 表示没做完；停下时 `unheard` 列出它还没拿到的话的 `seq`。
 - `room.writing`：某一位写到哪了，每次给全文。
 - `room.waits`：某一位在等额度。`waits` 里的 `maker` 是等哪一家，`until` 是等到几点，那一家没说时是 `null`；不等了，`waits` 就是 `null`。
